@@ -48,7 +48,12 @@ jobs:
         fi
         
     - name: Run go vet
-      run: go vet ./...
+      run: |
+        if find . -name '*.go' -not -path './vendor/*' | head -1 | read; then
+          go vet ./...
+        else
+          echo "No Go files found, skipping go vet"
+        fi
       
     - name: Install golangci-lint
       run: |
@@ -94,14 +99,20 @@ jobs:
       run: go mod download
       
     - name: Install gosec
-      run: go install github.com/securecodewarrior/gosec/v2/cmd/gosec@latest
+      run: go install github.com/securecodewarrior/gosec/v2/cmd/gosec@v2.20.0
       
     - name: Run gosec security scan
-      run: gosec -fmt sarif -out gosec-results.sarif ./...
+      run: |
+        if find . -name '*.go' -not -path './vendor/*' | head -1 | read; then
+          gosec -fmt sarif -out gosec-results.sarif ./...
+        else
+          echo "No Go files found, creating empty SARIF file"
+          echo '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"gosec","version":"2.20.0"}},"results":[]}]}' > gosec-results.sarif
+        fi
       
     - name: Upload gosec results to GitHub Security tab
-      uses: github/codeql-action/upload-sarif@v2
-      if: always()
+      uses: github/codeql-action/upload-sarif@v3
+      if: always() && hashFiles('gosec-results.sarif') != ''
       with:
         sarif_file: gosec-results.sarif
         
@@ -195,7 +206,7 @@ jobs:
       run: go tool cover -html=coverage.out -o coverage.html
       
     - name: Upload coverage report
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: coverage-report
         path: coverage.html
@@ -242,7 +253,7 @@ jobs:
         fi
         
     - name: Upload build artifacts
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: ${{ matrix.service }}-binary
         path: bin/${{ matrix.service }}
@@ -293,7 +304,7 @@ jobs:
       
     - name: Upload frontend artifacts
       if: steps.check-frontend.outputs.exists == 'true'
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: frontend-dist
         path: frontend/dist/
@@ -330,7 +341,7 @@ jobs:
         go test -bench=. -benchmem ./... | tee benchmark-results.txt
         
     - name: Upload benchmark results
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: benchmark-results
         path: benchmark-results.txt
@@ -342,7 +353,7 @@ jobs:
     needs: [build, frontend]
     steps:
     - name: Download all artifacts
-      uses: actions/download-artifact@v3
+      uses: actions/download-artifact@v4
       
     - name: Verify deployment artifacts
       run: |
@@ -362,7 +373,7 @@ jobs:
         echo "**Ready for deployment to staging environment**" >> deployment-report.md
         
     - name: Upload deployment report
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: deployment-report
         path: deployment-report.md
