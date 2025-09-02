@@ -29,12 +29,12 @@ func main() {
 
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy","service":"api-gateway"}`))
+		_, _ = w.Write([]byte(`{"status":"healthy","service":"api-gateway"}`))
 	})
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"message":"Privycs API Gateway","version":"` + version + `"}`))
+		_, _ = w.Write([]byte(`{"message":"Privycs API Gateway","version":"` + version + `"}`))
 	})
 
 	log.Printf("API Gateway listening on :8080")

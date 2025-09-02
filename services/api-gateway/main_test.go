@@ -8,7 +8,7 @@ import (
 )
 
 func TestHealthHandler(t *testing.T) {
-	req, err := http.NewRequest("GET", "/health", nil)
+	req, err := http.NewRequest("GET", "/health", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -16,12 +16,12 @@ func TestHealthHandler(t *testing.T) {
 	rr := httptest.NewRecorder()
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy","service":"api-gateway"}`))
+		_, _ = w.Write([]byte(`{"status":"healthy","service":"api-gateway"}`))
 	})
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy","service":"api-gateway"}`))
+		_, _ = w.Write([]byte(`{"status":"healthy","service":"api-gateway"}`))
 	})
 
 	handler.ServeHTTP(rr, req)
@@ -39,7 +39,7 @@ func TestHealthHandler(t *testing.T) {
 }
 
 func TestRootHandler(t *testing.T) {
-	req, err := http.NewRequest("GET", "/", nil)
+	req, err := http.NewRequest("GET", "/", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestRootHandler(t *testing.T) {
 	rr := httptest.NewRecorder()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"message":"Privycs API Gateway","version":"dev"}`))
+		_, _ = w.Write([]byte(`{"message":"Privycs API Gateway","version":"dev"}`))
 	})
 
 	handler.ServeHTTP(rr, req)

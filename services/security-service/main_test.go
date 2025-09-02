@@ -7,7 +7,7 @@ import (
 )
 
 func TestSecurityServiceHealth(t *testing.T) {
-	req, err := http.NewRequest("GET", "/health", nil)
+	req, err := http.NewRequest("GET", "/health", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

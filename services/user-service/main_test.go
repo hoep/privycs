@@ -7,7 +7,7 @@ import (
 )
 
 func TestUserServiceHealth(t *testing.T) {
-	req, err := http.NewRequest("GET", "/health", nil)
+	req, err := http.NewRequest("GET", "/health", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -15,7 +15,7 @@ func TestUserServiceHealth(t *testing.T) {
 	rr := httptest.NewRecorder()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy","service":"user-service"}`))
+		_, _ = w.Write([]byte(`{"status":"healthy","service":"user-service"}`))
 	})
 
 	handler.ServeHTTP(rr, req)
