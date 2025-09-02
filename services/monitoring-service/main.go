@@ -29,7 +29,7 @@ func main() {
 
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy","service":"monitoring-service"}`))
+		_, _ = w.Write([]byte(`{"status":"healthy","service":"monitoring-service"}`))
 	})
 
 	log.Printf("Monitoring Service listening on :8084")

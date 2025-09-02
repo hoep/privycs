@@ -29,7 +29,7 @@ func main() {
 
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy","service":"agent-registry"}`))
+		_, _ = w.Write([]byte(`{"status":"healthy","service":"agent-registry"}`))
 	})
 
 	log.Printf("Agent Registry listening on :8088")

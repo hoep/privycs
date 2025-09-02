@@ -15,7 +15,7 @@ func TestSecurityServiceHealth(t *testing.T) {
 	rr := httptest.NewRecorder()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy","service":"security-service"}`))
+		_, _ = w.Write([]byte(`{"status":"healthy","service":"security-service"}`))
 	})
 
 	handler.ServeHTTP(rr, req)

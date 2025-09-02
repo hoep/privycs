@@ -29,7 +29,7 @@ func main() {
 
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"healthy","service":"orchestrator-service"}`))
+		_, _ = w.Write([]byte(`{"status":"healthy","service":"orchestrator-service"}`))
 	})
 
 	log.Printf("Orchestrator Service listening on :8083")
