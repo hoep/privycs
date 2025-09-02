@@ -1,0 +1,80 @@
+# =============================================================================
+# Privycs Enterprise VPN Management Platform
+# Optimized Multi-Stage Dockerfile Template
+# Target: < 100MB per service (CLAUDE.md compliance)
+# Security: Distroless runtime, non-root user, minimal attack surface
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# STAGE 1: Build Stage
+# -----------------------------------------------------------------------------
+FROM golang:1.21-alpine AS builder
+
+# Security: Create non-root user for build
+RUN adduser -D -s /bin/sh -u 1001 appuser
+
+# Security: Install only essential build dependencies
+RUN apk add --no-cache git ca-certificates tzdata
+
+# Performance: Set build environment
+ENV CGO_ENABLED=0 \
+    GOOS=linux \
+    GOARCH=amd64
+
+# Performance: Create build directory
+WORKDIR /build
+
+# Performance: Copy dependency files first (better caching)
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+
+# Copy source code
+COPY . .
+
+# Security & Performance: Build with optimizations
+ARG SERVICE_NAME
+RUN go build \
+    -a \
+    -installsuffix cgo \
+    -ldflags="-w -s -X main.version=${VERSION:-dev} -X main.build=${BUILD_TIME:-unknown}" \
+    -o /app/${SERVICE_NAME} \
+    ./services/${SERVICE_NAME}
+
+# Security: Verify binary
+RUN chmod +x /app/${SERVICE_NAME}
+
+# -----------------------------------------------------------------------------
+# STAGE 2: Runtime Stage (Distroless for minimal attack surface)
+# -----------------------------------------------------------------------------
+FROM gcr.io/distroless/static-debian12:nonroot AS runtime
+
+# Security: Copy certificates and timezone data
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
+
+# Security: Copy binary with correct ownership
+ARG SERVICE_NAME
+COPY --from=builder --chown=nonroot:nonroot /app/${SERVICE_NAME} /app/service
+
+# Security: Use non-root user (uid: 65532, gid: 65532)
+USER nonroot:nonroot
+
+# Performance: Set minimal environment
+ENV TZ=UTC
+
+# Security: Use non-privileged port
+EXPOSE 8080
+
+# Health check endpoint
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["/app/service", "--health-check"]
+
+# Run the service
+ENTRYPOINT ["/app/service"]
+CMD ["--config", "/etc/privycs/config.yaml"]
+
+# =============================================================================
+# Build Instructions:
+# docker build --build-arg SERVICE_NAME=api-gateway -t privycs/api-gateway .
+# docker build --build-arg SERVICE_NAME=user-service -t privycs/user-service .
+# =============================================================================

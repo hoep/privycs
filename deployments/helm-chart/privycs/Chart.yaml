@@ -1,0 +1,62 @@
+# =============================================================================
+# Privycs Enterprise VPN Management Platform - Helm Chart
+# MEGATHINK Kubernetes Orchestration for Production Deployment
+# =============================================================================
+
+apiVersion: v2
+name: privycs
+description: |
+  Enterprise VPN Management Platform with Zero-Trust Architecture
+  Microservices: API Gateway, User Service, Security Service, Orchestrator,
+  Monitoring, Analytics, Notifications, Worker Service, Agent Registry
+
+type: application
+version: 0.1.4
+appVersion: "0.1.4"
+
+keywords:
+  - vpn
+  - security
+  - zero-trust
+  - microservices
+  - enterprise
+  - wireguard
+  - openvpn
+
+home: https://github.com/hoep/privycs
+sources:
+  - https://github.com/hoep/privycs
+
+maintainers:
+  - name: Privycs Team
+    email: team@privycs.com
+
+annotations:
+  category: Networking
+  licenses: Enterprise
+
+dependencies:
+  - name: postgresql
+    version: 12.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+    
+  - name: redis
+    version: 17.x.x
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled
+    
+  - name: prometheus
+    version: 23.x.x
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: monitoring.prometheus.enabled
+    
+  - name: grafana
+    version: 6.x.x
+    repository: https://grafana.github.io/helm-charts
+    condition: monitoring.grafana.enabled
+
+  - name: jaeger
+    version: 0.71.x
+    repository: https://jaegertracing.github.io/helm-charts
+    condition: observability.jaeger.enabled

@@ -1,0 +1,165 @@
+{{- if .Values.serviceMesh.istio.enabled }}
+# =============================================================================
+# Privycs Service Mesh Configuration - Istio mTLS & Traffic Management
+# Zero-Trust Architecture with end-to-end encryption
+# =============================================================================
+
+# Destination Rules for mTLS
+apiVersion: networking.istio.io/v1beta1
+kind: DestinationRule
+metadata:
+  name: {{ include "privycs.fullname" . }}-default
+  labels:
+    {{- include "privycs.labels" . | nindent 4 }}
+spec:
+  host: "*.{{ .Release.Namespace }}.svc.cluster.local"
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL
+
+---
+# Virtual Service for API Gateway
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ include "privycs.fullname" . }}-api-gateway
+  labels:
+    {{- include "privycs.labels" . | nindent 4 }}
+spec:
+  hosts:
+  {{- range .Values.apiGateway.ingress.hosts }}
+  - {{ .host }}
+  {{- end }}
+  gateways:
+  - {{ include "privycs.fullname" . }}-gateway
+  http:
+  - match:
+    - uri:
+        prefix: /api/v1/
+    route:
+    - destination:
+        host: {{ include "privycs.fullname" . }}-api-gateway.{{ .Release.Namespace }}.svc.cluster.local
+        port:
+          number: {{ .Values.apiGateway.service.ports.http }}
+    fault:
+      delay:
+        percentage:
+          value: 0.1
+        fixedDelay: 5s
+    timeout: 30s
+    retries:
+      attempts: 3
+      perTryTimeout: 10s
+
+---
+# Gateway for external traffic
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: {{ include "privycs.fullname" . }}-gateway
+  labels:
+    {{- include "privycs.labels" . | nindent 4 }}
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+  - port:
+      number: 80
+      name: http
+      protocol: HTTP
+    hosts:
+    {{- range .Values.apiGateway.ingress.hosts }}
+    - {{ .host }}
+    {{- end }}
+    tls:
+      httpsRedirect: true
+  - port:
+      number: 443
+      name: https
+      protocol: HTTPS
+    hosts:
+    {{- range .Values.apiGateway.ingress.hosts }}
+    - {{ .host }}
+    {{- end }}
+    tls:
+      mode: SIMPLE
+      {{- range .Values.apiGateway.ingress.tls }}
+      credentialName: {{ .secretName }}
+      {{- end }}
+
+---
+# Service Entry for external dependencies
+apiVersion: networking.istio.io/v1beta1
+kind: ServiceEntry
+metadata:
+  name: {{ include "privycs.fullname" . }}-external-apis
+  labels:
+    {{- include "privycs.labels" . | nindent 4 }}
+spec:
+  hosts:
+  - httpbin.org
+  ports:
+  - number: 80
+    name: http
+    protocol: HTTP
+  - number: 443
+    name: https
+    protocol: HTTPS
+  location: MESH_EXTERNAL
+  resolution: DNS
+
+---
+# Authorization Policy - Zero Trust
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ include "privycs.fullname" . }}-authz
+  labels:
+    {{- include "privycs.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "privycs.name" . }}
+  rules:
+  - from:
+    - source:
+        namespaces: ["{{ .Release.Namespace }}"]
+  - to:
+    - operation:
+        methods: ["GET", "POST", "PUT", "DELETE"]
+        paths: ["/api/*", "/health", "/metrics"]
+
+---
+# PeerAuthentication for mTLS
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: {{ include "privycs.fullname" . }}-mtls
+  labels:
+    {{- include "privycs.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "privycs.name" . }}
+  mtls:
+    mode: {{ .Values.serviceMesh.istio.mTLS.mode }}
+
+---
+# Telemetry v2 configuration
+apiVersion: telemetry.istio.io/v1alpha1
+kind: Telemetry
+metadata:
+  name: {{ include "privycs.fullname" . }}-metrics
+  labels:
+    {{- include "privycs.labels" . | nindent 4 }}
+spec:
+  metrics:
+  - providers:
+    - name: prometheus
+  - overrides:
+    - match:
+        metric: ALL_METRICS
+      tagOverrides:
+        request_protocol:
+          value: "privycs"
+{{- end }}

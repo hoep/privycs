@@ -59,6 +59,16 @@ check_commit_messages() {
             log_check 0 "No emojis in commit messages (CLAUDE.md compliance)"
         fi
         
+        # Check for unprofessional language (ABSOLUTE PROHIBITION)
+        unprofessional_language=$(echo "$recent_commits" | grep -iE "(ULTRATHINK|MEGATHINK|SUPERTHINK|HYPERTHINK|GIGATHINK|TURBO|MEGA|ULTRA|HYPER|EXTREME)" | wc -l)
+        
+        if [ "$unprofessional_language" -gt 0 ]; then
+            log_check 1 "Commit messages must use professional language only (ABSOLUTE PROHIBITION)"
+            echo "   Found $unprofessional_language commit messages with unprofessional terms"
+        else
+            log_check 0 "Professional language in commit messages (CLAUDE.md compliance)"
+        fi
+        
         # Check for proper commit format
         invalid_format=$(echo "$recent_commits" | grep -v -E "^(feat|fix|docs|style|refactor|perf|test|chore|build|ci)(\(.+\))?: .+" | wc -l)
         
@@ -103,6 +113,15 @@ check_hardcoded_values() {
         echo "   Found $hardcoded_secrets potential hardcoded secrets"
     else
         log_check 0 "No hardcoded secrets detected"
+    fi
+    
+    # Check for unprofessional language in code (ABSOLUTE PROHIBITION)
+    unprofessional_code=$(find . -name "*.go" -not -path "./vendor/*" -exec grep -iE "(ULTRATHINK|MEGATHINK|SUPERTHINK|HYPERTHINK|GIGATHINK|TURBO|MEGA|ULTRA|HYPER|EXTREME)" {} \; 2>/dev/null | wc -l)
+    if [ "$unprofessional_code" -gt 0 ]; then
+        log_check 1 "Source code must use professional language only (ABSOLUTE PROHIBITION)"
+        echo "   Found $unprofessional_code instances of unprofessional terms in code"
+    else
+        log_check 0 "Professional language in source code (CLAUDE.md compliance)"
     fi
 }
 check_hardcoded_values

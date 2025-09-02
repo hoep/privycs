@@ -193,3 +193,104 @@ setup: ## Setup development environment
 	sleep 10
 	make migrate-up
 	@echo "Development environment ready!"
+
+# =============================================================================
+# CONTAINER & ORCHESTRATION (Phase 1 Milestone 1.3)
+# =============================================================================
+
+# Docker multi-stage builds
+docker-build-all: ## Build all Docker images with multi-stage optimization
+	@echo "Building all optimized Docker images..."
+	@./scripts/build-services.sh
+	@echo "Docker images built successfully!"
+
+docker-build-service: ## Build single service (make docker-build-service SERVICE=api-gateway)
+	@if [ -z "$(SERVICE)" ]; then \
+		echo "Please specify SERVICE: make docker-build-service SERVICE=api-gateway"; \
+		exit 1; \
+	fi
+	@echo "Building $(SERVICE)..."
+	@docker build --build-arg SERVICE_NAME=$(SERVICE) \
+		--tag privycs/$(SERVICE):$(VERSION) \
+		--tag privycs/$(SERVICE):latest \
+		--file ./services/$(SERVICE)/Dockerfile .
+
+# Kubernetes & Helm
+helm-lint: ## Lint Helm chart
+	@echo "Linting Helm chart..."
+	@helm lint deployments/helm-chart/privycs
+
+helm-template: ## Generate Kubernetes manifests
+	@echo "Generating Kubernetes manifests..."
+	@helm template privycs deployments/helm-chart/privycs \
+		--namespace privycs \
+		--output-dir ./generated-manifests
+
+helm-install-dev: ## Install with development configuration
+	@echo "Installing Privycs (Development)..."
+	@kubectl create namespace privycs --dry-run=client -o yaml | kubectl apply -f -
+	@helm upgrade --install privycs deployments/helm-chart/privycs \
+		--namespace privycs \
+		--set postgresql.auth.postgresPassword=dev_password \
+		--set redis.auth.password=dev_password \
+		--wait --timeout=10m
+
+helm-install-prod: ## Install with production configuration
+	@echo "Installing Privycs (Production)..."
+	@if [ ! -f "production-values.yaml" ]; then \
+		echo "production-values.yaml not found!"; \
+		exit 1; \
+	fi
+	@kubectl create namespace privycs --dry-run=client -o yaml | kubectl apply -f -
+	@helm upgrade --install privycs deployments/helm-chart/privycs \
+		--namespace privycs \
+		--values production-values.yaml \
+		--wait --timeout=15m
+
+helm-uninstall: ## Uninstall Helm chart
+	@helm uninstall privycs --namespace privycs
+
+# Service Mesh (Istio)
+istio-install: ## Install Istio service mesh
+	@echo "Installing Istio..."
+	@istioctl install --set values.defaultRevision=default -y
+	@kubectl label namespace privycs istio-injection=enabled
+
+istio-config: ## Apply Istio configuration
+	@echo "Applying Istio service mesh configuration..."
+	@kubectl apply -n privycs -f deployments/helm-chart/privycs/templates/istio-config.yaml
+
+# Kubernetes status and monitoring
+k8s-status: ## Show Kubernetes deployment status
+	@echo "Privycs Kubernetes Status:"
+	@kubectl get pods,services,ingress -n privycs -o wide
+
+k8s-logs: ## Show logs for all services
+	@echo "Privycs Service Logs:"
+	@kubectl logs -n privycs -l app.kubernetes.io/name=privycs --tail=50
+
+k8s-port-forward: ## Port forward to API Gateway
+	@echo "Port forwarding to API Gateway..."
+	@kubectl port-forward -n privycs svc/privycs-api-gateway 8080:8080
+
+k8s-monitoring: ## Port forward to monitoring services
+	@echo "Port forwarding to monitoring services..."
+	@kubectl port-forward -n privycs svc/privycs-grafana 3000:80 &
+	@kubectl port-forward -n privycs svc/privycs-prometheus-server 9090:80 &
+	@echo "Grafana: http://localhost:3000"
+	@echo "Prometheus: http://localhost:9090"
+
+# Full deployment workflows
+deploy-dev-k8s: docker-build-all helm-install-dev ## Full Kubernetes development deployment
+	@echo "Development deployment completed!"
+	@make k8s-status
+
+deploy-prod-k8s: docker-build-all helm-install-prod ## Full Kubernetes production deployment
+	@echo "Production deployment completed!"
+	@make k8s-status
+
+# Container & Orchestration cleanup
+k8s-clean: ## Clean Kubernetes resources
+	@echo "Cleaning Kubernetes resources..."
+	@kubectl delete namespace privycs --ignore-not-found=true
+	@docker system prune -f

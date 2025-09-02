@@ -1,0 +1,387 @@
+# =============================================================================
+# Privycs Enterprise VPN Management Platform - Helm Values
+# MEGATHINK Configuration for Production-Ready Deployment
+# Security: Zero-trust, mTLS, RBAC | Performance: < 100MB per service
+# =============================================================================
+
+# Global configuration
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+  storageClass: ""
+  
+# Image configuration
+image:
+  registry: privycs
+  tag: "v0.1.4"
+  pullPolicy: IfNotPresent
+
+# =============================================================================
+# MICROSERVICES CONFIGURATION
+# =============================================================================
+
+# API Gateway - Central routing, rate limiting, authentication
+apiGateway:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: privycs/api-gateway
+    tag: ""
+  service:
+    type: ClusterIP
+    ports:
+      http: 8080
+      https: 8443
+  ingress:
+    enabled: true
+    className: nginx
+    hosts:
+      - host: privycs.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: privycs-tls
+        hosts:
+          - privycs.local
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+# User Service - Authentication, MFA, RBAC
+userService:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: privycs/user-service
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8081
+  resources:
+    limits:
+      cpu: 300m
+      memory: 384Mi
+    requests:
+      cpu: 150m
+      memory: 192Mi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 80
+
+# Security Service - Zero-trust, firewall, threat detection
+securityService:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: privycs/security-service
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8082
+  resources:
+    limits:
+      cpu: 400m
+      memory: 512Mi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+
+# Orchestrator Service - Multi-protocol VPN management
+orchestratorService:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: privycs/orchestrator-service
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8083
+  resources:
+    limits:
+      cpu: 600m
+      memory: 768Mi
+    requests:
+      cpu: 300m
+      memory: 384Mi
+
+# Monitoring Service - Metrics, alerting, health checks
+monitoringService:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: privycs/monitoring-service
+    tag: ""
+  service:
+    type: ClusterIP
+    ports:
+      http: 8084
+      metrics: 9090
+  resources:
+    limits:
+      cpu: 300m
+      memory: 512Mi
+    requests:
+      cpu: 150m
+      memory: 256Mi
+
+# Analytics Service - Traffic analysis, business intelligence
+analyticsService:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: privycs/analytics-service
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8085
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+# Notification Service - Multi-channel alerts
+notificationService:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: privycs/notification-service
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8086
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+# Worker Service - Background job processing
+workerService:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: privycs/worker-service
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8087
+  resources:
+    limits:
+      cpu: 400m
+      memory: 512Mi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+
+# Agent Registry - Distributed agent management
+agentRegistry:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: privycs/agent-registry
+    tag: ""
+  service:
+    type: ClusterIP
+    port: 8088
+  resources:
+    limits:
+      cpu: 300m
+      memory: 384Mi
+    requests:
+      cpu: 150m
+      memory: 192Mi
+
+# =============================================================================
+# INFRASTRUCTURE DEPENDENCIES
+# =============================================================================
+
+# PostgreSQL Database
+postgresql:
+  enabled: true
+  auth:
+    postgresPassword: "privycs_postgres_password"
+    username: "privycs"
+    password: "privycs_db_password"
+    database: "privycs"
+  primary:
+    persistence:
+      enabled: true
+      size: 20Gi
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+      requests:
+        cpu: 500m
+        memory: 1Gi
+
+# Redis Cache
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: "privycs_redis_password"
+  master:
+    persistence:
+      enabled: true
+      size: 8Gi
+    resources:
+      limits:
+        cpu: 500m
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 512Mi
+
+# NATS Message Queue
+nats:
+  enabled: true
+  jetstream:
+    enabled: true
+    memStorage:
+      enabled: true
+      size: 1Gi
+    fileStorage:
+      enabled: true
+      size: 10Gi
+  resources:
+    limits:
+      cpu: 500m
+      memory: 1Gi
+    requests:
+      cpu: 250m
+      memory: 512Mi
+
+# =============================================================================
+# OBSERVABILITY STACK
+# =============================================================================
+
+# Monitoring
+monitoring:
+  prometheus:
+    enabled: true
+    server:
+      retention: "30d"
+      resources:
+        limits:
+          cpu: 1000m
+          memory: 2Gi
+        requests:
+          cpu: 500m
+          memory: 1Gi
+  
+  grafana:
+    enabled: true
+    adminPassword: "privycs_grafana_admin"
+    resources:
+      limits:
+        cpu: 500m
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 512Mi
+
+# Distributed Tracing
+observability:
+  jaeger:
+    enabled: true
+    storage:
+      type: elasticsearch
+    resources:
+      limits:
+        cpu: 500m
+        memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 512Mi
+
+# =============================================================================
+# SECURITY CONFIGURATION
+# =============================================================================
+
+# Service Mesh (Istio integration)
+serviceMesh:
+  enabled: false
+  istio:
+    enabled: false
+    mTLS:
+      mode: STRICT
+
+# Security policies
+security:
+  podSecurityPolicy:
+    enabled: true
+  networkPolicy:
+    enabled: true
+    ingress:
+      enabled: true
+    egress:
+      enabled: true
+  
+  # RBAC Configuration
+  rbac:
+    enabled: true
+    serviceAccountName: privycs
+    
+  # Secret management
+  secrets:
+    encryption:
+      enabled: true
+      provider: vault
+    vault:
+      enabled: true
+      address: "https://vault.privycs.local:8200"
+
+# =============================================================================
+# NETWORKING CONFIGURATION
+# =============================================================================
+
+# Load Balancer
+loadBalancer:
+  enabled: true
+  type: nginx
+  
+# Ingress
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+
+# =============================================================================
+# BACKUP & DISASTER RECOVERY
+# =============================================================================
+
+# Backup configuration
+backup:
+  enabled: true
+  schedule: "0 2 * * *"  # Daily at 2 AM
+  retention: "30d"
+  storage:
+    type: s3
+    bucket: "privycs-backups"
+    
+# High Availability
+highAvailability:
+  enabled: true
+  multiAZ: true
+  crossRegion: false
