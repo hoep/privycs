@@ -100,8 +100,8 @@ jobs:
       
     - name: Install gosec
       run: |
-        curl -sfL https://raw.githubusercontent.com/securecodewarrior/gosec/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.20.0
-        echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
+        curl -sfL https://raw.githubusercontent.com/securecodewarrior/gosec/master/install.sh | sh -s -- -b ./bin v2.20.0
+        echo "$PWD/bin" >> $GITHUB_PATH
       
     - name: Run gosec security scan
       run: |
