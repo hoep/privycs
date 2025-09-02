@@ -1,0 +1,106 @@
+# Security - Compliance per CLAUDE.md
+*.key
+*.crt
+*.pem
+*.p12
+*.pfx
+secrets/
+.env
+.env.*
+!.env.example
+
+# Go
+*.so
+*.dylib
+*.test
+*.out
+go.work
+go.work.sum
+dist/
+build/
+bin/
+
+# Node.js / Vue.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+.eslintcache
+dist/
+build/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Docker
+.dockerignore
+
+# Logs
+logs/
+*.log
+
+# Database
+*.sqlite
+*.sqlite3
+*.db
+
+# Temporary files
+tmp/
+temp/
+.tmp/
+
+# Coverage reports
+coverage/
+*.cover
+*.prof
+
+# Test artifacts
+testdata/
+
+# Cache
+.cache/
+.parcel-cache/
+
+# Runtime data
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Compiled binary
+privycs
+privycs-*
+
+# Documentation build
+docs/_build/
+site/
+
+# Backup files
+*.bak
+*.backup
+*.old
+
+# Local development
+local/
+dev/
+
+# Package files
+*.deb
+*.rpm
+*.snap
+*.tar.gz
+*.zip
