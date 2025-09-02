@@ -1,0 +1,207 @@
+# Privycs Database Configuration - Bare Metal First
+# PostgreSQL configuration for native installations
+# Version: 1.0.0
+
+# Development Environment
+development:
+  adapter: postgresql
+  host: localhost
+  port: 5432
+  database: privycs_development
+  username: privycs
+  password: # Set via PRIVYCS_DB_PASSWORD environment variable
+  sslmode: disable
+  pool_size: 10
+  timeout: 5000
+  connect_timeout: 10
+  checkout_timeout: 5
+  # Field-level encryption
+  encryption_key_path: /etc/privycs/keys/field_encryption.key
+  # Connection pooling (PgBouncer)
+  pooler:
+    enabled: true
+    max_connections: 100
+    default_pool_size: 20
+    server_lifetime: 3600
+    server_idle_timeout: 600
+
+# Staging Environment
+staging:
+  adapter: postgresql
+  host: <%= ENV['PRIVYCS_DB_HOST'] || 'localhost' %>
+  port: <%= ENV['PRIVYCS_DB_PORT'] || 5432 %>
+  database: <%= ENV['PRIVYCS_DB_NAME'] || 'privycs_staging' %>
+  username: <%= ENV['PRIVYCS_DB_USER'] || 'privycs' %>
+  password: <%= ENV['PRIVYCS_DB_PASSWORD'] %>
+  sslmode: require
+  pool_size: 20
+  timeout: 5000
+  connect_timeout: 10
+  checkout_timeout: 5
+  # Field-level encryption
+  encryption_key_path: /etc/privycs/keys/field_encryption.key
+  # Connection pooling (PgBouncer)
+  pooler:
+    enabled: true
+    max_connections: 200
+    default_pool_size: 50
+    server_lifetime: 3600
+    server_idle_timeout: 600
+  # Read replicas for scaling
+  replicas:
+    - host: <%= ENV['PRIVYCS_DB_REPLICA1_HOST'] || 'localhost' %>
+      port: <%= ENV['PRIVYCS_DB_REPLICA1_PORT'] || 5432 %>
+    - host: <%= ENV['PRIVYCS_DB_REPLICA2_HOST'] || 'localhost' %>
+      port: <%= ENV['PRIVYCS_DB_REPLICA2_PORT'] || 5432 %>
+
+# Production Environment
+production:
+  adapter: postgresql
+  host: <%= ENV['PRIVYCS_DB_HOST'] %>
+  port: <%= ENV['PRIVYCS_DB_PORT'] || 5432 %>
+  database: <%= ENV['PRIVYCS_DB_NAME'] %>
+  username: <%= ENV['PRIVYCS_DB_USER'] %>
+  password: <%= ENV['PRIVYCS_DB_PASSWORD'] %>
+  sslmode: require
+  pool_size: 50
+  timeout: 5000
+  connect_timeout: 10
+  checkout_timeout: 5
+  # Field-level encryption
+  encryption_key_path: /etc/privycs/keys/field_encryption.key
+  # Connection pooling (PgBouncer)
+  pooler:
+    enabled: true
+    max_connections: 500
+    default_pool_size: 100
+    server_lifetime: 3600
+    server_idle_timeout: 600
+  # Read replicas for high availability
+  replicas:
+    - host: <%= ENV['PRIVYCS_DB_REPLICA1_HOST'] %>
+      port: <%= ENV['PRIVYCS_DB_REPLICA1_PORT'] || 5432 %>
+    - host: <%= ENV['PRIVYCS_DB_REPLICA2_HOST'] %>
+      port: <%= ENV['PRIVYCS_DB_REPLICA2_PORT'] || 5432 %>
+    - host: <%= ENV['PRIVYCS_DB_REPLICA3_HOST'] %>
+      port: <%= ENV['PRIVYCS_DB_REPLICA3_PORT'] || 5432 %>
+  # Performance monitoring
+  monitoring:
+    enabled: true
+    slow_query_log: true
+    slow_query_threshold: 1000 # milliseconds
+    log_connections: true
+    log_disconnections: true
+
+# Test Environment
+test:
+  adapter: postgresql
+  host: localhost
+  port: 5432
+  database: privycs_test
+  username: privycs
+  password: # Set via PRIVYCS_DB_PASSWORD environment variable
+  sslmode: disable
+  pool_size: 5
+  timeout: 5000
+  connect_timeout: 10
+  checkout_timeout: 5
+  # Field-level encryption (test key)
+  encryption_key_path: /tmp/privycs_test_encryption.key
+  # Minimal pooling for tests
+  pooler:
+    enabled: false
+
+# Global Configuration
+global:
+  # Migration settings
+  migration:
+    timeout: 300 # seconds
+    lock_timeout: 60 # seconds
+    statement_timeout: 120 # seconds
+  
+  # Backup settings
+  backup:
+    enabled: true
+    schedule: "0 2 * * *" # Daily at 2 AM
+    retention_days: 30
+    compression: true
+    location: /var/backups/privycs
+  
+  # Performance settings
+  performance:
+    shared_buffers: "256MB"
+    effective_cache_size: "1GB"
+    maintenance_work_mem: "64MB"
+    checkpoint_completion_target: 0.9
+    wal_buffers: "16MB"
+    default_statistics_target: 100
+    random_page_cost: 1.1
+    effective_io_concurrency: 200
+  
+  # Security settings
+  security:
+    log_statement: "mod" # Log all modifications
+    log_min_duration_statement: 1000 # Log slow queries
+    log_line_prefix: "%t [%p]: [%l-1] user=%u,db=%d,app=%a,client=%h "
+    max_connections: 200
+    password_encryption: "scram-sha-256"
+    ssl_cert_file: "/etc/ssl/certs/privycs-server.crt"
+    ssl_key_file: "/etc/ssl/private/privycs-server.key"
+    ssl_ca_file: "/etc/ssl/certs/privycs-ca.crt"
+  
+  # Logging configuration
+  logging:
+    level: info
+    format: json
+    destination: syslog
+    slow_query_threshold: 1000
+    connection_log: true
+    disconnection_log: true
+    ddl_log: true
+    checkpoint_log: true
+  
+  # Health checks
+  health:
+    enabled: true
+    interval: 30 # seconds
+    timeout: 10 # seconds
+    max_failures: 3
+    endpoints:
+      - path: /health/database
+        query: "SELECT 1"
+      - path: /health/replication
+        query: "SELECT * FROM pg_stat_replication"
+  
+  # Extensions
+  extensions:
+    required:
+      - uuid-ossp
+      - pgcrypto
+      - pg_stat_statements
+      - pg_trgm
+    optional:
+      - pg_partman
+      - timescaledb
+      - postgis
+
+# Environment-specific extensions
+extensions:
+  development:
+    - uuid-ossp
+    - pgcrypto
+    - pg_stat_statements
+  
+  staging:
+    - uuid-ossp
+    - pgcrypto
+    - pg_stat_statements
+    - pg_trgm
+    - pg_partman
+  
+  production:
+    - uuid-ossp
+    - pgcrypto
+    - pg_stat_statements
+    - pg_trgm
+    - pg_partman
+    - timescaledb
