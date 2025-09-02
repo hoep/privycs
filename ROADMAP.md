@@ -12,6 +12,14 @@
 
 Complete rewrite of Privycs platform starting from version 0.1.0, implementing enterprise-grade VPN management with multi-server orchestration, agent-based architecture, and comprehensive compliance frameworks. Development follows ULTRATHINK principles with mandatory quality gates at each milestone.
 
+**FUNDAMENTAL ARCHITECTURE PRINCIPLE: BARE METAL FIRST**
+
+All Privycs components are designed for **bare metal deployment as primary target**, with containerization (Docker/Kubernetes) as secondary deployment option:
+
+- **PRIMARY**: Native system installation (systemd services, host filesystem, direct OS integration)
+- **SECONDARY**: Container deployment (Docker, Kubernetes) as alternative packaging
+- **REASONING**: Maximum performance, direct OS integration, simplified production debugging, enterprise bare metal compatibility
+
 ---
 
 ## VERSION PROGRESSION STRATEGY
@@ -39,15 +47,16 @@ Complete rewrite of Privycs platform starting from version 0.1.0, implementing e
 
 #### Deliverables:
 - [x] Initialize Git repository with branch protection strategy
-- [x] Configure development environment (Go 1.21+, Node.js 20+, PostgreSQL 16+)
-- [x] Setup Docker and Docker Compose configurations
+- [x] Configure bare metal development environment (Go 1.19+, Node.js 20+, PostgreSQL 16+)
+- [x] Setup native installation scripts (PRIMARY) and Docker configurations (SECONDARY)
 - [x] Implement pre-commit hooks with security scanning
 - [x] Create CLAUDE.md compliance checker automation
 
 #### Quality Gates:
 - ✅ Git hooks operational with enhanced anti-spaghetti code enforcement
-- ✅ Docker builds successful for all base images
-- ✅ Development environment reproducible
+- ✅ Native builds successful for all services (PRIMARY)
+- ✅ Container builds available as alternative (SECONDARY)
+- ✅ Development environment reproducible on bare metal
 
 **ADDITIONAL ACHIEVEMENTS:**
 - ✅ Enhanced pre-commit script with file size limits (500/300/400/600/800 lines)
@@ -114,21 +123,39 @@ Complete rewrite of Privycs platform starting from version 0.1.0, implementing e
 - Advanced Istio configuration: Virtual Services, Destination Rules, Policies
 - Comprehensive security: Network Policies, Pod Security Standards
 
-### Milestone 1.4: Database Architecture (v0.1.7 - v0.1.9)
-**Week 4**
+### Milestone 1.4: Database Architecture (v0.1.7 - v0.1.9) 🚧 IN PROGRESS
+**Week 4** - **BARE METAL FIRST Implementation**
+**Status:** IN PROGRESS (September 2, 2025)
 
-#### Deliverables:
-- [ ] PostgreSQL 16 cluster with replication
-- [ ] Database migration framework (golang-migrate)
-- [ ] Field-level encryption implementation
-- [ ] Connection pooling with PgBouncer
-- [ ] Backup and recovery procedures
+#### Deliverables (PRIMARY: Bare Metal):
+- ✅ PostgreSQL 16 native installation scripts (Ubuntu/Debian, CentOS/RHEL)
+- [ ] Bare metal cluster configuration with replication
+- [ ] golang-migrate framework for native deployments
+- [ ] Field-level encryption with host filesystem key storage
+- ✅ Native connection pooling (PgBouncer systemd service)
+- ✅ Cron-based backup/recovery procedures for bare metal
+- [ ] Docker Compose alternative (SECONDARY deployment option)
 
 #### Quality Gates:
-- Database performance < 50ms for simple queries
-- Encryption/decryption functional
-- Automated backup verification passing
-- Migration rollback tested
+- Database performance < 50ms for simple queries on bare metal (PENDING)
+- Native encryption/decryption functional (PENDING)
+- Automated bare metal backup verification passing (IMPLEMENTED)
+- Migration rollback tested on native installation (PENDING)
+
+**IMPLEMENTATION PROGRESS:**
+- ✅ PostgreSQL 16 installation scripts for Ubuntu/Debian and CentOS/RHEL (1,021 lines)
+- ✅ PgBouncer systemd service with native configuration (419 lines)
+- ✅ Database schema migration 001_create_users with complete user management (185 lines)
+- ✅ Enterprise backup system with retention and monitoring (417 lines)
+- ✅ Multi-distro support with automatic OS detection
+- ✅ Native systemd integration with health monitoring
+- ✅ Bare metal credential management and security
+
+**NEXT STEPS:**
+- Field-level encryption implementation with AES-256-GCM
+- golang-migrate CLI integration for bare metal deployments
+- PostgreSQL replication setup (master-slave configuration)
+- Performance testing and optimization
 
 ### Phase 1 Verification Checkpoint:
 - [ ] All CI/CD pipelines operational
@@ -141,16 +168,19 @@ Complete rewrite of Privycs platform starting from version 0.1.0, implementing e
 ## PHASE 2: CORE MICROSERVICES (v0.2.0 - v0.2.9)
 **Timeline:** Month 2 (Weeks 5-8)  
 **Goal:** Implement Clean Architecture microservices foundation
+**Architecture:** BARE METAL FIRST - Native systemd services with Docker alternatives
 
 ### Milestone 2.1: API Gateway Service (v0.2.0 - v0.2.2)
-**Week 5**
+**Week 5** - **BARE METAL FIRST Implementation**
 
-#### Deliverables:
-- [ ] Fiber v3 API gateway with rate limiting
-- [ ] JWT authentication middleware
-- [ ] Request/response validation
-- [ ] OpenAPI 3.1 specification
-- [ ] Circuit breaker implementation
+#### Deliverables (PRIMARY: Bare Metal):
+- [ ] Native Go API gateway with systemd service configuration
+- [ ] Fiber v3 with rate limiting for bare metal deployment
+- [ ] JWT authentication middleware with host filesystem key storage
+- [ ] Request/response validation optimized for native performance
+- [ ] OpenAPI 3.1 specification with bare metal endpoints
+- [ ] Circuit breaker implementation for native service communication
+- [ ] Docker containerization as secondary deployment option
 
 #### Domain Entities:
 ```go
@@ -349,15 +379,16 @@ Complete rewrite of Privycs platform starting from version 0.1.0, implementing e
 ## PHASE 4: VPN IMPLEMENTATION (v0.4.0 - v0.4.9)
 **Timeline:** Month 4 (Weeks 13-16)  
 **Goal:** Implement multi-protocol VPN management
+**Architecture:** BARE METAL FIRST - Direct OS integration with native VPN tools
 
 ### Milestone 4.1: VPN Service Core (v0.4.0 - v0.4.2)
-**Week 13**
+**Week 13** - **BARE METAL FIRST Implementation**
 
-#### Deliverables:
-- [ ] VPN service with protocol abstraction
-- [ ] Interface management system
-- [ ] Peer configuration engine
-- [ ] IP address pool management
+#### Deliverables (PRIMARY: Bare Metal):
+- [ ] Native VPN service with direct WireGuard/OpenVPN integration
+- [ ] System-level interface management (ip, wg-quick, systemd)
+- [ ] Host filesystem peer configuration engine
+- [ ] Native IP address pool management with OS routing tables
 - [ ] DNS configuration system
 
 #### Domain Entities:
