@@ -11,6 +11,7 @@ import (
 
 	"github.com/hoep/privycs/internal/api-gateway/application"
 	"github.com/hoep/privycs/internal/api-gateway/config"
+	"github.com/hoep/privycs/internal/api-gateway/infrastructure/auth"
 	"github.com/hoep/privycs/internal/api-gateway/infrastructure/fiber"
 	"github.com/hoep/privycs/internal/api-gateway/infrastructure/monitoring"
 	"github.com/hoep/privycs/internal/api-gateway/presentation"
@@ -24,68 +25,128 @@ var (
 )
 
 func main() {
-	// ULTRATHINK: Enterprise logging from start
-	log.Printf("Starting Privycs API Gateway %s (Build: %s, Commit: %s)", Version, BuildTime, GitCommit)
+	log.Printf("Starting Privycs API Gateway %s", Version)
 
-	// Load configuration
+	if err := runServer(); err != nil {
+		log.Fatalf("Server failed: %v", err)
+	}
+}
+
+// runServer initializes and runs the API Gateway server
+func runServer() error {
+	cfg, err := initializeConfig()
+	if err != nil {
+		return err
+	}
+
+	services, err := initializeServices(cfg)
+	if err != nil {
+		return err
+	}
+	defer services.Cleanup()
+
+	return startAndWaitForShutdown(services, cfg.Server.ListenAddress)
+}
+
+// initializeConfig loads and validates configuration
+func initializeConfig() (*config.Config, error) {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("Failed to load configuration: %v", err)
+		return nil, fmt.Errorf("failed to load configuration: %w", err)
 	}
 
-	// ULTRATHINK: Security validation at startup
 	if err := validateSecurityConfig(cfg); err != nil {
-		log.Fatalf("Security configuration validation failed: %v", err)
+		return nil, fmt.Errorf("security validation failed: %w", err)
 	}
 
-	// Initialize monitoring (Prometheus, tracing)
+	return cfg, nil
+}
+
+// Services holds initialized service components
+type Services struct {
+	App        *application.Application
+	JWTManager *auth.JWTManager
+	Server     *fiber.Server
+	cancel     context.CancelFunc
+}
+
+// Cleanup performs graceful cleanup of all services
+func (s *Services) Cleanup() {
+	if s.App != nil {
+		s.App.Shutdown()
+	}
+	if s.cancel != nil {
+		s.cancel()
+	}
+}
+
+// initializeServices creates and initializes all service components
+func initializeServices(cfg *config.Config) (*Services, error) {
 	monitoring.Initialize(&cfg.Monitoring)
 
-	// Create application context with cancellation
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 
-	// Initialize application layer
 	app, err := application.NewApplication(ctx, cfg)
 	if err != nil {
-		log.Fatalf("Failed to initialize application: %v", err)
+		cancel()
+		return nil, fmt.Errorf("failed to initialize application: %w", err)
 	}
-	defer app.Shutdown()
 
-	// Initialize Fiber server with ULTRATHINK security
+	jwtManager, err := auth.NewJWTManager(&cfg.Security)
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("failed to initialize JWT manager: %w", err)
+	}
+
+	server := setupServer(cfg, app, jwtManager)
+
+	return &Services{
+		App:        app,
+		JWTManager: jwtManager,
+		Server:     server,
+		cancel:     cancel,
+	}, nil
+}
+
+// setupServer configures the Fiber server with middleware and routes
+func setupServer(cfg *config.Config, app *application.Application, jwtManager *auth.JWTManager) *fiber.Server {
 	server := fiber.NewServer(&cfg.Server)
+	server.SetupMiddleware(&cfg.RateLimit, &cfg.Security)
+	presentation.SetupRoutes(server, app, jwtManager)
+	return server
+}
 
-	// Setup presentation layer routes
-	presentation.SetupRoutes(server, app)
-
-	// Graceful shutdown handling
+// startAndWaitForShutdown starts the server and handles shutdown signals
+func startAndWaitForShutdown(services *Services, address string) error {
 	shutdownChan := make(chan os.Signal, 1)
 	signal.Notify(shutdownChan, os.Interrupt, syscall.SIGTERM)
 
-	// Start server in goroutine
 	serverErrors := make(chan error, 1)
 	go func() {
-		log.Printf("API Gateway listening on %s", cfg.Server.ListenAddress)
-		serverErrors <- server.Listen(cfg.Server.ListenAddress)
+		log.Printf("API Gateway listening on %s", address)
+		serverErrors <- services.Server.Listen(address)
 	}()
 
-	// Wait for shutdown signal or server error
 	select {
 	case err := <-serverErrors:
-		log.Fatalf("Server error: %v", err)
+		return fmt.Errorf("server error: %w", err)
 	case sig := <-shutdownChan:
-		log.Printf("Received signal %v, starting graceful shutdown...", sig)
-
-		// ULTRATHINK: Graceful shutdown with timeout
-		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer shutdownCancel()
-
-		if err := server.ShutdownWithContext(shutdownCtx); err != nil {
-			log.Printf("Error during shutdown: %v", err)
-		}
-
-		log.Println("API Gateway shutdown complete")
+		log.Printf("Received signal %v, shutting down...", sig)
+		return gracefulShutdown(services.Server)
 	}
+}
+
+// gracefulShutdown performs graceful server shutdown
+func gracefulShutdown(server *fiber.Server) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	if err := server.ShutdownWithContext(ctx); err != nil {
+		return fmt.Errorf("shutdown failed: %w", err)
+	}
+
+	log.Println("API Gateway shutdown complete")
+	return nil
 }
 
 // validateSecurityConfig ensures all security requirements are met

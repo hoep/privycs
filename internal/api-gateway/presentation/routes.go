@@ -3,12 +3,13 @@ package presentation
 import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/hoep/privycs/internal/api-gateway/application"
+	"github.com/hoep/privycs/internal/api-gateway/infrastructure/auth"
 	fiberServer "github.com/hoep/privycs/internal/api-gateway/infrastructure/fiber"
 )
 
 // SetupRoutes configures all HTTP routes
 // ULTRATHINK: Enterprise API routing with security middleware
-func SetupRoutes(server *fiberServer.Server, app *application.Application) {
+func SetupRoutes(server *fiberServer.Server, app *application.Application, jwtManager *auth.JWTManager) {
 	// Get the underlying Fiber app
 	fiberApp := server.App()
 
@@ -24,21 +25,24 @@ func SetupRoutes(server *fiberServer.Server, app *application.Application) {
 	// API v1 routes
 	v1 := fiberApp.Group("/api/v1")
 
-	// Authentication routes
-	auth := v1.Group("/auth")
-	setupAuthRoutes(auth, app)
+	// Authentication routes (no JWT required)
+	authGroup := v1.Group("/auth")
+	setupAuthRoutes(authGroup, app, jwtManager)
 
-	// Token management routes
+	// Token management routes (JWT required)
 	tokens := v1.Group("/tokens")
-	setupTokenRoutes(tokens, app)
+	tokens.Use(jwtManager.Middleware())
+	setupTokenRoutes(tokens, app, jwtManager)
 
-	// Admin routes with additional security
+	// Admin routes with additional security (JWT + admin role required)
 	admin := v1.Group("/admin")
-	setupAdminRoutes(admin, app)
+	admin.Use(jwtManager.Middleware())
+	admin.Use(jwtManager.RequireRole("admin"))
+	setupAdminRoutes(admin, app, jwtManager)
 }
 
 // setupAuthRoutes configures authentication endpoints
-func setupAuthRoutes(router fiber.Router, app *application.Application) {
+func setupAuthRoutes(router fiber.Router, app *application.Application, jwtManager *auth.JWTManager) {
 	// ULTRATHINK: Authentication endpoints with enterprise security
 	router.Post("/login", func(c *fiber.Ctx) error {
 		return c.JSON(map[string]string{"message": "Login endpoint - implementation pending"})
@@ -54,7 +58,7 @@ func setupAuthRoutes(router fiber.Router, app *application.Application) {
 }
 
 // setupTokenRoutes configures token management endpoints
-func setupTokenRoutes(router fiber.Router, app *application.Application) {
+func setupTokenRoutes(router fiber.Router, app *application.Application, jwtManager *auth.JWTManager) {
 	// ULTRATHINK: Token management with comprehensive security
 	router.Post("/create", func(c *fiber.Ctx) error {
 		return c.JSON(map[string]string{"message": "Token creation endpoint - implementation pending"})
@@ -70,7 +74,7 @@ func setupTokenRoutes(router fiber.Router, app *application.Application) {
 }
 
 // setupAdminRoutes configures administrative endpoints
-func setupAdminRoutes(router fiber.Router, app *application.Application) {
+func setupAdminRoutes(router fiber.Router, app *application.Application, jwtManager *auth.JWTManager) {
 	// ULTRATHINK: Admin endpoints with elevated security requirements
 	router.Get("/metrics", func(c *fiber.Ctx) error {
 		return c.JSON(map[string]string{"message": "Metrics endpoint - implementation pending"})
