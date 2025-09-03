@@ -24,14 +24,14 @@ type User struct {
 
 // VPNInterface represents a VPN interface entity for encryption purposes
 type VPNInterface struct {
-	ID                   string
-	PrivateKey           string
-	EncryptedKey         *encryption.EncryptedField
-	PreSharedKey         string
-	EncryptedPSK         *encryption.EncryptedField
-	Config               string
-	EncryptedConfig      *encryption.EncryptedField
-	Metadata             map[string]interface{}
+	ID              string
+	PrivateKey      string
+	EncryptedKey    *encryption.EncryptedField
+	PreSharedKey    string
+	EncryptedPSK    *encryption.EncryptedField
+	Config          string
+	EncryptedConfig *encryption.EncryptedField
+	Metadata        map[string]interface{}
 }
 
 // EncryptedString represents an encrypted string field in the database
