@@ -45,7 +45,40 @@ docs: 📚 update API documentation for security endpoints
 
 **ENTERPRISE-READY bedeutet: NULL HARDCODING - ALLES DYNAMISCH**
 
-### 3. CODING COMPLIANCE - ABSOLUTE EINHALTUNG
+### 3. GIT COMMIT ENFORCEMENT - ABSOLUTES VERBOT
+
+**--no-verify ist zukünftig ABSOLUT VERBOTEN!**
+
+**UNTER KEINEN UMSTÄNDEN** darf ein Git Commit mit `--no-verify` durchgeführt werden:
+- **NIEMALS** `git commit --no-verify` verwenden
+- **NIEMALS** Pre-commit Hooks umgehen
+- **ALLE** Pre-commit Violations MÜSSEN behoben werden
+- **ALLE** Quality Gates MÜSSEN bestanden werden
+
+**Die Pre-commit Hooks sind VERBINDLICH und UNUMGEHBAR**
+
+**RICHTIG:**
+```bash
+git commit -m "feat: implement feature with proper tests and compliance"
+# Alle Pre-commit Checks laufen durch und bestehen
+```
+
+**ABSOLUT VERBOTEN:**
+```bash
+git commit --no-verify -m "feat: implement feature" 
+git commit -n -m "feat: implement feature"
+```
+
+**WENN PRE-COMMIT FEHLSCHLÄGT:**
+1. Test-Dateien erstellen für 80%+ Coverage
+2. God Objects refactoren (≤15 Felder)
+3. Function Complexity beheben (≤50 Zeilen)
+4. ALLE Violations beheben
+5. DANN erst commiten
+
+**KEINE AUSNAHMEN. KEINE UMGEHUNG. COMPLIANCE ODER KEIN COMMIT.**
+
+### 4. CODING COMPLIANCE - ABSOLUTE EINHALTUNG
 
 **JEDES CODING** muss in **ABSOLUTER COMPLIANCE** zu den Coding-Regeln in SPECIFICATION.md erfolgen:
 

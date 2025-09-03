@@ -90,8 +90,9 @@ func (v *Validator) getNumericValue(value interface{}) (float64, bool) {
 
 func (v *Validator) evaluateCondition(data map[string]interface{}, condition string) bool {
 	// Simple condition evaluation: "field=value" or "field!=value"
-	if strings.Contains(condition, "=") {
-		parts := strings.SplitN(condition, "=", 2)
+	if strings.Contains(condition, "!=") {
+		// Handle negation first
+		parts := strings.SplitN(condition, "!=", 2)
 		if len(parts) != 2 {
 			return false
 		}
@@ -104,11 +105,19 @@ func (v *Validator) evaluateCondition(data map[string]interface{}, condition str
 			return false
 		}
 
-		// Handle negation
-		if strings.HasSuffix(field, "!") {
-			field = strings.TrimSuffix(field, "!")
-			actualValue, exists = data[field]
-			return exists && fmt.Sprintf("%v", actualValue) != expectedValue
+		return fmt.Sprintf("%v", actualValue) != expectedValue
+	} else if strings.Contains(condition, "=") {
+		parts := strings.SplitN(condition, "=", 2)
+		if len(parts) != 2 {
+			return false
+		}
+
+		field := strings.TrimSpace(parts[0])
+		expectedValue := strings.TrimSpace(parts[1])
+
+		actualValue, exists := data[field]
+		if !exists {
+			return false
 		}
 
 		return fmt.Sprintf("%v", actualValue) == expectedValue
