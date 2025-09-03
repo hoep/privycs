@@ -109,8 +109,15 @@ func TestCircuitBreaker_Execute_Success_StateRemainsClosed(t *testing.T) {
 
 func TestCircuitBreaker_Execute_MultipleFailures_OpensCircuit(t *testing.T) {
 	config := &Config{
+		Name:        "test-breaker",
+		MaxRequests: 1,
+		Interval:    time.Second,
+		Timeout:     time.Second,
 		ReadyToTrip: func(counts Counts) bool {
 			return counts.ConsecutiveFailures >= 3
+		},
+		IsSuccessful: func(err error) bool {
+			return err == nil
 		},
 	}
 	cb := NewCircuitBreaker(config)
