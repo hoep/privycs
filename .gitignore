@@ -104,3 +104,6 @@ dev/
 *.snap
 *.tar.gz
 *.zip
+
+# UI Templates (commercial license - not to be committed)
+ui-templates/

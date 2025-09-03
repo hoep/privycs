@@ -36,6 +36,16 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+// TokenRequest holds parameters for token generation
+type TokenRequest struct {
+	UserID      string   `json:"user_id"`
+	Username    string   `json:"username"`
+	Email       string   `json:"email"`
+	Roles       []string `json:"roles"`
+	Permissions []string `json:"permissions"`
+	MFAVerified bool     `json:"mfa_verified"`
+}
+
 // NewJWTManager creates a new JWT manager with filesystem key storage
 func NewJWTManager(config *config.SecurityConfig) (*JWTManager, error) {
 	manager := &JWTManager{
@@ -56,54 +66,78 @@ func (j *JWTManager) loadKeys() error {
 		return fmt.Errorf("JWT key path not configured")
 	}
 
-	// Load private key
+	if err := j.loadPrivateKey(); err != nil {
+		return err
+	}
+
+	return j.loadPublicKey()
+}
+
+// loadPrivateKey loads and parses the private key
+func (j *JWTManager) loadPrivateKey() error {
 	privateKeyPath := j.config.JWTKeyPath + "/private.pem"
 	privateKeyData, err := os.ReadFile(privateKeyPath)
 	if err != nil {
-		// Generate keys if they don't exist
 		if os.IsNotExist(err) {
 			return j.generateAndStoreKeys()
 		}
 		return fmt.Errorf("failed to read private key: %w", err)
 	}
 
-	// Parse private key
-	privateKeyBlock, _ := pem.Decode(privateKeyData)
-	if privateKeyBlock == nil {
-		return fmt.Errorf("failed to decode private key PEM")
-	}
-
-	privateKey, err := x509.ParsePKCS1PrivateKey(privateKeyBlock.Bytes)
+	privateKey, err := j.parsePrivateKeyData(privateKeyData)
 	if err != nil {
-		return fmt.Errorf("failed to parse private key: %w", err)
+		return err
 	}
-	j.privateKey = privateKey
 
-	// Load public key
+	j.privateKey = privateKey
+	return nil
+}
+
+// loadPublicKey loads and parses the public key
+func (j *JWTManager) loadPublicKey() error {
 	publicKeyPath := j.config.JWTKeyPath + "/public.pem"
 	publicKeyData, err := os.ReadFile(publicKeyPath)
 	if err != nil {
 		return fmt.Errorf("failed to read public key: %w", err)
 	}
 
-	// Parse public key
-	publicKeyBlock, _ := pem.Decode(publicKeyData)
+	publicKey, err := j.parsePublicKeyData(publicKeyData)
+	if err != nil {
+		return err
+	}
+
+	j.publicKey = publicKey
+	return nil
+}
+
+// parsePrivateKeyData parses PEM-encoded private key data
+func (j *JWTManager) parsePrivateKeyData(data []byte) (*rsa.PrivateKey, error) {
+	privateKeyBlock, _ := pem.Decode(data)
+	if privateKeyBlock == nil {
+		return nil, fmt.Errorf("failed to decode private key PEM")
+	}
+
+	return x509.ParsePKCS1PrivateKey(privateKeyBlock.Bytes)
+}
+
+// parsePublicKeyData parses PEM-encoded public key data
+func (j *JWTManager) parsePublicKeyData(data []byte) (*rsa.PublicKey, error) {
+	publicKeyBlock, _ := pem.Decode(data)
 	if publicKeyBlock == nil {
-		return fmt.Errorf("failed to decode public key PEM")
+		return nil, fmt.Errorf("failed to decode public key PEM")
 	}
 
 	publicKeyInterface, err := x509.ParsePKIXPublicKey(publicKeyBlock.Bytes)
 	if err != nil {
-		return fmt.Errorf("failed to parse public key: %w", err)
+		return nil, fmt.Errorf("failed to parse public key: %w", err)
 	}
 
 	publicKey, ok := publicKeyInterface.(*rsa.PublicKey)
 	if !ok {
-		return fmt.Errorf("public key is not RSA")
+		return nil, fmt.Errorf("public key is not RSA")
 	}
-	j.publicKey = publicKey
 
-	return nil
+	return publicKey, nil
 }
 
 // generateAndStoreKeys generates new RSA key pair and stores in filesystem
@@ -154,22 +188,22 @@ func (j *JWTManager) generateAndStoreKeys() error {
 }
 
 // GenerateToken creates a new JWT token with enterprise claims
-func (j *JWTManager) GenerateToken(userID, username, email string, roles, permissions []string, mfaVerified bool) (string, error) {
+func (j *JWTManager) GenerateToken(req TokenRequest) (string, error) {
 	now := time.Now()
 	claims := &Claims{
-		UserID:      userID,
-		Username:    username,
-		Email:       email,
-		Roles:       roles,
-		Permissions: permissions,
-		MFAVerified: mfaVerified,
+		UserID:      req.UserID,
+		Username:    req.Username,
+		Email:       req.Email,
+		Roles:       req.Roles,
+		Permissions: req.Permissions,
+		MFAVerified: req.MFAVerified,
 		SessionID:   generateSessionID(),
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(j.config.TokenExpiry)),
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
 			Issuer:    "privycs-api-gateway",
-			Subject:   userID,
+			Subject:   req.UserID,
 			Audience:  []string{"privycs"},
 		},
 	}

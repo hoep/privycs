@@ -3,6 +3,8 @@ package fiber
 import (
 	"context"
 	"log"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -16,6 +18,8 @@ import (
 
 	"github.com/hoep/privycs/internal/api-gateway/config"
 )
+
+// OpenAPI specification will be read from filesystem instead of embedding
 
 // Server represents the Fiber HTTP server
 // ULTRATHINK: Enterprise-grade HTTP server with security middleware
@@ -58,22 +62,23 @@ func NewServer(cfg *config.ServerConfig) *Server {
 
 // SetupMiddleware configures all enterprise middleware for bare metal deployment
 func (s *Server) SetupMiddleware(rateLimitCfg *config.RateLimitConfig, securityCfg *config.SecurityConfig) {
-	// ULTRATHINK: Security middleware first
+	s.setupCoreMiddleware()
+	s.setupSecurityMiddleware(securityCfg)
+	s.setupOptionalMiddleware(rateLimitCfg, securityCfg)
+	s.setupOpenAPIMiddleware()
+}
+
+// setupCoreMiddleware configures essential middleware
+func (s *Server) setupCoreMiddleware() {
 	s.app.Use(recover.New(recover.Config{
 		EnableStackTrace: true,
 	}))
-
-	// Request ID for tracing
 	s.app.Use(requestid.New())
+	s.setupLoggingMiddleware()
+}
 
-	// Structured logging middleware
-	s.app.Use(logger.New(logger.Config{
-		Format:     `{"time":"${time}","level":"info","method":"${method}","url":"${url}","status":${status},"latency":"${latency}","ip":"${ip}","user_agent":"${ua}","request_id":"${locals:requestid}"}` + "\n",
-		TimeFormat: time.RFC3339,
-		TimeZone:   "UTC",
-	}))
-
-	// Security headers (Helmet)
+// setupSecurityMiddleware configures security-related middleware
+func (s *Server) setupSecurityMiddleware(securityCfg *config.SecurityConfig) {
 	s.app.Use(helmet.New(helmet.Config{
 		XSSProtection:         "1; mode=block",
 		ContentTypeNosniff:    "nosniff",
@@ -83,53 +88,159 @@ func (s *Server) SetupMiddleware(rateLimitCfg *config.RateLimitConfig, securityC
 		ReferrerPolicy:        "strict-origin-when-cross-origin",
 	}))
 
-	// CORS configuration
-	if s.config.CORSEnabled {
-		s.app.Use(cors.New(cors.Config{
-			AllowOrigins:     getAllowedOrigins(s.config.CORSOrigins),
-			AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS",
-			AllowHeaders:     "Origin,Content-Type,Accept,Authorization,X-Request-ID",
-			AllowCredentials: true,
-			MaxAge:           300,
-		}))
+	s.setupCustomSecurityHeaders(securityCfg)
+}
+
+// setupOptionalMiddleware configures conditional middleware
+func (s *Server) setupOptionalMiddleware(rateLimitCfg *config.RateLimitConfig, securityCfg *config.SecurityConfig) {
+	s.setupCORSMiddleware()
+	s.setupCompressionMiddleware()
+	s.setupRateLimitingMiddleware(rateLimitCfg)
+}
+
+// setupLoggingMiddleware configures structured logging
+func (s *Server) setupLoggingMiddleware() {
+	s.app.Use(logger.New(logger.Config{
+		Format:     `{"time":"${time}","level":"info","method":"${method}","url":"${url}","status":${status},"latency":"${latency}","ip":"${ip}","user_agent":"${ua}","request_id":"${locals:requestid}"}` + "\n",
+		TimeFormat: time.RFC3339,
+		TimeZone:   "UTC",
+	}))
+}
+
+// setupCORSMiddleware configures CORS if enabled
+func (s *Server) setupCORSMiddleware() {
+	if !s.config.CORSEnabled {
+		return
 	}
 
-	// Compression for bare metal performance
-	if s.config.EnableCompression {
-		s.app.Use(compress.New(compress.Config{
-			Level: compress.LevelBestSpeed, // Optimized for bare metal
-		}))
+	s.app.Use(cors.New(cors.Config{
+		AllowOrigins:     getAllowedOrigins(s.config.CORSOrigins),
+		AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS",
+		AllowHeaders:     "Origin,Content-Type,Accept,Authorization,X-Request-ID",
+		AllowCredentials: true,
+		MaxAge:           300,
+	}))
+}
+
+// setupCompressionMiddleware configures compression if enabled
+func (s *Server) setupCompressionMiddleware() {
+	if !s.config.EnableCompression {
+		return
 	}
 
-	// Enterprise-grade rate limiting
-	if rateLimitCfg.Enabled {
-		s.app.Use(limiter.New(limiter.Config{
-			Max:        int(rateLimitCfg.GlobalLimit),
-			Expiration: rateLimitCfg.GlobalWindow,
-			KeyGenerator: func(c *fiber.Ctx) string {
-				// IP-based rate limiting for bare metal deployment
-				return c.IP()
+	s.app.Use(compress.New(compress.Config{
+		Level: compress.LevelBestSpeed,
+	}))
+}
+
+// setupRateLimitingMiddleware configures rate limiting if enabled
+func (s *Server) setupRateLimitingMiddleware(rateLimitCfg *config.RateLimitConfig) {
+	if !rateLimitCfg.Enabled {
+		return
+	}
+
+	s.app.Use(limiter.New(limiter.Config{
+		Max:        int(rateLimitCfg.GlobalLimit),
+		Expiration: rateLimitCfg.GlobalWindow,
+		KeyGenerator: func(c *fiber.Ctx) string {
+			return c.IP()
+		},
+		LimitReached:           createRateLimitHandler(rateLimitCfg),
+		SkipFailedRequests:     false,
+		SkipSuccessfulRequests: false,
+		Storage:                nil,
+	}))
+}
+
+// setupCustomSecurityHeaders applies custom security headers
+func (s *Server) setupCustomSecurityHeaders(securityCfg *config.SecurityConfig) {
+	if len(securityCfg.Headers) == 0 {
+		return
+	}
+
+	s.app.Use(func(c *fiber.Ctx) error {
+		for key, value := range securityCfg.Headers {
+			c.Set(key, value)
+		}
+		return c.Next()
+	})
+}
+
+// setupOpenAPIMiddleware configures OpenAPI documentation endpoints
+func (s *Server) setupOpenAPIMiddleware() {
+	s.setupOpenAPISpecEndpoint()
+	s.setupDocsIndexEndpoint()
+	s.setupHealthCheckEndpoint()
+}
+
+// setupOpenAPISpecEndpoint serves OpenAPI specification YAML
+func (s *Server) setupOpenAPISpecEndpoint() {
+	s.app.Get("/api/docs/openapi.yaml", func(c *fiber.Ctx) error {
+		c.Set("Content-Type", "application/yaml")
+		c.Set("Cache-Control", "public, max-age=3600")
+
+		wd, err := os.Getwd()
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error":   "Failed to determine working directory",
+				"message": "API documentation temporarily unavailable",
+			})
+		}
+
+		specPath := filepath.Join(wd, "api", "openapi", "privycs-api-gateway.yaml")
+		data, err := os.ReadFile(specPath)
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error":   "Failed to load OpenAPI specification",
+				"message": "API documentation temporarily unavailable",
+			})
+		}
+
+		return c.Send(data)
+	})
+}
+
+// setupDocsIndexEndpoint serves API documentation index
+func (s *Server) setupDocsIndexEndpoint() {
+	s.app.Get("/api/docs", func(c *fiber.Ctx) error {
+		return c.JSON(fiber.Map{
+			"name":        "Privycs API Gateway Documentation",
+			"version":     "v2.0.1",
+			"description": "Enterprise-grade API Gateway with bare metal optimizations",
+			"openapi": fiber.Map{
+				"version": "3.1.0",
+				"url":     "/api/docs/openapi.yaml",
 			},
-			LimitReached: func(c *fiber.Ctx) error {
-				return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
-					"error":       "Rate limit exceeded",
-					"message":     "Too many requests from this IP address",
-					"retry_after": int(rateLimitCfg.GlobalWindow.Seconds()),
-				})
+			"endpoints": fiber.Map{
+				"specification": "/api/docs/openapi.yaml",
+				"health":        "/api/v1/health",
+				"auth":          "/api/v1/auth/login",
+				"admin":         "/api/v1/admin/*",
 			},
-			SkipFailedRequests:     false,
-			SkipSuccessfulRequests: false,
-			Storage:                nil, // Use memory storage for bare metal
-		}))
-	}
+		})
+	})
+}
 
-	// Custom security headers
-	if len(securityCfg.Headers) > 0 {
-		s.app.Use(func(c *fiber.Ctx) error {
-			for key, value := range securityCfg.Headers {
-				c.Set(key, value)
-			}
-			return c.Next()
+// setupHealthCheckEndpoint serves health check endpoint
+func (s *Server) setupHealthCheckEndpoint() {
+	s.app.Get("/api/v1/health", func(c *fiber.Ctx) error {
+		return c.JSON(fiber.Map{
+			"status":    "healthy",
+			"timestamp": time.Now().UTC().Format(time.RFC3339),
+			"service":   "api-gateway",
+			"version":   "v2.0.1",
+			"uptime":    "operational",
+		})
+	})
+}
+
+// createRateLimitHandler creates rate limit error handler
+func createRateLimitHandler(rateLimitCfg *config.RateLimitConfig) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+			"error":       "Rate limit exceeded",
+			"message":     "Too many requests from this IP address",
+			"retry_after": int(rateLimitCfg.GlobalWindow.Seconds()),
 		})
 	}
 }
