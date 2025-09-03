@@ -194,7 +194,7 @@ func (uc *RoleUseCase) GetRole(ctx context.Context, roleID entities.RoleID, acto
 	if cached, err := uc.cacheRepo.Get(ctx, cacheKey); err == nil && cached != nil {
 		if role, ok := cached.(*entities.Role); ok {
 			userCount, _ := uc.roleRepo.CountUsersByRole(ctx, roleID)
-			uc.createAuditLog(entities.AuditActionDataAccessed, "role", roleID, actorContext)
+			uc.createAuditLog(entities.AuditActionDataAccessed, "role", entities.UserID(roleID), actorContext)
 			return uc.toRoleResponse(role, userCount), nil
 		}
 	}
@@ -216,7 +216,7 @@ func (uc *RoleUseCase) GetRole(ctx context.Context, roleID entities.RoleID, acto
 	userCount, _ := uc.roleRepo.CountUsersByRole(ctx, roleID)
 
 	// Create audit log
-	uc.createAuditLog(entities.AuditActionDataAccessed, "role", roleID, actorContext)
+	uc.createAuditLog(entities.AuditActionDataAccessed, "role", entities.UserID(roleID), actorContext)
 
 	return uc.toRoleResponse(role, userCount), nil
 }

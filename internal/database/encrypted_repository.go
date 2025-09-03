@@ -267,12 +267,12 @@ func (ver *VPNEncryptedRepository) EncryptVPNSensitiveData(ctx context.Context, 
 
 		// Store encrypted fields
 		if encPrivateKey, exists := encrypted["private_key"]; exists {
-			config.EncryptedPrivateKey = encPrivateKey
+			config.EncryptedKey = encPrivateKey
 			config.PrivateKey = "" // Clear plaintext
 		}
 		if encPreSharedKey, exists := encrypted["pre_shared_key"]; exists {
-			config.EncryptedPreSharedKey = encPreSharedKey
-			config.PreSharedKey = nil // Clear plaintext
+			config.EncryptedPSK = encPreSharedKey
+			config.PreSharedKey = "" // Clear plaintext
 		}
 	}
 
