@@ -6,6 +6,21 @@ import (
 	"time"
 )
 
+// Helper functions for tests
+func containsString(s, substr string) bool {
+	return len(s) >= len(substr) && s[:len(substr)] == substr || len(s) > len(substr) && containsStringRec(s[1:], substr)
+}
+
+func containsStringRec(s, substr string) bool {
+	if len(s) < len(substr) {
+		return false
+	}
+	if s[:len(substr)] == substr {
+		return true
+	}
+	return containsStringRec(s[1:], substr)
+}
+
 func TestNewRateLimit_ValidInput_CreatesRateLimit(t *testing.T) {
 	// Arrange
 	key := RateLimitKey("user:123")
