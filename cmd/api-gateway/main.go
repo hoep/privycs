@@ -39,7 +39,7 @@ func main() {
 	}
 
 	// Initialize monitoring (Prometheus, tracing)
-	monitoring.Initialize(cfg.Monitoring)
+	monitoring.Initialize(&cfg.Monitoring)
 
 	// Create application context with cancellation
 	ctx, cancel := context.WithCancel(context.Background())
@@ -53,7 +53,7 @@ func main() {
 	defer app.Shutdown()
 
 	// Initialize Fiber server with ULTRATHINK security
-	server := fiber.NewServer(cfg.Server)
+	server := fiber.NewServer(&cfg.Server)
 
 	// Setup presentation layer routes
 	presentation.SetupRoutes(server, app)

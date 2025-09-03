@@ -59,6 +59,7 @@ type SecurityConfig struct {
 	TrustedProxies        []string          `yaml:"trusted_proxies"`
 	CSRFEnabled           bool              `yaml:"csrf_enabled"`
 	CSRFSecret            string            `yaml:"csrf_secret" env:"PRIVYCS_CSRF_SECRET"`
+	MaxTokensPerUser      int               `yaml:"max_tokens_per_user"`
 }
 
 // RateLimitConfig represents rate limiting configuration
@@ -259,7 +260,8 @@ func setDefaults(config *Config) {
 			"Content-Security-Policy":   "default-src 'self'",
 			"Referrer-Policy":           "strict-origin-when-cross-origin",
 		},
-		CSRFEnabled: true,
+		CSRFEnabled:      true,
+		MaxTokensPerUser: 10,
 	}
 
 	// Rate limiting defaults - ULTRATHINK

@@ -39,8 +39,8 @@ func generateFieldName(envKey string) string {
 	return fieldName
 }
 
-// generateEventID creates a unique event ID
-func generateEventID() string {
+// generateTokenEventID creates a unique event ID for token operations
+func generateTokenEventID() string {
 	b := make([]byte, 16)
 	rand.Read(b)
 	return base64.URLEncoding.EncodeToString(b)
@@ -83,7 +83,7 @@ func (v *TokenValidator) ValidateJWTSignature(jwt string) error {
 func (v *TokenValidator) GenerateJWT(token *entities.Token) (string, error) {
 	// Simplified JWT generation - in production, use proper JWT library
 	// This is a placeholder implementation
-	return fmt.Sprintf("jwt.%s.%d", token.ID, token.IssuedAt.Unix()), nil
+	return fmt.Sprintf("jwt.%s.%d", token.ID, token.CreatedAt.Unix()), nil
 }
 
 // TokenCacheManager handles token caching operations
@@ -241,10 +241,7 @@ func (p *TokenEventPublisher) PublishTokensRevoked(ctx context.Context, revokedC
 // PublishTokensCleanedUp publishes cleanup event
 func (p *TokenEventPublisher) PublishTokensCleanedUp(ctx context.Context, deletedCount int64, before time.Time) {
 	// Audit logging
-	p.auditLogger.LogDelete(ctx, "token", "expired", map[string]interface{}{
-		"before":        before,
-		"deleted_count": deletedCount,
-	})
+	p.auditLogger.LogDelete(ctx, "token", "expired")
 
 	// Publish event
 	event := repositories.DomainEvent{
