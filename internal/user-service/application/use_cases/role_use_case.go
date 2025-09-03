@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
@@ -438,7 +439,7 @@ func (uc *RoleUseCase) AssignRoleToUser(ctx context.Context, req *AssignRoleRequ
 	// Update user roles
 	user.AddRole(role.Name)
 	if err := tx.UserRepository().Update(ctx, user); err != nil {
-		return nil, fmt.Errorf("failed to update user: %w", err)
+		return fmt.Errorf("failed to update user: %w", err)
 	}
 
 	// Create audit log

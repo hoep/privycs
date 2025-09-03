@@ -254,8 +254,8 @@ func (ver *VPNEncryptedRepository) EncryptVPNSensitiveData(ctx context.Context, 
 	if config.PrivateKey != "" {
 		sensitiveFields["private_key"] = config.PrivateKey
 	}
-	if config.PreSharedKey != nil && *config.PreSharedKey != "" {
-		sensitiveFields["pre_shared_key"] = *config.PreSharedKey
+	if config.PreSharedKey != "" {
+		sensitiveFields["pre_shared_key"] = config.PreSharedKey
 	}
 
 	// Encrypt all sensitive fields
