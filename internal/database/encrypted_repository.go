@@ -286,8 +286,8 @@ func (ver *VPNEncryptedRepository) DecryptVPNSensitiveData(ctx context.Context, 
 	}
 
 	// Decrypt private key if present
-	if config.EncryptedPrivateKey != nil {
-		privateKey, err := ver.DecryptField(ctx, config.EncryptedPrivateKey)
+	if config.EncryptedKey != nil {
+		privateKey, err := ver.DecryptField(ctx, config.EncryptedKey)
 		if err != nil {
 			return fmt.Errorf("failed to decrypt private key: %w", err)
 		}
@@ -295,12 +295,12 @@ func (ver *VPNEncryptedRepository) DecryptVPNSensitiveData(ctx context.Context, 
 	}
 
 	// Decrypt pre-shared key if present
-	if config.EncryptedPreSharedKey != nil {
-		preSharedKey, err := ver.DecryptField(ctx, config.EncryptedPreSharedKey)
+	if config.EncryptedPSK != nil {
+		preSharedKey, err := ver.DecryptField(ctx, config.EncryptedPSK)
 		if err != nil {
 			return fmt.Errorf("failed to decrypt pre-shared key: %w", err)
 		}
-		config.PreSharedKey = &preSharedKey
+		config.PreSharedKey = preSharedKey
 	}
 
 	return nil

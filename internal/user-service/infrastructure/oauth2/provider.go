@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/application/use_cases"
-	"github.com/hoep/privycs/internal/user-service/domain/entities"
 )
 
 // Provider represents an OAuth2/OIDC provider configuration
