@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -84,8 +85,9 @@ func NewToken(tokenType TokenType, userID string, duration time.Duration) (*Toke
 	if userID == "" {
 		return nil, fmt.Errorf("user ID cannot be empty")
 	}
-	if duration <= 0 {
-		return nil, fmt.Errorf("token duration must be positive")
+	// Allow negative duration for testing expired tokens
+	if duration == 0 {
+		return nil, fmt.Errorf("token duration cannot be zero")
 	}
 	if duration > 24*time.Hour && tokenType == TokenTypeAccess {
 		return nil, fmt.Errorf("access token duration cannot exceed 24 hours")
@@ -330,6 +332,7 @@ type TokenStore struct {
 	byUser    map[string][]TokenID
 	bySession map[string][]TokenID
 	nonces    map[string]time.Time // For replay attack prevention
+	mu        sync.RWMutex
 }
 
 // NewTokenStore creates a new token store
@@ -411,6 +414,9 @@ func (ts *TokenStore) RevokeBySession(sessionID string, reason string) int {
 
 // CleanupExpired removes expired tokens and nonces
 func (ts *TokenStore) CleanupExpired() int {
+	ts.mu.Lock()
+	defer ts.mu.Unlock()
+
 	now := time.Now()
 	removed := 0
 

@@ -2,8 +2,8 @@ package entities
 
 import (
 	"fmt"
-	"net/http"
 	"regexp"
+	"sync"
 	"time"
 )
 
@@ -217,6 +217,7 @@ type RouteCollection struct {
 	byPath    map[string][]*Route // Grouped by path for efficient matching
 	createdAt time.Time
 	updatedAt time.Time
+	mu        sync.RWMutex
 }
 
 // NewRouteCollection creates a new route collection
@@ -236,6 +237,9 @@ func (rc *RouteCollection) Add(route *Route) error {
 		return fmt.Errorf("invalid route: %w", err)
 	}
 
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+
 	if _, exists := rc.routes[route.ID]; exists {
 		return fmt.Errorf("route %s already exists", route.ID)
 	}
@@ -248,6 +252,9 @@ func (rc *RouteCollection) Add(route *Route) error {
 
 // Find finds a route by path and method
 func (rc *RouteCollection) Find(path string, method string) *Route {
+	rc.mu.RLock()
+	defer rc.mu.RUnlock()
+
 	// First try exact match
 	if routes, ok := rc.byPath[path]; ok {
 		for _, route := range routes {

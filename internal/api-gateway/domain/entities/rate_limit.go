@@ -3,6 +3,7 @@ package entities
 import (
 	"crypto/rand"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 )
@@ -207,7 +208,7 @@ func (rl *RateLimit) allowLeakyBucket(now time.Time, count int64) (bool, error) 
 	elapsed := now.Sub(rl.LastRefill)
 	tokensToLeak := float64(rl.RefillRate) * elapsed.Seconds()
 
-	rl.Tokens = max(0, rl.Tokens-tokensToLeak)
+	rl.Tokens = math.Max(0, rl.Tokens-tokensToLeak)
 	rl.LastRefill = now
 
 	// Check if adding tokens would overflow
