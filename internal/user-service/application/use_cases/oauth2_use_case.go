@@ -3,11 +3,38 @@ package use_cases
 import (
 	"context"
 	"fmt"
+	"net"
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
 	"github.com/hoep/privycs/internal/user-service/domain/repositories"
 )
+
+// OAuth2LoginRequest represents an OAuth2 login request
+type OAuth2LoginRequest struct {
+	Provider    string `json:"provider"`
+	State       string `json:"state"`
+	RedirectURI string `json:"redirect_uri"`
+	Code        string `json:"code"`
+	IP          net.IP `json:"ip"`
+}
+
+// OAuth2AuthResponse represents an OAuth2 authentication response
+type OAuth2AuthResponse struct {
+	Success      bool   `json:"success"`
+	Error        string `json:"error,omitempty"`
+	AccessToken  string `json:"access_token,omitempty"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	UserID       string `json:"user_id,omitempty"`
+}
+
+// OAuth2RegisterRequest represents an OAuth2 registration request
+type OAuth2RegisterRequest struct {
+	Provider    string `json:"provider"`
+	Email       string `json:"email"`
+	Name        string `json:"name"`
+	RedirectURI string `json:"redirect_uri"`
+}
 
 // OAuth2UseCase handles OAuth2/OIDC authentication flows
 // ULTRATHINK: Enterprise-grade OAuth2 integration with security controls

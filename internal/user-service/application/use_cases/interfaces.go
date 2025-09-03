@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
+	"github.com/hoep/privycs/internal/user-service/domain/repositories"
 )
 
 // EventPublisher defines the interface for publishing domain events

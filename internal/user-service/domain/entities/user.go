@@ -37,6 +37,16 @@ const (
 	MFATypeEmail    MFAType = "email"
 )
 
+// RiskLevel represents the risk level of an operation
+type RiskLevel string
+
+const (
+	RiskLevelLow      RiskLevel = "low"
+	RiskLevelMedium   RiskLevel = "medium"
+	RiskLevelHigh     RiskLevel = "high"
+	RiskLevelCritical RiskLevel = "critical"
+)
+
 // User represents a user entity with ULTRATHINK security
 type User struct {
 	ID                  UserID                 `json:"id"`

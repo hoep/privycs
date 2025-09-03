@@ -11,6 +11,14 @@ import (
 	"github.com/hoep/privycs/internal/user-service/domain/repositories"
 )
 
+// RiskAssessment represents a risk assessment for an authentication attempt
+type RiskAssessment struct {
+	Level       entities.RiskLevel
+	Score       float64
+	Reasons     []string
+	RequiresMFA bool
+}
+
 // OAuth2SecurityManager handles security-related OAuth2 operations
 type OAuth2SecurityManager struct {
 	geoLocationService GeoLocationService
