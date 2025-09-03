@@ -272,7 +272,7 @@ func TestCircuitBreaker_HalfOpenTransition_FailureReopensCircuit(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 
 	// Failure in half-open state should reopen circuit
-	result, err := cb.Execute(ctx, func() (interface{}, error) {
+	_, err := cb.Execute(ctx, func() (interface{}, error) {
 		return nil, fmt.Errorf("half-open failure")
 	})
 

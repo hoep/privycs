@@ -430,7 +430,7 @@ func (uc *AuthUseCase) EnableMFA(ctx context.Context, req *EnableMFARequest) (*M
 	}
 
 	// Create audit log
-	uc.createAuditLog(entities.AuditActionMFAEnabled, "user", "", user.ID, req.RequestContext, true, req.MFAType)
+	uc.createAuditLog(entities.AuditActionMFAEnabled, "user", "", user.ID, req.RequestContext, true, string(req.MFAType))
 
 	// Publish event
 	uc.eventPublisher.Publish("auth.mfa_enabled", map[string]interface{}{
