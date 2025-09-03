@@ -20,7 +20,7 @@ type EncryptedString struct {
 func NewEncryptedString(fe *encryption.FieldEncryption) *EncryptedString {
 	return &EncryptedString{
 		EncryptedField: &encryption.EncryptedField{},
-		fe:            fe,
+		fe:             fe,
 	}
 }
 
@@ -291,7 +291,7 @@ type EncryptionService struct {
 // NewEncryptionService creates a new encryption service
 func NewEncryptionService(keyPath string) (*EncryptionService, error) {
 	keyManager := encryption.NewKeyManager(keyPath)
-	
+
 	// Try to load existing key, create new one if not found
 	key, err := keyManager.LoadKey()
 	if err != nil {
@@ -300,7 +300,7 @@ func NewEncryptionService(keyPath string) (*EncryptionService, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate encryption key: %w", err)
 		}
-		
+
 		// Save the new key
 		if err = keyManager.SaveKey(key); err != nil {
 			return nil, fmt.Errorf("failed to save encryption key: %w", err)
@@ -350,7 +350,7 @@ func (es *EncryptionService) RotateKey() error {
 // ValidateEncryption validates that encryption is working correctly
 func (es *EncryptionService) ValidateEncryption() error {
 	testData := fmt.Sprintf("validation_%d", time.Now().UnixNano())
-	
+
 	// Encrypt test data
 	encrypted, err := es.fe.Encrypt(testData)
 	if err != nil {

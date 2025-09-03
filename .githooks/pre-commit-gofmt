@@ -1,0 +1,25 @@
+#!/bin/bash
+
+# Auto-format Go code with gofmt before commit
+# This hook runs automatically to ensure consistent Go formatting
+
+# Find all .go files that are staged for commit
+STAGED_GO_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$')
+
+if [[ -n "$STAGED_GO_FILES" ]]; then
+    echo "🔧 Auto-formatting Go files with gofmt..."
+    
+    # Format each staged Go file
+    for file in $STAGED_GO_FILES; do
+        if [[ -f "$file" ]]; then
+            echo "  Formatting: $file"
+            gofmt -s -w "$file"
+            git add "$file"
+        fi
+    done
+    
+    echo "✅ Go code formatting completed"
+fi
+
+# Continue with the original pre-commit hook
+exec /home/privycs/projects/privycs/.githooks/pre-commit "$@"

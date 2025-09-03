@@ -32,9 +32,9 @@ type FieldEncryption struct {
 
 // EncryptedField represents an encrypted database field
 type EncryptedField struct {
-	Data   string `json:"data"`   // Base64 encoded encrypted data
-	Nonce  string `json:"nonce"`  // Base64 encoded nonce
-	Salt   string `json:"salt"`   // Base64 encoded salt (for key derivation)
+	Data  string `json:"data"`  // Base64 encoded encrypted data
+	Nonce string `json:"nonce"` // Base64 encoded nonce
+	Salt  string `json:"salt"`  // Base64 encoded salt (for key derivation)
 }
 
 // KeyManager handles encryption keys with secure storage
