@@ -13,11 +13,10 @@ import (
 // TokenUseCase handles token-related business logic with ULTRATHINK security
 type TokenUseCase struct {
 	tokenRepo        repositories.TokenRepository
-	auditLogger      repositories.AuditLogger
-	eventPublisher   repositories.EventPublisher
-	cacheManager     repositories.CacheManager
+	validator        *TokenValidator
+	cacheManager     *TokenCacheManager
+	eventPublisher   *TokenEventPublisher
 	metricsCollector repositories.MetricsCollector
-	jwtSecret        string
 	maxTokensPerUser int
 }
 
@@ -33,11 +32,10 @@ func NewTokenUseCase(
 ) *TokenUseCase {
 	return &TokenUseCase{
 		tokenRepo:        tokenRepo,
-		auditLogger:      auditLogger,
-		eventPublisher:   eventPublisher,
-		cacheManager:     cacheManager,
+		validator:        NewTokenValidator(tokenRepo, cacheManager, metricsCollector, jwtSecret),
+		cacheManager:     NewTokenCacheManager(cacheManager),
+		eventPublisher:   NewTokenEventPublisher(eventPublisher, auditLogger, metricsCollector),
 		metricsCollector: metricsCollector,
-		jwtSecret:        jwtSecret,
 		maxTokensPerUser: maxTokensPerUser,
 	}
 }
@@ -50,21 +48,7 @@ func (uc *TokenUseCase) CreateToken(ctx context.Context, req *dto.CreateTokenReq
 	}()
 
 	// Check token limits per user
-	existingTokens, err := uc.tokenRepo.GetByUser(ctx, req.UserID)
-	if err != nil {
-		uc.metricsCollector.RecordError("token.create", err)
-		return nil, fmt.Errorf("failed to check existing tokens: %w", err)
-	}
-
-	activeCount := 0
-	for _, token := range existingTokens {
-		if !token.IsExpired() && !token.Revoked {
-			activeCount++
-		}
-	}
-
-	if activeCount >= uc.maxTokensPerUser {
-		err := fmt.Errorf("maximum tokens per user exceeded: %d", uc.maxTokensPerUser)
+	if err := uc.validateTokenLimits(ctx, req.UserID); err != nil {
 		uc.metricsCollector.RecordError("token.create", err)
 		return nil, err
 	}
@@ -77,26 +61,17 @@ func (uc *TokenUseCase) CreateToken(ctx context.Context, req *dto.CreateTokenReq
 	}
 
 	// Generate JWT
-	jwtString, err := uc.generateJWT(token)
+	jwtString, err := uc.validator.GenerateJWT(token)
 	if err != nil {
 		uc.metricsCollector.RecordError("token.create", err)
 		return nil, fmt.Errorf("failed to generate JWT: %w", err)
 	}
 	token.JWT = jwtString
 
-	// Validate nonce uniqueness
-	if token.Claims.Nonce != "" {
-		valid, err := uc.tokenRepo.ValidateNonce(ctx, token.Claims.Nonce)
-		if err != nil || !valid {
-			uc.metricsCollector.RecordError("token.create", fmt.Errorf("nonce validation failed"))
-			return nil, fmt.Errorf("nonce validation failed (possible replay attack)")
-		}
-
-		// Store nonce
-		if err := uc.tokenRepo.StoreNonce(ctx, token.Claims.Nonce, token.Expiry); err != nil {
-			uc.metricsCollector.RecordError("token.create", err)
-			return nil, fmt.Errorf("failed to store nonce: %w", err)
-		}
+	// Validate and store nonce if present
+	if err := uc.handleNonceValidation(ctx, token); err != nil {
+		uc.metricsCollector.RecordError("token.create", err)
+		return nil, err
 	}
 
 	// Create token
@@ -106,34 +81,11 @@ func (uc *TokenUseCase) CreateToken(ctx context.Context, req *dto.CreateTokenReq
 	}
 
 	// Cache token for quick validation
-	cacheKey := fmt.Sprintf("token:jwt:%s", jwtString)
-	uc.cacheManager.Set(ctx, cacheKey, token, time.Until(token.Expiry))
+	uc.cacheManager.CacheToken(ctx, jwtString, token)
 
-	// Audit logging
-	uc.auditLogger.LogCreate(ctx, "token", string(token.ID), map[string]interface{}{
-		"user_id": token.UserID,
-		"type":    token.Type,
-		"expiry":  token.Expiry,
-	})
+	// Publish events and audit logs
+	uc.eventPublisher.PublishTokenCreated(ctx, token)
 
-	// Publish event
-	event := repositories.DomainEvent{
-		ID:        generateEventID(),
-		Type:      "token.created",
-		Entity:    "token",
-		EntityID:  string(token.ID),
-		Timestamp: time.Now(),
-		UserID:    token.UserID,
-		Data: map[string]interface{}{
-			"token_id":   token.ID,
-			"token_type": token.Type,
-			"user_id":    token.UserID,
-			"expires_at": token.Expiry,
-		},
-	}
-	uc.eventPublisher.Publish(ctx, event)
-
-	uc.metricsCollector.RecordSuccess("token.create")
 	return dto.FromTokenEntity(token), nil
 }
 
@@ -145,105 +97,41 @@ func (uc *TokenUseCase) ValidateToken(ctx context.Context, req *dto.TokenValidat
 	}()
 
 	// Check cache first
-	cacheKey := fmt.Sprintf("token:jwt:%s", req.JWT)
-	if cached, err := uc.cacheManager.Get(ctx, cacheKey); err == nil {
-		if token, ok := cached.(*entities.Token); ok {
-			if token.IsValid() {
-				// Record usage
-				token.RecordUsage()
-				uc.tokenRepo.RecordUsage(ctx, token.ID)
-
-				response := &dto.TokenValidationResponse{
-					Valid:       true,
-					Token:       dto.FromTokenEntity(token),
-					Claims:      dto.FromTokenEntity(token).Claims,
-					ExpiresIn:   time.Until(token.Expiry),
-					Permissions: token.Claims.Permissions,
-					Roles:       token.Claims.Roles,
-				}
-
-				uc.metricsCollector.RecordSuccess("token.validate")
-				return response, nil
-			}
+	if token, found := uc.cacheManager.GetCachedToken(ctx, req.JWT); found {
+		if token.IsValid() {
+			return uc.handleValidTokenFromCache(ctx, token)
 		}
 	}
 
 	// Get token from database
 	token, err := uc.tokenRepo.GetByJWT(ctx, req.JWT)
 	if err != nil {
-		response := &dto.TokenValidationResponse{
+		return &dto.TokenValidationResponse{
 			Valid:  false,
 			Reason: "Token not found",
-		}
-		uc.metricsCollector.RecordSuccess("token.validate")
-		return response, nil
+		}, nil
 	}
 
 	// Validate JWT signature
-	if err := uc.validateJWTSignature(req.JWT); err != nil {
-		response := &dto.TokenValidationResponse{
+	if err := uc.validator.ValidateJWTSignature(req.JWT); err != nil {
+		return &dto.TokenValidationResponse{
 			Valid:  false,
 			Reason: "Invalid JWT signature",
-		}
-		uc.metricsCollector.RecordSuccess("token.validate")
-		return response, nil
+		}, nil
 	}
 
-	// Security checks - ULTRATHINK
-	response := &dto.TokenValidationResponse{
-		Valid: true,
-		Token: dto.FromTokenEntity(token),
-	}
+	// Comprehensive security validation
+	response := uc.performSecurityChecks(ctx, token, req)
 
-	if err := token.Validate(); err != nil {
-		response.Valid = false
-		response.Reason = err.Error()
-	} else {
-		// Additional security validations
-		if req.IPAddress != nil && token.IPAddress != nil && !req.IPAddress.Equal(token.IPAddress) {
-			response.Valid = false
-			response.Reason = "IP address mismatch"
-		} else if req.UserAgent != "" && token.UserAgent != "" && req.UserAgent != token.UserAgent {
-			response.Valid = false
-			response.Reason = "User agent mismatch"
-		} else if req.Fingerprint != "" && token.Fingerprint != "" && req.Fingerprint != token.Fingerprint {
-			response.Valid = false
-			response.Reason = "Device fingerprint mismatch"
-		} else {
-			// Token is valid - record usage
-			token.RecordUsage()
-			uc.tokenRepo.RecordUsage(ctx, token.ID)
-
-			response.Claims = dto.FromTokenEntity(token).Claims
-			response.ExpiresIn = time.Until(token.Expiry)
-			response.Permissions = token.Claims.Permissions
-			response.Roles = token.Claims.Roles
-
-			// Update cache
-			uc.cacheManager.Set(ctx, cacheKey, token, time.Until(token.Expiry))
-		}
-	}
-
-	// Audit logging
-	uc.auditLogger.LogRead(ctx, "token", string(token.ID))
+	// Audit logging for validation
+	uc.eventPublisher.auditLogger.LogRead(ctx, "token", string(token.ID))
 
 	// Publish event for failed validations
 	if !response.Valid {
-		event := repositories.DomainEvent{
-			ID:        generateEventID(),
-			Type:      "token.validation_failed",
-			Entity:    "token",
-			EntityID:  string(token.ID),
-			Timestamp: time.Now(),
-			UserID:    token.UserID,
-			Data: map[string]interface{}{
-				"reason":      response.Reason,
-				"ip_address":  req.IPAddress,
-				"user_agent":  req.UserAgent,
-				"fingerprint": req.Fingerprint,
-			},
-		}
-		uc.eventPublisher.Publish(ctx, event)
+		uc.eventPublisher.PublishTokenValidationFailed(
+			ctx, token, response.Reason,
+			getIPString(req.IPAddress), req.UserAgent, req.Fingerprint,
+		)
 	}
 
 	uc.metricsCollector.RecordSuccess("token.validate")
@@ -257,106 +145,33 @@ func (uc *TokenUseCase) RefreshToken(ctx context.Context, req *dto.TokenRefreshR
 		uc.metricsCollector.RecordLatency("token.refresh", time.Since(start))
 	}()
 
-	// Get refresh token
-	refreshToken, err := uc.tokenRepo.GetByJWT(ctx, req.RefreshToken)
+	// Get and validate refresh token
+	refreshToken, err := uc.validateRefreshToken(ctx, req.RefreshToken)
 	if err != nil {
 		uc.metricsCollector.RecordError("token.refresh", err)
-		return nil, fmt.Errorf("refresh token not found")
-	}
-
-	// Validate refresh token
-	if refreshToken.Type != entities.TokenTypeRefresh {
-		err := fmt.Errorf("invalid token type for refresh: %s", refreshToken.Type)
-		uc.metricsCollector.RecordError("token.refresh", err)
 		return nil, err
-	}
-
-	if !refreshToken.IsValid() {
-		err := fmt.Errorf("refresh token is invalid")
-		uc.metricsCollector.RecordError("token.refresh", err)
-		return nil, err
-	}
-
-	// Set default duration
-	duration := 15 * time.Minute
-	if req.Duration > 0 {
-		duration = req.Duration
 	}
 
 	// Create new access token
-	newToken, err := refreshToken.Refresh(duration)
+	newToken, err := uc.createRefreshedToken(ctx, refreshToken, req)
 	if err != nil {
 		uc.metricsCollector.RecordError("token.refresh", err)
-		return nil, fmt.Errorf("failed to refresh token: %w", err)
+		return nil, err
 	}
 
-	// Update context information
-	if req.IPAddress != nil {
-		newToken.IPAddress = req.IPAddress
-		newToken.Claims.IPAddress = req.IPAddress.String()
-	}
-	if req.UserAgent != "" {
-		newToken.UserAgent = req.UserAgent
-	}
-	if req.Fingerprint != "" {
-		newToken.Fingerprint = req.Fingerprint
-		newToken.Claims.Fingerprint = req.Fingerprint
-	}
-
-	// Generate JWT for new token
-	jwtString, err := uc.generateJWT(newToken)
-	if err != nil {
+	// Update refresh token and cache
+	if err := uc.updateTokensAfterRefresh(ctx, refreshToken, newToken); err != nil {
 		uc.metricsCollector.RecordError("token.refresh", err)
-		return nil, fmt.Errorf("failed to generate JWT: %w", err)
-	}
-	newToken.JWT = jwtString
-
-	// Create new token
-	if err := uc.tokenRepo.Create(ctx, newToken); err != nil {
-		uc.metricsCollector.RecordError("token.refresh", err)
-		return nil, fmt.Errorf("failed to create refreshed token: %w", err)
+		return nil, err
 	}
 
-	// Update refresh token
-	if err := uc.tokenRepo.Update(ctx, refreshToken); err != nil {
-		uc.metricsCollector.RecordError("token.refresh", err)
-		return nil, fmt.Errorf("failed to update refresh token: %w", err)
-	}
+	// Publish events
+	uc.eventPublisher.PublishTokenRefreshed(ctx, newToken, refreshToken)
 
-	// Cache new token
-	cacheKey := fmt.Sprintf("token:jwt:%s", jwtString)
-	uc.cacheManager.Set(ctx, cacheKey, newToken, time.Until(newToken.Expiry))
-
-	// Audit logging
-	uc.auditLogger.LogCreate(ctx, "token", string(newToken.ID), map[string]interface{}{
-		"refresh_token_id": refreshToken.ID,
-		"user_id":          refreshToken.UserID,
-		"type":             newToken.Type,
-	})
-
-	// Publish event
-	event := repositories.DomainEvent{
-		ID:        generateEventID(),
-		Type:      "token.refreshed",
-		Entity:    "token",
-		EntityID:  string(newToken.ID),
-		Timestamp: time.Now(),
-		UserID:    newToken.UserID,
-		Data: map[string]interface{}{
-			"new_token_id":     newToken.ID,
-			"refresh_token_id": refreshToken.ID,
-			"user_id":          newToken.UserID,
-		},
-	}
-	uc.eventPublisher.Publish(ctx, event)
-
-	response := &dto.TokenRefreshResponse{
+	return &dto.TokenRefreshResponse{
 		AccessToken: dto.FromTokenEntity(newToken),
 		ExpiresIn:   time.Until(newToken.Expiry),
-	}
-
-	uc.metricsCollector.RecordSuccess("token.refresh")
-	return response, nil
+	}, nil
 }
 
 // RevokeToken revokes one or more tokens
@@ -366,36 +181,7 @@ func (uc *TokenUseCase) RevokeToken(ctx context.Context, req *dto.TokenRevokeReq
 		uc.metricsCollector.RecordLatency("token.revoke", time.Since(start))
 	}()
 
-	var revokedCount int64
-	var err error
-
-	if req.TokenID != nil {
-		// Revoke single token
-		err = uc.tokenRepo.Revoke(ctx, *req.TokenID, req.Reason)
-		if err == nil {
-			revokedCount = 1
-		}
-	} else if req.UserID != nil {
-		// Revoke all tokens for user
-		revokedCount, err = uc.tokenRepo.RevokeByUser(ctx, *req.UserID, req.Reason)
-	} else if req.SessionID != nil {
-		// Revoke all tokens for session
-		revokedCount, err = uc.tokenRepo.RevokeBySession(ctx, *req.SessionID, req.Reason)
-	} else if req.JWT != nil {
-		// Revoke by JWT
-		token, getErr := uc.tokenRepo.GetByJWT(ctx, *req.JWT)
-		if getErr != nil {
-			err = fmt.Errorf("token not found")
-		} else {
-			err = uc.tokenRepo.Revoke(ctx, token.ID, req.Reason)
-			if err == nil {
-				revokedCount = 1
-			}
-		}
-	} else {
-		err = fmt.Errorf("no revocation criteria specified")
-	}
-
+	revokedCount, err := uc.performTokenRevocation(ctx, req)
 	if err != nil {
 		uc.metricsCollector.RecordError("token.revoke", err)
 		return &dto.TokenRevokeResponse{
@@ -405,26 +191,11 @@ func (uc *TokenUseCase) RevokeToken(ctx context.Context, req *dto.TokenRevokeReq
 	}
 
 	// Clear relevant cache
-	uc.cacheManager.Delete(ctx, "tokens:*")
+	uc.cacheManager.ClearTokenCache(ctx, "tokens:*")
 
-	// Audit logging
-	uc.auditLogger.LogUpdate(ctx, "token", "bulk_revoke", req)
+	// Publish events
+	uc.eventPublisher.PublishTokensRevoked(ctx, revokedCount, req.Reason)
 
-	// Publish event
-	event := repositories.DomainEvent{
-		ID:        generateEventID(),
-		Type:      "tokens.revoked",
-		Entity:    "token",
-		EntityID:  "bulk",
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"revoked_count": revokedCount,
-			"reason":        req.Reason,
-		},
-	}
-	uc.eventPublisher.Publish(ctx, event)
-
-	uc.metricsCollector.RecordSuccess("token.revoke")
 	return &dto.TokenRevokeResponse{
 		Success:      true,
 		RevokedCount: revokedCount,
@@ -445,45 +216,211 @@ func (uc *TokenUseCase) CleanupExpiredTokens(ctx context.Context, before time.Ti
 	}
 
 	// Clear cache
-	uc.cacheManager.Clear(ctx)
+	uc.cacheManager.cacheManager.Clear(ctx)
 
-	// Audit logging
-	uc.auditLogger.LogDelete(ctx, "token", "expired", map[string]interface{}{
-		"before":        before,
-		"deleted_count": deletedCount,
-	})
+	// Publish events
+	uc.eventPublisher.PublishTokensCleanedUp(ctx, deletedCount, before)
 
-	// Publish event
-	event := repositories.DomainEvent{
-		ID:        generateEventID(),
-		Type:      "tokens.cleaned_up",
-		Entity:    "token",
-		EntityID:  "cleanup",
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"deleted_count": deletedCount,
-			"before":        before,
-		},
-	}
-	uc.eventPublisher.Publish(ctx, event)
-
-	uc.metricsCollector.RecordSuccess("token.cleanup")
 	return deletedCount, nil
 }
 
-// Helper methods
+// Helper methods extracted to reduce complexity
 
-func (uc *TokenUseCase) generateJWT(token *entities.Token) (string, error) {
-	// Simplified JWT generation - in production, use proper JWT library
-	// This is a placeholder implementation
-	return fmt.Sprintf("jwt.%s.%d", token.ID, token.IssuedAt.Unix()), nil
+func (uc *TokenUseCase) validateTokenLimits(ctx context.Context, userID string) error {
+	existingTokens, err := uc.tokenRepo.GetByUser(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("failed to check existing tokens: %w", err)
+	}
+
+	activeCount := 0
+	for _, token := range existingTokens {
+		if !token.IsExpired() && !token.Revoked {
+			activeCount++
+		}
+	}
+
+	if activeCount >= uc.maxTokensPerUser {
+		return fmt.Errorf("maximum tokens per user exceeded: %d", uc.maxTokensPerUser)
+	}
+
+	return nil
 }
 
-func (uc *TokenUseCase) validateJWTSignature(jwt string) error {
-	// Simplified JWT signature validation - in production, use proper JWT library
-	// This is a placeholder implementation
-	if len(jwt) < 10 {
-		return fmt.Errorf("invalid JWT format")
+func (uc *TokenUseCase) handleNonceValidation(ctx context.Context, token *entities.Token) error {
+	if token.Claims.Nonce == "" {
+		return nil
 	}
+
+	valid, err := uc.tokenRepo.ValidateNonce(ctx, token.Claims.Nonce)
+	if err != nil || !valid {
+		return fmt.Errorf("nonce validation failed (possible replay attack)")
+	}
+
+	return uc.tokenRepo.StoreNonce(ctx, token.Claims.Nonce, token.Expiry)
+}
+
+func (uc *TokenUseCase) handleValidTokenFromCache(ctx context.Context, token *entities.Token) (*dto.TokenValidationResponse, error) {
+	token.RecordUsage()
+	uc.tokenRepo.RecordUsage(ctx, token.ID)
+
+	uc.metricsCollector.RecordSuccess("token.validate")
+	return &dto.TokenValidationResponse{
+		Valid:       true,
+		Token:       dto.FromTokenEntity(token),
+		Claims:      dto.FromTokenEntity(token).Claims,
+		ExpiresIn:   time.Until(token.Expiry),
+		Permissions: token.Claims.Permissions,
+		Roles:       token.Claims.Roles,
+	}, nil
+}
+
+func (uc *TokenUseCase) performSecurityChecks(ctx context.Context, token *entities.Token, req *dto.TokenValidationRequest) *dto.TokenValidationResponse {
+	response := &dto.TokenValidationResponse{
+		Valid: true,
+		Token: dto.FromTokenEntity(token),
+	}
+
+	if err := token.Validate(); err != nil {
+		response.Valid = false
+		response.Reason = err.Error()
+		return response
+	}
+
+	// IP address check
+	if req.IPAddress != nil && token.IPAddress != nil && !req.IPAddress.Equal(token.IPAddress) {
+		response.Valid = false
+		response.Reason = "IP address mismatch"
+		return response
+	}
+
+	// User agent check
+	if req.UserAgent != "" && token.UserAgent != "" && req.UserAgent != token.UserAgent {
+		response.Valid = false
+		response.Reason = "User agent mismatch"
+		return response
+	}
+
+	// Device fingerprint check
+	if req.Fingerprint != "" && token.Fingerprint != "" && req.Fingerprint != token.Fingerprint {
+		response.Valid = false
+		response.Reason = "Device fingerprint mismatch"
+		return response
+	}
+
+	// Token is valid - record usage and set response data
+	token.RecordUsage()
+	uc.tokenRepo.RecordUsage(ctx, token.ID)
+
+	response.Claims = dto.FromTokenEntity(token).Claims
+	response.ExpiresIn = time.Until(token.Expiry)
+	response.Permissions = token.Claims.Permissions
+	response.Roles = token.Claims.Roles
+
+	// Update cache
+	uc.cacheManager.CacheToken(ctx, token.JWT, token)
+
+	return response
+}
+
+func (uc *TokenUseCase) validateRefreshToken(ctx context.Context, refreshTokenJWT string) (*entities.Token, error) {
+	refreshToken, err := uc.tokenRepo.GetByJWT(ctx, refreshTokenJWT)
+	if err != nil {
+		return nil, fmt.Errorf("refresh token not found")
+	}
+
+	if refreshToken.Type != entities.TokenTypeRefresh {
+		return nil, fmt.Errorf("invalid token type for refresh: %s", refreshToken.Type)
+	}
+
+	if !refreshToken.IsValid() {
+		return nil, fmt.Errorf("refresh token is invalid")
+	}
+
+	return refreshToken, nil
+}
+
+func (uc *TokenUseCase) createRefreshedToken(ctx context.Context, refreshToken *entities.Token, req *dto.TokenRefreshRequest) (*entities.Token, error) {
+	duration := 15 * time.Minute
+	if req.Duration > 0 {
+		duration = req.Duration
+	}
+
+	newToken, err := refreshToken.Refresh(duration)
+	if err != nil {
+		return nil, fmt.Errorf("failed to refresh token: %w", err)
+	}
+
+	// Update context information
+	if req.IPAddress != nil {
+		newToken.IPAddress = req.IPAddress
+		newToken.Claims.IPAddress = req.IPAddress.String()
+	}
+	if req.UserAgent != "" {
+		newToken.UserAgent = req.UserAgent
+	}
+	if req.Fingerprint != "" {
+		newToken.Fingerprint = req.Fingerprint
+		newToken.Claims.Fingerprint = req.Fingerprint
+	}
+
+	// Generate JWT for new token
+	jwtString, err := uc.validator.GenerateJWT(newToken)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate JWT: %w", err)
+	}
+	newToken.JWT = jwtString
+
+	return newToken, nil
+}
+
+func (uc *TokenUseCase) updateTokensAfterRefresh(ctx context.Context, refreshToken, newToken *entities.Token) error {
+	if err := uc.tokenRepo.Create(ctx, newToken); err != nil {
+		return fmt.Errorf("failed to create refreshed token: %w", err)
+	}
+
+	if err := uc.tokenRepo.Update(ctx, refreshToken); err != nil {
+		return fmt.Errorf("failed to update refresh token: %w", err)
+	}
+
+	uc.cacheManager.CacheToken(ctx, newToken.JWT, newToken)
 	return nil
+}
+
+func (uc *TokenUseCase) performTokenRevocation(ctx context.Context, req *dto.TokenRevokeRequest) (int64, error) {
+	var revokedCount int64
+	var err error
+
+	switch {
+	case req.TokenID != nil:
+		err = uc.tokenRepo.Revoke(ctx, *req.TokenID, req.Reason)
+		if err == nil {
+			revokedCount = 1
+		}
+	case req.UserID != nil:
+		revokedCount, err = uc.tokenRepo.RevokeByUser(ctx, *req.UserID, req.Reason)
+	case req.SessionID != nil:
+		revokedCount, err = uc.tokenRepo.RevokeBySession(ctx, *req.SessionID, req.Reason)
+	case req.JWT != nil:
+		token, getErr := uc.tokenRepo.GetByJWT(ctx, *req.JWT)
+		if getErr != nil {
+			err = fmt.Errorf("token not found")
+		} else {
+			err = uc.tokenRepo.Revoke(ctx, token.ID, req.Reason)
+			if err == nil {
+				revokedCount = 1
+			}
+		}
+	default:
+		err = fmt.Errorf("no revocation criteria specified")
+	}
+
+	return revokedCount, err
+}
+
+// Utility function
+func getIPString(ip interface{}) string {
+	if ip == nil {
+		return ""
+	}
+	return fmt.Sprintf("%v", ip)
 }
