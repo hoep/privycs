@@ -208,6 +208,13 @@ func (m *MockPolicyRepository) UpdatePriorities(ctx context.Context, priorities 
 	return nil
 }
 
+// GeoLocation represents geographical location information
+type GeoLocation struct {
+	Country string
+	Region  string
+	City    string
+}
+
 // Mock GeoLocation Service
 type MockGeoLocationService struct {
 	locations map[string]*GeoLocation

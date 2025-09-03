@@ -10,6 +10,28 @@ import (
 	"github.com/hoep/privycs/internal/encryption"
 )
 
+// User represents a user entity for encryption purposes
+type User struct {
+	ID               string
+	Email            string
+	EncryptedEmail   *encryption.EncryptedField
+	Phone            *string
+	EncryptedPhone   *encryption.EncryptedField
+	Address          *string
+	EncryptedAddress *encryption.EncryptedField
+	Metadata         map[string]interface{}
+}
+
+// VPNInterface represents a VPN interface entity for encryption purposes
+type VPNInterface struct {
+	ID              string
+	PrivateKey      string
+	EncryptedKey    string
+	Config          string
+	EncryptedConfig string
+	Metadata        map[string]interface{}
+}
+
 // EncryptedString represents an encrypted string field in the database
 type EncryptedString struct {
 	*encryption.EncryptedField

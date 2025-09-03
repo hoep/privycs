@@ -226,7 +226,7 @@ func TestCircuitBreaker_HalfOpenTransition_SuccessClosesCircuit(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 
 	// First successful request in half-open state
-	result, err := cb.Execute(ctx, func() (interface{}, error) {
+	_, err := cb.Execute(ctx, func() (interface{}, error) {
 		return "first success", nil
 	})
 
@@ -239,7 +239,7 @@ func TestCircuitBreaker_HalfOpenTransition_SuccessClosesCircuit(t *testing.T) {
 	}
 
 	// Second successful request should close the circuit
-	result, err = cb.Execute(ctx, func() (interface{}, error) {
+	_, err = cb.Execute(ctx, func() (interface{}, error) {
 		return "second success", nil
 	})
 

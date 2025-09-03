@@ -1016,4 +1016,4 @@ func timePtr(t time.Time) *time.Time {
 	return &t
 }
 
-var ctx = context.Background() // Global context for cleanup test
+var globalCtx = context.Background() // Global context for cleanup test

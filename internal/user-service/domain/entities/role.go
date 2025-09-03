@@ -270,9 +270,6 @@ func isValidRoleName(name string) bool {
 }
 
 func isValidPermission(permission Permission) bool {
-	pattern := `^[a-z]+:[a-z*]+$`
-	matched, _ := strings.CutPrefix(string(permission), pattern)
-
 	// Simple validation: must have resource:action format
 	parts := strings.Split(string(permission), ":")
 	if len(parts) != 2 {
