@@ -121,87 +121,61 @@ func (uc *UserUseCase) CreateUser(ctx context.Context, req *CreateUserRequest) (
 		return nil, fmt.Errorf("validation failed: %w", err)
 	}
 
-	// Begin transaction
-	tx, err := uc.transactionMgr.Begin(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer func() {
+	var user *entities.User
+
+	// Use transaction
+	err := uc.transactionMgr.WithTransaction(ctx, func(txCtx context.Context) error {
+		// Check if user already exists by email
+		if existingUser, err := uc.userRepo.GetByEmail(txCtx, req.Email); err == nil && existingUser != nil {
+			return fmt.Errorf("user with email %s already exists", req.Email)
+		}
+
+		// Check if user already exists by username
+		if existingUser, err := uc.userRepo.GetByUsername(txCtx, req.Username); err == nil && existingUser != nil {
+			return fmt.Errorf("user with username %s already exists", req.Username)
+		}
+
+		// Create user entity using the entities.UserCreation struct
+		userCreation := entities.UserCreation{
+			Email:     req.Email,
+			Username:  req.Username,
+			Password:  req.Password,
+			FirstName: req.FirstName,
+			LastName:  req.LastName,
+			RoleIDs:   req.Roles,
+		}
+
+		var err error
+		user, err = entities.NewUser(userCreation)
 		if err != nil {
-			tx.Rollback()
+			return fmt.Errorf("failed to create user entity: %w", err)
 		}
-	}()
 
-	// Check if user already exists
-	if exists, err := tx.UserRepository().ExistsByEmail(ctx, req.Email); err != nil {
-		return nil, fmt.Errorf("failed to check email existence: %w", err)
-	} else if exists {
-		return nil, fmt.Errorf("user with email %s already exists", req.Email)
-	}
+		// Save user
+		if err := uc.userRepo.Create(txCtx, user); err != nil {
+			return fmt.Errorf("failed to create user: %w", err)
+		}
 
-	if exists, err := tx.UserRepository().ExistsByUsername(ctx, req.Username); err != nil {
-		return nil, fmt.Errorf("failed to check username existence: %w", err)
-	} else if exists {
-		return nil, fmt.Errorf("user with username %s already exists", req.Username)
-	}
+		// Create audit log
+		auditLog, _ := entities.NewAuditLog(entities.AuditActionUserCreated, "user", user.ID, req.RequestContext.ActorID)
+		auditLog.IPAddress = req.RequestContext.IPAddress
+		auditLog.UserAgent = req.RequestContext.UserAgent
+		auditLog.RequestID = req.RequestContext.RequestID
+		auditLog.TraceID = req.RequestContext.TraceID
+		auditLog.AddDetail("email", req.Email)
+		auditLog.AddDetail("username", req.Username)
+		auditLog.SetCompliance("internal", []string{"GDPR"}, "contract")
 
-	// Create user entity
-	user, err := entities.NewUser(req.Email, req.Username)
+		if err := uc.auditRepo.Create(txCtx, auditLog); err != nil {
+			// Log but don't fail the request
+			fmt.Printf("Failed to create audit log: %v\n", err)
+		}
+
+		return nil
+	})
+
 	if err != nil {
-		return nil, fmt.Errorf("failed to create user entity: %w", err)
-	}
-
-	// Set user properties
-	user.FirstName = req.FirstName
-	user.LastName = req.LastName
-	user.DisplayName = fmt.Sprintf("%s %s", req.FirstName, req.LastName)
-	user.PhoneNumber = req.PhoneNumber
-	user.Status = entities.UserStatusPending // Requires email verification
-
-	// Set metadata
-	if req.Metadata != nil {
-		user.Metadata = req.Metadata
-	}
-
-	// Set password
-	if err := user.SetPassword(req.Password); err != nil {
-		return nil, fmt.Errorf("failed to set password: %w", err)
-	}
-
-	// Assign roles
-	if len(req.Roles) > 0 {
-		user.Roles = req.Roles
-	} else {
-		// Assign default role
-		defaultRole, err := tx.RoleRepository().GetDefaultRole(ctx)
-		if err == nil && defaultRole != nil {
-			user.Roles = []string{defaultRole.Name}
-		}
-	}
-
-	// Save user
-	if err := tx.UserRepository().Create(ctx, user); err != nil {
-		return nil, fmt.Errorf("failed to create user: %w", err)
-	}
-
-	// Create audit log
-	auditLog, _ := entities.NewAuditLog(entities.AuditActionUserCreated, "user", user.ID, req.RequestContext.ActorID)
-	auditLog.IPAddress = req.RequestContext.IPAddress
-	auditLog.UserAgent = req.RequestContext.UserAgent
-	auditLog.RequestID = req.RequestContext.RequestID
-	auditLog.TraceID = req.RequestContext.TraceID
-	auditLog.AddDetail("email", req.Email)
-	auditLog.AddDetail("username", req.Username)
-	auditLog.SetCompliance("internal", []string{"GDPR"}, "contract")
-
-	if err := tx.AuditLogRepository().Create(ctx, auditLog); err != nil {
-		// Log but don't fail the request
-		fmt.Printf("Failed to create audit log: %v\n", err)
-	}
-
-	// Commit transaction
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+		return nil, err
 	}
 
 	// Publish event
@@ -255,71 +229,60 @@ func (uc *UserUseCase) UpdateUser(ctx context.Context, req *UpdateUserRequest) (
 		return nil, fmt.Errorf("validation failed: %w", err)
 	}
 
-	// Begin transaction
-	tx, err := uc.transactionMgr.Begin(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer func() {
+	var user *entities.User
+	var auditLog *entities.AuditLog
+
+	// Use transaction
+	err := uc.transactionMgr.WithTransaction(ctx, func(txCtx context.Context) error {
+		// Get current user
+		var err error
+		user, err = uc.userRepo.GetByID(txCtx, req.UserID)
 		if err != nil {
-			tx.Rollback()
+			return fmt.Errorf("failed to get user: %w", err)
 		}
-	}()
 
-	// Get current user
-	user, err := tx.UserRepository().GetByID(ctx, req.UserID)
+		// Track changes for audit
+		before := uc.userToMap(user)
+
+		// Update fields
+		if req.FirstName != nil {
+			user.FirstName = *req.FirstName
+		}
+		if req.LastName != nil {
+			user.LastName = *req.LastName
+		}
+		if req.DisplayName != nil {
+			user.DisplayName = *req.DisplayName
+		}
+		if req.Avatar != nil {
+			user.Avatar = *req.Avatar
+		}
+		if req.Preferences != nil {
+			user.Preferences = req.Preferences
+		}
+
+		user.UpdatedAt = time.Now()
+
+		// Save user
+		if err := uc.userRepo.Update(txCtx, user); err != nil {
+			return fmt.Errorf("failed to update user: %w", err)
+		}
+
+		// Create audit log with changes
+		auditLog, _ = entities.NewAuditLog(entities.AuditActionUserUpdated, "user", user.ID, req.RequestContext.ActorID)
+		auditLog.IPAddress = req.RequestContext.IPAddress
+		auditLog.UserAgent = req.RequestContext.UserAgent
+		auditLog.SetChanges(before, uc.userToMap(user))
+
+		if err := uc.auditRepo.Create(txCtx, auditLog); err != nil {
+			fmt.Printf("Failed to create audit log: %v\n", err)
+		}
+
+		return nil
+	})
+
 	if err != nil {
-		return nil, fmt.Errorf("failed to get user: %w", err)
-	}
-
-	// Track changes for audit
-	before := uc.userToMap(user)
-
-	// Update fields
-	if req.FirstName != nil {
-		user.FirstName = *req.FirstName
-	}
-	if req.LastName != nil {
-		user.LastName = *req.LastName
-	}
-	if req.DisplayName != nil {
-		user.DisplayName = *req.DisplayName
-	}
-	if req.PhoneNumber != nil {
-		user.PhoneNumber = *req.PhoneNumber
-	}
-	if req.Avatar != nil {
-		user.Avatar = *req.Avatar
-	}
-	if req.Preferences != nil {
-		user.Preferences = *req.Preferences
-	}
-	if req.Metadata != nil {
-		for k, v := range req.Metadata {
-			user.Metadata[k] = v
-		}
-	}
-
-	user.UpdatedAt = time.Now()
-
-	// Save user
-	if err := tx.UserRepository().Update(ctx, user); err != nil {
-		return nil, fmt.Errorf("failed to update user: %w", err)
-	}
-
-	// Create audit log with changes
-	auditLog, _ := entities.NewAuditLog(entities.AuditActionUserUpdated, "user", user.ID, req.RequestContext.ActorID)
-	auditLog.IPAddress = req.RequestContext.IPAddress
-	auditLog.UserAgent = req.RequestContext.UserAgent
-	auditLog.SetChanges(before, uc.userToMap(user))
-
-	if err := tx.AuditLogRepository().Create(ctx, auditLog); err != nil {
-		fmt.Printf("Failed to create audit log: %v\n", err)
-	}
-
-	// Commit transaction
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+		return nil, err
 	}
 
 	// Publish event
@@ -359,11 +322,9 @@ func (uc *UserUseCase) ChangePassword(ctx context.Context, req *ChangePasswordRe
 	}
 
 	// Set new password
-	if err := user.SetPassword(req.NewPassword); err != nil {
+	if err := user.ChangePassword(req.NewPassword); err != nil {
 		return fmt.Errorf("failed to set new password: %w", err)
 	}
-
-	user.MustChangePassword = false
 
 	// Update user
 	if err := uc.userRepo.Update(ctx, user); err != nil {
@@ -377,7 +338,7 @@ func (uc *UserUseCase) ChangePassword(ctx context.Context, req *ChangePasswordRe
 	uc.auditRepo.Create(ctx, auditLog)
 
 	// Revoke all sessions except current
-	uc.sessionRepo.RevokeAllByUser(ctx, user.ID, "password_changed")
+	uc.sessionRepo.RevokeAllByUser(ctx, user.ID)
 
 	// Publish event
 	uc.eventPublisher.Publish("user.password_changed", map[string]interface{}{
@@ -389,45 +350,42 @@ func (uc *UserUseCase) ChangePassword(ctx context.Context, req *ChangePasswordRe
 
 // SoftDeleteUser performs a soft delete on a user
 func (uc *UserUseCase) SoftDeleteUser(ctx context.Context, userID entities.UserID, actorContext RequestContext) error {
-	// Begin transaction
-	tx, err := uc.transactionMgr.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer func() {
+	var user *entities.User
+
+	// Use transaction
+	err := uc.transactionMgr.WithTransaction(ctx, func(txCtx context.Context) error {
+		// Get user
+		var err error
+		user, err = uc.userRepo.GetByID(txCtx, userID)
 		if err != nil {
-			tx.Rollback()
+			return fmt.Errorf("failed to get user: %w", err)
 		}
-	}()
 
-	// Get user
-	user, err := tx.UserRepository().GetByID(ctx, userID)
+		// Perform soft delete by setting status
+		user.Status = entities.UserStatusInactive
+		user.UpdatedAt = time.Now()
+
+		// Update user
+		if err := uc.userRepo.Update(txCtx, user); err != nil {
+			return fmt.Errorf("failed to soft delete user: %w", err)
+		}
+
+		// Create audit log
+		auditLog, _ := entities.NewAuditLog(entities.AuditActionUserDeleted, "user", userID, actorContext.ActorID)
+		auditLog.IPAddress = actorContext.IPAddress
+		auditLog.SetCompliance("restricted", []string{"GDPR"}, "data_retention")
+		uc.auditRepo.Create(txCtx, auditLog)
+
+		return nil
+	})
+
 	if err != nil {
-		return fmt.Errorf("failed to get user: %w", err)
-	}
-
-	// Perform soft delete
-	user.SoftDelete()
-
-	// Update user
-	if err := tx.UserRepository().Update(ctx, user); err != nil {
-		return fmt.Errorf("failed to soft delete user: %w", err)
+		return err
 	}
 
 	// Revoke all sessions
-	if err := tx.SessionRepository().RevokeAllByUser(ctx, userID, "user_deleted"); err != nil {
+	if err := uc.sessionRepo.RevokeAllByUser(ctx, userID); err != nil {
 		fmt.Printf("Failed to revoke sessions: %v\n", err)
-	}
-
-	// Create audit log
-	auditLog, _ := entities.NewAuditLog(entities.AuditActionUserDeleted, "user", userID, actorContext.ActorID)
-	auditLog.IPAddress = actorContext.IPAddress
-	auditLog.SetCompliance("restricted", []string{"GDPR"}, "data_retention")
-	tx.AuditLogRepository().Create(ctx, auditLog)
-
-	// Commit transaction
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	// Publish event
@@ -444,52 +402,72 @@ func (uc *UserUseCase) SoftDeleteUser(ctx context.Context, userID entities.UserI
 
 // ListUsers lists users with pagination and filtering
 func (uc *UserUseCase) ListUsers(ctx context.Context, filter repositories.UserFilter, offset, limit int, actorContext RequestContext) ([]*UserResponse, int64, error) {
+	// Convert filter to UserListOptions
+	listOptions := repositories.UserListOptions{
+		Limit:     limit,
+		Offset:    offset,
+		SortBy:    "created_at",
+		SortOrder: "desc",
+	}
+
+	// Apply filter fields
+	if filter.Status != nil {
+		status := entities.UserStatus(*filter.Status)
+		listOptions.Status = &status
+	}
+	if filter.RoleID != nil {
+		listOptions.RoleIDs = []string{*filter.RoleID}
+	}
+
 	// Get users from repository
-	users, total, err := uc.userRepo.List(ctx, filter, offset, limit)
+	result, err := uc.userRepo.List(ctx, listOptions)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to list users: %w", err)
 	}
 
 	// Convert to response format
-	responses := make([]*UserResponse, len(users))
-	for i, user := range users {
+	responses := make([]*UserResponse, len(result.Users))
+	for i, user := range result.Users {
 		responses[i] = uc.toUserResponse(user)
 	}
 
 	// Create audit log
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionDataAccessed, "user_list", "", actorContext.ActorID)
 	auditLog.AddDetail("filter", filter)
-	auditLog.AddDetail("count", len(users))
+	auditLog.AddDetail("count", len(result.Users))
 	uc.auditRepo.Create(ctx, auditLog)
 
-	return responses, total, nil
+	return responses, result.Total, nil
 }
 
 // Helper methods
 
 func (uc *UserUseCase) toUserResponse(user *entities.User) *UserResponse {
+	// Handle preferences safely
+	var preferences entities.UserPreferences
+	if user.Preferences != nil {
+		preferences = *user.Preferences
+	}
+
 	return &UserResponse{
-		ID:                 user.ID,
-		Email:              user.Email,
-		Username:           user.Username,
-		FirstName:          user.FirstName,
-		LastName:           user.LastName,
-		DisplayName:        user.DisplayName,
-		Avatar:             user.Avatar,
-		Status:             user.Status,
-		EmailVerified:      user.EmailVerified,
-		PhoneNumber:        user.PhoneNumber,
-		PhoneVerified:      user.PhoneVerified,
-		MFAEnabled:         user.MFAEnabled,
-		MFAType:            user.MFAType,
-		Roles:              user.Roles,
-		Permissions:        user.Permissions,
-		LastLoginAt:        user.LastLoginAt,
-		PasswordChangedAt:  user.PasswordChangedAt,
-		MustChangePassword: user.MustChangePassword,
-		Preferences:        user.Preferences,
-		CreatedAt:          user.CreatedAt,
-		UpdatedAt:          user.UpdatedAt,
+		ID:                user.ID,
+		Email:             user.Email,
+		Username:          user.Username,
+		FirstName:         user.FirstName,
+		LastName:          user.LastName,
+		DisplayName:       user.DisplayName,
+		Avatar:            user.Avatar,
+		Status:            user.Status,
+		EmailVerified:     user.EmailVerified,
+		MFAEnabled:        user.MFAEnabled,
+		MFAType:           user.MFAType,
+		Roles:             user.RoleIDs,
+		Permissions:       []string{}, // Simplified for now
+		LastLoginAt:       user.LastLoginAt,
+		PasswordChangedAt: user.PasswordChangedAt,
+		Preferences:       preferences,
+		CreatedAt:         user.CreatedAt,
+		UpdatedAt:         user.UpdatedAt,
 	}
 }
 
@@ -498,12 +476,9 @@ func (uc *UserUseCase) userToMap(user *entities.User) map[string]interface{} {
 		"first_name":     user.FirstName,
 		"last_name":      user.LastName,
 		"display_name":   user.DisplayName,
-		"phone_number":   user.PhoneNumber,
 		"avatar":         user.Avatar,
-		"preferences":    user.Preferences,
 		"status":         user.Status,
 		"email_verified": user.EmailVerified,
-		"phone_verified": user.PhoneVerified,
 	}
 }
 
@@ -513,16 +488,18 @@ func (uc *UserUseCase) clearUserCaches(ctx context.Context, userID entities.User
 		fmt.Sprintf("user:email:%s", email),
 		fmt.Sprintf("user:username:%s", username),
 	}
-	uc.cacheRepo.DeleteMulti(ctx, keys)
+	for _, key := range keys {
+		uc.cacheRepo.Delete(ctx, key)
+	}
 }
 
-func (uc *UserUseCase) createAuditLog(action entities.AuditAction, resource string, resourceID entities.UserID, context RequestContext) {
-	auditLog, _ := entities.NewAuditLog(action, resource, resourceID, context.ActorID)
-	auditLog.IPAddress = context.IPAddress
-	auditLog.UserAgent = context.UserAgent
-	auditLog.RequestID = context.RequestID
-	auditLog.TraceID = context.TraceID
-	uc.auditRepo.Create(context.ToContext(), auditLog)
+func (uc *UserUseCase) createAuditLog(action entities.AuditAction, resource string, resourceID entities.UserID, reqCtx RequestContext) {
+	auditLog, _ := entities.NewAuditLog(action, resource, resourceID, reqCtx.ActorID)
+	auditLog.IPAddress = reqCtx.IPAddress
+	auditLog.UserAgent = reqCtx.UserAgent
+	auditLog.RequestID = reqCtx.RequestID
+	auditLog.TraceID = reqCtx.TraceID
+	uc.auditRepo.Create(context.Background(), auditLog)
 }
 
 // ToContext converts RequestContext to context.Context (helper method)

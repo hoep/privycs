@@ -45,7 +45,25 @@ docs: 📚 update API documentation for security endpoints
 
 **ENTERPRISE-READY bedeutet: NULL HARDCODING - ALLES DYNAMISCH**
 
-### 3. GIT COMMIT ENFORCEMENT - ABSOLUTES VERBOT
+### 3. QUALITY GATES ENFORCEMENT - ABSOLUTES VERBOT
+
+**PRE-COMMIT QUALITY GATES DÜRFEN NIEMALS OHNE RÜCKFRAGEN VERÄNDERT WERDEN!**
+
+**UNTER KEINEN UMSTÄNDEN** dürfen Pre-commit Hook Limits oder Quality Gates angepasst werden:
+- **NIEMALS** File Size Limits ändern ohne explizite User-Genehmigung
+- **NIEMALS** Test Coverage Limits reduzieren
+- **NIEMALS** Security Check Standards senken  
+- **NIEMALS** Code Quality Standards umgehen
+- **ALLE** Quality Gate Änderungen MÜSSEN vom User explizit genehmigt werden
+- **BEI KONFLIKTEN**: User fragen, NIEMALS eigenmächtig anpassen
+
+**WENN QUALITY GATES KONFLIKTE HABEN:**
+1. User über den Konflikt informieren
+2. Optionen präsentieren (Code refactoring vs. Limit-Anpassung)
+3. Explizite Genehmigung einholen
+4. DANN erst handeln
+
+### 4. GIT COMMIT ENFORCEMENT - ABSOLUTES VERBOT
 
 **--no-verify ist zukünftig ABSOLUT VERBOTEN!**
 

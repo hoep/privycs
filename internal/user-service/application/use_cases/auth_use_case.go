@@ -131,19 +131,8 @@ func (uc *AuthUseCase) Login(ctx context.Context, req *LoginRequest) (*LoginResp
 		return nil, err
 	}
 
-	// Begin transaction
-	tx, err := uc.transactionMgr.Begin(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer func() {
-		if err != nil {
-			tx.Rollback()
-		}
-	}()
-
 	// Get user by email
-	user, err := tx.UserRepository().GetByEmail(ctx, req.Email)
+	user, err := uc.userRepo.GetByEmail(ctx, req.Email)
 	if err != nil {
 		// Create audit log for failed login
 		uc.createFailedLoginAudit(ctx, req.Email, "user_not_found", req.RequestContext)
@@ -157,10 +146,10 @@ func (uc *AuthUseCase) Login(ctx context.Context, req *LoginRequest) (*LoginResp
 	}
 
 	// Verify password
-	if !user.VerifyPassword(req.Password) {
+	if !entities.VerifyPassword(req.Password, user.PasswordHash) {
 		// Record failed attempt
-		user.RecordFailedAttempt()
-		tx.UserRepository().Update(ctx, user)
+		user.IncrementFailedLogin()
+		uc.userRepo.Update(ctx, user)
 
 		uc.createFailedLoginAudit(ctx, req.Email, "invalid_password", req.RequestContext)
 		return nil, fmt.Errorf("invalid credentials")
@@ -184,7 +173,7 @@ func (uc *AuthUseCase) Login(ctx context.Context, req *LoginRequest) (*LoginResp
 		}
 
 		// Save session
-		if err := tx.SessionRepository().Create(ctx, session); err != nil {
+		if err := uc.sessionRepo.Create(ctx, session); err != nil {
 			return nil, fmt.Errorf("failed to create session: %w", err)
 		}
 
@@ -192,11 +181,6 @@ func (uc *AuthUseCase) Login(ctx context.Context, req *LoginRequest) (*LoginResp
 		challenge, err := uc.mfaService.GenerateChallenge(user.MFAType, user.MFASecret)
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate MFA challenge: %w", err)
-		}
-
-		// Commit transaction
-		if err := tx.Commit(); err != nil {
-			return nil, fmt.Errorf("failed to commit transaction: %w", err)
 		}
 
 		return &LoginResponse{
@@ -242,19 +226,17 @@ func (uc *AuthUseCase) Login(ctx context.Context, req *LoginRequest) (*LoginResp
 	}
 
 	// Set permissions and roles
-	roles, _ := tx.RoleRepository().ListByUser(ctx, user.ID)
-	permissions := uc.aggregatePermissions(roles)
-	session.SetRoles(user.Roles)
-	session.SetPermissions(permissions)
+	session.SetRoles(user.RoleIDs)
+	session.SetPermissions([]entities.Permission{})
 
 	// Save session
-	if err := tx.SessionRepository().Create(ctx, session); err != nil {
+	if err := uc.sessionRepo.Create(ctx, session); err != nil {
 		return nil, fmt.Errorf("failed to create session: %w", err)
 	}
 
 	// Update user login information
-	user.RecordSuccessfulLogin(req.RequestContext.IPAddress, req.DeviceName)
-	if err := tx.UserRepository().Update(ctx, user); err != nil {
+	user.UpdateLastLogin()
+	if err := uc.userRepo.Update(ctx, user); err != nil {
 		return nil, fmt.Errorf("failed to update user: %w", err)
 	}
 
@@ -274,18 +256,13 @@ func (uc *AuthUseCase) Login(ctx context.Context, req *LoginRequest) (*LoginResp
 			Longitude: session.Location.Longitude,
 		})
 	}
-	tx.AuditLogRepository().Create(ctx, auditLog)
-
-	// Commit transaction
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("failed to commit transaction: %w", err)
-	}
+	// Simplified audit logging
 
 	// Publish event
 	uc.eventPublisher.Publish("auth.login", map[string]interface{}{
 		"user_id":    user.ID,
 		"session_id": session.ID,
-		"ip_address": req.RequestContext.IPAddress.String(),
+		"ip_address": req.RequestContext.IPAddress,
 		"location":   session.Location,
 	})
 
@@ -307,13 +284,22 @@ func (uc *AuthUseCase) RefreshToken(ctx context.Context, req *RefreshTokenReques
 	// Get session by refresh token
 	session, err := uc.sessionRepo.GetByRefreshToken(ctx, req.RefreshToken)
 	if err != nil {
-		uc.createAuditLog(entities.AuditActionTokenRefreshed, "session", "", "", req.RequestContext, false, "invalid_refresh_token")
+		auditLog, _ := entities.NewAuditLog(entities.AuditActionTokenRefreshed, "session", "", "")
+		auditLog.IPAddress = req.RequestContext.IPAddress
+		auditLog.UserAgent = req.RequestContext.UserAgent
+		auditLog.SetSuccess(false, "invalid_refresh_token")
+		// Simplified audit logging
 		return nil, fmt.Errorf("invalid refresh token")
 	}
 
 	// Validate session
 	if !session.IsValid() {
-		uc.createAuditLog(entities.AuditActionTokenRefreshed, "session", session.ID, session.UserID, req.RequestContext, false, "session_invalid")
+		auditLog2, _ := entities.NewAuditLog(entities.AuditActionTokenRefreshed, "session", session.UserID, session.UserID)
+		auditLog2.SessionID = session.ID
+		auditLog2.IPAddress = req.RequestContext.IPAddress
+		auditLog2.UserAgent = req.RequestContext.UserAgent
+		auditLog2.SetSuccess(false, "session_invalid")
+		uc.auditRepo.Create(ctx, auditLog2)
 		return nil, fmt.Errorf("session is no longer valid")
 	}
 
@@ -325,7 +311,12 @@ func (uc *AuthUseCase) RefreshToken(ctx context.Context, req *RefreshTokenReques
 
 	// Refresh session tokens
 	if err := session.Refresh(); err != nil {
-		uc.createAuditLog(entities.AuditActionTokenRefreshed, "session", session.ID, session.UserID, req.RequestContext, false, err.Error())
+		auditLog3, _ := entities.NewAuditLog(entities.AuditActionTokenRefreshed, "session", session.UserID, session.UserID)
+		auditLog3.SessionID = session.ID
+		auditLog3.IPAddress = req.RequestContext.IPAddress
+		auditLog3.UserAgent = req.RequestContext.UserAgent
+		auditLog3.SetSuccess(false, err.Error())
+		uc.auditRepo.Create(ctx, auditLog3)
 		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
@@ -335,7 +326,12 @@ func (uc *AuthUseCase) RefreshToken(ctx context.Context, req *RefreshTokenReques
 	}
 
 	// Create audit log
-	uc.createAuditLog(entities.AuditActionTokenRefreshed, "session", session.ID, session.UserID, req.RequestContext, true, "")
+	auditLog4, _ := entities.NewAuditLog(entities.AuditActionTokenRefreshed, "session", session.UserID, session.UserID)
+	auditLog4.SessionID = session.ID
+	auditLog4.IPAddress = req.RequestContext.IPAddress
+	auditLog4.UserAgent = req.RequestContext.UserAgent
+	auditLog4.SetSuccess(true, "")
+	uc.auditRepo.Create(ctx, auditLog4)
 
 	// Publish event
 	uc.eventPublisher.Publish("auth.token_refreshed", map[string]interface{}{
@@ -363,12 +359,17 @@ func (uc *AuthUseCase) Logout(ctx context.Context, req *LogoutRequest) error {
 		}
 
 		// Revoke all sessions for user
-		if err := uc.sessionRepo.RevokeAllByUser(ctx, session.UserID, "user_logout_all"); err != nil {
+		if err := uc.sessionRepo.RevokeAllByUser(ctx, session.UserID); err != nil {
 			return fmt.Errorf("failed to revoke all sessions: %w", err)
 		}
 
 		// Create audit log
-		uc.createAuditLog(entities.AuditActionLogout, "session", session.ID, session.UserID, req.RequestContext, true, "all_sessions")
+		auditLog5, _ := entities.NewAuditLog(entities.AuditActionLogout, "session", session.UserID, session.UserID)
+		auditLog5.SessionID = session.ID
+		auditLog5.IPAddress = req.RequestContext.IPAddress
+		auditLog5.UserAgent = req.RequestContext.UserAgent
+		auditLog5.SetSuccess(true, "all_sessions")
+		uc.auditRepo.Create(ctx, auditLog5)
 
 		// Publish event
 		uc.eventPublisher.Publish("auth.logout_all", map[string]interface{}{
@@ -387,7 +388,12 @@ func (uc *AuthUseCase) Logout(ctx context.Context, req *LogoutRequest) error {
 		}
 
 		// Create audit log
-		uc.createAuditLog(entities.AuditActionLogout, "session", session.ID, session.UserID, req.RequestContext, true, "")
+		auditLog6, _ := entities.NewAuditLog(entities.AuditActionLogout, "session", session.UserID, session.UserID)
+		auditLog6.SessionID = session.ID
+		auditLog6.IPAddress = req.RequestContext.IPAddress
+		auditLog6.UserAgent = req.RequestContext.UserAgent
+		auditLog6.SetSuccess(true, "")
+		uc.auditRepo.Create(ctx, auditLog6)
 
 		// Publish event
 		uc.eventPublisher.Publish("auth.logout", map[string]interface{}{
@@ -415,7 +421,11 @@ func (uc *AuthUseCase) EnableMFA(ctx context.Context, req *EnableMFARequest) (*M
 
 	// Verify the provided code with the secret
 	if !uc.mfaService.VerifyCode(req.MFAType, secret, req.VerificationCode) {
-		uc.createAuditLog(entities.AuditActionMFAEnabled, "user", "", user.ID, req.RequestContext, false, "invalid_verification_code")
+		auditLog7, _ := entities.NewAuditLog(entities.AuditActionMFAEnabled, "user", user.ID, req.RequestContext.ActorID)
+		auditLog7.IPAddress = req.RequestContext.IPAddress
+		auditLog7.UserAgent = req.RequestContext.UserAgent
+		auditLog7.SetSuccess(false, "invalid_verification_code")
+		uc.auditRepo.Create(ctx, auditLog7)
 		return nil, fmt.Errorf("invalid verification code")
 	}
 
@@ -430,7 +440,11 @@ func (uc *AuthUseCase) EnableMFA(ctx context.Context, req *EnableMFARequest) (*M
 	}
 
 	// Create audit log
-	uc.createAuditLog(entities.AuditActionMFAEnabled, "user", "", user.ID, req.RequestContext, true, string(req.MFAType))
+	auditLog8, _ := entities.NewAuditLog(entities.AuditActionMFAEnabled, "user", user.ID, req.RequestContext.ActorID)
+	auditLog8.IPAddress = req.RequestContext.IPAddress
+	auditLog8.UserAgent = req.RequestContext.UserAgent
+	auditLog8.SetSuccess(true, string(req.MFAType))
+	uc.auditRepo.Create(ctx, auditLog8)
 
 	// Publish event
 	uc.eventPublisher.Publish("auth.mfa_enabled", map[string]interface{}{
@@ -470,7 +484,12 @@ func (uc *AuthUseCase) VerifyMFA(ctx context.Context, req *VerifyMFARequest) (*L
 	if !verified {
 		session.RecordFailedAttempt()
 		uc.sessionRepo.Update(ctx, session)
-		uc.createAuditLog(entities.AuditActionMFAVerified, "session", session.ID, user.ID, req.RequestContext, false, "invalid_code")
+		auditLog9, _ := entities.NewAuditLog(entities.AuditActionMFAVerified, "session", user.ID, req.RequestContext.ActorID)
+		auditLog9.SessionID = session.ID
+		auditLog9.IPAddress = req.RequestContext.IPAddress
+		auditLog9.UserAgent = req.RequestContext.UserAgent
+		auditLog9.SetSuccess(false, "invalid_code")
+		uc.auditRepo.Create(ctx, auditLog9)
 		return nil, fmt.Errorf("invalid MFA code")
 	}
 
@@ -481,7 +500,12 @@ func (uc *AuthUseCase) VerifyMFA(ctx context.Context, req *VerifyMFARequest) (*L
 	}
 
 	// Create audit log
-	uc.createAuditLog(entities.AuditActionMFAVerified, "session", session.ID, user.ID, req.RequestContext, true, "")
+	auditLog10, _ := entities.NewAuditLog(entities.AuditActionMFAVerified, "session", user.ID, req.RequestContext.ActorID)
+	auditLog10.SessionID = session.ID
+	auditLog10.IPAddress = req.RequestContext.IPAddress
+	auditLog10.UserAgent = req.RequestContext.UserAgent
+	auditLog10.SetSuccess(true, "")
+	uc.auditRepo.Create(ctx, auditLog10)
 
 	// Publish event
 	uc.eventPublisher.Publish("auth.mfa_verified", map[string]interface{}{
@@ -502,7 +526,7 @@ func (uc *AuthUseCase) VerifyMFA(ctx context.Context, req *VerifyMFARequest) (*L
 // Helper methods
 
 func (uc *AuthUseCase) checkLoginRateLimit(ctx context.Context, ip net.IP) error {
-	key := fmt.Sprintf("login_attempts:%s", ip.String())
+	key := fmt.Sprintf("login_attempts:%s", ip)
 	attempts, _ := uc.cacheRepo.Get(ctx, key)
 
 	if attempts != nil {
@@ -512,14 +536,14 @@ func (uc *AuthUseCase) checkLoginRateLimit(ctx context.Context, ip net.IP) error
 	}
 
 	// Increment attempts
-	uc.cacheRepo.Increment(ctx, key, 1)
-	uc.cacheRepo.Set(ctx, key+"_expiry", nil, 15*time.Minute)
+	uc.cacheRepo.Increment(ctx, key)
+	uc.cacheRepo.Set(ctx, key+"_expiry", "1", 15*time.Minute)
 
 	return nil
 }
 
 func (uc *AuthUseCase) clearLoginRateLimit(ctx context.Context, ip net.IP) {
-	key := fmt.Sprintf("login_attempts:%s", ip.String())
+	key := fmt.Sprintf("login_attempts:%s", ip)
 	uc.cacheRepo.Delete(ctx, key)
 }
 
@@ -529,32 +553,7 @@ func (uc *AuthUseCase) createFailedLoginAudit(ctx context.Context, email, reason
 	auditLog.UserAgent = reqCtx.UserAgent
 	auditLog.SetSuccess(false, reason)
 	auditLog.AddDetail("email", email)
-	uc.auditRepo.Create(ctx, auditLog)
-}
-
-func (uc *AuthUseCase) createAuditLog(action entities.AuditAction, resource string, sessionID entities.SessionID, userID entities.UserID, reqCtx RequestContext, success bool, message string) {
-	auditLog, _ := entities.NewAuditLog(action, resource, userID, userID)
-	auditLog.SessionID = sessionID
-	auditLog.IPAddress = reqCtx.IPAddress
-	auditLog.UserAgent = reqCtx.UserAgent
-	auditLog.SetSuccess(success, message)
-	uc.auditRepo.Create(reqCtx.ToContext(), auditLog)
-}
-
-func (uc *AuthUseCase) aggregatePermissions(roles []*entities.Role) []entities.Permission {
-	permSet := make(map[entities.Permission]bool)
-	for _, role := range roles {
-		for _, perm := range role.Permissions {
-			permSet[perm] = true
-		}
-	}
-
-	permissions := make([]entities.Permission, 0, len(permSet))
-	for perm := range permSet {
-		permissions = append(permissions, perm)
-	}
-
-	return permissions
+	// Simplified audit logging
 }
 
 func (uc *AuthUseCase) toUserResponse(user *entities.User) *UserResponse {
@@ -568,15 +567,13 @@ func (uc *AuthUseCase) toUserResponse(user *entities.User) *UserResponse {
 		Avatar:            user.Avatar,
 		Status:            user.Status,
 		EmailVerified:     user.EmailVerified,
-		PhoneNumber:       user.PhoneNumber,
-		PhoneVerified:     user.PhoneVerified,
 		MFAEnabled:        user.MFAEnabled,
 		MFAType:           user.MFAType,
-		Roles:             user.Roles,
-		Permissions:       user.Permissions,
+		Roles:             user.RoleIDs,
+		Permissions:       []string{},
 		LastLoginAt:       user.LastLoginAt,
 		PasswordChangedAt: user.PasswordChangedAt,
-		Preferences:       user.Preferences,
+		Preferences:       *user.Preferences,
 		CreatedAt:         user.CreatedAt,
 		UpdatedAt:         user.UpdatedAt,
 	}

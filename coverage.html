@@ -1,0 +1,2189 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>entities: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/hoep/privycs/internal/security-service/domain/entities/acl.go (93.3%)</option>
+				
+				<option value="file1">github.com/hoep/privycs/internal/security-service/domain/entities/firewall_rule.go (93.6%)</option>
+				
+				<option value="file2">github.com/hoep/privycs/internal/security-service/domain/entities/security_event.go (94.7%)</option>
+				
+				<option value="file3">github.com/hoep/privycs/internal/security-service/domain/entities/security_policy.go (91.7%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package entities
+
+import (
+        "fmt"
+        "strings"
+        "time"
+)
+
+// ACLID represents a unique identifier for ACLs
+type ACLID string
+
+// ResourceType represents the type of resource being protected
+type ResourceType string
+
+const (
+        ResourceTypeServer    ResourceType = "server"
+        ResourceTypeDatabase  ResourceType = "database"
+        ResourceTypeAPI       ResourceType = "api"
+        ResourceTypeFile      ResourceType = "file"
+        ResourceTypeNetwork   ResourceType = "network"
+        ResourceTypeService   ResourceType = "service"
+)
+
+// Permission represents a permission that can be granted
+type Permission string
+
+const (
+        PermissionRead    Permission = "read"
+        PermissionWrite   Permission = "write"
+        PermissionExecute Permission = "execute"
+        PermissionDelete  Permission = "delete"
+        PermissionCreate  Permission = "create"
+        PermissionUpdate  Permission = "update"
+        PermissionAdmin   Permission = "admin"
+        PermissionAll     Permission = "*"
+)
+
+// PrincipalType represents the type of principal (subject)
+type PrincipalType string
+
+const (
+        PrincipalTypeUser  PrincipalType = "user"
+        PrincipalTypeGroup PrincipalType = "group"
+        PrincipalTypeRole  PrincipalType = "role"
+        PrincipalTypeAPI   PrincipalType = "api_key"
+)
+
+// EffectType represents whether access is allowed or denied
+type EffectType string
+
+const (
+        EffectAllow EffectType = "allow"
+        EffectDeny  EffectType = "deny"
+)
+
+// ACLStatus represents the status of an ACL
+type ACLStatus string
+
+const (
+        ACLStatusActive   ACLStatus = "active"
+        ACLStatusInactive ACLStatus = "inactive"
+        ACLStatusPending  ACLStatus = "pending"
+)
+
+// Principal represents an entity that can be granted permissions
+type Principal struct {
+        Type       PrincipalType `json:"type" validate:"required"`
+        Identifier string        `json:"identifier" validate:"required"`
+        Name       string        `json:"name,omitempty"`
+        Attributes map[string]string `json:"attributes,omitempty"`
+}
+
+// Resource represents a resource that can be protected
+type Resource struct {
+        Type       ResourceType      `json:"type" validate:"required"`
+        Identifier string            `json:"identifier" validate:"required"`
+        Name       string            `json:"name,omitempty"`
+        Path       string            `json:"path,omitempty"`
+        Attributes map[string]string `json:"attributes,omitempty"`
+}
+
+// Condition represents a condition that must be met for the ACL to apply
+type Condition struct {
+        Field    string      `json:"field" validate:"required"`
+        Operator string      `json:"operator" validate:"required,oneof=eq ne gt lt ge le in nin contains"`
+        Value    interface{} `json:"value" validate:"required"`
+}
+
+// ACLEntry represents a single access control entry
+type ACLEntry struct {
+        ID          string       `json:"id" validate:"required"`
+        Principal   Principal    `json:"principal" validate:"required"`
+        Resource    Resource     `json:"resource" validate:"required"`
+        Permissions []Permission `json:"permissions" validate:"required,min=1"`
+        Effect      EffectType   `json:"effect" validate:"required"`
+        Conditions  []Condition  `json:"conditions,omitempty"`
+        Priority    int          `json:"priority" validate:"min=1,max=1000"`
+        
+        // Time-based access control
+        ValidFrom time.Time `json:"valid_from,omitempty"`
+        ValidTo   time.Time `json:"valid_to,omitempty"`
+        
+        // Metadata
+        Description string            `json:"description,omitempty"`
+        Tags        []string          `json:"tags,omitempty"`
+        Metadata    map[string]string `json:"metadata,omitempty"`
+}
+
+// ACL represents a complete Access Control List
+type ACL struct {
+        ID          ACLID      `json:"id" validate:"required"`
+        Name        string     `json:"name" validate:"required,min=3,max=100"`
+        Description string     `json:"description,omitempty"`
+        Resource    Resource   `json:"resource" validate:"required"`
+        Entries     []ACLEntry `json:"entries" validate:"required,min=1"`
+        
+        // Inheritance settings
+        InheritFrom    []ACLID `json:"inherit_from,omitempty"`
+        AllowInherit   bool    `json:"allow_inherit"`
+        InheritMode    string  `json:"inherit_mode" validate:"oneof=merge override"`
+        
+        // Evaluation settings
+        DefaultEffect  EffectType `json:"default_effect" validate:"required"`
+        EvaluationMode string     `json:"evaluation_mode" validate:"oneof=first_match all_match"`
+        
+        // Status and metadata
+        Status    ACLStatus `json:"status" validate:"required"`
+        Version   int       `json:"version" validate:"min=1"`
+        CreatedAt time.Time `json:"created_at"`
+        CreatedBy string    `json:"created_by" validate:"required"`
+        UpdatedAt time.Time `json:"updated_at"`
+        UpdatedBy string    `json:"updated_by" validate:"required"`
+        
+        // Compliance and audit
+        PolicyID       PolicyID          `json:"policy_id,omitempty"`
+        Tags           []string          `json:"tags,omitempty"`
+        ComplianceData map[string]string `json:"compliance_data,omitempty"`
+}
+
+// NewACL creates a new Access Control List
+func NewACL(name, description string, resource Resource, defaultEffect EffectType, createdBy string) (*ACL, error) <span class="cov8" title="1">{
+        if err := validateACLName(name); err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("invalid ACL name: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := validateResource(&amp;resource); err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("invalid resource: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if defaultEffect != EffectAllow &amp;&amp; defaultEffect != EffectDeny </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("default effect must be allow or deny")
+        }</span>
+
+        <span class="cov8" title="1">if createdBy == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("created by is required")
+        }</span>
+
+        <span class="cov8" title="1">return &amp;ACL{
+                ID:             ACLID(generateACLID()),
+                Name:           name,
+                Description:    description,
+                Resource:       resource,
+                Entries:        []ACLEntry{},
+                InheritFrom:    []ACLID{},
+                AllowInherit:   true,
+                InheritMode:    "merge",
+                DefaultEffect:  defaultEffect,
+                EvaluationMode: "first_match",
+                Status:         ACLStatusPending,
+                Version:        1,
+                CreatedAt:      time.Now().UTC(),
+                CreatedBy:      createdBy,
+                UpdatedAt:      time.Now().UTC(),
+                UpdatedBy:      createdBy,
+                Tags:           []string{},
+                ComplianceData: make(map[string]string),
+        }, nil</span>
+}
+
+// AddEntry adds a new ACL entry
+func (acl *ACL) AddEntry(entry ACLEntry) error <span class="cov8" title="1">{
+        if err := validateACLEntry(&amp;entry); err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid ACL entry: %w", err)
+        }</span>
+
+        // Check for duplicate entry IDs
+        <span class="cov8" title="1">for _, existingEntry := range acl.Entries </span><span class="cov8" title="1">{
+                if existingEntry.ID == entry.ID </span><span class="cov8" title="1">{
+                        return fmt.Errorf("entry with ID %s already exists", entry.ID)
+                }</span>
+        }
+
+        // Set default metadata if not provided
+        <span class="cov8" title="1">if entry.Metadata == nil </span><span class="cov8" title="1">{
+                entry.Metadata = make(map[string]string)
+        }</span>
+        <span class="cov8" title="1">if entry.Tags == nil </span><span class="cov8" title="1">{
+                entry.Tags = []string{}
+        }</span>
+
+        <span class="cov8" title="1">acl.Entries = append(acl.Entries, entry)
+        acl.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// RemoveEntry removes an ACL entry by ID
+func (acl *ACL) RemoveEntry(entryID string) error <span class="cov8" title="1">{
+        for i, entry := range acl.Entries </span><span class="cov8" title="1">{
+                if entry.ID == entryID </span><span class="cov8" title="1">{
+                        acl.Entries = append(acl.Entries[:i], acl.Entries[i+1:]...)
+                        acl.UpdatedAt = time.Now().UTC()
+                        return nil
+                }</span>
+        }
+        <span class="cov8" title="1">return fmt.Errorf("entry with ID %s not found", entryID)</span>
+}
+
+// UpdateEntry updates an existing ACL entry
+func (acl *ACL) UpdateEntry(entryID string, updatedEntry ACLEntry) error <span class="cov8" title="1">{
+        if err := validateACLEntry(&amp;updatedEntry); err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid ACL entry: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">for i, entry := range acl.Entries </span><span class="cov8" title="1">{
+                if entry.ID == entryID </span><span class="cov8" title="1">{
+                        updatedEntry.ID = entryID // Ensure ID consistency
+                        acl.Entries[i] = updatedEntry
+                        acl.UpdatedAt = time.Now().UTC()
+                        return nil
+                }</span>
+        }
+        <span class="cov8" title="1">return fmt.Errorf("entry with ID %s not found", entryID)</span>
+}
+
+// AddInheritance adds an ACL to inherit from
+func (acl *ACL) AddInheritance(parentACLID ACLID) error <span class="cov8" title="1">{
+        if parentACLID == acl.ID </span><span class="cov8" title="1">{
+                return fmt.Errorf("ACL cannot inherit from itself")
+        }</span>
+
+        // Check for duplicate inheritance
+        <span class="cov8" title="1">for _, existing := range acl.InheritFrom </span><span class="cov8" title="1">{
+                if existing == parentACLID </span><span class="cov8" title="1">{
+                        return fmt.Errorf("ACL already inherits from %s", parentACLID)
+                }</span>
+        }
+
+        <span class="cov8" title="1">acl.InheritFrom = append(acl.InheritFrom, parentACLID)
+        acl.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// RemoveInheritance removes an ACL from inheritance list
+func (acl *ACL) RemoveInheritance(parentACLID ACLID) error <span class="cov8" title="1">{
+        for i, existing := range acl.InheritFrom </span><span class="cov8" title="1">{
+                if existing == parentACLID </span><span class="cov8" title="1">{
+                        acl.InheritFrom = append(acl.InheritFrom[:i], acl.InheritFrom[i+1:]...)
+                        acl.UpdatedAt = time.Now().UTC()
+                        return nil
+                }</span>
+        }
+        <span class="cov8" title="1">return fmt.Errorf("ACL does not inherit from %s", parentACLID)</span>
+}
+
+// CheckPermission evaluates if a principal has a specific permission on the resource
+func (acl *ACL) CheckPermission(principal Principal, permission Permission, context map[string]interface{}) (bool, error) <span class="cov8" title="1">{
+        if !acl.IsActive() </span><span class="cov8" title="1">{
+                return false, fmt.Errorf("ACL is not active")
+        }</span>
+
+        <span class="cov8" title="1">var matchingEntries []ACLEntry
+
+        // Find matching entries
+        for _, entry := range acl.Entries </span><span class="cov8" title="1">{
+                if acl.entryMatches(entry, principal, permission, context) </span><span class="cov8" title="1">{
+                        matchingEntries = append(matchingEntries, entry)
+                }</span>
+        }
+
+        // Sort by priority (higher priority first)
+        <span class="cov8" title="1">for i := 0; i &lt; len(matchingEntries)-1; i++ </span><span class="cov8" title="1">{
+                for j := i + 1; j &lt; len(matchingEntries); j++ </span><span class="cov8" title="1">{
+                        if matchingEntries[i].Priority &lt; matchingEntries[j].Priority </span><span class="cov8" title="1">{
+                                matchingEntries[i], matchingEntries[j] = matchingEntries[j], matchingEntries[i]
+                        }</span>
+                }
+        }
+
+        // Evaluate based on evaluation mode
+        <span class="cov8" title="1">switch acl.EvaluationMode </span>{
+        case "first_match":<span class="cov8" title="1">
+                if len(matchingEntries) &gt; 0 </span><span class="cov8" title="1">{
+                        return matchingEntries[0].Effect == EffectAllow, nil
+                }</span>
+        case "all_match":<span class="cov8" title="1">
+                allowCount := 0
+                denyCount := 0
+                for _, entry := range matchingEntries </span><span class="cov8" title="1">{
+                        if entry.Effect == EffectAllow </span><span class="cov8" title="1">{
+                                allowCount++
+                        }</span> else<span class="cov8" title="1"> {
+                                denyCount++
+                        }</span>
+                }
+                <span class="cov8" title="1">if denyCount &gt; 0 </span><span class="cov8" title="1">{
+                        return false, nil // Any deny overrides allow
+                }</span>
+                <span class="cov8" title="1">if allowCount &gt; 0 </span><span class="cov8" title="1">{
+                        return true, nil
+                }</span>
+        }
+
+        // Apply default effect
+        <span class="cov8" title="1">return acl.DefaultEffect == EffectAllow, nil</span>
+}
+
+// entryMatches checks if an ACL entry matches the given principal and permission
+func (acl *ACL) entryMatches(entry ACLEntry, principal Principal, permission Permission, context map[string]interface{}) bool <span class="cov8" title="1">{
+        // Check principal match
+        if !acl.principalMatches(entry.Principal, principal) </span><span class="cov8" title="1">{
+                return false
+        }</span>
+
+        // Check permission match
+        <span class="cov8" title="1">if !acl.permissionMatches(entry.Permissions, permission) </span><span class="cov8" title="1">{
+                return false
+        }</span>
+
+        // Check time validity
+        <span class="cov8" title="1">now := time.Now().UTC()
+        if !entry.ValidFrom.IsZero() &amp;&amp; now.Before(entry.ValidFrom) </span><span class="cov8" title="1">{
+                return false
+        }</span>
+        <span class="cov8" title="1">if !entry.ValidTo.IsZero() &amp;&amp; now.After(entry.ValidTo) </span><span class="cov8" title="1">{
+                return false
+        }</span>
+
+        // Check conditions
+        <span class="cov8" title="1">for _, condition := range entry.Conditions </span><span class="cov8" title="1">{
+                if !acl.conditionMatches(condition, context) </span><span class="cov8" title="1">{
+                        return false
+                }</span>
+        }
+
+        <span class="cov8" title="1">return true</span>
+}
+
+// principalMatches checks if principals match
+func (acl *ACL) principalMatches(entryPrincipal, requestPrincipal Principal) bool <span class="cov8" title="1">{
+        return entryPrincipal.Type == requestPrincipal.Type &amp;&amp; 
+                   entryPrincipal.Identifier == requestPrincipal.Identifier
+}</span>
+
+// permissionMatches checks if the requested permission is granted
+func (acl *ACL) permissionMatches(entryPermissions []Permission, requestedPermission Permission) bool <span class="cov8" title="1">{
+        for _, perm := range entryPermissions </span><span class="cov8" title="1">{
+                if perm == PermissionAll || perm == requestedPermission </span><span class="cov8" title="1">{
+                        return true
+                }</span>
+        }
+        <span class="cov8" title="1">return false</span>
+}
+
+// conditionMatches evaluates a condition against context
+func (acl *ACL) conditionMatches(condition Condition, context map[string]interface{}) bool <span class="cov8" title="1">{
+        contextValue, exists := context[condition.Field]
+        if !exists </span><span class="cov8" title="1">{
+                return false
+        }</span>
+
+        <span class="cov8" title="1">switch condition.Operator </span>{
+        case "eq":<span class="cov8" title="1">
+                return contextValue == condition.Value</span>
+        case "ne":<span class="cov8" title="1">
+                return contextValue != condition.Value</span>
+        case "in":<span class="cov8" title="1">
+                if values, ok := condition.Value.([]interface{}); ok </span><span class="cov8" title="1">{
+                        for _, v := range values </span><span class="cov8" title="1">{
+                                if contextValue == v </span><span class="cov8" title="1">{
+                                        return true
+                                }</span>
+                        }
+                }
+                <span class="cov8" title="1">return false</span>
+        case "contains":<span class="cov8" title="1">
+                if str, ok := contextValue.(string); ok </span><span class="cov8" title="1">{
+                        if searchStr, ok := condition.Value.(string); ok </span><span class="cov8" title="1">{
+                                return strings.Contains(str, searchStr)
+                        }</span>
+                }
+                <span class="cov0" title="0">return false</span>
+        default:<span class="cov8" title="1">
+                return false</span>
+        }
+}
+
+// Activate activates the ACL
+func (acl *ACL) Activate(updatedBy string) error <span class="cov8" title="1">{
+        if len(acl.Entries) == 0 </span><span class="cov8" title="1">{
+                return fmt.Errorf("cannot activate ACL without entries")
+        }</span>
+
+        <span class="cov8" title="1">if err := acl.Validate(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("cannot activate invalid ACL: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">acl.Status = ACLStatusActive
+        acl.UpdatedAt = time.Now().UTC()
+        acl.UpdatedBy = updatedBy
+        return nil</span>
+}
+
+// Deactivate deactivates the ACL
+func (acl *ACL) Deactivate(updatedBy string) <span class="cov8" title="1">{
+        acl.Status = ACLStatusInactive
+        acl.UpdatedAt = time.Now().UTC()
+        acl.UpdatedBy = updatedBy
+}</span>
+
+// IsActive returns true if the ACL is active
+func (acl *ACL) IsActive() bool <span class="cov8" title="1">{
+        return acl.Status == ACLStatusActive
+}</span>
+
+// IncrementVersion increments the ACL version
+func (acl *ACL) IncrementVersion() <span class="cov8" title="1">{
+        acl.Version++
+        acl.UpdatedAt = time.Now().UTC()
+}</span>
+
+// GetEntriesForPrincipal returns all entries that apply to a specific principal
+func (acl *ACL) GetEntriesForPrincipal(principal Principal) []ACLEntry <span class="cov8" title="1">{
+        var matchingEntries []ACLEntry
+        for _, entry := range acl.Entries </span><span class="cov8" title="1">{
+                if acl.principalMatches(entry.Principal, principal) </span><span class="cov8" title="1">{
+                        matchingEntries = append(matchingEntries, entry)
+                }</span>
+        }
+        <span class="cov8" title="1">return matchingEntries</span>
+}
+
+// Validate validates the ACL
+func (acl *ACL) Validate() error <span class="cov8" title="1">{
+        if acl.ID == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("ACL ID is required")
+        }</span>
+
+        <span class="cov8" title="1">if err := validateACLName(acl.Name); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid ACL name: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := validateResource(&amp;acl.Resource); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid resource: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if acl.DefaultEffect != EffectAllow &amp;&amp; acl.DefaultEffect != EffectDeny </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid default effect")
+        }</span>
+
+        <span class="cov8" title="1">if acl.CreatedBy == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("created by is required")
+        }</span>
+
+        <span class="cov8" title="1">if acl.UpdatedBy == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("updated by is required")
+        }</span>
+
+        // Validate entries
+        <span class="cov8" title="1">for i, entry := range acl.Entries </span><span class="cov8" title="1">{
+                if err := validateACLEntry(&amp;entry); err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid entry %d: %w", i, err)
+                }</span>
+        }
+
+        // Check for circular inheritance
+        <span class="cov8" title="1">if err := acl.checkCircularInheritance(); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("circular inheritance detected: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// checkCircularInheritance checks for circular inheritance dependencies
+func (acl *ACL) checkCircularInheritance() error <span class="cov8" title="1">{
+        visited := make(map[ACLID]bool)
+        return acl.checkCircularInheritanceRecursive(acl.ID, visited)
+}</span>
+
+func (acl *ACL) checkCircularInheritanceRecursive(currentID ACLID, visited map[ACLID]bool) error <span class="cov8" title="1">{
+        if visited[currentID] </span><span class="cov0" title="0">{
+                return fmt.Errorf("circular inheritance involving ACL %s", currentID)
+        }</span>
+        <span class="cov8" title="1">visited[currentID] = true
+
+        for _, parentID := range acl.InheritFrom </span><span class="cov0" title="0">{
+                if parentID == currentID </span><span class="cov0" title="0">{
+                        return fmt.Errorf("ACL cannot inherit from itself")
+                }</span>
+                // Note: In a real implementation, we would need to fetch parent ACLs 
+                // and check their inheritance chains
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Helper functions
+
+func validateACLName(name string) error <span class="cov8" title="1">{
+        if len(name) &lt; 3 || len(name) &gt; 100 </span><span class="cov8" title="1">{
+                return fmt.Errorf("name must be between 3 and 100 characters")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateResource(resource *Resource) error <span class="cov8" title="1">{
+        if resource.Type == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("resource type is required")
+        }</span>
+
+        <span class="cov8" title="1">if resource.Identifier == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("resource identifier is required")
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateACLEntry(entry *ACLEntry) error <span class="cov8" title="1">{
+        if entry.ID == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("entry ID is required")
+        }</span>
+
+        <span class="cov8" title="1">if entry.Principal.Type == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("principal type is required")
+        }</span>
+
+        <span class="cov8" title="1">if entry.Principal.Identifier == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("principal identifier is required")
+        }</span>
+
+        <span class="cov8" title="1">if len(entry.Permissions) == 0 </span><span class="cov8" title="1">{
+                return fmt.Errorf("at least one permission is required")
+        }</span>
+
+        <span class="cov8" title="1">if entry.Effect != EffectAllow &amp;&amp; entry.Effect != EffectDeny </span><span class="cov0" title="0">{
+                return fmt.Errorf("effect must be allow or deny")
+        }</span>
+
+        <span class="cov8" title="1">if entry.Priority &lt; 1 || entry.Priority &gt; 1000 </span><span class="cov8" title="1">{
+                return fmt.Errorf("priority must be between 1 and 1000")
+        }</span>
+
+        // Validate time range
+        <span class="cov8" title="1">if !entry.ValidFrom.IsZero() &amp;&amp; !entry.ValidTo.IsZero() &amp;&amp; entry.ValidFrom.After(entry.ValidTo) </span><span class="cov0" title="0">{
+                return fmt.Errorf("valid_from cannot be after valid_to")
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func generateACLID() string <span class="cov8" title="1">{
+        return fmt.Sprintf("acl_%d_%s", time.Now().Unix(), generateRandomString(8))
+}</pre>
+		
+		<pre class="file" id="file1" style="display: none">package entities
+
+import (
+        "fmt"
+        "net"
+        "strconv"
+        "strings"
+        "time"
+)
+
+// FirewallRuleID represents a unique identifier for firewall rules
+type FirewallRuleID string
+
+// FirewallChain represents the iptables chain
+type FirewallChain string
+
+const (
+        ChainInput   FirewallChain = "INPUT"
+        ChainOutput  FirewallChain = "OUTPUT"
+        ChainForward FirewallChain = "FORWARD"
+        ChainPrerouting  FirewallChain = "PREROUTING"
+        ChainPostrouting FirewallChain = "POSTROUTING"
+)
+
+// Protocol represents network protocols
+type Protocol string
+
+const (
+        ProtocolTCP  Protocol = "tcp"
+        ProtocolUDP  Protocol = "udp"
+        ProtocolICMP Protocol = "icmp"
+        ProtocolALL  Protocol = "all"
+)
+
+// FirewallAction represents the action to take
+type FirewallAction string
+
+const (
+        ActionAccept   FirewallAction = "ACCEPT"
+        ActionDrop     FirewallAction = "DROP"
+        ActionReject   FirewallAction = "REJECT"
+        ActionLog      FirewallAction = "LOG"
+        ActionMasquerade FirewallAction = "MASQUERADE"
+        ActionDNAT     FirewallAction = "DNAT"
+        ActionSNAT     FirewallAction = "SNAT"
+)
+
+// RuleStatus represents the status of a firewall rule
+type RuleStatus string
+
+const (
+        RuleStatusActive   RuleStatus = "active"
+        RuleStatusInactive RuleStatus = "inactive"
+        RuleStatusPending  RuleStatus = "pending"
+)
+
+// PortRange represents a range of ports
+type PortRange struct {
+        Start int `json:"start" validate:"min=1,max=65535"`
+        End   int `json:"end" validate:"min=1,max=65535"`
+}
+
+// FirewallRule represents a comprehensive firewall rule for iptables
+type FirewallRule struct {
+        ID          FirewallRuleID `json:"id" validate:"required"`
+        Name        string         `json:"name" validate:"required,min=3,max=100"`
+        Description string         `json:"description,omitempty"`
+        
+        // Rule positioning
+        Chain    FirewallChain  `json:"chain" validate:"required"`
+        Position int            `json:"position" validate:"min=1"`
+        Priority int            `json:"priority" validate:"min=1,max=1000"`
+        
+        // Network matching
+        Protocol      Protocol    `json:"protocol" validate:"required"`
+        SourceIP      string      `json:"source_ip,omitempty"`
+        SourceMask    string      `json:"source_mask,omitempty"`
+        DestinationIP string      `json:"destination_ip,omitempty"`
+        DestinationMask string    `json:"destination_mask,omitempty"`
+        
+        // Port matching
+        SourcePorts      []PortRange `json:"source_ports,omitempty"`
+        DestinationPorts []PortRange `json:"destination_ports,omitempty"`
+        
+        // Interface matching
+        InputInterface  string `json:"input_interface,omitempty"`
+        OutputInterface string `json:"output_interface,omitempty"`
+        
+        // Action and target
+        Action FirewallAction `json:"action" validate:"required"`
+        Target string         `json:"target,omitempty"` // For NAT rules (DNAT/SNAT target)
+        
+        // Connection state
+        ConnectionState []string `json:"connection_state,omitempty"` // NEW, ESTABLISHED, RELATED, INVALID
+        
+        // Advanced options
+        LogPrefix   string            `json:"log_prefix,omitempty"`
+        LogLevel    string            `json:"log_level,omitempty"`
+        RateLimit   string            `json:"rate_limit,omitempty"`
+        Modules     []string          `json:"modules,omitempty"` // iptables modules
+        Options     map[string]string `json:"options,omitempty"` // Custom iptables options
+        
+        // Rule metadata
+        Status    RuleStatus `json:"status" validate:"required"`
+        CreatedAt time.Time  `json:"created_at"`
+        CreatedBy string     `json:"created_by" validate:"required"`
+        UpdatedAt time.Time  `json:"updated_at"`
+        UpdatedBy string     `json:"updated_by" validate:"required"`
+        
+        // Compliance and tagging
+        Tags           []string          `json:"tags,omitempty"`
+        PolicyID       PolicyID          `json:"policy_id,omitempty"`
+        ComplianceData map[string]string `json:"compliance_data,omitempty"`
+}
+
+// NewFirewallRule creates a new firewall rule with validation
+func NewFirewallRule(name, description string, chain FirewallChain, protocol Protocol, action FirewallAction, createdBy string) (*FirewallRule, error) <span class="cov8" title="1">{
+        if err := validateRuleName(name); err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("invalid rule name: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if chain == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("chain is required")
+        }</span>
+
+        <span class="cov8" title="1">if protocol == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("protocol is required")
+        }</span>
+
+        <span class="cov8" title="1">if action == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("action is required")
+        }</span>
+
+        <span class="cov8" title="1">if createdBy == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("created by is required")
+        }</span>
+
+        <span class="cov8" title="1">return &amp;FirewallRule{
+                ID:             FirewallRuleID(generateFirewallRuleID()),
+                Name:           name,
+                Description:    description,
+                Chain:          chain,
+                Position:       1,
+                Priority:       500, // Default middle priority
+                Protocol:       protocol,
+                Action:         action,
+                Status:         RuleStatusPending,
+                CreatedAt:      time.Now().UTC(),
+                CreatedBy:      createdBy,
+                UpdatedAt:      time.Now().UTC(),
+                UpdatedBy:      createdBy,
+                Tags:           []string{},
+                Options:        make(map[string]string),
+                ComplianceData: make(map[string]string),
+        }, nil</span>
+}
+
+// SetSourceNetwork sets the source IP and mask
+func (fr *FirewallRule) SetSourceNetwork(ip, mask string) error <span class="cov8" title="1">{
+        if ip != "" </span><span class="cov8" title="1">{
+                if err := validateIPAddress(ip); err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid source IP: %w", err)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">if mask != "" &amp;&amp; ip != "" </span><span class="cov8" title="1">{
+                if err := validateNetworkMask(ip, mask); err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid source network: %w", err)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">fr.SourceIP = ip
+        fr.SourceMask = mask
+        fr.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// SetDestinationNetwork sets the destination IP and mask
+func (fr *FirewallRule) SetDestinationNetwork(ip, mask string) error <span class="cov8" title="1">{
+        if ip != "" </span><span class="cov8" title="1">{
+                if err := validateIPAddress(ip); err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid destination IP: %w", err)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">if mask != "" &amp;&amp; ip != "" </span><span class="cov8" title="1">{
+                if err := validateNetworkMask(ip, mask); err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid destination network: %w", err)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">fr.DestinationIP = ip
+        fr.DestinationMask = mask
+        fr.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// AddSourcePort adds a source port range
+func (fr *FirewallRule) AddSourcePort(start, end int) error <span class="cov8" title="1">{
+        if err := validatePortRange(start, end); err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid source port range: %w", err)
+        }</span>
+        
+        <span class="cov8" title="1">portRange := PortRange{Start: start, End: end}
+        fr.SourcePorts = append(fr.SourcePorts, portRange)
+        fr.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// AddDestinationPort adds a destination port range
+func (fr *FirewallRule) AddDestinationPort(start, end int) error <span class="cov8" title="1">{
+        if err := validatePortRange(start, end); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid destination port range: %w", err)
+        }</span>
+        
+        <span class="cov8" title="1">portRange := PortRange{Start: start, End: end}
+        fr.DestinationPorts = append(fr.DestinationPorts, portRange)
+        fr.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// SetInterfaces sets input and output interfaces
+func (fr *FirewallRule) SetInterfaces(inputInterface, outputInterface string) error <span class="cov8" title="1">{
+        if inputInterface != "" </span><span class="cov8" title="1">{
+                if err := validateInterface(inputInterface); err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid input interface: %w", err)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">if outputInterface != "" </span><span class="cov8" title="1">{
+                if err := validateInterface(outputInterface); err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("invalid output interface: %w", err)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">fr.InputInterface = inputInterface
+        fr.OutputInterface = outputInterface
+        fr.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// SetConnectionStates sets connection tracking states
+func (fr *FirewallRule) SetConnectionStates(states []string) error <span class="cov8" title="1">{
+        validStates := map[string]bool{
+                "NEW":         true,
+                "ESTABLISHED": true,
+                "RELATED":     true,
+                "INVALID":     true,
+        }
+        
+        for _, state := range states </span><span class="cov8" title="1">{
+                if !validStates[strings.ToUpper(state)] </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid connection state: %s", state)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">fr.ConnectionState = states
+        fr.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// SetNATTarget sets the NAT target for DNAT/SNAT rules
+func (fr *FirewallRule) SetNATTarget(target string) error <span class="cov8" title="1">{
+        if fr.Action != ActionDNAT &amp;&amp; fr.Action != ActionSNAT </span><span class="cov8" title="1">{
+                return fmt.Errorf("NAT target only valid for DNAT/SNAT actions")
+        }</span>
+        
+        <span class="cov8" title="1">if target == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("NAT target cannot be empty")
+        }</span>
+        
+        // Validate target format (IP:port or IP)
+        <span class="cov8" title="1">if err := validateNATTarget(target); err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid NAT target: %w", err)
+        }</span>
+        
+        <span class="cov8" title="1">fr.Target = target
+        fr.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// SetLogOptions sets logging options for LOG actions
+func (fr *FirewallRule) SetLogOptions(prefix, level string) error <span class="cov8" title="1">{
+        if fr.Action != ActionLog </span><span class="cov8" title="1">{
+                return fmt.Errorf("log options only valid for LOG actions")
+        }</span>
+        
+        <span class="cov8" title="1">if len(prefix) &gt; 29 </span><span class="cov8" title="1">{
+                return fmt.Errorf("log prefix cannot exceed 29 characters")
+        }</span>
+        
+        <span class="cov8" title="1">fr.LogPrefix = prefix
+        fr.LogLevel = level
+        fr.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// Activate activates the firewall rule
+func (fr *FirewallRule) Activate(updatedBy string) error <span class="cov8" title="1">{
+        if err := fr.Validate(); err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("cannot activate invalid rule: %w", err)
+        }</span>
+        
+        <span class="cov8" title="1">fr.Status = RuleStatusActive
+        fr.UpdatedAt = time.Now().UTC()
+        fr.UpdatedBy = updatedBy
+        return nil</span>
+}
+
+// Deactivate deactivates the firewall rule
+func (fr *FirewallRule) Deactivate(updatedBy string) <span class="cov8" title="1">{
+        fr.Status = RuleStatusInactive
+        fr.UpdatedAt = time.Now().UTC()
+        fr.UpdatedBy = updatedBy
+}</span>
+
+// IsActive returns true if the rule is active
+func (fr *FirewallRule) IsActive() bool <span class="cov8" title="1">{
+        return fr.Status == RuleStatusActive
+}</span>
+
+// GenerateIptablesCommand generates the iptables command string
+func (fr *FirewallRule) GenerateIptablesCommand() (string, error) <span class="cov8" title="1">{
+        if err := fr.Validate(); err != nil </span><span class="cov8" title="1">{
+                return "", fmt.Errorf("cannot generate command for invalid rule: %w", err)
+        }</span>
+        
+        <span class="cov8" title="1">var cmd strings.Builder
+        cmd.WriteString("iptables")
+        
+        // Add chain
+        cmd.WriteString(" -A ")
+        cmd.WriteString(string(fr.Chain))
+        
+        // Add protocol
+        if fr.Protocol != ProtocolALL </span><span class="cov8" title="1">{
+                cmd.WriteString(" -p ")
+                cmd.WriteString(string(fr.Protocol))
+        }</span>
+        
+        // Add source
+        <span class="cov8" title="1">if fr.SourceIP != "" </span><span class="cov8" title="1">{
+                cmd.WriteString(" -s ")
+                cmd.WriteString(fr.SourceIP)
+                if fr.SourceMask != "" </span><span class="cov8" title="1">{
+                        cmd.WriteString("/")
+                        cmd.WriteString(fr.SourceMask)
+                }</span>
+        }
+        
+        // Add destination
+        <span class="cov8" title="1">if fr.DestinationIP != "" </span><span class="cov8" title="1">{
+                cmd.WriteString(" -d ")
+                cmd.WriteString(fr.DestinationIP)
+                if fr.DestinationMask != "" </span><span class="cov8" title="1">{
+                        cmd.WriteString("/")
+                        cmd.WriteString(fr.DestinationMask)
+                }</span>
+        }
+        
+        // Add input interface
+        <span class="cov8" title="1">if fr.InputInterface != "" </span><span class="cov8" title="1">{
+                cmd.WriteString(" -i ")
+                cmd.WriteString(fr.InputInterface)
+        }</span>
+        
+        // Add output interface
+        <span class="cov8" title="1">if fr.OutputInterface != "" </span><span class="cov8" title="1">{
+                cmd.WriteString(" -o ")
+                cmd.WriteString(fr.OutputInterface)
+        }</span>
+        
+        // Add source ports
+        <span class="cov8" title="1">if len(fr.SourcePorts) &gt; 0 &amp;&amp; fr.Protocol != ProtocolICMP </span><span class="cov8" title="1">{
+                cmd.WriteString(" --sport ")
+                cmd.WriteString(formatPortRanges(fr.SourcePorts))
+        }</span>
+        
+        // Add destination ports
+        <span class="cov8" title="1">if len(fr.DestinationPorts) &gt; 0 &amp;&amp; fr.Protocol != ProtocolICMP </span><span class="cov8" title="1">{
+                cmd.WriteString(" --dport ")
+                cmd.WriteString(formatPortRanges(fr.DestinationPorts))
+        }</span>
+        
+        // Add connection state
+        <span class="cov8" title="1">if len(fr.ConnectionState) &gt; 0 </span><span class="cov8" title="1">{
+                cmd.WriteString(" -m conntrack --ctstate ")
+                cmd.WriteString(strings.Join(fr.ConnectionState, ","))
+        }</span>
+        
+        // Add rate limiting
+        <span class="cov8" title="1">if fr.RateLimit != "" </span><span class="cov0" title="0">{
+                cmd.WriteString(" -m limit --limit ")
+                cmd.WriteString(fr.RateLimit)
+        }</span>
+        
+        // Add action
+        <span class="cov8" title="1">cmd.WriteString(" -j ")
+        cmd.WriteString(string(fr.Action))
+        
+        // Add target for NAT
+        if fr.Target != "" </span><span class="cov8" title="1">{
+                cmd.WriteString(" --to-destination ")
+                cmd.WriteString(fr.Target)
+        }</span>
+        
+        // Add log options
+        <span class="cov8" title="1">if fr.Action == ActionLog </span><span class="cov8" title="1">{
+                if fr.LogPrefix != "" </span><span class="cov8" title="1">{
+                        cmd.WriteString(" --log-prefix \"")
+                        cmd.WriteString(fr.LogPrefix)
+                        cmd.WriteString("\"")
+                }</span>
+                <span class="cov8" title="1">if fr.LogLevel != "" </span><span class="cov8" title="1">{
+                        cmd.WriteString(" --log-level ")
+                        cmd.WriteString(fr.LogLevel)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">return cmd.String(), nil</span>
+}
+
+// Validate validates the firewall rule
+func (fr *FirewallRule) Validate() error <span class="cov8" title="1">{
+        if fr.ID == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("rule ID is required")
+        }</span>
+        
+        <span class="cov8" title="1">if err := validateRuleName(fr.Name); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid rule name: %w", err)
+        }</span>
+        
+        <span class="cov8" title="1">if fr.Chain == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("chain is required")
+        }</span>
+        
+        <span class="cov8" title="1">if fr.Protocol == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("protocol is required")
+        }</span>
+        
+        <span class="cov8" title="1">if fr.Action == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("action is required")
+        }</span>
+        
+        <span class="cov8" title="1">if fr.CreatedBy == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("created by is required")
+        }</span>
+        
+        <span class="cov8" title="1">if fr.UpdatedBy == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("updated by is required")
+        }</span>
+        
+        // Validate NAT rules
+        <span class="cov8" title="1">if (fr.Action == ActionDNAT || fr.Action == ActionSNAT) &amp;&amp; fr.Target == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("NAT rules require a target")
+        }</span>
+        
+        // Validate port ranges
+        <span class="cov8" title="1">for _, portRange := range fr.SourcePorts </span><span class="cov8" title="1">{
+                if err := validatePortRange(portRange.Start, portRange.End); err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid source port range: %w", err)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">for _, portRange := range fr.DestinationPorts </span><span class="cov8" title="1">{
+                if err := validatePortRange(portRange.Start, portRange.End); err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("invalid destination port range: %w", err)
+                }</span>
+        }
+        
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Helper functions
+
+func validateRuleName(name string) error <span class="cov8" title="1">{
+        if len(name) &lt; 3 || len(name) &gt; 100 </span><span class="cov8" title="1">{
+                return fmt.Errorf("name must be between 3 and 100 characters")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateIPAddress(ip string) error <span class="cov8" title="1">{
+        if net.ParseIP(ip) == nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid IP address: %s", ip)
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateNetworkMask(ip, mask string) error <span class="cov8" title="1">{
+        _, _, err := net.ParseCIDR(ip + "/" + mask)
+        if err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid network: %s/%s", ip, mask)
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validatePortRange(start, end int) error <span class="cov8" title="1">{
+        if start &lt; 1 || start &gt; 65535 </span><span class="cov8" title="1">{
+                return fmt.Errorf("start port must be between 1 and 65535")
+        }</span>
+        <span class="cov8" title="1">if end &lt; 1 || end &gt; 65535 </span><span class="cov8" title="1">{
+                return fmt.Errorf("end port must be between 1 and 65535")
+        }</span>
+        <span class="cov8" title="1">if start &gt; end </span><span class="cov8" title="1">{
+                return fmt.Errorf("start port cannot be greater than end port")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateInterface(iface string) error <span class="cov8" title="1">{
+        if len(iface) == 0 || len(iface) &gt; 15 </span><span class="cov8" title="1">{
+                return fmt.Errorf("interface name must be between 1 and 15 characters")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateNATTarget(target string) error <span class="cov8" title="1">{
+        parts := strings.Split(target, ":")
+        if len(parts) &gt; 2 </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid target format")
+        }</span>
+        
+        // Validate IP part
+        <span class="cov8" title="1">if err := validateIPAddress(parts[0]); err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+        
+        // Validate port part if present
+        <span class="cov8" title="1">if len(parts) == 2 </span><span class="cov8" title="1">{
+                port, err := strconv.Atoi(parts[1])
+                if err != nil </span><span class="cov0" title="0">{
+                        return fmt.Errorf("invalid port in target")
+                }</span>
+                <span class="cov8" title="1">if port &lt; 1 || port &gt; 65535 </span><span class="cov8" title="1">{
+                        return fmt.Errorf("port must be between 1 and 65535")
+                }</span>
+        }
+        
+        <span class="cov8" title="1">return nil</span>
+}
+
+func formatPortRanges(ranges []PortRange) string <span class="cov8" title="1">{
+        var parts []string
+        for _, pr := range ranges </span><span class="cov8" title="1">{
+                if pr.Start == pr.End </span><span class="cov8" title="1">{
+                        parts = append(parts, strconv.Itoa(pr.Start))
+                }</span> else<span class="cov8" title="1"> {
+                        parts = append(parts, fmt.Sprintf("%d:%d", pr.Start, pr.End))
+                }</span>
+        }
+        <span class="cov8" title="1">return strings.Join(parts, ",")</span>
+}
+
+func generateFirewallRuleID() string <span class="cov8" title="1">{
+        return fmt.Sprintf("fwr_%d_%s", time.Now().Unix(), generateRandomString(8))
+}</pre>
+		
+		<pre class="file" id="file2" style="display: none">package entities
+
+import (
+        "encoding/json"
+        "fmt"
+        "net"
+        "time"
+)
+
+// SecurityEventID represents a unique identifier for security events
+type SecurityEventID string
+
+// EventType represents the type of security event
+type EventType string
+
+const (
+        EventTypeAuthentication EventType = "authentication"
+        EventTypeAuthorization  EventType = "authorization"
+        EventTypeAccess         EventType = "access"
+        EventTypeNetwork        EventType = "network"
+        EventTypeFirewall       EventType = "firewall"
+        EventTypeIntrusion      EventType = "intrusion"
+        EventTypeMalware        EventType = "malware"
+        EventTypeDataAccess     EventType = "data_access"
+        EventTypeCompliance     EventType = "compliance"
+        EventTypeAnomaly        EventType = "anomaly"
+)
+
+// Severity represents the severity level of a security event
+type Severity string
+
+const (
+        SeverityCritical Severity = "critical"
+        SeverityHigh     Severity = "high"
+        SeverityMedium   Severity = "medium"
+        SeverityLow      Severity = "low"
+        SeverityInfo     Severity = "info"
+)
+
+// EventStatus represents the status of event processing
+type EventStatus string
+
+const (
+        EventStatusNew        EventStatus = "new"
+        EventStatusAcknowledged EventStatus = "acknowledged"
+        EventStatusInProgress EventStatus = "in_progress"
+        EventStatusResolved   EventStatus = "resolved"
+        EventStatusClosed     EventStatus = "closed"
+        EventStatusFalsePositive EventStatus = "false_positive"
+)
+
+// ThreatLevel represents the assessed threat level
+type ThreatLevel string
+
+const (
+        ThreatLevelNone     ThreatLevel = "none"
+        ThreatLevelLow      ThreatLevel = "low"
+        ThreatLevelMedium   ThreatLevel = "medium"
+        ThreatLevelHigh     ThreatLevel = "high"
+        ThreatLevelCritical ThreatLevel = "critical"
+)
+
+// EventSource represents the source of the security event
+type EventSource struct {
+        Type       string            `json:"type" validate:"required"` // service, user, system, network
+        Identifier string            `json:"identifier" validate:"required"`
+        Name       string            `json:"name,omitempty"`
+        IPAddress  string            `json:"ip_address,omitempty"`
+        UserAgent  string            `json:"user_agent,omitempty"`
+        Location   string            `json:"location,omitempty"`
+        Attributes map[string]string `json:"attributes,omitempty"`
+}
+
+// EventTarget represents the target of the security event
+type EventTarget struct {
+        Type       string            `json:"type" validate:"required"` // resource, user, system, service
+        Identifier string            `json:"identifier" validate:"required"`
+        Name       string            `json:"name,omitempty"`
+        Path       string            `json:"path,omitempty"`
+        Attributes map[string]string `json:"attributes,omitempty"`
+}
+
+// EventContext provides additional context about the event
+type EventContext struct {
+        SessionID     string            `json:"session_id,omitempty"`
+        RequestID     string            `json:"request_id,omitempty"`
+        UserID        string            `json:"user_id,omitempty"`
+        DeviceID      string            `json:"device_id,omitempty"`
+        Application   string            `json:"application,omitempty"`
+        Environment   string            `json:"environment,omitempty"`
+        GeolocationIP string            `json:"geolocation_ip,omitempty"`
+        CustomData    map[string]interface{} `json:"custom_data,omitempty"`
+}
+
+// ThreatIndicators contains threat intelligence data
+type ThreatIndicators struct {
+        IOCs          []string          `json:"iocs,omitempty"` // Indicators of Compromise
+        TTPs          []string          `json:"ttps,omitempty"` // Tactics, Techniques, Procedures
+        CVEs          []string          `json:"cves,omitempty"` // Common Vulnerabilities and Exposures
+        MITRE_ATT_CK  []string          `json:"mitre_attack,omitempty"` // MITRE ATT&amp;CK framework
+        ThreatActors  []string          `json:"threat_actors,omitempty"`
+        Signatures    map[string]string `json:"signatures,omitempty"`
+}
+
+// SecurityEvent represents a comprehensive security event
+type SecurityEvent struct {
+        ID          SecurityEventID   `json:"id" validate:"required"`
+        Type        EventType         `json:"type" validate:"required"`
+        Severity    Severity          `json:"severity" validate:"required"`
+        Title       string            `json:"title" validate:"required,min=5,max=200"`
+        Description string            `json:"description" validate:"required,min=10,max=2000"`
+        
+        // Event details
+        Source    EventSource  `json:"source" validate:"required"`
+        Target    EventTarget  `json:"target,omitempty"`
+        Context   EventContext `json:"context,omitempty"`
+        
+        // Timing
+        Timestamp   time.Time `json:"timestamp"`
+        DetectedAt  time.Time `json:"detected_at"`
+        OccurredAt  time.Time `json:"occurred_at,omitempty"`
+        
+        // Threat assessment
+        ThreatLevel  ThreatLevel       `json:"threat_level" validate:"required"`
+        RiskScore    int               `json:"risk_score" validate:"min=0,max=100"`
+        Confidence   int               `json:"confidence" validate:"min=0,max=100"`
+        Indicators   ThreatIndicators  `json:"threat_indicators,omitempty"`
+        
+        // Event processing
+        Status         EventStatus `json:"status" validate:"required"`
+        AssignedTo     string      `json:"assigned_to,omitempty"`
+        AcknowledgedAt time.Time   `json:"acknowledged_at,omitempty"`
+        AcknowledgedBy string      `json:"acknowledged_by,omitempty"`
+        ResolvedAt     time.Time   `json:"resolved_at,omitempty"`
+        ResolvedBy     string      `json:"resolved_by,omitempty"`
+        
+        // Correlation and grouping
+        CorrelationID string   `json:"correlation_id,omitempty"`
+        ParentEventID string   `json:"parent_event_id,omitempty"`
+        ChildEvents   []string `json:"child_events,omitempty"`
+        GroupID       string   `json:"group_id,omitempty"`
+        
+        // Response and remediation
+        ResponseActions  []string          `json:"response_actions,omitempty"`
+        RemediationSteps []string          `json:"remediation_steps,omitempty"`
+        AutomatedActions map[string]string `json:"automated_actions,omitempty"`
+        
+        // Compliance and audit
+        ComplianceViolations []string          `json:"compliance_violations,omitempty"`
+        RegulatoryRequirements []string        `json:"regulatory_requirements,omitempty"`
+        AuditTrail          []AuditEntry      `json:"audit_trail,omitempty"`
+        
+        // Metadata
+        Tags           []string          `json:"tags,omitempty"`
+        Labels         map[string]string `json:"labels,omitempty"`
+        Priority       int               `json:"priority" validate:"min=1,max=5"`
+        
+        // System metadata
+        CreatedAt      time.Time `json:"created_at"`
+        UpdatedAt      time.Time `json:"updated_at"`
+        Version        int       `json:"version" validate:"min=1"`
+        
+        // Integration data
+        ExternalReferences []ExternalReference `json:"external_references,omitempty"`
+        NotificationsSent  []NotificationLog   `json:"notifications_sent,omitempty"`
+}
+
+// AuditEntry represents an audit trail entry
+type AuditEntry struct {
+        Timestamp time.Time `json:"timestamp"`
+        Action    string    `json:"action"`
+        UserID    string    `json:"user_id"`
+        Changes   string    `json:"changes"`
+}
+
+// ExternalReference represents a reference to external systems
+type ExternalReference struct {
+        System    string `json:"system"`
+        ID        string `json:"id"`
+        URL       string `json:"url,omitempty"`
+        Type      string `json:"type"`
+        CreatedAt time.Time `json:"created_at"`
+}
+
+// NotificationLog tracks sent notifications
+type NotificationLog struct {
+        Channel     string    `json:"channel"` // email, sms, webhook, etc.
+        Recipient   string    `json:"recipient"`
+        Status      string    `json:"status"`
+        SentAt      time.Time `json:"sent_at"`
+        DeliveredAt time.Time `json:"delivered_at,omitempty"`
+}
+
+// NewSecurityEvent creates a new security event with validation
+func NewSecurityEvent(eventType EventType, severity Severity, title, description string, source EventSource) (*SecurityEvent, error) <span class="cov8" title="1">{
+        if eventType == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("event type is required")
+        }</span>
+
+        <span class="cov8" title="1">if severity == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("severity is required")
+        }</span>
+
+        <span class="cov8" title="1">if err := validateEventTitle(title); err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("invalid title: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := validateEventDescription(description); err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("invalid description: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := validateEventSource(&amp;source); err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("invalid source: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">now := time.Now().UTC()
+        
+        event := &amp;SecurityEvent{
+                ID:          SecurityEventID(generateSecurityEventID()),
+                Type:        eventType,
+                Severity:    severity,
+                Title:       title,
+                Description: description,
+                Source:      source,
+                Context:     EventContext{CustomData: make(map[string]interface{})},
+                Timestamp:   now,
+                DetectedAt:  now,
+                ThreatLevel: determineThreatLevel(severity),
+                RiskScore:   calculateRiskScore(eventType, severity),
+                Confidence:  50, // Default confidence
+                Status:      EventStatusNew,
+                Priority:    determinePriority(severity),
+                CreatedAt:   now,
+                UpdatedAt:   now,
+                Version:     1,
+                Tags:        []string{},
+                Labels:      make(map[string]string),
+                ChildEvents: []string{},
+                ResponseActions:     []string{},
+                RemediationSteps:    []string{},
+                AutomatedActions:    make(map[string]string),
+                ComplianceViolations: []string{},
+                RegulatoryRequirements: []string{},
+                AuditTrail:          []AuditEntry{},
+                ExternalReferences:  []ExternalReference{},
+                NotificationsSent:   []NotificationLog{},
+        }
+
+        return event, nil</span>
+}
+
+// SetTarget sets the target of the security event
+func (se *SecurityEvent) SetTarget(target EventTarget) error <span class="cov8" title="1">{
+        if err := validateEventTarget(&amp;target); err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid target: %w", err)
+        }</span>
+        
+        <span class="cov8" title="1">se.Target = target
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry("target_set", "system")
+        return nil</span>
+}
+
+// SetContext sets the context for the security event
+func (se *SecurityEvent) SetContext(context EventContext) <span class="cov8" title="1">{
+        if context.CustomData == nil </span><span class="cov0" title="0">{
+                context.CustomData = make(map[string]interface{})
+        }</span>
+        <span class="cov8" title="1">se.Context = context
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry("context_updated", "system")</span>
+}
+
+// SetThreatIndicators sets threat intelligence data
+func (se *SecurityEvent) SetThreatIndicators(indicators ThreatIndicators) <span class="cov8" title="1">{
+        se.Indicators = indicators
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry("threat_indicators_updated", "system")
+        
+        // Automatically adjust threat level based on indicators
+        se.adjustThreatLevel()
+}</span>
+
+// Acknowledge acknowledges the security event
+func (se *SecurityEvent) Acknowledge(userID string) error <span class="cov8" title="1">{
+        if se.Status == EventStatusResolved || se.Status == EventStatusClosed </span><span class="cov8" title="1">{
+                return fmt.Errorf("cannot acknowledge resolved or closed event")
+        }</span>
+        
+        <span class="cov8" title="1">se.Status = EventStatusAcknowledged
+        se.AcknowledgedAt = time.Now().UTC()
+        se.AcknowledgedBy = userID
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry("event_acknowledged", userID)
+        return nil</span>
+}
+
+// Assign assigns the event to a user
+func (se *SecurityEvent) Assign(userID, assignedBy string) error <span class="cov8" title="1">{
+        if se.Status == EventStatusResolved || se.Status == EventStatusClosed </span><span class="cov8" title="1">{
+                return fmt.Errorf("cannot assign resolved or closed event")
+        }</span>
+        
+        <span class="cov8" title="1">se.AssignedTo = userID
+        se.Status = EventStatusInProgress
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry(fmt.Sprintf("event_assigned_to_%s", userID), assignedBy)
+        return nil</span>
+}
+
+// Resolve resolves the security event
+func (se *SecurityEvent) Resolve(userID, resolution string) error <span class="cov8" title="1">{
+        if se.Status == EventStatusClosed </span><span class="cov8" title="1">{
+                return fmt.Errorf("cannot resolve closed event")
+        }</span>
+        
+        <span class="cov8" title="1">se.Status = EventStatusResolved
+        se.ResolvedAt = time.Now().UTC()
+        se.ResolvedBy = userID
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry("event_resolved", userID)
+        
+        if resolution != "" </span><span class="cov8" title="1">{
+                se.addAuditEntry(fmt.Sprintf("resolution: %s", resolution), userID)
+        }</span>
+        
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Close closes the security event
+func (se *SecurityEvent) Close(userID string) error <span class="cov8" title="1">{
+        se.Status = EventStatusClosed
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry("event_closed", userID)
+        return nil
+}</span>
+
+// MarkFalsePositive marks the event as a false positive
+func (se *SecurityEvent) MarkFalsePositive(userID, reason string) error <span class="cov8" title="1">{
+        se.Status = EventStatusFalsePositive
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry("marked_false_positive", userID)
+        
+        if reason != "" </span><span class="cov8" title="1">{
+                se.addAuditEntry(fmt.Sprintf("false_positive_reason: %s", reason), userID)
+        }</span>
+        
+        <span class="cov8" title="1">return nil</span>
+}
+
+// AddResponseAction adds a response action
+func (se *SecurityEvent) AddResponseAction(action string) <span class="cov8" title="1">{
+        se.ResponseActions = append(se.ResponseActions, action)
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry(fmt.Sprintf("response_action_added: %s", action), "system")
+}</span>
+
+// AddRemediationStep adds a remediation step
+func (se *SecurityEvent) AddRemediationStep(step string) <span class="cov8" title="1">{
+        se.RemediationSteps = append(se.RemediationSteps, step)
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry(fmt.Sprintf("remediation_step_added: %s", step), "system")
+}</span>
+
+// AddTag adds a tag to the event
+func (se *SecurityEvent) AddTag(tag string) <span class="cov8" title="1">{
+        for _, existingTag := range se.Tags </span><span class="cov8" title="1">{
+                if existingTag == tag </span><span class="cov8" title="1">{
+                        return // Tag already exists
+                }</span>
+        }
+        <span class="cov8" title="1">se.Tags = append(se.Tags, tag)
+        se.UpdatedAt = time.Now().UTC()</span>
+}
+
+// SetLabel sets a label on the event
+func (se *SecurityEvent) SetLabel(key, value string) <span class="cov8" title="1">{
+        se.Labels[key] = value
+        se.UpdatedAt = time.Now().UTC()
+}</span>
+
+// CorrelateWith correlates this event with another event
+func (se *SecurityEvent) CorrelateWith(otherEventID string) <span class="cov8" title="1">{
+        if se.CorrelationID == "" </span><span class="cov8" title="1">{
+                se.CorrelationID = generateCorrelationID()
+        }</span>
+        <span class="cov8" title="1">se.addAuditEntry(fmt.Sprintf("correlated_with_event: %s", otherEventID), "system")
+        se.UpdatedAt = time.Now().UTC()</span>
+}
+
+// AddChildEvent adds a child event
+func (se *SecurityEvent) AddChildEvent(childEventID string) <span class="cov8" title="1">{
+        se.ChildEvents = append(se.ChildEvents, childEventID)
+        se.UpdatedAt = time.Now().UTC()
+        se.addAuditEntry(fmt.Sprintf("child_event_added: %s", childEventID), "system")
+}</span>
+
+// AddExternalReference adds an external reference
+func (se *SecurityEvent) AddExternalReference(system, id, url, refType string) <span class="cov8" title="1">{
+        ref := ExternalReference{
+                System:    system,
+                ID:        id,
+                URL:       url,
+                Type:      refType,
+                CreatedAt: time.Now().UTC(),
+        }
+        se.ExternalReferences = append(se.ExternalReferences, ref)
+        se.UpdatedAt = time.Now().UTC()
+}</span>
+
+// LogNotification logs a sent notification
+func (se *SecurityEvent) LogNotification(channel, recipient, status string) <span class="cov8" title="1">{
+        notification := NotificationLog{
+                Channel:   channel,
+                Recipient: recipient,
+                Status:    status,
+                SentAt:    time.Now().UTC(),
+        }
+        se.NotificationsSent = append(se.NotificationsSent, notification)
+        se.UpdatedAt = time.Now().UTC()
+}</span>
+
+// IsHighPriority returns true if the event is high priority
+func (se *SecurityEvent) IsHighPriority() bool <span class="cov8" title="1">{
+        return se.Severity == SeverityCritical || se.Severity == SeverityHigh
+}</span>
+
+// IsActive returns true if the event is still active (not resolved/closed)
+func (se *SecurityEvent) IsActive() bool <span class="cov8" title="1">{
+        return se.Status != EventStatusResolved &amp;&amp; 
+                   se.Status != EventStatusClosed &amp;&amp; 
+                   se.Status != EventStatusFalsePositive
+}</span>
+
+// ToJSON converts the event to JSON string
+func (se *SecurityEvent) ToJSON() (string, error) <span class="cov8" title="1">{
+        data, err := json.Marshal(se)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("failed to marshal event to JSON: %w", err)
+        }</span>
+        <span class="cov8" title="1">return string(data), nil</span>
+}
+
+// Validate validates the security event
+func (se *SecurityEvent) Validate() error <span class="cov8" title="1">{
+        if se.ID == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("event ID is required")
+        }</span>
+
+        <span class="cov8" title="1">if se.Type == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("event type is required")
+        }</span>
+
+        <span class="cov8" title="1">if se.Severity == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("severity is required")
+        }</span>
+
+        <span class="cov8" title="1">if err := validateEventTitle(se.Title); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid title: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := validateEventDescription(se.Description); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid description: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if err := validateEventSource(&amp;se.Source); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid source: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if se.RiskScore &lt; 0 || se.RiskScore &gt; 100 </span><span class="cov8" title="1">{
+                return fmt.Errorf("risk score must be between 0 and 100")
+        }</span>
+
+        <span class="cov8" title="1">if se.Confidence &lt; 0 || se.Confidence &gt; 100 </span><span class="cov8" title="1">{
+                return fmt.Errorf("confidence must be between 0 and 100")
+        }</span>
+
+        <span class="cov8" title="1">if se.Priority &lt; 1 || se.Priority &gt; 5 </span><span class="cov8" title="1">{
+                return fmt.Errorf("priority must be between 1 and 5")
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Helper functions
+
+func (se *SecurityEvent) addAuditEntry(action, userID string) <span class="cov8" title="1">{
+        entry := AuditEntry{
+                Timestamp: time.Now().UTC(),
+                Action:    action,
+                UserID:    userID,
+        }
+        se.AuditTrail = append(se.AuditTrail, entry)
+        se.Version++
+}</span>
+
+func (se *SecurityEvent) adjustThreatLevel() <span class="cov8" title="1">{
+        // Adjust threat level based on indicators
+        if len(se.Indicators.CVEs) &gt; 0 || len(se.Indicators.MITRE_ATT_CK) &gt; 0 </span><span class="cov8" title="1">{
+                if se.ThreatLevel &lt; ThreatLevelMedium </span><span class="cov8" title="1">{
+                        se.ThreatLevel = ThreatLevelMedium
+                }</span>
+        }
+        
+        <span class="cov8" title="1">if len(se.Indicators.ThreatActors) &gt; 0 || len(se.Indicators.TTPs) &gt; 0 </span><span class="cov8" title="1">{
+                if se.ThreatLevel &lt; ThreatLevelHigh </span><span class="cov0" title="0">{
+                        se.ThreatLevel = ThreatLevelHigh
+                }</span>
+        }
+}
+
+func validateEventTitle(title string) error <span class="cov8" title="1">{
+        if len(title) &lt; 5 || len(title) &gt; 200 </span><span class="cov8" title="1">{
+                return fmt.Errorf("title must be between 5 and 200 characters")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateEventDescription(description string) error <span class="cov8" title="1">{
+        if len(description) &lt; 10 || len(description) &gt; 2000 </span><span class="cov8" title="1">{
+                return fmt.Errorf("description must be between 10 and 2000 characters")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateEventSource(source *EventSource) error <span class="cov8" title="1">{
+        if source.Type == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("source type is required")
+        }</span>
+        <span class="cov8" title="1">if source.Identifier == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("source identifier is required")
+        }</span>
+        <span class="cov8" title="1">if source.IPAddress != "" </span><span class="cov8" title="1">{
+                if net.ParseIP(source.IPAddress) == nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid IP address")
+                }</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validateEventTarget(target *EventTarget) error <span class="cov8" title="1">{
+        if target.Type == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("target type is required")
+        }</span>
+        <span class="cov8" title="1">if target.Identifier == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("target identifier is required")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func determineThreatLevel(severity Severity) ThreatLevel <span class="cov8" title="1">{
+        switch severity </span>{
+        case SeverityCritical:<span class="cov8" title="1">
+                return ThreatLevelCritical</span>
+        case SeverityHigh:<span class="cov8" title="1">
+                return ThreatLevelHigh</span>
+        case SeverityMedium:<span class="cov8" title="1">
+                return ThreatLevelMedium</span>
+        case SeverityLow:<span class="cov8" title="1">
+                return ThreatLevelLow</span>
+        default:<span class="cov8" title="1">
+                return ThreatLevelNone</span>
+        }
+}
+
+func calculateRiskScore(eventType EventType, severity Severity) int <span class="cov8" title="1">{
+        baseScore := 0
+        
+        switch severity </span>{
+        case SeverityCritical:<span class="cov8" title="1">
+                baseScore = 90</span>
+        case SeverityHigh:<span class="cov8" title="1">
+                baseScore = 75</span>
+        case SeverityMedium:<span class="cov8" title="1">
+                baseScore = 50</span>
+        case SeverityLow:<span class="cov8" title="1">
+                baseScore = 25</span>
+        case SeverityInfo:<span class="cov8" title="1">
+                baseScore = 10</span>
+        }
+        
+        // Adjust based on event type
+        <span class="cov8" title="1">switch eventType </span>{
+        case EventTypeIntrusion, EventTypeMalware:<span class="cov8" title="1">
+                baseScore += 10</span>
+        case EventTypeAuthentication, EventTypeAuthorization:<span class="cov8" title="1">
+                baseScore += 5</span>
+        }
+        
+        <span class="cov8" title="1">if baseScore &gt; 100 </span><span class="cov0" title="0">{
+                baseScore = 100
+        }</span>
+        
+        <span class="cov8" title="1">return baseScore</span>
+}
+
+func determinePriority(severity Severity) int <span class="cov8" title="1">{
+        switch severity </span>{
+        case SeverityCritical:<span class="cov8" title="1">
+                return 1</span>
+        case SeverityHigh:<span class="cov8" title="1">
+                return 2</span>
+        case SeverityMedium:<span class="cov8" title="1">
+                return 3</span>
+        case SeverityLow:<span class="cov8" title="1">
+                return 4</span>
+        case SeverityInfo:<span class="cov8" title="1">
+                return 5</span>
+        default:<span class="cov0" title="0">
+                return 3</span>
+        }
+}
+
+func generateSecurityEventID() string <span class="cov8" title="1">{
+        return fmt.Sprintf("sev_%d_%s", time.Now().Unix(), generateRandomString(12))
+}</span>
+
+func generateCorrelationID() string <span class="cov8" title="1">{
+        return fmt.Sprintf("cor_%d_%s", time.Now().Unix(), generateRandomString(8))
+}</pre>
+		
+		<pre class="file" id="file3" style="display: none">package entities
+
+import (
+        "encoding/json"
+        "fmt"
+        "time"
+)
+
+// PolicyID represents a unique identifier for security policies
+type PolicyID string
+
+// PolicyStatus represents the status of a security policy
+type PolicyStatus string
+
+const (
+        PolicyStatusActive    PolicyStatus = "active"
+        PolicyStatusInactive  PolicyStatus = "inactive"
+        PolicyStatusPending   PolicyStatus = "pending"
+        PolicyStatusArchived  PolicyStatus = "archived"
+)
+
+// PolicyType represents the type of security policy
+type PolicyType string
+
+const (
+        PolicyTypeAccess    PolicyType = "access"
+        PolicyTypeFirewall  PolicyType = "firewall"
+        PolicyTypeNetwork   PolicyType = "network"
+        PolicyTypeData      PolicyType = "data"
+        PolicyTypeCompliance PolicyType = "compliance"
+)
+
+// PolicyAction represents the action to take when policy is triggered
+type PolicyAction string
+
+const (
+        PolicyActionAllow   PolicyAction = "allow"
+        PolicyActionDeny    PolicyAction = "deny"
+        PolicyActionLog     PolicyAction = "log"
+        PolicyActionAlert   PolicyAction = "alert"
+        PolicyActionBlock   PolicyAction = "block"
+)
+
+// PolicyCondition represents a condition in a security policy
+type PolicyCondition struct {
+        Field    string      `json:"field" validate:"required"`
+        Operator string      `json:"operator" validate:"required,oneof=eq ne gt lt ge le in nin contains"`
+        Value    interface{} `json:"value" validate:"required"`
+}
+
+// PolicyRule represents a rule within a security policy
+type PolicyRule struct {
+        ID          string             `json:"id" validate:"required"`
+        Name        string             `json:"name" validate:"required,min=3,max=100"`
+        Description string             `json:"description,omitempty"`
+        Conditions  []PolicyCondition  `json:"conditions" validate:"required,min=1"`
+        Action      PolicyAction       `json:"action" validate:"required"`
+        Priority    int                `json:"priority" validate:"min=1,max=1000"`
+        Metadata    map[string]string  `json:"metadata,omitempty"`
+}
+
+// SecurityPolicy represents a comprehensive security policy with rules and conditions
+type SecurityPolicy struct {
+        ID          PolicyID            `json:"id" validate:"required"`
+        Name        string              `json:"name" validate:"required,min=3,max=100"`
+        Description string              `json:"description,omitempty"`
+        Type        PolicyType          `json:"type" validate:"required"`
+        Status      PolicyStatus        `json:"status" validate:"required"`
+        Rules       []PolicyRule        `json:"rules" validate:"required,min=1"`
+        Version     int                 `json:"version" validate:"min=1"`
+        
+        // Metadata
+        CreatedAt   time.Time           `json:"created_at"`
+        CreatedBy   string              `json:"created_by" validate:"required"`
+        UpdatedAt   time.Time           `json:"updated_at"`
+        UpdatedBy   string              `json:"updated_by" validate:"required"`
+        
+        // Policy evaluation settings
+        EvaluationMode string            `json:"evaluation_mode" validate:"oneof=strict permissive"`
+        TimeoutMs      int               `json:"timeout_ms" validate:"min=1,max=30000"`
+        
+        // Compliance and audit
+        Tags           []string          `json:"tags,omitempty"`
+        ComplianceData map[string]string `json:"compliance_data,omitempty"`
+}
+
+// NewSecurityPolicy creates a new security policy with validation
+func NewSecurityPolicy(name, description string, policyType PolicyType, createdBy string) (*SecurityPolicy, error) <span class="cov8" title="1">{
+        if err := validatePolicyName(name); err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("invalid policy name: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if policyType == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("policy type is required")
+        }</span>
+
+        <span class="cov8" title="1">if createdBy == "" </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("created by is required")
+        }</span>
+
+        <span class="cov8" title="1">return &amp;SecurityPolicy{
+                ID:             PolicyID(generatePolicyID()),
+                Name:           name,
+                Description:    description,
+                Type:           policyType,
+                Status:         PolicyStatusPending,
+                Rules:          []PolicyRule{},
+                Version:        1,
+                CreatedAt:      time.Now().UTC(),
+                CreatedBy:      createdBy,
+                UpdatedAt:      time.Now().UTC(),
+                UpdatedBy:      createdBy,
+                EvaluationMode: "strict",
+                TimeoutMs:      5000, // 5 second default timeout
+                Tags:           []string{},
+                ComplianceData: make(map[string]string),
+        }, nil</span>
+}
+
+// AddRule adds a new rule to the security policy
+func (sp *SecurityPolicy) AddRule(rule PolicyRule) error <span class="cov8" title="1">{
+        if err := validatePolicyRule(&amp;rule); err != nil </span><span class="cov8" title="1">{
+                return fmt.Errorf("invalid rule: %w", err)
+        }</span>
+
+        // Check for duplicate rule IDs
+        <span class="cov8" title="1">for _, existingRule := range sp.Rules </span><span class="cov8" title="1">{
+                if existingRule.ID == rule.ID </span><span class="cov8" title="1">{
+                        return fmt.Errorf("rule with ID %s already exists", rule.ID)
+                }</span>
+        }
+
+        <span class="cov8" title="1">sp.Rules = append(sp.Rules, rule)
+        sp.UpdatedAt = time.Now().UTC()
+        return nil</span>
+}
+
+// RemoveRule removes a rule from the security policy
+func (sp *SecurityPolicy) RemoveRule(ruleID string) error <span class="cov8" title="1">{
+        for i, rule := range sp.Rules </span><span class="cov8" title="1">{
+                if rule.ID == ruleID </span><span class="cov8" title="1">{
+                        sp.Rules = append(sp.Rules[:i], sp.Rules[i+1:]...)
+                        sp.UpdatedAt = time.Now().UTC()
+                        return nil
+                }</span>
+        }
+        <span class="cov8" title="1">return fmt.Errorf("rule with ID %s not found", ruleID)</span>
+}
+
+// UpdateRule updates an existing rule in the security policy
+func (sp *SecurityPolicy) UpdateRule(ruleID string, updatedRule PolicyRule) error <span class="cov8" title="1">{
+        if err := validatePolicyRule(&amp;updatedRule); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid rule: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">for i, rule := range sp.Rules </span><span class="cov8" title="1">{
+                if rule.ID == ruleID </span><span class="cov8" title="1">{
+                        updatedRule.ID = ruleID // Ensure ID consistency
+                        sp.Rules[i] = updatedRule
+                        sp.UpdatedAt = time.Now().UTC()
+                        return nil
+                }</span>
+        }
+        <span class="cov8" title="1">return fmt.Errorf("rule with ID %s not found", ruleID)</span>
+}
+
+// Activate activates the security policy
+func (sp *SecurityPolicy) Activate(updatedBy string) error <span class="cov8" title="1">{
+        if sp.Status == PolicyStatusArchived </span><span class="cov8" title="1">{
+                return fmt.Errorf("cannot activate archived policy")
+        }</span>
+
+        <span class="cov8" title="1">if len(sp.Rules) == 0 </span><span class="cov8" title="1">{
+                return fmt.Errorf("cannot activate policy without rules")
+        }</span>
+
+        <span class="cov8" title="1">sp.Status = PolicyStatusActive
+        sp.UpdatedAt = time.Now().UTC()
+        sp.UpdatedBy = updatedBy
+        return nil</span>
+}
+
+// Deactivate deactivates the security policy
+func (sp *SecurityPolicy) Deactivate(updatedBy string) <span class="cov8" title="1">{
+        sp.Status = PolicyStatusInactive
+        sp.UpdatedAt = time.Now().UTC()
+        sp.UpdatedBy = updatedBy
+}</span>
+
+// Archive archives the security policy
+func (sp *SecurityPolicy) Archive(updatedBy string) <span class="cov8" title="1">{
+        sp.Status = PolicyStatusArchived
+        sp.UpdatedAt = time.Now().UTC()
+        sp.UpdatedBy = updatedBy
+}</span>
+
+// IncrementVersion increments the policy version
+func (sp *SecurityPolicy) IncrementVersion() <span class="cov8" title="1">{
+        sp.Version++
+        sp.UpdatedAt = time.Now().UTC()
+}</span>
+
+// AddTag adds a tag to the policy
+func (sp *SecurityPolicy) AddTag(tag string) <span class="cov8" title="1">{
+        for _, existingTag := range sp.Tags </span><span class="cov8" title="1">{
+                if existingTag == tag </span><span class="cov8" title="1">{
+                        return // Tag already exists
+                }</span>
+        }
+        <span class="cov8" title="1">sp.Tags = append(sp.Tags, tag)
+        sp.UpdatedAt = time.Now().UTC()</span>
+}
+
+// RemoveTag removes a tag from the policy
+func (sp *SecurityPolicy) RemoveTag(tag string) <span class="cov8" title="1">{
+        for i, existingTag := range sp.Tags </span><span class="cov8" title="1">{
+                if existingTag == tag </span><span class="cov8" title="1">{
+                        sp.Tags = append(sp.Tags[:i], sp.Tags[i+1:]...)
+                        sp.UpdatedAt = time.Now().UTC()
+                        return
+                }</span>
+        }
+}
+
+// SetComplianceData sets compliance metadata
+func (sp *SecurityPolicy) SetComplianceData(key, value string) <span class="cov8" title="1">{
+        if sp.ComplianceData == nil </span><span class="cov0" title="0">{
+                sp.ComplianceData = make(map[string]string)
+        }</span>
+        <span class="cov8" title="1">sp.ComplianceData[key] = value
+        sp.UpdatedAt = time.Now().UTC()</span>
+}
+
+// IsActive returns true if the policy is active
+func (sp *SecurityPolicy) IsActive() bool <span class="cov8" title="1">{
+        return sp.Status == PolicyStatusActive
+}</span>
+
+// ToJSON converts the policy to JSON string
+func (sp *SecurityPolicy) ToJSON() (string, error) <span class="cov8" title="1">{
+        data, err := json.Marshal(sp)
+        if err != nil </span><span class="cov0" title="0">{
+                return "", fmt.Errorf("failed to marshal policy to JSON: %w", err)
+        }</span>
+        <span class="cov8" title="1">return string(data), nil</span>
+}
+
+// Validate validates the security policy
+func (sp *SecurityPolicy) Validate() error <span class="cov8" title="1">{
+        if sp.ID == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("policy ID is required")
+        }</span>
+
+        <span class="cov8" title="1">if err := validatePolicyName(sp.Name); err != nil </span><span class="cov0" title="0">{
+                return fmt.Errorf("invalid policy name: %w", err)
+        }</span>
+
+        <span class="cov8" title="1">if sp.Type == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("policy type is required")
+        }</span>
+
+        <span class="cov8" title="1">if sp.CreatedBy == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("created by is required")
+        }</span>
+
+        <span class="cov8" title="1">if sp.UpdatedBy == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("updated by is required")
+        }</span>
+
+        <span class="cov8" title="1">if sp.TimeoutMs &lt; 1 || sp.TimeoutMs &gt; 30000 </span><span class="cov8" title="1">{
+                return fmt.Errorf("timeout must be between 1 and 30000 milliseconds")
+        }</span>
+
+        <span class="cov8" title="1">for _, rule := range sp.Rules </span><span class="cov8" title="1">{
+                if err := validatePolicyRule(&amp;rule); err != nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("invalid rule %s: %w", rule.ID, err)
+                }</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// Helper functions
+
+func validatePolicyName(name string) error <span class="cov8" title="1">{
+        if len(name) &lt; 3 || len(name) &gt; 100 </span><span class="cov8" title="1">{
+                return fmt.Errorf("name must be between 3 and 100 characters")
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func validatePolicyRule(rule *PolicyRule) error <span class="cov8" title="1">{
+        if rule.ID == "" </span><span class="cov8" title="1">{
+                return fmt.Errorf("rule ID is required")
+        }</span>
+
+        <span class="cov8" title="1">if len(rule.Name) &lt; 3 || len(rule.Name) &gt; 100 </span><span class="cov8" title="1">{
+                return fmt.Errorf("rule name must be between 3 and 100 characters")
+        }</span>
+
+        <span class="cov8" title="1">if len(rule.Conditions) == 0 </span><span class="cov8" title="1">{
+                return fmt.Errorf("rule must have at least one condition")
+        }</span>
+
+        <span class="cov8" title="1">if rule.Action == "" </span><span class="cov0" title="0">{
+                return fmt.Errorf("rule action is required")
+        }</span>
+
+        <span class="cov8" title="1">if rule.Priority &lt; 1 || rule.Priority &gt; 1000 </span><span class="cov0" title="0">{
+                return fmt.Errorf("rule priority must be between 1 and 1000")
+        }</span>
+
+        <span class="cov8" title="1">for i, condition := range rule.Conditions </span><span class="cov8" title="1">{
+                if condition.Field == "" </span><span class="cov8" title="1">{
+                        return fmt.Errorf("condition %d: field is required", i)
+                }</span>
+                <span class="cov8" title="1">if condition.Operator == "" </span><span class="cov8" title="1">{
+                        return fmt.Errorf("condition %d: operator is required", i)
+                }</span>
+                <span class="cov8" title="1">if condition.Value == nil </span><span class="cov8" title="1">{
+                        return fmt.Errorf("condition %d: value is required", i)
+                }</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func generatePolicyID() string <span class="cov8" title="1">{
+        return fmt.Sprintf("pol_%d_%s", time.Now().Unix(), generateRandomString(8))
+}</span>
+
+func generateRandomString(length int) string <span class="cov8" title="1">{
+        const charset = "abcdefghijklmnopqrstuvwxyz0123456789"
+        result := make([]byte, length)
+        for i := range result </span><span class="cov8" title="1">{
+                result[i] = charset[time.Now().UnixNano()%int64(len(charset))]
+        }</span>
+        <span class="cov8" title="1">return string(result)</span>
+}</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
