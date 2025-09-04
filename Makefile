@@ -1,4 +1,4 @@
-.PHONY: help dev build test clean docker-up docker-down migrate lint security-scan format deps
+.PHONY: help dev build test clean docker-up docker-down migrate lint security-scan format deps proto proto-generate
 
 # Default target
 help: ## Show this help message
@@ -25,8 +25,38 @@ dev-stop: ## Stop development environment
 	docker-compose down
 	@echo "Development environment stopped"
 
+# Proto generation
+proto: ## Generate Go code from proto files
+	@echo "Generating Go code from proto files..."
+	@mkdir -p pkg/proto/common/v1
+	@mkdir -p pkg/proto/user/v1
+	@mkdir -p pkg/proto/security/v1
+	@mkdir -p pkg/proto/worker/v1
+	
+	@protoc --go_out=. --go_opt=paths=source_relative \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+		-I. -Iproto \
+		proto/common/common.proto
+	
+	@protoc --go_out=. --go_opt=paths=source_relative \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+		-I. -Iproto \
+		proto/user/user.proto
+	
+	@protoc --go_out=. --go_opt=paths=source_relative \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+		-I. -Iproto \
+		proto/security/security.proto
+	
+	@protoc --go_out=. --go_opt=paths=source_relative \
+		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+		-I. -Iproto \
+		proto/worker/worker.proto
+	
+	@echo "Proto generation complete"
+
 # Build
-build: ## Build all services
+build: proto ## Build all services
 	@echo "Building all services..."
 	@for service in services/*; do \
 		if [ -d "$$service" ] && [ -f "$$service/main.go" ]; then \

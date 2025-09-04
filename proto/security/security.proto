@@ -1,0 +1,555 @@
+syntax = "proto3";
+
+package privycs.security.v1;
+
+option go_package = "github.com/hoep/privycs/pkg/proto/security/v1;securitypb";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+import "proto/common/common.proto";
+
+// SecurityService provides security management operations
+service SecurityService {
+  // Policy management
+  rpc CreatePolicy(CreatePolicyRequest) returns (CreatePolicyResponse);
+  rpc GetPolicy(GetPolicyRequest) returns (GetPolicyResponse);
+  rpc UpdatePolicy(UpdatePolicyRequest) returns (UpdatePolicyResponse);
+  rpc DeletePolicy(DeletePolicyRequest) returns (google.protobuf.Empty);
+  rpc ListPolicies(ListPoliciesRequest) returns (ListPoliciesResponse);
+  rpc EvaluatePolicy(EvaluatePolicyRequest) returns (EvaluatePolicyResponse);
+  
+  // Firewall rule management
+  rpc CreateFirewallRule(CreateFirewallRuleRequest) returns (CreateFirewallRuleResponse);
+  rpc GetFirewallRule(GetFirewallRuleRequest) returns (GetFirewallRuleResponse);
+  rpc UpdateFirewallRule(UpdateFirewallRuleRequest) returns (UpdateFirewallRuleResponse);
+  rpc DeleteFirewallRule(DeleteFirewallRuleRequest) returns (google.protobuf.Empty);
+  rpc ListFirewallRules(ListFirewallRulesRequest) returns (ListFirewallRulesResponse);
+  rpc ApplyFirewallRules(ApplyFirewallRulesRequest) returns (ApplyFirewallRulesResponse);
+  
+  // ACL management
+  rpc CreateACL(CreateACLRequest) returns (CreateACLResponse);
+  rpc GetACL(GetACLRequest) returns (GetACLResponse);
+  rpc UpdateACL(UpdateACLRequest) returns (UpdateACLResponse);
+  rpc DeleteACL(DeleteACLRequest) returns (google.protobuf.Empty);
+  rpc ListACLs(ListACLsRequest) returns (ListACLsResponse);
+  rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);
+  
+  // Security event management
+  rpc CreateSecurityEvent(CreateSecurityEventRequest) returns (CreateSecurityEventResponse);
+  rpc GetSecurityEvent(GetSecurityEventRequest) returns (GetSecurityEventResponse);
+  rpc UpdateSecurityEvent(UpdateSecurityEventRequest) returns (UpdateSecurityEventResponse);
+  rpc ListSecurityEvents(ListSecurityEventsRequest) returns (ListSecurityEventsResponse);
+  rpc AnalyzeThreat(AnalyzeThreatRequest) returns (AnalyzeThreatResponse);
+  
+  // Health check
+  rpc HealthCheck(privycs.common.v1.HealthCheckRequest) returns (privycs.common.v1.HealthCheckResponse);
+}
+
+// Security policy entity
+message SecurityPolicy {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  PolicyType type = 4;
+  repeated PolicyRule rules = 5;
+  PolicyEffect default_effect = 6;
+  bool enabled = 7;
+  int32 priority = 8;
+  map<string, string> metadata = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  string created_by = 12;
+  int32 version = 13;
+}
+
+// Policy type enumeration
+enum PolicyType {
+  POLICY_TYPE_UNSPECIFIED = 0;
+  POLICY_TYPE_ACCESS = 1;
+  POLICY_TYPE_NETWORK = 2;
+  POLICY_TYPE_DATA = 3;
+  POLICY_TYPE_COMPLIANCE = 4;
+}
+
+// Policy effect enumeration
+enum PolicyEffect {
+  POLICY_EFFECT_UNSPECIFIED = 0;
+  POLICY_EFFECT_ALLOW = 1;
+  POLICY_EFFECT_DENY = 2;
+}
+
+// Policy rule
+message PolicyRule {
+  string id = 1;
+  repeated PolicyCondition conditions = 2;
+  PolicyEffect effect = 3;
+  repeated string actions = 4;
+  repeated string resources = 5;
+  map<string, string> metadata = 6;
+}
+
+// Policy condition
+message PolicyCondition {
+  string field = 1;
+  ConditionOperator operator = 2;
+  repeated string values = 3;
+}
+
+// Condition operator
+enum ConditionOperator {
+  OPERATOR_UNSPECIFIED = 0;
+  OPERATOR_EQUALS = 1;
+  OPERATOR_NOT_EQUALS = 2;
+  OPERATOR_IN = 3;
+  OPERATOR_NOT_IN = 4;
+  OPERATOR_CONTAINS = 5;
+  OPERATOR_STARTS_WITH = 6;
+  OPERATOR_ENDS_WITH = 7;
+  OPERATOR_GREATER_THAN = 8;
+  OPERATOR_LESS_THAN = 9;
+  OPERATOR_REGEX = 10;
+}
+
+// Firewall rule entity
+message FirewallRule {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  FirewallChain chain = 4;
+  Protocol protocol = 5;
+  string source_ip = 6;
+  string destination_ip = 7;
+  int32 source_port = 8;
+  int32 destination_port = 9;
+  FirewallAction action = 10;
+  int32 priority = 11;
+  bool enabled = 12;
+  bool log_traffic = 13;
+  map<string, string> metadata = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+  string created_by = 17;
+}
+
+// Firewall chain enumeration
+enum FirewallChain {
+  CHAIN_UNSPECIFIED = 0;
+  CHAIN_INPUT = 1;
+  CHAIN_OUTPUT = 2;
+  CHAIN_FORWARD = 3;
+  CHAIN_PREROUTING = 4;
+  CHAIN_POSTROUTING = 5;
+}
+
+// Protocol enumeration
+enum Protocol {
+  PROTOCOL_UNSPECIFIED = 0;
+  PROTOCOL_TCP = 1;
+  PROTOCOL_UDP = 2;
+  PROTOCOL_ICMP = 3;
+  PROTOCOL_ALL = 4;
+}
+
+// Firewall action enumeration
+enum FirewallAction {
+  ACTION_UNSPECIFIED = 0;
+  ACTION_ACCEPT = 1;
+  ACTION_DROP = 2;
+  ACTION_REJECT = 3;
+  ACTION_LOG = 4;
+}
+
+// ACL entity
+message ACL {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  Resource resource = 4;
+  repeated Principal principals = 5;
+  repeated string permissions = 6;
+  ACLEffect effect = 7;
+  bool enabled = 8;
+  google.protobuf.Timestamp valid_from = 9;
+  google.protobuf.Timestamp valid_until = 10;
+  map<string, string> metadata = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  string created_by = 14;
+}
+
+// Resource
+message Resource {
+  string type = 1;
+  string identifier = 2;
+  map<string, string> attributes = 3;
+}
+
+// Principal
+message Principal {
+  string type = 1;
+  string identifier = 2;
+  map<string, string> attributes = 3;
+}
+
+// ACL effect enumeration
+enum ACLEffect {
+  ACL_EFFECT_UNSPECIFIED = 0;
+  ACL_EFFECT_ALLOW = 1;
+  ACL_EFFECT_DENY = 2;
+}
+
+// Security event entity
+message SecurityEvent {
+  string id = 1;
+  EventType type = 2;
+  Severity severity = 3;
+  string source = 4;
+  string target = 5;
+  string description = 6;
+  map<string, string> attributes = 7;
+  ThreatLevel threat_level = 8;
+  EventStatus status = 9;
+  string assigned_to = 10;
+  repeated string tags = 11;
+  google.protobuf.Timestamp occurred_at = 12;
+  google.protobuf.Timestamp detected_at = 13;
+  google.protobuf.Timestamp resolved_at = 14;
+  string created_by = 15;
+}
+
+// Event type enumeration
+enum EventType {
+  EVENT_TYPE_UNSPECIFIED = 0;
+  EVENT_TYPE_AUTHENTICATION = 1;
+  EVENT_TYPE_AUTHORIZATION = 2;
+  EVENT_TYPE_ACCESS = 3;
+  EVENT_TYPE_NETWORK = 4;
+  EVENT_TYPE_FIREWALL = 5;
+  EVENT_TYPE_INTRUSION = 6;
+  EVENT_TYPE_MALWARE = 7;
+  EVENT_TYPE_DATA_ACCESS = 8;
+  EVENT_TYPE_COMPLIANCE = 9;
+  EVENT_TYPE_ANOMALY = 10;
+}
+
+// Severity enumeration
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  SEVERITY_INFO = 1;
+  SEVERITY_LOW = 2;
+  SEVERITY_MEDIUM = 3;
+  SEVERITY_HIGH = 4;
+  SEVERITY_CRITICAL = 5;
+}
+
+// Threat level enumeration
+enum ThreatLevel {
+  THREAT_LEVEL_UNSPECIFIED = 0;
+  THREAT_LEVEL_NONE = 1;
+  THREAT_LEVEL_LOW = 2;
+  THREAT_LEVEL_MEDIUM = 3;
+  THREAT_LEVEL_HIGH = 4;
+  THREAT_LEVEL_CRITICAL = 5;
+}
+
+// Event status enumeration
+enum EventStatus {
+  EVENT_STATUS_UNSPECIFIED = 0;
+  EVENT_STATUS_NEW = 1;
+  EVENT_STATUS_ACKNOWLEDGED = 2;
+  EVENT_STATUS_IN_PROGRESS = 3;
+  EVENT_STATUS_RESOLVED = 4;
+  EVENT_STATUS_CLOSED = 5;
+  EVENT_STATUS_FALSE_POSITIVE = 6;
+}
+
+// Create policy request
+message CreatePolicyRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  SecurityPolicy policy = 2;
+}
+
+// Create policy response
+message CreatePolicyResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  SecurityPolicy policy = 2;
+}
+
+// Get policy request
+message GetPolicyRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string policy_id = 2;
+}
+
+// Get policy response
+message GetPolicyResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  SecurityPolicy policy = 2;
+}
+
+// Update policy request
+message UpdatePolicyRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  SecurityPolicy policy = 2;
+}
+
+// Update policy response
+message UpdatePolicyResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  SecurityPolicy policy = 2;
+}
+
+// Delete policy request
+message DeletePolicyRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string policy_id = 2;
+}
+
+// List policies request
+message ListPoliciesRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  privycs.common.v1.PaginationRequest pagination = 2;
+  PolicyType type = 3;
+  bool enabled_only = 4;
+}
+
+// List policies response
+message ListPoliciesResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  repeated SecurityPolicy policies = 2;
+  privycs.common.v1.PaginationResponse pagination = 3;
+}
+
+// Evaluate policy request
+message EvaluatePolicyRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string policy_id = 2;
+  map<string, string> context = 3;
+  string action = 4;
+  string resource = 5;
+}
+
+// Evaluate policy response
+message EvaluatePolicyResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  PolicyEffect effect = 2;
+  repeated string matched_rules = 3;
+  string reason = 4;
+}
+
+// Create firewall rule request
+message CreateFirewallRuleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  FirewallRule rule = 2;
+}
+
+// Create firewall rule response
+message CreateFirewallRuleResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  FirewallRule rule = 2;
+}
+
+// Get firewall rule request
+message GetFirewallRuleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string rule_id = 2;
+}
+
+// Get firewall rule response
+message GetFirewallRuleResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  FirewallRule rule = 2;
+}
+
+// Update firewall rule request
+message UpdateFirewallRuleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  FirewallRule rule = 2;
+}
+
+// Update firewall rule response
+message UpdateFirewallRuleResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  FirewallRule rule = 2;
+}
+
+// Delete firewall rule request
+message DeleteFirewallRuleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string rule_id = 2;
+}
+
+// List firewall rules request
+message ListFirewallRulesRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  privycs.common.v1.PaginationRequest pagination = 2;
+  FirewallChain chain = 3;
+  bool enabled_only = 4;
+}
+
+// List firewall rules response
+message ListFirewallRulesResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  repeated FirewallRule rules = 2;
+  privycs.common.v1.PaginationResponse pagination = 3;
+}
+
+// Apply firewall rules request
+message ApplyFirewallRulesRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  repeated string rule_ids = 2;
+  bool dry_run = 3;
+}
+
+// Apply firewall rules response
+message ApplyFirewallRulesResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  repeated string applied_rules = 2;
+  repeated string failed_rules = 3;
+  map<string, string> errors = 4;
+}
+
+// Create ACL request
+message CreateACLRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  ACL acl = 2;
+}
+
+// Create ACL response
+message CreateACLResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  ACL acl = 2;
+}
+
+// Get ACL request
+message GetACLRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string acl_id = 2;
+}
+
+// Get ACL response
+message GetACLResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  ACL acl = 2;
+}
+
+// Update ACL request
+message UpdateACLRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  ACL acl = 2;
+}
+
+// Update ACL response
+message UpdateACLResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  ACL acl = 2;
+}
+
+// Delete ACL request
+message DeleteACLRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string acl_id = 2;
+}
+
+// List ACLs request
+message ListACLsRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  privycs.common.v1.PaginationRequest pagination = 2;
+  string resource_type = 3;
+  string principal_id = 4;
+  bool enabled_only = 5;
+}
+
+// List ACLs response
+message ListACLsResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  repeated ACL acls = 2;
+  privycs.common.v1.PaginationResponse pagination = 3;
+}
+
+// Check access request
+message CheckAccessRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  Principal principal = 2;
+  Resource resource = 3;
+  string permission = 4;
+}
+
+// Check access response
+message CheckAccessResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  bool allowed = 2;
+  repeated string matched_acls = 3;
+  string reason = 4;
+}
+
+// Create security event request
+message CreateSecurityEventRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  SecurityEvent event = 2;
+}
+
+// Create security event response
+message CreateSecurityEventResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  SecurityEvent event = 2;
+}
+
+// Get security event request
+message GetSecurityEventRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string event_id = 2;
+}
+
+// Get security event response
+message GetSecurityEventResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  SecurityEvent event = 2;
+}
+
+// Update security event request
+message UpdateSecurityEventRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  SecurityEvent event = 2;
+}
+
+// Update security event response
+message UpdateSecurityEventResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  SecurityEvent event = 2;
+}
+
+// List security events request
+message ListSecurityEventsRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  privycs.common.v1.PaginationRequest pagination = 2;
+  EventType type = 3;
+  Severity min_severity = 4;
+  EventStatus status = 5;
+  google.protobuf.Timestamp from = 6;
+  google.protobuf.Timestamp to = 7;
+}
+
+// List security events response
+message ListSecurityEventsResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  repeated SecurityEvent events = 2;
+  privycs.common.v1.PaginationResponse pagination = 3;
+}
+
+// Analyze threat request
+message AnalyzeThreatRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string event_id = 2;
+  bool deep_analysis = 3;
+}
+
+// Analyze threat response
+message AnalyzeThreatResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  ThreatLevel threat_level = 2;
+  float confidence_score = 3;
+  repeated string indicators = 4;
+  repeated string recommendations = 5;
+  map<string, string> analysis_details = 6;
+}

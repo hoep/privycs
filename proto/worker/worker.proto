@@ -1,0 +1,557 @@
+syntax = "proto3";
+
+package privycs.worker.v1;
+
+option go_package = "github.com/hoep/privycs/pkg/proto/worker/v1;workerpb";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "proto/common/common.proto";
+
+// WorkerService provides job and task management operations
+service WorkerService {
+  // Job management
+  rpc CreateJob(CreateJobRequest) returns (CreateJobResponse);
+  rpc GetJob(GetJobRequest) returns (GetJobResponse);
+  rpc UpdateJob(UpdateJobRequest) returns (UpdateJobResponse);
+  rpc CancelJob(CancelJobRequest) returns (google.protobuf.Empty);
+  rpc RetryJob(RetryJobRequest) returns (RetryJobResponse);
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse);
+  rpc GetJobResult(GetJobResultRequest) returns (GetJobResultResponse);
+  
+  // Queue management
+  rpc CreateQueue(CreateQueueRequest) returns (CreateQueueResponse);
+  rpc GetQueue(GetQueueRequest) returns (GetQueueResponse);
+  rpc UpdateQueue(UpdateQueueRequest) returns (UpdateQueueResponse);
+  rpc DeleteQueue(DeleteQueueRequest) returns (google.protobuf.Empty);
+  rpc ListQueues(ListQueuesRequest) returns (ListQueuesResponse);
+  rpc PauseQueue(PauseQueueRequest) returns (google.protobuf.Empty);
+  rpc ResumeQueue(ResumeQueueRequest) returns (google.protobuf.Empty);
+  rpc DrainQueue(DrainQueueRequest) returns (google.protobuf.Empty);
+  rpc GetQueueStats(GetQueueStatsRequest) returns (GetQueueStatsResponse);
+  
+  // Schedule management
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+  rpc GetSchedule(GetScheduleRequest) returns (GetScheduleResponse);
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (google.protobuf.Empty);
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse);
+  rpc PauseSchedule(PauseScheduleRequest) returns (google.protobuf.Empty);
+  rpc ResumeSchedule(ResumeScheduleRequest) returns (google.protobuf.Empty);
+  
+  // Worker operations
+  rpc RegisterWorker(RegisterWorkerRequest) returns (RegisterWorkerResponse);
+  rpc WorkerHeartbeat(WorkerHeartbeatRequest) returns (google.protobuf.Empty);
+  rpc GetNextJob(GetNextJobRequest) returns (GetNextJobResponse);
+  rpc ReportJobProgress(ReportJobProgressRequest) returns (google.protobuf.Empty);
+  rpc CompleteJob(CompleteJobRequest) returns (google.protobuf.Empty);
+  rpc FailJob(FailJobRequest) returns (google.protobuf.Empty);
+  
+  // Health check
+  rpc HealthCheck(privycs.common.v1.HealthCheckRequest) returns (privycs.common.v1.HealthCheckResponse);
+}
+
+// Job entity
+message Job {
+  string id = 1;
+  string type = 2;
+  google.protobuf.Struct payload = 3;
+  JobStatus status = 4;
+  JobPriority priority = 5;
+  string queue_name = 6;
+  int32 retry_count = 7;
+  int32 max_retries = 8;
+  google.protobuf.Duration timeout = 9;
+  google.protobuf.Timestamp scheduled_at = 10;
+  google.protobuf.Timestamp started_at = 11;
+  google.protobuf.Timestamp completed_at = 12;
+  google.protobuf.Timestamp failed_at = 13;
+  google.protobuf.Timestamp delayed_until = 14;
+  string worker_id = 15;
+  string error_message = 16;
+  string error_code = 17;
+  map<string, string> metadata = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+  string created_by = 21;
+}
+
+// Job status enumeration
+enum JobStatus {
+  JOB_STATUS_UNSPECIFIED = 0;
+  JOB_STATUS_PENDING = 1;
+  JOB_STATUS_QUEUED = 2;
+  JOB_STATUS_RUNNING = 3;
+  JOB_STATUS_COMPLETED = 4;
+  JOB_STATUS_FAILED = 5;
+  JOB_STATUS_CANCELLED = 6;
+  JOB_STATUS_RETRYING = 7;
+  JOB_STATUS_DELAYED = 8;
+}
+
+// Job priority enumeration
+enum JobPriority {
+  JOB_PRIORITY_UNSPECIFIED = 0;
+  JOB_PRIORITY_LOW = 1;
+  JOB_PRIORITY_NORMAL = 2;
+  JOB_PRIORITY_HIGH = 3;
+  JOB_PRIORITY_URGENT = 4;
+  JOB_PRIORITY_CRITICAL = 5;
+}
+
+// JobResult entity
+message JobResult {
+  string id = 1;
+  string job_id = 2;
+  bool success = 3;
+  google.protobuf.Struct output = 4;
+  string error_message = 5;
+  string error_code = 6;
+  google.protobuf.Duration execution_duration = 7;
+  int64 memory_used = 8;
+  float cpu_percent = 9;
+  map<string, float> metrics = 10;
+  repeated string logs = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+// Queue entity
+message Queue {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  QueueType type = 4;
+  QueueStatus status = 5;
+  int32 max_size = 6;
+  int32 max_workers = 7;
+  int32 max_retries = 8;
+  google.protobuf.Duration default_timeout = 9;
+  PriorityMode priority_mode = 10;
+  float rate_limit = 11;
+  int32 burst_size = 12;
+  int64 job_count = 13;
+  int64 pending_jobs = 14;
+  int64 running_jobs = 15;
+  int64 completed_jobs = 16;
+  int64 failed_jobs = 17;
+  int32 active_workers = 18;
+  map<string, string> metadata = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+  string created_by = 22;
+}
+
+// Queue type enumeration
+enum QueueType {
+  QUEUE_TYPE_UNSPECIFIED = 0;
+  QUEUE_TYPE_FIFO = 1;
+  QUEUE_TYPE_LIFO = 2;
+  QUEUE_TYPE_PRIORITY = 3;
+  QUEUE_TYPE_DELAYED = 4;
+  QUEUE_TYPE_RATE_LIMITED = 5;
+}
+
+// Queue status enumeration
+enum QueueStatus {
+  QUEUE_STATUS_UNSPECIFIED = 0;
+  QUEUE_STATUS_ACTIVE = 1;
+  QUEUE_STATUS_PAUSED = 2;
+  QUEUE_STATUS_DRAINING = 3;
+  QUEUE_STATUS_MAINTENANCE = 4;
+  QUEUE_STATUS_ERROR = 5;
+}
+
+// Priority mode enumeration
+enum PriorityMode {
+  PRIORITY_MODE_UNSPECIFIED = 0;
+  PRIORITY_MODE_STRICT = 1;
+  PRIORITY_MODE_WEIGHTED = 2;
+  PRIORITY_MODE_ROUND_ROBIN = 3;
+}
+
+// Schedule entity
+message Schedule {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  ScheduleType type = 4;
+  string cron_expression = 5;
+  google.protobuf.Duration interval = 6;
+  string job_type = 7;
+  google.protobuf.Struct job_payload = 8;
+  string queue_name = 9;
+  bool enabled = 10;
+  google.protobuf.Timestamp next_run = 11;
+  google.protobuf.Timestamp last_run = 12;
+  int32 execution_count = 13;
+  int32 success_count = 14;
+  int32 failure_count = 15;
+  map<string, string> metadata = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+  string created_by = 19;
+}
+
+// Schedule type enumeration
+enum ScheduleType {
+  SCHEDULE_TYPE_UNSPECIFIED = 0;
+  SCHEDULE_TYPE_CRON = 1;
+  SCHEDULE_TYPE_INTERVAL = 2;
+  SCHEDULE_TYPE_ONE_TIME = 3;
+}
+
+// Worker entity
+message Worker {
+  string id = 1;
+  string hostname = 2;
+  string ip_address = 3;
+  repeated string queues = 4;
+  WorkerStatus status = 5;
+  int32 capacity = 6;
+  int32 running_jobs = 7;
+  google.protobuf.Timestamp last_heartbeat = 8;
+  google.protobuf.Timestamp registered_at = 9;
+  map<string, string> metadata = 10;
+}
+
+// Worker status enumeration
+enum WorkerStatus {
+  WORKER_STATUS_UNSPECIFIED = 0;
+  WORKER_STATUS_IDLE = 1;
+  WORKER_STATUS_BUSY = 2;
+  WORKER_STATUS_DRAINING = 3;
+  WORKER_STATUS_OFFLINE = 4;
+}
+
+// Queue statistics
+message QueueStats {
+  string queue_id = 1;
+  string queue_name = 2;
+  int64 total_jobs = 3;
+  int64 pending_jobs = 4;
+  int64 running_jobs = 5;
+  int64 completed_jobs = 6;
+  int64 failed_jobs = 7;
+  int64 cancelled_jobs = 8;
+  int32 active_workers = 9;
+  google.protobuf.Duration average_wait_time = 10;
+  google.protobuf.Duration average_process_time = 11;
+  float throughput_per_hour = 12;
+  float error_rate = 13;
+  int64 uptime_seconds = 14;
+}
+
+// Create job request
+message CreateJobRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string type = 2;
+  google.protobuf.Struct payload = 3;
+  JobPriority priority = 4;
+  string queue_name = 5;
+  int32 max_retries = 6;
+  google.protobuf.Duration timeout = 7;
+  google.protobuf.Timestamp scheduled_at = 8;
+  map<string, string> job_metadata = 9;
+}
+
+// Create job response
+message CreateJobResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Job job = 2;
+}
+
+// Get job request
+message GetJobRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string job_id = 2;
+}
+
+// Get job response
+message GetJobResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Job job = 2;
+}
+
+// Update job request
+message UpdateJobRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  Job job = 2;
+}
+
+// Update job response
+message UpdateJobResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Job job = 2;
+}
+
+// Cancel job request
+message CancelJobRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string job_id = 2;
+  string reason = 3;
+}
+
+// Retry job request
+message RetryJobRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string job_id = 2;
+  google.protobuf.Duration delay = 3;
+}
+
+// Retry job response
+message RetryJobResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Job job = 2;
+}
+
+// List jobs request
+message ListJobsRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  privycs.common.v1.PaginationRequest pagination = 2;
+  string queue_name = 3;
+  JobStatus status = 4;
+  string type = 5;
+  google.protobuf.Timestamp from = 6;
+  google.protobuf.Timestamp to = 7;
+}
+
+// List jobs response
+message ListJobsResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  repeated Job jobs = 2;
+  privycs.common.v1.PaginationResponse pagination = 3;
+}
+
+// Get job result request
+message GetJobResultRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string job_id = 2;
+}
+
+// Get job result response
+message GetJobResultResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  JobResult result = 2;
+}
+
+// Create queue request
+message CreateQueueRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  Queue queue = 2;
+}
+
+// Create queue response
+message CreateQueueResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Queue queue = 2;
+}
+
+// Get queue request
+message GetQueueRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string queue_id = 2;
+}
+
+// Get queue response
+message GetQueueResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Queue queue = 2;
+}
+
+// Update queue request
+message UpdateQueueRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  Queue queue = 2;
+}
+
+// Update queue response
+message UpdateQueueResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Queue queue = 2;
+}
+
+// Delete queue request
+message DeleteQueueRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string queue_id = 2;
+}
+
+// List queues request
+message ListQueuesRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  privycs.common.v1.PaginationRequest pagination = 2;
+  QueueStatus status = 3;
+}
+
+// List queues response
+message ListQueuesResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  repeated Queue queues = 2;
+  privycs.common.v1.PaginationResponse pagination = 3;
+}
+
+// Pause queue request
+message PauseQueueRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string queue_id = 2;
+}
+
+// Resume queue request
+message ResumeQueueRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string queue_id = 2;
+}
+
+// Drain queue request
+message DrainQueueRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string queue_id = 2;
+  google.protobuf.Duration timeout = 3;
+}
+
+// Get queue stats request
+message GetQueueStatsRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string queue_id = 2;
+}
+
+// Get queue stats response
+message GetQueueStatsResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  QueueStats stats = 2;
+}
+
+// Create schedule request
+message CreateScheduleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  Schedule schedule = 2;
+}
+
+// Create schedule response
+message CreateScheduleResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Schedule schedule = 2;
+}
+
+// Get schedule request
+message GetScheduleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string schedule_id = 2;
+}
+
+// Get schedule response
+message GetScheduleResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Schedule schedule = 2;
+}
+
+// Update schedule request
+message UpdateScheduleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  Schedule schedule = 2;
+}
+
+// Update schedule response
+message UpdateScheduleResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Schedule schedule = 2;
+}
+
+// Delete schedule request
+message DeleteScheduleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string schedule_id = 2;
+}
+
+// List schedules request
+message ListSchedulesRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  privycs.common.v1.PaginationRequest pagination = 2;
+  bool enabled_only = 3;
+  string job_type = 4;
+}
+
+// List schedules response
+message ListSchedulesResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  repeated Schedule schedules = 2;
+  privycs.common.v1.PaginationResponse pagination = 3;
+}
+
+// Pause schedule request
+message PauseScheduleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string schedule_id = 2;
+}
+
+// Resume schedule request
+message ResumeScheduleRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string schedule_id = 2;
+}
+
+// Register worker request
+message RegisterWorkerRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string hostname = 2;
+  repeated string queues = 3;
+  int32 capacity = 4;
+  map<string, string> worker_metadata = 5;
+}
+
+// Register worker response
+message RegisterWorkerResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Worker worker = 2;
+}
+
+// Worker heartbeat request
+message WorkerHeartbeatRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string worker_id = 2;
+  int32 running_jobs = 3;
+  map<string, float> metrics = 4;
+}
+
+// Get next job request
+message GetNextJobRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string worker_id = 2;
+  repeated string queues = 3;
+}
+
+// Get next job response
+message GetNextJobResponse {
+  privycs.common.v1.ResponseMetadata metadata = 1;
+  Job job = 2;
+}
+
+// Report job progress request
+message ReportJobProgressRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string job_id = 2;
+  string worker_id = 3;
+  float progress_percent = 4;
+  string status_message = 5;
+}
+
+// Complete job request
+message CompleteJobRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string job_id = 2;
+  string worker_id = 3;
+  google.protobuf.Struct output = 4;
+  map<string, float> metrics = 5;
+}
+
+// Fail job request
+message FailJobRequest {
+  privycs.common.v1.RequestMetadata metadata = 1;
+  string job_id = 2;
+  string worker_id = 3;
+  string error_message = 4;
+  string error_code = 5;
+  bool retryable = 6;
+}

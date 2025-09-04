@@ -1,0 +1,682 @@
+package grpc
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/health"
+	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/hoep/privycs/internal/security-service/domain/entities"
+	commonpb "github.com/hoep/privycs/pkg/proto/common/v1"
+	securitypb "github.com/hoep/privycs/pkg/proto/security/v1"
+)
+
+// SecurityServer implements the gRPC SecurityService
+type SecurityServer struct {
+	securitypb.UnimplementedSecurityServiceServer
+	logger Logger
+}
+
+// Logger interface for structured logging
+type Logger interface {
+	Info(msg string, fields ...interface{})
+	Error(msg string, err error, fields ...interface{})
+	Warn(msg string, fields ...interface{})
+	Debug(msg string, fields ...interface{})
+}
+
+// Config holds configuration for the gRPC server
+type Config struct {
+	Port              string
+	Host              string
+	MaxMessageSize    int
+	ConnectionTimeout time.Duration
+	EnableReflection  bool
+}
+
+// NewSecurityServer creates a new SecurityServer instance
+func NewSecurityServer(logger Logger) *SecurityServer {
+	return &SecurityServer{
+		logger: logger,
+	}
+}
+
+// StartServer starts the gRPC server with interceptors
+func (s *SecurityServer) StartServer(config Config) error {
+	lis, err := net.Listen("tcp", net.JoinHostPort(config.Host, config.Port))
+	if err != nil {
+		return fmt.Errorf("failed to listen: %w", err)
+	}
+
+	opts := []grpc.ServerOption{
+		grpc.MaxRecvMsgSize(config.MaxMessageSize),
+		grpc.MaxSendMsgSize(config.MaxMessageSize),
+		grpc.ConnectionTimeout(config.ConnectionTimeout),
+		grpc.ChainUnaryInterceptor(
+			s.loggingInterceptor,
+			s.authenticationInterceptor,
+			s.validationInterceptor,
+		),
+	}
+
+	grpcServer := grpc.NewServer(opts...)
+
+	// Register services
+	securitypb.RegisterSecurityServiceServer(grpcServer, s)
+
+	// Register health check
+	healthServer := health.NewServer()
+	grpc_health_v1.RegisterHealthServer(grpcServer, healthServer)
+	healthServer.SetServingStatus("security-service", grpc_health_v1.HealthCheckResponse_SERVING)
+
+	// Enable reflection for development
+	if config.EnableReflection {
+		reflection.Register(grpcServer)
+	}
+
+	s.logger.Info("Security service gRPC server starting", "host", config.Host, "port", config.Port)
+
+	if err := grpcServer.Serve(lis); err != nil {
+		return fmt.Errorf("failed to serve: %w", err)
+	}
+
+	return nil
+}
+
+// CreatePolicy creates a new security policy
+func (s *SecurityServer) CreatePolicy(ctx context.Context, req *securitypb.CreatePolicyRequest) (*securitypb.CreatePolicyResponse, error) {
+	s.logger.Info("CreatePolicy request received", "policy_name", req.Policy.Name)
+
+	if req.Policy == nil {
+		return nil, status.Error(codes.InvalidArgument, "policy is required")
+	}
+
+	if req.Policy.Name == "" {
+		return nil, status.Error(codes.InvalidArgument, "policy name is required")
+	}
+
+	// Create domain entity
+	domainPolicy := s.convertPolicyFromProto(req.Policy)
+
+	// TODO: Call use case to create policy
+	// For now, return a mock response
+
+	createdPolicy := domainPolicy
+	createdPolicy.CreatedAt = time.Now()
+	createdPolicy.UpdatedAt = time.Now()
+
+	response := &securitypb.CreatePolicyResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Policy:   s.convertPolicyToProto(createdPolicy),
+	}
+
+	s.logger.Info("CreatePolicy successful", "policy_id", createdPolicy.ID)
+	return response, nil
+}
+
+// GetPolicy retrieves a security policy by ID
+func (s *SecurityServer) GetPolicy(ctx context.Context, req *securitypb.GetPolicyRequest) (*securitypb.GetPolicyResponse, error) {
+	if req.PolicyId == "" {
+		return nil, status.Error(codes.InvalidArgument, "policy ID is required")
+	}
+
+	// TODO: Call use case to get policy
+	// For now, return a mock response
+
+	policy := &entities.SecurityPolicy{
+		ID:          entities.PolicyID(req.PolicyId),
+		Name:        "Sample Policy",
+		Description: "Sample security policy",
+		Type:        entities.PolicyTypeAccess,
+		Status:      entities.PolicyStatusActive,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+
+	response := &securitypb.GetPolicyResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Policy:   s.convertPolicyToProto(policy),
+	}
+
+	return response, nil
+}
+
+// UpdatePolicy updates an existing security policy
+func (s *SecurityServer) UpdatePolicy(ctx context.Context, req *securitypb.UpdatePolicyRequest) (*securitypb.UpdatePolicyResponse, error) {
+	if req.Policy == nil || req.Policy.Id == "" {
+		return nil, status.Error(codes.InvalidArgument, "policy with ID is required")
+	}
+
+	s.logger.Info("UpdatePolicy request received", "policy_id", req.Policy.Id)
+
+	// Convert to domain entity
+	domainPolicy := s.convertPolicyFromProto(req.Policy)
+	domainPolicy.UpdatedAt = time.Now()
+
+	// TODO: Call use case to update policy
+
+	response := &securitypb.UpdatePolicyResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Policy:   s.convertPolicyToProto(domainPolicy),
+	}
+
+	s.logger.Info("UpdatePolicy successful", "policy_id", domainPolicy.ID)
+	return response, nil
+}
+
+// DeletePolicy deletes a security policy
+func (s *SecurityServer) DeletePolicy(ctx context.Context, req *securitypb.DeletePolicyRequest) (*emptypb.Empty, error) {
+	if req.PolicyId == "" {
+		return nil, status.Error(codes.InvalidArgument, "policy ID is required")
+	}
+
+	s.logger.Info("DeletePolicy request received", "policy_id", req.PolicyId)
+
+	// TODO: Call use case to delete policy
+
+	s.logger.Info("DeletePolicy successful", "policy_id", req.PolicyId)
+	return &emptypb.Empty{}, nil
+}
+
+// ListPolicies lists security policies with pagination
+func (s *SecurityServer) ListPolicies(ctx context.Context, req *securitypb.ListPoliciesRequest) (*securitypb.ListPoliciesResponse, error) {
+	s.logger.Info("ListPolicies request received")
+
+	// TODO: Call use case to list policies
+	// For now, return mock data
+
+	policies := []*entities.SecurityPolicy{
+		{
+			ID:          "policy_1",
+			Name:        "Access Policy 1",
+			Description: "Sample access policy",
+			Type:        entities.PolicyTypeAccess,
+			Status:      entities.PolicyStatusActive,
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+		},
+	}
+
+	protoPolicies := make([]*securitypb.SecurityPolicy, len(policies))
+	for i, policy := range policies {
+		protoPolicies[i] = s.convertPolicyToProto(policy)
+	}
+
+	response := &securitypb.ListPoliciesResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Policies: protoPolicies,
+		Pagination: &commonpb.PaginationResponse{
+			Total:  int64(len(policies)),
+			Offset: 0,
+			Limit:  50,
+		},
+	}
+
+	return response, nil
+}
+
+// EvaluatePolicy evaluates a policy against given context
+func (s *SecurityServer) EvaluatePolicy(ctx context.Context, req *securitypb.EvaluatePolicyRequest) (*securitypb.EvaluatePolicyResponse, error) {
+	if req.PolicyId == "" {
+		return nil, status.Error(codes.InvalidArgument, "policy ID is required")
+	}
+
+	s.logger.Info("EvaluatePolicy request received", "policy_id", req.PolicyId, "action", req.Action)
+
+	// TODO: Implement policy evaluation logic
+
+	response := &securitypb.EvaluatePolicyResponse{
+		Metadata:     s.createResponseMetadata(ctx),
+		Effect:       securitypb.PolicyEffect_POLICY_EFFECT_ALLOW,
+		MatchedRules: []string{"rule_1"},
+		Reason:       "Policy evaluation successful",
+	}
+
+	return response, nil
+}
+
+// CreateFirewallRule creates a new firewall rule
+func (s *SecurityServer) CreateFirewallRule(ctx context.Context, req *securitypb.CreateFirewallRuleRequest) (*securitypb.CreateFirewallRuleResponse, error) {
+	s.logger.Info("CreateFirewallRule request received", "rule_name", req.Rule.Name)
+
+	if req.Rule == nil || req.Rule.Name == "" {
+		return nil, status.Error(codes.InvalidArgument, "firewall rule with name is required")
+	}
+
+	// Convert to domain entity
+	domainRule := s.convertFirewallRuleFromProto(req.Rule)
+	domainRule.CreatedAt = time.Now()
+	domainRule.UpdatedAt = time.Now()
+
+	// TODO: Call use case to create firewall rule
+
+	response := &securitypb.CreateFirewallRuleResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Rule:     s.convertFirewallRuleToProto(domainRule),
+	}
+
+	s.logger.Info("CreateFirewallRule successful", "rule_id", domainRule.ID)
+	return response, nil
+}
+
+// GetFirewallRule retrieves a firewall rule by ID
+func (s *SecurityServer) GetFirewallRule(ctx context.Context, req *securitypb.GetFirewallRuleRequest) (*securitypb.GetFirewallRuleResponse, error) {
+	if req.RuleId == "" {
+		return nil, status.Error(codes.InvalidArgument, "rule ID is required")
+	}
+
+	// TODO: Call use case to get firewall rule
+	// For now, return mock data
+
+	rule := &entities.FirewallRule{
+		ID:          entities.FirewallRuleID(req.RuleId),
+		Name:        "Sample Firewall Rule",
+		Description: "Sample firewall rule",
+		Protocol:    entities.ProtocolTCP,
+		Action:      entities.ActionAllow,
+		Enabled:     true,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+
+	response := &securitypb.GetFirewallRuleResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Rule:     s.convertFirewallRuleToProto(rule),
+	}
+
+	return response, nil
+}
+
+// UpdateFirewallRule updates an existing firewall rule
+func (s *SecurityServer) UpdateFirewallRule(ctx context.Context, req *securitypb.UpdateFirewallRuleRequest) (*securitypb.UpdateFirewallRuleResponse, error) {
+	if req.Rule == nil || req.Rule.Id == "" {
+		return nil, status.Error(codes.InvalidArgument, "firewall rule with ID is required")
+	}
+
+	s.logger.Info("UpdateFirewallRule request received", "rule_id", req.Rule.Id)
+
+	domainRule := s.convertFirewallRuleFromProto(req.Rule)
+	domainRule.UpdatedAt = time.Now()
+
+	// TODO: Call use case to update firewall rule
+
+	response := &securitypb.UpdateFirewallRuleResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Rule:     s.convertFirewallRuleToProto(domainRule),
+	}
+
+	s.logger.Info("UpdateFirewallRule successful", "rule_id", domainRule.ID)
+	return response, nil
+}
+
+// DeleteFirewallRule deletes a firewall rule
+func (s *SecurityServer) DeleteFirewallRule(ctx context.Context, req *securitypb.DeleteFirewallRuleRequest) (*emptypb.Empty, error) {
+	if req.RuleId == "" {
+		return nil, status.Error(codes.InvalidArgument, "rule ID is required")
+	}
+
+	s.logger.Info("DeleteFirewallRule request received", "rule_id", req.RuleId)
+
+	// TODO: Call use case to delete firewall rule
+
+	s.logger.Info("DeleteFirewallRule successful", "rule_id", req.RuleId)
+	return &emptypb.Empty{}, nil
+}
+
+// ListFirewallRules lists firewall rules with pagination
+func (s *SecurityServer) ListFirewallRules(ctx context.Context, req *securitypb.ListFirewallRulesRequest) (*securitypb.ListFirewallRulesResponse, error) {
+	s.logger.Info("ListFirewallRules request received")
+
+	// TODO: Call use case to list firewall rules
+	// For now, return mock data
+
+	rules := []*entities.FirewallRule{
+		{
+			ID:          "rule_1",
+			Name:        "Allow HTTP",
+			Description: "Allow HTTP traffic",
+			Protocol:    entities.ProtocolTCP,
+			Action:      entities.ActionAllow,
+			Enabled:     true,
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+		},
+	}
+
+	protoRules := make([]*securitypb.FirewallRule, len(rules))
+	for i, rule := range rules {
+		protoRules[i] = s.convertFirewallRuleToProto(rule)
+	}
+
+	response := &securitypb.ListFirewallRulesResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Rules:    protoRules,
+		Pagination: &commonpb.PaginationResponse{
+			Total:  int64(len(rules)),
+			Offset: 0,
+			Limit:  50,
+		},
+	}
+
+	return response, nil
+}
+
+// ApplyFirewallRules applies firewall rules to the system
+func (s *SecurityServer) ApplyFirewallRules(ctx context.Context, req *securitypb.ApplyFirewallRulesRequest) (*securitypb.ApplyFirewallRulesResponse, error) {
+	s.logger.Info("ApplyFirewallRules request received", "rule_count", len(req.RuleIds), "dry_run", req.DryRun)
+
+	if len(req.RuleIds) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "at least one rule ID is required")
+	}
+
+	// TODO: Implement firewall rule application logic
+
+	response := &securitypb.ApplyFirewallRulesResponse{
+		Metadata:     s.createResponseMetadata(ctx),
+		AppliedRules: req.RuleIds,
+		FailedRules:  []string{},
+		Errors:       make(map[string]string),
+	}
+
+	s.logger.Info("ApplyFirewallRules successful", "applied_count", len(response.AppliedRules))
+	return response, nil
+}
+
+// CreateACL creates a new ACL
+func (s *SecurityServer) CreateACL(ctx context.Context, req *securitypb.CreateACLRequest) (*securitypb.CreateACLResponse, error) {
+	s.logger.Info("CreateACL request received", "acl_name", req.Acl.Name)
+
+	if req.Acl == nil || req.Acl.Name == "" {
+		return nil, status.Error(codes.InvalidArgument, "ACL with name is required")
+	}
+
+	domainACL := s.convertACLFromProto(req.Acl)
+	domainACL.CreatedAt = time.Now()
+	domainACL.UpdatedAt = time.Now()
+
+	// TODO: Call use case to create ACL
+
+	response := &securitypb.CreateACLResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Acl:      s.convertACLToProto(domainACL),
+	}
+
+	s.logger.Info("CreateACL successful", "acl_id", domainACL.ID)
+	return response, nil
+}
+
+// GetACL retrieves an ACL by ID
+func (s *SecurityServer) GetACL(ctx context.Context, req *securitypb.GetACLRequest) (*securitypb.GetACLResponse, error) {
+	if req.AclId == "" {
+		return nil, status.Error(codes.InvalidArgument, "ACL ID is required")
+	}
+
+	// TODO: Call use case to get ACL
+	// For now, return mock data
+
+	acl := &entities.ACL{
+		ID:          entities.ACLID(req.AclId),
+		Name:        "Sample ACL",
+		Description: "Sample access control list",
+		Enabled:     true,
+		CreatedAt:   time.Now(),
+		UpdatedAt:   time.Now(),
+	}
+
+	response := &securitypb.GetACLResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Acl:      s.convertACLToProto(acl),
+	}
+
+	return response, nil
+}
+
+// UpdateACL updates an existing ACL
+func (s *SecurityServer) UpdateACL(ctx context.Context, req *securitypb.UpdateACLRequest) (*securitypb.UpdateACLResponse, error) {
+	if req.Acl == nil || req.Acl.Id == "" {
+		return nil, status.Error(codes.InvalidArgument, "ACL with ID is required")
+	}
+
+	s.logger.Info("UpdateACL request received", "acl_id", req.Acl.Id)
+
+	domainACL := s.convertACLFromProto(req.Acl)
+	domainACL.UpdatedAt = time.Now()
+
+	// TODO: Call use case to update ACL
+
+	response := &securitypb.UpdateACLResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Acl:      s.convertACLToProto(domainACL),
+	}
+
+	s.logger.Info("UpdateACL successful", "acl_id", domainACL.ID)
+	return response, nil
+}
+
+// DeleteACL deletes an ACL
+func (s *SecurityServer) DeleteACL(ctx context.Context, req *securitypb.DeleteACLRequest) (*emptypb.Empty, error) {
+	if req.AclId == "" {
+		return nil, status.Error(codes.InvalidArgument, "ACL ID is required")
+	}
+
+	s.logger.Info("DeleteACL request received", "acl_id", req.AclId)
+
+	// TODO: Call use case to delete ACL
+
+	s.logger.Info("DeleteACL successful", "acl_id", req.AclId)
+	return &emptypb.Empty{}, nil
+}
+
+// ListACLs lists ACLs with pagination
+func (s *SecurityServer) ListACLs(ctx context.Context, req *securitypb.ListACLsRequest) (*securitypb.ListACLsResponse, error) {
+	s.logger.Info("ListACLs request received")
+
+	// TODO: Call use case to list ACLs
+	// For now, return mock data
+
+	acls := []*entities.ACL{
+		{
+			ID:          "acl_1",
+			Name:        "Admin Access",
+			Description: "Administrative access control",
+			Enabled:     true,
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+		},
+	}
+
+	protoACLs := make([]*securitypb.ACL, len(acls))
+	for i, acl := range acls {
+		protoACLs[i] = s.convertACLToProto(acl)
+	}
+
+	response := &securitypb.ListACLsResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Acls:     protoACLs,
+		Pagination: &commonpb.PaginationResponse{
+			Total:  int64(len(acls)),
+			Offset: 0,
+			Limit:  50,
+		},
+	}
+
+	return response, nil
+}
+
+// CheckAccess checks access permissions
+func (s *SecurityServer) CheckAccess(ctx context.Context, req *securitypb.CheckAccessRequest) (*securitypb.CheckAccessResponse, error) {
+	if req.Principal == nil || req.Resource == nil {
+		return nil, status.Error(codes.InvalidArgument, "principal and resource are required")
+	}
+
+	s.logger.Info("CheckAccess request received",
+		"principal_type", req.Principal.Type,
+		"resource_type", req.Resource.Type,
+		"permission", req.Permission,
+	)
+
+	// TODO: Implement access check logic
+
+	response := &securitypb.CheckAccessResponse{
+		Metadata:    s.createResponseMetadata(ctx),
+		Allowed:     true,
+		MatchedAcls: []string{"acl_1"},
+		Reason:      "Access granted based on ACL evaluation",
+	}
+
+	return response, nil
+}
+
+// CreateSecurityEvent creates a new security event
+func (s *SecurityServer) CreateSecurityEvent(ctx context.Context, req *securitypb.CreateSecurityEventRequest) (*securitypb.CreateSecurityEventResponse, error) {
+	s.logger.Info("CreateSecurityEvent request received", "event_type", req.Event.Type)
+
+	if req.Event == nil {
+		return nil, status.Error(codes.InvalidArgument, "security event is required")
+	}
+
+	domainEvent := s.convertSecurityEventFromProto(req.Event)
+	domainEvent.DetectedAt = time.Now()
+
+	// TODO: Call use case to create security event
+
+	response := &securitypb.CreateSecurityEventResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Event:    s.convertSecurityEventToProto(domainEvent),
+	}
+
+	s.logger.Info("CreateSecurityEvent successful", "event_id", domainEvent.ID)
+	return response, nil
+}
+
+// GetSecurityEvent retrieves a security event by ID
+func (s *SecurityServer) GetSecurityEvent(ctx context.Context, req *securitypb.GetSecurityEventRequest) (*securitypb.GetSecurityEventResponse, error) {
+	if req.EventId == "" {
+		return nil, status.Error(codes.InvalidArgument, "event ID is required")
+	}
+
+	// TODO: Call use case to get security event
+	// For now, return mock data
+
+	event := &entities.SecurityEvent{
+		ID:          entities.SecurityEventID(req.EventId),
+		Type:        entities.EventTypeAuthentication,
+		Severity:    entities.SeverityMedium,
+		Source:      "auth_service",
+		Description: "Sample security event",
+		DetectedAt:  time.Now(),
+	}
+
+	response := &securitypb.GetSecurityEventResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Event:    s.convertSecurityEventToProto(event),
+	}
+
+	return response, nil
+}
+
+// UpdateSecurityEvent updates an existing security event
+func (s *SecurityServer) UpdateSecurityEvent(ctx context.Context, req *securitypb.UpdateSecurityEventRequest) (*securitypb.UpdateSecurityEventResponse, error) {
+	if req.Event == nil || req.Event.Id == "" {
+		return nil, status.Error(codes.InvalidArgument, "security event with ID is required")
+	}
+
+	s.logger.Info("UpdateSecurityEvent request received", "event_id", req.Event.Id)
+
+	domainEvent := s.convertSecurityEventFromProto(req.Event)
+
+	// TODO: Call use case to update security event
+
+	response := &securitypb.UpdateSecurityEventResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Event:    s.convertSecurityEventToProto(domainEvent),
+	}
+
+	s.logger.Info("UpdateSecurityEvent successful", "event_id", domainEvent.ID)
+	return response, nil
+}
+
+// ListSecurityEvents lists security events with pagination
+func (s *SecurityServer) ListSecurityEvents(ctx context.Context, req *securitypb.ListSecurityEventsRequest) (*securitypb.ListSecurityEventsResponse, error) {
+	s.logger.Info("ListSecurityEvents request received")
+
+	// TODO: Call use case to list security events
+	// For now, return mock data
+
+	events := []*entities.SecurityEvent{
+		{
+			ID:          "event_1",
+			Type:        entities.EventTypeAuthentication,
+			Severity:    entities.SeverityMedium,
+			Source:      "auth_service",
+			Description: "Authentication event",
+			DetectedAt:  time.Now(),
+		},
+	}
+
+	protoEvents := make([]*securitypb.SecurityEvent, len(events))
+	for i, event := range events {
+		protoEvents[i] = s.convertSecurityEventToProto(event)
+	}
+
+	response := &securitypb.ListSecurityEventsResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Events:   protoEvents,
+		Pagination: &commonpb.PaginationResponse{
+			Total:  int64(len(events)),
+			Offset: 0,
+			Limit:  50,
+		},
+	}
+
+	return response, nil
+}
+
+// AnalyzeThreat analyzes security threats
+func (s *SecurityServer) AnalyzeThreat(ctx context.Context, req *securitypb.AnalyzeThreatRequest) (*securitypb.AnalyzeThreatResponse, error) {
+	if req.EventId == "" {
+		return nil, status.Error(codes.InvalidArgument, "event ID is required")
+	}
+
+	s.logger.Info("AnalyzeThreat request received", "event_id", req.EventId, "deep_analysis", req.DeepAnalysis)
+
+	// TODO: Implement threat analysis logic
+
+	response := &securitypb.AnalyzeThreatResponse{
+		Metadata:        s.createResponseMetadata(ctx),
+		ThreatLevel:     securitypb.ThreatLevel_THREAT_LEVEL_MEDIUM,
+		ConfidenceScore: 0.75,
+		Indicators:      []string{"suspicious_login", "unusual_location"},
+		Recommendations: []string{"enable_mfa", "monitor_activity"},
+		AnalysisDetails: map[string]string{
+			"analysis_duration": "2.5s",
+			"model_version":     "v1.2.0",
+		},
+	}
+
+	return response, nil
+}
+
+// HealthCheck implements health checking
+func (s *SecurityServer) HealthCheck(ctx context.Context, req *commonpb.HealthCheckRequest) (*commonpb.HealthCheckResponse, error) {
+	return &commonpb.HealthCheckResponse{
+		Status:      commonpb.HealthCheckResponse_SERVING,
+		ServiceName: "security-service",
+		Timestamp:   timestamppb.Now(),
+		Version:     "v1.0.0",
+		Uptime:      "system_uptime_placeholder",
+		Metadata: map[string]string{
+			"service": "security-service",
+			"version": "v1.0.0",
+		},
+	}, nil
+}

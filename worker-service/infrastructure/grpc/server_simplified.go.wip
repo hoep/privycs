@@ -1,0 +1,546 @@
+package grpc
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/health"
+	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/hoep/privycs/internal/worker-service/domain/entities"
+	commonpb "github.com/hoep/privycs/pkg/proto/common/v1"
+	workerpb "github.com/hoep/privycs/pkg/proto/worker/v1"
+)
+
+// WorkerServerSimplified implements the WorkerService gRPC interface
+type WorkerServerSimplified struct {
+	workerpb.UnimplementedWorkerServiceServer
+	logger       *log.Logger
+	healthServer *health.Server
+}
+
+// NewWorkerServerSimplified creates a new simplified worker service gRPC server
+func NewWorkerServerSimplified() *WorkerServerSimplified {
+	return &WorkerServerSimplified{
+		logger:       log.New(log.Writer(), "[WORKER-GRPC] ", log.LstdFlags|log.Lshortfile),
+		healthServer: health.NewServer(),
+	}
+}
+
+// Start starts the gRPC server
+func (s *WorkerServerSimplified) Start(port int) error {
+	lis, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		return fmt.Errorf("failed to listen on port %d: %w", port, err)
+	}
+
+	// Create gRPC server with interceptors
+	grpcServer := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			s.loggingInterceptor,
+			s.validationInterceptor,
+		),
+	)
+
+	// Register services
+	workerpb.RegisterWorkerServiceServer(grpcServer, s)
+	grpc_health_v1.RegisterHealthServer(grpcServer, s.healthServer)
+
+	// Enable reflection for development
+	reflection.Register(grpcServer)
+
+	// Set health status
+	s.healthServer.SetServingStatus("", grpc_health_v1.HealthCheckResponse_SERVING)
+	s.healthServer.SetServingStatus("worker.WorkerService", grpc_health_v1.HealthCheckResponse_SERVING)
+
+	s.logger.Printf("Worker gRPC server starting on port %d", port)
+
+	return grpcServer.Serve(lis)
+}
+
+// Job Management Methods
+
+func (s *WorkerServerSimplified) CreateJob(ctx context.Context, req *workerpb.CreateJobRequest) (*workerpb.CreateJobResponse, error) {
+	s.logger.Printf("CreateJob request received: %s", req.Name)
+
+	if req.Name == "" {
+		return nil, status.Error(codes.InvalidArgument, "job name is required")
+	}
+
+	if req.Type == "" {
+		return nil, status.Error(codes.InvalidArgument, "job type is required")
+	}
+
+	// Create mock job
+	job := &entities.Job{
+		ID:             entities.JobID(fmt.Sprintf("job_%d", time.Now().UnixNano())),
+		Type:           entities.JobType(req.Type),
+		Name:           req.Name,
+		Description:    req.Description,
+		Status:         entities.JobStatusPending,
+		Priority:       entities.JobPriority(req.Priority),
+		MaxRetries:     int(req.MaxRetries),
+		RetryDelay:     time.Duration(req.RetryDelay) * time.Second,
+		Timeout:        time.Duration(req.Timeout) * time.Second,
+		Progress:       0,
+		CurrentAttempt: 0,
+		CreatedBy:      "system",
+		QueueName:      req.QueueName,
+		CreatedAt:      time.Now(),
+		UpdatedAt:      time.Now(),
+		Version:        1,
+	}
+
+	// Handle payload
+	if len(req.Payload) > 0 {
+		job.Payload = json.RawMessage(req.Payload)
+	}
+
+	response := &workerpb.CreateJobResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Job:      s.convertJobToProto(job),
+		Success:  true,
+		Message:  "Job created successfully",
+	}
+
+	s.logger.Printf("CreateJob completed: %s", job.ID)
+	return response, nil
+}
+
+func (s *WorkerServerSimplified) GetJob(ctx context.Context, req *workerpb.GetJobRequest) (*workerpb.GetJobResponse, error) {
+	s.logger.Printf("GetJob request received: %s", req.JobId)
+
+	if req.JobId == "" {
+		return nil, status.Error(codes.InvalidArgument, "job ID is required")
+	}
+
+	// Create mock job
+	job := &entities.Job{
+		ID:             entities.JobID(req.JobId),
+		Type:           entities.JobTypeEmailNotification,
+		Name:           "Mock Job",
+		Description:    "Mock job for testing",
+		Status:         entities.JobStatusRunning,
+		Priority:       entities.JobPriorityNormal,
+		MaxRetries:     3,
+		RetryDelay:     30 * time.Second,
+		Timeout:        30 * time.Minute,
+		Progress:       50,
+		CurrentAttempt: 1,
+		CreatedBy:      "system",
+		QueueName:      "default",
+		CreatedAt:      time.Now().Add(-1 * time.Hour),
+		UpdatedAt:      time.Now(),
+		Version:        1,
+	}
+
+	response := &workerpb.GetJobResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Job:      s.convertJobToProto(job),
+	}
+
+	return response, nil
+}
+
+func (s *WorkerServerSimplified) UpdateJob(ctx context.Context, req *workerpb.UpdateJobRequest) (*workerpb.UpdateJobResponse, error) {
+	s.logger.Printf("UpdateJob request received: %s", req.JobId)
+
+	if req.JobId == "" {
+		return nil, status.Error(codes.InvalidArgument, "job ID is required")
+	}
+
+	// Create mock updated job
+	job := &entities.Job{
+		ID:             entities.JobID(req.JobId),
+		Type:           entities.JobTypeEmailNotification,
+		Name:           req.Name,
+		Description:    req.Description,
+		Status:         entities.JobStatusRunning,
+		Priority:       entities.JobPriority(req.Priority),
+		MaxRetries:     int(req.MaxRetries),
+		Progress:       int(req.Progress),
+		CurrentAttempt: 1,
+		CreatedBy:      "system",
+		QueueName:      "default",
+		CreatedAt:      time.Now().Add(-1 * time.Hour),
+		UpdatedAt:      time.Now(),
+		Version:        2,
+	}
+
+	response := &workerpb.UpdateJobResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Job:      s.convertJobToProto(job),
+		Success:  true,
+		Message:  "Job updated successfully",
+	}
+
+	return response, nil
+}
+
+func (s *WorkerServerSimplified) CancelJob(ctx context.Context, req *workerpb.CancelJobRequest) (*emptypb.Empty, error) {
+	s.logger.Printf("DeleteJob request received: %s", req.JobId)
+
+	if req.JobId == "" {
+		return nil, status.Error(codes.InvalidArgument, "job ID is required")
+	}
+
+	// Return empty response as per proto definition
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) ListJobs(ctx context.Context, req *workerpb.ListJobsRequest) (*workerpb.ListJobsResponse, error) {
+	s.logger.Printf("ListJobs request received")
+
+	// Create mock jobs
+	jobs := []*entities.Job{
+		{
+			ID:             "job_001",
+			Type:           entities.JobTypeEmailNotification,
+			Name:           "Email Notification Job",
+			Description:    "Send notification emails",
+			Status:         entities.JobStatusCompleted,
+			Priority:       entities.JobPriorityNormal,
+			MaxRetries:     3,
+			Progress:       100,
+			CurrentAttempt: 1,
+			CreatedBy:      "system",
+			QueueName:      "notifications",
+			CreatedAt:      time.Now().Add(-2 * time.Hour),
+			UpdatedAt:      time.Now().Add(-1 * time.Hour),
+			Version:        1,
+		},
+		{
+			ID:             "job_002",
+			Type:           entities.JobTypeDataBackup,
+			Name:           "Data Backup Job",
+			Description:    "Backup critical data",
+			Status:         entities.JobStatusRunning,
+			Priority:       entities.JobPriorityHigh,
+			MaxRetries:     5,
+			Progress:       75,
+			CurrentAttempt: 1,
+			CreatedBy:      "system",
+			QueueName:      "maintenance",
+			CreatedAt:      time.Now().Add(-30 * time.Minute),
+			UpdatedAt:      time.Now().Add(-5 * time.Minute),
+			Version:        1,
+		},
+	}
+
+	protoJobs := make([]*workerpb.Job, len(jobs))
+	for i, job := range jobs {
+		protoJobs[i] = s.convertJobToProto(job)
+	}
+
+	response := &workerpb.ListJobsResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Jobs:     protoJobs,
+		Total:    int32(len(jobs)),
+		Page:     1,
+		PageSize: int32(len(jobs)),
+	}
+
+	return response, nil
+}
+
+// Queue Management Methods
+
+func (s *WorkerServerSimplified) CreateQueue(ctx context.Context, req *workerpb.CreateQueueRequest) (*workerpb.CreateQueueResponse, error) {
+	s.logger.Printf("CreateQueue request received: %s", req.Name)
+
+	if req.Name == "" {
+		return nil, status.Error(codes.InvalidArgument, "queue name is required")
+	}
+
+	response := &workerpb.CreateQueueResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		QueueId:  fmt.Sprintf("queue_%d", time.Now().UnixNano()),
+		Success:  true,
+		Message:  "Queue created successfully",
+	}
+
+	return response, nil
+}
+
+func (s *WorkerServerSimplified) GetQueue(ctx context.Context, req *workerpb.GetQueueRequest) (*workerpb.GetQueueResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "GetQueue not implemented")
+}
+
+func (s *WorkerServerSimplified) UpdateQueue(ctx context.Context, req *workerpb.UpdateQueueRequest) (*workerpb.UpdateQueueResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "UpdateQueue not implemented")
+}
+
+func (s *WorkerServerSimplified) DeleteQueue(ctx context.Context, req *workerpb.DeleteQueueRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) ListQueues(ctx context.Context, req *workerpb.ListQueuesRequest) (*workerpb.ListQueuesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "ListQueues not implemented")
+}
+
+// Schedule Management Methods
+
+func (s *WorkerServerSimplified) CreateSchedule(ctx context.Context, req *workerpb.CreateScheduleRequest) (*workerpb.CreateScheduleResponse, error) {
+	s.logger.Printf("CreateSchedule request received: %s", req.Name)
+
+	if req.Name == "" {
+		return nil, status.Error(codes.InvalidArgument, "schedule name is required")
+	}
+
+	response := &workerpb.CreateScheduleResponse{
+		Metadata:   s.createResponseMetadata(ctx),
+		ScheduleId: fmt.Sprintf("sched_%d", time.Now().UnixNano()),
+		Success:    true,
+		Message:    "Schedule created successfully",
+	}
+
+	return response, nil
+}
+
+func (s *WorkerServerSimplified) GetSchedule(ctx context.Context, req *workerpb.GetScheduleRequest) (*workerpb.GetScheduleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "GetSchedule not implemented")
+}
+
+func (s *WorkerServerSimplified) UpdateSchedule(ctx context.Context, req *workerpb.UpdateScheduleRequest) (*workerpb.UpdateScheduleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "UpdateSchedule not implemented")
+}
+
+func (s *WorkerServerSimplified) DeleteSchedule(ctx context.Context, req *workerpb.DeleteScheduleRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) ListSchedules(ctx context.Context, req *workerpb.ListSchedulesRequest) (*workerpb.ListSchedulesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "ListSchedules not implemented")
+}
+
+// Job Result Methods
+
+func (s *WorkerServerSimplified) GetJobResult(ctx context.Context, req *workerpb.GetJobResultRequest) (*workerpb.GetJobResultResponse, error) {
+	s.logger.Printf("GetJobResult request received: %s", req.JobId)
+
+	if req.JobId == "" {
+		return nil, status.Error(codes.InvalidArgument, "job ID is required")
+	}
+
+	response := &workerpb.GetJobResultResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		// Mock result data would go here
+	}
+
+	return response, nil
+}
+
+func (s *WorkerServerSimplified) RetryJob(ctx context.Context, req *workerpb.RetryJobRequest) (*workerpb.RetryJobResponse, error) {
+	s.logger.Printf("RetryJob request received: %s", req.JobId)
+
+	if req.JobId == "" {
+		return nil, status.Error(codes.InvalidArgument, "job ID is required")
+	}
+
+	response := &workerpb.RetryJobResponse{
+		Metadata: s.createResponseMetadata(ctx),
+		Success:  true,
+		Message:  "Job retry initiated successfully",
+	}
+
+	return response, nil
+}
+
+// Health Check Implementation
+
+func (s *WorkerServerSimplified) HealthCheck(ctx context.Context, req *commonpb.HealthCheckRequest) (*commonpb.HealthCheckResponse, error) {
+	s.logger.Printf("HealthCheck request received")
+
+	response := &commonpb.HealthCheckResponse{
+		Status:  commonpb.HealthCheckResponse_SERVING,
+		Message: "Worker service is healthy",
+	}
+
+	return response, nil
+}
+
+// Additional Worker Service Methods - Stub implementations
+
+func (s *WorkerServerSimplified) PauseQueue(ctx context.Context, req *workerpb.PauseQueueRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) ResumeQueue(ctx context.Context, req *workerpb.ResumeQueueRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) DrainQueue(ctx context.Context, req *workerpb.DrainQueueRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) GetQueueStats(ctx context.Context, req *workerpb.GetQueueStatsRequest) (*workerpb.GetQueueStatsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "GetQueueStats not implemented")
+}
+
+func (s *WorkerServerSimplified) PauseSchedule(ctx context.Context, req *workerpb.PauseScheduleRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) ResumeSchedule(ctx context.Context, req *workerpb.ResumeScheduleRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) RegisterWorker(ctx context.Context, req *workerpb.RegisterWorkerRequest) (*workerpb.RegisterWorkerResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "RegisterWorker not implemented")
+}
+
+func (s *WorkerServerSimplified) WorkerHeartbeat(ctx context.Context, req *workerpb.WorkerHeartbeatRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) GetNextJob(ctx context.Context, req *workerpb.GetNextJobRequest) (*workerpb.GetNextJobResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "GetNextJob not implemented")
+}
+
+func (s *WorkerServerSimplified) ReportJobProgress(ctx context.Context, req *workerpb.ReportJobProgressRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) CompleteJob(ctx context.Context, req *workerpb.CompleteJobRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+func (s *WorkerServerSimplified) FailJob(ctx context.Context, req *workerpb.FailJobRequest) (*emptypb.Empty, error) {
+	return &emptypb.Empty{}, nil
+}
+
+// Helper methods
+
+func (s *WorkerServerSimplified) convertJobToProto(job *entities.Job) *workerpb.Job {
+	if job == nil {
+		return nil
+	}
+
+	protoJob := &workerpb.Job{
+		Id:             string(job.ID),
+		Type:           string(job.Type),
+		Name:           job.Name,
+		Description:    job.Description,
+		Status:         s.convertJobStatusToProto(job.Status),
+		Priority:       int32(job.Priority),
+		MaxRetries:     int32(job.MaxRetries),
+		Progress:       int32(job.Progress),
+		CurrentAttempt: int32(job.CurrentAttempt),
+		CreatedBy:      job.CreatedBy,
+		QueueName:      job.QueueName,
+		CreatedAt:      timestamppb.New(job.CreatedAt),
+		UpdatedAt:      timestamppb.New(job.UpdatedAt),
+		Version:        int32(job.Version),
+	}
+
+	// Handle payload
+	if len(job.Payload) > 0 {
+		protoJob.Payload = string(job.Payload)
+	}
+
+	// Handle optional time fields
+	if job.StartedAt != nil {
+		protoJob.StartedAt = timestamppb.New(*job.StartedAt)
+	}
+	if job.CompletedAt != nil {
+		protoJob.CompletedAt = timestamppb.New(*job.CompletedAt)
+	}
+	if job.ScheduledAt != nil {
+		protoJob.ScheduledAt = timestamppb.New(*job.ScheduledAt)
+	}
+
+	// Handle duration
+	if job.Duration != nil {
+		protoJob.Duration = int64(job.Duration.Seconds())
+	}
+
+	// Handle timeouts and delays
+	protoJob.Timeout = int64(job.Timeout.Seconds())
+	protoJob.RetryDelay = int64(job.RetryDelay.Seconds())
+
+	// Handle errors
+	if job.ErrorMessage != "" {
+		protoJob.ErrorMessage = job.ErrorMessage
+	}
+	if job.ErrorCode != "" {
+		protoJob.ErrorCode = job.ErrorCode
+	}
+
+	return protoJob
+}
+
+func (s *WorkerServerSimplified) convertJobStatusToProto(status entities.JobStatus) workerpb.JobStatus {
+	switch status {
+	case entities.JobStatusPending:
+		return workerpb.JobStatus_JOB_STATUS_PENDING
+	case entities.JobStatusQueued:
+		return workerpb.JobStatus_JOB_STATUS_QUEUED
+	case entities.JobStatusRunning:
+		return workerpb.JobStatus_JOB_STATUS_RUNNING
+	case entities.JobStatusCompleted:
+		return workerpb.JobStatus_JOB_STATUS_COMPLETED
+	case entities.JobStatusFailed:
+		return workerpb.JobStatus_JOB_STATUS_FAILED
+	case entities.JobStatusRetrying:
+		return workerpb.JobStatus_JOB_STATUS_RETRYING
+	case entities.JobStatusCancelled:
+		return workerpb.JobStatus_JOB_STATUS_CANCELLED
+	case entities.JobStatusTimeout:
+		return workerpb.JobStatus_JOB_STATUS_TIMEOUT
+	case entities.JobStatusSkipped:
+		return workerpb.JobStatus_JOB_STATUS_SKIPPED
+	default:
+		return workerpb.JobStatus_JOB_STATUS_UNSPECIFIED
+	}
+}
+
+func (s *WorkerServerSimplified) createResponseMetadata(ctx context.Context) *commonpb.ResponseMetadata {
+	return &commonpb.ResponseMetadata{
+		RequestId: s.extractRequestID(ctx),
+		Timestamp: timestamppb.Now(),
+	}
+}
+
+func (s *WorkerServerSimplified) extractRequestID(ctx context.Context) string {
+	// Simple request ID extraction - in production, this would use proper metadata extraction
+	return fmt.Sprintf("req_%d", time.Now().UnixNano())
+}
+
+// Interceptors
+
+func (s *WorkerServerSimplified) loggingInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+	start := time.Now()
+
+	s.logger.Printf("gRPC request started: %s", info.FullMethod)
+
+	resp, err := handler(ctx, req)
+
+	duration := time.Since(start)
+
+	if err != nil {
+		s.logger.Printf("gRPC request failed: %s (duration: %v, error: %v)", info.FullMethod, duration, err)
+	} else {
+		s.logger.Printf("gRPC request completed: %s (duration: %v)", info.FullMethod, duration)
+	}
+
+	return resp, err
+}
+
+func (s *WorkerServerSimplified) validationInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+	// Basic validation
+	if req == nil {
+		return nil, status.Error(codes.InvalidArgument, "request cannot be nil")
+	}
+
+	return handler(ctx, req)
+}
