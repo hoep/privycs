@@ -311,7 +311,7 @@ func (m *MockUserRepository) UnlockUser(ctx context.Context, userID entities.Use
 	if user, exists := m.users[userID]; exists {
 		user.Status = entities.UserStatusActive
 		user.LockedUntil = nil
-		user.FailedLoginAttempts = 0
+		user.FailedAttempts = 0
 	}
 	return nil
 }

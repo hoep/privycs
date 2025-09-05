@@ -288,7 +288,7 @@ func TestUserUseCase_HelperMethods(t *testing.T) {
 
 	t.Run("to_user_response_with_nil_preferences", func(t *testing.T) {
 		user := createTestUser()
-		user.Preferences = nil
+		user.Preferences = entities.UserPreferences{}
 
 		response := userUseCase.toUserResponse(user)
 

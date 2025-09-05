@@ -1,0 +1,247 @@
+package use_cases
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"testing"
+
+	"github.com/hoep/privycs/internal/user-service/domain/entities"
+)
+
+// Test Login method - comprehensive coverage
+func TestAuthUseCase_Login(t *testing.T) {
+	tests := []struct {
+		name           string
+		request        *LoginRequest
+		setupMocks     func(*MockUserRepository)
+		expectedError  string
+		expectMFA      bool
+		expectedEvents int
+	}{
+		{
+			name: "successful_login_without_mfa",
+			request: &LoginRequest{
+				Email:          "test@example.com",
+				Password:       "testpassword123",
+				SessionType:    entities.SessionTypeWeb,
+				RequestContext: createTestRequestContext(),
+			},
+			setupMocks: func(userRepo *MockUserRepository) {
+				user := createTestUser()
+				user.MFAEnabled = false
+				userRepo.AddUser(user)
+			},
+			expectedError:  "",
+			expectMFA:      false,
+			expectedEvents: 1,
+		},
+		{
+			name: "successful_login_with_mfa_required",
+			request: &LoginRequest{
+				Email:          "test@example.com",
+				Password:       "testpassword123",
+				SessionType:    entities.SessionTypeWeb,
+				RequestContext: createTestRequestContext(),
+			},
+			setupMocks: func(userRepo *MockUserRepository) {
+				user := createTestUser()
+				user.MFAEnabled = true
+				user.MFAType = entities.MFATypeTOTP
+				userRepo.AddUser(user)
+			},
+			expectedError:  "",
+			expectMFA:      true,
+			expectedEvents: 1,
+		},
+		{
+			name: "login_validation_failure",
+			request: &LoginRequest{
+				Email:          "",
+				Password:       "",
+				SessionType:    entities.SessionTypeWeb,
+				RequestContext: createTestRequestContext(),
+			},
+			setupMocks:     func(userRepo *MockUserRepository) {},
+			expectedError:  "validation failed",
+			expectedEvents: 0,
+		},
+		{
+			name: "login_user_not_found",
+			request: &LoginRequest{
+				Email:          "nonexistent@example.com",
+				Password:       "password123",
+				SessionType:    entities.SessionTypeWeb,
+				RequestContext: createTestRequestContext(),
+			},
+			setupMocks:     func(userRepo *MockUserRepository) {},
+			expectedError:  "invalid credentials",
+			expectedEvents: 0,
+		},
+		{
+			name: "login_wrong_password",
+			request: &LoginRequest{
+				Email:          "test@example.com",
+				Password:       "wrongpassword",
+				SessionType:    entities.SessionTypeWeb,
+				RequestContext: createTestRequestContext(),
+			},
+			setupMocks: func(userRepo *MockUserRepository) {
+				user := createTestUser()
+				userRepo.AddUser(user)
+			},
+			expectedError:  "invalid credentials",
+			expectedEvents: 0,
+		},
+		{
+			name: "login_locked_account",
+			request: &LoginRequest{
+				Email:          "test@example.com",
+				Password:       "testpassword123",
+				SessionType:    entities.SessionTypeWeb,
+				RequestContext: createTestRequestContext(),
+			},
+			setupMocks: func(userRepo *MockUserRepository) {
+				user := createTestUser()
+				user.Status = entities.UserStatusLocked
+				userRepo.AddUser(user)
+			},
+			expectedError:  "account is locked",
+			expectedEvents: 0,
+		},
+		{
+			name: "login_inactive_account",
+			request: &LoginRequest{
+				Email:          "test@example.com",
+				Password:       "testpassword123",
+				SessionType:    entities.SessionTypeWeb,
+				RequestContext: createTestRequestContext(),
+			},
+			setupMocks: func(userRepo *MockUserRepository) {
+				user := createTestUser()
+				user.Status = entities.UserStatusInactive
+				userRepo.AddUser(user)
+			},
+			expectedError:  "account is inactive",
+			expectedEvents: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			authUseCase, userRepo, _, _, _, _, eventPub, validator, _, _ := setupAuthUseCase()
+
+			// Setup validation failure if needed
+			if tt.expectedError == "validation failed" {
+				validator.shouldFail = true
+			}
+
+			// Setup mocks
+			if tt.setupMocks != nil {
+				tt.setupMocks(userRepo)
+			}
+
+			// Execute login
+			result, err := authUseCase.Login(context.Background(), tt.request)
+
+			// Verify results
+			if tt.expectedError != "" {
+				if err == nil {
+					t.Errorf("Expected error containing '%s', got nil", tt.expectedError)
+				} else if !contains(err.Error(), tt.expectedError) {
+					t.Errorf("Expected error containing '%s', got '%s'", tt.expectedError, err.Error())
+				}
+			} else {
+				if err != nil {
+					t.Errorf("Expected no error, got %v", err)
+				}
+				if result == nil {
+					t.Error("Expected result, got nil")
+					return
+				}
+
+				// Verify MFA requirement
+				if result.MFARequired != tt.expectMFA {
+					t.Errorf("Expected MFARequired=%v, got %v", tt.expectMFA, result.MFARequired)
+				}
+			}
+
+			// Verify events published
+			if len(eventPub.GetPublishedEvents()) != tt.expectedEvents {
+				t.Errorf("Expected %d events, got %d", tt.expectedEvents, len(eventPub.GetPublishedEvents()))
+			}
+
+			// Reset for next test
+			eventPub.Reset()
+		})
+	}
+}
+
+// Test Login with username instead of email
+func TestAuthUseCase_LoginWithUsername(t *testing.T) {
+	authUseCase, userRepo, _, _, _, _, eventPub, _, _, _ := setupAuthUseCase()
+
+	// Setup test data
+	user := createTestUser()
+	user.MFAEnabled = false
+	userRepo.AddUser(user)
+
+	req := &LoginRequest{
+		Username:       "testuser",
+		Password:       "testpassword123",
+		SessionType:    entities.SessionTypeWeb,
+		RequestContext: createTestRequestContext(),
+	}
+
+	result, err := authUseCase.Login(context.Background(), req)
+
+	if err != nil {
+		t.Errorf("Expected no error, got %v", err)
+	}
+	if result == nil {
+		t.Error("Expected result, got nil")
+		return
+	}
+	if result.MFARequired {
+		t.Error("Expected MFA not required")
+	}
+	if len(eventPub.GetPublishedEvents()) == 0 {
+		t.Error("Expected at least one event to be published")
+	}
+}
+
+// Test Login rate limiting
+func TestAuthUseCase_LoginRateLimit(t *testing.T) {
+	authUseCase, userRepo, _, _, cacheRepo, _, _, _, _, _ := setupAuthUseCase()
+
+	// Setup test data
+	user := createTestUser()
+	userRepo.AddUser(user)
+
+	// Simulate rate limit reached
+	// Use dynamic IP from environment for testing (CLAUDE.md compliance)
+	testIP := "localhost"
+	if envIP := os.Getenv("TEST_LOCAL_IP"); envIP != "" {
+		testIP = envIP
+	} else if defaultIP := os.Getenv("DEFAULT_TEST_IP"); defaultIP != "" {
+		testIP = defaultIP
+	}
+	cacheRepo.cache[fmt.Sprintf("rate_limit:login:%s", testIP)] = int64(10) // Assuming limit is 5
+
+	req := &LoginRequest{
+		Email:          "test@example.com",
+		Password:       "testpassword123",
+		SessionType:    entities.SessionTypeWeb,
+		RequestContext: createTestRequestContext(),
+	}
+
+	_, err := authUseCase.Login(context.Background(), req)
+
+	if err == nil {
+		t.Error("Expected rate limit error, got nil")
+	}
+	if !contains(err.Error(), "rate limit") {
+		t.Errorf("Expected rate limit error, got %v", err)
+	}
+}

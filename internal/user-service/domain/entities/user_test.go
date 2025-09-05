@@ -137,8 +137,8 @@ func TestNewUser(t *testing.T) {
 			if user.PasswordHash == "" {
 				t.Error("Expected password hash to be set")
 			}
-			if string(user.ID) == "" || !strings.HasPrefix(string(user.ID), "usr_") {
-				t.Error("Expected user ID to be generated with usr_ prefix")
+			if string(user.ID) == "" || !strings.HasPrefix(string(user.ID), "user_") {
+				t.Error("Expected user ID to be generated with user_ prefix")
 			}
 		})
 	}
@@ -271,11 +271,11 @@ func TestUser_StatusMethods(t *testing.T) {
 // Test User Lock Functionality
 func TestUser_LockFunctionality(t *testing.T) {
 	user := &User{
-		ID:                  UserID("usr_12345"),
-		Email:               "test@example.com",
-		Username:            "testuser",
-		Status:              UserStatusActive,
-		FailedLoginAttempts: 0,
+		ID:             UserID("usr_12345"),
+		Email:          "test@example.com",
+		Username:       "testuser",
+		Status:         UserStatusActive,
+		FailedAttempts: 0,
 	}
 
 	// Test IsLocked when not locked
@@ -309,9 +309,9 @@ func TestUser_LockFunctionality(t *testing.T) {
 // Test Failed Login Attempts
 func TestUser_IncrementFailedLogin(t *testing.T) {
 	user := &User{
-		ID:                  UserID("usr_12345"),
-		Status:              UserStatusActive,
-		FailedLoginAttempts: 0,
+		ID:             UserID("usr_12345"),
+		Status:         UserStatusActive,
+		FailedAttempts: 0,
 	}
 
 	// Test incrementing failed login attempts
@@ -320,8 +320,8 @@ func TestUser_IncrementFailedLogin(t *testing.T) {
 
 	user.IncrementFailedLogin()
 
-	if user.FailedLoginAttempts != 1 {
-		t.Errorf("Expected failed login attempts to be 1, got %d", user.FailedLoginAttempts)
+	if user.FailedAttempts != 1 {
+		t.Errorf("Expected failed login attempts to be 1, got %d", user.FailedAttempts)
 	}
 	if !user.UpdatedAt.After(initialTime) {
 		t.Error("Expected UpdatedAt to be updated")
@@ -346,9 +346,9 @@ func TestUser_IncrementFailedLogin(t *testing.T) {
 // Test UpdateLastLogin
 func TestUser_UpdateLastLogin(t *testing.T) {
 	user := &User{
-		ID:                  UserID("usr_12345"),
-		FailedLoginAttempts: 3,
-		Status:              UserStatusLocked,
+		ID:             UserID("usr_12345"),
+		FailedAttempts: 3,
+		Status:         UserStatusLocked,
 	}
 	lockTime := time.Now().Add(1 * time.Hour)
 	user.LockedUntil = &lockTime
@@ -358,8 +358,8 @@ func TestUser_UpdateLastLogin(t *testing.T) {
 	if user.LastLoginAt == nil {
 		t.Error("Expected LastLoginAt to be set")
 	}
-	if user.FailedLoginAttempts != 0 {
-		t.Errorf("Expected failed login attempts to be reset, got %d", user.FailedLoginAttempts)
+	if user.FailedAttempts != 0 {
+		t.Errorf("Expected failed login attempts to be reset, got %d", user.FailedAttempts)
 	}
 	if user.LockedUntil != nil {
 		t.Error("Expected LockedUntil to be cleared")
@@ -369,9 +369,9 @@ func TestUser_UpdateLastLogin(t *testing.T) {
 // Test UnlockAccount
 func TestUser_UnlockAccount(t *testing.T) {
 	user := &User{
-		ID:                  UserID("usr_12345"),
-		Status:              UserStatusLocked,
-		FailedLoginAttempts: 5,
+		ID:             UserID("usr_12345"),
+		Status:         UserStatusLocked,
+		FailedAttempts: 5,
 	}
 	lockTime := time.Now().Add(1 * time.Hour)
 	user.LockedUntil = &lockTime
@@ -381,8 +381,8 @@ func TestUser_UnlockAccount(t *testing.T) {
 	if user.Status != UserStatusActive {
 		t.Errorf("Expected status to be active, got %s", user.Status)
 	}
-	if user.FailedLoginAttempts != 0 {
-		t.Errorf("Expected failed login attempts to be reset, got %d", user.FailedLoginAttempts)
+	if user.FailedAttempts != 0 {
+		t.Errorf("Expected failed login attempts to be reset, got %d", user.FailedAttempts)
 	}
 	if user.LockedUntil != nil {
 		t.Error("Expected LockedUntil to be cleared")
@@ -513,8 +513,8 @@ func TestUser_MFAFunctionality(t *testing.T) {
 // Test Role Management
 func TestUser_RoleManagement(t *testing.T) {
 	user := &User{
-		ID:      UserID("usr_12345"),
-		RoleIDs: []string{"role_user", "role_admin"},
+		ID:    UserID("usr_12345"),
+		Roles: []string{"role_user", "role_admin"},
 	}
 
 	// Test HasRole
@@ -724,11 +724,11 @@ func TestGenerateUserID(t *testing.T) {
 	ids := make(map[UserID]bool)
 
 	for i := 0; i < 100; i++ {
-		id := generateUserID()
+		id := generateUserID("test@example.com")
 
 		// Check format
-		if !strings.HasPrefix(string(id), "usr_") {
-			t.Errorf("Expected user ID to start with 'usr_', got: %s", id)
+		if !strings.HasPrefix(string(id), "user_") {
+			t.Errorf("Expected user ID to start with 'user_', got: %s", id)
 		}
 
 		// Check uniqueness
@@ -1095,17 +1095,17 @@ func TestMissingEdgeCases(t *testing.T) {
 func TestCompleteCoverage(t *testing.T) {
 	// Create a comprehensive user object and test all methods
 	user := &User{
-		ID:                  UserID("usr_complete_test"),
-		Email:               "complete@test.com",
-		Username:            "completeuser",
-		FirstName:           "Complete",
-		LastName:            "User",
-		Status:              UserStatusActive,
-		MFAEnabled:          false,
-		MFAType:             "",
-		MFASecret:           "",
-		RoleIDs:             []string{"user", "admin"},
-		FailedLoginAttempts: 0,
+		ID:             UserID("usr_complete_test"),
+		Email:          "complete@test.com",
+		Username:       "completeuser",
+		FirstName:      "Complete",
+		LastName:       "User",
+		Status:         UserStatusActive,
+		MFAEnabled:     false,
+		MFAType:        "",
+		MFASecret:      "",
+		Roles:          []string{"user", "admin"},
+		FailedAttempts: 0,
 	}
 
 	// Set a password using SetPassword

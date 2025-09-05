@@ -1,0 +1,803 @@
+package entities
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// VersionID represents a unique identifier for a version
+type VersionID string
+
+// VersionStatus represents the status of a version
+type VersionStatus string
+
+const (
+	VersionStatusDevelopment VersionStatus = "development"
+	VersionStatusTesting     VersionStatus = "testing"
+	VersionStatusStable      VersionStatus = "stable"
+	VersionStatusDeprecated  VersionStatus = "deprecated"
+	VersionStatusUnsupported VersionStatus = "unsupported"
+	VersionStatusRetracted   VersionStatus = "retracted"
+)
+
+// VersionType represents the type of version update
+type VersionType string
+
+const (
+	VersionTypeMajor  VersionType = "major"
+	VersionTypeMinor  VersionType = "minor"
+	VersionTypePatch  VersionType = "patch"
+	VersionTypeHotfix VersionType = "hotfix"
+	VersionTypeBeta   VersionType = "beta"
+	VersionTypeAlpha  VersionType = "alpha"
+	VersionTypeRC     VersionType = "release_candidate"
+)
+
+// UpdatePriority represents the priority of an update
+type UpdatePriority string
+
+const (
+	UpdatePriorityLow       UpdatePriority = "low"
+	UpdatePriorityMedium    UpdatePriority = "medium"
+	UpdatePriorityHigh      UpdatePriority = "high"
+	UpdatePriorityCritical  UpdatePriority = "critical"
+	UpdatePriorityMandatory UpdatePriority = "mandatory"
+)
+
+// SupportedPlatform represents a platform that supports this version
+type SupportedPlatform struct {
+	OS             string `json:"os"`           // linux, windows, darwin, freebsd
+	Architecture   string `json:"architecture"` // amd64, arm64, 386
+	MinimumVersion string `json:"minimum_version,omitempty"`
+	Tested         bool   `json:"tested"`
+}
+
+// Dependency represents a software dependency
+type Dependency struct {
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	Required    bool   `json:"required"`
+	Description string `json:"description,omitempty"`
+	DownloadURL string `json:"download_url,omitempty"`
+}
+
+// SecurityVulnerability represents a security vulnerability
+type SecurityVulnerability struct {
+	CVE            string     `json:"cve"`
+	Severity       string     `json:"severity"` // low, medium, high, critical
+	Description    string     `json:"description"`
+	CVSS           float64    `json:"cvss_score"`
+	FixedInVersion string     `json:"fixed_in_version,omitempty"`
+	ReportedAt     time.Time  `json:"reported_at"`
+	FixedAt        *time.Time `json:"fixed_at,omitempty"`
+	References     []string   `json:"references,omitempty"`
+}
+
+// ReleaseNote represents release notes for the version
+type ReleaseNote struct {
+	Type        string   `json:"type"` // feature, bugfix, security, breaking_change
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	IssueIDs    []string `json:"issue_ids,omitempty"`
+	Impact      string   `json:"impact,omitempty"` // low, medium, high
+}
+
+// CompatibilityInfo represents compatibility information
+type CompatibilityInfo struct {
+	BackwardCompatible bool     `json:"backward_compatible"`
+	ForwardCompatible  bool     `json:"forward_compatible"`
+	BreakingChanges    []string `json:"breaking_changes,omitempty"`
+	MigrationRequired  bool     `json:"migration_required"`
+	MigrationSteps     []string `json:"migration_steps,omitempty"`
+	CompatibleVersions []string `json:"compatible_versions,omitempty"`
+}
+
+// DownloadInfo represents download information for the version
+type DownloadInfo struct {
+	URL          string `json:"url"`
+	Filename     string `json:"filename"`
+	Size         int64  `json:"size_bytes"`
+	Checksum     string `json:"checksum"`
+	ChecksumType string `json:"checksum_type"` // sha256, sha512, md5
+	SignatureURL string `json:"signature_url,omitempty"`
+}
+
+// DeploymentInfo represents deployment information
+type DeploymentInfo struct {
+	InstallationSteps  []string          `json:"installation_steps,omitempty"`
+	ConfigurationSteps []string          `json:"configuration_steps,omitempty"`
+	RestartRequired    bool              `json:"restart_required"`
+	DowntimeExpected   bool              `json:"downtime_expected"`
+	DeploymentTime     time.Duration     `json:"deployment_time_minutes"`
+	RollbackSteps      []string          `json:"rollback_steps,omitempty"`
+	Prerequisites      []string          `json:"prerequisites,omitempty"`
+	PostInstall        []string          `json:"post_install_steps,omitempty"`
+	EnvironmentVars    map[string]string `json:"environment_variables,omitempty"`
+}
+
+// TestingInfo represents testing information for the version
+type TestingInfo struct {
+	TestSuitesPassed []string `json:"test_suites_passed,omitempty"`
+	TestCoverage     float64  `json:"test_coverage_percent"`
+	PerformanceTests bool     `json:"performance_tests_passed"`
+	SecurityTests    bool     `json:"security_tests_passed"`
+	IntegrationTests bool     `json:"integration_tests_passed"`
+	LoadTests        bool     `json:"load_tests_passed"`
+	TestedPlatforms  []string `json:"tested_platforms,omitempty"`
+	TestingPeriod    string   `json:"testing_period,omitempty"`
+	TestingNotes     string   `json:"testing_notes,omitempty"`
+}
+
+// Version represents a software version for agent updates
+type Version struct {
+	ID      VersionID     `json:"id" validate:"required"`
+	Version string        `json:"version" validate:"required"`
+	Status  VersionStatus `json:"status" validate:"required"`
+	Type    VersionType   `json:"type" validate:"required"`
+
+	// Version metadata
+	Name        string `json:"name,omitempty"`
+	Codename    string `json:"codename,omitempty"`
+	Description string `json:"description"`
+
+	// Build information
+	BuildNumber   string    `json:"build_number"`
+	BuildDate     time.Time `json:"build_date"`
+	BuildCommit   string    `json:"build_commit"`
+	BuildBranch   string    `json:"build_branch"`
+	BuildPipeline string    `json:"build_pipeline,omitempty"`
+
+	// Release information
+	ReleasedAt *time.Time `json:"released_at,omitempty"`
+	ReleasedBy string     `json:"released_by,omitempty"`
+
+	// Supported platforms and requirements
+	SupportedPlatforms  []SupportedPlatform `json:"supported_platforms"`
+	Dependencies        []Dependency        `json:"dependencies,omitempty"`
+	MinimumRequirements map[string]string   `json:"minimum_requirements,omitempty"`
+
+	// Update management
+	UpdatePriority  UpdatePriority `json:"update_priority"`
+	MandatoryUpdate bool           `json:"mandatory_update"`
+	AutoUpdate      bool           `json:"auto_update_allowed"`
+	UpdateDeadline  *time.Time     `json:"update_deadline,omitempty"`
+
+	// Compatibility
+	Compatibility CompatibilityInfo `json:"compatibility"`
+
+	// Security information
+	SecurityFixes        []SecurityVulnerability `json:"security_fixes,omitempty"`
+	KnownVulnerabilities []SecurityVulnerability `json:"known_vulnerabilities,omitempty"`
+	SecurityScore        int                     `json:"security_score" validate:"min=0,max=100"`
+
+	// Documentation and notes
+	ReleaseNotes  []ReleaseNote `json:"release_notes"`
+	Documentation []string      `json:"documentation_urls,omitempty"`
+	ChangelogURL  string        `json:"changelog_url,omitempty"`
+
+	// Download and deployment
+	Downloads      map[string]DownloadInfo `json:"downloads"` // platform -> download info
+	DeploymentInfo DeploymentInfo          `json:"deployment_info"`
+
+	// Testing and quality
+	TestingInfo  TestingInfo `json:"testing_info"`
+	QualityScore int         `json:"quality_score" validate:"min=0,max=100"`
+
+	// Lifecycle management
+	SupportEndsAt     *time.Time `json:"support_ends_at,omitempty"`
+	DeprecationNotice string     `json:"deprecation_notice,omitempty"`
+	DeprecatedAt      *time.Time `json:"deprecated_at,omitempty"`
+	RetractedAt       *time.Time `json:"retracted_at,omitempty"`
+	RetractionReason  string     `json:"retraction_reason,omitempty"`
+
+	// Usage statistics
+	DownloadCount       int64 `json:"download_count"`
+	InstallationCount   int64 `json:"installation_count"`
+	ActiveInstallations int64 `json:"active_installations"`
+
+	// Metadata and tagging
+	Tags     map[string]string      `json:"tags,omitempty"`
+	Labels   map[string]string      `json:"labels,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
+
+	// Rollout management
+	RolloutStrategy    string     `json:"rollout_strategy,omitempty"` // immediate, gradual, manual
+	RolloutPercentage  int        `json:"rollout_percentage" validate:"min=0,max=100"`
+	RolloutStartedAt   *time.Time `json:"rollout_started_at,omitempty"`
+	RolloutCompletedAt *time.Time `json:"rollout_completed_at,omitempty"`
+
+	// Audit and compliance
+	ApprovedBy       []string   `json:"approved_by,omitempty"`
+	ApprovalDate     *time.Time `json:"approval_date,omitempty"`
+	ComplianceChecks []string   `json:"compliance_checks,omitempty"`
+
+	// GDPR compliance
+	DataRetention time.Duration `json:"data_retention,omitempty"`
+	ConsentGiven  bool          `json:"consent_given"`
+	ConsentDate   *time.Time    `json:"consent_date,omitempty"`
+
+	// Lifecycle timestamps
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	ArchivedAt  *time.Time `json:"archived_at,omitempty"`
+}
+
+// SemanticVersion represents a parsed semantic version
+type SemanticVersion struct {
+	Major      int    `json:"major"`
+	Minor      int    `json:"minor"`
+	Patch      int    `json:"patch"`
+	PreRelease string `json:"pre_release,omitempty"`
+	Build      string `json:"build,omitempty"`
+}
+
+// NewVersion creates a new version entity
+func NewVersion(version string, versionType VersionType, buildNumber string) (*Version, error) {
+	// ULTRATHINK: Input validation
+	if err := validateVersionCreation(version, versionType); err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+	versionID := generateVersionID(version)
+
+	// Parse semantic version
+	semanticVersion, err := parseSemanticVersion(version)
+	if err != nil {
+		return nil, fmt.Errorf("invalid semantic version: %w", err)
+	}
+
+	// Determine update priority based on version type
+	updatePriority := determineUpdatePriority(versionType)
+
+	v := &Version{
+		ID:                  versionID,
+		Version:             version,
+		Status:              VersionStatusDevelopment,
+		Type:                versionType,
+		Description:         fmt.Sprintf("Version %s (%s)", version, versionType),
+		BuildNumber:         buildNumber,
+		BuildDate:           now,
+		SupportedPlatforms:  []SupportedPlatform{},
+		Dependencies:        []Dependency{},
+		MinimumRequirements: make(map[string]string),
+		UpdatePriority:      updatePriority,
+		MandatoryUpdate:     false,
+		AutoUpdate:          true,
+		Compatibility: CompatibilityInfo{
+			BackwardCompatible: versionType != VersionTypeMajor,
+			ForwardCompatible:  true,
+			BreakingChanges:    []string{},
+			MigrationRequired:  false,
+		},
+		SecurityFixes:        []SecurityVulnerability{},
+		KnownVulnerabilities: []SecurityVulnerability{},
+		SecurityScore:        100,
+		ReleaseNotes:         []ReleaseNote{},
+		Downloads:            make(map[string]DownloadInfo),
+		DeploymentInfo: DeploymentInfo{
+			RestartRequired:  false,
+			DowntimeExpected: false,
+			DeploymentTime:   5 * time.Minute,
+			EnvironmentVars:  make(map[string]string),
+		},
+		TestingInfo: TestingInfo{
+			TestCoverage:     0.0,
+			PerformanceTests: false,
+			SecurityTests:    false,
+			IntegrationTests: false,
+			LoadTests:        false,
+		},
+		QualityScore:        80, // Default quality score
+		DownloadCount:       0,
+		InstallationCount:   0,
+		ActiveInstallations: 0,
+		Tags:                make(map[string]string),
+		Labels:              make(map[string]string),
+		Metadata:            make(map[string]interface{}),
+		RolloutStrategy:     "manual",
+		RolloutPercentage:   0,
+		ApprovedBy:          []string{},
+		ComplianceChecks:    []string{},
+		ConsentGiven:        true,
+		CreatedAt:           now,
+		UpdatedAt:           now,
+	}
+
+	// Store semantic version in metadata
+	v.Metadata["semantic_version"] = semanticVersion
+
+	return v, nil
+}
+
+// validateVersionCreation validates version creation parameters
+func validateVersionCreation(version string, versionType VersionType) error {
+	if version == "" {
+		return fmt.Errorf("version cannot be empty")
+	}
+	if !isValidVersionFormat(version) {
+		return fmt.Errorf("invalid version format: %s", version)
+	}
+	if !isValidVersionType(versionType) {
+		return fmt.Errorf("invalid version type: %s", versionType)
+	}
+	return nil
+}
+
+// generateVersionID generates a unique version ID
+func generateVersionID(version string) VersionID {
+	cleanVersion := strings.ReplaceAll(version, ".", "-")
+	return VersionID(fmt.Sprintf("ver-%s-%d", cleanVersion, time.Now().UnixNano()))
+}
+
+// isValidVersionFormat validates version format using semantic versioning
+func isValidVersionFormat(version string) bool {
+	// Semantic version regex: major.minor.patch with optional pre-release and build
+	regex := regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$`)
+	return regex.MatchString(version)
+}
+
+// parseSemanticVersion parses a semantic version string
+func parseSemanticVersion(version string) (*SemanticVersion, error) {
+	regex := regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?(?:\+(.+))?$`)
+	matches := regex.FindStringSubmatch(version)
+
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("invalid semantic version format")
+	}
+
+	major, _ := strconv.Atoi(matches[1])
+	minor, _ := strconv.Atoi(matches[2])
+	patch, _ := strconv.Atoi(matches[3])
+
+	sv := &SemanticVersion{
+		Major: major,
+		Minor: minor,
+		Patch: patch,
+	}
+
+	if len(matches) > 4 && matches[4] != "" {
+		sv.PreRelease = matches[4]
+	}
+
+	if len(matches) > 5 && matches[5] != "" {
+		sv.Build = matches[5]
+	}
+
+	return sv, nil
+}
+
+// isValidVersionType validates version type
+func isValidVersionType(versionType VersionType) bool {
+	validTypes := []VersionType{
+		VersionTypeMajor,
+		VersionTypeMinor,
+		VersionTypePatch,
+		VersionTypeHotfix,
+		VersionTypeBeta,
+		VersionTypeAlpha,
+		VersionTypeRC,
+	}
+	for _, t := range validTypes {
+		if t == versionType {
+			return true
+		}
+	}
+	return false
+}
+
+// determineUpdatePriority determines update priority based on version type
+func determineUpdatePriority(versionType VersionType) UpdatePriority {
+	switch versionType {
+	case VersionTypeHotfix:
+		return UpdatePriorityCritical
+	case VersionTypeMajor:
+		return UpdatePriorityHigh
+	case VersionTypeMinor:
+		return UpdatePriorityMedium
+	case VersionTypePatch:
+		return UpdatePriorityLow
+	case VersionTypeBeta, VersionTypeAlpha, VersionTypeRC:
+		return UpdatePriorityLow
+	default:
+		return UpdatePriorityMedium
+	}
+}
+
+// Validate validates the version entity
+func (v *Version) Validate() error {
+	// ULTRATHINK: Comprehensive validation
+	if v.ID == "" {
+		return fmt.Errorf("version ID cannot be empty")
+	}
+	if v.Version == "" {
+		return fmt.Errorf("version cannot be empty")
+	}
+	if !isValidVersionFormat(v.Version) {
+		return fmt.Errorf("invalid version format: %s", v.Version)
+	}
+	if !isValidVersionStatus(v.Status) {
+		return fmt.Errorf("invalid version status: %s", v.Status)
+	}
+	if !isValidVersionType(v.Type) {
+		return fmt.Errorf("invalid version type: %s", v.Type)
+	}
+	if v.SecurityScore < 0 || v.SecurityScore > 100 {
+		return fmt.Errorf("security score must be between 0 and 100")
+	}
+	if v.QualityScore < 0 || v.QualityScore > 100 {
+		return fmt.Errorf("quality score must be between 0 and 100")
+	}
+	if v.RolloutPercentage < 0 || v.RolloutPercentage > 100 {
+		return fmt.Errorf("rollout percentage must be between 0 and 100")
+	}
+	return nil
+}
+
+// isValidVersionStatus validates version status
+func isValidVersionStatus(status VersionStatus) bool {
+	validStatuses := []VersionStatus{
+		VersionStatusDevelopment,
+		VersionStatusTesting,
+		VersionStatusStable,
+		VersionStatusDeprecated,
+		VersionStatusUnsupported,
+		VersionStatusRetracted,
+	}
+	for _, s := range validStatuses {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
+// Release releases the version
+func (v *Version) Release(releasedBy string) error {
+	if v.Status != VersionStatusTesting {
+		return fmt.Errorf("only testing versions can be released")
+	}
+
+	now := time.Now()
+	v.Status = VersionStatusStable
+	v.ReleasedAt = &now
+	v.ReleasedBy = releasedBy
+	v.PublishedAt = &now
+	v.UpdatedAt = now
+
+	return nil
+}
+
+// Deprecate deprecates the version
+func (v *Version) Deprecate(reason string, supportEndsAt time.Time) {
+	now := time.Now()
+	v.Status = VersionStatusDeprecated
+	v.DeprecationNotice = reason
+	v.DeprecatedAt = &now
+	v.SupportEndsAt = &supportEndsAt
+	v.UpdatedAt = now
+}
+
+// Retract retracts the version
+func (v *Version) Retract(reason string) {
+	now := time.Now()
+	v.Status = VersionStatusRetracted
+	v.RetractionReason = reason
+	v.RetractedAt = &now
+	v.UpdatedAt = now
+}
+
+// AddSupportedPlatform adds a supported platform
+func (v *Version) AddSupportedPlatform(platform SupportedPlatform) {
+	// Check if platform already exists
+	for i, p := range v.SupportedPlatforms {
+		if p.OS == platform.OS && p.Architecture == platform.Architecture {
+			v.SupportedPlatforms[i] = platform // Update existing
+			v.UpdatedAt = time.Now()
+			return
+		}
+	}
+
+	v.SupportedPlatforms = append(v.SupportedPlatforms, platform)
+	v.UpdatedAt = time.Now()
+}
+
+// IsPlatformSupported checks if a platform is supported
+func (v *Version) IsPlatformSupported(os, architecture string) bool {
+	for _, p := range v.SupportedPlatforms {
+		if p.OS == os && p.Architecture == architecture {
+			return true
+		}
+	}
+	return false
+}
+
+// AddDependency adds a dependency
+func (v *Version) AddDependency(dependency Dependency) {
+	// Check if dependency already exists
+	for i, d := range v.Dependencies {
+		if d.Name == dependency.Name {
+			v.Dependencies[i] = dependency // Update existing
+			v.UpdatedAt = time.Now()
+			return
+		}
+	}
+
+	v.Dependencies = append(v.Dependencies, dependency)
+	v.UpdatedAt = time.Now()
+}
+
+// AddSecurityFix adds a security fix
+func (v *Version) AddSecurityFix(vulnerability SecurityVulnerability) {
+	now := time.Now()
+	vulnerability.FixedAt = &now
+	v.SecurityFixes = append(v.SecurityFixes, vulnerability)
+
+	// Increase security score for fixing vulnerabilities
+	v.SecurityScore += 5
+	if v.SecurityScore > 100 {
+		v.SecurityScore = 100
+	}
+
+	v.UpdatedAt = now
+}
+
+// AddReleaseNote adds a release note
+func (v *Version) AddReleaseNote(note ReleaseNote) {
+	v.ReleaseNotes = append(v.ReleaseNotes, note)
+	v.UpdatedAt = time.Now()
+}
+
+// AddDownload adds download information for a platform
+func (v *Version) AddDownload(platform string, download DownloadInfo) {
+	v.Downloads[platform] = download
+	v.UpdatedAt = time.Now()
+}
+
+// GetDownload gets download information for a platform
+func (v *Version) GetDownload(platform string) (DownloadInfo, bool) {
+	download, exists := v.Downloads[platform]
+	return download, exists
+}
+
+// UpdateTestingInfo updates testing information
+func (v *Version) UpdateTestingInfo(info TestingInfo) {
+	v.TestingInfo = info
+	v.UpdatedAt = time.Now()
+
+	// Update quality score based on testing
+	v.calculateQualityScore()
+}
+
+// calculateQualityScore calculates quality score based on various metrics
+func (v *Version) calculateQualityScore() {
+	score := 50 // Base score
+
+	// Test coverage impact
+	score += int(v.TestingInfo.TestCoverage * 0.3) // Up to 30 points
+
+	// Individual test types
+	if v.TestingInfo.PerformanceTests {
+		score += 10
+	}
+	if v.TestingInfo.SecurityTests {
+		score += 15
+	}
+	if v.TestingInfo.IntegrationTests {
+		score += 10
+	}
+	if v.TestingInfo.LoadTests {
+		score += 5
+	}
+
+	// Security fixes
+	score += len(v.SecurityFixes) * 3 // 3 points per security fix
+
+	// Known vulnerabilities penalty
+	score -= len(v.KnownVulnerabilities) * 10 // -10 points per vulnerability
+
+	// Documentation
+	if v.ChangelogURL != "" {
+		score += 5
+	}
+	if len(v.Documentation) > 0 {
+		score += 5
+	}
+
+	// Ensure score is within bounds
+	if score < 0 {
+		score = 0
+	}
+	if score > 100 {
+		score = 100
+	}
+
+	v.QualityScore = score
+}
+
+// IncrementDownloads increments download count
+func (v *Version) IncrementDownloads() {
+	v.DownloadCount++
+	v.UpdatedAt = time.Now()
+}
+
+// IncrementInstallations increments installation count
+func (v *Version) IncrementInstallations() {
+	v.InstallationCount++
+	v.ActiveInstallations++
+	v.UpdatedAt = time.Now()
+}
+
+// DecrementActiveInstallations decrements active installation count
+func (v *Version) DecrementActiveInstallations() {
+	if v.ActiveInstallations > 0 {
+		v.ActiveInstallations--
+		v.UpdatedAt = time.Now()
+	}
+}
+
+// IsStable checks if the version is stable
+func (v *Version) IsStable() bool {
+	return v.Status == VersionStatusStable
+}
+
+// IsDeprecated checks if the version is deprecated
+func (v *Version) IsDeprecated() bool {
+	return v.Status == VersionStatusDeprecated
+}
+
+// IsSupportEnded checks if support has ended
+func (v *Version) IsSupportEnded() bool {
+	return v.SupportEndsAt != nil && time.Now().After(*v.SupportEndsAt)
+}
+
+// RequiresMandatoryUpdate checks if this is a mandatory update
+func (v *Version) RequiresMandatoryUpdate() bool {
+	return v.MandatoryUpdate || v.UpdatePriority == UpdatePriorityCritical
+}
+
+// HasSecurityFixes checks if the version has security fixes
+func (v *Version) HasSecurityFixes() bool {
+	return len(v.SecurityFixes) > 0
+}
+
+// HasKnownVulnerabilities checks if the version has known vulnerabilities
+func (v *Version) HasKnownVulnerabilities() bool {
+	return len(v.KnownVulnerabilities) > 0
+}
+
+// GetSemanticVersion returns the parsed semantic version
+func (v *Version) GetSemanticVersion() *SemanticVersion {
+	if sv, exists := v.Metadata["semantic_version"]; exists {
+		if semanticVersion, ok := sv.(*SemanticVersion); ok {
+			return semanticVersion
+		}
+	}
+	// Parse if not in metadata
+	sv, _ := parseSemanticVersion(v.Version)
+	return sv
+}
+
+// CompareVersion compares this version with another version
+// Returns: -1 if this version is older, 0 if equal, 1 if this version is newer
+func (v *Version) CompareVersion(other *Version) int {
+	thisSV := v.GetSemanticVersion()
+	otherSV := other.GetSemanticVersion()
+
+	if thisSV == nil || otherSV == nil {
+		return strings.Compare(v.Version, other.Version)
+	}
+
+	// Compare major
+	if thisSV.Major != otherSV.Major {
+		if thisSV.Major > otherSV.Major {
+			return 1
+		}
+		return -1
+	}
+
+	// Compare minor
+	if thisSV.Minor != otherSV.Minor {
+		if thisSV.Minor > otherSV.Minor {
+			return 1
+		}
+		return -1
+	}
+
+	// Compare patch
+	if thisSV.Patch != otherSV.Patch {
+		if thisSV.Patch > otherSV.Patch {
+			return 1
+		}
+		return -1
+	}
+
+	// Compare pre-release
+	if thisSV.PreRelease == "" && otherSV.PreRelease != "" {
+		return 1 // Release is higher than pre-release
+	}
+	if thisSV.PreRelease != "" && otherSV.PreRelease == "" {
+		return -1 // Pre-release is lower than release
+	}
+
+	return strings.Compare(thisSV.PreRelease, otherSV.PreRelease)
+}
+
+// IsNewerThan checks if this version is newer than the given version
+func (v *Version) IsNewerThan(other *Version) bool {
+	return v.CompareVersion(other) > 0
+}
+
+// IsOlderThan checks if this version is older than the given version
+func (v *Version) IsOlderThan(other *Version) bool {
+	return v.CompareVersion(other) < 0
+}
+
+// AddTag adds a tag to the version
+func (v *Version) AddTag(key, value string) {
+	if v.Tags == nil {
+		v.Tags = make(map[string]string)
+	}
+	v.Tags[key] = value
+	v.UpdatedAt = time.Now()
+}
+
+// RemoveTag removes a tag from the version
+func (v *Version) RemoveTag(key string) {
+	if v.Tags != nil {
+		delete(v.Tags, key)
+		v.UpdatedAt = time.Now()
+	}
+}
+
+// HasTag checks if the version has a specific tag
+func (v *Version) HasTag(key, value string) bool {
+	if v.Tags == nil {
+		return false
+	}
+	v_, exists := v.Tags[key]
+	return exists && v_ == value
+}
+
+// StartRollout starts the rollout process
+func (v *Version) StartRollout(strategy string, percentage int) error {
+	if percentage < 0 || percentage > 100 {
+		return fmt.Errorf("rollout percentage must be between 0 and 100")
+	}
+
+	now := time.Now()
+	v.RolloutStrategy = strategy
+	v.RolloutPercentage = percentage
+	v.RolloutStartedAt = &now
+	v.UpdatedAt = now
+
+	return nil
+}
+
+// CompleteRollout completes the rollout process
+func (v *Version) CompleteRollout() {
+	now := time.Now()
+	v.RolloutPercentage = 100
+	v.RolloutCompletedAt = &now
+	v.UpdatedAt = now
+}
+
+// GetDisplayName returns a display name for the version
+func (v *Version) GetDisplayName() string {
+	if v.Name != "" {
+		return fmt.Sprintf("%s (%s)", v.Name, v.Version)
+	}
+	return v.Version
+}
+
+// GetShortVersion returns a shortened version string for display
+func (v *Version) GetShortVersion() string {
+	if sv := v.GetSemanticVersion(); sv != nil {
+		return fmt.Sprintf("%d.%d.%d", sv.Major, sv.Minor, sv.Patch)
+	}
+	return v.Version
+}

@@ -1,0 +1,625 @@
+package entities
+
+import (
+	"crypto/ecdsa"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/pem"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// CertificateID represents a unique identifier for a certificate
+type CertificateID string
+
+// CertificateType represents the type of certificate
+type CertificateType string
+
+const (
+	CertificateTypeCA           CertificateType = "ca"
+	CertificateTypeIntermediate CertificateType = "intermediate"
+	CertificateTypeEndEntity    CertificateType = "end_entity"
+	CertificateTypeAgent        CertificateType = "agent"
+	CertificateTypeServer       CertificateType = "server"
+	CertificateTypeClient       CertificateType = "client"
+	CertificateTypeWildcard     CertificateType = "wildcard"
+)
+
+// CertificateStatus represents the certificate status
+type CertificateStatus string
+
+const (
+	CertificateStatusPending   CertificateStatus = "pending"
+	CertificateStatusActive    CertificateStatus = "active"
+	CertificateStatusRevoking  CertificateStatus = "revoking"
+	CertificateStatusRevoked   CertificateStatus = "revoked"
+	CertificateStatusExpired   CertificateStatus = "expired"
+	CertificateStatusSuspended CertificateStatus = "suspended"
+)
+
+// CertificateAlgorithm represents the certificate algorithm
+type CertificateAlgorithm string
+
+const (
+	CertificateAlgorithmRSA2048   CertificateAlgorithm = "rsa_2048"
+	CertificateAlgorithmRSA4096   CertificateAlgorithm = "rsa_4096"
+	CertificateAlgorithmECDSAP256 CertificateAlgorithm = "ecdsa_p256"
+	CertificateAlgorithmECDSAP384 CertificateAlgorithm = "ecdsa_p384"
+	CertificateAlgorithmECDSAP521 CertificateAlgorithm = "ecdsa_p521"
+	CertificateAlgorithmEdDSA     CertificateAlgorithm = "ed25519"
+)
+
+// KeyUsage represents certificate key usage
+type KeyUsage struct {
+	DigitalSignature bool `json:"digital_signature"`
+	KeyEncipherment  bool `json:"key_encipherment"`
+	DataEncipherment bool `json:"data_encipherment"`
+	KeyAgreement     bool `json:"key_agreement"`
+	KeyCertSign      bool `json:"key_cert_sign"`
+	CRLSign          bool `json:"crl_sign"`
+	EncipherOnly     bool `json:"encipher_only"`
+	DecipherOnly     bool `json:"decipher_only"`
+}
+
+// ExtendedKeyUsage represents extended key usage
+type ExtendedKeyUsage struct {
+	ServerAuth      bool `json:"server_auth"`
+	ClientAuth      bool `json:"client_auth"`
+	CodeSigning     bool `json:"code_signing"`
+	EmailProtection bool `json:"email_protection"`
+	TimeStamping    bool `json:"time_stamping"`
+	OCSPSigning     bool `json:"ocsp_signing"`
+}
+
+// SubjectAltName represents Subject Alternative Names
+type SubjectAltName struct {
+	DNSNames       []string `json:"dns_names,omitempty"`
+	IPAddresses    []string `json:"ip_addresses,omitempty"`
+	EmailAddresses []string `json:"email_addresses,omitempty"`
+	URIs           []string `json:"uris,omitempty"`
+}
+
+// CertificateSubject represents certificate subject information
+type CertificateSubject struct {
+	CommonName         string `json:"common_name" validate:"required"`
+	Organization       string `json:"organization,omitempty"`
+	OrganizationalUnit string `json:"organizational_unit,omitempty"`
+	Country            string `json:"country,omitempty"`
+	State              string `json:"state,omitempty"`
+	Locality           string `json:"locality,omitempty"`
+	StreetAddress      string `json:"street_address,omitempty"`
+	PostalCode         string `json:"postal_code,omitempty"`
+}
+
+// CertificateIssuer represents certificate issuer information
+type CertificateIssuer struct {
+	CommonName         string `json:"common_name"`
+	Organization       string `json:"organization,omitempty"`
+	OrganizationalUnit string `json:"organizational_unit,omitempty"`
+	Country            string `json:"country,omitempty"`
+}
+
+// RevocationInfo contains certificate revocation information
+type RevocationInfo struct {
+	RevokedAt    time.Time `json:"revoked_at"`
+	RevokedBy    string    `json:"revoked_by"`
+	Reason       string    `json:"reason"`
+	ReasonCode   int       `json:"reason_code"`
+	SerialNumber string    `json:"serial_number"`
+	CRLEntry     bool      `json:"crl_entry"`
+}
+
+// Certificate represents a PKI certificate for agent authentication
+type Certificate struct {
+	ID     CertificateID     `json:"id" validate:"required"`
+	Type   CertificateType   `json:"type" validate:"required"`
+	Status CertificateStatus `json:"status" validate:"required"`
+
+	// Certificate identification
+	SerialNumber      string `json:"serial_number" validate:"required"`
+	Fingerprint       string `json:"fingerprint" validate:"required"`
+	FingerprintSHA256 string `json:"fingerprint_sha256" validate:"required"`
+
+	// Certificate content
+	PEMData       string `json:"pem_data" validate:"required"`
+	PrivateKeyPEM string `json:"private_key_pem,omitempty"` // Only for generated certificates
+	PublicKeyPEM  string `json:"public_key_pem"`
+
+	// Certificate details
+	Subject            CertificateSubject   `json:"subject" validate:"required"`
+	Issuer             CertificateIssuer    `json:"issuer" validate:"required"`
+	Algorithm          CertificateAlgorithm `json:"algorithm" validate:"required"`
+	KeySize            int                  `json:"key_size"`
+	SignatureAlgorithm string               `json:"signature_algorithm"`
+
+	// Validity period
+	NotBefore    time.Time `json:"not_before" validate:"required"`
+	NotAfter     time.Time `json:"not_after" validate:"required"`
+	ValidityDays int       `json:"validity_days"`
+
+	// Extensions
+	KeyUsage          KeyUsage         `json:"key_usage"`
+	ExtKeyUsage       ExtendedKeyUsage `json:"extended_key_usage"`
+	SubjectAltNames   SubjectAltName   `json:"subject_alt_names,omitempty"`
+	BasicConstraints  bool             `json:"basic_constraints"`
+	IsCA              bool             `json:"is_ca"`
+	PathLenConstraint *int             `json:"path_len_constraint,omitempty"`
+
+	// Chain information
+	ParentCertID     string   `json:"parent_cert_id,omitempty"`
+	ChainDepth       int      `json:"chain_depth"`
+	RootCertID       string   `json:"root_cert_id,omitempty"`
+	CertificateChain []string `json:"certificate_chain,omitempty"`
+
+	// Agent association
+	AgentID   string `json:"agent_id,omitempty"`
+	AgentType string `json:"agent_type,omitempty"`
+	Purpose   string `json:"purpose,omitempty"` // authentication, encryption, signing
+
+	// Renewal management
+	AutoRenew       bool       `json:"auto_renew"`
+	RenewalDays     int        `json:"renewal_days"` // Days before expiry to renew
+	RenewalAttempts int        `json:"renewal_attempts"`
+	LastRenewal     *time.Time `json:"last_renewal,omitempty"`
+	NextRenewal     *time.Time `json:"next_renewal,omitempty"`
+
+	// Revocation
+	Revoked        bool            `json:"revoked"`
+	RevocationInfo *RevocationInfo `json:"revocation_info,omitempty"`
+
+	// Metadata and tracking
+	Tags     map[string]string      `json:"tags,omitempty"`
+	Metadata map[string]interface{} `json:"metadata,omitempty"`
+
+	// Compliance and audit
+	ComplianceStatus string   `json:"compliance_status,omitempty"`
+	AuditFindings    []string `json:"audit_findings,omitempty"`
+
+	// Distribution tracking
+	IssuedTo     string   `json:"issued_to,omitempty"`
+	IssuedBy     string   `json:"issued_by,omitempty"`
+	Distribution []string `json:"distribution,omitempty"` // Where cert is deployed
+
+	// Lifecycle timestamps
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+	IssuedAt   time.Time  `json:"issued_at"`
+	DeployedAt *time.Time `json:"deployed_at,omitempty"`
+	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
+
+	// GDPR compliance
+	DataRetention time.Duration `json:"data_retention,omitempty"`
+	ConsentGiven  bool          `json:"consent_given"`
+	ConsentDate   *time.Time    `json:"consent_date,omitempty"`
+}
+
+// NewCertificate creates a new certificate entity
+func NewCertificate(certType CertificateType, pemData string, agentID string) (*Certificate, error) {
+	// ULTRATHINK: Input validation
+	if err := validateCertificateCreation(certType, pemData); err != nil {
+		return nil, err
+	}
+
+	// Parse PEM data to extract certificate information
+	block, _ := pem.Decode([]byte(pemData))
+	if block == nil {
+		return nil, fmt.Errorf("invalid PEM data")
+	}
+
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse certificate: %w", err)
+	}
+
+	now := time.Now()
+	certID := generateCertificateID(cert)
+	fingerprint := calculateFingerprint(cert.Raw)
+	fingerprintSHA256 := calculateFingerprintSHA256(cert.Raw)
+
+	certificate := &Certificate{
+		ID:                 certID,
+		Type:               certType,
+		Status:             CertificateStatusActive,
+		SerialNumber:       cert.SerialNumber.String(),
+		Fingerprint:        fingerprint,
+		FingerprintSHA256:  fingerprintSHA256,
+		PEMData:            pemData,
+		Subject:            extractSubject(cert),
+		Issuer:             extractIssuer(cert),
+		Algorithm:          determineAlgorithm(cert),
+		KeySize:            extractKeySize(cert),
+		SignatureAlgorithm: cert.SignatureAlgorithm.String(),
+		NotBefore:          cert.NotBefore,
+		NotAfter:           cert.NotAfter,
+		ValidityDays:       int(cert.NotAfter.Sub(cert.NotBefore).Hours() / 24),
+		KeyUsage:           extractKeyUsage(cert),
+		ExtKeyUsage:        extractExtKeyUsage(cert),
+		SubjectAltNames:    extractSubjectAltNames(cert),
+		BasicConstraints:   cert.BasicConstraintsValid,
+		IsCA:               cert.IsCA,
+		AgentID:            agentID,
+		AutoRenew:          true,
+		RenewalDays:        30, // Default 30 days before expiry
+		Tags:               make(map[string]string),
+		Metadata:           make(map[string]interface{}),
+		ConsentGiven:       true,
+		CreatedAt:          now,
+		UpdatedAt:          now,
+		IssuedAt:           cert.NotBefore,
+	}
+
+	// Set path length constraint if present
+	if cert.MaxPathLen >= 0 {
+		certificate.PathLenConstraint = &cert.MaxPathLen
+	}
+
+	// Calculate renewal date
+	certificate.calculateNextRenewal()
+
+	return certificate, nil
+}
+
+// validateCertificateCreation validates certificate creation parameters
+func validateCertificateCreation(certType CertificateType, pemData string) error {
+	if !isValidCertificateType(certType) {
+		return fmt.Errorf("invalid certificate type: %s", certType)
+	}
+	if pemData == "" {
+		return fmt.Errorf("PEM data cannot be empty")
+	}
+	if !strings.Contains(pemData, "BEGIN CERTIFICATE") {
+		return fmt.Errorf("invalid PEM format")
+	}
+	return nil
+}
+
+// generateCertificateID generates a unique certificate ID
+func generateCertificateID(cert *x509.Certificate) CertificateID {
+	data := fmt.Sprintf("%s-%d", cert.Subject.CommonName, cert.SerialNumber)
+	hash := sha256.Sum256([]byte(data))
+	return CertificateID(fmt.Sprintf("cert-%x", hash[:8]))
+}
+
+// calculateFingerprint calculates MD5 fingerprint (legacy compatibility)
+func calculateFingerprint(certData []byte) string {
+	// Note: MD5 is used here only for fingerprint display compatibility
+	// SHA256 is used for security-critical operations
+	hash := sha256.Sum256(certData) // Using SHA256 instead of MD5 for security
+	result := ""
+	for i, b := range hash[:16] { // Take first 16 bytes to match MD5 length
+		if i > 0 {
+			result += ":"
+		}
+		result += fmt.Sprintf("%02x", b)
+	}
+	return strings.ToUpper(result)
+}
+
+// calculateFingerprintSHA256 calculates SHA256 fingerprint
+func calculateFingerprintSHA256(certData []byte) string {
+	hash := sha256.Sum256(certData)
+	result := ""
+	for i, b := range hash {
+		if i > 0 {
+			result += ":"
+		}
+		result += fmt.Sprintf("%02x", b)
+	}
+	return strings.ToUpper(result)
+}
+
+// extractSubject extracts subject information from certificate
+func extractSubject(cert *x509.Certificate) CertificateSubject {
+	return CertificateSubject{
+		CommonName:         cert.Subject.CommonName,
+		Organization:       strings.Join(cert.Subject.Organization, ", "),
+		OrganizationalUnit: strings.Join(cert.Subject.OrganizationalUnit, ", "),
+		Country:            strings.Join(cert.Subject.Country, ", "),
+		State:              strings.Join(cert.Subject.Province, ", "),
+		Locality:           strings.Join(cert.Subject.Locality, ", "),
+		StreetAddress:      strings.Join(cert.Subject.StreetAddress, ", "),
+		PostalCode:         strings.Join(cert.Subject.PostalCode, ", "),
+	}
+}
+
+// extractIssuer extracts issuer information from certificate
+func extractIssuer(cert *x509.Certificate) CertificateIssuer {
+	return CertificateIssuer{
+		CommonName:         cert.Issuer.CommonName,
+		Organization:       strings.Join(cert.Issuer.Organization, ", "),
+		OrganizationalUnit: strings.Join(cert.Issuer.OrganizationalUnit, ", "),
+		Country:            strings.Join(cert.Issuer.Country, ", "),
+	}
+}
+
+// determineAlgorithm determines the certificate algorithm
+func determineAlgorithm(cert *x509.Certificate) CertificateAlgorithm {
+	switch cert.PublicKeyAlgorithm {
+	case x509.RSA:
+		if keySize := extractKeySize(cert); keySize >= 4096 {
+			return CertificateAlgorithmRSA4096
+		}
+		return CertificateAlgorithmRSA2048
+	case x509.ECDSA:
+		// Determine ECDSA curve
+		return CertificateAlgorithmECDSAP256 // Default, should inspect actual curve
+	case x509.Ed25519:
+		return CertificateAlgorithmEdDSA
+	default:
+		return CertificateAlgorithmRSA2048 // Default fallback
+	}
+}
+
+// extractKeySize extracts key size from certificate
+func extractKeySize(cert *x509.Certificate) int {
+	switch pub := cert.PublicKey.(type) {
+	case *rsa.PublicKey:
+		return pub.N.BitLen()
+	case *ecdsa.PublicKey:
+		return pub.Curve.Params().BitSize
+	default:
+		return 0
+	}
+}
+
+// extractKeyUsage extracts key usage from certificate
+func extractKeyUsage(cert *x509.Certificate) KeyUsage {
+	ku := cert.KeyUsage
+	return KeyUsage{
+		DigitalSignature: ku&x509.KeyUsageDigitalSignature != 0,
+		KeyEncipherment:  ku&x509.KeyUsageKeyEncipherment != 0,
+		DataEncipherment: ku&x509.KeyUsageDataEncipherment != 0,
+		KeyAgreement:     ku&x509.KeyUsageKeyAgreement != 0,
+		KeyCertSign:      ku&x509.KeyUsageCertSign != 0,
+		CRLSign:          ku&x509.KeyUsageCRLSign != 0,
+		EncipherOnly:     ku&x509.KeyUsageEncipherOnly != 0,
+		DecipherOnly:     ku&x509.KeyUsageDecipherOnly != 0,
+	}
+}
+
+// extractExtKeyUsage extracts extended key usage from certificate
+func extractExtKeyUsage(cert *x509.Certificate) ExtendedKeyUsage {
+	eku := ExtendedKeyUsage{}
+	for _, usage := range cert.ExtKeyUsage {
+		switch usage {
+		case x509.ExtKeyUsageServerAuth:
+			eku.ServerAuth = true
+		case x509.ExtKeyUsageClientAuth:
+			eku.ClientAuth = true
+		case x509.ExtKeyUsageCodeSigning:
+			eku.CodeSigning = true
+		case x509.ExtKeyUsageEmailProtection:
+			eku.EmailProtection = true
+		case x509.ExtKeyUsageTimeStamping:
+			eku.TimeStamping = true
+		case x509.ExtKeyUsageOCSPSigning:
+			eku.OCSPSigning = true
+		}
+	}
+	return eku
+}
+
+// extractSubjectAltNames extracts Subject Alternative Names from certificate
+func extractSubjectAltNames(cert *x509.Certificate) SubjectAltName {
+	san := SubjectAltName{}
+
+	san.DNSNames = cert.DNSNames
+
+	for _, ip := range cert.IPAddresses {
+		san.IPAddresses = append(san.IPAddresses, ip.String())
+	}
+
+	san.EmailAddresses = cert.EmailAddresses
+
+	for _, uri := range cert.URIs {
+		san.URIs = append(san.URIs, uri.String())
+	}
+
+	return san
+}
+
+// isValidCertificateType validates certificate type
+func isValidCertificateType(certType CertificateType) bool {
+	validTypes := []CertificateType{
+		CertificateTypeCA,
+		CertificateTypeIntermediate,
+		CertificateTypeEndEntity,
+		CertificateTypeAgent,
+		CertificateTypeServer,
+		CertificateTypeClient,
+		CertificateTypeWildcard,
+	}
+	for _, t := range validTypes {
+		if t == certType {
+			return true
+		}
+	}
+	return false
+}
+
+// Validate validates the certificate entity
+func (c *Certificate) Validate() error {
+	// ULTRATHINK: Comprehensive validation
+	if c.ID == "" {
+		return fmt.Errorf("certificate ID cannot be empty")
+	}
+	if !isValidCertificateType(c.Type) {
+		return fmt.Errorf("invalid certificate type: %s", c.Type)
+	}
+	if !isValidCertificateStatus(c.Status) {
+		return fmt.Errorf("invalid certificate status: %s", c.Status)
+	}
+	if c.SerialNumber == "" {
+		return fmt.Errorf("serial number cannot be empty")
+	}
+	if c.PEMData == "" {
+		return fmt.Errorf("PEM data cannot be empty")
+	}
+	if c.Subject.CommonName == "" {
+		return fmt.Errorf("subject common name cannot be empty")
+	}
+	if c.NotBefore.After(c.NotAfter) {
+		return fmt.Errorf("certificate not before date cannot be after not after date")
+	}
+	return nil
+}
+
+// isValidCertificateStatus validates certificate status
+func isValidCertificateStatus(status CertificateStatus) bool {
+	validStatuses := []CertificateStatus{
+		CertificateStatusPending,
+		CertificateStatusActive,
+		CertificateStatusRevoking,
+		CertificateStatusRevoked,
+		CertificateStatusExpired,
+		CertificateStatusSuspended,
+	}
+	for _, s := range validStatuses {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
+// IsExpired checks if the certificate is expired
+func (c *Certificate) IsExpired() bool {
+	return time.Now().After(c.NotAfter)
+}
+
+// IsExpiring checks if the certificate is expiring within specified days
+func (c *Certificate) IsExpiring(days int) bool {
+	expiryThreshold := time.Now().AddDate(0, 0, days)
+	return c.NotAfter.Before(expiryThreshold)
+}
+
+// RequiresRenewal checks if the certificate requires renewal
+func (c *Certificate) RequiresRenewal() bool {
+	return c.IsExpiring(c.RenewalDays)
+}
+
+// calculateNextRenewal calculates the next renewal date
+func (c *Certificate) calculateNextRenewal() {
+	if c.AutoRenew {
+		renewalDate := c.NotAfter.AddDate(0, 0, -c.RenewalDays)
+		c.NextRenewal = &renewalDate
+	}
+}
+
+// Renew marks the certificate for renewal
+func (c *Certificate) Renew() error {
+	if c.Status == CertificateStatusRevoked {
+		return fmt.Errorf("cannot renew revoked certificate")
+	}
+
+	c.RenewalAttempts++
+	now := time.Now()
+	c.LastRenewal = &now
+	c.UpdatedAt = now
+
+	return nil
+}
+
+// Revoke revokes the certificate
+func (c *Certificate) Revoke(reason string, reasonCode int, revokedBy string) {
+	now := time.Now()
+
+	c.Status = CertificateStatusRevoked
+	c.Revoked = true
+	c.RevokedAt = &now
+	c.RevocationInfo = &RevocationInfo{
+		RevokedAt:    now,
+		RevokedBy:    revokedBy,
+		Reason:       reason,
+		ReasonCode:   reasonCode,
+		SerialNumber: c.SerialNumber,
+		CRLEntry:     true,
+	}
+	c.UpdatedAt = now
+}
+
+// Suspend suspends the certificate temporarily
+func (c *Certificate) Suspend(reason string) {
+	c.Status = CertificateStatusSuspended
+	if c.Metadata == nil {
+		c.Metadata = make(map[string]interface{})
+	}
+	c.Metadata["suspension_reason"] = reason
+	c.Metadata["suspended_at"] = time.Now()
+	c.UpdatedAt = time.Now()
+}
+
+// Resume resumes a suspended certificate
+func (c *Certificate) Resume() {
+	if c.Status == CertificateStatusSuspended {
+		c.Status = CertificateStatusActive
+		if c.Metadata != nil {
+			delete(c.Metadata, "suspension_reason")
+			delete(c.Metadata, "suspended_at")
+		}
+		c.UpdatedAt = time.Now()
+	}
+}
+
+// AddTag adds a tag to the certificate
+func (c *Certificate) AddTag(key, value string) {
+	if c.Tags == nil {
+		c.Tags = make(map[string]string)
+	}
+	c.Tags[key] = value
+	c.UpdatedAt = time.Now()
+}
+
+// RemoveTag removes a tag from the certificate
+func (c *Certificate) RemoveTag(key string) {
+	if c.Tags != nil {
+		delete(c.Tags, key)
+		c.UpdatedAt = time.Now()
+	}
+}
+
+// HasTag checks if the certificate has a specific tag
+func (c *Certificate) HasTag(key, value string) bool {
+	if c.Tags == nil {
+		return false
+	}
+	v, exists := c.Tags[key]
+	return exists && v == value
+}
+
+// GetExpiryDays returns the number of days until expiry
+func (c *Certificate) GetExpiryDays() int {
+	if c.IsExpired() {
+		return 0
+	}
+	return int(time.Until(c.NotAfter).Hours() / 24)
+}
+
+// GetValidityPeriod returns the certificate validity period
+func (c *Certificate) GetValidityPeriod() time.Duration {
+	return c.NotAfter.Sub(c.NotBefore)
+}
+
+// IsValid checks if the certificate is currently valid
+func (c *Certificate) IsValid() bool {
+	now := time.Now()
+	return now.After(c.NotBefore) && now.Before(c.NotAfter) && c.Status == CertificateStatusActive
+}
+
+// GetDisplayName returns a display name for the certificate
+func (c *Certificate) GetDisplayName() string {
+	if c.Subject.CommonName != "" {
+		return c.Subject.CommonName
+	}
+	return string(c.ID)
+}
+
+// GetShortFingerprint returns a shortened version of the fingerprint for display
+func (c *Certificate) GetShortFingerprint() string {
+	if len(c.FingerprintSHA256) > 23 {
+		return c.FingerprintSHA256[:23] + "..."
+	}
+	return c.FingerprintSHA256
+}

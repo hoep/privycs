@@ -1,0 +1,1010 @@
+package dto
+
+import (
+	"time"
+)
+
+// Scaling DTOs for cluster scaling operations
+
+// ScaleClusterRequest represents the request payload for scaling a cluster
+type ScaleClusterRequest struct {
+	ClusterID     string                `json:"cluster_id" validate:"required,uuid"`
+	ScaleType     string                `json:"scale_type" validate:"required,oneof=manual auto scheduled"`
+	Direction     string                `json:"direction" validate:"required,oneof=up down"`
+	Target        ScalingTarget         `json:"target" validate:"required"`
+	Strategy      ScalingStrategy       `json:"strategy,omitempty"`
+	Constraints   []ScalingConstraint   `json:"constraints,omitempty"`
+	Policies      []ScalingPolicy       `json:"policies,omitempty"`
+	Reason        string                `json:"reason,omitempty" validate:"max=500"`
+	DryRun        bool                  `json:"dry_run" default:"false"`
+	Force         bool                  `json:"force" default:"false"`
+	Options       ScalingOptions        `json:"options,omitempty"`
+	Labels        map[string]string     `json:"labels,omitempty"`
+	Annotations   map[string]string     `json:"annotations,omitempty"`
+	Notifications NotificationSettings  `json:"notifications,omitempty"`
+}
+
+// ScaleClusterResponse represents the response payload for cluster scaling operations
+type ScaleClusterResponse struct {
+	ScalingID       string                `json:"scaling_id"`
+	ClusterID       string                `json:"cluster_id"`
+	ClusterName     string                `json:"cluster_name"`
+	ScaleType       string                `json:"scale_type"`
+	Direction       string                `json:"direction"`
+	Status          string                `json:"status"`
+	Progress        ScalingProgress       `json:"progress"`
+	CurrentState    ClusterScalingState   `json:"current_state"`
+	TargetState     ClusterScalingState   `json:"target_state"`
+	Plan            ScalingPlan           `json:"plan"`
+	Execution       ScalingExecution      `json:"execution"`
+	Results         []ScalingResult       `json:"results,omitempty"`
+	Metrics         ScalingMetrics        `json:"metrics"`
+	EstimatedTime   int64                 `json:"estimated_time_seconds,omitempty"`
+	ElapsedTime     int64                 `json:"elapsed_time_seconds"`
+	StartedAt       time.Time             `json:"started_at"`
+	CompletedAt     *time.Time            `json:"completed_at,omitempty"`
+	DryRun          bool                  `json:"dry_run"`
+	Success         bool                  `json:"success"`
+	Message         string                `json:"message,omitempty"`
+	Reason          string                `json:"reason,omitempty"`
+	Errors          []ScalingError        `json:"errors,omitempty"`
+	Warnings        []ScalingWarning      `json:"warnings,omitempty"`
+	CreatedBy       string                `json:"created_by"`
+	Labels          map[string]string     `json:"labels,omitempty"`
+	Annotations     map[string]string     `json:"annotations,omitempty"`
+}
+
+// AutoScalingConfigRequest represents the request payload for configuring auto-scaling
+type AutoScalingConfigRequest struct {
+	ClusterID       string                    `json:"cluster_id" validate:"required,uuid"`
+	Enabled         bool                      `json:"enabled" default:"true"`
+	MinServers      int                       `json:"min_servers" validate:"min=1,max=1000"`
+	MaxServers      int                       `json:"max_servers" validate:"min=1,max=1000"`
+	TargetMetrics   []AutoScalingMetric       `json:"target_metrics" validate:"required,dive"`
+	Policies        []AutoScalingPolicy       `json:"policies,omitempty"`
+	ScaleUpPolicy   ScaleUpPolicyConfig       `json:"scale_up_policy" validate:"required"`
+	ScaleDownPolicy ScaleDownPolicyConfig     `json:"scale_down_policy" validate:"required"`
+	Constraints     []AutoScalingConstraint   `json:"constraints,omitempty"`
+	Schedule        *AutoScalingSchedule      `json:"schedule,omitempty"`
+	Notifications   NotificationSettings      `json:"notifications,omitempty"`
+	Labels          map[string]string         `json:"labels,omitempty"`
+	Annotations     map[string]string         `json:"annotations,omitempty"`
+}
+
+// AutoScalingConfigResponse represents the response payload for auto-scaling configuration
+type AutoScalingConfigResponse struct {
+	ID              string                    `json:"id"`
+	ClusterID       string                    `json:"cluster_id"`
+	ClusterName     string                    `json:"cluster_name"`
+	Enabled         bool                      `json:"enabled"`
+	Status          string                    `json:"status"`
+	MinServers      int                       `json:"min_servers"`
+	MaxServers      int                       `json:"max_servers"`
+	CurrentServers  int                       `json:"current_servers"`
+	TargetMetrics   []AutoScalingMetricStatus `json:"target_metrics"`
+	Policies        []AutoScalingPolicyStatus `json:"policies"`
+	ScaleUpPolicy   ScaleUpPolicyStatus       `json:"scale_up_policy"`
+	ScaleDownPolicy ScaleDownPolicyStatus     `json:"scale_down_policy"`
+	Constraints     []AutoScalingConstraintStatus `json:"constraints"`
+	Schedule        *AutoScalingScheduleStatus `json:"schedule,omitempty"`
+	History         []ScalingEvent            `json:"history,omitempty"`
+	Metrics         AutoScalingMetrics        `json:"metrics"`
+	Recommendations []ScalingRecommendation   `json:"recommendations,omitempty"`
+	LastScaling     *time.Time                `json:"last_scaling,omitempty"`
+	NextEvaluation  *time.Time                `json:"next_evaluation,omitempty"`
+	CreatedAt       time.Time                 `json:"created_at"`
+	UpdatedAt       time.Time                 `json:"updated_at"`
+	CreatedBy       string                    `json:"created_by"`
+	Labels          map[string]string         `json:"labels,omitempty"`
+	Annotations     map[string]string         `json:"annotations,omitempty"`
+}
+
+// ScalingListResponse represents the response payload for listing scaling operations
+type ScalingListResponse struct {
+	ScalingOperations []ScalingOperationSummary `json:"scaling_operations"`
+	Pagination        PaginationInfo            `json:"pagination"`
+	Filters           ScalingFilters            `json:"filters"`
+	Statistics        ScalingStatistics         `json:"statistics"`
+	Overview          ScalingOverview           `json:"overview"`
+}
+
+// Scaling Target and Strategy DTOs
+
+// ScalingTarget represents the target for scaling operations
+type ScalingTarget struct {
+	Type         string            `json:"type" validate:"required,oneof=server_count capacity percentage"`
+	ServerCount  *int              `json:"server_count,omitempty" validate:"omitempty,min=1,max=1000"`
+	Capacity     *CapacityTarget   `json:"capacity,omitempty"`
+	Percentage   *int              `json:"percentage,omitempty" validate:"omitempty,min=1,max=100"`
+	Distribution DistributionTarget `json:"distribution,omitempty"`
+}
+
+// CapacityTarget represents capacity-based scaling target
+type CapacityTarget struct {
+	CPU     *int `json:"cpu_cores,omitempty" validate:"omitempty,min=1"`
+	Memory  *int `json:"memory_gb,omitempty" validate:"omitempty,min=1"`
+	Storage *int `json:"storage_gb,omitempty" validate:"omitempty,min=1"`
+	Network *int `json:"network_mbps,omitempty" validate:"omitempty,min=1"`
+}
+
+// DistributionTarget represents distribution target for scaling
+type DistributionTarget struct {
+	Zones        []string          `json:"zones,omitempty"`
+	Regions      []string          `json:"regions,omitempty"`
+	ServerTypes  []string          `json:"server_types,omitempty"`
+	Constraints  map[string]string `json:"constraints,omitempty"`
+}
+
+// ScalingStrategy represents scaling strategy configuration
+type ScalingStrategy struct {
+	Type            string                  `json:"type" validate:"required,oneof=gradual aggressive conservative balanced"`
+	BatchSize       int                     `json:"batch_size" validate:"min=1,max=100" default:"1"`
+	BatchInterval   int                     `json:"batch_interval_seconds" validate:"min=10,max=3600" default:"60"`
+	MaxConcurrent   int                     `json:"max_concurrent" validate:"min=1,max=50" default:"5"`
+	RollbackPolicy  ScalingRollbackPolicy   `json:"rollback_policy,omitempty"`
+	HealthChecks    []HealthCheckConfig     `json:"health_checks,omitempty"`
+	WaitConditions  []WaitCondition         `json:"wait_conditions,omitempty"`
+	Hooks           ScalingHooks            `json:"hooks,omitempty"`
+}
+
+// Scaling Constraints and Policies DTOs
+
+// ScalingConstraint represents scaling constraints
+type ScalingConstraint struct {
+	Name        string                 `json:"name" validate:"required"`
+	Type        string                 `json:"type" validate:"required,oneof=time capacity resource budget availability"`
+	Condition   ConstraintCondition    `json:"condition" validate:"required"`
+	Action      string                 `json:"action" validate:"required,oneof=block warn delay"`
+	Message     string                 `json:"message,omitempty"`
+	Severity    string                 `json:"severity" validate:"oneof=low medium high critical" default:"medium"`
+	Enabled     bool                   `json:"enabled" default:"true"`
+	Metadata    map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// ScalingPolicy represents scaling policy
+type ScalingPolicy struct {
+	Name            string               `json:"name" validate:"required"`
+	Type            string               `json:"type" validate:"required,oneof=reactive predictive scheduled"`
+	Triggers        []PolicyTrigger      `json:"triggers" validate:"required,dive"`
+	Actions         []PolicyAction       `json:"actions" validate:"required,dive"`
+	Conditions      []PolicyCondition    `json:"conditions,omitempty"`
+	Priority        int                  `json:"priority" validate:"min=1,max=100" default:"50"`
+	Enabled         bool                 `json:"enabled" default:"true"`
+	CooldownPeriod  int                  `json:"cooldown_period_seconds" validate:"min=60,max=3600" default:"300"`
+	EvaluationWindow int                 `json:"evaluation_window_seconds" validate:"min=60,max=3600" default:"300"`
+	Metadata        map[string]string    `json:"metadata,omitempty"`
+}
+
+// Auto-scaling Configuration DTOs
+
+// AutoScalingMetric represents auto-scaling metric configuration
+type AutoScalingMetric struct {
+	Name          string          `json:"name" validate:"required"`
+	Type          string          `json:"type" validate:"required,oneof=cpu memory storage network custom"`
+	Aggregation   string          `json:"aggregation" validate:"required,oneof=avg min max sum count"`
+	TargetValue   float64         `json:"target_value" validate:"required,min=0"`
+	Threshold     MetricThreshold `json:"threshold" validate:"required"`
+	Weight        float64         `json:"weight" validate:"min=0,max=1" default:"1.0"`
+	Enabled       bool            `json:"enabled" default:"true"`
+}
+
+// MetricThreshold represents metric threshold configuration
+type MetricThreshold struct {
+	ScaleUp   float64 `json:"scale_up" validate:"required,min=0"`
+	ScaleDown float64 `json:"scale_down" validate:"required,min=0"`
+	Unit      string  `json:"unit,omitempty"`
+}
+
+// AutoScalingPolicy represents auto-scaling policy
+type AutoScalingPolicy struct {
+	Name        string              `json:"name" validate:"required"`
+	Type        string              `json:"type" validate:"required,oneof=target_tracking step_scaling simple_scaling"`
+	MetricType  string              `json:"metric_type" validate:"required"`
+	Config      AutoScalingPolicyConfig `json:"config" validate:"required"`
+	Priority    int                 `json:"priority" validate:"min=1,max=100" default:"50"`
+	Enabled     bool                `json:"enabled" default:"true"`
+}
+
+// AutoScalingPolicyConfig represents auto-scaling policy configuration
+type AutoScalingPolicyConfig struct {
+	TargetValue     *float64              `json:"target_value,omitempty"`
+	ScaleUpSteps    []AutoScalingStep     `json:"scale_up_steps,omitempty"`
+	ScaleDownSteps  []AutoScalingStep     `json:"scale_down_steps,omitempty"`
+	Adjustment      *ScalingAdjustment    `json:"adjustment,omitempty"`
+	Cooldown        *CooldownConfig       `json:"cooldown,omitempty"`
+}
+
+// AutoScalingStep represents auto-scaling step
+type AutoScalingStep struct {
+	MetricRange       MetricRange        `json:"metric_range" validate:"required"`
+	ScalingAdjustment ScalingAdjustment  `json:"scaling_adjustment" validate:"required"`
+}
+
+// MetricRange represents metric range
+type MetricRange struct {
+	LowerBound *float64 `json:"lower_bound,omitempty"`
+	UpperBound *float64 `json:"upper_bound,omitempty"`
+}
+
+// ScalingAdjustment represents scaling adjustment
+type ScalingAdjustment struct {
+	Type  string `json:"type" validate:"required,oneof=change_in_capacity exact_capacity percent_change_in_capacity"`
+	Value int    `json:"value" validate:"required"`
+}
+
+// Scale Up/Down Policy DTOs
+
+// ScaleUpPolicyConfig represents scale-up policy configuration
+type ScaleUpPolicyConfig struct {
+	Enabled         bool                `json:"enabled" default:"true"`
+	Threshold       float64             `json:"threshold" validate:"min=0,max=100"`
+	EvaluationWindow int                `json:"evaluation_window_seconds" validate:"min=60,max=3600" default:"300"`
+	CooldownPeriod  int                 `json:"cooldown_period_seconds" validate:"min=60,max=3600" default:"300"`
+	ScalingStep     int                 `json:"scaling_step" validate:"min=1,max=100" default:"1"`
+	MaxScaleUp      int                 `json:"max_scale_up" validate:"min=1,max=100" default:"10"`
+	Conditions      []ScaleUpCondition  `json:"conditions,omitempty"`
+	Constraints     []ScalingConstraint `json:"constraints,omitempty"`
+}
+
+// ScaleDownPolicyConfig represents scale-down policy configuration
+type ScaleDownPolicyConfig struct {
+	Enabled         bool                  `json:"enabled" default:"true"`
+	Threshold       float64               `json:"threshold" validate:"min=0,max=100"`
+	EvaluationWindow int                  `json:"evaluation_window_seconds" validate:"min=60,max=3600" default:"600"`
+	CooldownPeriod  int                   `json:"cooldown_period_seconds" validate:"min=120,max=7200" default:"600"`
+	ScalingStep     int                   `json:"scaling_step" validate:"min=1,max=100" default:"1"`
+	MaxScaleDown    int                   `json:"max_scale_down" validate:"min=1,max=100" default:"5"`
+	Conditions      []ScaleDownCondition  `json:"conditions,omitempty"`
+	Constraints     []ScalingConstraint   `json:"constraints,omitempty"`
+	DrainTime       int                   `json:"drain_time_seconds" validate:"min=0,max=3600" default:"300"`
+}
+
+// Auto-scaling Constraints and Schedule DTOs
+
+// AutoScalingConstraint represents auto-scaling constraint
+type AutoScalingConstraint struct {
+	Name      string                     `json:"name" validate:"required"`
+	Type      string                     `json:"type" validate:"required,oneof=time budget resource availability compliance"`
+	Condition AutoScalingConstraintCondition `json:"condition" validate:"required"`
+	Action    string                     `json:"action" validate:"required,oneof=block warn delay"`
+	Enabled   bool                       `json:"enabled" default:"true"`
+}
+
+// AutoScalingSchedule represents auto-scaling schedule
+type AutoScalingSchedule struct {
+	Enabled     bool                  `json:"enabled" default:"false"`
+	Timezone    string                `json:"timezone" default:"UTC"`
+	Rules       []ScheduleRule        `json:"rules" validate:"required,dive"`
+	Overrides   []ScheduleOverride    `json:"overrides,omitempty"`
+	Blackouts   []ScheduleBlackout    `json:"blackouts,omitempty"`
+}
+
+// Scaling State and Progress DTOs
+
+// ClusterScalingState represents cluster scaling state
+type ClusterScalingState struct {
+	ServerCount int               `json:"server_count"`
+	Capacity    CurrentCapacity   `json:"capacity"`
+	Distribution StateDistribution `json:"distribution"`
+	Status      string            `json:"status"`
+	Health      string            `json:"health"`
+	Utilization UtilizationData   `json:"utilization"`
+	Timestamp   time.Time         `json:"timestamp"`
+}
+
+// CurrentCapacity represents current capacity
+type CurrentCapacity struct {
+	CPU     int `json:"cpu_cores"`
+	Memory  int `json:"memory_gb"`
+	Storage int `json:"storage_gb"`
+	Network int `json:"network_mbps"`
+}
+
+// StateDistribution represents state distribution
+type StateDistribution struct {
+	ByZone       map[string]int `json:"by_zone"`
+	ByRegion     map[string]int `json:"by_region"`
+	ByServerType map[string]int `json:"by_server_type"`
+}
+
+// ScalingProgress represents scaling progress
+type ScalingProgress struct {
+	Phase          string  `json:"phase"`
+	Step           string  `json:"step"`
+	TotalSteps     int     `json:"total_steps"`
+	CompletedSteps int     `json:"completed_steps"`
+	Percentage     float64 `json:"percentage"`
+	CurrentBatch   int     `json:"current_batch"`
+	TotalBatches   int     `json:"total_batches"`
+	ServersAdded   int     `json:"servers_added"`
+	ServersRemoved int     `json:"servers_removed"`
+}
+
+// ScalingPlan represents scaling execution plan
+type ScalingPlan struct {
+	ID               string               `json:"id"`
+	Type             string               `json:"type"`
+	Steps            []ScalingPlanStep    `json:"steps"`
+	EstimatedTime    int64                `json:"estimated_time_seconds"`
+	ResourceChanges  ResourceChanges      `json:"resource_changes"`
+	RiskAssessment   RiskAssessment       `json:"risk_assessment"`
+	Prerequisites    []Prerequisite       `json:"prerequisites,omitempty"`
+	Validations      []PlanValidation     `json:"validations,omitempty"`
+	Rollback         RollbackPlan         `json:"rollback"`
+	Approvals        []ApprovalRequirement `json:"approvals,omitempty"`
+}
+
+// ScalingExecution represents scaling execution details
+type ScalingExecution struct {
+	ID              string                 `json:"id"`
+	PlanID          string                 `json:"plan_id"`
+	Status          string                 `json:"status"`
+	CurrentStep     int                    `json:"current_step"`
+	StepResults     []StepExecutionResult  `json:"step_results"`
+	ExecutionLog    []ExecutionLogEntry    `json:"execution_log,omitempty"`
+	ResourceUsage   ExecutionResourceUsage `json:"resource_usage"`
+	Metrics         ExecutionMetrics       `json:"metrics"`
+	StartedAt       time.Time              `json:"started_at"`
+	LastUpdate      time.Time              `json:"last_update"`
+	CompletedAt     *time.Time             `json:"completed_at,omitempty"`
+}
+
+// Status and Result DTOs
+
+// ScalingResult represents scaling operation result
+type ScalingResult struct {
+	ServerID       string            `json:"server_id,omitempty"`
+	ServerName     string            `json:"server_name,omitempty"`
+	Action         string            `json:"action"`
+	Status         string            `json:"status"`
+	Success        bool              `json:"success"`
+	Message        string            `json:"message,omitempty"`
+	Details        map[string]interface{} `json:"details,omitempty"`
+	Duration       int64             `json:"duration_ms"`
+	Timestamp      time.Time         `json:"timestamp"`
+	Errors         []ScalingError    `json:"errors,omitempty"`
+	Warnings       []ScalingWarning  `json:"warnings,omitempty"`
+}
+
+// ScalingError represents scaling error
+type ScalingError struct {
+	Code        string    `json:"code"`
+	Message     string    `json:"message"`
+	Details     string    `json:"details,omitempty"`
+	ServerID    string    `json:"server_id,omitempty"`
+	Timestamp   time.Time `json:"timestamp"`
+	Severity    string    `json:"severity"`
+	Recoverable bool      `json:"recoverable"`
+	Resolution  string    `json:"resolution,omitempty"`
+}
+
+// ScalingWarning represents scaling warning
+type ScalingWarning struct {
+	Code      string    `json:"code"`
+	Message   string    `json:"message"`
+	Details   string    `json:"details,omitempty"`
+	ServerID  string    `json:"server_id,omitempty"`
+	Timestamp time.Time `json:"timestamp"`
+	Severity  string    `json:"severity"`
+}
+
+// Auto-scaling Status DTOs
+
+// AutoScalingMetricStatus represents auto-scaling metric status
+type AutoScalingMetricStatus struct {
+	Name          string          `json:"name"`
+	Type          string          `json:"type"`
+	CurrentValue  float64         `json:"current_value"`
+	TargetValue   float64         `json:"target_value"`
+	Threshold     MetricThreshold `json:"threshold"`
+	Status        string          `json:"status"`
+	Trend         string          `json:"trend"`
+	LastUpdated   time.Time       `json:"last_updated"`
+	Weight        float64         `json:"weight"`
+	Enabled       bool            `json:"enabled"`
+}
+
+// AutoScalingPolicyStatus represents auto-scaling policy status
+type AutoScalingPolicyStatus struct {
+	Name           string          `json:"name"`
+	Type           string          `json:"type"`
+	Status         string          `json:"status"`
+	LastTriggered  *time.Time      `json:"last_triggered,omitempty"`
+	TriggerCount   int             `json:"trigger_count"`
+	LastAction     string          `json:"last_action,omitempty"`
+	NextEvaluation *time.Time      `json:"next_evaluation,omitempty"`
+	Priority       int             `json:"priority"`
+	Enabled        bool            `json:"enabled"`
+}
+
+// ScaleUpPolicyStatus represents scale-up policy status
+type ScaleUpPolicyStatus struct {
+	Enabled          bool      `json:"enabled"`
+	CurrentThreshold float64   `json:"current_threshold"`
+	Status           string    `json:"status"`
+	LastTriggered    *time.Time `json:"last_triggered,omitempty"`
+	CooldownUntil    *time.Time `json:"cooldown_until,omitempty"`
+	TriggerCount     int       `json:"trigger_count"`
+	LastScaleUp      *time.Time `json:"last_scale_up,omitempty"`
+}
+
+// ScaleDownPolicyStatus represents scale-down policy status
+type ScaleDownPolicyStatus struct {
+	Enabled          bool      `json:"enabled"`
+	CurrentThreshold float64   `json:"current_threshold"`
+	Status           string    `json:"status"`
+	LastTriggered    *time.Time `json:"last_triggered,omitempty"`
+	CooldownUntil    *time.Time `json:"cooldown_until,omitempty"`
+	TriggerCount     int       `json:"trigger_count"`
+	LastScaleDown    *time.Time `json:"last_scale_down,omitempty"`
+}
+
+// AutoScalingConstraintStatus represents auto-scaling constraint status
+type AutoScalingConstraintStatus struct {
+	Name      string    `json:"name"`
+	Type      string    `json:"type"`
+	Status    string    `json:"status"`
+	Violated  bool      `json:"violated"`
+	Message   string    `json:"message,omitempty"`
+	LastCheck time.Time `json:"last_check"`
+	Enabled   bool      `json:"enabled"`
+}
+
+// AutoScalingScheduleStatus represents auto-scaling schedule status
+type AutoScalingScheduleStatus struct {
+	Enabled      bool                  `json:"enabled"`
+	CurrentRule  *ActiveScheduleRule   `json:"current_rule,omitempty"`
+	NextRule     *UpcomingScheduleRule `json:"next_rule,omitempty"`
+	ActiveOverride *ScheduleOverride   `json:"active_override,omitempty"`
+	InBlackout   bool                  `json:"in_blackout"`
+	LastUpdate   time.Time             `json:"last_update"`
+}
+
+// List and Summary DTOs
+
+// ScalingOperationSummary represents a summarized view of scaling operation
+type ScalingOperationSummary struct {
+	ID            string    `json:"id"`
+	ClusterID     string    `json:"cluster_id"`
+	ClusterName   string    `json:"cluster_name"`
+	Type          string    `json:"type"`
+	Direction     string    `json:"direction"`
+	Status        string    `json:"status"`
+	Progress      float64   `json:"progress"`
+	ServersChanged int      `json:"servers_changed"`
+	Duration      int64     `json:"duration_seconds,omitempty"`
+	Success       bool      `json:"success"`
+	StartedAt     time.Time `json:"started_at"`
+	CompletedAt   *time.Time `json:"completed_at,omitempty"`
+	CreatedBy     string    `json:"created_by"`
+	Reason        string    `json:"reason,omitempty"`
+}
+
+// ScalingFilters represents scaling operation listing filters
+type ScalingFilters struct {
+	Status     []string          `json:"status,omitempty"`
+	Type       []string          `json:"type,omitempty"`
+	Direction  []string          `json:"direction,omitempty"`
+	ClusterID  []string          `json:"cluster_id,omitempty"`
+	CreatedBy  []string          `json:"created_by,omitempty"`
+	DateRange  DateRange         `json:"date_range,omitempty"`
+	Success    *bool             `json:"success,omitempty"`
+	Labels     map[string]string `json:"labels,omitempty"`
+	Search     string            `json:"search,omitempty"`
+}
+
+// ScalingStatistics represents scaling statistics
+type ScalingStatistics struct {
+	Total        int                    `json:"total"`
+	ByStatus     map[string]int         `json:"by_status"`
+	ByType       map[string]int         `json:"by_type"`
+	ByDirection  map[string]int         `json:"by_direction"`
+	ByCluster    map[string]int         `json:"by_cluster"`
+	SuccessRate  float64                `json:"success_rate"`
+	AvgDuration  int64                  `json:"avg_duration_seconds"`
+	Recent       RecentScalingStats     `json:"recent"`
+}
+
+// ScalingOverview represents scaling overview information
+type ScalingOverview struct {
+	ActiveOperations   int                     `json:"active_operations"`
+	PendingOperations  int                     `json:"pending_operations"`
+	CompletedToday     int                     `json:"completed_today"`
+	FailedToday        int                     `json:"failed_today"`
+	TotalClusters      int                     `json:"total_clusters"`
+	AutoScalingEnabled int                     `json:"auto_scaling_enabled"`
+	RecentTrends       ScalingTrends           `json:"recent_trends"`
+	TopClusters        []ClusterScalingActivity `json:"top_clusters"`
+}
+
+// Metrics and Events DTOs
+
+// ScalingMetrics represents scaling operation metrics
+type ScalingMetrics struct {
+	Duration        int64   `json:"duration_ms"`
+	ServersAffected int     `json:"servers_affected"`
+	ResourcesChanged ResourceChangeMetrics `json:"resources_changed"`
+	SuccessRate     float64 `json:"success_rate"`
+	ErrorRate       float64 `json:"error_rate"`
+	Efficiency      float64 `json:"efficiency"`
+	Cost            CostMetrics `json:"cost,omitempty"`
+}
+
+// AutoScalingMetrics represents auto-scaling metrics
+type AutoScalingMetrics struct {
+	EvaluationCount      int     `json:"evaluation_count"`
+	ScaleUpCount         int     `json:"scale_up_count"`
+	ScaleDownCount       int     `json:"scale_down_count"`
+	AvgResponseTime      int64   `json:"avg_response_time_ms"`
+	MetricAccuracy       float64 `json:"metric_accuracy"`
+	PredictionAccuracy   float64 `json:"prediction_accuracy"`
+	CostSavings          float64 `json:"cost_savings"`
+	EfficiencyScore      float64 `json:"efficiency_score"`
+}
+
+// ScalingEvent represents scaling event
+type ScalingEvent struct {
+	ID          string            `json:"id"`
+	Type        string            `json:"type"`
+	Action      string            `json:"action"`
+	Trigger     string            `json:"trigger"`
+	Details     map[string]interface{} `json:"details"`
+	Timestamp   time.Time         `json:"timestamp"`
+	Duration    int64             `json:"duration_ms,omitempty"`
+	Success     bool              `json:"success"`
+	Message     string            `json:"message,omitempty"`
+}
+
+// ScalingRecommendation represents scaling recommendation
+type ScalingRecommendation struct {
+	ID            string            `json:"id"`
+	Type          string            `json:"type"`
+	Priority      string            `json:"priority"`
+	Title         string            `json:"title"`
+	Description   string            `json:"description"`
+	Rationale     string            `json:"rationale"`
+	Impact        ImpactAssessment  `json:"impact"`
+	Action        RecommendedAction `json:"action"`
+	Confidence    float64           `json:"confidence"`
+	CreatedAt     time.Time         `json:"created_at"`
+	ExpiresAt     *time.Time        `json:"expires_at,omitempty"`
+	Applied       bool              `json:"applied"`
+	AppliedAt     *time.Time        `json:"applied_at,omitempty"`
+	Tags          []string          `json:"tags,omitempty"`
+}
+
+// Supporting types for complex configurations
+
+// ScalingOptions represents scaling options
+type ScalingOptions struct {
+	SkipHealthChecks  bool                  `json:"skip_health_checks" default:"false"`
+	SkipValidation    bool                  `json:"skip_validation" default:"false"`
+	ParallelExecution bool                  `json:"parallel_execution" default:"true"`
+	WaitForCompletion bool                  `json:"wait_for_completion" default:"false"`
+	Timeout           int                   `json:"timeout_seconds" validate:"min=60,max=7200" default:"1800"`
+	RetryPolicy       ScalingRetryPolicy    `json:"retry_policy,omitempty"`
+	Notifications     NotificationSettings  `json:"notifications,omitempty"`
+	Logging           LoggingOptions        `json:"logging,omitempty"`
+}
+
+// ScalingRollbackPolicy represents scaling rollback policy
+type ScalingRollbackPolicy struct {
+	Enabled         bool                  `json:"enabled" default:"true"`
+	AutoRollback    bool                  `json:"auto_rollback" default:"false"`
+	Triggers        []RollbackTrigger     `json:"triggers,omitempty"`
+	Timeout         int                   `json:"timeout_seconds" validate:"min=60,max=3600" default:"600"`
+	HealthChecks    []HealthCheckConfig   `json:"health_checks,omitempty"`
+	Notifications   NotificationSettings  `json:"notifications,omitempty"`
+}
+
+// WaitCondition represents wait condition
+type WaitCondition struct {
+	Type      string                 `json:"type" validate:"required,oneof=time health metric custom"`
+	Config    map[string]interface{} `json:"config" validate:"required"`
+	Timeout   int                    `json:"timeout_seconds" validate:"min=10,max=3600" default:"300"`
+	Required  bool                   `json:"required" default:"true"`
+}
+
+// ScalingHooks represents scaling hooks
+type ScalingHooks struct {
+	PreScaling  []Hook `json:"pre_scaling,omitempty"`
+	PostScaling []Hook `json:"post_scaling,omitempty"`
+	OnSuccess   []Hook `json:"on_success,omitempty"`
+	OnFailure   []Hook `json:"on_failure,omitempty"`
+	OnRollback  []Hook `json:"on_rollback,omitempty"`
+}
+
+// ConstraintCondition represents constraint condition
+type ConstraintCondition struct {
+	Field    string      `json:"field" validate:"required"`
+	Operator string      `json:"operator" validate:"required,oneof=eq ne gt gte lt lte in nin"`
+	Value    interface{} `json:"value" validate:"required"`
+}
+
+// PolicyTrigger represents policy trigger
+type PolicyTrigger struct {
+	Type        string                 `json:"type" validate:"required,oneof=metric time event threshold"`
+	Condition   map[string]interface{} `json:"condition" validate:"required"`
+	Sensitivity float64                `json:"sensitivity" validate:"min=0,max=1" default:"0.5"`
+}
+
+// PolicyAction represents policy action
+type PolicyAction struct {
+	Type   string                 `json:"type" validate:"required,oneof=scale_up scale_down notify alert"`
+	Config map[string]interface{} `json:"config" validate:"required"`
+}
+
+// PolicyCondition represents policy condition
+type PolicyCondition struct {
+	Type      string                 `json:"type" validate:"required"`
+	Condition map[string]interface{} `json:"condition" validate:"required"`
+	Required  bool                   `json:"required" default:"true"`
+}
+
+// CooldownConfig represents cooldown configuration
+type CooldownConfig struct {
+	ScaleUp   int `json:"scale_up_seconds" validate:"min=60,max=3600" default:"300"`
+	ScaleDown int `json:"scale_down_seconds" validate:"min=120,max=7200" default:"600"`
+}
+
+// ScaleUpCondition represents scale-up condition
+type ScaleUpCondition struct {
+	Metric    string  `json:"metric" validate:"required"`
+	Operator  string  `json:"operator" validate:"required,oneof=gt gte"`
+	Threshold float64 `json:"threshold" validate:"required"`
+	Duration  int     `json:"duration_seconds" validate:"min=60,max=3600" default:"300"`
+}
+
+// ScaleDownCondition represents scale-down condition
+type ScaleDownCondition struct {
+	Metric    string  `json:"metric" validate:"required"`
+	Operator  string  `json:"operator" validate:"required,oneof=lt lte"`
+	Threshold float64 `json:"threshold" validate:"required"`
+	Duration  int     `json:"duration_seconds" validate:"min=60,max=3600" default:"600"`
+}
+
+// AutoScalingConstraintCondition represents auto-scaling constraint condition
+type AutoScalingConstraintCondition struct {
+	Field    string      `json:"field" validate:"required"`
+	Operator string      `json:"operator" validate:"required,oneof=eq ne gt gte lt lte in nin between"`
+	Value    interface{} `json:"value" validate:"required"`
+}
+
+// ScheduleRule represents schedule rule
+type ScheduleRule struct {
+	Name        string    `json:"name" validate:"required"`
+	Schedule    string    `json:"schedule" validate:"required"` // cron expression
+	MinServers  int       `json:"min_servers" validate:"min=1,max=1000"`
+	MaxServers  int       `json:"max_servers" validate:"min=1,max=1000"`
+	Enabled     bool      `json:"enabled" default:"true"`
+	StartDate   *time.Time `json:"start_date,omitempty"`
+	EndDate     *time.Time `json:"end_date,omitempty"`
+}
+
+// ScheduleOverride represents schedule override
+type ScheduleOverride struct {
+	Name        string    `json:"name" validate:"required"`
+	StartTime   time.Time `json:"start_time" validate:"required"`
+	EndTime     time.Time `json:"end_time" validate:"required"`
+	MinServers  int       `json:"min_servers" validate:"min=1,max=1000"`
+	MaxServers  int       `json:"max_servers" validate:"min=1,max=1000"`
+	Reason      string    `json:"reason,omitempty"`
+	Enabled     bool      `json:"enabled" default:"true"`
+}
+
+// ScheduleBlackout represents schedule blackout
+type ScheduleBlackout struct {
+	Name        string    `json:"name" validate:"required"`
+	StartTime   time.Time `json:"start_time" validate:"required"`
+	EndTime     time.Time `json:"end_time" validate:"required"`
+	Reason      string    `json:"reason" validate:"required"`
+	Recurring   bool      `json:"recurring" default:"false"`
+	RecurrenceRule string `json:"recurrence_rule,omitempty"`
+}
+
+// ActiveScheduleRule represents active schedule rule
+type ActiveScheduleRule struct {
+	Name        string    `json:"name"`
+	MinServers  int       `json:"min_servers"`
+	MaxServers  int       `json:"max_servers"`
+	ActiveUntil time.Time `json:"active_until"`
+}
+
+// UpcomingScheduleRule represents upcoming schedule rule
+type UpcomingScheduleRule struct {
+	Name       string    `json:"name"`
+	MinServers int       `json:"min_servers"`
+	MaxServers int       `json:"max_servers"`
+	StartsAt   time.Time `json:"starts_at"`
+}
+
+// Plan and Execution types
+
+// ScalingPlanStep represents scaling plan step
+type ScalingPlanStep struct {
+	ID            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	Type          string                 `json:"type"`
+	Order         int                    `json:"order"`
+	Dependencies  []string               `json:"dependencies,omitempty"`
+	Config        map[string]interface{} `json:"config"`
+	EstimatedTime int64                  `json:"estimated_time_seconds"`
+	Required      bool                   `json:"required" default:"true"`
+}
+
+// ResourceChanges represents resource changes
+type ResourceChanges struct {
+	ServersAdded   int             `json:"servers_added"`
+	ServersRemoved int             `json:"servers_removed"`
+	CapacityChange CapacityChange  `json:"capacity_change"`
+	CostImpact     CostImpact      `json:"cost_impact"`
+}
+
+// CapacityChange represents capacity change
+type CapacityChange struct {
+	CPU     int `json:"cpu_cores"`
+	Memory  int `json:"memory_gb"`
+	Storage int `json:"storage_gb"`
+	Network int `json:"network_mbps"`
+}
+
+// CostImpact represents cost impact
+type CostImpact struct {
+	HourlyCost  float64 `json:"hourly_cost"`
+	MonthlyCost float64 `json:"monthly_cost"`
+	Currency    string  `json:"currency"`
+}
+
+// RiskAssessment represents risk assessment
+type RiskAssessment struct {
+	Level       string           `json:"level"`
+	Score       float64          `json:"score"`
+	Factors     []RiskFactor     `json:"factors"`
+	Mitigations []RiskMitigation `json:"mitigations"`
+}
+
+// RiskFactor represents risk factor
+type RiskFactor struct {
+	Name        string  `json:"name"`
+	Impact      string  `json:"impact"`
+	Probability float64 `json:"probability"`
+	Severity    string  `json:"severity"`
+	Description string  `json:"description"`
+}
+
+// RiskMitigation represents risk mitigation
+type RiskMitigation struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Implemented bool   `json:"implemented"`
+}
+
+// Prerequisite represents prerequisite
+type Prerequisite struct {
+	Name        string `json:"name" validate:"required"`
+	Type        string `json:"type" validate:"required,oneof=health capacity resource permission"`
+	Description string `json:"description"`
+	Check       PrerequisiteCheck `json:"check"`
+	Required    bool   `json:"required" default:"true"`
+}
+
+// PrerequisiteCheck represents prerequisite check
+type PrerequisiteCheck struct {
+	Command string            `json:"command,omitempty"`
+	API     string            `json:"api,omitempty"`
+	Config  map[string]interface{} `json:"config,omitempty"`
+}
+
+// PlanValidation represents plan validation
+type PlanValidation struct {
+	Name        string                 `json:"name" validate:"required"`
+	Type        string                 `json:"type" validate:"required,oneof=syntax resource constraint policy"`
+	Description string                 `json:"description"`
+	Config      map[string]interface{} `json:"config"`
+	Required    bool                   `json:"required" default:"true"`
+}
+
+// RollbackPlan represents rollback plan
+type RollbackPlan struct {
+	Available   bool                  `json:"available"`
+	Strategy    string                `json:"strategy"`
+	Steps       []RollbackStep        `json:"steps"`
+	EstimatedTime int64               `json:"estimated_time_seconds"`
+	Triggers    []RollbackTrigger     `json:"triggers,omitempty"`
+}
+
+// RollbackStep represents rollback step
+type RollbackStep struct {
+	ID     string                 `json:"id"`
+	Name   string                 `json:"name"`
+	Type   string                 `json:"type"`
+	Order  int                    `json:"order"`
+	Config map[string]interface{} `json:"config"`
+}
+
+// ApprovalRequirement represents approval requirement
+type ApprovalRequirement struct {
+	Type        string   `json:"type" validate:"required,oneof=manual automatic"`
+	Approvers   []string `json:"approvers,omitempty"`
+	Threshold   int      `json:"threshold" validate:"min=1" default:"1"`
+	Timeout     int      `json:"timeout_seconds" validate:"min=300,max=86400" default:"3600"`
+	Message     string   `json:"message,omitempty"`
+	Required    bool     `json:"required" default:"true"`
+}
+
+// StepExecutionResult represents step execution result
+type StepExecutionResult struct {
+	StepID      string                 `json:"step_id"`
+	Status      string                 `json:"status"`
+	Success     bool                   `json:"success"`
+	Message     string                 `json:"message,omitempty"`
+	Details     map[string]interface{} `json:"details,omitempty"`
+	Duration    int64                  `json:"duration_ms"`
+	StartedAt   time.Time              `json:"started_at"`
+	CompletedAt *time.Time             `json:"completed_at,omitempty"`
+	Errors      []StepError            `json:"errors,omitempty"`
+}
+
+// ExecutionLogEntry represents execution log entry
+type ExecutionLogEntry struct {
+	Timestamp time.Time `json:"timestamp"`
+	Level     string    `json:"level"`
+	Message   string    `json:"message"`
+	Context   map[string]interface{} `json:"context,omitempty"`
+}
+
+// ExecutionResourceUsage represents execution resource usage
+type ExecutionResourceUsage struct {
+	CPU       CPUUsage       `json:"cpu"`
+	Memory    MemoryUsage    `json:"memory"`
+	Network   NetworkUsage   `json:"network"`
+	Storage   StorageUsage   `json:"storage"`
+	Duration  int64          `json:"duration_ms"`
+}
+
+// ExecutionMetrics represents execution metrics
+type ExecutionMetrics struct {
+	StepsCompleted  int     `json:"steps_completed"`
+	StepsFailed     int     `json:"steps_failed"`
+	SuccessRate     float64 `json:"success_rate"`
+	AvgStepDuration int64   `json:"avg_step_duration_ms"`
+	Throughput      float64 `json:"throughput_steps_per_sec"`
+}
+
+// Statistics and Trends types
+
+// RecentScalingStats represents recent scaling statistics
+type RecentScalingStats struct {
+	Last24Hours ScalingPeriodStats `json:"last_24_hours"`
+	Last7Days   ScalingPeriodStats `json:"last_7_days"`
+	Last30Days  ScalingPeriodStats `json:"last_30_days"`
+}
+
+// ScalingPeriodStats represents scaling statistics for a period
+type ScalingPeriodStats struct {
+	Operations   int     `json:"operations"`
+	ScaleUps     int     `json:"scale_ups"`
+	ScaleDowns   int     `json:"scale_downs"`
+	Failures     int     `json:"failures"`
+	SuccessRate  float64 `json:"success_rate"`
+	AvgDuration  int64   `json:"avg_duration_seconds"`
+	ServersAdded int     `json:"servers_added"`
+	ServersRemoved int   `json:"servers_removed"`
+}
+
+// ScalingTrends represents scaling trends
+type ScalingTrends struct {
+	Operations    TrendDirection `json:"operations"`
+	SuccessRate   TrendDirection `json:"success_rate"`
+	AvgDuration   TrendDirection `json:"avg_duration"`
+	ResourceUsage TrendDirection `json:"resource_usage"`
+}
+
+// TrendDirection represents trend direction
+type TrendDirection struct {
+	Direction string  `json:"direction"` // up, down, stable
+	Change    float64 `json:"change"`
+	Confidence float64 `json:"confidence"`
+}
+
+// ClusterScalingActivity represents cluster scaling activity
+type ClusterScalingActivity struct {
+	ClusterID      string `json:"cluster_id"`
+	ClusterName    string `json:"cluster_name"`
+	OperationCount int    `json:"operation_count"`
+	LastScaling    time.Time `json:"last_scaling"`
+	Frequency      string `json:"frequency"`
+}
+
+// ResourceChangeMetrics represents resource change metrics
+type ResourceChangeMetrics struct {
+	CPUChange     int `json:"cpu_change_cores"`
+	MemoryChange  int `json:"memory_change_gb"`
+	StorageChange int `json:"storage_change_gb"`
+	NetworkChange int `json:"network_change_mbps"`
+}
+
+// CostMetrics represents cost metrics
+type CostMetrics struct {
+	OperationCost float64 `json:"operation_cost"`
+	ResourceCost  float64 `json:"resource_cost"`
+	TotalCost     float64 `json:"total_cost"`
+	Savings       float64 `json:"savings"`
+	Currency      string  `json:"currency"`
+}
+
+// ImpactAssessment represents impact assessment
+type ImpactAssessment struct {
+	Performance   string  `json:"performance"`
+	Cost          string  `json:"cost"`
+	Risk          string  `json:"risk"`
+	Complexity    string  `json:"complexity"`
+	OverallScore  float64 `json:"overall_score"`
+}
+
+// RecommendedAction represents recommended action
+type RecommendedAction struct {
+	Type        string                 `json:"type"`
+	Description string                 `json:"description"`
+	Parameters  map[string]interface{} `json:"parameters,omitempty"`
+	Urgency     string                 `json:"urgency"`
+}
+
+// Supporting utility types
+
+// ScalingRetryPolicy represents scaling retry policy
+type ScalingRetryPolicy struct {
+	MaxAttempts   int     `json:"max_attempts" validate:"min=1,max=10" default:"3"`
+	InitialDelay  int     `json:"initial_delay_seconds" validate:"min=10,max=300" default:"30"`
+	MaxDelay      int     `json:"max_delay_seconds" validate:"min=60,max=1800" default:"300"`
+	BackoffFactor float64 `json:"backoff_factor" validate:"min=1,max=5" default:"2"`
+	RetryOn       []string `json:"retry_on,omitempty"`
+}
+
+// LoggingOptions represents logging options
+type LoggingOptions struct {
+	Level       string `json:"level" validate:"oneof=debug info warn error" default:"info"`
+	Structured  bool   `json:"structured" default:"true"`
+	Destinations []string `json:"destinations,omitempty"`
+	Retention   int    `json:"retention_days" validate:"min=1,max=365" default:"30"`
+}
+
+// StepError represents step error
+type StepError struct {
+	Code        string    `json:"code"`
+	Message     string    `json:"message"`
+	Details     string    `json:"details,omitempty"`
+	Timestamp   time.Time `json:"timestamp"`
+	Recoverable bool      `json:"recoverable"`
+}
+
+// Resource Usage types
+
+// CPUUsage represents CPU usage
+type CPUUsage struct {
+	Average float64 `json:"average_percent"`
+	Peak    float64 `json:"peak_percent"`
+	Cores   int     `json:"cores_used"`
+}
+
+// MemoryUsage represents memory usage
+type MemoryUsage struct {
+	Average int64 `json:"average_bytes"`
+	Peak    int64 `json:"peak_bytes"`
+	Used    int64 `json:"used_bytes"`
+}
+
+// NetworkUsage represents network usage
+type NetworkUsage struct {
+	BytesSent     int64 `json:"bytes_sent"`
+	BytesReceived int64 `json:"bytes_received"`
+	PacketsSent   int64 `json:"packets_sent"`
+	PacketsReceived int64 `json:"packets_received"`
+}
+
+// StorageUsage represents storage usage
+type StorageUsage struct {
+	Read    int64 `json:"read_bytes"`
+	Written int64 `json:"written_bytes"`
+	IOPS    int64 `json:"iops"`
+}

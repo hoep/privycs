@@ -1,0 +1,793 @@
+package use_cases
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/internal/agent-registry-service/domain/entities"
+	"github.com/hoep/privycs/internal/agent-registry-service/domain/repositories"
+)
+
+// HeartbeatUseCase handles heartbeat and health monitoring operations
+type HeartbeatUseCase struct {
+	// Repository dependencies
+	agentRepo      repositories.AgentRepository
+	heartbeatRepo  repositories.HeartbeatRepository
+	auditRepo      repositories.AuditLogRepository
+	transactionMgr repositories.TransactionManager
+
+	// Service dependencies
+	healthMonitoring    HealthMonitoringService
+	notificationService NotificationService
+	auditService        AuditService
+	eventPublisher      EventPublisher
+	validator           Validator
+}
+
+// NewHeartbeatUseCase creates a new HeartbeatUseCase instance
+func NewHeartbeatUseCase(
+	agentRepo repositories.AgentRepository,
+	heartbeatRepo repositories.HeartbeatRepository,
+	auditRepo repositories.AuditLogRepository,
+	transactionMgr repositories.TransactionManager,
+	healthMonitoring HealthMonitoringService,
+	notificationService NotificationService,
+	auditService AuditService,
+	eventPublisher EventPublisher,
+	validator Validator,
+) *HeartbeatUseCase {
+	return &HeartbeatUseCase{
+		agentRepo:           agentRepo,
+		heartbeatRepo:       heartbeatRepo,
+		auditRepo:           auditRepo,
+		transactionMgr:      transactionMgr,
+		healthMonitoring:    healthMonitoring,
+		notificationService: notificationService,
+		auditService:        auditService,
+		eventPublisher:      eventPublisher,
+		validator:           validator,
+	}
+}
+
+// SubmitHeartbeatRequest represents a heartbeat submission request
+type SubmitHeartbeatRequest struct {
+	AgentID        entities.AgentID        `json:"agent_id"`
+	Timestamp      time.Time               `json:"timestamp" validate:"required"`
+	SystemMetrics  *entities.SystemMetrics `json:"system_metrics" validate:"required"`
+	ServiceStatus  map[string]string       `json:"service_status"`
+	CustomMetrics  map[string]interface{}  `json:"custom_metrics"`
+	Errors         []string                `json:"errors"`
+	Warnings       []string                `json:"warnings"`
+	ClientInfo     *ClientInformation      `json:"client_info"`
+	RequestContext RequestContext          `json:"-"`
+}
+
+// SubmitHeartbeatResponse represents heartbeat submission response
+type SubmitHeartbeatResponse struct {
+	Received         bool                       `json:"received"`
+	ProcessingResult *HeartbeatProcessingResult `json:"processing_result"`
+	AgentStatus      entities.AgentStatus       `json:"agent_status"`
+	HealthScore      *HealthScore               `json:"health_score"`
+	Alerts           []*HealthAlert             `json:"alerts,omitempty"`
+	NextHeartbeat    time.Time                  `json:"next_heartbeat"`
+	Configuration    *HeartbeatConfiguration    `json:"configuration,omitempty"`
+	Actions          []string                   `json:"actions,omitempty"`
+}
+
+// HeartbeatConfiguration represents heartbeat configuration
+type HeartbeatConfiguration struct {
+	Interval         time.Duration     `json:"interval"`
+	Timeout          time.Duration     `json:"timeout"`
+	RetryAttempts    int               `json:"retry_attempts"`
+	RetryDelay       time.Duration     `json:"retry_delay"`
+	HealthThresholds *HealthThresholds `json:"health_thresholds"`
+	MetricsConfig    *MetricsConfig    `json:"metrics_config"`
+	AlertConfig      *AlertConfig      `json:"alert_config"`
+}
+
+// MetricsConfig represents metrics collection configuration
+type MetricsConfig struct {
+	CollectCPU       bool            `json:"collect_cpu"`
+	CollectMemory    bool            `json:"collect_memory"`
+	CollectDisk      bool            `json:"collect_disk"`
+	CollectNetwork   bool            `json:"collect_network"`
+	CollectProcesses bool            `json:"collect_processes"`
+	CustomMetrics    map[string]bool `json:"custom_metrics"`
+	SamplingInterval time.Duration   `json:"sampling_interval"`
+	RetentionPeriod  time.Duration   `json:"retention_period"`
+}
+
+// AlertConfig represents alerting configuration
+type AlertConfig struct {
+	EnableAlerts    bool                     `json:"enable_alerts"`
+	AlertChannels   []NotificationChannel    `json:"alert_channels"`
+	SeverityLevels  []HealthAnomalySeverity  `json:"severity_levels"`
+	Thresholds      map[string]interface{}   `json:"thresholds"`
+	CooldownPeriods map[string]time.Duration `json:"cooldown_periods"`
+	EscalationRules []*AlertEscalationRule   `json:"escalation_rules"`
+}
+
+// AlertEscalationRule represents alert escalation rule
+type AlertEscalationRule struct {
+	Condition  string                `json:"condition"`
+	Delay      time.Duration         `json:"delay"`
+	Recipients []string              `json:"recipients"`
+	Channels   []NotificationChannel `json:"channels"`
+	Template   string                `json:"template"`
+}
+
+// GetHeartbeatHistoryRequest represents a request to get heartbeat history
+type GetHeartbeatHistoryRequest struct {
+	AgentID        entities.AgentID    `json:"-"`
+	TimeRange      *TimeRange          `json:"time_range,omitempty"`
+	MetricTypes    []string            `json:"metric_types,omitempty"`
+	Aggregation    *AggregationOptions `json:"aggregation,omitempty"`
+	Pagination     *Pagination         `json:"pagination,omitempty"`
+	RequestContext RequestContext      `json:"-"`
+}
+
+// TimeRange represents a time range for queries
+type TimeRange struct {
+	StartTime time.Time `json:"start_time"`
+	EndTime   time.Time `json:"end_time"`
+}
+
+// AggregationOptions represents aggregation options
+type AggregationOptions struct {
+	Function string        `json:"function"` // avg, min, max, sum, count
+	Interval time.Duration `json:"interval"`
+	GroupBy  []string      `json:"group_by"`
+}
+
+// GetHeartbeatHistoryResponse represents heartbeat history response
+type GetHeartbeatHistoryResponse struct {
+	History    []*HeartbeatHistoryEntry `json:"history"`
+	Aggregated []*AggregatedMetric      `json:"aggregated,omitempty"`
+	Summary    *HeartbeatSummary        `json:"summary"`
+	Total      int64                    `json:"total"`
+	Page       int                      `json:"page"`
+	PageSize   int                      `json:"page_size"`
+	HasMore    bool                     `json:"has_more"`
+}
+
+// HeartbeatHistoryEntry represents a single heartbeat history entry
+type HeartbeatHistoryEntry struct {
+	Timestamp      time.Time               `json:"timestamp"`
+	Status         entities.HealthStatus   `json:"status"`
+	SystemMetrics  *entities.SystemMetrics `json:"system_metrics"`
+	ServiceStatus  map[string]string       `json:"service_status"`
+	CustomMetrics  map[string]interface{}  `json:"custom_metrics"`
+	Issues         []string                `json:"issues,omitempty"`
+	HealthScore    float64                 `json:"health_score"`
+	ProcessingTime time.Duration           `json:"processing_time"`
+}
+
+// AggregatedMetric represents aggregated metric data
+type AggregatedMetric struct {
+	Timestamp time.Time              `json:"timestamp"`
+	Metrics   map[string]float64     `json:"metrics"`
+	Count     int64                  `json:"count"`
+	Metadata  map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// HeartbeatSummary represents heartbeat summary statistics
+type HeartbeatSummary struct {
+	TotalHeartbeats  int64              `json:"total_heartbeats"`
+	HealthyCount     int64              `json:"healthy_count"`
+	DegradedCount    int64              `json:"degraded_count"`
+	UnhealthyCount   int64              `json:"unhealthy_count"`
+	AverageScore     float64            `json:"average_score"`
+	UptimePercentage float64            `json:"uptime_percentage"`
+	MetricAverages   map[string]float64 `json:"metric_averages"`
+	FrequentIssues   []*IssueFrequency  `json:"frequent_issues"`
+	HealthTrends     map[string]string  `json:"health_trends"`
+}
+
+// IssueFrequency represents issue frequency statistics
+type IssueFrequency struct {
+	Issue      string    `json:"issue"`
+	Count      int64     `json:"count"`
+	Percentage float64   `json:"percentage"`
+	FirstSeen  time.Time `json:"first_seen"`
+	LastSeen   time.Time `json:"last_seen"`
+	Severity   string    `json:"severity"`
+}
+
+// GenerateHealthReportRequest represents a request to generate health report
+type GenerateHealthReportRequest struct {
+	AgentID          entities.AgentID `json:"-"`
+	Period           time.Duration    `json:"period" validate:"required"`
+	IncludeMetrics   bool             `json:"include_metrics,omitempty"`
+	IncludeIncidents bool             `json:"include_incidents,omitempty"`
+	IncludeTrends    bool             `json:"include_trends,omitempty"`
+	Format           string           `json:"format,omitempty"` // json, pdf, html
+	RequestContext   RequestContext   `json:"-"`
+}
+
+// GenerateHealthReportResponse represents health report generation response
+type GenerateHealthReportResponse struct {
+	ReportID    string               `json:"report_id"`
+	Report      *HealthReport        `json:"report,omitempty"`
+	Format      string               `json:"format"`
+	GeneratedAt time.Time            `json:"generated_at"`
+	ExpiresAt   time.Time            `json:"expires_at"`
+	DownloadURL string               `json:"download_url,omitempty"`
+	Summary     *HealthReportSummary `json:"summary"`
+}
+
+// HealthReportSummary represents health report summary
+type HealthReportSummary struct {
+	Period           time.Duration `json:"period"`
+	OverallHealth    string        `json:"overall_health"`
+	AverageScore     float64       `json:"average_score"`
+	UptimePercentage float64       `json:"uptime_percentage"`
+	IncidentCount    int           `json:"incident_count"`
+	AlertCount       int           `json:"alert_count"`
+	TrendDirection   string        `json:"trend_direction"`
+	KeyInsights      []string      `json:"key_insights"`
+}
+
+// SetHealthThresholdsRequest represents a request to set health thresholds
+type SetHealthThresholdsRequest struct {
+	AgentID        entities.AgentID  `json:"-"`
+	Thresholds     *HealthThresholds `json:"thresholds" validate:"required"`
+	RequestContext RequestContext    `json:"-"`
+}
+
+// SetHealthThresholdsResponse represents health thresholds response
+type SetHealthThresholdsResponse struct {
+	Updated    []string          `json:"updated"`
+	Current    *HealthThresholds `json:"current"`
+	Warnings   []string          `json:"warnings,omitempty"`
+	NextReview time.Time         `json:"next_review"`
+}
+
+// GetHealthStatusRequest represents a request to get current health status
+type GetHealthStatusRequest struct {
+	AgentID        entities.AgentID `json:"-"`
+	IncludeMetrics bool             `json:"include_metrics,omitempty"`
+	IncludeAlerts  bool             `json:"include_alerts,omitempty"`
+	RequestContext RequestContext   `json:"-"`
+}
+
+// GetHealthStatusResponse represents health status response
+type GetHealthStatusResponse struct {
+	AgentID       entities.AgentID        `json:"agent_id"`
+	Status        entities.HealthStatus   `json:"status"`
+	Score         *HealthScore            `json:"score"`
+	LastHeartbeat *time.Time              `json:"last_heartbeat"`
+	Metrics       *entities.SystemMetrics `json:"metrics,omitempty"`
+	Alerts        []*HealthAlert          `json:"alerts,omitempty"`
+	Issues        []string                `json:"issues"`
+	Uptime        time.Duration           `json:"uptime"`
+	NextCheckIn   time.Time               `json:"next_check_in"`
+	Configuration *HeartbeatConfiguration `json:"configuration,omitempty"`
+}
+
+// SubmitHeartbeat processes an incoming heartbeat from an agent
+func (uc *HeartbeatUseCase) SubmitHeartbeat(ctx context.Context, req *SubmitHeartbeatRequest) (*SubmitHeartbeatResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Validate timestamp is not too old or in the future
+	now := time.Now().UTC()
+	if req.Timestamp.After(now.Add(5 * time.Minute)) {
+		return nil, fmt.Errorf("heartbeat timestamp is in the future")
+	}
+	if req.Timestamp.Before(now.Add(-1 * time.Hour)) {
+		return nil, fmt.Errorf("heartbeat timestamp is too old")
+	}
+
+	// Get agent to ensure it exists
+	agent, err := uc.agentRepo.FindByID(ctx, req.AgentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+
+	// Prepare heartbeat data
+	heartbeatData := &HeartbeatData{
+		Timestamp:     req.Timestamp,
+		SystemMetrics: req.SystemMetrics,
+		ServiceStatus: req.ServiceStatus,
+		CustomMetrics: req.CustomMetrics,
+		Errors:        req.Errors,
+		Warnings:      req.Warnings,
+		ClientInfo:    req.ClientInfo,
+	}
+
+	// Process heartbeat through monitoring service
+	processingResult, err := uc.healthMonitoring.ProcessHeartbeat(req.AgentID, heartbeatData)
+	if err != nil {
+		return nil, fmt.Errorf("heartbeat processing failed: %w", err)
+	}
+
+	// Start transaction
+	tx, err := uc.transactionMgr.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	// Create heartbeat record
+	heartbeat, err := entities.NewHeartbeatRecord(
+		req.AgentID,
+		req.Timestamp,
+		*req.SystemMetrics,
+		entities.HealthStatusHealthy, // Will be updated based on processing
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create heartbeat record: %w", err)
+	}
+
+	// Set status based on processing result
+	heartbeat.Status = mapHealthStatus(processingResult.Status)
+	heartbeat.ProcessingTime = processingResult.ProcessingTime
+
+	// Save heartbeat record
+	if err := uc.heartbeatRepo.Create(ctx, tx, heartbeat); err != nil {
+		return nil, fmt.Errorf("failed to save heartbeat: %w", err)
+	}
+
+	// Update agent's last seen timestamp and status
+	if err := agent.RecordHeartbeat(req.Timestamp, processingResult.Status); err != nil {
+		return nil, fmt.Errorf("failed to update agent heartbeat: %w", err)
+	}
+
+	if err := uc.agentRepo.Update(ctx, tx, agent); err != nil {
+		return nil, fmt.Errorf("failed to update agent: %w", err)
+	}
+
+	// Handle alerts
+	for _, alert := range processingResult.Alerts {
+		// Send notifications for new alerts
+		notification := &Notification{
+			Type:       NotificationTypeHealthAlert,
+			Severity:   mapSeverity(alert.Severity),
+			Title:      alert.Title,
+			Message:    alert.Message,
+			Recipients: []string{"admin@privycs.com"}, // TODO: Get from configuration
+			Channels:   []NotificationChannel{ChannelEmail},
+			Data: map[string]interface{}{
+				"agent_id": req.AgentID,
+				"alert_id": alert.ID,
+				"severity": alert.Severity,
+				"metadata": alert.Metadata,
+			},
+			CreatedAt: time.Now().UTC(),
+		}
+
+		go uc.notificationService.SendNotification(ctx, notification)
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("agent.heartbeat", map[string]interface{}{
+		"agent_id":     req.AgentID,
+		"timestamp":    req.Timestamp,
+		"status":       processingResult.Status,
+		"health_score": processingResult.HealthScore,
+		"alerts":       len(processingResult.Alerts),
+		"anomalies":    len(processingResult.Anomalies),
+	})
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionHeartbeatReceived, "heartbeat", req.AgentID, req.RequestContext, map[string]interface{}{
+		"timestamp":    req.Timestamp,
+		"health_score": processingResult.HealthScore,
+		"alerts":       len(processingResult.Alerts),
+	})
+
+	// Prepare response
+	response := &SubmitHeartbeatResponse{
+		Received:         true,
+		ProcessingResult: processingResult,
+		AgentStatus:      agent.Status(),
+		NextHeartbeat:    processingResult.NextHeartbeat,
+		Alerts:           processingResult.Alerts,
+	}
+
+	// Calculate and include health score
+	healthScore, err := uc.healthMonitoring.CalculateHealthScore(req.AgentID)
+	if err == nil {
+		response.HealthScore = healthScore
+	}
+
+	// Include configuration if agent needs updates
+	if len(processingResult.Anomalies) > 0 {
+		response.Configuration = &HeartbeatConfiguration{
+			Interval:      30 * time.Second,
+			Timeout:       10 * time.Second,
+			RetryAttempts: 3,
+			RetryDelay:    5 * time.Second,
+		}
+		response.Actions = append(response.Actions, "update_configuration")
+	}
+
+	// Add actions based on alerts
+	if len(processingResult.Alerts) > 0 {
+		response.Actions = append(response.Actions, "review_alerts")
+	}
+
+	return response, nil
+}
+
+// GetHeartbeatHistory retrieves heartbeat history for an agent
+func (uc *HeartbeatUseCase) GetHeartbeatHistory(ctx context.Context, req *GetHeartbeatHistoryRequest) (*GetHeartbeatHistoryResponse, error) {
+	// Set default pagination if not provided
+	if req.Pagination == nil {
+		req.Pagination = &Pagination{Page: 1, PageSize: 100}
+	}
+
+	// Validate pagination
+	if err := uc.validator.Validate(req.Pagination); err != nil {
+		return nil, fmt.Errorf("invalid pagination: %w", err)
+	}
+
+	// Set default time range if not provided (last 24 hours)
+	if req.TimeRange == nil {
+		now := time.Now().UTC()
+		req.TimeRange = &TimeRange{
+			StartTime: now.Add(-24 * time.Hour),
+			EndTime:   now,
+		}
+	}
+
+	// Build repository filter
+	filter := repositories.HeartbeatFilter{
+		AgentID:   req.AgentID,
+		StartTime: &req.TimeRange.StartTime,
+		EndTime:   &req.TimeRange.EndTime,
+		Limit:     req.Pagination.PageSize,
+		Offset:    (req.Pagination.Page - 1) * req.Pagination.PageSize,
+	}
+
+	// Get heartbeats
+	heartbeats, err := uc.heartbeatRepo.FindByAgentID(ctx, req.AgentID, filter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get heartbeat history: %w", err)
+	}
+
+	// Get total count
+	totalCount, err := uc.heartbeatRepo.CountByAgentID(ctx, req.AgentID, filter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get heartbeat count: %w", err)
+	}
+
+	// Convert to history entries
+	var history []*HeartbeatHistoryEntry
+	var totalScore float64
+	var healthyCount, degradedCount, unhealthyCount int64
+
+	for _, hb := range heartbeats {
+		entry := &HeartbeatHistoryEntry{
+			Timestamp:      hb.Timestamp,
+			Status:         hb.Status,
+			SystemMetrics:  &hb.SystemMetrics,
+			HealthScore:    hb.HealthScore,
+			ProcessingTime: hb.ProcessingTime,
+		}
+
+		// Count status distribution
+		switch hb.Status {
+		case entities.HealthStatusHealthy:
+			healthyCount++
+		case entities.HealthStatusDegraded:
+			degradedCount++
+		case entities.HealthStatusUnhealthy:
+			unhealthyCount++
+		}
+
+		totalScore += hb.HealthScore
+		history = append(history, entry)
+	}
+
+	// Calculate summary
+	averageScore := float64(0)
+	if len(heartbeats) > 0 {
+		averageScore = totalScore / float64(len(heartbeats))
+	}
+
+	uptimePercentage := float64(healthyCount) / float64(len(heartbeats)) * 100
+	if len(heartbeats) == 0 {
+		uptimePercentage = 0
+	}
+
+	summary := &HeartbeatSummary{
+		TotalHeartbeats:  int64(len(heartbeats)),
+		HealthyCount:     healthyCount,
+		DegradedCount:    degradedCount,
+		UnhealthyCount:   unhealthyCount,
+		AverageScore:     averageScore,
+		UptimePercentage: uptimePercentage,
+		MetricAverages:   make(map[string]float64),
+		HealthTrends:     make(map[string]string),
+	}
+
+	// Calculate metric averages
+	if len(heartbeats) > 0 {
+		var totalCPU, totalMemory, totalDisk, totalNetwork float64
+		for _, hb := range heartbeats {
+			totalCPU += hb.SystemMetrics.CPU.UsagePercent
+			totalMemory += hb.SystemMetrics.Memory.UsagePercent
+			totalDisk += hb.SystemMetrics.Disk.UsagePercent
+			totalNetwork += float64(hb.SystemMetrics.Network.BytesReceived + hb.SystemMetrics.Network.BytesSent)
+		}
+
+		count := float64(len(heartbeats))
+		summary.MetricAverages["cpu"] = totalCPU / count
+		summary.MetricAverages["memory"] = totalMemory / count
+		summary.MetricAverages["disk"] = totalDisk / count
+		summary.MetricAverages["network"] = totalNetwork / count
+	}
+
+	// Handle aggregation if requested
+	var aggregated []*AggregatedMetric
+	if req.Aggregation != nil {
+		// TODO: Implement aggregation logic
+	}
+
+	// Calculate pagination info
+	totalPages := (totalCount + int64(req.Pagination.PageSize) - 1) / int64(req.Pagination.PageSize)
+	hasMore := int64(req.Pagination.Page) < totalPages
+
+	return &GetHeartbeatHistoryResponse{
+		History:    history,
+		Aggregated: aggregated,
+		Summary:    summary,
+		Total:      totalCount,
+		Page:       req.Pagination.Page,
+		PageSize:   req.Pagination.PageSize,
+		HasMore:    hasMore,
+	}, nil
+}
+
+// GenerateHealthReport generates a comprehensive health report for an agent
+func (uc *HeartbeatUseCase) GenerateHealthReport(ctx context.Context, req *GenerateHealthReportRequest) (*GenerateHealthReportResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Generate report through health monitoring service
+	report, err := uc.healthMonitoring.GenerateHealthReport(req.AgentID, req.Period)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate health report: %w", err)
+	}
+
+	// Generate report ID
+	reportID := fmt.Sprintf("report_%s_%d", req.AgentID, time.Now().Unix())
+
+	// Calculate summary
+	overallHealth := "healthy"
+	if report.OverallHealth.Overall < 0.7 {
+		overallHealth = "unhealthy"
+	} else if report.OverallHealth.Overall < 0.9 {
+		overallHealth = "degraded"
+	}
+
+	trendDirection := "stable"
+	if len(report.Trends) > 0 {
+		// Simple trend calculation based on first trend
+		trendDirection = report.Trends[0].Direction
+	}
+
+	summary := &HealthReportSummary{
+		Period:           req.Period,
+		OverallHealth:    overallHealth,
+		AverageScore:     report.OverallHealth.Overall,
+		UptimePercentage: report.Uptime.Percentage,
+		IncidentCount:    len(report.Incidents),
+		TrendDirection:   trendDirection,
+		KeyInsights:      []string{report.Summary},
+	}
+
+	// Set format
+	format := req.Format
+	if format == "" {
+		format = "json"
+	}
+
+	response := &GenerateHealthReportResponse{
+		ReportID:    reportID,
+		Report:      report,
+		Format:      format,
+		GeneratedAt: time.Now().UTC(),
+		ExpiresAt:   time.Now().UTC().Add(7 * 24 * time.Hour), // 7 days
+		Summary:     summary,
+	}
+
+	// Generate download URL if needed
+	if format != "json" {
+		response.DownloadURL = fmt.Sprintf("/api/v1/reports/%s/download", reportID)
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("health.report_generated", map[string]interface{}{
+		"agent_id":       req.AgentID,
+		"report_id":      reportID,
+		"period":         req.Period,
+		"overall_health": overallHealth,
+	})
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionReportGenerated, "health_report", req.AgentID, req.RequestContext, map[string]interface{}{
+		"report_id":      reportID,
+		"period":         req.Period,
+		"format":         format,
+		"overall_health": overallHealth,
+	})
+
+	return response, nil
+}
+
+// SetHealthThresholds sets health monitoring thresholds for an agent
+func (uc *HeartbeatUseCase) SetHealthThresholds(ctx context.Context, req *SetHealthThresholdsRequest) (*SetHealthThresholdsResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Set thresholds through health monitoring service
+	if err := uc.healthMonitoring.SetHealthThresholds(req.AgentID, req.Thresholds); err != nil {
+		return nil, fmt.Errorf("failed to set health thresholds: %w", err)
+	}
+
+	// Determine what was updated
+	updated := []string{}
+	warnings := []string{}
+
+	if req.Thresholds.CPUUsage > 0 {
+		updated = append(updated, "cpu_usage")
+		if req.Thresholds.CPUUsage > 0.95 {
+			warnings = append(warnings, "CPU usage threshold is very high (>95%)")
+		}
+	}
+	if req.Thresholds.MemoryUsage > 0 {
+		updated = append(updated, "memory_usage")
+		if req.Thresholds.MemoryUsage > 0.95 {
+			warnings = append(warnings, "Memory usage threshold is very high (>95%)")
+		}
+	}
+	if req.Thresholds.DiskUsage > 0 {
+		updated = append(updated, "disk_usage")
+		if req.Thresholds.DiskUsage > 0.95 {
+			warnings = append(warnings, "Disk usage threshold is very high (>95%)")
+		}
+	}
+	if req.Thresholds.ResponseTime > 0 {
+		updated = append(updated, "response_time")
+	}
+	if req.Thresholds.ErrorRate > 0 {
+		updated = append(updated, "error_rate")
+	}
+	if req.Thresholds.HeartbeatWindow > 0 {
+		updated = append(updated, "heartbeat_window")
+		if req.Thresholds.HeartbeatWindow < 30*time.Second {
+			warnings = append(warnings, "Heartbeat window is very short (<30s)")
+		}
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("health.thresholds_updated", map[string]interface{}{
+		"agent_id": req.AgentID,
+		"updated":  updated,
+	})
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionConfigurationUpdated, "health_thresholds", req.AgentID, req.RequestContext, map[string]interface{}{
+		"updated_fields": updated,
+		"thresholds":     req.Thresholds,
+	})
+
+	return &SetHealthThresholdsResponse{
+		Updated:    updated,
+		Current:    req.Thresholds,
+		Warnings:   warnings,
+		NextReview: time.Now().UTC().Add(30 * 24 * time.Hour), // Review in 30 days
+	}, nil
+}
+
+// GetHealthStatus retrieves current health status for an agent
+func (uc *HeartbeatUseCase) GetHealthStatus(ctx context.Context, req *GetHealthStatusRequest) (*GetHealthStatusResponse, error) {
+	// Get agent to ensure it exists
+	agent, err := uc.agentRepo.FindByID(ctx, req.AgentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+
+	// Calculate health score
+	healthScore, err := uc.healthMonitoring.CalculateHealthScore(req.AgentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to calculate health score: %w", err)
+	}
+
+	// Get latest heartbeat
+	heartbeats, err := uc.heartbeatRepo.FindByAgentID(ctx, req.AgentID, repositories.HeartbeatFilter{
+		Limit: 1,
+	})
+
+	var lastHeartbeat *time.Time
+	var metrics *entities.SystemMetrics
+	status := entities.HealthStatusUnknown
+
+	if err == nil && len(heartbeats) > 0 {
+		lastHeartbeat = &heartbeats[0].Timestamp
+		metrics = &heartbeats[0].SystemMetrics
+		status = heartbeats[0].Status
+	}
+
+	response := &GetHealthStatusResponse{
+		AgentID:       req.AgentID,
+		Status:        status,
+		Score:         healthScore,
+		LastHeartbeat: lastHeartbeat,
+		Uptime:        time.Since(agent.CreatedAt()),
+		NextCheckIn:   time.Now().UTC().Add(30 * time.Second),
+		Issues:        []string{},
+	}
+
+	// Include metrics if requested
+	if req.IncludeMetrics {
+		response.Metrics = metrics
+	}
+
+	// Include alerts if requested
+	if req.IncludeAlerts {
+		// TODO: Get active alerts for the agent
+		response.Alerts = []*HealthAlert{}
+	}
+
+	// Determine issues based on health score
+	if healthScore.Overall < 0.5 {
+		response.Issues = append(response.Issues, "Critical health score")
+	} else if healthScore.Overall < 0.7 {
+		response.Issues = append(response.Issues, "Low health score")
+	}
+
+	if lastHeartbeat != nil && time.Since(*lastHeartbeat) > 5*time.Minute {
+		response.Issues = append(response.Issues, "No recent heartbeat")
+	}
+
+	return response, nil
+}
+
+// Helper functions
+
+func mapHealthStatus(status entities.AgentStatus) entities.HealthStatus {
+	switch status {
+	case entities.AgentStatusActive:
+		return entities.HealthStatusHealthy
+	case entities.AgentStatusInactive:
+		return entities.HealthStatusDegraded
+	case entities.AgentStatusOffline:
+		return entities.HealthStatusUnhealthy
+	default:
+		return entities.HealthStatusUnknown
+	}
+}
+
+func mapSeverity(severity HealthAnomalySeverity) NotificationSeverity {
+	switch severity {
+	case SeverityCritical:
+		return SeverityCritical
+	case SeverityHigh:
+		return SeverityError
+	case SeverityMedium:
+		return SeverityWarning
+	case SeverityLow:
+		return SeverityInfo
+	default:
+		return SeverityInfo
+	}
+}

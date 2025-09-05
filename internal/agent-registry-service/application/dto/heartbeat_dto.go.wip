@@ -1,0 +1,718 @@
+package dto
+
+import (
+	"net"
+	"time"
+
+	"github.com/hoep/privycs/internal/agent-registry-service/domain/entities"
+)
+
+// HeartbeatSubmissionRequest represents a request to submit a heartbeat
+type HeartbeatSubmissionRequest struct {
+	AgentID         string                 `json:"agent_id" validate:"required"`
+	Timestamp       time.Time              `json:"timestamp"`
+	ResponseTime    int64                  `json:"response_time_ms"`
+	SourceIP        string                 `json:"source_ip,omitempty"`
+	TargetIP        string                 `json:"target_ip,omitempty"`
+	Protocol        string                 `json:"protocol,omitempty"`
+	Port            int                    `json:"port,omitempty"`
+	Metrics         HealthMetricsDTO       `json:"metrics" validate:"required"`
+	NetworkDiag     *NetworkDiagnosticsDTO `json:"network_diagnostics,omitempty"`
+	ServiceStatuses []ServiceStatusDTO     `json:"service_statuses,omitempty"`
+	AgentVersion    string                 `json:"agent_version,omitempty"`
+	ConfigVersion   string                 `json:"config_version,omitempty"`
+	ConfigHash      string                 `json:"config_hash,omitempty"`
+	Environment     string                 `json:"environment,omitempty"`
+	Location        string                 `json:"location,omitempty"`
+	Tags            map[string]string      `json:"tags,omitempty"`
+	Metadata        map[string]interface{} `json:"metadata,omitempty"`
+	SecurityEvents  []SecurityEventDTO     `json:"security_events,omitempty"`
+}
+
+// HeartbeatSubmissionResponse represents the response to heartbeat submission
+type HeartbeatSubmissionResponse struct {
+	HeartbeatID         string                 `json:"heartbeat_id"`
+	Status              string                 `json:"status"`
+	HealthScore         int                    `json:"health_score"`
+	HealthGrade         string                 `json:"health_grade"`
+	AlertLevel          string                 `json:"alert_level"`
+	Acknowledged        bool                   `json:"acknowledged"`
+	ConfigurationUpdate *AgentConfigurationDTO `json:"configuration_update,omitempty"`
+	Commands            []AgentCommandDTO      `json:"commands,omitempty"`
+	Alerts              []AgentAlertDTO        `json:"alerts,omitempty"`
+	NextHeartbeat       time.Time              `json:"next_heartbeat"`
+	ServerTime          time.Time              `json:"server_time"`
+	ProcessedAt         time.Time              `json:"processed_at"`
+}
+
+// HeartbeatRecordDTO represents a heartbeat record data transfer object
+type HeartbeatRecordDTO struct {
+	ID                  string                 `json:"id"`
+	AgentID             string                 `json:"agent_id"`
+	Status              string                 `json:"status"`
+	Timestamp           time.Time              `json:"timestamp"`
+	ResponseTime        int64                  `json:"response_time_ms"`
+	Timeout             int64                  `json:"timeout_ms"`
+	SourceIP            string                 `json:"source_ip,omitempty"`
+	TargetIP            string                 `json:"target_ip,omitempty"`
+	Protocol            string                 `json:"protocol,omitempty"`
+	Port                int                    `json:"port,omitempty"`
+	Metrics             HealthMetricsDTO       `json:"metrics"`
+	NetworkDiag         *NetworkDiagnosticsDTO `json:"network_diagnostics,omitempty"`
+	ServiceStatuses     []ServiceStatusDTO     `json:"service_statuses,omitempty"`
+	AgentVersion        string                 `json:"agent_version,omitempty"`
+	ConfigVersion       string                 `json:"config_version,omitempty"`
+	ConfigHash          string                 `json:"config_hash,omitempty"`
+	HealthScore         int                    `json:"health_score"`
+	HealthGrade         string                 `json:"health_grade,omitempty"`
+	AlertLevel          string                 `json:"alert_level,omitempty"`
+	ConsecutiveFailures int                    `json:"consecutive_failures"`
+	FailureReason       string                 `json:"failure_reason,omitempty"`
+	RecoveryTime        *time.Time             `json:"recovery_time,omitempty"`
+	TriggeredAlerts     []string               `json:"triggered_alerts,omitempty"`
+	AcknowledgedAlerts  []string               `json:"acknowledged_alerts,omitempty"`
+	Environment         string                 `json:"environment,omitempty"`
+	Location            string                 `json:"location,omitempty"`
+	Tags                map[string]string      `json:"tags,omitempty"`
+	Metadata            map[string]interface{} `json:"metadata,omitempty"`
+	JitterMs            float64                `json:"jitter_ms"`
+	PacketLoss          float64                `json:"packet_loss_percent"`
+	Availability        float64                `json:"availability_percent"`
+	ComplianceStatus    string                 `json:"compliance_status,omitempty"`
+	SecurityEvents      []SecurityEventDTO     `json:"security_events,omitempty"`
+	AuditFindings       []string               `json:"audit_findings,omitempty"`
+	CreatedAt           time.Time              `json:"created_at"`
+	ProcessedAt         *time.Time             `json:"processed_at,omitempty"`
+	ArchivedAt          *time.Time             `json:"archived_at,omitempty"`
+}
+
+// HeartbeatListRequest represents a request to list heartbeats
+type HeartbeatListRequest struct {
+	Limit          int                    `json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
+	Offset         int                    `json:"offset,omitempty" validate:"omitempty,min=0"`
+	SortBy         string                 `json:"sort_by,omitempty"`
+	SortOrder      string                 `json:"sort_order,omitempty"`
+	AgentID        *string                `json:"agent_id,omitempty"`
+	Status         *string                `json:"status,omitempty"`
+	HealthScore    *HealthScoreFilter     `json:"health_score,omitempty"`
+	ResponseTime   *ResponseTimeFilter    `json:"response_time,omitempty"`
+	AlertLevel     *string                `json:"alert_level,omitempty"`
+	Environment    *string                `json:"environment,omitempty"`
+	Location       *string                `json:"location,omitempty"`
+	Tags           map[string]string      `json:"tags,omitempty"`
+	TimestampFrom  *time.Time             `json:"timestamp_from,omitempty"`
+	TimestampTo    *time.Time             `json:"timestamp_to,omitempty"`
+	IncludeMetrics bool                   `json:"include_metrics"`
+	IncludeAlerts  bool                   `json:"include_alerts"`
+	Filters        map[string]interface{} `json:"filters,omitempty"`
+}
+
+// ResponseTimeFilter represents response time filtering criteria
+type ResponseTimeFilter struct {
+	MinMs *int64 `json:"min_ms,omitempty"`
+	MaxMs *int64 `json:"max_ms,omitempty"`
+}
+
+// HeartbeatListResponse represents the response to heartbeat list request
+type HeartbeatListResponse struct {
+	Heartbeats []HeartbeatRecordDTO `json:"heartbeats"`
+	Total      int64                `json:"total"`
+	Limit      int                  `json:"limit"`
+	Offset     int                  `json:"offset"`
+	HasMore    bool                 `json:"has_more"`
+	NextCursor string               `json:"next_cursor,omitempty"`
+}
+
+// HeartbeatStatsRequest represents a request for heartbeat statistics
+type HeartbeatStatsRequest struct {
+	AgentIDs      []string   `json:"agent_ids,omitempty"`
+	From          *time.Time `json:"from,omitempty"`
+	To            *time.Time `json:"to,omitempty"`
+	Granularity   string     `json:"granularity,omitempty"`
+	Metrics       []string   `json:"metrics,omitempty"`
+	GroupBy       []string   `json:"group_by,omitempty"`
+	IncludeTrends bool       `json:"include_trends"`
+}
+
+// HeartbeatStatsResponse represents heartbeat statistics response
+type HeartbeatStatsResponse struct {
+	Stats              HeartbeatStatsDTO   `json:"stats"`
+	Trends             *HeartbeatTrendsDTO `json:"trends,omitempty"`
+	Metrics            []MetricDataDTO     `json:"metrics,omitempty"`
+	HealthDistribution map[string]int64    `json:"health_distribution"`
+	StatusDistribution map[string]int64    `json:"status_distribution"`
+	Period             PeriodDTO           `json:"period"`
+	GeneratedAt        time.Time           `json:"generated_at"`
+}
+
+// HeartbeatStatsDTO contains heartbeat statistics DTO
+type HeartbeatStatsDTO struct {
+	AgentID              string    `json:"agent_id,omitempty"`
+	Period               PeriodDTO `json:"period"`
+	TotalHeartbeats      int64     `json:"total_heartbeats"`
+	SuccessfulHeartbeats int64     `json:"successful_heartbeats"`
+	FailedHeartbeats     int64     `json:"failed_heartbeats"`
+	TimeoutHeartbeats    int64     `json:"timeout_heartbeats"`
+	DegradedHeartbeats   int64     `json:"degraded_heartbeats"`
+	SuccessRate          float64   `json:"success_rate_percent"`
+	FailureRate          float64   `json:"failure_rate_percent"`
+	AverageResponseTime  float64   `json:"average_response_time_ms"`
+	MedianResponseTime   float64   `json:"median_response_time_ms"`
+	P95ResponseTime      float64   `json:"p95_response_time_ms"`
+	P99ResponseTime      float64   `json:"p99_response_time_ms"`
+	AverageHealthScore   float64   `json:"average_health_score"`
+	MinHealthScore       int       `json:"min_health_score"`
+	MaxHealthScore       int       `json:"max_health_score"`
+	UptimePercentage     float64   `json:"uptime_percentage"`
+	TotalDowntime        string    `json:"total_downtime"`
+	AvailabilityScore    float64   `json:"availability_score"`
+	LastCalculated       time.Time `json:"last_calculated"`
+}
+
+// HeartbeatTrendsDTO contains heartbeat trend analysis DTO
+type HeartbeatTrendsDTO struct {
+	AgentID         string               `json:"agent_id,omitempty"`
+	Period          PeriodDTO            `json:"period"`
+	HealthScores    []MetricPoint        `json:"health_scores"`
+	ResponseTimes   []MetricPoint        `json:"response_times"`
+	SuccessRates    []MetricPoint        `json:"success_rates"`
+	TrendDirection  string               `json:"trend_direction"`
+	TrendSlope      float64              `json:"trend_slope"`
+	Volatility      float64              `json:"volatility"`
+	PredictedHealth int                  `json:"predicted_health_score"`
+	ConfidenceLevel float64              `json:"confidence_level"`
+	AlertsTriggered int                  `json:"alerts_triggered"`
+	RecoveryTime    string               `json:"average_recovery_time"`
+	Seasonality     []SeasonalPatternDTO `json:"seasonality,omitempty"`
+}
+
+// SeasonalPatternDTO represents a seasonal pattern DTO
+type SeasonalPatternDTO struct {
+	Type        string    `json:"type"`
+	Strength    float64   `json:"strength"`
+	Peak        time.Time `json:"peak_time"`
+	Trough      time.Time `json:"trough_time"`
+	Description string    `json:"description"`
+}
+
+// HeartbeatAnalysisRequest represents a request for heartbeat analysis
+type HeartbeatAnalysisRequest struct {
+	AgentID      string                 `json:"agent_id" validate:"required"`
+	From         *time.Time             `json:"from,omitempty"`
+	To           *time.Time             `json:"to,omitempty"`
+	AnalysisType string                 `json:"analysis_type"` // patterns, anomalies, trends, health
+	Parameters   map[string]interface{} `json:"parameters,omitempty"`
+}
+
+// HeartbeatAnalysisResponse represents heartbeat analysis response
+type HeartbeatAnalysisResponse struct {
+	AgentID         string              `json:"agent_id"`
+	AnalysisType    string              `json:"analysis_type"`
+	Period          PeriodDTO           `json:"period"`
+	Pattern         *PatternAnalysisDTO `json:"pattern,omitempty"`
+	Anomalies       []AnomalyDTO        `json:"anomalies,omitempty"`
+	Trends          *HeartbeatTrendsDTO `json:"trends,omitempty"`
+	HealthAnalysis  *HealthAnalysisDTO  `json:"health_analysis,omitempty"`
+	Recommendations []string            `json:"recommendations,omitempty"`
+	AnalyzedAt      time.Time           `json:"analyzed_at"`
+}
+
+// PatternAnalysisDTO contains pattern analysis results DTO
+type PatternAnalysisDTO struct {
+	Pattern     string               `json:"pattern"`
+	Regularity  float64              `json:"regularity_score"`
+	Seasonality []SeasonalPatternDTO `json:"seasonality"`
+	Confidence  float64              `json:"confidence_level"`
+}
+
+// AnomalyDTO represents an anomaly detected in heartbeat data DTO
+type AnomalyDTO struct {
+	ID            string     `json:"id"`
+	DetectedAt    time.Time  `json:"detected_at"`
+	AnomalyType   string     `json:"anomaly_type"`
+	Severity      string     `json:"severity"`
+	Description   string     `json:"description"`
+	Value         float64    `json:"value"`
+	ExpectedValue float64    `json:"expected_value"`
+	Deviation     float64    `json:"deviation"`
+	Duration      string     `json:"duration"`
+	Resolved      bool       `json:"resolved"`
+	ResolvedAt    *time.Time `json:"resolved_at,omitempty"`
+	ActionTaken   string     `json:"action_taken,omitempty"`
+}
+
+// HealthAnalysisDTO contains health analysis results DTO
+type HealthAnalysisDTO struct {
+	OverallHealth  string             `json:"overall_health"`
+	HealthScore    int                `json:"health_score"`
+	HealthTrend    string             `json:"health_trend"`
+	CriticalIssues []string           `json:"critical_issues,omitempty"`
+	Warnings       []string           `json:"warnings,omitempty"`
+	Improvements   []string           `json:"improvements,omitempty"`
+	RiskLevel      string             `json:"risk_level"`
+	SLACompliance  SLAComplianceDTO   `json:"sla_compliance"`
+	Forecast       *HealthForecastDTO `json:"forecast,omitempty"`
+}
+
+// SLAComplianceDTO contains SLA compliance information DTO
+type SLAComplianceDTO struct {
+	UptimeTarget       float64           `json:"uptime_target_percent"`
+	UptimeActual       float64           `json:"uptime_actual_percent"`
+	ResponseTimeTarget float64           `json:"response_time_target_ms"`
+	ResponseTimeActual float64           `json:"response_time_actual_ms"`
+	ErrorRateTarget    float64           `json:"error_rate_target_percent"`
+	ErrorRateActual    float64           `json:"error_rate_actual_percent"`
+	Violations         []SLAViolationDTO `json:"violations,omitempty"`
+	ComplianceScore    float64           `json:"compliance_score"`
+	Status             string            `json:"status"`
+}
+
+// SLAViolationDTO represents an SLA violation DTO
+type SLAViolationDTO struct {
+	ID          string     `json:"id"`
+	ViolatedAt  time.Time  `json:"violated_at"`
+	SLAType     string     `json:"sla_type"`
+	Threshold   float64    `json:"threshold"`
+	ActualValue float64    `json:"actual_value"`
+	Severity    string     `json:"severity"`
+	Duration    string     `json:"duration"`
+	Impact      string     `json:"impact"`
+	Resolved    bool       `json:"resolved"`
+	ResolvedAt  *time.Time `json:"resolved_at,omitempty"`
+}
+
+// HealthForecastDTO represents a health forecast prediction DTO
+type HealthForecastDTO struct {
+	ForecastPeriod  int                 `json:"forecast_period_days"`
+	PredictedHealth []MetricPoint       `json:"predicted_health_scores"`
+	ConfidenceBands []ConfidenceBandDTO `json:"confidence_bands"`
+	TrendDirection  string              `json:"trend_direction"`
+	RiskLevel       string              `json:"risk_level"`
+	Recommendations []string            `json:"recommendations"`
+	ModelAccuracy   float64             `json:"model_accuracy"`
+}
+
+// ConfidenceBandDTO represents confidence intervals for predictions DTO
+type ConfidenceBandDTO struct {
+	Timestamp time.Time `json:"timestamp"`
+	Lower     float64   `json:"lower_bound"`
+	Upper     float64   `json:"upper_bound"`
+	Width     float64   `json:"band_width"`
+}
+
+// HeartbeatSearchRequest represents a request to search heartbeats
+type HeartbeatSearchRequest struct {
+	Query          string                 `json:"query" validate:"required"`
+	Limit          int                    `json:"limit,omitempty" validate:"omitempty,min=1,max=1000"`
+	Offset         int                    `json:"offset,omitempty" validate:"omitempty,min=0"`
+	Fields         []string               `json:"fields,omitempty"`
+	Exact          bool                   `json:"exact"`
+	CaseSensitive  bool                   `json:"case_sensitive"`
+	IncludeMetrics bool                   `json:"include_metrics"`
+	Filters        map[string]interface{} `json:"filters,omitempty"`
+}
+
+// HeartbeatSearchResponse represents the response to heartbeat search
+type HeartbeatSearchResponse struct {
+	Results []HeartbeatSearchResult `json:"results"`
+	Total   int64                   `json:"total"`
+	Limit   int                     `json:"limit"`
+	Offset  int                     `json:"offset"`
+	Query   string                  `json:"query"`
+}
+
+// HeartbeatSearchResult represents a single heartbeat search result
+type HeartbeatSearchResult struct {
+	Heartbeat  HeartbeatRecordDTO  `json:"heartbeat"`
+	Score      float64             `json:"score"`
+	Highlights map[string][]string `json:"highlights,omitempty"`
+}
+
+// HeartbeatAlertRequest represents a request to create an alert from heartbeat data
+type HeartbeatAlertRequest struct {
+	AgentID     string                 `json:"agent_id" validate:"required"`
+	AlertType   string                 `json:"alert_type" validate:"required"`
+	Severity    string                 `json:"severity" validate:"required"`
+	Title       string                 `json:"title" validate:"required"`
+	Description string                 `json:"description" validate:"required"`
+	Metadata    map[string]interface{} `json:"metadata,omitempty"`
+	CreatedBy   string                 `json:"created_by,omitempty"`
+}
+
+// HeartbeatAlertResponse represents the response to heartbeat alert creation
+type HeartbeatAlertResponse struct {
+	AlertID     string    `json:"alert_id"`
+	AgentID     string    `json:"agent_id"`
+	AlertType   string    `json:"alert_type"`
+	Severity    string    `json:"severity"`
+	Status      string    `json:"status"`
+	TriggeredAt time.Time `json:"triggered_at"`
+}
+
+// HeartbeatBulkOperationRequest represents a bulk operation request for heartbeats
+type HeartbeatBulkOperationRequest struct {
+	HeartbeatIDs []string               `json:"heartbeat_ids,omitempty"`
+	AgentIDs     []string               `json:"agent_ids,omitempty"`
+	Operation    string                 `json:"operation" validate:"required"`
+	Parameters   map[string]interface{} `json:"parameters,omitempty"`
+	Async        bool                   `json:"async"`
+}
+
+// HeartbeatBulkOperationResponse represents a bulk operation response for heartbeats
+type HeartbeatBulkOperationResponse struct {
+	OperationID string                     `json:"operation_id"`
+	Status      string                     `json:"status"`
+	Total       int                        `json:"total"`
+	Successful  int                        `json:"successful"`
+	Failed      int                        `json:"failed"`
+	Results     []HeartbeatOperationResult `json:"results,omitempty"`
+	StartedAt   time.Time                  `json:"started_at"`
+	CompletedAt *time.Time                 `json:"completed_at,omitempty"`
+}
+
+// HeartbeatOperationResult represents the result of an operation on heartbeat data
+type HeartbeatOperationResult struct {
+	HeartbeatID string      `json:"heartbeat_id,omitempty"`
+	AgentID     string      `json:"agent_id,omitempty"`
+	Success     bool        `json:"success"`
+	Error       string      `json:"error,omitempty"`
+	Data        interface{} `json:"data,omitempty"`
+}
+
+// HeartbeatCleanupRequest represents a request to cleanup old heartbeat data
+type HeartbeatCleanupRequest struct {
+	OlderThan time.Time              `json:"older_than" validate:"required"`
+	AgentIDs  []string               `json:"agent_ids,omitempty"`
+	Status    []string               `json:"status,omitempty"`
+	DryRun    bool                   `json:"dry_run"`
+	Options   map[string]interface{} `json:"options,omitempty"`
+}
+
+// HeartbeatCleanupResponse represents the response to heartbeat cleanup
+type HeartbeatCleanupResponse struct {
+	CleanupID      string    `json:"cleanup_id"`
+	Status         string    `json:"status"`
+	RecordsFound   int64     `json:"records_found"`
+	RecordsDeleted int64     `json:"records_deleted"`
+	BytesFreed     int64     `json:"bytes_freed"`
+	Duration       string    `json:"duration"`
+	CompletedAt    time.Time `json:"completed_at"`
+}
+
+// HeartbeatExportRequest represents a request to export heartbeat data
+type HeartbeatExportRequest struct {
+	AgentIDs    []string               `json:"agent_ids,omitempty"`
+	From        *time.Time             `json:"from,omitempty"`
+	To          *time.Time             `json:"to,omitempty"`
+	Format      string                 `json:"format"`                // json, csv, parquet
+	Compression string                 `json:"compression,omitempty"` // gzip, zip
+	Fields      []string               `json:"fields,omitempty"`
+	Filters     map[string]interface{} `json:"filters,omitempty"`
+	Options     map[string]interface{} `json:"options,omitempty"`
+	RequestedBy string                 `json:"requested_by,omitempty"`
+}
+
+// HeartbeatExportResponse represents the response to heartbeat export
+type HeartbeatExportResponse struct {
+	ExportID    string    `json:"export_id"`
+	Status      string    `json:"status"`
+	Format      string    `json:"format"`
+	RecordCount int64     `json:"record_count"`
+	FileSize    int64     `json:"file_size_bytes"`
+	DownloadURL string    `json:"download_url,omitempty"`
+	ExpiresAt   time.Time `json:"expires_at"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// NewHeartbeatRecordDTO creates a new HeartbeatRecordDTO from domain entity
+func NewHeartbeatRecordDTO(heartbeat *entities.HeartbeatRecord) *HeartbeatRecordDTO {
+	if heartbeat == nil {
+		return nil
+	}
+
+	dto := &HeartbeatRecordDTO{
+		ID:           string(heartbeat.ID),
+		AgentID:      string(heartbeat.AgentID),
+		Status:       string(heartbeat.Status),
+		Timestamp:    heartbeat.Timestamp,
+		ResponseTime: heartbeat.ResponseTime,
+		Timeout:      heartbeat.Timeout,
+		Protocol:     heartbeat.Protocol,
+		Port:         heartbeat.Port,
+		Metrics: HealthMetricsDTO{
+			CPUUsage:          heartbeat.Metrics.CPUUsage,
+			MemoryUsage:       heartbeat.Metrics.MemoryUsage,
+			DiskUsage:         heartbeat.Metrics.DiskUsage,
+			NetworkRx:         heartbeat.Metrics.NetworkRx,
+			NetworkTx:         heartbeat.Metrics.NetworkTx,
+			LoadAverage:       heartbeat.Metrics.LoadAverage,
+			ActiveConnections: heartbeat.Metrics.ActiveConnections,
+			TotalConnections:  heartbeat.Metrics.TotalConnections,
+			DataTransferred:   heartbeat.Metrics.DataTransferred,
+			PacketsProcessed:  heartbeat.Metrics.PacketsProcessed,
+			PacketsDropped:    heartbeat.Metrics.PacketsDropped,
+			UptimeSeconds:     heartbeat.Metrics.UptimeSeconds,
+			ServiceRestarts:   heartbeat.Metrics.ServiceRestarts,
+			ErrorCount:        heartbeat.Metrics.ErrorCount,
+			WarningCount:      heartbeat.Metrics.WarningCount,
+			ResponseTime:      heartbeat.Metrics.ResponseTime,
+			Throughput:        heartbeat.Metrics.Throughput,
+			Latency:           heartbeat.Metrics.Latency,
+			CustomMetrics:     heartbeat.Metrics.CustomMetrics,
+		},
+		AgentVersion:        heartbeat.AgentVersion,
+		ConfigVersion:       heartbeat.ConfigVersion,
+		ConfigHash:          heartbeat.ConfigHash,
+		HealthScore:         heartbeat.HealthScore,
+		HealthGrade:         heartbeat.HealthGrade,
+		AlertLevel:          heartbeat.AlertLevel,
+		ConsecutiveFailures: heartbeat.ConsecutiveFailures,
+		FailureReason:       heartbeat.FailureReason,
+		RecoveryTime:        heartbeat.RecoveryTime,
+		TriggeredAlerts:     heartbeat.TriggeredAlerts,
+		AcknowledgedAlerts:  heartbeat.AcknowledgedAlerts,
+		Environment:         heartbeat.Environment,
+		Location:            heartbeat.Location,
+		Tags:                heartbeat.Tags,
+		Metadata:            heartbeat.Metadata,
+		JitterMs:            heartbeat.JitterMs,
+		PacketLoss:          heartbeat.PacketLoss,
+		Availability:        heartbeat.Availability,
+		ComplianceStatus:    heartbeat.ComplianceStatus,
+		AuditFindings:       heartbeat.AuditFindings,
+		CreatedAt:           heartbeat.CreatedAt,
+		ProcessedAt:         heartbeat.ProcessedAt,
+		ArchivedAt:          heartbeat.ArchivedAt,
+	}
+
+	// Handle IP addresses
+	if heartbeat.SourceIP != nil {
+		dto.SourceIP = heartbeat.SourceIP.String()
+	}
+	if heartbeat.TargetIP != nil {
+		dto.TargetIP = heartbeat.TargetIP.String()
+	}
+
+	// Handle network diagnostics
+	if heartbeat.NetworkDiag.PublicIP != "" {
+		dto.NetworkDiag = &NetworkDiagnosticsDTO{
+			PublicIP:   heartbeat.NetworkDiag.PublicIP,
+			PrivateIP:  heartbeat.NetworkDiag.PrivateIP,
+			Gateway:    heartbeat.NetworkDiag.Gateway,
+			DNSServers: heartbeat.NetworkDiag.DNSServers,
+			MTU:        heartbeat.NetworkDiag.MTU,
+		}
+
+		// Convert interface status
+		if len(heartbeat.NetworkDiag.InterfaceStatus) > 0 {
+			dto.NetworkDiag.InterfaceStatus = make([]InterfaceStatusDTO, len(heartbeat.NetworkDiag.InterfaceStatus))
+			for i, status := range heartbeat.NetworkDiag.InterfaceStatus {
+				dto.NetworkDiag.InterfaceStatus[i] = InterfaceStatusDTO{
+					Name:       status.Name,
+					Status:     status.Status,
+					IPAddress:  status.IPAddress,
+					MACAddress: status.MACAddress,
+					MTU:        status.MTU,
+					RxBytes:    status.RxBytes,
+					TxBytes:    status.TxBytes,
+					RxPackets:  status.RxPackets,
+					TxPackets:  status.TxPackets,
+					Errors:     status.Errors,
+					Dropped:    status.Dropped,
+				}
+			}
+		}
+
+		// Convert routing table
+		if len(heartbeat.NetworkDiag.RoutingTable) > 0 {
+			dto.NetworkDiag.RoutingTable = make([]RouteDTO, len(heartbeat.NetworkDiag.RoutingTable))
+			for i, route := range heartbeat.NetworkDiag.RoutingTable {
+				dto.NetworkDiag.RoutingTable[i] = RouteDTO{
+					Destination: route.Destination,
+					Gateway:     route.Gateway,
+					Interface:   route.Interface,
+					Metric:      route.Metric,
+				}
+			}
+		}
+
+		// Convert connectivity tests
+		if len(heartbeat.NetworkDiag.ConnectivityTests) > 0 {
+			dto.NetworkDiag.ConnectivityTests = make([]ConnectivityTestDTO, len(heartbeat.NetworkDiag.ConnectivityTests))
+			for i, test := range heartbeat.NetworkDiag.ConnectivityTests {
+				dto.NetworkDiag.ConnectivityTests[i] = ConnectivityTestDTO{
+					Target:    test.Target,
+					Type:      test.Type,
+					Success:   test.Success,
+					Latency:   test.Latency,
+					Error:     test.Error,
+					Timestamp: test.Timestamp,
+				}
+			}
+		}
+	}
+
+	// Handle service statuses
+	if len(heartbeat.ServiceStatuses) > 0 {
+		dto.ServiceStatuses = make([]ServiceStatusDTO, len(heartbeat.ServiceStatuses))
+		for i, status := range heartbeat.ServiceStatuses {
+			dto.ServiceStatuses[i] = ServiceStatusDTO{
+				ServiceName:   status.ServiceName,
+				Status:        status.Status,
+				PID:           status.PID,
+				StartTime:     status.StartTime,
+				RestartCount:  status.RestartCount,
+				MemoryUsage:   status.MemoryUsage,
+				CPUUsage:      status.CPUUsage,
+				Port:          status.Port,
+				ConfigVersion: status.ConfigVersion,
+			}
+		}
+	}
+
+	// Handle security events
+	if len(heartbeat.SecurityEvents) > 0 {
+		dto.SecurityEvents = make([]SecurityEventDTO, len(heartbeat.SecurityEvents))
+		for i, event := range heartbeat.SecurityEvents {
+			dto.SecurityEvents[i] = SecurityEventDTO{
+				Type:        event.Type,
+				Severity:    event.Severity,
+				Description: event.Description,
+				Source:      event.Source,
+				Timestamp:   event.Timestamp,
+				Resolved:    event.Resolved,
+			}
+		}
+	}
+
+	return dto
+}
+
+// ToEntity converts HeartbeatSubmissionRequest to domain entity
+func (req *HeartbeatSubmissionRequest) ToEntity() (*entities.HeartbeatRecord, error) {
+	agentID := entities.AgentID(req.AgentID)
+
+	// Convert metrics
+	metrics := entities.HealthMetrics{
+		CPUUsage:          req.Metrics.CPUUsage,
+		MemoryUsage:       req.Metrics.MemoryUsage,
+		DiskUsage:         req.Metrics.DiskUsage,
+		NetworkRx:         req.Metrics.NetworkRx,
+		NetworkTx:         req.Metrics.NetworkTx,
+		LoadAverage:       req.Metrics.LoadAverage,
+		ActiveConnections: req.Metrics.ActiveConnections,
+		TotalConnections:  req.Metrics.TotalConnections,
+		DataTransferred:   req.Metrics.DataTransferred,
+		PacketsProcessed:  req.Metrics.PacketsProcessed,
+		PacketsDropped:    req.Metrics.PacketsDropped,
+		UptimeSeconds:     req.Metrics.UptimeSeconds,
+		ServiceRestarts:   req.Metrics.ServiceRestarts,
+		ErrorCount:        req.Metrics.ErrorCount,
+		WarningCount:      req.Metrics.WarningCount,
+		ResponseTime:      req.Metrics.ResponseTime,
+		Throughput:        req.Metrics.Throughput,
+		Latency:           req.Metrics.Latency,
+		CustomMetrics:     req.Metrics.CustomMetrics,
+	}
+
+	// Create new heartbeat record using domain entity constructor
+	heartbeat, err := entities.NewHeartbeatRecord(agentID, metrics)
+	if err != nil {
+		return nil, err
+	}
+
+	// Set optional fields
+	if !req.Timestamp.IsZero() {
+		heartbeat.Timestamp = req.Timestamp
+	}
+
+	heartbeat.ResponseTime = req.ResponseTime
+	heartbeat.Protocol = req.Protocol
+	heartbeat.Port = req.Port
+	heartbeat.AgentVersion = req.AgentVersion
+	heartbeat.ConfigVersion = req.ConfigVersion
+	heartbeat.ConfigHash = req.ConfigHash
+	heartbeat.Environment = req.Environment
+	heartbeat.Location = req.Location
+
+	if req.SourceIP != "" {
+		heartbeat.SourceIP = net.ParseIP(req.SourceIP)
+	}
+	if req.TargetIP != "" {
+		heartbeat.TargetIP = net.ParseIP(req.TargetIP)
+	}
+
+	if req.Tags != nil {
+		heartbeat.Tags = req.Tags
+	}
+
+	if req.Metadata != nil {
+		heartbeat.Metadata = req.Metadata
+	}
+
+	// Convert network diagnostics if provided
+	if req.NetworkDiag != nil {
+		heartbeat.NetworkDiag = entities.NetworkDiagnostics{
+			PublicIP:   req.NetworkDiag.PublicIP,
+			PrivateIP:  req.NetworkDiag.PrivateIP,
+			Gateway:    req.NetworkDiag.Gateway,
+			DNSServers: req.NetworkDiag.DNSServers,
+			MTU:        req.NetworkDiag.MTU,
+		}
+
+		// Convert interface status
+		if len(req.NetworkDiag.InterfaceStatus) > 0 {
+			heartbeat.NetworkDiag.InterfaceStatus = make([]entities.InterfaceStatus, len(req.NetworkDiag.InterfaceStatus))
+			for i, status := range req.NetworkDiag.InterfaceStatus {
+				heartbeat.NetworkDiag.InterfaceStatus[i] = entities.InterfaceStatus{
+					Name:       status.Name,
+					Status:     status.Status,
+					IPAddress:  status.IPAddress,
+					MACAddress: status.MACAddress,
+					MTU:        status.MTU,
+					RxBytes:    status.RxBytes,
+					TxBytes:    status.TxBytes,
+					RxPackets:  status.RxPackets,
+					TxPackets:  status.TxPackets,
+					Errors:     status.Errors,
+					Dropped:    status.Dropped,
+				}
+			}
+		}
+	}
+
+	// Convert service statuses if provided
+	if len(req.ServiceStatuses) > 0 {
+		heartbeat.ServiceStatuses = make([]entities.ServiceStatus, len(req.ServiceStatuses))
+		for i, status := range req.ServiceStatuses {
+			heartbeat.ServiceStatuses[i] = entities.ServiceStatus{
+				ServiceName:   status.ServiceName,
+				Status:        status.Status,
+				PID:           status.PID,
+				StartTime:     status.StartTime,
+				RestartCount:  status.RestartCount,
+				MemoryUsage:   status.MemoryUsage,
+				CPUUsage:      status.CPUUsage,
+				Port:          status.Port,
+				ConfigVersion: status.ConfigVersion,
+			}
+		}
+	}
+
+	// Convert security events if provided
+	if len(req.SecurityEvents) > 0 {
+		heartbeat.SecurityEvents = make([]entities.SecurityEvent, len(req.SecurityEvents))
+		for i, event := range req.SecurityEvents {
+			heartbeat.SecurityEvents[i] = entities.SecurityEvent{
+				Type:        event.Type,
+				Severity:    event.Severity,
+				Description: event.Description,
+				Source:      event.Source,
+				Timestamp:   event.Timestamp,
+				Resolved:    event.Resolved,
+			}
+		}
+	}
+
+	return heartbeat, nil
+}

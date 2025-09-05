@@ -1,0 +1,534 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/entities"
+)
+
+// Support methods for configuration distribution, capacity planning and resource optimization
+
+// createDistributionPlan creates a plan for configuration distribution
+func (s *OrchestrationServiceImpl) createDistributionPlan(configMap *entities.ConfigMap) (map[string]interface{}, error) {
+	plan := map[string]interface{}{
+		"config_map_id": configMap.ID,
+		"version":       configMap.Version,
+		"targets":       []string{},
+		"strategy":      "rolling",
+		"batch_size":    5,
+		"timeout":       10 * time.Minute,
+	}
+
+	// Add distribution targets based on scope
+	targets := []string{}
+	switch configMap.Scope {
+	case entities.ConfigMapScopeGlobal:
+		targets = append(targets, "all_clusters")
+	case entities.ConfigMapScopeCluster:
+		targets = configMap.Target.ClusterIDs
+	case entities.ConfigMapScopeServer:
+		targets = configMap.Target.ServerIDs
+	case entities.ConfigMapScopeZone:
+		targets = configMap.Target.Zones
+	case entities.ConfigMapScopeRegion:
+		targets = configMap.Target.Regions
+	}
+
+	plan["targets"] = targets
+	return plan, nil
+}
+
+// executeDistribution executes configuration distribution
+func (s *OrchestrationServiceImpl) executeDistribution(ctx context.Context, configMap *entities.ConfigMap, plan map[string]interface{}) (*DistributionResult, error) {
+	start := time.Now()
+
+	result := &DistributionResult{
+		ConfigMapID:      configMap.ID,
+		Success:          false,
+		TargetsReached:   0,
+		TargetsFailed:    0,
+		SyncStatuses:     []SyncStatusResult{},
+		DistributionTime: 0,
+	}
+
+	targets, ok := plan["targets"].([]string)
+	if !ok {
+		result.Error = "invalid distribution plan targets"
+		return result, fmt.Errorf("invalid targets in plan")
+	}
+
+	// Distribute to each target
+	for _, target := range targets {
+		syncStart := time.Now()
+		syncResult := SyncStatusResult{
+			TargetID:   target,
+			TargetType: "server", // Simplified
+			Success:    true,
+			SyncTime:   0,
+			Version:    configMap.Version,
+		}
+
+		// Simulate configuration sync
+		if err := s.syncConfigurationToTarget(ctx, configMap, target); err != nil {
+			syncResult.Success = false
+			syncResult.Error = err.Error()
+			result.TargetsFailed++
+		} else {
+			result.TargetsReached++
+		}
+
+		syncResult.SyncTime = time.Since(syncStart)
+		result.SyncStatuses = append(result.SyncStatuses, syncResult)
+	}
+
+	result.Success = result.TargetsFailed == 0
+	result.DistributionTime = time.Since(start)
+
+	// Update sync statuses in config map
+	for _, syncStatus := range result.SyncStatuses {
+		status := "synced"
+		errorMsg := ""
+		if !syncStatus.Success {
+			status = "failed"
+			errorMsg = syncStatus.Error
+		}
+		configMap.UpdateSyncStatus(syncStatus.TargetID, syncStatus.TargetType, status, syncStatus.SyncTime, errorMsg)
+	}
+
+	// Update config map in repository
+	if err := s.configMapRepo.Update(ctx, configMap); err != nil {
+		result.Error = fmt.Sprintf("failed to update config map: %v", err)
+		return result, err
+	}
+
+	return result, nil
+}
+
+// executeSynchronization synchronizes configuration to a cluster
+func (s *OrchestrationServiceImpl) executeSynchronization(ctx context.Context, cluster *entities.Cluster, configMap *entities.ConfigMap) error {
+	// Synchronize configuration to all servers in cluster
+	for _, server := range cluster.Servers {
+		if err := s.syncConfigurationToTarget(ctx, configMap, server.ID); err != nil {
+			return fmt.Errorf("failed to sync to server %s: %w", server.ID, err)
+		}
+	}
+
+	return nil
+}
+
+// syncConfigurationToTarget syncs configuration to a specific target
+func (s *OrchestrationServiceImpl) syncConfigurationToTarget(ctx context.Context, configMap *entities.ConfigMap, targetID string) error {
+	// Simulate configuration sync operation
+	time.Sleep(2 * time.Second)
+
+	// Simulate occasional failures for testing
+	if targetID == "test-fail" {
+		return fmt.Errorf("simulated sync failure")
+	}
+
+	return nil
+}
+
+// validateDistributionTargets validates configuration distribution targets
+func (s *OrchestrationServiceImpl) validateDistributionTargets(ctx context.Context, configMap *entities.ConfigMap) (*ConfigDistributionValidation, error) {
+	validation := &ConfigDistributionValidation{
+		ConfigMapID:    configMap.ID,
+		Valid:          true,
+		TotalTargets:   0,
+		ValidTargets:   0,
+		InvalidTargets: []InvalidTarget{},
+		ValidatedAt:    time.Now(),
+	}
+
+	// Validate cluster targets
+	for _, clusterID := range configMap.Target.ClusterIDs {
+		validation.TotalTargets++
+		_, err := s.clusterRepo.GetByID(ctx, entities.ClusterID(clusterID))
+		if err != nil {
+			validation.Valid = false
+			validation.InvalidTargets = append(validation.InvalidTargets, InvalidTarget{
+				TargetID:   clusterID,
+				TargetType: "cluster",
+				Reason:     "cluster not found",
+				Error:      err.Error(),
+			})
+		} else {
+			validation.ValidTargets++
+		}
+	}
+
+	// Validate server targets
+	for _, serverID := range configMap.Target.ServerIDs {
+		validation.TotalTargets++
+		_, err := s.healthRepo.GetByServerID(ctx, serverID)
+		if err != nil {
+			validation.Valid = false
+			validation.InvalidTargets = append(validation.InvalidTargets, InvalidTarget{
+				TargetID:   serverID,
+				TargetType: "server",
+				Reason:     "server not found or unhealthy",
+				Error:      err.Error(),
+			})
+		} else {
+			validation.ValidTargets++
+		}
+	}
+
+	// Add warnings for empty target lists
+	if validation.TotalTargets == 0 {
+		validation.Warnings = append(validation.Warnings, "No distribution targets specified")
+	}
+
+	return validation, nil
+}
+
+// findRollbackTarget finds a suitable rollback target
+func (s *OrchestrationServiceImpl) findRollbackTarget(ctx context.Context, deployment *entities.Deployment) (*entities.Deployment, error) {
+	// Find the most recent successful deployment for the same service
+	deployments, err := s.deploymentRepo.ListByClusterID(ctx, deployment.Target.ClusterID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list deployments: %w", err)
+	}
+
+	// Find suitable rollback target
+	for _, dep := range deployments {
+		if dep.ID != deployment.ID &&
+			dep.ServiceName == deployment.ServiceName &&
+			dep.Status == entities.DeploymentStatusSucceeded &&
+			dep.CreatedAt.Before(deployment.CreatedAt) {
+			return dep, nil
+		}
+	}
+
+	return nil, fmt.Errorf("no suitable rollback target found")
+}
+
+// executeRollback executes rollback operation
+func (s *OrchestrationServiceImpl) executeRollback(ctx context.Context, deployment *entities.Deployment, targetDeployment *entities.Deployment) (*RollbackResult, error) {
+	start := time.Now()
+
+	result := &RollbackResult{
+		DeploymentID:    deployment.ID,
+		TargetVersion:   targetDeployment.Version,
+		RollbackType:    "manual",
+		AffectedServers: deployment.Target.ServerIDs,
+		RollbackSteps:   []RollbackStep{},
+		Success:         false,
+	}
+
+	// Execute rollback steps
+	steps := []RollbackStep{
+		{ID: "stop_current", Description: "Stop current version", Status: "pending"},
+		{ID: "restore_config", Description: "Restore previous configuration", Status: "pending"},
+		{ID: "start_previous", Description: "Start previous version", Status: "pending"},
+		{ID: "validate", Description: "Validate rollback", Status: "pending"},
+	}
+
+	for i := range steps {
+		stepStart := time.Now() // Track step execution time
+		steps[i].Status = "running"
+
+		// Simulate step execution
+		time.Sleep(30 * time.Second)
+
+		steps[i].Status = "completed"
+		steps[i].Duration = time.Since(stepStart)
+	}
+
+	result.RollbackSteps = steps
+	result.Success = true
+	result.RollbackTime = time.Since(start)
+
+	// Update deployment status
+	deployment.Status = entities.DeploymentStatusRolledBack
+	if err := s.deploymentRepo.Update(ctx, deployment); err != nil {
+		result.Success = false
+		result.Error = fmt.Sprintf("failed to update deployment: %v", err)
+		return result, err
+	}
+
+	return result, nil
+}
+
+// calculateCapacityMetrics calculates capacity metrics for a cluster
+func (s *OrchestrationServiceImpl) calculateCapacityMetrics(cluster *entities.Cluster, healthStatuses []*entities.HealthStatus) (*CapacityEvaluation, error) {
+	// Calculate current capacity
+	currentCapacity := CapacityMetrics{
+		TotalServers:   len(cluster.Servers),
+		ActiveServers:  cluster.ActiveServers,
+		TotalCPU:       float64(len(cluster.Servers)) * 4.0, // 4 CPUs per server
+		TotalMemory:    int64(len(cluster.Servers)) * 16 * 1024 * 1024 * 1024, // 16GB per server
+		TotalDisk:      int64(len(cluster.Servers)) * 1024 * 1024 * 1024 * 1024, // 1TB per server
+		TotalBandwidth: int64(len(cluster.Servers)) * 1000 * 1024 * 1024, // 1Gbps per server
+		MaxConnections: len(cluster.Servers) * 10000, // 10k connections per server
+	}
+
+	// Calculate utilization metrics (simulated)
+	utilization := UtilizationMetrics{
+		CPUUtilization:        60.0, // 60% CPU utilization
+		MemoryUtilization:     70.0, // 70% memory utilization
+		DiskUtilization:       40.0, // 40% disk utilization
+		NetworkUtilization:    30.0, // 30% network utilization
+		ConnectionUtilization: 50.0, // 50% connection utilization
+		OverallUtilization:    54.0, // Average utilization
+	}
+
+	// Identify bottlenecks
+	bottlenecks := []Bottleneck{}
+	if utilization.CPUUtilization > 80.0 {
+		bottlenecks = append(bottlenecks, Bottleneck{
+			Type:         "cpu",
+			Severity:     "high",
+			Description:  "CPU utilization is above 80%",
+			Impact:       "Performance degradation",
+			Threshold:    80.0,
+			CurrentValue: utilization.CPUUtilization,
+			Recommendation: "Scale up cluster or optimize workload",
+		})
+	}
+
+	if utilization.MemoryUtilization > 85.0 {
+		bottlenecks = append(bottlenecks, Bottleneck{
+			Type:         "memory",
+			Severity:     "high",
+			Description:  "Memory utilization is above 85%",
+			Impact:       "Risk of OOM errors",
+			Threshold:    85.0,
+			CurrentValue: utilization.MemoryUtilization,
+			Recommendation: "Add more servers or increase memory per server",
+		})
+	}
+
+	// Generate scaling recommendations
+	recommendations := []ScalingRecommendation{}
+	if utilization.OverallUtilization > 75.0 {
+		recommendations = append(recommendations, ScalingRecommendation{
+			Type:             "scale_up",
+			Resource:         "servers",
+			CurrentValue:     len(cluster.Servers),
+			RecommendedValue: len(cluster.Servers) + 2,
+			Reason:           "Overall utilization is above 75%",
+			Priority:         "high",
+			Impact:           "Improved performance and reliability",
+			Cost:             "medium",
+			Timeline:         "immediate",
+		})
+	}
+
+	if utilization.OverallUtilization < 30.0 {
+		recommendations = append(recommendations, ScalingRecommendation{
+			Type:             "scale_down",
+			Resource:         "servers",
+			CurrentValue:     len(cluster.Servers),
+			RecommendedValue: len(cluster.Servers) - 1,
+			Reason:           "Overall utilization is below 30%",
+			Priority:         "medium",
+			Impact:           "Cost savings",
+			Cost:             "low",
+			Timeline:         "next_maintenance_window",
+		})
+	}
+
+	evaluation := &CapacityEvaluation{
+		ClusterID:              cluster.ID,
+		CurrentCapacity:        currentCapacity,
+		Utilization:            utilization,
+		Bottlenecks:            bottlenecks,
+		ScalingRecommendations: recommendations,
+		EvaluatedAt:            time.Now(),
+	}
+
+	return evaluation, nil
+}
+
+// createScalingPlan creates a scaling plan based on demand forecast
+func (s *OrchestrationServiceImpl) createScalingPlan(ctx context.Context, cluster *entities.Cluster, demand *DemandForecast) (*ScalingPlan, error) {
+	planID := fmt.Sprintf("scaling-plan-%d", time.Now().Unix())
+
+	// Calculate required scaling actions based on demand
+	currentServers := len(cluster.Servers)
+	requiredServers := int(float64(currentServers) * (1.0 + demand.GrowthRate))
+
+	scalingActions := []ScalingAction{}
+	if requiredServers > currentServers {
+		scalingActions = append(scalingActions, ScalingAction{
+			ID:          "scale_up_action",
+			Type:        "scale_up",
+			Resource:    "servers",
+			From:        currentServers,
+			To:          requiredServers,
+			Trigger:     "demand_forecast",
+			Condition:   fmt.Sprintf("expected_load > %f", demand.ExpectedLoad),
+			ScheduledAt: time.Now().Add(demand.Period / 4), // Scale before peak
+			Priority:    "high",
+		})
+	}
+
+	// Create resource plan
+	resourcePlan := ResourcePlan{
+		CPUAllocation:     make(map[string]float64),
+		MemoryAllocation:  make(map[string]int64),
+		DiskAllocation:    make(map[string]int64),
+		NetworkAllocation: make(map[string]int64),
+		TotalCost:         float64(requiredServers) * 100.0, // $100 per server
+	}
+
+	// Create timeline
+	timeline := []TimelineEvent{
+		{
+			Timestamp:   time.Now().Add(demand.Period / 4),
+			Event:       "scale_up",
+			Description: fmt.Sprintf("Scale from %d to %d servers", currentServers, requiredServers),
+			Impact:      "increased_capacity",
+			Duration:    30 * time.Minute,
+		},
+	}
+
+	// Create cost estimate
+	costEstimate := CostEstimate{
+		CurrentCost:   float64(currentServers) * 100.0,
+		ProjectedCost: float64(requiredServers) * 100.0,
+		Savings:       0.0,
+		ROI:           1.2, // 20% ROI from improved performance
+		PaybackPeriod: 30 * 24 * time.Hour, // 30 days
+	}
+
+	if requiredServers < currentServers {
+		costEstimate.Savings = float64(currentServers-requiredServers) * 100.0
+	}
+
+	plan := &ScalingPlan{
+		ClusterID:      cluster.ID,
+		PlanID:         planID,
+		DemandForecast: *demand,
+		ScalingActions: scalingActions,
+		ResourcePlan:   resourcePlan,
+		Timeline:       timeline,
+		CostEstimate:   costEstimate,
+		Risks:          s.assessScalingRisks(cluster, demand),
+		CreatedAt:      time.Now(),
+		ValidUntil:     time.Now().Add(demand.Period),
+	}
+
+	return plan, nil
+}
+
+// assessScalingRisks assesses risks for scaling operations
+func (s *OrchestrationServiceImpl) assessScalingRisks(cluster *entities.Cluster, demand *DemandForecast) []Risk {
+	risks := []Risk{}
+
+	if demand.GrowthRate > 0.5 { // 50% growth
+		risks = append(risks, Risk{
+			ID:          "rapid_scaling",
+			Type:        "operational",
+			Description: "Rapid scaling may cause instability",
+			Probability: 0.3,
+			Impact:      "medium",
+			Severity:    "medium",
+			Mitigation:  "Gradual scaling with monitoring",
+		})
+	}
+
+	if demand.ConfidenceLevel < 0.8 {
+		risks = append(risks, Risk{
+			ID:          "forecast_uncertainty",
+			Type:        "planning",
+			Description: "Low confidence in demand forecast",
+			Probability: 0.6,
+			Impact:      "high",
+			Severity:    "medium",
+			Mitigation:  "Conservative scaling with frequent review",
+		})
+	}
+
+	return risks
+}
+
+// analyzeResourceUtilization analyzes current resource utilization
+func (s *OrchestrationServiceImpl) analyzeResourceUtilization(ctx context.Context, cluster *entities.Cluster) (*ResourceState, error) {
+	// Get health statuses for resource utilization data
+	_, err := s.healthRepo.GetByClusterID(ctx, string(cluster.ID))
+	if err != nil {
+		return nil, fmt.Errorf("failed to get health statuses: %w", err)
+	}
+
+	// Analyze current state (simplified)
+	// healthStatuses would be used for detailed resource analysis
+	state := &ResourceState{
+		Servers:            len(cluster.Servers),
+		CPUUtilization:     65.0,  // Simulated values
+		MemoryUtilization:  72.0,
+		DiskUtilization:    45.0,
+		NetworkUtilization: 38.0,
+		ResourceWaste:      make(map[string]float64),
+		Bottlenecks:        []string{},
+	}
+
+	// Identify resource waste
+	if state.CPUUtilization < 30.0 {
+		state.ResourceWaste["cpu"] = 30.0 - state.CPUUtilization
+	}
+
+	if state.MemoryUtilization < 40.0 {
+		state.ResourceWaste["memory"] = 40.0 - state.MemoryUtilization
+	}
+
+	// Identify bottlenecks
+	if state.CPUUtilization > 80.0 {
+		state.Bottlenecks = append(state.Bottlenecks, "cpu")
+	}
+
+	if state.MemoryUtilization > 85.0 {
+		state.Bottlenecks = append(state.Bottlenecks, "memory")
+	}
+
+	return state, nil
+}
+
+// generateOptimizations generates optimization recommendations
+func (s *OrchestrationServiceImpl) generateOptimizations(currentState *ResourceState) ([]Optimization, error) {
+	optimizations := []Optimization{}
+
+	// CPU optimization
+	if waste, exists := currentState.ResourceWaste["cpu"]; exists && waste > 20.0 {
+		optimizations = append(optimizations, Optimization{
+			ID:          "cpu_optimization",
+			Type:        "resource_consolidation",
+			Description: "Consolidate CPU resources to reduce waste",
+			Impact:      waste,
+			Complexity:  "medium",
+			Risk:        "low",
+			Priority:    "high",
+		})
+	}
+
+	// Memory optimization
+	if waste, exists := currentState.ResourceWaste["memory"]; exists && waste > 25.0 {
+		optimizations = append(optimizations, Optimization{
+			ID:          "memory_optimization",
+			Type:        "memory_tuning",
+			Description: "Optimize memory allocation and usage",
+			Impact:      waste,
+			Complexity:  "low",
+			Risk:        "low",
+			Priority:    "medium",
+		})
+	}
+
+	// Server consolidation
+	if len(currentState.ResourceWaste) > 2 {
+		optimizations = append(optimizations, Optimization{
+			ID:          "server_consolidation",
+			Type:        "consolidation",
+			Description: "Consolidate workloads to reduce server count",
+			Impact:      20.0, // 20% cost reduction
+			Complexity:  "high",
+			Risk:        "medium",
+			Priority:    "low",
+		})
+	}
+
+	return optimizations, nil
+}

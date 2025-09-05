@@ -1,0 +1,612 @@
+package entities
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
+	"net"
+	"time"
+)
+
+// AgentID represents a unique identifier for an agent
+type AgentID string
+
+// String returns the string representation of AgentID
+func (id AgentID) String() string {
+	return string(id)
+}
+
+// AgentStatus represents the current state of an agent
+type AgentStatus string
+
+const (
+	AgentStatusRegistering AgentStatus = "registering"
+	AgentStatusActive      AgentStatus = "active"
+	AgentStatusInactive    AgentStatus = "inactive"
+	AgentStatusSuspended   AgentStatus = "suspended"
+	AgentStatusDegraded    AgentStatus = "degraded"
+	AgentStatusOffline     AgentStatus = "offline"
+	AgentStatusTerminated  AgentStatus = "terminated"
+)
+
+// AgentType represents the type/role of the agent
+type AgentType string
+
+const (
+	AgentTypeVPNServer     AgentType = "vpn_server"
+	AgentTypeVPNClient     AgentType = "vpn_client"
+	AgentTypeMonitor       AgentType = "monitor"
+	AgentTypeProbe         AgentType = "probe"
+	AgentTypeFirewall      AgentType = "firewall"
+	AgentTypeLoadBalancer  AgentType = "load_balancer"
+	AgentTypeSecurityAgent AgentType = "security_agent"
+)
+
+// Platform represents the platform information
+type Platform struct {
+	OS           string `json:"os" validate:"required"`           // linux, windows, darwin, freebsd
+	Architecture string `json:"architecture" validate:"required"` // amd64, arm64, 386
+	Version      string `json:"version,omitempty"`                // OS version
+	Kernel       string `json:"kernel,omitempty"`                 // Kernel version
+	Distribution string `json:"distribution,omitempty"`           // Ubuntu, CentOS, Windows 10, etc.
+}
+
+// NetworkInfo represents agent network configuration
+type NetworkInfo struct {
+	PublicIP    net.IP   `json:"public_ip,omitempty"`
+	PrivateIP   net.IP   `json:"private_ip,omitempty"`
+	MACAddress  string   `json:"mac_address,omitempty"`
+	Interfaces  []string `json:"interfaces,omitempty"`
+	Hostname    string   `json:"hostname,omitempty"`
+	FQDN        string   `json:"fqdn,omitempty"`
+	ListenPorts []int    `json:"listen_ports,omitempty"`
+}
+
+// Capabilities represents agent capabilities
+type Capabilities struct {
+	SupportedProtocols []string          `json:"supported_protocols,omitempty"`
+	Features           []string          `json:"features,omitempty"`
+	MaxConnections     int               `json:"max_connections,omitempty"`
+	ResourceLimits     map[string]string `json:"resource_limits,omitempty"`
+	Extensions         []string          `json:"extensions,omitempty"`
+}
+
+// HealthStatus represents agent health information
+type HealthStatus struct {
+	Status              AgentStatus        `json:"status"`
+	LastHeartbeat       time.Time          `json:"last_heartbeat"`
+	ResponseTime        int64              `json:"response_time_ms"`
+	HealthScore         int                `json:"health_score" validate:"min=0,max=100"`
+	ErrorRate           float64            `json:"error_rate" validate:"min=0,max=1"`
+	ResourceUsage       map[string]float64 `json:"resource_usage,omitempty"`
+	ConsecutiveFailures int                `json:"consecutive_failures"`
+	AvailabilityScore   float64            `json:"availability_score" validate:"min=0,max=1"`
+}
+
+// VersionInfo represents agent version information
+type VersionInfo struct {
+	Version        string `json:"version" validate:"required"`
+	BuildNumber    string `json:"build_number,omitempty"`
+	BuildDate      string `json:"build_date,omitempty"`
+	GitCommit      string `json:"git_commit,omitempty"`
+	GoVersion      string `json:"go_version,omitempty"`
+	Compatible     bool   `json:"compatible"`
+	UpdateRequired bool   `json:"update_required"`
+	UpdateVersion  string `json:"update_version,omitempty"`
+}
+
+// Agent represents a distributed agent in the VPN infrastructure
+type Agent struct {
+	ID          AgentID     `json:"id" validate:"required"`
+	Name        string      `json:"name" validate:"required,min=3,max=100"`
+	Type        AgentType   `json:"type" validate:"required"`
+	Status      AgentStatus `json:"status" validate:"required"`
+	Description string      `json:"description,omitempty"`
+	Environment string      `json:"environment" validate:"required"` // production, staging, development
+
+	// Registration details
+	RegisteredAt    time.Time  `json:"registered_at"`
+	RegisteredBy    string     `json:"registered_by,omitempty"`
+	ActivatedAt     *time.Time `json:"activated_at,omitempty"`
+	ActivationToken string     `json:"activation_token,omitempty"`
+
+	// Platform and location
+	Platform    Platform               `json:"platform" validate:"required"`
+	NetworkInfo NetworkInfo            `json:"network_info"`
+	Location    map[string]interface{} `json:"location,omitempty"` // Geographic location, data center, etc.
+
+	// Version and capabilities
+	Version      VersionInfo  `json:"version" validate:"required"`
+	Capabilities Capabilities `json:"capabilities"`
+
+	// Health monitoring
+	Health            HealthStatus `json:"health"`
+	HeartbeatInterval int          `json:"heartbeat_interval" validate:"min=5,max=3600"` // seconds
+
+	// Configuration
+	Configuration map[string]interface{} `json:"configuration,omitempty"`
+
+	// Certificate management
+	CertificateID  string     `json:"certificate_id,omitempty"`
+	CertExpiry     *time.Time `json:"certificate_expiry,omitempty"`
+	CertRenewalDue bool       `json:"certificate_renewal_due"`
+
+	// Group and tags
+	GroupIDs []string          `json:"group_ids,omitempty"`
+	Tags     map[string]string `json:"tags,omitempty"`
+	Labels   map[string]string `json:"labels,omitempty"`
+
+	// Monitoring and alerting
+	AlertRules    []string `json:"alert_rules,omitempty"`
+	Notifications []string `json:"notifications,omitempty"`
+
+	// Metrics and statistics
+	Metrics    map[string]float64 `json:"metrics,omitempty"`
+	Statistics AgentStatistics    `json:"statistics"`
+
+	// Audit and lifecycle
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	LastSeenAt    *time.Time `json:"last_seen_at,omitempty"`
+	DeactivatedAt *time.Time `json:"deactivated_at,omitempty"`
+	TerminatedAt  *time.Time `json:"terminated_at,omitempty"`
+
+	// GDPR compliance
+	DataRetention time.Duration `json:"data_retention,omitempty"`
+	ConsentGiven  bool          `json:"consent_given"`
+	ConsentDate   *time.Time    `json:"consent_date,omitempty"`
+}
+
+// AgentStatistics contains operational statistics
+type AgentStatistics struct {
+	TotalUptime         time.Duration `json:"total_uptime"`
+	AvailabilityPercent float64       `json:"availability_percent"`
+	TotalConnections    int64         `json:"total_connections"`
+	ActiveConnections   int           `json:"active_connections"`
+	DataTransferred     int64         `json:"data_transferred_bytes"`
+	TotalRequests       int64         `json:"total_requests"`
+	SuccessfulRequests  int64         `json:"successful_requests"`
+	FailedRequests      int64         `json:"failed_requests"`
+	ErrorRate           float64       `json:"error_rate"`
+	LastRestart         *time.Time    `json:"last_restart,omitempty"`
+	RestartCount        int           `json:"restart_count"`
+}
+
+// NewAgent creates a new agent with ULTRATHINK security validation
+func NewAgent(name, agentType, environment string, platform Platform) (*Agent, error) {
+	// ULTRATHINK: Input validation
+	if err := validateAgentCreation(name, agentType, environment, platform); err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+	agentID := generateAgentID(name, platform)
+	activationToken := generateActivationToken()
+
+	agent := &Agent{
+		ID:              agentID,
+		Name:            name,
+		Type:            AgentType(agentType),
+		Status:          AgentStatusRegistering,
+		Environment:     environment,
+		RegisteredAt:    now,
+		ActivationToken: activationToken,
+		Platform:        platform,
+		Version:         VersionInfo{Compatible: true},
+		Health: HealthStatus{
+			Status:            AgentStatusRegistering,
+			HealthScore:       100,
+			ErrorRate:         0.0,
+			AvailabilityScore: 1.0,
+		},
+		HeartbeatInterval: 30, // Default 30 seconds
+		Configuration:     make(map[string]interface{}),
+		GroupIDs:          []string{},
+		Tags:              make(map[string]string),
+		Labels:            make(map[string]string),
+		Metrics:           make(map[string]float64),
+		Statistics: AgentStatistics{
+			AvailabilityPercent: 100.0,
+			ErrorRate:           0.0,
+		},
+		ConsentGiven: true,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	}
+
+	return agent, nil
+}
+
+// validateAgentCreation validates agent creation parameters
+func validateAgentCreation(name, agentType, environment string, platform Platform) error {
+	if name == "" {
+		return fmt.Errorf("agent name cannot be empty")
+	}
+	if len(name) < 3 || len(name) > 100 {
+		return fmt.Errorf("agent name must be between 3 and 100 characters")
+	}
+	if !isValidAgentType(agentType) {
+		return fmt.Errorf("invalid agent type: %s", agentType)
+	}
+	if !isValidEnvironment(environment) {
+		return fmt.Errorf("invalid environment: %s", environment)
+	}
+	if platform.OS == "" || platform.Architecture == "" {
+		return fmt.Errorf("platform OS and architecture are required")
+	}
+	return nil
+}
+
+// generateAgentID generates a unique agent ID using name and platform
+func generateAgentID(name string, platform Platform) AgentID {
+	data := fmt.Sprintf("%s-%s-%s-%d", name, platform.OS, platform.Architecture, time.Now().UnixNano())
+	hash := sha256.Sum256([]byte(data))
+	return AgentID(fmt.Sprintf("agent-%x", hash[:8]))
+}
+
+// generateActivationToken generates a secure activation token
+func generateActivationToken() string {
+	bytes := make([]byte, 32)
+	rand.Read(bytes)
+	return base64.URLEncoding.EncodeToString(bytes)
+}
+
+// isValidAgentType validates agent type
+func isValidAgentType(agentType string) bool {
+	validTypes := []string{
+		string(AgentTypeVPNServer),
+		string(AgentTypeVPNClient),
+		string(AgentTypeMonitor),
+		string(AgentTypeProbe),
+		string(AgentTypeFirewall),
+		string(AgentTypeLoadBalancer),
+		string(AgentTypeSecurityAgent),
+	}
+	for _, t := range validTypes {
+		if t == agentType {
+			return true
+		}
+	}
+	return false
+}
+
+// isValidEnvironment validates environment
+func isValidEnvironment(env string) bool {
+	validEnvs := []string{"production", "staging", "development", "testing"}
+	for _, e := range validEnvs {
+		if e == env {
+			return true
+		}
+	}
+	return false
+}
+
+// Validate validates the agent entity
+func (a *Agent) Validate() error {
+	// ULTRATHINK: Comprehensive validation
+	if a.ID == "" {
+		return fmt.Errorf("agent ID cannot be empty")
+	}
+	if a.Name == "" {
+		return fmt.Errorf("agent name cannot be empty")
+	}
+	if len(a.Name) < 3 || len(a.Name) > 100 {
+		return fmt.Errorf("agent name must be between 3 and 100 characters")
+	}
+	if !isValidAgentType(string(a.Type)) {
+		return fmt.Errorf("invalid agent type: %s", a.Type)
+	}
+	if !isValidAgentStatus(a.Status) {
+		return fmt.Errorf("invalid agent status: %s", a.Status)
+	}
+	if !isValidEnvironment(a.Environment) {
+		return fmt.Errorf("invalid environment: %s", a.Environment)
+	}
+	if a.Platform.OS == "" || a.Platform.Architecture == "" {
+		return fmt.Errorf("platform OS and architecture are required")
+	}
+	if a.HeartbeatInterval < 5 || a.HeartbeatInterval > 3600 {
+		return fmt.Errorf("heartbeat interval must be between 5 and 3600 seconds")
+	}
+	return nil
+}
+
+// isValidAgentStatus validates agent status
+func isValidAgentStatus(status AgentStatus) bool {
+	validStatuses := []AgentStatus{
+		AgentStatusRegistering,
+		AgentStatusActive,
+		AgentStatusInactive,
+		AgentStatusSuspended,
+		AgentStatusDegraded,
+		AgentStatusOffline,
+		AgentStatusTerminated,
+	}
+	for _, s := range validStatuses {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
+// Activate activates the agent after successful registration
+func (a *Agent) Activate(activatedBy string) error {
+	if a.Status != AgentStatusRegistering {
+		return fmt.Errorf("agent must be in registering status to activate")
+	}
+
+	now := time.Now()
+	a.Status = AgentStatusActive
+	a.ActivatedAt = &now
+	a.Health.Status = AgentStatusActive
+	a.Health.LastHeartbeat = now
+	a.UpdatedAt = now
+
+	if activatedBy != "" {
+		// Record activation in metadata or audit log
+		if a.Configuration == nil {
+			a.Configuration = make(map[string]interface{})
+		}
+		a.Configuration["activated_by"] = activatedBy
+	}
+
+	return nil
+}
+
+// RecordHeartbeat records a heartbeat from the agent
+func (a *Agent) RecordHeartbeat(responseTime int64, metrics map[string]float64) {
+	now := time.Now()
+
+	// Update health status
+	a.Health.LastHeartbeat = now
+	a.Health.ResponseTime = responseTime
+	a.Health.ConsecutiveFailures = 0
+
+	// Update metrics
+	if metrics != nil {
+		for k, v := range metrics {
+			a.Metrics[k] = v
+		}
+	}
+
+	// Update status based on response time and metrics
+	a.updateHealthStatus()
+
+	a.LastSeenAt = &now
+	a.UpdatedAt = now
+}
+
+// RecordFailedHeartbeat records a failed heartbeat attempt
+func (a *Agent) RecordFailedHeartbeat() {
+	a.Health.ConsecutiveFailures++
+
+	// Update status based on consecutive failures
+	if a.Health.ConsecutiveFailures >= 3 {
+		a.Health.Status = AgentStatusOffline
+		a.Status = AgentStatusOffline
+	} else if a.Health.ConsecutiveFailures >= 1 {
+		a.Health.Status = AgentStatusDegraded
+		a.Status = AgentStatusDegraded
+	}
+
+	a.updateHealthStatus()
+	a.UpdatedAt = time.Now()
+}
+
+// updateHealthStatus updates the health score based on various metrics
+func (a *Agent) updateHealthStatus() {
+	score := 100
+
+	// Deduct points for consecutive failures
+	score -= a.Health.ConsecutiveFailures * 20
+
+	// Deduct points for high response time
+	if a.Health.ResponseTime > 5000 { // > 5 seconds
+		score -= 30
+	} else if a.Health.ResponseTime > 1000 { // > 1 second
+		score -= 10
+	}
+
+	// Deduct points for high error rate
+	if a.Health.ErrorRate > 0.1 { // > 10%
+		score -= 40
+	} else if a.Health.ErrorRate > 0.05 { // > 5%
+		score -= 20
+	}
+
+	// Ensure score doesn't go below 0
+	if score < 0 {
+		score = 0
+	}
+
+	a.Health.HealthScore = score
+
+	// Update availability score
+	if a.Statistics.TotalRequests > 0 {
+		a.Health.AvailabilityScore = float64(a.Statistics.SuccessfulRequests) / float64(a.Statistics.TotalRequests)
+		a.Statistics.AvailabilityPercent = a.Health.AvailabilityScore * 100
+	}
+}
+
+// IsOnline checks if the agent is currently online
+func (a *Agent) IsOnline() bool {
+	if a.Health.LastHeartbeat.IsZero() {
+		return false
+	}
+
+	// Consider offline if last heartbeat is older than 3x heartbeat interval
+	maxAge := time.Duration(a.HeartbeatInterval*3) * time.Second
+	return time.Since(a.Health.LastHeartbeat) <= maxAge
+}
+
+// IsHealthy checks if the agent is healthy
+func (a *Agent) IsHealthy() bool {
+	return a.Health.HealthScore >= 70 && a.IsOnline()
+}
+
+// RequiresCertificateRenewal checks if certificate renewal is required
+func (a *Agent) RequiresCertificateRenewal() bool {
+	if a.CertExpiry == nil {
+		return false
+	}
+
+	// Renewal required if expiry is within 30 days
+	return time.Until(*a.CertExpiry) <= 30*24*time.Hour
+}
+
+// AddToGroup adds the agent to a group
+func (a *Agent) AddToGroup(groupID string) {
+	for _, gid := range a.GroupIDs {
+		if gid == groupID {
+			return // Already in group
+		}
+	}
+	a.GroupIDs = append(a.GroupIDs, groupID)
+	a.UpdatedAt = time.Now()
+}
+
+// RemoveFromGroup removes the agent from a group
+func (a *Agent) RemoveFromGroup(groupID string) {
+	groups := []string{}
+	for _, gid := range a.GroupIDs {
+		if gid != groupID {
+			groups = append(groups, gid)
+		}
+	}
+	a.GroupIDs = groups
+	a.UpdatedAt = time.Now()
+}
+
+// AddTag adds a tag to the agent
+func (a *Agent) AddTag(key, value string) {
+	if a.Tags == nil {
+		a.Tags = make(map[string]string)
+	}
+	a.Tags[key] = value
+	a.UpdatedAt = time.Now()
+}
+
+// RemoveTag removes a tag from the agent
+func (a *Agent) RemoveTag(key string) {
+	if a.Tags != nil {
+		delete(a.Tags, key)
+		a.UpdatedAt = time.Now()
+	}
+}
+
+// HasTag checks if the agent has a specific tag
+func (a *Agent) HasTag(key, value string) bool {
+	if a.Tags == nil {
+		return false
+	}
+	v, exists := a.Tags[key]
+	return exists && v == value
+}
+
+// UpdateVersion updates the agent version information
+func (a *Agent) UpdateVersion(version VersionInfo) {
+	a.Version = version
+	a.UpdatedAt = time.Now()
+}
+
+// Suspend suspends the agent
+func (a *Agent) Suspend(reason string) {
+	a.Status = AgentStatusSuspended
+	a.Health.Status = AgentStatusSuspended
+
+	if a.Configuration == nil {
+		a.Configuration = make(map[string]interface{})
+	}
+	a.Configuration["suspension_reason"] = reason
+	a.Configuration["suspended_at"] = time.Now()
+
+	a.UpdatedAt = time.Now()
+}
+
+// Resume resumes a suspended agent
+func (a *Agent) Resume() {
+	if a.Status == AgentStatusSuspended {
+		a.Status = AgentStatusActive
+		a.Health.Status = AgentStatusActive
+
+		if a.Configuration != nil {
+			delete(a.Configuration, "suspension_reason")
+			delete(a.Configuration, "suspended_at")
+		}
+
+		a.UpdatedAt = time.Now()
+	}
+}
+
+// Terminate terminates the agent
+func (a *Agent) Terminate(reason string) {
+	now := time.Now()
+	a.Status = AgentStatusTerminated
+	a.Health.Status = AgentStatusTerminated
+	a.TerminatedAt = &now
+
+	if a.Configuration == nil {
+		a.Configuration = make(map[string]interface{})
+	}
+	a.Configuration["termination_reason"] = reason
+
+	a.UpdatedAt = now
+}
+
+// GetDisplayName returns a display name for the agent
+func (a *Agent) GetDisplayName() string {
+	if a.Name != "" {
+		return a.Name
+	}
+	return string(a.ID)
+}
+
+// GetShortID returns a shortened version of the agent ID for display
+func (a *Agent) GetShortID() string {
+	id := string(a.ID)
+	if len(id) > 12 {
+		return id[:12] + "..."
+	}
+	return id
+}
+
+// CalculateUptime calculates the agent's uptime
+func (a *Agent) CalculateUptime() time.Duration {
+	if a.ActivatedAt == nil {
+		return 0
+	}
+
+	end := time.Now()
+	if a.TerminatedAt != nil {
+		end = *a.TerminatedAt
+	}
+
+	return end.Sub(*a.ActivatedAt)
+}
+
+// AuditAction represents the type of action being audited
+type AuditAction string
+
+const (
+	AuditActionCreate   AuditAction = "create"
+	AuditActionUpdate   AuditAction = "update"
+	AuditActionDelete   AuditAction = "delete"
+	AuditActionActivate AuditAction = "activate"
+	AuditActionSuspend  AuditAction = "suspend"
+	AuditActionLogin    AuditAction = "login"
+	AuditActionLogout   AuditAction = "logout"
+)
+
+// AuditLog represents an audit log entry
+type AuditLog struct {
+	ID        string                 `json:"id"`
+	Action    AuditAction            `json:"action"`
+	AgentID   AgentID                `json:"agent_id,omitempty"`
+	UserID    string                 `json:"user_id,omitempty"`
+	Timestamp time.Time              `json:"timestamp"`
+	Details   map[string]interface{} `json:"details,omitempty"`
+	IPAddress string                 `json:"ip_address,omitempty"`
+	UserAgent string                 `json:"user_agent,omitempty"`
+}

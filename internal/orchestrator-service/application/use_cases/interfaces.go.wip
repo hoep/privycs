@@ -1,0 +1,569 @@
+package use_cases
+
+import (
+	"context"
+	"time"
+)
+
+// Logger defines logging interface for use cases
+type Logger interface {
+	Debug(msg string, keysAndValues ...interface{})
+	Info(msg string, keysAndValues ...interface{})
+	Warn(msg string, keysAndValues ...interface{})
+	Error(msg string, keysAndValues ...interface{})
+}
+
+// Validator defines validation interface for use cases
+type Validator interface {
+	// Validate validates a struct using validation tags
+	Validate(v interface{}) error
+	
+	// ValidateField validates a single field
+	ValidateField(field interface{}, tag string) error
+	
+	// RegisterValidation registers a custom validation function
+	RegisterValidation(tag string, fn ValidationFunc) error
+}
+
+// ValidationFunc represents a custom validation function
+type ValidationFunc func(field interface{}) bool
+
+// EventPublisher defines event publishing interface for use cases
+type EventPublisher interface {
+	// Publish publishes an event to the event system
+	Publish(ctx context.Context, topic string, event interface{}) error
+	
+	// PublishBatch publishes multiple events in batch
+	PublishBatch(ctx context.Context, events []Event) error
+	
+	// PublishAsync publishes an event asynchronously
+	PublishAsync(ctx context.Context, topic string, event interface{}) error
+}
+
+// Event represents a generic event
+type Event struct {
+	Topic     string      `json:"topic"`
+	Data      interface{} `json:"data"`
+	Timestamp time.Time   `json:"timestamp"`
+	TraceID   string      `json:"trace_id,omitempty"`
+	UserID    string      `json:"user_id,omitempty"`
+}
+
+// MetricsCollector defines metrics collection interface
+type MetricsCollector interface {
+	// Counter operations
+	IncrementCounter(name string, labels map[string]string)
+	AddToCounter(name string, value float64, labels map[string]string)
+	
+	// Gauge operations
+	SetGauge(name string, value float64, labels map[string]string)
+	
+	// Histogram operations
+	ObserveHistogram(name string, value float64, labels map[string]string)
+	
+	// Timer operations
+	StartTimer(name string, labels map[string]string) Timer
+}
+
+// Timer represents a metrics timer
+type Timer interface {
+	Stop()
+}
+
+// CacheManager defines caching interface for use cases
+type CacheManager interface {
+	// Get retrieves a value from cache
+	Get(ctx context.Context, key string, dest interface{}) error
+	
+	// Set stores a value in cache with expiration
+	Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error
+	
+	// Delete removes a value from cache
+	Delete(ctx context.Context, key string) error
+	
+	// Exists checks if a key exists in cache
+	Exists(ctx context.Context, key string) (bool, error)
+	
+	// Clear removes all values from cache
+	Clear(ctx context.Context) error
+	
+	// GetMultiple retrieves multiple values from cache
+	GetMultiple(ctx context.Context, keys []string, dest map[string]interface{}) error
+	
+	// SetMultiple stores multiple values in cache
+	SetMultiple(ctx context.Context, values map[string]interface{}, expiration time.Duration) error
+}
+
+// LockManager defines distributed locking interface
+type LockManager interface {
+	// AcquireLock acquires a distributed lock
+	AcquireLock(ctx context.Context, key string, ttl time.Duration) (Lock, error)
+	
+	// TryLock attempts to acquire a lock without blocking
+	TryLock(ctx context.Context, key string, ttl time.Duration) (Lock, bool, error)
+}
+
+// Lock represents a distributed lock
+type Lock interface {
+	// Unlock releases the lock
+	Unlock(ctx context.Context) error
+	
+	// Refresh extends the lock TTL
+	Refresh(ctx context.Context, ttl time.Duration) error
+	
+	// IsValid checks if the lock is still valid
+	IsValid(ctx context.Context) (bool, error)
+}
+
+// NotificationSender defines notification sending interface
+type NotificationSender interface {
+	// SendEmail sends an email notification
+	SendEmail(ctx context.Context, req EmailRequest) error
+	
+	// SendSMS sends an SMS notification
+	SendSMS(ctx context.Context, req SMSRequest) error
+	
+	// SendSlack sends a Slack notification
+	SendSlack(ctx context.Context, req SlackRequest) error
+	
+	// SendWebhook sends a webhook notification
+	SendWebhook(ctx context.Context, req WebhookRequest) error
+	
+	// SendBatch sends multiple notifications in batch
+	SendBatch(ctx context.Context, notifications []NotificationRequest) error
+}
+
+// NotificationRequest represents a generic notification request
+type NotificationRequest struct {
+	Type    string                 `json:"type"`
+	Target  string                 `json:"target"`
+	Subject string                 `json:"subject,omitempty"`
+	Message string                 `json:"message"`
+	Data    map[string]interface{} `json:"data,omitempty"`
+}
+
+// EmailRequest represents an email notification request
+type EmailRequest struct {
+	To      []string          `json:"to"`
+	CC      []string          `json:"cc,omitempty"`
+	BCC     []string          `json:"bcc,omitempty"`
+	Subject string            `json:"subject"`
+	Body    string            `json:"body"`
+	HTML    bool              `json:"html,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
+}
+
+// SMSRequest represents an SMS notification request
+type SMSRequest struct {
+	To      string `json:"to"`
+	Message string `json:"message"`
+}
+
+// SlackRequest represents a Slack notification request
+type SlackRequest struct {
+	Channel   string            `json:"channel"`
+	Message   string            `json:"message"`
+	Username  string            `json:"username,omitempty"`
+	IconEmoji string            `json:"icon_emoji,omitempty"`
+	Fields    map[string]string `json:"fields,omitempty"`
+}
+
+// WebhookRequest represents a webhook notification request
+type WebhookRequest struct {
+	URL     string            `json:"url"`
+	Method  string            `json:"method"`
+	Headers map[string]string `json:"headers,omitempty"`
+	Body    interface{}       `json:"body"`
+	Timeout time.Duration     `json:"timeout,omitempty"`
+}
+
+// SecurityManager defines security operations interface
+type SecurityManager interface {
+	// Encrypt encrypts data using the configured encryption algorithm
+	Encrypt(ctx context.Context, data []byte) ([]byte, error)
+	
+	// Decrypt decrypts data using the configured encryption algorithm
+	Decrypt(ctx context.Context, encryptedData []byte) ([]byte, error)
+	
+	// Hash creates a cryptographic hash of the input data
+	Hash(data []byte) (string, error)
+	
+	// VerifyHash verifies if the data matches the provided hash
+	VerifyHash(data []byte, hash string) (bool, error)
+	
+	// GenerateToken generates a secure random token
+	GenerateToken(length int) (string, error)
+	
+	// ValidatePermission validates if the user has permission for an operation
+	ValidatePermission(ctx context.Context, userID, resource, action string) (bool, error)
+	
+	// AuditLog logs security events for auditing
+	AuditLog(ctx context.Context, event AuditEvent) error
+}
+
+// AuditEvent represents a security audit event
+type AuditEvent struct {
+	UserID    string                 `json:"user_id"`
+	Action    string                 `json:"action"`
+	Resource  string                 `json:"resource"`
+	Result    string                 `json:"result"`
+	IP        string                 `json:"ip,omitempty"`
+	UserAgent string                 `json:"user_agent,omitempty"`
+	Metadata  map[string]interface{} `json:"metadata,omitempty"`
+	Timestamp time.Time              `json:"timestamp"`
+}
+
+// ConfigManager defines configuration management interface
+type ConfigManager interface {
+	// GetString gets a string configuration value
+	GetString(key string) string
+	
+	// GetInt gets an integer configuration value
+	GetInt(key string) int
+	
+	// GetBool gets a boolean configuration value
+	GetBool(key string) bool
+	
+	// GetDuration gets a duration configuration value
+	GetDuration(key string) time.Duration
+	
+	// GetStringSlice gets a string slice configuration value
+	GetStringSlice(key string) []string
+	
+	// GetStringMap gets a string map configuration value
+	GetStringMap(key string) map[string]string
+	
+	// IsSet checks if a configuration key is set
+	IsSet(key string) bool
+	
+	// SetDefault sets a default value for a configuration key
+	SetDefault(key string, value interface{})
+	
+	// WatchConfig watches for configuration changes
+	WatchConfig(callback ConfigChangeCallback)
+}
+
+// ConfigChangeCallback represents a configuration change callback function
+type ConfigChangeCallback func(key string, oldValue, newValue interface{})
+
+// FileManager defines file operations interface
+type FileManager interface {
+	// Read reads a file and returns its contents
+	Read(ctx context.Context, path string) ([]byte, error)
+	
+	// Write writes data to a file
+	Write(ctx context.Context, path string, data []byte) error
+	
+	// Exists checks if a file exists
+	Exists(ctx context.Context, path string) (bool, error)
+	
+	// Delete deletes a file
+	Delete(ctx context.Context, path string) error
+	
+	// List lists files in a directory
+	List(ctx context.Context, path string) ([]FileInfo, error)
+	
+	// CreateDirectory creates a directory
+	CreateDirectory(ctx context.Context, path string) error
+	
+	// Move moves a file from source to destination
+	Move(ctx context.Context, src, dst string) error
+	
+	// Copy copies a file from source to destination
+	Copy(ctx context.Context, src, dst string) error
+	
+	// GetFileInfo gets file information
+	GetFileInfo(ctx context.Context, path string) (FileInfo, error)
+}
+
+// FileInfo represents file information
+type FileInfo struct {
+	Name         string    `json:"name"`
+	Path         string    `json:"path"`
+	Size         int64     `json:"size"`
+	Mode         string    `json:"mode"`
+	ModifiedTime time.Time `json:"modified_time"`
+	IsDirectory  bool      `json:"is_directory"`
+	Checksum     string    `json:"checksum,omitempty"`
+}
+
+// TemplateEngine defines template rendering interface
+type TemplateEngine interface {
+	// Render renders a template with the provided data
+	Render(templateName string, data interface{}) (string, error)
+	
+	// RenderString renders a template string with the provided data
+	RenderString(template string, data interface{}) (string, error)
+	
+	// LoadTemplate loads a template from file
+	LoadTemplate(path string) error
+	
+	// RegisterFunction registers a custom template function
+	RegisterFunction(name string, fn interface{}) error
+}
+
+// WorkflowEngine defines workflow execution interface
+type WorkflowEngine interface {
+	// ExecuteWorkflow executes a workflow with the provided context
+	ExecuteWorkflow(ctx context.Context, workflowName string, input interface{}) (WorkflowResult, error)
+	
+	// GetWorkflowStatus gets the status of a running workflow
+	GetWorkflowStatus(ctx context.Context, workflowID string) (WorkflowStatus, error)
+	
+	// CancelWorkflow cancels a running workflow
+	CancelWorkflow(ctx context.Context, workflowID string) error
+	
+	// ListWorkflows lists all workflows
+	ListWorkflows(ctx context.Context, filter WorkflowFilter) ([]WorkflowInfo, error)
+}
+
+// WorkflowResult represents the result of a workflow execution
+type WorkflowResult struct {
+	WorkflowID string      `json:"workflow_id"`
+	Status     string      `json:"status"`
+	Output     interface{} `json:"output,omitempty"`
+	Error      string      `json:"error,omitempty"`
+	StartedAt  time.Time   `json:"started_at"`
+	FinishedAt *time.Time  `json:"finished_at,omitempty"`
+	Duration   time.Duration `json:"duration"`
+}
+
+// WorkflowStatus represents the status of a workflow
+type WorkflowStatus struct {
+	WorkflowID    string                 `json:"workflow_id"`
+	WorkflowName  string                 `json:"workflow_name"`
+	Status        string                 `json:"status"`
+	CurrentStep   string                 `json:"current_step,omitempty"`
+	Progress      float64                `json:"progress"`
+	StartedAt     time.Time              `json:"started_at"`
+	LastUpdated   time.Time              `json:"last_updated"`
+	EstimatedTime *time.Duration         `json:"estimated_time,omitempty"`
+	Metadata      map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// WorkflowFilter represents workflow listing filters
+type WorkflowFilter struct {
+	Status      []string  `json:"status,omitempty"`
+	WorkflowName []string `json:"workflow_name,omitempty"`
+	StartedAfter *time.Time `json:"started_after,omitempty"`
+	StartedBefore *time.Time `json:"started_before,omitempty"`
+	UserID      string    `json:"user_id,omitempty"`
+}
+
+// WorkflowInfo represents workflow information
+type WorkflowInfo struct {
+	WorkflowID   string    `json:"workflow_id"`
+	WorkflowName string    `json:"workflow_name"`
+	Status       string    `json:"status"`
+	StartedAt    time.Time `json:"started_at"`
+	FinishedAt   *time.Time `json:"finished_at,omitempty"`
+	Duration     time.Duration `json:"duration"`
+	UserID       string    `json:"user_id,omitempty"`
+}
+
+// Error types for use cases
+
+// UseCaseError represents a generic use case error
+type UseCaseError struct {
+	Type    string `json:"type"`
+	Message string `json:"message"`
+	Code    string `json:"code,omitempty"`
+}
+
+func (e *UseCaseError) Error() string {
+	return e.Message
+}
+
+// NewValidationError creates a new validation error
+func NewValidationError(message string) *UseCaseError {
+	return &UseCaseError{
+		Type:    "validation_error",
+		Message: message,
+		Code:    "VALIDATION_FAILED",
+	}
+}
+
+// NewNotFoundError creates a new not found error
+func NewNotFoundError(message string) *UseCaseError {
+	return &UseCaseError{
+		Type:    "not_found_error",
+		Message: message,
+		Code:    "RESOURCE_NOT_FOUND",
+	}
+}
+
+// NewBusinessLogicError creates a new business logic error
+func NewBusinessLogicError(message string) *UseCaseError {
+	return &UseCaseError{
+		Type:    "business_logic_error",
+		Message: message,
+		Code:    "BUSINESS_RULE_VIOLATION",
+	}
+}
+
+// NewInternalError creates a new internal error
+func NewInternalError(message string) *UseCaseError {
+	return &UseCaseError{
+		Type:    "internal_error",
+		Message: message,
+		Code:    "INTERNAL_SERVER_ERROR",
+	}
+}
+
+// NewConflictError creates a new conflict error
+func NewConflictError(message string) *UseCaseError {
+	return &UseCaseError{
+		Type:    "conflict_error",
+		Message: message,
+		Code:    "RESOURCE_CONFLICT",
+	}
+}
+
+// NewUnauthorizedError creates a new unauthorized error
+func NewUnauthorizedError(message string) *UseCaseError {
+	return &UseCaseError{
+		Type:    "unauthorized_error",
+		Message: message,
+		Code:    "UNAUTHORIZED_ACCESS",
+	}
+}
+
+// NewForbiddenError creates a new forbidden error
+func NewForbiddenError(message string) *UseCaseError {
+	return &UseCaseError{
+		Type:    "forbidden_error",
+		Message: message,
+		Code:    "FORBIDDEN_ACCESS",
+	}
+}
+
+// NewRateLimitError creates a new rate limit error
+func NewRateLimitError(message string) *UseCaseError {
+	return &UseCaseError{
+		Type:    "rate_limit_error",
+		Message: message,
+		Code:    "RATE_LIMIT_EXCEEDED",
+	}
+}
+
+// Result types for common operations
+
+// PaginationResult represents pagination result metadata
+type PaginationResult struct {
+	Page       int `json:"page"`
+	PageSize   int `json:"page_size"`
+	TotalPages int `json:"total_pages"`
+	TotalItems int `json:"total_items"`
+	HasNext    bool `json:"has_next"`
+	HasPrev    bool `json:"has_prev"`
+}
+
+// FilterResult represents filtering result metadata
+type FilterResult struct {
+	Applied   map[string]interface{} `json:"applied"`
+	Available map[string]interface{} `json:"available"`
+}
+
+// SortResult represents sorting result metadata
+type SortResult struct {
+	Field     string `json:"field"`
+	Direction string `json:"direction"`
+	Options   []SortOption `json:"options"`
+}
+
+// SortOption represents a sorting option
+type SortOption struct {
+	Field       string `json:"field"`
+	DisplayName string `json:"display_name"`
+	Type        string `json:"type"`
+}
+
+// SearchResult represents search result metadata
+type SearchResult struct {
+	Query     string  `json:"query"`
+	Total     int     `json:"total"`
+	Took      int64   `json:"took_ms"`
+	MaxScore  float64 `json:"max_score,omitempty"`
+}
+
+// ExportResult represents data export result
+type ExportResult struct {
+	ExportID  string    `json:"export_id"`
+	Format    string    `json:"format"`
+	URL       string    `json:"url,omitempty"`
+	Size      int64     `json:"size_bytes"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// ImportResult represents data import result
+type ImportResult struct {
+	ImportID    string    `json:"import_id"`
+	Status      string    `json:"status"`
+	TotalRecords int      `json:"total_records"`
+	Processed   int       `json:"processed"`
+	Successful  int       `json:"successful"`
+	Failed      int       `json:"failed"`
+	Errors      []ImportError `json:"errors,omitempty"`
+	StartedAt   time.Time `json:"started_at"`
+	FinishedAt  *time.Time `json:"finished_at,omitempty"`
+}
+
+// ImportError represents an import error
+type ImportError struct {
+	Row     int    `json:"row"`
+	Field   string `json:"field,omitempty"`
+	Message string `json:"message"`
+	Value   interface{} `json:"value,omitempty"`
+}
+
+// BatchResult represents batch operation result
+type BatchResult struct {
+	BatchID     string         `json:"batch_id"`
+	Status      string         `json:"status"`
+	Total       int            `json:"total"`
+	Processed   int            `json:"processed"`
+	Successful  int            `json:"successful"`
+	Failed      int            `json:"failed"`
+	Results     []BatchItemResult `json:"results,omitempty"`
+	StartedAt   time.Time      `json:"started_at"`
+	FinishedAt  *time.Time     `json:"finished_at,omitempty"`
+}
+
+// BatchItemResult represents individual batch item result
+type BatchItemResult struct {
+	ID      string      `json:"id"`
+	Status  string      `json:"status"`
+	Result  interface{} `json:"result,omitempty"`
+	Error   string      `json:"error,omitempty"`
+}
+
+// Common context keys
+type ContextKey string
+
+const (
+	// UserIDContextKey is the context key for user ID
+	UserIDContextKey ContextKey = "user_id"
+	
+	// TraceIDContextKey is the context key for trace ID
+	TraceIDContextKey ContextKey = "trace_id"
+	
+	// RequestIDContextKey is the context key for request ID
+	RequestIDContextKey ContextKey = "request_id"
+	
+	// CorrelationIDContextKey is the context key for correlation ID
+	CorrelationIDContextKey ContextKey = "correlation_id"
+	
+	// TenantIDContextKey is the context key for tenant ID
+	TenantIDContextKey ContextKey = "tenant_id"
+	
+	// SessionIDContextKey is the context key for session ID
+	SessionIDContextKey ContextKey = "session_id"
+	
+	// IPAddressContextKey is the context key for IP address
+	IPAddressContextKey ContextKey = "ip_address"
+	
+	// UserAgentContextKey is the context key for user agent
+	UserAgentContextKey ContextKey = "user_agent"
+)

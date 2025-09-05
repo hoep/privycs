@@ -1,0 +1,295 @@
+package dto
+
+import (
+	"time"
+)
+
+// Cluster DTOs for API layer communication
+
+// ClusterCreateRequest represents the request payload for creating a new cluster
+type ClusterCreateRequest struct {
+	Name         string            `json:"name" validate:"required,min=3,max=100"`
+	Description  string            `json:"description,omitempty" validate:"max=500"`
+	Labels       map[string]string `json:"labels,omitempty"`
+	Annotations  map[string]string `json:"annotations,omitempty"`
+	Capacity     ClusterCapacity   `json:"capacity" validate:"required"`
+	NetworkConfig NetworkConfig    `json:"network_config" validate:"required"`
+	SecurityConfig SecurityConfig  `json:"security_config" validate:"required"`
+}
+
+// ClusterUpdateRequest represents the request payload for updating an existing cluster
+type ClusterUpdateRequest struct {
+	ID           string            `json:"id" validate:"required,uuid"`
+	Name         *string           `json:"name,omitempty" validate:"omitempty,min=3,max=100"`
+	Description  *string           `json:"description,omitempty" validate:"omitempty,max=500"`
+	Labels       map[string]string `json:"labels,omitempty"`
+	Annotations  map[string]string `json:"annotations,omitempty"`
+	Capacity     *ClusterCapacity  `json:"capacity,omitempty"`
+	NetworkConfig *NetworkConfig   `json:"network_config,omitempty"`
+	SecurityConfig *SecurityConfig `json:"security_config,omitempty"`
+}
+
+// ClusterResponse represents the response payload for cluster operations
+type ClusterResponse struct {
+	ID              string                 `json:"id"`
+	Name            string                 `json:"name"`
+	Description     string                 `json:"description,omitempty"`
+	Labels          map[string]string      `json:"labels,omitempty"`
+	Annotations     map[string]string      `json:"annotations,omitempty"`
+	Status          string                 `json:"status"`
+	Capacity        ClusterCapacityStatus  `json:"capacity"`
+	NetworkConfig   NetworkConfigStatus    `json:"network_config"`
+	SecurityConfig  SecurityConfigStatus   `json:"security_config"`
+	Servers         []ServerResponse       `json:"servers"`
+	HealthStatus    HealthSummary          `json:"health_status"`
+	CreatedAt       time.Time              `json:"created_at"`
+	UpdatedAt       time.Time              `json:"updated_at"`
+	Version         string                 `json:"version"`
+}
+
+// ClusterListResponse represents the response payload for listing clusters
+type ClusterListResponse struct {
+	Clusters   []ClusterSummary `json:"clusters"`
+	Pagination PaginationInfo   `json:"pagination"`
+	Filters    FilterInfo       `json:"filters"`
+}
+
+// ClusterSummary represents a summarized view of cluster information
+type ClusterSummary struct {
+	ID              string            `json:"id"`
+	Name            string            `json:"name"`
+	Description     string            `json:"description,omitempty"`
+	Status          string            `json:"status"`
+	ServerCount     int               `json:"server_count"`
+	HealthyServers  int               `json:"healthy_servers"`
+	TotalCapacity   CapacitySummary   `json:"total_capacity"`
+	UsedCapacity    CapacitySummary   `json:"used_capacity"`
+	LastHealthCheck time.Time         `json:"last_health_check"`
+	CreatedAt       time.Time         `json:"created_at"`
+	UpdatedAt       time.Time         `json:"updated_at"`
+	Labels          map[string]string `json:"labels,omitempty"`
+}
+
+// Server DTOs for cluster server management
+
+// ServerResponse represents server information within a cluster
+type ServerResponse struct {
+	ID           string                 `json:"id"`
+	Name         string                 `json:"name"`
+	Address      string                 `json:"address"`
+	Port         int                    `json:"port"`
+	Status       string                 `json:"status"`
+	Role         string                 `json:"role"`
+	Capacity     ServerCapacity         `json:"capacity"`
+	Utilization  ServerUtilization      `json:"utilization"`
+	HealthChecks []HealthCheckResponse  `json:"health_checks"`
+	Metrics      ServerMetrics          `json:"metrics"`
+	LastSeen     time.Time              `json:"last_seen"`
+	JoinedAt     time.Time              `json:"joined_at"`
+	Labels       map[string]string      `json:"labels,omitempty"`
+	Annotations  map[string]string      `json:"annotations,omitempty"`
+}
+
+// AddServerRequest represents the request to add a server to a cluster
+type AddServerRequest struct {
+	ClusterID   string                 `json:"cluster_id" validate:"required,uuid"`
+	Name        string                 `json:"name" validate:"required,min=3,max=100"`
+	Address     string                 `json:"address" validate:"required,ip_addr"`
+	Port        int                    `json:"port" validate:"required,min=1,max=65535"`
+	Role        string                 `json:"role" validate:"required,oneof=primary secondary"`
+	Capacity    ServerCapacity         `json:"capacity" validate:"required"`
+	Labels      map[string]string      `json:"labels,omitempty"`
+	Annotations map[string]string      `json:"annotations,omitempty"`
+	HealthCheck HealthCheckConfig      `json:"health_check" validate:"required"`
+}
+
+// RemoveServerRequest represents the request to remove a server from a cluster
+type RemoveServerRequest struct {
+	ClusterID string `json:"cluster_id" validate:"required,uuid"`
+	ServerID  string `json:"server_id" validate:"required,uuid"`
+	Force     bool   `json:"force" default:"false"`
+	DrainTime int    `json:"drain_time" validate:"min=0,max=3600" default:"300"`
+}
+
+// Capacity and Configuration DTOs
+
+// ClusterCapacity represents cluster resource capacity requirements
+type ClusterCapacity struct {
+	MinServers    int     `json:"min_servers" validate:"required,min=1,max=1000"`
+	MaxServers    int     `json:"max_servers" validate:"required,min=1,max=1000"`
+	CPUCores      int     `json:"cpu_cores" validate:"required,min=1"`
+	MemoryGB      int     `json:"memory_gb" validate:"required,min=1"`
+	StorageGB     int     `json:"storage_gb" validate:"required,min=10"`
+	NetworkMbps   int     `json:"network_mbps" validate:"required,min=1"`
+	AutoScaling   bool    `json:"auto_scaling" default:"false"`
+	ScalingFactor float64 `json:"scaling_factor" validate:"min=0.1,max=5.0" default:"1.0"`
+}
+
+// ClusterCapacityStatus represents current cluster capacity status
+type ClusterCapacityStatus struct {
+	Current       CapacitySummary `json:"current"`
+	Available     CapacitySummary `json:"available"`
+	Allocated     CapacitySummary `json:"allocated"`
+	Utilization   UtilizationData `json:"utilization"`
+	AutoScaling   AutoScalingInfo `json:"auto_scaling"`
+}
+
+// CapacitySummary represents summarized capacity information
+type CapacitySummary struct {
+	CPUCores    int `json:"cpu_cores"`
+	MemoryGB    int `json:"memory_gb"`
+	StorageGB   int `json:"storage_gb"`
+	NetworkMbps int `json:"network_mbps"`
+	Servers     int `json:"servers"`
+}
+
+// UtilizationData represents resource utilization percentages
+type UtilizationData struct {
+	CPU     float64 `json:"cpu_percent"`
+	Memory  float64 `json:"memory_percent"`
+	Storage float64 `json:"storage_percent"`
+	Network float64 `json:"network_percent"`
+}
+
+// AutoScalingInfo represents auto-scaling configuration and status
+type AutoScalingInfo struct {
+	Enabled        bool    `json:"enabled"`
+	MinServers     int     `json:"min_servers"`
+	MaxServers     int     `json:"max_servers"`
+	TargetCPU      float64 `json:"target_cpu_percent"`
+	TargetMemory   float64 `json:"target_memory_percent"`
+	ScaleUpPolicy  ScalingPolicyInfo `json:"scale_up_policy"`
+	ScaleDownPolicy ScalingPolicyInfo `json:"scale_down_policy"`
+}
+
+// ScalingPolicyInfo represents basic scaling policy information for cluster responses
+type ScalingPolicyInfo struct {
+	Threshold      float64 `json:"threshold"`
+	Duration       int     `json:"duration_seconds"`
+	CooldownPeriod int     `json:"cooldown_seconds"`
+	ScaleStep      int     `json:"scale_step"`
+}
+
+// NetworkConfig represents cluster network configuration
+type NetworkConfig struct {
+	VPCName       string            `json:"vpc_name" validate:"required,min=3,max=100"`
+	SubnetCIDR    string            `json:"subnet_cidr" validate:"required,cidr"`
+	DNSServers    []string          `json:"dns_servers" validate:"required,dive,ip"`
+	LoadBalancer  LoadBalancerConfig `json:"load_balancer" validate:"required"`
+	Firewall      FirewallConfig    `json:"firewall" validate:"required"`
+	SSL           SSLConfig         `json:"ssl" validate:"required"`
+}
+
+// NetworkConfigStatus represents current network configuration status
+type NetworkConfigStatus struct {
+	VPCStatus     VPCInfo           `json:"vpc_status"`
+	SubnetStatus  SubnetInfo        `json:"subnet_status"`
+	DNSStatus     DNSInfo           `json:"dns_status"`
+	LoadBalancer  LoadBalancerInfo  `json:"load_balancer"`
+	Firewall      FirewallInfo      `json:"firewall"`
+	SSL           SSLInfo           `json:"ssl"`
+}
+
+// SecurityConfig represents cluster security configuration
+type SecurityConfig struct {
+	Encryption       EncryptionConfig    `json:"encryption" validate:"required"`
+	Authentication   AuthenticationConfig `json:"authentication" validate:"required"`
+	Authorization    AuthorizationConfig `json:"authorization" validate:"required"`
+	AuditLogging     AuditConfig        `json:"audit_logging" validate:"required"`
+	NetworkPolicies  []NetworkPolicy    `json:"network_policies,omitempty"`
+	ComplianceLevel  string             `json:"compliance_level" validate:"required,oneof=basic standard enterprise"`
+}
+
+// SecurityConfigStatus represents current security configuration status
+type SecurityConfigStatus struct {
+	EncryptionStatus    EncryptionInfo    `json:"encryption_status"`
+	AuthStatus          AuthInfo          `json:"auth_status"`
+	AuditStatus         AuditInfo         `json:"audit_status"`
+	ComplianceStatus    ComplianceInfo    `json:"compliance_status"`
+	LastSecurityScan    time.Time         `json:"last_security_scan"`
+	SecurityScore       float64           `json:"security_score"`
+	VulnerabilityCount  int               `json:"vulnerability_count"`
+}
+
+// Supporting configuration types
+
+// LoadBalancerConfig represents load balancer configuration
+type LoadBalancerConfig struct {
+	Type        string `json:"type" validate:"required,oneof=internal external"`
+	Algorithm   string `json:"algorithm" validate:"required,oneof=round_robin least_conn ip_hash"`
+	HealthCheck HealthCheckConfig `json:"health_check" validate:"required"`
+	Ports       []PortConfig `json:"ports" validate:"required,dive"`
+}
+
+// FirewallConfig represents firewall configuration
+type FirewallConfig struct {
+	Enabled      bool           `json:"enabled" default:"true"`
+	DefaultDeny  bool           `json:"default_deny" default:"true"`
+	InboundRules []FirewallRule `json:"inbound_rules,omitempty"`
+	OutboundRules []FirewallRule `json:"outbound_rules,omitempty"`
+}
+
+// SSLConfig represents SSL/TLS configuration
+type SSLConfig struct {
+	Enabled           bool   `json:"enabled" default:"true"`
+	CertificateSource string `json:"certificate_source" validate:"required,oneof=letsencrypt self_signed custom"`
+	MinTLSVersion     string `json:"min_tls_version" validate:"required,oneof=1.2 1.3"`
+	CipherSuites      []string `json:"cipher_suites,omitempty"`
+}
+
+// EncryptionConfig represents encryption configuration
+type EncryptionConfig struct {
+	AtRest      EncryptionSettings `json:"at_rest" validate:"required"`
+	InTransit   EncryptionSettings `json:"in_transit" validate:"required"`
+	KeyRotation KeyRotationConfig  `json:"key_rotation" validate:"required"`
+}
+
+// AuthenticationConfig represents authentication configuration
+type AuthenticationConfig struct {
+	Method         string              `json:"method" validate:"required,oneof=jwt oauth2 certificate"`
+	MFARequired    bool                `json:"mfa_required" default:"true"`
+	SessionTimeout int                 `json:"session_timeout" validate:"min=300,max=86400" default:"3600"`
+	TokenExpiry    int                 `json:"token_expiry" validate:"min=300,max=7200" default:"1800"`
+	Providers      []AuthProvider      `json:"providers,omitempty"`
+}
+
+// AuthorizationConfig represents authorization configuration
+type AuthorizationConfig struct {
+	Model       string         `json:"model" validate:"required,oneof=rbac abac"`
+	DefaultRole string         `json:"default_role" validate:"required"`
+	Policies    []PolicyConfig `json:"policies,omitempty"`
+}
+
+// AuditConfig represents audit logging configuration
+type AuditConfig struct {
+	Enabled      bool     `json:"enabled" default:"true"`
+	Level        string   `json:"level" validate:"required,oneof=minimal standard comprehensive"`
+	Retention    int      `json:"retention_days" validate:"min=30,max=2555" default:"365"`
+	Destinations []string `json:"destinations" validate:"required,dive,oneof=file syslog elasticsearch"`
+}
+
+// Pagination and filtering types
+
+// PaginationInfo represents pagination metadata
+type PaginationInfo struct {
+	Page       int `json:"page"`
+	PageSize   int `json:"page_size"`
+	TotalPages int `json:"total_pages"`
+	TotalItems int `json:"total_items"`
+	HasNext    bool `json:"has_next"`
+	HasPrev    bool `json:"has_prev"`
+}
+
+// FilterInfo represents applied filters
+type FilterInfo struct {
+	Status    []string          `json:"status,omitempty"`
+	Labels    map[string]string `json:"labels,omitempty"`
+	DateRange DateRange         `json:"date_range,omitempty"`
+	Search    string            `json:"search,omitempty"`
+}
+
+// DateRange represents a date range filter
+type DateRange struct {
+	From time.Time `json:"from,omitempty"`
+	To   time.Time `json:"to,omitempty"`
+}

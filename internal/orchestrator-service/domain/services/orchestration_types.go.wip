@@ -1,0 +1,555 @@
+package services
+
+import (
+	"time"
+
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/entities"
+)
+
+// DeploymentPlan represents a comprehensive deployment plan
+type DeploymentPlan struct {
+	DeploymentID     entities.DeploymentID     `json:"deployment_id"`
+	Strategy         entities.DeploymentStrategy `json:"strategy"`
+	ClusterID        entities.ClusterID        `json:"cluster_id"`
+	TargetServers    []string                  `json:"target_servers"`
+	Phases           []DeploymentPhase         `json:"phases"`
+	EstimatedDuration time.Duration            `json:"estimated_duration"`
+	Risks            []Risk                    `json:"risks"`
+	Mitigations      []Mitigation              `json:"mitigations"`
+	RollbackPlan     *RollbackPlan             `json:"rollback_plan,omitempty"`
+	ResourceRequirements ResourceRequirements  `json:"resource_requirements"`
+	CreatedAt        time.Time                 `json:"created_at"`
+	CreatedBy        string                    `json:"created_by"`
+}
+
+// DeploymentPhase represents a phase in deployment execution
+type DeploymentPhase struct {
+	ID               string                 `json:"id"`
+	Name             string                 `json:"name"`
+	Description      string                 `json:"description"`
+	Order            int                    `json:"order"`
+	Dependencies     []string               `json:"dependencies"`
+	TargetServers    []string               `json:"target_servers"`
+	Actions          []DeploymentAction     `json:"actions"`
+	Validations      []PhaseValidation      `json:"validations"`
+	Timeout          time.Duration          `json:"timeout"`
+	RetryPolicy      RetryPolicy            `json:"retry_policy"`
+	HealthChecks     []string               `json:"health_checks"`
+	Metadata         map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// DeploymentAction represents an action within a deployment phase
+type DeploymentAction struct {
+	ID          string                 `json:"id"`
+	Type        string                 `json:"type"` // stop_service, update_config, start_service, validate, etc.
+	Description string                 `json:"description"`
+	Command     string                 `json:"command,omitempty"`
+	Parameters  map[string]interface{} `json:"parameters,omitempty"`
+	Timeout     time.Duration          `json:"timeout"`
+	RetryCount  int                    `json:"retry_count"`
+	Critical    bool                   `json:"critical"`
+	Rollback    *DeploymentAction      `json:"rollback,omitempty"`
+}
+
+// PhaseValidation represents validation criteria for a phase
+type PhaseValidation struct {
+	ID          string                 `json:"id"`
+	Type        string                 `json:"type"` // health_check, performance, functional
+	Description string                 `json:"description"`
+	Criteria    map[string]interface{} `json:"criteria"`
+	Timeout     time.Duration          `json:"timeout"`
+	Required    bool                   `json:"required"`
+}
+
+// RetryPolicy defines retry behavior for deployment operations
+type RetryPolicy struct {
+	MaxRetries      int           `json:"max_retries"`
+	RetryInterval   time.Duration `json:"retry_interval"`
+	BackoffFactor   float64       `json:"backoff_factor"`
+	MaxRetryInterval time.Duration `json:"max_retry_interval"`
+	RetryOnFailure  bool          `json:"retry_on_failure"`
+}
+
+// Risk represents a deployment risk
+type Risk struct {
+	ID          string  `json:"id"`
+	Type        string  `json:"type"`
+	Description string  `json:"description"`
+	Probability float64 `json:"probability"`
+	Impact      string  `json:"impact"`
+	Severity    string  `json:"severity"`
+	Mitigation  string  `json:"mitigation"`
+}
+
+// Mitigation represents a risk mitigation strategy
+type Mitigation struct {
+	ID           string   `json:"id"`
+	RiskIDs      []string `json:"risk_ids"`
+	Description  string   `json:"description"`
+	Actions      []string `json:"actions"`
+	Effectiveness float64 `json:"effectiveness"`
+	Cost         string   `json:"cost"`
+}
+
+// RollbackPlan represents a rollback plan
+type RollbackPlan struct {
+	TargetVersion    string                `json:"target_version"`
+	RollbackSteps    []DeploymentAction    `json:"rollback_steps"`
+	Validations      []PhaseValidation     `json:"validations"`
+	EstimatedTime    time.Duration         `json:"estimated_time"`
+	AutoRollback     bool                  `json:"auto_rollback"`
+	TriggerConditions []RollbackCondition  `json:"trigger_conditions"`
+}
+
+// RollbackCondition represents conditions that trigger rollback
+type RollbackCondition struct {
+	Type        string      `json:"type"`
+	Threshold   interface{} `json:"threshold"`
+	Metric      string      `json:"metric"`
+	EvaluationPeriod time.Duration `json:"evaluation_period"`
+}
+
+// ResourceRequirements represents resource requirements for deployment
+type ResourceRequirements struct {
+	CPU              float64           `json:"cpu"`
+	Memory           int64             `json:"memory"` // bytes
+	Disk             int64             `json:"disk"`   // bytes
+	Network          int64             `json:"network"` // bps
+	MinServers       int               `json:"min_servers"`
+	MaxServers       int               `json:"max_servers"`
+	DowntimeRequired bool              `json:"downtime_required"`
+	CustomResources  map[string]interface{} `json:"custom_resources,omitempty"`
+}
+
+// ValidationResult represents deployment validation results
+type ValidationResult struct {
+	Valid     bool                `json:"valid"`
+	Errors    []ValidationError   `json:"errors,omitempty"`
+	Warnings  []ValidationWarning `json:"warnings,omitempty"`
+	Suggestions []string          `json:"suggestions,omitempty"`
+	ValidatedAt time.Time         `json:"validated_at"`
+}
+
+// ValidationError represents a validation error
+type ValidationError struct {
+	Type     string                 `json:"type"`
+	Message  string                 `json:"message"`
+	Field    string                 `json:"field,omitempty"`
+	Code     string                 `json:"code,omitempty"`
+	Details  map[string]interface{} `json:"details,omitempty"`
+	Severity string                 `json:"severity"`
+}
+
+// ValidationWarning represents a validation warning
+type ValidationWarning struct {
+	Type     string                 `json:"type"`
+	Message  string                 `json:"message"`
+	Field    string                 `json:"field,omitempty"`
+	Details  map[string]interface{} `json:"details,omitempty"`
+	Suggestion string               `json:"suggestion,omitempty"`
+}
+
+// ExecutionResult represents deployment execution results
+type ExecutionResult struct {
+	DeploymentID      entities.DeploymentID  `json:"deployment_id"`
+	ExecutionID       string                 `json:"execution_id"`
+	Status            string                 `json:"status"`
+	Success           bool                   `json:"success"`
+	CompletedPhases   []string               `json:"completed_phases"`
+	FailedPhase       string                 `json:"failed_phase,omitempty"`
+	ExecutionTime     time.Duration          `json:"execution_time"`
+	AffectedServers   []string               `json:"affected_servers"`
+	RollbackTriggered bool                   `json:"rollback_triggered"`
+	Error             string                 `json:"error,omitempty"`
+	Metrics           *ExecutionMetrics      `json:"metrics,omitempty"`
+	Logs              []ExecutionLog         `json:"logs,omitempty"`
+}
+
+// ExecutionMetrics represents execution performance metrics
+type ExecutionMetrics struct {
+	TotalPhases      int           `json:"total_phases"`
+	CompletedPhases  int           `json:"completed_phases"`
+	FailedPhases     int           `json:"failed_phases"`
+	AveragePhaseTime time.Duration `json:"average_phase_time"`
+	ServerUpdateTime time.Duration `json:"server_update_time"`
+	HealthCheckTime  time.Duration `json:"health_check_time"`
+	ConfigSyncTime   time.Duration `json:"config_sync_time"`
+	TotalRetries     int           `json:"total_retries"`
+	ResourceUsage    map[string]float64 `json:"resource_usage,omitempty"`
+}
+
+// ExecutionLog represents a log entry from execution
+type ExecutionLog struct {
+	Timestamp time.Time `json:"timestamp"`
+	Level     string    `json:"level"`
+	Message   string    `json:"message"`
+	Phase     string    `json:"phase,omitempty"`
+	Server    string    `json:"server,omitempty"`
+	Action    string    `json:"action,omitempty"`
+	Error     string    `json:"error,omitempty"`
+}
+
+// ScalingResult represents cluster scaling results
+type ScalingResult struct {
+	ClusterID      entities.ClusterID `json:"cluster_id"`
+	InitialServers int                `json:"initial_servers"`
+	TargetServers  int                `json:"target_servers"`
+	FinalServers   int                `json:"final_servers"`
+	ServersAdded   []string           `json:"servers_added,omitempty"`
+	ServersRemoved []string           `json:"servers_removed,omitempty"`
+	ScalingTime    time.Duration      `json:"scaling_time"`
+	Success        bool               `json:"success"`
+	Error          string             `json:"error,omitempty"`
+	Metrics        *ScalingMetrics    `json:"metrics,omitempty"`
+}
+
+// ScalingMetrics represents scaling performance metrics
+type ScalingMetrics struct {
+	ServerProvisionTime time.Duration `json:"server_provision_time"`
+	ConfigSyncTime     time.Duration `json:"config_sync_time"`
+	HealthCheckTime    time.Duration `json:"health_check_time"`
+	LoadBalancerUpdate time.Duration `json:"load_balancer_update"`
+	TotalDowntime      time.Duration `json:"total_downtime"`
+	ResourceUtilization map[string]float64 `json:"resource_utilization,omitempty"`
+}
+
+// RebalancingResult represents cluster rebalancing results
+type RebalancingResult struct {
+	ClusterID        entities.ClusterID     `json:"cluster_id"`
+	InitialDistribution map[string]float64  `json:"initial_distribution"`
+	FinalDistribution   map[string]float64  `json:"final_distribution"`
+	MovedConnections    int                 `json:"moved_connections"`
+	AffectedServers     []string            `json:"affected_servers"`
+	RebalancingTime     time.Duration       `json:"rebalancing_time"`
+	Success             bool                `json:"success"`
+	Error               string              `json:"error,omitempty"`
+	Improvements        *RebalancingMetrics `json:"improvements,omitempty"`
+}
+
+// RebalancingMetrics represents rebalancing improvements
+type RebalancingMetrics struct {
+	LoadVarianceReduction float64           `json:"load_variance_reduction"`
+	ThroughputImprovement float64           `json:"throughput_improvement"`
+	LatencyImprovement    time.Duration     `json:"latency_improvement"`
+	ResourceEfficiency    map[string]float64 `json:"resource_efficiency,omitempty"`
+}
+
+// RemediationAction represents automated remediation actions
+type RemediationAction struct {
+	ActionID      string                 `json:"action_id"`
+	Type          string                 `json:"type"` // restart, replace, drain, isolate
+	Description   string                 `json:"description"`
+	ServerID      string                 `json:"server_id"`
+	ClusterID     entities.ClusterID     `json:"cluster_id"`
+	Severity      string                 `json:"severity"`
+	Actions       []RemediationStep      `json:"actions"`
+	Success       bool                   `json:"success"`
+	Error         string                 `json:"error,omitempty"`
+	StartedAt     time.Time              `json:"started_at"`
+	CompletedAt   *time.Time             `json:"completed_at,omitempty"`
+	Duration      time.Duration          `json:"duration"`
+}
+
+// RemediationStep represents a single remediation step
+type RemediationStep struct {
+	ID          string        `json:"id"`
+	Description string        `json:"description"`
+	Action      string        `json:"action"`
+	Timeout     time.Duration `json:"timeout"`
+	Status      string        `json:"status"`
+	Error       string        `json:"error,omitempty"`
+	StartedAt   time.Time     `json:"started_at"`
+	CompletedAt *time.Time    `json:"completed_at,omitempty"`
+}
+
+// FailoverResult represents failover operation results
+type FailoverResult struct {
+	ClusterID           entities.ClusterID `json:"cluster_id"`
+	FailedServerID      string             `json:"failed_server_id"`
+	ReplacementServerID string             `json:"replacement_server_id,omitempty"`
+	FailoverType        string             `json:"failover_type"` // automatic, manual
+	AffectedConnections int                `json:"affected_connections"`
+	FailoverTime        time.Duration      `json:"failover_time"`
+	Downtime            time.Duration      `json:"downtime"`
+	Success             bool               `json:"success"`
+	Error               string             `json:"error,omitempty"`
+}
+
+// RecoveryResult represents recovery operation results
+type RecoveryResult struct {
+	ClusterID       entities.ClusterID `json:"cluster_id"`
+	RecoveryType    string             `json:"recovery_type"`
+	RecoveredServers []string           `json:"recovered_servers"`
+	RecoveryActions  []RecoveryAction   `json:"recovery_actions"`
+	RecoveryTime     time.Duration      `json:"recovery_time"`
+	Success          bool               `json:"success"`
+	Error            string             `json:"error,omitempty"`
+	CompletedAt      time.Time          `json:"completed_at"`
+}
+
+// RecoveryAction represents a recovery action
+type RecoveryAction struct {
+	ID          string        `json:"id"`
+	Type        string        `json:"type"`
+	Description string        `json:"description"`
+	ServerID    string        `json:"server_id,omitempty"`
+	Status      string        `json:"status"`
+	Duration    time.Duration `json:"duration"`
+	Error       string        `json:"error,omitempty"`
+}
+
+// DistributionResult represents configuration distribution results
+type DistributionResult struct {
+	ConfigMapID      entities.ConfigMapID `json:"config_map_id"`
+	Success          bool                 `json:"success"`
+	TargetsReached   int                  `json:"targets_reached"`
+	TargetsFailed    int                  `json:"targets_failed"`
+	DistributionTime time.Duration        `json:"distribution_time"`
+	SyncStatuses     []SyncStatusResult   `json:"sync_statuses"`
+	Error            string               `json:"error,omitempty"`
+}
+
+// SyncStatusResult represents sync status for a specific target
+type SyncStatusResult struct {
+	TargetID   string        `json:"target_id"`
+	TargetType string        `json:"target_type"`
+	Success    bool          `json:"success"`
+	SyncTime   time.Duration `json:"sync_time"`
+	Error      string        `json:"error,omitempty"`
+	Version    string        `json:"version"`
+}
+
+// ConfigDistributionValidation represents configuration distribution validation
+type ConfigDistributionValidation struct {
+	ConfigMapID      entities.ConfigMapID `json:"config_map_id"`
+	Valid            bool                 `json:"valid"`
+	TotalTargets     int                  `json:"total_targets"`
+	ValidTargets     int                  `json:"valid_targets"`
+	InvalidTargets   []InvalidTarget      `json:"invalid_targets,omitempty"`
+	Warnings         []string             `json:"warnings,omitempty"`
+	ValidatedAt      time.Time            `json:"validated_at"`
+}
+
+// InvalidTarget represents an invalid distribution target
+type InvalidTarget struct {
+	TargetID   string `json:"target_id"`
+	TargetType string `json:"target_type"`
+	Reason     string `json:"reason"`
+	Error      string `json:"error"`
+}
+
+// RollbackResult represents rollback operation results
+type RollbackResult struct {
+	DeploymentID     entities.DeploymentID `json:"deployment_id"`
+	TargetVersion    string                `json:"target_version"`
+	RollbackType     string                `json:"rollback_type"` // automatic, manual
+	AffectedServers  []string              `json:"affected_servers"`
+	RollbackSteps    []RollbackStep        `json:"rollback_steps"`
+	RollbackTime     time.Duration         `json:"rollback_time"`
+	Success          bool                  `json:"success"`
+	Error            string                `json:"error,omitempty"`
+	ValidationResult *ValidationResult     `json:"validation_result,omitempty"`
+}
+
+// RollbackStep represents a step in rollback process
+type RollbackStep struct {
+	ID          string        `json:"id"`
+	Description string        `json:"description"`
+	Status      string        `json:"status"`
+	Duration    time.Duration `json:"duration"`
+	Error       string        `json:"error,omitempty"`
+}
+
+// CapacityEvaluation represents capacity evaluation results
+type CapacityEvaluation struct {
+	ClusterID           entities.ClusterID      `json:"cluster_id"`
+	CurrentCapacity     CapacityMetrics         `json:"current_capacity"`
+	Utilization         UtilizationMetrics      `json:"utilization"`
+	Bottlenecks         []Bottleneck            `json:"bottlenecks,omitempty"`
+	ScalingRecommendations []ScalingRecommendation `json:"scaling_recommendations,omitempty"`
+	EvaluatedAt         time.Time               `json:"evaluated_at"`
+}
+
+// CapacityMetrics represents capacity metrics
+type CapacityMetrics struct {
+	TotalServers    int     `json:"total_servers"`
+	ActiveServers   int     `json:"active_servers"`
+	TotalCPU        float64 `json:"total_cpu"`
+	TotalMemory     int64   `json:"total_memory"`
+	TotalDisk       int64   `json:"total_disk"`
+	TotalBandwidth  int64   `json:"total_bandwidth"`
+	MaxConnections  int     `json:"max_connections"`
+}
+
+// UtilizationMetrics represents utilization metrics
+type UtilizationMetrics struct {
+	CPUUtilization    float64 `json:"cpu_utilization"`
+	MemoryUtilization float64 `json:"memory_utilization"`
+	DiskUtilization   float64 `json:"disk_utilization"`
+	NetworkUtilization float64 `json:"network_utilization"`
+	ConnectionUtilization float64 `json:"connection_utilization"`
+	OverallUtilization float64 `json:"overall_utilization"`
+}
+
+// Bottleneck represents a capacity bottleneck
+type Bottleneck struct {
+	Type        string  `json:"type"` // cpu, memory, disk, network, connection
+	Severity    string  `json:"severity"`
+	Description string  `json:"description"`
+	Impact      string  `json:"impact"`
+	Threshold   float64 `json:"threshold"`
+	CurrentValue float64 `json:"current_value"`
+	Recommendation string `json:"recommendation"`
+}
+
+// ScalingRecommendation represents a scaling recommendation
+type ScalingRecommendation struct {
+	Type         string    `json:"type"` // scale_up, scale_down, optimize
+	Resource     string    `json:"resource"`
+	CurrentValue int       `json:"current_value"`
+	RecommendedValue int   `json:"recommended_value"`
+	Reason       string    `json:"reason"`
+	Priority     string    `json:"priority"`
+	Impact       string    `json:"impact"`
+	Cost         string    `json:"cost"`
+	Timeline     string    `json:"timeline"`
+}
+
+// DemandForecast represents demand forecasting data
+type DemandForecast struct {
+	Period           time.Duration         `json:"period"`
+	ExpectedLoad     float64               `json:"expected_load"`
+	PeakLoad         float64               `json:"peak_load"`
+	GrowthRate       float64               `json:"growth_rate"`
+	Seasonality      []SeasonalPattern     `json:"seasonality,omitempty"`
+	ConfidenceLevel  float64               `json:"confidence_level"`
+	ForecastedAt     time.Time             `json:"forecasted_at"`
+}
+
+// SeasonalPattern represents seasonal demand patterns
+type SeasonalPattern struct {
+	Pattern     string    `json:"pattern"` // daily, weekly, monthly
+	PeakTimes   []string  `json:"peak_times"`
+	LowTimes    []string  `json:"low_times"`
+	Variation   float64   `json:"variation"`
+	Confidence  float64   `json:"confidence"`
+}
+
+// ScalingPlan represents a scaling plan
+type ScalingPlan struct {
+	ClusterID       entities.ClusterID       `json:"cluster_id"`
+	PlanID          string                   `json:"plan_id"`
+	DemandForecast  DemandForecast           `json:"demand_forecast"`
+	ScalingActions  []ScalingAction          `json:"scaling_actions"`
+	ResourcePlan    ResourcePlan             `json:"resource_plan"`
+	Timeline        []TimelineEvent          `json:"timeline"`
+	CostEstimate    CostEstimate             `json:"cost_estimate"`
+	Risks           []Risk                   `json:"risks,omitempty"`
+	CreatedAt       time.Time                `json:"created_at"`
+	ValidUntil      time.Time                `json:"valid_until"`
+}
+
+// ScalingAction represents a scaling action
+type ScalingAction struct {
+	ID          string    `json:"id"`
+	Type        string    `json:"type"`
+	Resource    string    `json:"resource"`
+	From        int       `json:"from"`
+	To          int       `json:"to"`
+	Trigger     string    `json:"trigger"`
+	Condition   string    `json:"condition"`
+	ScheduledAt time.Time `json:"scheduled_at"`
+	Priority    string    `json:"priority"`
+}
+
+// ResourcePlan represents a resource allocation plan
+type ResourcePlan struct {
+	CPUAllocation    map[string]float64 `json:"cpu_allocation"`
+	MemoryAllocation map[string]int64   `json:"memory_allocation"`
+	DiskAllocation   map[string]int64   `json:"disk_allocation"`
+	NetworkAllocation map[string]int64  `json:"network_allocation"`
+	TotalCost        float64            `json:"total_cost"`
+}
+
+// TimelineEvent represents an event in scaling timeline
+type TimelineEvent struct {
+	Timestamp   time.Time `json:"timestamp"`
+	Event       string    `json:"event"`
+	Description string    `json:"description"`
+	Impact      string    `json:"impact"`
+	Duration    time.Duration `json:"duration"`
+}
+
+// CostEstimate represents cost estimation
+type CostEstimate struct {
+	CurrentCost   float64 `json:"current_cost"`
+	ProjectedCost float64 `json:"projected_cost"`
+	Savings       float64 `json:"savings"`
+	ROI           float64 `json:"roi"`
+	PaybackPeriod time.Duration `json:"payback_period"`
+	Breakdown     map[string]float64 `json:"breakdown,omitempty"`
+}
+
+// OptimizationResult represents resource optimization results
+type OptimizationResult struct {
+	ClusterID       entities.ClusterID     `json:"cluster_id"`
+	OptimizationType string                `json:"optimization_type"`
+	CurrentState    ResourceState          `json:"current_state"`
+	OptimizedState  ResourceState          `json:"optimized_state"`
+	Optimizations   []Optimization         `json:"optimizations"`
+	ExpectedBenefits ExpectedBenefits      `json:"expected_benefits"`
+	ImplementationPlan ImplementationPlan  `json:"implementation_plan"`
+	OptimizedAt     time.Time              `json:"optimized_at"`
+}
+
+// ResourceState represents current resource state
+type ResourceState struct {
+	Servers         int                `json:"servers"`
+	CPUUtilization  float64            `json:"cpu_utilization"`
+	MemoryUtilization float64          `json:"memory_utilization"`
+	DiskUtilization float64            `json:"disk_utilization"`
+	NetworkUtilization float64         `json:"network_utilization"`
+	ResourceWaste   map[string]float64 `json:"resource_waste,omitempty"`
+	Bottlenecks     []string           `json:"bottlenecks,omitempty"`
+}
+
+// Optimization represents a specific optimization
+type Optimization struct {
+	ID          string  `json:"id"`
+	Type        string  `json:"type"`
+	Description string  `json:"description"`
+	Impact      float64 `json:"impact"`
+	Complexity  string  `json:"complexity"`
+	Risk        string  `json:"risk"`
+	Priority    string  `json:"priority"`
+}
+
+// ExpectedBenefits represents expected optimization benefits
+type ExpectedBenefits struct {
+	CostSavings        float64       `json:"cost_savings"`
+	PerformanceGain    float64       `json:"performance_gain"`
+	EfficiencyGain     float64       `json:"efficiency_gain"`
+	ResourceSavings    map[string]float64 `json:"resource_savings,omitempty"`
+	PaybackPeriod      time.Duration `json:"payback_period"`
+}
+
+// ImplementationPlan represents optimization implementation plan
+type ImplementationPlan struct {
+	Steps         []ImplementationStep `json:"steps"`
+	TotalDuration time.Duration        `json:"total_duration"`
+	Downtime      time.Duration        `json:"downtime"`
+	Risks         []Risk               `json:"risks,omitempty"`
+	RollbackPlan  *RollbackPlan        `json:"rollback_plan,omitempty"`
+}
+
+// ImplementationStep represents a step in implementation
+type ImplementationStep struct {
+	ID          string        `json:"id"`
+	Name        string        `json:"name"`
+	Description string        `json:"description"`
+	Order       int           `json:"order"`
+	Duration    time.Duration `json:"duration"`
+	Risk        string        `json:"risk"`
+	Downtime    bool          `json:"downtime"`
+	Rollback    bool          `json:"rollback"`
+}

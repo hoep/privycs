@@ -1,0 +1,258 @@
+package repositories
+
+import (
+	"context"
+	"time"
+
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/entities"
+)
+
+// ConfigMapRepository defines the interface for configuration map persistence operations
+// ULTRATHINK: Repository pattern for configuration distribution with comprehensive management
+type ConfigMapRepository interface {
+	// Basic CRUD operations
+	Create(ctx context.Context, configMap *entities.ConfigMap) error
+	GetByID(ctx context.Context, id entities.ConfigMapID) (*entities.ConfigMap, error)
+	Update(ctx context.Context, configMap *entities.ConfigMap) error
+	Delete(ctx context.Context, id entities.ConfigMapID) error
+
+	// Query operations
+	List(ctx context.Context, limit, offset int) ([]*entities.ConfigMap, error)
+	ListByType(ctx context.Context, configType entities.ConfigMapType) ([]*entities.ConfigMap, error)
+	ListByScope(ctx context.Context, scope entities.ConfigMapScope) ([]*entities.ConfigMap, error)
+	ListByNamespace(ctx context.Context, namespace string) ([]*entities.ConfigMap, error)
+	ListByCreatedBy(ctx context.Context, createdBy string) ([]*entities.ConfigMap, error)
+
+	// Search and filter operations
+	Search(ctx context.Context, query string, limit, offset int) ([]*entities.ConfigMap, error)
+	Filter(ctx context.Context, filters ConfigMapFilters) ([]*entities.ConfigMap, error)
+
+	// Configuration operations
+	SetConfiguration(ctx context.Context, configMapID entities.ConfigMapID, key string, value interface{}, updatedBy string) error
+	GetConfiguration(ctx context.Context, configMapID entities.ConfigMapID, key string) (*entities.ConfigurationItem, error)
+	RemoveConfiguration(ctx context.Context, configMapID entities.ConfigMapID, key string, updatedBy string) error
+	ListConfigurationKeys(ctx context.Context, configMapID entities.ConfigMapID) ([]string, error)
+
+	// Distribution operations
+	UpdateDistributionTarget(ctx context.Context, configMapID entities.ConfigMapID, target entities.DistributionTarget) error
+	GetDistributionTarget(ctx context.Context, configMapID entities.ConfigMapID) (*entities.DistributionTarget, error)
+	UpdateSyncStatus(ctx context.Context, configMapID entities.ConfigMapID, targetID, targetType, status string, syncTime time.Duration, errorMsg string) error
+	GetSyncStatuses(ctx context.Context, configMapID entities.ConfigMapID) ([]entities.SyncStatus, error)
+
+	// Version management operations
+	IncrementVersion(ctx context.Context, configMapID entities.ConfigMapID) error
+	GetVersionHistory(ctx context.Context, configMapID entities.ConfigMapID) ([]*ConfigMapVersion, error)
+	RevertToVersion(ctx context.Context, configMapID entities.ConfigMapID, version string) error
+
+	// Tag operations
+	GetByTags(ctx context.Context, tags map[string]string) ([]*entities.ConfigMap, error)
+	AddTag(ctx context.Context, configMapID entities.ConfigMapID, key, value string) error
+	RemoveTag(ctx context.Context, configMapID entities.ConfigMapID, key string) error
+	UpdateTags(ctx context.Context, configMapID entities.ConfigMapID, tags map[string]string) error
+
+	// Aggregation and statistics
+	GetConfigMapCount(ctx context.Context) (int64, error)
+	GetConfigMapCountByType(ctx context.Context) (map[entities.ConfigMapType]int64, error)
+	GetConfigMapCountByScope(ctx context.Context) (map[entities.ConfigMapScope]int64, error)
+	GetConfigMapCountByNamespace(ctx context.Context) (map[string]int64, error)
+
+	// Sync monitoring operations
+	GetUnsyncedConfigMaps(ctx context.Context) ([]*entities.ConfigMap, error)
+	GetConfigMapsWithSyncErrors(ctx context.Context, since time.Time) ([]*entities.ConfigMap, error)
+	GetSyncStatistics(ctx context.Context, since time.Time) (*ConfigSyncStatistics, error)
+
+	// TTL and expiry operations
+	GetExpiredConfigMaps(ctx context.Context) ([]*entities.ConfigMap, error)
+	GetExpiringConfigMaps(ctx context.Context, within time.Duration) ([]*entities.ConfigMap, error)
+	SetTTL(ctx context.Context, configMapID entities.ConfigMapID, ttl time.Duration) error
+	RefreshTTL(ctx context.Context, configMapID entities.ConfigMapID) error
+
+	// Bulk operations
+	CreateMultiple(ctx context.Context, configMaps []*entities.ConfigMap) error
+	UpdateMultiple(ctx context.Context, configMaps []*entities.ConfigMap) error
+	DeleteMultiple(ctx context.Context, ids []entities.ConfigMapID) error
+	BulkUpdateConfiguration(ctx context.Context, namespace string, updates map[string]interface{}, updatedBy string) error
+
+	// Transaction operations
+	WithTransaction(ctx context.Context, fn func(repo ConfigMapRepository) error) error
+
+	// Existence checks
+	Exists(ctx context.Context, id entities.ConfigMapID) (bool, error)
+	ExistsByName(ctx context.Context, name, namespace string) (bool, error)
+	ExistsByChecksum(ctx context.Context, checksum string) (bool, error)
+
+	// Immutability operations
+	MakeImmutable(ctx context.Context, configMapID entities.ConfigMapID, updatedBy string) error
+	GetImmutableConfigMaps(ctx context.Context) ([]*entities.ConfigMap, error)
+
+	// Clone operations
+	Clone(ctx context.Context, configMapID entities.ConfigMapID, newName, clonedBy string) (*entities.ConfigMap, error)
+	GetCloneHistory(ctx context.Context, originalID entities.ConfigMapID) ([]*entities.ConfigMap, error)
+}
+
+// ConfigMapFilters defines filters for config map queries
+type ConfigMapFilters struct {
+	Type          *entities.ConfigMapType  `json:"type,omitempty"`
+	Scope         *entities.ConfigMapScope `json:"scope,omitempty"`
+	Namespace     *string                  `json:"namespace,omitempty"`
+	CreatedBy     *string                  `json:"created_by,omitempty"`
+	UpdatedBy     *string                  `json:"updated_by,omitempty"`
+	Version       *string                  `json:"version,omitempty"`
+	Immutable     *bool                    `json:"immutable,omitempty"`
+	Expired       *bool                    `json:"expired,omitempty"`
+	Synced        *bool                    `json:"synced,omitempty"`
+	Tags          map[string]string        `json:"tags,omitempty"`
+	CreatedAfter  *time.Time               `json:"created_after,omitempty"`
+	CreatedBefore *time.Time               `json:"created_before,omitempty"`
+	UpdatedAfter  *time.Time               `json:"updated_after,omitempty"`
+	UpdatedBefore *time.Time               `json:"updated_before,omitempty"`
+	ExpiresAfter  *time.Time               `json:"expires_after,omitempty"`
+	ExpiresBefore *time.Time               `json:"expires_before,omitempty"`
+}
+
+// ConfigMapSortOptions defines sorting options for config map queries
+type ConfigMapSortOptions struct {
+	Field     string `json:"field"`     // name, created_at, updated_at, version, expires_at
+	Direction string `json:"direction"` // asc, desc
+}
+
+// ConfigMapQueryOptions defines query options for config map operations
+type ConfigMapQueryOptions struct {
+	Filters           *ConfigMapFilters     `json:"filters,omitempty"`
+	Sort              *ConfigMapSortOptions `json:"sort,omitempty"`
+	Limit             int                   `json:"limit"`
+	Offset            int                   `json:"offset"`
+	IncludeExpired    bool                  `json:"include_expired"`
+	IncludeSyncStatus bool                  `json:"include_sync_status"`
+}
+
+// ConfigMapStatistics represents config map statistics
+type ConfigMapStatistics struct {
+	TotalConfigMaps     int64                              `json:"total_config_maps"`
+	TypeCounts          map[entities.ConfigMapType]int64   `json:"type_counts"`
+	ScopeCounts         map[entities.ConfigMapScope]int64  `json:"scope_counts"`
+	NamespaceCounts     map[string]int64                   `json:"namespace_counts"`
+	ImmutableCount      int64                              `json:"immutable_count"`
+	ExpiredCount        int64                              `json:"expired_count"`
+	UnsyncedCount       int64                              `json:"unsynced_count"`
+	SyncErrorCount      int64                              `json:"sync_error_count"`
+	TotalConfigurations int64                              `json:"total_configurations"`
+	EncryptedCount      int64                              `json:"encrypted_count"`
+	RequiredCount       int64                              `json:"required_count"`
+}
+
+// ConfigSyncStatistics represents configuration synchronization statistics
+type ConfigSyncStatistics struct {
+	TotalSyncOperations    int64         `json:"total_sync_operations"`
+	SuccessfulSyncs        int64         `json:"successful_syncs"`
+	FailedSyncs            int64         `json:"failed_syncs"`
+	SyncSuccessRate        float64       `json:"sync_success_rate"`
+	AverageSyncTime        time.Duration `json:"average_sync_time"`
+	TotalSyncTime          time.Duration `json:"total_sync_time"`
+	FastestSync            time.Duration `json:"fastest_sync"`
+	SlowestSync            time.Duration `json:"slowest_sync"`
+	TargetTypeCounts       map[string]int64 `json:"target_type_counts"`
+	TargetSuccessRates     map[string]float64 `json:"target_success_rates"`
+	MostRecentSync         *time.Time    `json:"most_recent_sync,omitempty"`
+	OldestPendingSync      *time.Time    `json:"oldest_pending_sync,omitempty"`
+}
+
+// ConfigMapVersion represents a version of a configuration map
+type ConfigMapVersion struct {
+	ConfigMapID   entities.ConfigMapID                 `json:"config_map_id"`
+	Version       string                               `json:"version"`
+	Configuration map[string]entities.ConfigurationItem `json:"configuration"`
+	Checksum      string                               `json:"checksum"`
+	CreatedAt     time.Time                            `json:"created_at"`
+	CreatedBy     string                               `json:"created_by"`
+	ChangeLog     string                               `json:"change_log"`
+}
+
+// ConfigMapRepositoryExtended provides additional repository operations
+type ConfigMapRepositoryExtended interface {
+	ConfigMapRepository
+
+	// Advanced query operations
+	QueryWithOptions(ctx context.Context, options ConfigMapQueryOptions) ([]*entities.ConfigMap, error)
+	GetStatistics(ctx context.Context) (*ConfigMapStatistics, error)
+
+	// Configuration analysis
+	GetConfigurationUsage(ctx context.Context, key string) ([]*entities.ConfigMap, error)
+	GetUnusedConfigurations(ctx context.Context, since time.Duration) ([]*entities.ConfigMap, error)
+	GetDuplicateConfigurations(ctx context.Context) (map[string][]*entities.ConfigMap, error)
+
+	// Security operations
+	GetEncryptedConfigMaps(ctx context.Context) ([]*entities.ConfigMap, error)
+	RotateEncryptedValues(ctx context.Context, configMapID entities.ConfigMapID) error
+	AuditConfigurationAccess(ctx context.Context, configMapID entities.ConfigMapID, since time.Time) (*ConfigurationAuditLog, error)
+
+	// Performance monitoring
+	GetSlowestSyncingConfigMaps(ctx context.Context, limit int) ([]*entities.ConfigMap, error)
+	GetMostFrequentlyUpdatedConfigMaps(ctx context.Context, since time.Time, limit int) ([]*entities.ConfigMap, error)
+	GetLargestConfigMaps(ctx context.Context, limit int) ([]*entities.ConfigMap, error)
+
+	// Dependency tracking
+	GetDependentConfigMaps(ctx context.Context, configMapID entities.ConfigMapID) ([]*entities.ConfigMap, error)
+	GetConfigMapDependencies(ctx context.Context, configMapID entities.ConfigMapID) ([]*entities.ConfigMap, error)
+	ValidateDependencies(ctx context.Context, configMapID entities.ConfigMapID) (*DependencyValidationResult, error)
+
+	// Health monitoring
+	GetStaleConfigMaps(ctx context.Context, threshold time.Duration) ([]*entities.ConfigMap, error)
+	GetOrphanedConfigMaps(ctx context.Context) ([]*entities.ConfigMap, error)
+	GetConfigMapsWithErrors(ctx context.Context, since time.Time) ([]*entities.ConfigMap, error)
+
+	// Maintenance operations
+	CleanupExpiredConfigMaps(ctx context.Context) (int, error)
+	OptimizeConfigMapStorage(ctx context.Context) error
+	CompactVersionHistory(ctx context.Context, configMapID entities.ConfigMapID, keepVersions int) error
+	VacuumConfigMapData(ctx context.Context) error
+
+	// Import/Export operations
+	ExportConfigMap(ctx context.Context, configMapID entities.ConfigMapID, format string) ([]byte, error)
+	ImportConfigMap(ctx context.Context, data []byte, format, importedBy string) (*entities.ConfigMap, error)
+	BulkExport(ctx context.Context, namespace string, format string) ([]byte, error)
+	BulkImport(ctx context.Context, data []byte, format, namespace, importedBy string) ([]*entities.ConfigMap, error)
+}
+
+// ConfigurationAuditLog represents audit log for configuration access
+type ConfigurationAuditLog struct {
+	ConfigMapID entities.ConfigMapID `json:"config_map_id"`
+	AccessLogs  []AccessLogEntry     `json:"access_logs"`
+	TotalAccess int64                `json:"total_access"`
+	UniqueUsers int64                `json:"unique_users"`
+	GeneratedAt time.Time            `json:"generated_at"`
+}
+
+// AccessLogEntry represents a single access log entry
+type AccessLogEntry struct {
+	UserID      string                 `json:"user_id"`
+	Action      string                 `json:"action"` // read, update, delete, sync
+	Key         string                 `json:"key,omitempty"`
+	Timestamp   time.Time              `json:"timestamp"`
+	IPAddress   string                 `json:"ip_address,omitempty"`
+	UserAgent   string                 `json:"user_agent,omitempty"`
+	Details     map[string]interface{} `json:"details,omitempty"`
+}
+
+// DependencyValidationResult represents the result of dependency validation
+type DependencyValidationResult struct {
+	ConfigMapID      entities.ConfigMapID `json:"config_map_id"`
+	Valid            bool                 `json:"valid"`
+	MissingDependencies []string          `json:"missing_dependencies"`
+	CircularDependencies []string         `json:"circular_dependencies"`
+	BrokenReferences []string             `json:"broken_references"`
+	ValidatedAt      time.Time            `json:"validated_at"`
+	Warnings         []string             `json:"warnings,omitempty"`
+}
+
+// ConfigMapHealth represents health status of configuration management
+type ConfigMapHealth struct {
+	OverallHealth      string                 `json:"overall_health"`
+	TotalConfigMaps    int                    `json:"total_config_maps"`
+	HealthyConfigMaps  int                    `json:"healthy_config_maps"`
+	ExpiredConfigMaps  int                    `json:"expired_config_maps"`
+	UnsyncedConfigMaps int                    `json:"unsynced_config_maps"`
+	ErrorConfigMaps    int                    `json:"error_config_maps"`
+	HealthChecks       map[string]HealthCheckResult `json:"health_checks"`
+	LastUpdated        time.Time              `json:"last_updated"`
+}

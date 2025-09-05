@@ -1,0 +1,1040 @@
+package use_cases
+
+import (
+	"context"
+	"crypto/x509"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/internal/agent-registry-service/domain/entities"
+	"github.com/hoep/privycs/internal/agent-registry-service/domain/repositories"
+)
+
+// CertificateUseCase handles certificate management operations
+type CertificateUseCase struct {
+	// Repository dependencies
+	certRepo       repositories.CertificateRepository
+	agentRepo      repositories.AgentRepository
+	auditRepo      repositories.AuditLogRepository
+	transactionMgr repositories.TransactionManager
+
+	// Service dependencies
+	certificateService  CertificateService
+	notificationService NotificationService
+	auditService        AuditService
+	eventPublisher      EventPublisher
+	validator           Validator
+}
+
+// NewCertificateUseCase creates a new CertificateUseCase instance
+func NewCertificateUseCase(
+	certRepo repositories.CertificateRepository,
+	agentRepo repositories.AgentRepository,
+	auditRepo repositories.AuditLogRepository,
+	transactionMgr repositories.TransactionManager,
+	certificateService CertificateService,
+	notificationService NotificationService,
+	auditService AuditService,
+	eventPublisher EventPublisher,
+	validator Validator,
+) *CertificateUseCase {
+	return &CertificateUseCase{
+		certRepo:            certRepo,
+		agentRepo:           agentRepo,
+		auditRepo:           auditRepo,
+		transactionMgr:      transactionMgr,
+		certificateService:  certificateService,
+		notificationService: notificationService,
+		auditService:        auditService,
+		eventPublisher:      eventPublisher,
+		validator:           validator,
+	}
+}
+
+// GenerateCertificateRequest represents a certificate generation request
+type GenerateCertificateRequest struct {
+	AgentID         entities.AgentID `json:"agent_id" validate:"required"`
+	ValidityPeriod  time.Duration    `json:"validity_period" validate:"required"`
+	KeySize         int              `json:"key_size,omitempty"`
+	Algorithm       string           `json:"algorithm,omitempty"`
+	SubjectAltNames []string         `json:"subject_alt_names,omitempty"`
+	ExtendedUsage   []string         `json:"extended_usage,omitempty"`
+	RequestContext  RequestContext   `json:"-"`
+}
+
+// GenerateCertificateResponse represents certificate generation response
+type GenerateCertificateResponse struct {
+	CertificateID    entities.CertificateID `json:"certificate_id"`
+	SerialNumber     string                 `json:"serial_number"`
+	Certificate      *CertificateDetails    `json:"certificate"`
+	PrivateKey       string                 `json:"private_key,omitempty"`
+	CertificateChain []string               `json:"certificate_chain"`
+	ExpiresAt        time.Time              `json:"expires_at"`
+	NextActions      []string               `json:"next_actions"`
+}
+
+// CertificateDetails represents detailed certificate information
+type CertificateDetails struct {
+	ID               entities.CertificateID     `json:"id"`
+	SerialNumber     string                     `json:"serial_number"`
+	Subject          string                     `json:"subject"`
+	Issuer           string                     `json:"issuer"`
+	NotBefore        time.Time                  `json:"not_before"`
+	NotAfter         time.Time                  `json:"not_after"`
+	KeySize          int                        `json:"key_size"`
+	Algorithm        string                     `json:"algorithm"`
+	Fingerprint      string                     `json:"fingerprint"`
+	Status           entities.CertificateStatus `json:"status"`
+	SubjectAltNames  []string                   `json:"subject_alt_names,omitempty"`
+	ExtendedUsage    []string                   `json:"extended_usage,omitempty"`
+	IssuedAt         time.Time                  `json:"issued_at"`
+	RevokedAt        *time.Time                 `json:"revoked_at,omitempty"`
+	RevocationReason string                     `json:"revocation_reason,omitempty"`
+	PEMData          string                     `json:"pem_data,omitempty"`
+}
+
+// RenewCertificateRequest represents a certificate renewal request
+type RenewCertificateRequest struct {
+	CertificateID  entities.CertificateID `json:"certificate_id" validate:"required"`
+	ValidityPeriod time.Duration          `json:"validity_period,omitempty"`
+	ForceRenewal   bool                   `json:"force_renewal,omitempty"`
+	RequestContext RequestContext         `json:"-"`
+}
+
+// RenewCertificateResponse represents certificate renewal response
+type RenewCertificateResponse struct {
+	OldCertificateID entities.CertificateID `json:"old_certificate_id"`
+	NewCertificateID entities.CertificateID `json:"new_certificate_id"`
+	NewCertificate   *CertificateDetails    `json:"new_certificate"`
+	RenewalStatus    string                 `json:"renewal_status"`
+	ExpiresAt        time.Time              `json:"expires_at"`
+	NextActions      []string               `json:"next_actions"`
+}
+
+// RevokeCertificateRequest represents a certificate revocation request
+type RevokeCertificateRequest struct {
+	CertificateID  entities.CertificateID      `json:"certificate_id" validate:"required"`
+	Reason         CertificateRevocationReason `json:"reason" validate:"required"`
+	ReasonText     string                      `json:"reason_text,omitempty"`
+	RevokeDate     *time.Time                  `json:"revoke_date,omitempty"`
+	UpdateCRL      bool                        `json:"update_crl,omitempty"`
+	RequestContext RequestContext              `json:"-"`
+}
+
+// RevokeCertificateResponse represents certificate revocation response
+type RevokeCertificateResponse struct {
+	CertificateID     entities.CertificateID      `json:"certificate_id"`
+	SerialNumber      string                      `json:"serial_number"`
+	RevokedAt         time.Time                   `json:"revoked_at"`
+	Reason            CertificateRevocationReason `json:"reason"`
+	ReasonText        string                      `json:"reason_text"`
+	CRLUpdated        bool                        `json:"crl_updated"`
+	NotificationsSent int                         `json:"notifications_sent"`
+}
+
+// ValidateCertificateRequest represents a certificate validation request
+type ValidateCertificateRequest struct {
+	CertificateID  *entities.CertificateID `json:"certificate_id,omitempty"`
+	CertificatePEM string                  `json:"certificate_pem,omitempty"`
+	CheckCRL       bool                    `json:"check_crl,omitempty"`
+	CheckOCSP      bool                    `json:"check_ocsp,omitempty"`
+	RequestContext RequestContext          `json:"-"`
+}
+
+// ValidateCertificateResponse represents certificate validation response
+type ValidateCertificateResponse struct {
+	Valid            bool                         `json:"valid"`
+	ValidationResult *CertificateValidationResult `json:"validation_result"`
+	Certificate      *CertificateDetails          `json:"certificate,omitempty"`
+	Issues           []string                     `json:"issues,omitempty"`
+	Warnings         []string                     `json:"warnings,omitempty"`
+	NextActions      []string                     `json:"next_actions,omitempty"`
+}
+
+// ListCertificatesRequest represents a request to list certificates
+type ListCertificatesRequest struct {
+	AgentID        *entities.AgentID  `json:"agent_id,omitempty"`
+	Filter         *CertificateFilter `json:"filter,omitempty"`
+	Pagination     *Pagination        `json:"pagination,omitempty"`
+	Sort           *SortOptions       `json:"sort,omitempty"`
+	IncludeRevoked bool               `json:"include_revoked,omitempty"`
+	RequestContext RequestContext     `json:"-"`
+}
+
+// CertificateFilter represents certificate filtering options
+type CertificateFilter struct {
+	Status          []entities.CertificateStatus `json:"status,omitempty"`
+	ExpiringBefore  *time.Time                   `json:"expiring_before,omitempty"`
+	ExpiringAfter   *time.Time                   `json:"expiring_after,omitempty"`
+	IssuedAfter     *time.Time                   `json:"issued_after,omitempty"`
+	KeySize         *int                         `json:"key_size,omitempty"`
+	Algorithm       *string                      `json:"algorithm,omitempty"`
+	SubjectContains string                       `json:"subject_contains,omitempty"`
+	SearchQuery     string                       `json:"search_query,omitempty"`
+}
+
+// ListCertificatesResponse represents list certificates response
+type ListCertificatesResponse struct {
+	Certificates []*CertificateDetails `json:"certificates"`
+	Total        int64                 `json:"total"`
+	Page         int                   `json:"page"`
+	PageSize     int                   `json:"page_size"`
+	HasMore      bool                  `json:"has_more"`
+	Summary      *CertificateSummary   `json:"summary"`
+}
+
+// CertificateSummary represents certificate summary statistics
+type CertificateSummary struct {
+	TotalCertificates  int64                                `json:"total_certificates"`
+	ActiveCertificates int64                                `json:"active_certificates"`
+	ExpiringSoon       int64                                `json:"expiring_soon"`
+	Expired            int64                                `json:"expired"`
+	Revoked            int64                                `json:"revoked"`
+	StatusCounts       map[entities.CertificateStatus]int64 `json:"status_counts"`
+	AlgorithmCounts    map[string]int64                     `json:"algorithm_counts"`
+	KeySizeCounts      map[int]int64                        `json:"key_size_counts"`
+	ExpirationWindows  map[string]int64                     `json:"expiration_windows"` // "7_days", "30_days", "90_days"
+}
+
+// GetExpiringCertificatesRequest represents a request to get expiring certificates
+type GetExpiringCertificatesRequest struct {
+	TimeWindow     time.Duration  `json:"time_window" validate:"required"`
+	IncludeExpired bool           `json:"include_expired,omitempty"`
+	Pagination     *Pagination    `json:"pagination,omitempty"`
+	RequestContext RequestContext `json:"-"`
+}
+
+// GetExpiringCertificatesResponse represents expiring certificates response
+type GetExpiringCertificatesResponse struct {
+	Certificates    []*ExpiringCertificate `json:"certificates"`
+	Total           int64                  `json:"total"`
+	CriticalCount   int64                  `json:"critical_count"` // < 7 days
+	WarningCount    int64                  `json:"warning_count"`  // < 30 days
+	NoticeCount     int64                  `json:"notice_count"`   // < 90 days
+	Recommendations []string               `json:"recommendations"`
+}
+
+// ExpiringCertificate represents an expiring certificate with urgency info
+type ExpiringCertificate struct {
+	Certificate      *CertificateDetails `json:"certificate"`
+	AgentInfo        *AgentInfo          `json:"agent_info"`
+	DaysUntilExpiry  int                 `json:"days_until_expiry"`
+	Urgency          string              `json:"urgency"` // critical, high, medium, low
+	AutoRenewal      bool                `json:"auto_renewal"`
+	RenewalScheduled *time.Time          `json:"renewal_scheduled,omitempty"`
+	LastNotified     *time.Time          `json:"last_notified,omitempty"`
+}
+
+// BulkRenewalRequest represents a bulk certificate renewal request
+type BulkRenewalRequest struct {
+	CertificateIDs  []entities.CertificateID `json:"certificate_ids,omitempty"`
+	AgentIDs        []entities.AgentID       `json:"agent_ids,omitempty"`
+	Filter          *CertificateFilter       `json:"filter,omitempty"`
+	ValidityPeriod  time.Duration            `json:"validity_period,omitempty"`
+	ScheduleRenewal bool                     `json:"schedule_renewal,omitempty"`
+	RenewalTime     *time.Time               `json:"renewal_time,omitempty"`
+	RequestContext  RequestContext           `json:"-"`
+}
+
+// BulkRenewalResponse represents bulk renewal response
+type BulkRenewalResponse struct {
+	RequestID      string               `json:"request_id"`
+	TotalRequested int                  `json:"total_requested"`
+	Scheduled      int                  `json:"scheduled"`
+	Failed         int                  `json:"failed"`
+	Results        []*BulkRenewalResult `json:"results"`
+	EstimatedTime  time.Duration        `json:"estimated_time"`
+	StatusURL      string               `json:"status_url"`
+}
+
+// BulkRenewalResult represents individual renewal result
+type BulkRenewalResult struct {
+	CertificateID    entities.CertificateID  `json:"certificate_id"`
+	AgentID          entities.AgentID        `json:"agent_id"`
+	Status           string                  `json:"status"` // success, failed, scheduled, pending
+	Error            string                  `json:"error,omitempty"`
+	NewCertificateID *entities.CertificateID `json:"new_certificate_id,omitempty"`
+	ScheduledAt      *time.Time              `json:"scheduled_at,omitempty"`
+}
+
+// DistributeCertificateRequest represents a certificate distribution request
+type DistributeCertificateRequest struct {
+	CertificateID  entities.CertificateID `json:"certificate_id" validate:"required"`
+	TargetAgents   []entities.AgentID     `json:"target_agents,omitempty"`
+	DeliveryMethod string                 `json:"delivery_method,omitempty"` // push, pull, manual
+	ForceUpdate    bool                   `json:"force_update,omitempty"`
+	RequestContext RequestContext         `json:"-"`
+}
+
+// DistributeCertificateResponse represents certificate distribution response
+type DistributeCertificateResponse struct {
+	CertificateID  entities.CertificateID      `json:"certificate_id"`
+	DistributionID string                      `json:"distribution_id"`
+	TotalTargets   int                         `json:"total_targets"`
+	DeliveryStatus map[entities.AgentID]string `json:"delivery_status"`
+	EstimatedTime  time.Duration               `json:"estimated_time"`
+	MonitoringURL  string                      `json:"monitoring_url"`
+}
+
+// GenerateCertificate generates a new certificate for an agent
+func (uc *CertificateUseCase) GenerateCertificate(ctx context.Context, req *GenerateCertificateRequest) (*GenerateCertificateResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Get agent to ensure it exists
+	agent, err := uc.agentRepo.FindByID(ctx, req.AgentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+
+	// Check if agent already has active certificates
+	existingCerts, err := uc.certRepo.FindByAgentID(ctx, nil, req.AgentID)
+	if err == nil {
+		for _, cert := range existingCerts {
+			if cert.Status == entities.CertificateStatusActive {
+				// Consider warning about multiple active certificates
+			}
+		}
+	}
+
+	// Generate certificate through certificate service
+	x509Cert, err := uc.certificateService.GenerateCertificate(
+		req.AgentID,
+		agent.Type(),
+		req.ValidityPeriod,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate certificate: %w", err)
+	}
+
+	// Start transaction
+	tx, err := uc.transactionMgr.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	// Create certificate entity
+	certificate, err := entities.NewCertificate(
+		req.AgentID,
+		x509Cert.SerialNumber.String(),
+		x509Cert.Subject.String(),
+		x509Cert.Issuer.String(),
+		x509Cert.NotBefore,
+		x509Cert.NotAfter,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create certificate entity: %w", err)
+	}
+
+	// Set additional properties
+	certificate.KeySize = req.KeySize
+	if req.KeySize == 0 {
+		certificate.KeySize = 2048 // Default
+	}
+
+	certificate.Algorithm = req.Algorithm
+	if req.Algorithm == "" {
+		certificate.Algorithm = "RSA" // Default
+	}
+
+	certificate.SetFingerprint(fmt.Sprintf("%x", x509Cert.SerialNumber))
+	certificate.SetSubjectAltNames(req.SubjectAltNames)
+	certificate.SetExtendedUsage(req.ExtendedUsage)
+
+	// Save certificate
+	if err := uc.certRepo.Create(ctx, tx, certificate); err != nil {
+		return nil, fmt.Errorf("failed to save certificate: %w", err)
+	}
+
+	// Distribute certificate to agent
+	if err := uc.certificateService.DistributeCertificate(req.AgentID, x509Cert); err != nil {
+		// Log error but don't fail the operation
+		uc.eventPublisher.PublishAsync("certificate.distribution_failed", map[string]interface{}{
+			"certificate_id": certificate.ID(),
+			"agent_id":       req.AgentID,
+			"error":          err.Error(),
+		})
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("certificate.generated", map[string]interface{}{
+		"certificate_id":  certificate.ID(),
+		"agent_id":        req.AgentID,
+		"serial_number":   certificate.SerialNumber,
+		"expires_at":      certificate.NotAfter,
+		"validity_period": req.ValidityPeriod,
+	})
+
+	// Send notification
+	notification := &Notification{
+		Type:       NotificationTypeCertificateExpiry,
+		Severity:   SeverityInfo,
+		Title:      "Certificate Generated",
+		Message:    fmt.Sprintf("New certificate generated for agent %s, expires %s", agent.Name(), certificate.NotAfter.Format("2006-01-02")),
+		Recipients: []string{"admin@privycs.com"}, // TODO: Get from configuration
+		Channels:   []NotificationChannel{ChannelEmail},
+		CreatedAt:  time.Now().UTC(),
+	}
+	uc.notificationService.SendNotification(ctx, notification)
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionCertificateGenerated, "certificate", req.AgentID, req.RequestContext, map[string]interface{}{
+		"certificate_id":  certificate.ID(),
+		"serial_number":   certificate.SerialNumber,
+		"validity_period": req.ValidityPeriod,
+		"key_size":        certificate.KeySize,
+		"algorithm":       certificate.Algorithm,
+	})
+
+	// Prepare certificate details
+	certDetails := &CertificateDetails{
+		ID:              certificate.ID(),
+		SerialNumber:    certificate.SerialNumber,
+		Subject:         certificate.Subject,
+		Issuer:          certificate.Issuer,
+		NotBefore:       certificate.NotBefore,
+		NotAfter:        certificate.NotAfter,
+		KeySize:         certificate.KeySize,
+		Algorithm:       certificate.Algorithm,
+		Fingerprint:     certificate.Fingerprint,
+		Status:          certificate.Status,
+		SubjectAltNames: certificate.SubjectAltNames,
+		ExtendedUsage:   certificate.ExtendedUsage,
+		IssuedAt:        certificate.CreatedAt,
+	}
+
+	nextActions := []string{"distribute_certificate", "configure_agent"}
+	if req.ValidityPeriod < 30*24*time.Hour {
+		nextActions = append(nextActions, "schedule_renewal")
+	}
+
+	return &GenerateCertificateResponse{
+		CertificateID:    certificate.ID(),
+		SerialNumber:     certificate.SerialNumber,
+		Certificate:      certDetails,
+		CertificateChain: []string{}, // TODO: Include CA chain
+		ExpiresAt:        certificate.NotAfter,
+		NextActions:      nextActions,
+	}, nil
+}
+
+// RenewCertificate renews an existing certificate
+func (uc *CertificateUseCase) RenewCertificate(ctx context.Context, req *RenewCertificateRequest) (*RenewCertificateResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Get existing certificate
+	oldCert, err := uc.certRepo.FindByID(ctx, req.CertificateID)
+	if err != nil {
+		return nil, fmt.Errorf("certificate not found: %w", err)
+	}
+
+	// Check if renewal is needed
+	if !req.ForceRenewal {
+		// Only renew if certificate expires within 30 days
+		if time.Until(oldCert.NotAfter) > 30*24*time.Hour {
+			return nil, fmt.Errorf("certificate does not need renewal yet (expires %s)", oldCert.NotAfter.Format("2006-01-02"))
+		}
+	}
+
+	// Get agent
+	agent, err := uc.agentRepo.FindByID(ctx, oldCert.AgentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+
+	// Determine validity period
+	validityPeriod := req.ValidityPeriod
+	if validityPeriod == 0 {
+		// Use same period as original certificate
+		validityPeriod = oldCert.NotAfter.Sub(oldCert.NotBefore)
+	}
+
+	// Parse old certificate for renewal
+	// TODO: Get actual x509 certificate from storage or recreate
+	oldX509Cert := &x509.Certificate{
+		SerialNumber: nil, // TODO: Parse from stored certificate
+		Subject:      x509.Name{CommonName: oldCert.Subject},
+		Issuer:       x509.Name{CommonName: oldCert.Issuer},
+		NotBefore:    oldCert.NotBefore,
+		NotAfter:     oldCert.NotAfter,
+	}
+
+	// Renew certificate through certificate service
+	newX509Cert, err := uc.certificateService.RenewCertificate(oldX509Cert, validityPeriod)
+	if err != nil {
+		return nil, fmt.Errorf("failed to renew certificate: %w", err)
+	}
+
+	// Start transaction
+	tx, err := uc.transactionMgr.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	// Create new certificate entity
+	newCert, err := entities.NewCertificate(
+		oldCert.AgentID,
+		newX509Cert.SerialNumber.String(),
+		newX509Cert.Subject.String(),
+		newX509Cert.Issuer.String(),
+		newX509Cert.NotBefore,
+		newX509Cert.NotAfter,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create new certificate entity: %w", err)
+	}
+
+	// Copy properties from old certificate
+	newCert.KeySize = oldCert.KeySize
+	newCert.Algorithm = oldCert.Algorithm
+	newCert.SetFingerprint(fmt.Sprintf("%x", newX509Cert.SerialNumber))
+	newCert.SetSubjectAltNames(oldCert.SubjectAltNames)
+	newCert.SetExtendedUsage(oldCert.ExtendedUsage)
+
+	// Save new certificate
+	if err := uc.certRepo.Create(ctx, tx, newCert); err != nil {
+		return nil, fmt.Errorf("failed to save new certificate: %w", err)
+	}
+
+	// Mark old certificate as superseded
+	renewedAt := time.Now().UTC()
+	oldCert.Status = entities.CertificateStatusSuperseded
+	oldCert.RevokedAt = &renewedAt
+	oldCert.RevocationReason = "superseded_by_renewal"
+
+	if err := uc.certRepo.Update(ctx, tx, oldCert); err != nil {
+		return nil, fmt.Errorf("failed to update old certificate: %w", err)
+	}
+
+	// Distribute new certificate to agent
+	if err := uc.certificateService.DistributeCertificate(oldCert.AgentID, newX509Cert); err != nil {
+		// Log error but don't fail the operation
+		uc.eventPublisher.PublishAsync("certificate.distribution_failed", map[string]interface{}{
+			"certificate_id": newCert.ID(),
+			"agent_id":       oldCert.AgentID,
+			"error":          err.Error(),
+		})
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("certificate.renewed", map[string]interface{}{
+		"old_certificate_id": oldCert.ID(),
+		"new_certificate_id": newCert.ID(),
+		"agent_id":           oldCert.AgentID,
+		"validity_period":    validityPeriod,
+	})
+
+	// Send notification
+	notification := &Notification{
+		Type:       NotificationTypeCertificateExpiry,
+		Severity:   SeverityInfo,
+		Title:      "Certificate Renewed",
+		Message:    fmt.Sprintf("Certificate renewed for agent %s, new certificate expires %s", agent.Name(), newCert.NotAfter.Format("2006-01-02")),
+		Recipients: []string{"admin@privycs.com"}, // TODO: Get from configuration
+		Channels:   []NotificationChannel{ChannelEmail},
+		CreatedAt:  time.Now().UTC(),
+	}
+	uc.notificationService.SendNotification(ctx, notification)
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionCertificateRenewed, "certificate", oldCert.AgentID, req.RequestContext, map[string]interface{}{
+		"old_certificate_id": oldCert.ID(),
+		"new_certificate_id": newCert.ID(),
+		"validity_period":    validityPeriod,
+	})
+
+	// Prepare new certificate details
+	newCertDetails := &CertificateDetails{
+		ID:              newCert.ID(),
+		SerialNumber:    newCert.SerialNumber,
+		Subject:         newCert.Subject,
+		Issuer:          newCert.Issuer,
+		NotBefore:       newCert.NotBefore,
+		NotAfter:        newCert.NotAfter,
+		KeySize:         newCert.KeySize,
+		Algorithm:       newCert.Algorithm,
+		Fingerprint:     newCert.Fingerprint,
+		Status:          newCert.Status,
+		SubjectAltNames: newCert.SubjectAltNames,
+		ExtendedUsage:   newCert.ExtendedUsage,
+		IssuedAt:        newCert.CreatedAt,
+	}
+
+	return &RenewCertificateResponse{
+		OldCertificateID: oldCert.ID(),
+		NewCertificateID: newCert.ID(),
+		NewCertificate:   newCertDetails,
+		RenewalStatus:    "completed",
+		ExpiresAt:        newCert.NotAfter,
+		NextActions:      []string{"update_agent_config", "verify_deployment"},
+	}, nil
+}
+
+// RevokeCertificate revokes a certificate
+func (uc *CertificateUseCase) RevokeCertificate(ctx context.Context, req *RevokeCertificateRequest) (*RevokeCertificateResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Get certificate
+	cert, err := uc.certRepo.FindByID(ctx, req.CertificateID)
+	if err != nil {
+		return nil, fmt.Errorf("certificate not found: %w", err)
+	}
+
+	// Check if certificate can be revoked
+	if cert.Status == entities.CertificateStatusRevoked {
+		return nil, fmt.Errorf("certificate is already revoked")
+	}
+
+	// Get agent
+	agent, err := uc.agentRepo.FindByID(ctx, cert.AgentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+
+	// Start transaction
+	tx, err := uc.transactionMgr.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	// Revoke certificate
+	revokeDate := time.Now().UTC()
+	if req.RevokeDate != nil {
+		revokeDate = *req.RevokeDate
+	}
+
+	cert.Status = entities.CertificateStatusRevoked
+	cert.RevokedAt = &revokeDate
+	cert.RevocationReason = req.ReasonText
+	if cert.RevocationReason == "" {
+		cert.RevocationReason = fmt.Sprintf("revoked_reason_%d", int(req.Reason))
+	}
+
+	// Save updated certificate
+	if err := uc.certRepo.Update(ctx, tx, cert); err != nil {
+		return nil, fmt.Errorf("failed to update certificate: %w", err)
+	}
+
+	// Revoke through certificate service (update CRL)
+	crlUpdated := false
+	if req.UpdateCRL {
+		if err := uc.certificateService.RevokeCertificate(cert.SerialNumber, req.Reason); err != nil {
+			// Log error but continue
+			uc.eventPublisher.PublishAsync("certificate.crl_update_failed", map[string]interface{}{
+				"certificate_id": cert.ID(),
+				"serial_number":  cert.SerialNumber,
+				"error":          err.Error(),
+			})
+		} else {
+			crlUpdated = true
+		}
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("certificate.revoked", map[string]interface{}{
+		"certificate_id": cert.ID(),
+		"agent_id":       cert.AgentID,
+		"serial_number":  cert.SerialNumber,
+		"reason":         req.Reason,
+		"reason_text":    req.ReasonText,
+		"crl_updated":    crlUpdated,
+	})
+
+	// Send notification
+	notificationsSent := 0
+	notification := &Notification{
+		Type:       NotificationTypeSecurityIncident,
+		Severity:   SeverityHigh,
+		Title:      "Certificate Revoked",
+		Message:    fmt.Sprintf("Certificate for agent %s has been revoked: %s", agent.Name(), req.ReasonText),
+		Recipients: []string{"admin@privycs.com"}, // TODO: Get from configuration
+		Channels:   []NotificationChannel{ChannelEmail},
+		CreatedAt:  time.Now().UTC(),
+	}
+
+	if err := uc.notificationService.SendNotification(ctx, notification); err == nil {
+		notificationsSent = 1
+	}
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionCertificateRevoked, "certificate", cert.AgentID, req.RequestContext, map[string]interface{}{
+		"certificate_id": cert.ID(),
+		"serial_number":  cert.SerialNumber,
+		"reason":         req.Reason,
+		"reason_text":    req.ReasonText,
+		"crl_updated":    crlUpdated,
+	})
+
+	return &RevokeCertificateResponse{
+		CertificateID:     cert.ID(),
+		SerialNumber:      cert.SerialNumber,
+		RevokedAt:         revokeDate,
+		Reason:            req.Reason,
+		ReasonText:        req.ReasonText,
+		CRLUpdated:        crlUpdated,
+		NotificationsSent: notificationsSent,
+	}, nil
+}
+
+// ValidateCertificate validates a certificate
+func (uc *CertificateUseCase) ValidateCertificate(ctx context.Context, req *ValidateCertificateRequest) (*ValidateCertificateResponse, error) {
+	var cert *entities.Certificate
+	var certPEM string
+
+	// Get certificate either by ID or from PEM data
+	if req.CertificateID != nil {
+		var err error
+		cert, err = uc.certRepo.FindByID(ctx, *req.CertificateID)
+		if err != nil {
+			return nil, fmt.Errorf("certificate not found: %w", err)
+		}
+		// TODO: Get PEM data from certificate entity
+		certPEM = cert.PEMData
+	} else if req.CertificatePEM != "" {
+		certPEM = req.CertificatePEM
+	} else {
+		return nil, fmt.Errorf("either certificate_id or certificate_pem must be provided")
+	}
+
+	// Parse certificate
+	// TODO: Implement PEM parsing to x509.Certificate
+	x509Cert := &x509.Certificate{} // Placeholder
+
+	// Validate through certificate service
+	validationResult, err := uc.certificateService.ValidateCertificate(x509Cert)
+	if err != nil {
+		return nil, fmt.Errorf("certificate validation failed: %w", err)
+	}
+
+	response := &ValidateCertificateResponse{
+		Valid:            validationResult.Valid,
+		ValidationResult: validationResult,
+		Issues:           []string{},
+		Warnings:         []string{},
+		NextActions:      []string{},
+	}
+
+	// Add certificate details if available
+	if cert != nil {
+		response.Certificate = &CertificateDetails{
+			ID:               cert.ID(),
+			SerialNumber:     cert.SerialNumber,
+			Subject:          cert.Subject,
+			Issuer:           cert.Issuer,
+			NotBefore:        cert.NotBefore,
+			NotAfter:         cert.NotAfter,
+			KeySize:          cert.KeySize,
+			Algorithm:        cert.Algorithm,
+			Fingerprint:      cert.Fingerprint,
+			Status:           cert.Status,
+			SubjectAltNames:  cert.SubjectAltNames,
+			ExtendedUsage:    cert.ExtendedUsage,
+			IssuedAt:         cert.CreatedAt,
+			RevokedAt:        cert.RevokedAt,
+			RevocationReason: cert.RevocationReason,
+		}
+	}
+
+	// Check for common issues
+	if !validationResult.Valid {
+		response.Issues = append(response.Issues, validationResult.Reason)
+		response.NextActions = append(response.NextActions, "renew_certificate")
+	}
+
+	if validationResult.DaysUntilExpiry < 30 {
+		response.Warnings = append(response.Warnings, fmt.Sprintf("Certificate expires in %d days", validationResult.DaysUntilExpiry))
+		response.NextActions = append(response.NextActions, "schedule_renewal")
+	}
+
+	if !validationResult.CRLChecked && req.CheckCRL {
+		response.Warnings = append(response.Warnings, "CRL check was not performed")
+	}
+
+	if !validationResult.OCSPChecked && req.CheckOCSP {
+		response.Warnings = append(response.Warnings, "OCSP check was not performed")
+	}
+
+	return response, nil
+}
+
+// ListCertificates lists certificates with filtering and pagination
+func (uc *CertificateUseCase) ListCertificates(ctx context.Context, req *ListCertificatesRequest) (*ListCertificatesResponse, error) {
+	// Set default pagination if not provided
+	if req.Pagination == nil {
+		req.Pagination = &Pagination{Page: 1, PageSize: 50}
+	}
+
+	// Validate pagination
+	if err := uc.validator.Validate(req.Pagination); err != nil {
+		return nil, fmt.Errorf("invalid pagination: %w", err)
+	}
+
+	// Build repository filter
+	repoFilter := repositories.CertificateFilter{
+		Limit:  req.Pagination.PageSize,
+		Offset: (req.Pagination.Page - 1) * req.Pagination.PageSize,
+	}
+
+	if req.AgentID != nil {
+		repoFilter.AgentID = *req.AgentID
+	}
+
+	if req.Filter != nil {
+		repoFilter.Status = req.Filter.Status
+		repoFilter.ExpiringBefore = req.Filter.ExpiringBefore
+		repoFilter.ExpiringAfter = req.Filter.ExpiringAfter
+		repoFilter.IssuedAfter = req.Filter.IssuedAfter
+		repoFilter.KeySize = req.Filter.KeySize
+		repoFilter.Algorithm = req.Filter.Algorithm
+		repoFilter.SubjectContains = req.Filter.SubjectContains
+		repoFilter.SearchQuery = req.Filter.SearchQuery
+	}
+
+	if !req.IncludeRevoked {
+		// Exclude revoked certificates by default
+		repoFilter.ExcludeStatus = []entities.CertificateStatus{entities.CertificateStatusRevoked}
+	}
+
+	// Get certificates
+	certificates, total, err := uc.certRepo.FindWithFilter(ctx, repoFilter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list certificates: %w", err)
+	}
+
+	// Convert to response format
+	var certDetails []*CertificateDetails
+	for _, cert := range certificates {
+		detail := &CertificateDetails{
+			ID:               cert.ID(),
+			SerialNumber:     cert.SerialNumber,
+			Subject:          cert.Subject,
+			Issuer:           cert.Issuer,
+			NotBefore:        cert.NotBefore,
+			NotAfter:         cert.NotAfter,
+			KeySize:          cert.KeySize,
+			Algorithm:        cert.Algorithm,
+			Fingerprint:      cert.Fingerprint,
+			Status:           cert.Status,
+			SubjectAltNames:  cert.SubjectAltNames,
+			ExtendedUsage:    cert.ExtendedUsage,
+			IssuedAt:         cert.CreatedAt,
+			RevokedAt:        cert.RevokedAt,
+			RevocationReason: cert.RevocationReason,
+		}
+		certDetails = append(certDetails, detail)
+	}
+
+	// Calculate summary statistics
+	summary := &CertificateSummary{
+		TotalCertificates: total,
+		StatusCounts:      make(map[entities.CertificateStatus]int64),
+		AlgorithmCounts:   make(map[string]int64),
+		KeySizeCounts:     make(map[int]int64),
+		ExpirationWindows: make(map[string]int64),
+	}
+
+	now := time.Now().UTC()
+	for _, cert := range certificates {
+		summary.StatusCounts[cert.Status]++
+		summary.AlgorithmCounts[cert.Algorithm]++
+		summary.KeySizeCounts[cert.KeySize]++
+
+		if cert.Status == entities.CertificateStatusActive {
+			summary.ActiveCertificates++
+
+			daysUntilExpiry := int(cert.NotAfter.Sub(now).Hours() / 24)
+
+			if daysUntilExpiry < 0 {
+				summary.Expired++
+			} else if daysUntilExpiry <= 7 {
+				summary.ExpiringSoon++
+				summary.ExpirationWindows["7_days"]++
+			} else if daysUntilExpiry <= 30 {
+				summary.ExpirationWindows["30_days"]++
+			} else if daysUntilExpiry <= 90 {
+				summary.ExpirationWindows["90_days"]++
+			}
+		}
+
+		if cert.Status == entities.CertificateStatusRevoked {
+			summary.Revoked++
+		}
+	}
+
+	// Calculate pagination info
+	totalPages := (total + int64(req.Pagination.PageSize) - 1) / int64(req.Pagination.PageSize)
+	hasMore := int64(req.Pagination.Page) < totalPages
+
+	return &ListCertificatesResponse{
+		Certificates: certDetails,
+		Total:        total,
+		Page:         req.Pagination.Page,
+		PageSize:     req.Pagination.PageSize,
+		HasMore:      hasMore,
+		Summary:      summary,
+	}, nil
+}
+
+// GetExpiringCertificates retrieves certificates that are expiring soon
+func (uc *CertificateUseCase) GetExpiringCertificates(ctx context.Context, req *GetExpiringCertificatesRequest) (*GetExpiringCertificatesResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Set default pagination if not provided
+	if req.Pagination == nil {
+		req.Pagination = &Pagination{Page: 1, PageSize: 100}
+	}
+
+	// Calculate expiration window
+	expirationCutoff := time.Now().UTC().Add(req.TimeWindow)
+
+	// Build filter
+	filter := repositories.CertificateFilter{
+		Status:         []entities.CertificateStatus{entities.CertificateStatusActive},
+		ExpiringBefore: &expirationCutoff,
+		Limit:          req.Pagination.PageSize,
+		Offset:         (req.Pagination.Page - 1) * req.Pagination.PageSize,
+	}
+
+	if req.IncludeExpired {
+		// Include already expired certificates
+		filter.Status = append(filter.Status, entities.CertificateStatusExpired)
+		// Remove the expiring before filter for expired certificates
+		pastDate := time.Now().UTC()
+		filter.ExpiringBefore = &pastDate
+	}
+
+	// Get expiring certificates
+	certificates, total, err := uc.certRepo.FindWithFilter(ctx, filter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get expiring certificates: %w", err)
+	}
+
+	// Convert to expiring certificate format
+	var expiringCerts []*ExpiringCertificate
+	var criticalCount, warningCount, noticeCount int64
+	now := time.Now().UTC()
+
+	for _, cert := range certificates {
+		daysUntilExpiry := int(cert.NotAfter.Sub(now).Hours() / 24)
+
+		urgency := "low"
+		if daysUntilExpiry < 0 {
+			urgency = "critical"
+			criticalCount++
+		} else if daysUntilExpiry <= 7 {
+			urgency = "critical"
+			criticalCount++
+		} else if daysUntilExpiry <= 30 {
+			urgency = "high"
+			warningCount++
+		} else if daysUntilExpiry <= 90 {
+			urgency = "medium"
+			noticeCount++
+		}
+
+		// Get agent info
+		var agentInfo *AgentInfo
+		if agent, err := uc.agentRepo.FindByID(ctx, cert.AgentID); err == nil {
+			agentInfo = &AgentInfo{
+				ID:           agent.ID(),
+				Name:         agent.Name(),
+				Type:         agent.Type(),
+				Status:       agent.Status(),
+				Endpoint:     agent.Endpoint(),
+				Version:      agent.Version(),
+				Platform:     agent.Platform(),
+				Architecture: agent.Architecture(),
+			}
+		}
+
+		expiringCert := &ExpiringCertificate{
+			Certificate: &CertificateDetails{
+				ID:              cert.ID(),
+				SerialNumber:    cert.SerialNumber,
+				Subject:         cert.Subject,
+				Issuer:          cert.Issuer,
+				NotBefore:       cert.NotBefore,
+				NotAfter:        cert.NotAfter,
+				Status:          cert.Status,
+				KeySize:         cert.KeySize,
+				Algorithm:       cert.Algorithm,
+				Fingerprint:     cert.Fingerprint,
+				SubjectAltNames: cert.SubjectAltNames,
+				ExtendedUsage:   cert.ExtendedUsage,
+				IssuedAt:        cert.CreatedAt,
+			},
+			AgentInfo:       agentInfo,
+			DaysUntilExpiry: daysUntilExpiry,
+			Urgency:         urgency,
+			AutoRenewal:     false, // TODO: Check if auto-renewal is configured
+		}
+
+		expiringCerts = append(expiringCerts, expiringCert)
+	}
+
+	// Generate recommendations
+	recommendations := []string{}
+	if criticalCount > 0 {
+		recommendations = append(recommendations, fmt.Sprintf("Immediately renew %d critically expiring certificates", criticalCount))
+	}
+	if warningCount > 0 {
+		recommendations = append(recommendations, fmt.Sprintf("Schedule renewal for %d certificates expiring within 30 days", warningCount))
+	}
+	if noticeCount > 0 {
+		recommendations = append(recommendations, fmt.Sprintf("Plan renewal for %d certificates expiring within 90 days", noticeCount))
+	}
+
+	if len(expiringCerts) > 10 {
+		recommendations = append(recommendations, "Consider implementing automated certificate renewal")
+	}
+
+	return &GetExpiringCertificatesResponse{
+		Certificates:    expiringCerts,
+		Total:           total,
+		CriticalCount:   criticalCount,
+		WarningCount:    warningCount,
+		NoticeCount:     noticeCount,
+		Recommendations: recommendations,
+	}, nil
+}

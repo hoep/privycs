@@ -1,0 +1,810 @@
+package use_cases
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/internal/orchestrator-service/application/dto"
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/entities"
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/repositories"
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/services"
+)
+
+// OrchestrationUseCase handles orchestration business logic and coordination
+type OrchestrationUseCase struct {
+	clusterRepo       repositories.ClusterRepository
+	deploymentRepo    repositories.DeploymentRepository
+	configMapRepo     repositories.ConfigMapRepository
+	healthStatusRepo  repositories.HealthStatusRepository
+	orchestrationSvc  services.OrchestrationService
+	logger           Logger
+	validator        Validator
+	eventPublisher   EventPublisher
+}
+
+// NewOrchestrationUseCase creates a new orchestration use case
+func NewOrchestrationUseCase(
+	clusterRepo repositories.ClusterRepository,
+	deploymentRepo repositories.DeploymentRepository,
+	configMapRepo repositories.ConfigMapRepository,
+	healthStatusRepo repositories.HealthStatusRepository,
+	orchestrationSvc services.OrchestrationService,
+	logger Logger,
+	validator Validator,
+	eventPublisher EventPublisher,
+) *OrchestrationUseCase {
+	if clusterRepo == nil {
+		panic("clusterRepo cannot be nil")
+	}
+	if deploymentRepo == nil {
+		panic("deploymentRepo cannot be nil")
+	}
+	if configMapRepo == nil {
+		panic("configMapRepo cannot be nil")
+	}
+	if healthStatusRepo == nil {
+		panic("healthStatusRepo cannot be nil")
+	}
+	if orchestrationSvc == nil {
+		panic("orchestrationSvc cannot be nil")
+	}
+	if logger == nil {
+		panic("logger cannot be nil")
+	}
+	if validator == nil {
+		panic("validator cannot be nil")
+	}
+	if eventPublisher == nil {
+		panic("eventPublisher cannot be nil")
+	}
+
+	return &OrchestrationUseCase{
+		clusterRepo:      clusterRepo,
+		deploymentRepo:   deploymentRepo,
+		configMapRepo:    configMapRepo,
+		healthStatusRepo: healthStatusRepo,
+		orchestrationSvc: orchestrationSvc,
+		logger:          logger,
+		validator:       validator,
+		eventPublisher:  eventPublisher,
+	}
+}
+
+// Deployment Operations
+
+// CreateDeployment creates a new deployment with comprehensive validation and orchestration
+func (uc *OrchestrationUseCase) CreateDeployment(ctx context.Context, req *dto.DeploymentCreateRequest) (*dto.DeploymentResponse, error) {
+	if req == nil {
+		return nil, NewValidationError("request cannot be nil")
+	}
+
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		uc.logger.Error("deployment request validation failed", "error", err)
+		return nil, NewValidationError(fmt.Sprintf("validation failed: %v", err))
+	}
+
+	// Verify cluster exists and is healthy
+	cluster, err := uc.clusterRepo.GetByID(ctx, entities.ClusterID(req.ClusterID))
+	if err != nil {
+		uc.logger.Error("failed to get cluster", "clusterID", req.ClusterID, "error", err)
+		return nil, NewNotFoundError(fmt.Sprintf("cluster not found: %v", err))
+	}
+
+	if cluster.Status != entities.ClusterStatusHealthy {
+		return nil, NewBusinessLogicError(fmt.Sprintf("cluster is not healthy: %s", cluster.Status))
+	}
+
+	// Convert DTO to domain entity
+	deployment, err := uc.convertDeploymentCreateRequestToEntity(req)
+	if err != nil {
+		uc.logger.Error("failed to convert deployment request", "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to convert request: %v", err))
+	}
+
+	// Plan deployment using orchestration service
+	plan, err := uc.orchestrationSvc.PlanDeployment(ctx, deployment, cluster)
+	if err != nil {
+		uc.logger.Error("deployment planning failed", "deploymentID", deployment.ID, "error", err)
+		return nil, NewBusinessLogicError(fmt.Sprintf("deployment planning failed: %v", err))
+	}
+
+	// Store deployment
+	if err := uc.deploymentRepo.Create(ctx, deployment); err != nil {
+		uc.logger.Error("failed to create deployment", "deploymentID", deployment.ID, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to create deployment: %v", err))
+	}
+
+	// Publish deployment created event
+	event := &DeploymentCreatedEvent{
+		DeploymentID: string(deployment.ID),
+		ClusterID:    string(deployment.Target.ClusterID),
+		Strategy:     string(deployment.Strategy),
+		CreatedBy:    getUserIDFromContext(ctx),
+		CreatedAt:    time.Now(),
+	}
+	
+	if err := uc.eventPublisher.Publish(ctx, "deployment.created", event); err != nil {
+		uc.logger.Warn("failed to publish deployment created event", "deploymentID", deployment.ID, "error", err)
+	}
+
+	// Convert to response DTO
+	response := uc.convertDeploymentEntityToResponse(deployment, plan)
+	uc.logger.Info("deployment created successfully", "deploymentID", deployment.ID, "clusterID", req.ClusterID)
+
+	return response, nil
+}
+
+// ExecuteDeployment executes a deployment with the specified strategy
+func (uc *OrchestrationUseCase) ExecuteDeployment(ctx context.Context, deploymentID string) (*dto.DeploymentActionResponse, error) {
+	if deploymentID == "" {
+		return nil, NewValidationError("deploymentID cannot be empty")
+	}
+
+	// Get deployment
+	deployment, err := uc.deploymentRepo.GetByID(ctx, entities.DeploymentID(deploymentID))
+	if err != nil {
+		uc.logger.Error("failed to get deployment", "deploymentID", deploymentID, "error", err)
+		return nil, NewNotFoundError(fmt.Sprintf("deployment not found: %v", err))
+	}
+
+	if deployment.Progress.Status == entities.DeploymentStatusRunning {
+		return nil, NewBusinessLogicError("deployment is already running")
+	}
+
+	if deployment.Progress.Status == entities.DeploymentStatusCompleted {
+		return nil, NewBusinessLogicError("deployment is already completed")
+	}
+
+	// Get cluster
+	cluster, err := uc.clusterRepo.GetByID(ctx, deployment.Target.ClusterID)
+	if err != nil {
+		uc.logger.Error("failed to get cluster", "clusterID", deployment.Target.ClusterID, "error", err)
+		return nil, NewNotFoundError(fmt.Sprintf("cluster not found: %v", err))
+	}
+
+	// Execute deployment based on strategy
+	var result *services.ExecutionResult
+	switch deployment.Strategy {
+	case entities.DeploymentStrategyRolling:
+		result, err = uc.orchestrationSvc.ExecuteRollingDeployment(ctx, deployment, cluster)
+	case entities.DeploymentStrategyBlueGreen:
+		result, err = uc.orchestrationSvc.ExecuteBlueGreenDeployment(ctx, deployment, cluster)
+	case entities.DeploymentStrategyCanary:
+		result, err = uc.orchestrationSvc.ExecuteCanaryDeployment(ctx, deployment, cluster)
+	default:
+		return nil, NewBusinessLogicError(fmt.Sprintf("unsupported deployment strategy: %s", deployment.Strategy))
+	}
+
+	if err != nil {
+		uc.logger.Error("deployment execution failed", "deploymentID", deploymentID, "error", err)
+		
+		// Update deployment status to failed
+		deployment.Progress.Status = entities.DeploymentStatusFailed
+		deployment.Progress.CompletedAt = time.Now()
+		deployment.Progress.Message = fmt.Sprintf("Execution failed: %v", err)
+		
+		if updateErr := uc.deploymentRepo.Update(ctx, deployment); updateErr != nil {
+			uc.logger.Error("failed to update deployment status", "deploymentID", deploymentID, "error", updateErr)
+		}
+
+		// Publish deployment failed event
+		event := &DeploymentFailedEvent{
+			DeploymentID: deploymentID,
+			ClusterID:    string(deployment.Target.ClusterID),
+			Error:        err.Error(),
+			FailedAt:     time.Now(),
+		}
+		
+		if pubErr := uc.eventPublisher.Publish(ctx, "deployment.failed", event); pubErr != nil {
+			uc.logger.Warn("failed to publish deployment failed event", "deploymentID", deploymentID, "error", pubErr)
+		}
+
+		return nil, NewBusinessLogicError(fmt.Sprintf("deployment execution failed: %v", err))
+	}
+
+	// Update deployment with execution results
+	deployment.Progress.Status = entities.DeploymentStatus(result.Status)
+	deployment.Progress.CompletedSteps = result.CompletedSteps
+	deployment.Progress.TotalSteps = result.TotalSteps
+	deployment.Progress.Message = result.Message
+	deployment.Progress.ElapsedTime = result.Duration
+
+	if result.Success {
+		deployment.Progress.CompletedAt = time.Now()
+		
+		// Publish deployment completed event
+		event := &DeploymentCompletedEvent{
+			DeploymentID: deploymentID,
+			ClusterID:    string(deployment.Target.ClusterID),
+			Duration:     result.Duration,
+			CompletedAt:  time.Now(),
+		}
+		
+		if err := uc.eventPublisher.Publish(ctx, "deployment.completed", event); err != nil {
+			uc.logger.Warn("failed to publish deployment completed event", "deploymentID", deploymentID, "error", err)
+		}
+	}
+
+	if err := uc.deploymentRepo.Update(ctx, deployment); err != nil {
+		uc.logger.Error("failed to update deployment", "deploymentID", deploymentID, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to update deployment: %v", err))
+	}
+
+	response := &dto.DeploymentActionResponse{
+		DeploymentID: deploymentID,
+		Action:       "execute",
+		Success:      result.Success,
+		Message:      result.Message,
+		Timestamp:    time.Now(),
+	}
+
+	uc.logger.Info("deployment execution completed", "deploymentID", deploymentID, "success", result.Success)
+	return response, nil
+}
+
+// GetDeployment retrieves a deployment by ID with full details
+func (uc *OrchestrationUseCase) GetDeployment(ctx context.Context, deploymentID string) (*dto.DeploymentResponse, error) {
+	if deploymentID == "" {
+		return nil, NewValidationError("deploymentID cannot be empty")
+	}
+
+	deployment, err := uc.deploymentRepo.GetByID(ctx, entities.DeploymentID(deploymentID))
+	if err != nil {
+		uc.logger.Error("failed to get deployment", "deploymentID", deploymentID, "error", err)
+		return nil, NewNotFoundError(fmt.Sprintf("deployment not found: %v", err))
+	}
+
+	// Get cluster information
+	cluster, err := uc.clusterRepo.GetByID(ctx, deployment.Target.ClusterID)
+	if err != nil {
+		uc.logger.Warn("failed to get cluster for deployment", "deploymentID", deploymentID, "clusterID", deployment.Target.ClusterID, "error", err)
+	}
+
+	response := uc.convertDeploymentEntityToResponse(deployment, nil)
+	if cluster != nil {
+		response.ClusterName = cluster.Name
+	}
+
+	return response, nil
+}
+
+// ListDeployments retrieves deployments with filtering and pagination
+func (uc *OrchestrationUseCase) ListDeployments(ctx context.Context, filter *dto.DeploymentFilters, pagination *dto.PaginationInfo) (*dto.DeploymentListResponse, error) {
+	// Set defaults
+	if pagination == nil {
+		pagination = &dto.PaginationInfo{
+			Page:     1,
+			PageSize: 50,
+		}
+	}
+
+	// Validate pagination
+	if pagination.Page < 1 {
+		pagination.Page = 1
+	}
+	if pagination.PageSize < 1 || pagination.PageSize > 100 {
+		pagination.PageSize = 50
+	}
+
+	// Convert DTO filter to domain filter
+	repoFilter := uc.convertDeploymentFiltersToRepoFilter(filter)
+
+	// Get deployments
+	deployments, total, err := uc.deploymentRepo.List(ctx, repoFilter, pagination.Page, pagination.PageSize)
+	if err != nil {
+		uc.logger.Error("failed to list deployments", "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to list deployments: %v", err))
+	}
+
+	// Convert to response DTOs
+	summaries := make([]dto.DeploymentSummary, len(deployments))
+	for i, deployment := range deployments {
+		summaries[i] = uc.convertDeploymentEntityToSummary(&deployment)
+	}
+
+	// Calculate pagination info
+	totalPages := (total + pagination.PageSize - 1) / pagination.PageSize
+	pagination.TotalPages = totalPages
+	pagination.TotalItems = total
+	pagination.HasNext = pagination.Page < totalPages
+	pagination.HasPrev = pagination.Page > 1
+
+	// Get statistics
+	stats, err := uc.deploymentRepo.GetStatistics(ctx, repoFilter)
+	if err != nil {
+		uc.logger.Warn("failed to get deployment statistics", "error", err)
+		stats = &repositories.DeploymentStatistics{} // Empty stats on error
+	}
+
+	response := &dto.DeploymentListResponse{
+		Deployments: summaries,
+		Pagination:  *pagination,
+		Filters:     uc.convertRepoFilterToDeploymentFilters(repoFilter),
+		Statistics:  uc.convertDeploymentStatsToDTO(stats),
+	}
+
+	return response, nil
+}
+
+// RollbackDeployment performs deployment rollback
+func (uc *OrchestrationUseCase) RollbackDeployment(ctx context.Context, req *dto.RollbackRequest) (*dto.RollbackResponse, error) {
+	if req == nil {
+		return nil, NewValidationError("request cannot be nil")
+	}
+
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, NewValidationError(fmt.Sprintf("validation failed: %v", err))
+	}
+
+	// Get deployment
+	deployment, err := uc.deploymentRepo.GetByID(ctx, entities.DeploymentID(req.DeploymentID))
+	if err != nil {
+		return nil, NewNotFoundError(fmt.Sprintf("deployment not found: %v", err))
+	}
+
+	// Validate rollback is possible
+	if deployment.Progress.Status == entities.DeploymentStatusRolledBack {
+		return nil, NewBusinessLogicError("deployment is already rolled back")
+	}
+
+	if deployment.Progress.Status == entities.DeploymentStatusRollingBack {
+		return nil, NewBusinessLogicError("deployment is already rolling back")
+	}
+
+	// Get cluster
+	cluster, err := uc.clusterRepo.GetByID(ctx, deployment.Target.ClusterID)
+	if err != nil {
+		return nil, NewNotFoundError(fmt.Sprintf("cluster not found: %v", err))
+	}
+
+	// Perform rollback using orchestration service
+	rollbackResult, err := uc.orchestrationSvc.RollbackDeployment(ctx, deployment, cluster)
+	if err != nil {
+		uc.logger.Error("deployment rollback failed", "deploymentID", req.DeploymentID, "error", err)
+		return nil, NewBusinessLogicError(fmt.Sprintf("rollback failed: %v", err))
+	}
+
+	// Update deployment status
+	deployment.Progress.Status = entities.DeploymentStatusRolledBack
+	deployment.Progress.CompletedAt = time.Now()
+	deployment.Progress.Message = fmt.Sprintf("Rolled back: %s", req.Reason)
+
+	if err := uc.deploymentRepo.Update(ctx, deployment); err != nil {
+		uc.logger.Error("failed to update deployment after rollback", "deploymentID", req.DeploymentID, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to update deployment: %v", err))
+	}
+
+	// Publish rollback event
+	event := &DeploymentRolledBackEvent{
+		DeploymentID: req.DeploymentID,
+		ClusterID:    string(deployment.Target.ClusterID),
+		Reason:       req.Reason,
+		RolledBackAt: time.Now(),
+	}
+	
+	if err := uc.eventPublisher.Publish(ctx, "deployment.rolled_back", event); err != nil {
+		uc.logger.Warn("failed to publish rollback event", "deploymentID", req.DeploymentID, "error", err)
+	}
+
+	response := &dto.RollbackResponse{
+		DeploymentID:   req.DeploymentID,
+		RollbackID:     rollbackResult.RollbackID,
+		TargetRevision: rollbackResult.TargetRevision,
+		EstimatedTime:  rollbackResult.EstimatedDuration,
+		Success:        rollbackResult.Success,
+		Message:        rollbackResult.Message,
+		Timestamp:      time.Now(),
+	}
+
+	uc.logger.Info("deployment rollback completed", "deploymentID", req.DeploymentID, "success", rollbackResult.Success)
+	return response, nil
+}
+
+// Configuration Operations
+
+// DistributeConfiguration distributes configuration to target servers
+func (uc *OrchestrationUseCase) DistributeConfiguration(ctx context.Context, req *dto.ConfigDistributionRequest) (*dto.ConfigResponse, error) {
+	if req == nil {
+		return nil, NewValidationError("request cannot be nil")
+	}
+
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, NewValidationError(fmt.Sprintf("validation failed: %v", err))
+	}
+
+	// Convert DTO to domain entity
+	configMap, err := uc.convertConfigDistributionRequestToEntity(req)
+	if err != nil {
+		return nil, NewInternalError(fmt.Sprintf("failed to convert request: %v", err))
+	}
+
+	// Store configuration
+	if err := uc.configMapRepo.Create(ctx, configMap); err != nil {
+		uc.logger.Error("failed to create configuration", "configID", configMap.ID, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to create configuration: %v", err))
+	}
+
+	// Distribute configuration using orchestration service
+	distributionResult, err := uc.orchestrationSvc.DistributeConfiguration(ctx, configMap)
+	if err != nil {
+		uc.logger.Error("configuration distribution failed", "configID", configMap.ID, "error", err)
+		return nil, NewBusinessLogicError(fmt.Sprintf("distribution failed: %v", err))
+	}
+
+	// Update configuration with distribution results
+	configMap.SyncStatuses = uc.convertDistributionResultToSyncStatuses(distributionResult)
+	configMap.UpdatedAt = time.Now()
+
+	if err := uc.configMapRepo.Update(ctx, configMap); err != nil {
+		uc.logger.Error("failed to update configuration", "configID", configMap.ID, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to update configuration: %v", err))
+	}
+
+	// Publish configuration distributed event
+	event := &ConfigurationDistributedEvent{
+		ConfigID:      string(configMap.ID),
+		TargetCount:   len(distributionResult.Results),
+		SuccessCount:  distributionResult.SuccessCount,
+		FailureCount:  distributionResult.FailureCount,
+		DistributedAt: time.Now(),
+	}
+	
+	if err := uc.eventPublisher.Publish(ctx, "configuration.distributed", event); err != nil {
+		uc.logger.Warn("failed to publish configuration distributed event", "configID", configMap.ID, "error", err)
+	}
+
+	response := uc.convertConfigMapEntityToResponse(configMap)
+	uc.logger.Info("configuration distributed successfully", "configID", configMap.ID, "targets", len(distributionResult.Results))
+
+	return response, nil
+}
+
+// SynchronizeConfiguration synchronizes configuration with targets
+func (uc *OrchestrationUseCase) SynchronizeConfiguration(ctx context.Context, req *dto.ConfigSyncRequest) (*dto.ConfigSyncResponse, error) {
+	if req == nil {
+		return nil, NewValidationError("request cannot be nil")
+	}
+
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, NewValidationError(fmt.Sprintf("validation failed: %v", err))
+	}
+
+	// Get configuration
+	configMap, err := uc.configMapRepo.GetByID(ctx, entities.ConfigMapID(req.ConfigMapID))
+	if err != nil {
+		return nil, NewNotFoundError(fmt.Sprintf("configuration not found: %v", err))
+	}
+
+	// Perform synchronization using orchestration service
+	syncResult, err := uc.orchestrationSvc.SynchronizeConfiguration(ctx, configMap, req.Mode, req.Force)
+	if err != nil {
+		uc.logger.Error("configuration synchronization failed", "configID", req.ConfigMapID, "error", err)
+		return nil, NewBusinessLogicError(fmt.Sprintf("synchronization failed: %v", err))
+	}
+
+	// Update configuration with sync results
+	configMap.SyncStatuses = uc.convertSyncResultToSyncStatuses(syncResult)
+	configMap.UpdatedAt = time.Now()
+
+	if err := uc.configMapRepo.Update(ctx, configMap); err != nil {
+		uc.logger.Error("failed to update configuration after sync", "configID", req.ConfigMapID, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to update configuration: %v", err))
+	}
+
+	response := uc.convertSyncResultToResponse(syncResult, req.DryRun)
+	uc.logger.Info("configuration synchronization completed", "configID", req.ConfigMapID, "success", syncResult.Success)
+
+	return response, nil
+}
+
+// GetConfiguration retrieves a configuration by ID
+func (uc *OrchestrationUseCase) GetConfiguration(ctx context.Context, configID string) (*dto.ConfigResponse, error) {
+	if configID == "" {
+		return nil, NewValidationError("configID cannot be empty")
+	}
+
+	configMap, err := uc.configMapRepo.GetByID(ctx, entities.ConfigMapID(configID))
+	if err != nil {
+		return nil, NewNotFoundError(fmt.Sprintf("configuration not found: %v", err))
+	}
+
+	response := uc.convertConfigMapEntityToResponse(configMap)
+	return response, nil
+}
+
+// Helper methods for conversion and validation
+
+func getUserIDFromContext(ctx context.Context) string {
+	if userID, ok := ctx.Value("user_id").(string); ok {
+		return userID
+	}
+	return "system"
+}
+
+func (uc *OrchestrationUseCase) convertDeploymentCreateRequestToEntity(req *dto.DeploymentCreateRequest) (*entities.Deployment, error) {
+	// Generate deployment ID
+	deploymentID := entities.GenerateDeploymentID()
+
+	// Convert strategy
+	strategy := entities.DeploymentStrategy(req.Strategy.Type)
+
+	// Convert target
+	target := entities.DeploymentTarget{
+		ClusterID: entities.ClusterID(req.Target.ClusterID),
+		Type:      entities.DeploymentTargetType(req.Target.Type),
+	}
+
+	// Convert rollout config
+	rolloutConfig := entities.RolloutConfig{
+		Parallelism:    req.RolloutConfig.Parallelism,
+		BatchSize:      req.RolloutConfig.BatchSize,
+		MaxFailures:    req.RolloutConfig.MaxFailures,
+		TimeoutSeconds: req.RolloutConfig.TimeoutSeconds,
+		PauseOnFailure: req.RolloutConfig.PauseOnFailure,
+	}
+
+	// Create deployment entity
+	deployment := &entities.Deployment{
+		ID:            deploymentID,
+		Name:          req.Name,
+		Description:   req.Description,
+		Strategy:      strategy,
+		Target:        target,
+		RolloutConfig: rolloutConfig,
+		Progress: entities.DeploymentProgress{
+			Status:    entities.DeploymentStatusPending,
+			CreatedAt: time.Now(),
+		},
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+
+	return deployment, nil
+}
+
+func (uc *OrchestrationUseCase) convertDeploymentEntityToResponse(deployment *entities.Deployment, plan *services.DeploymentPlan) *dto.DeploymentResponse {
+	response := &dto.DeploymentResponse{
+		ID:          string(deployment.ID),
+		Name:        deployment.Name,
+		Description: deployment.Description,
+		ClusterID:   string(deployment.Target.ClusterID),
+		Strategy: dto.DeploymentStrategyInfo{
+			Type: string(deployment.Strategy),
+		},
+		Target: dto.DeploymentTargetInfo{
+			Type:      string(deployment.Target.Type),
+			ClusterID: string(deployment.Target.ClusterID),
+		},
+		Status: dto.DeploymentStatusInfo{
+			Phase:      string(deployment.Progress.Status),
+			State:      string(deployment.Progress.Status),
+			Message:    deployment.Progress.Message,
+			LastUpdate: deployment.UpdatedAt,
+		},
+		Progress: dto.DeploymentProgress{
+			TotalSteps:     deployment.Progress.TotalSteps,
+			CompletedSteps: deployment.Progress.CompletedSteps,
+			Percentage:     calculateProgressPercentage(deployment.Progress.CompletedSteps, deployment.Progress.TotalSteps),
+			ElapsedTime:    deployment.Progress.ElapsedTime,
+		},
+		CreatedAt: deployment.CreatedAt,
+		UpdatedAt: deployment.UpdatedAt,
+		Version:   "1.0",
+	}
+
+	if deployment.Progress.StartedAt != nil {
+		response.StartedAt = deployment.Progress.StartedAt
+	}
+	if deployment.Progress.CompletedAt != nil {
+		response.CompletedAt = deployment.Progress.CompletedAt
+	}
+
+	return response
+}
+
+func (uc *OrchestrationUseCase) convertDeploymentEntityToSummary(deployment *entities.Deployment) dto.DeploymentSummary {
+	var duration int64
+	if deployment.Progress.StartedAt != nil && deployment.Progress.CompletedAt != nil {
+		duration = deployment.Progress.CompletedAt.Sub(*deployment.Progress.StartedAt).Milliseconds() / 1000
+	}
+
+	return dto.DeploymentSummary{
+		ID:          string(deployment.ID),
+		Name:        deployment.Name,
+		Description: deployment.Description,
+		ClusterID:   string(deployment.Target.ClusterID),
+		Strategy:    string(deployment.Strategy),
+		Status:      string(deployment.Progress.Status),
+		Progress: dto.ProgressSummary{
+			Percentage: calculateProgressPercentage(deployment.Progress.CompletedSteps, deployment.Progress.TotalSteps),
+			Phase:      string(deployment.Progress.Status),
+		},
+		Duration:    duration,
+		CreatedAt:   deployment.CreatedAt,
+		StartedAt:   deployment.Progress.StartedAt,
+		CompletedAt: deployment.Progress.CompletedAt,
+	}
+}
+
+func calculateProgressPercentage(completed, total int) float64 {
+	if total == 0 {
+		return 0.0
+	}
+	return float64(completed) / float64(total) * 100.0
+}
+
+func (uc *OrchestrationUseCase) convertDeploymentFiltersToRepoFilter(filter *dto.DeploymentFilters) *repositories.DeploymentFilter {
+	if filter == nil {
+		return &repositories.DeploymentFilter{}
+	}
+
+	repoFilter := &repositories.DeploymentFilter{
+		Status:    filter.Status,
+		Strategy:  filter.Strategy,
+		ClusterID: filter.ClusterID,
+		CreatedBy: filter.CreatedBy,
+		Labels:    filter.Labels,
+		Search:    filter.Search,
+	}
+
+	if filter.DateRange.From != (time.Time{}) {
+		repoFilter.CreatedAfter = &filter.DateRange.From
+	}
+	if filter.DateRange.To != (time.Time{}) {
+		repoFilter.CreatedBefore = &filter.DateRange.To
+	}
+
+	return repoFilter
+}
+
+func (uc *OrchestrationUseCase) convertRepoFilterToDeploymentFilters(filter *repositories.DeploymentFilter) dto.DeploymentFilters {
+	if filter == nil {
+		return dto.DeploymentFilters{}
+	}
+
+	result := dto.DeploymentFilters{
+		Status:    filter.Status,
+		Strategy:  filter.Strategy,
+		ClusterID: filter.ClusterID,
+		CreatedBy: filter.CreatedBy,
+		Labels:    filter.Labels,
+		Search:    filter.Search,
+	}
+
+	if filter.CreatedAfter != nil {
+		result.DateRange.From = *filter.CreatedAfter
+	}
+	if filter.CreatedBefore != nil {
+		result.DateRange.To = *filter.CreatedBefore
+	}
+
+	return result
+}
+
+func (uc *OrchestrationUseCase) convertDeploymentStatsToDTO(stats *repositories.DeploymentStatistics) dto.DeploymentStats {
+	return dto.DeploymentStats{
+		Total:      stats.Total,
+		ByStatus:   stats.ByStatus,
+		ByStrategy: stats.ByStrategy,
+		ByCluster:  stats.ByCluster,
+		Recent: dto.RecentDeploymentStats{
+			Last24Hours: stats.Recent.Last24Hours,
+			Last7Days:   stats.Recent.Last7Days,
+			Last30Days:  stats.Recent.Last30Days,
+			SuccessRate: stats.Recent.SuccessRate,
+			AvgDuration: stats.Recent.AvgDuration,
+		},
+	}
+}
+
+func (uc *OrchestrationUseCase) convertConfigDistributionRequestToEntity(req *dto.ConfigDistributionRequest) (*entities.ConfigMap, error) {
+	// Generate config map ID
+	configMapID := entities.GenerateConfigMapID()
+
+	// Convert target
+	target := entities.DistributionTarget{
+		Type: entities.DistributionTargetType(req.Target.Type),
+	}
+
+	// Create config map entity
+	configMap := &entities.ConfigMap{
+		ID:            configMapID,
+		Name:          req.Name,
+		Description:   req.Description,
+		Configuration: req.Configuration,
+		Target:        target,
+		Version:       "1.0",
+		CreatedAt:     time.Now(),
+		UpdatedAt:     time.Now(),
+	}
+
+	return configMap, nil
+}
+
+func (uc *OrchestrationUseCase) convertConfigMapEntityToResponse(configMap *entities.ConfigMap) *dto.ConfigResponse {
+	return &dto.ConfigResponse{
+		ID:            string(configMap.ID),
+		Name:          configMap.Name,
+		Description:   configMap.Description,
+		Configuration: configMap.Configuration,
+		Target: dto.ConfigDistributionTarget{
+			Type: string(configMap.Target.Type),
+		},
+		Status: dto.ConfigStatusInfo{
+			State:      "active",
+			Phase:      "distributed",
+			LastUpdate: configMap.UpdatedAt,
+		},
+		Version:   configMap.Version,
+		Hash:      configMap.Hash,
+		CreatedAt: configMap.CreatedAt,
+		UpdatedAt: configMap.UpdatedAt,
+	}
+}
+
+func (uc *OrchestrationUseCase) convertDistributionResultToSyncStatuses(result *services.DistributionResult) []entities.SyncStatus {
+	statuses := make([]entities.SyncStatus, len(result.Results))
+	for i, res := range result.Results {
+		statuses[i] = entities.SyncStatus{
+			TargetID:     res.TargetID,
+			TargetType:   res.TargetType,
+			Status:       entities.SyncStatusType(res.Status),
+			LastSynced:   &res.Timestamp,
+			Attempts:     res.Attempts,
+		}
+	}
+	return statuses
+}
+
+func (uc *OrchestrationUseCase) convertSyncResultToSyncStatuses(result *services.SyncResult) []entities.SyncStatus {
+	statuses := make([]entities.SyncStatus, len(result.Results))
+	for i, res := range result.Results {
+		statuses[i] = entities.SyncStatus{
+			TargetID:   res.TargetID,
+			TargetType: res.TargetType,
+			Status:     entities.SyncStatusType(res.Status),
+			LastSynced: &res.Timestamp,
+		}
+	}
+	return statuses
+}
+
+func (uc *OrchestrationUseCase) convertSyncResultToResponse(result *services.SyncResult, dryRun bool) *dto.ConfigSyncResponse {
+	response := &dto.ConfigSyncResponse{
+		ConfigMapID: string(result.ConfigMapID),
+		SyncID:      result.SyncID,
+		Status:      result.Status,
+		Progress: dto.SyncProgress{
+			Total:      result.Total,
+			Completed:  result.Completed,
+			Failed:     result.Failed,
+			Pending:    result.Pending,
+			Percentage: calculateProgressPercentage(result.Completed, result.Total),
+		},
+		Summary: dto.SyncSummary{
+			Successful:   result.Successful,
+			Failed:       result.Failed,
+			TotalChanges: result.TotalChanges,
+			Duration:     result.Duration,
+			SuccessRate:  float64(result.Successful) / float64(result.Total),
+		},
+		StartedAt:   result.StartedAt,
+		CompletedAt: result.CompletedAt,
+		DryRun:      dryRun,
+	}
+
+	// Convert results
+	response.Results = make([]dto.ConfigSyncResult, len(result.Results))
+	for i, res := range result.Results {
+		response.Results[i] = dto.ConfigSyncResult{
+			TargetID:   res.TargetID,
+			TargetType: res.TargetType,
+			Success:    res.Success,
+			Duration:   res.Duration,
+		}
+	}
+
+	return response
+}

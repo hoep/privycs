@@ -5,11 +5,8 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net"
-	"regexp"
 	"strings"
 	"time"
-
-	"golang.org/x/crypto/argon2"
 )
 
 // UserID represents a unique identifier for a user
@@ -22,6 +19,7 @@ const (
 	UserStatusActive    UserStatus = "active"
 	UserStatusInactive  UserStatus = "inactive"
 	UserStatusSuspended UserStatus = "suspended"
+	UserStatusLocked    UserStatus = "locked"
 	UserStatusDeleted   UserStatus = "deleted"
 	UserStatusPending   UserStatus = "pending"
 )
@@ -85,84 +83,41 @@ type User struct {
 	DeletedAt           *time.Time             `json:"deleted_at,omitempty"`
 }
 
-// WebAuthnCredential represents a WebAuthn credential
-type WebAuthnCredential struct {
-	ID              string     `json:"id"`
-	PublicKey       []byte     `json:"-"`
-	AttestationType string     `json:"attestation_type"`
-	Transport       []string   `json:"transport"`
-	BackupEligible  bool       `json:"backup_eligible"`
-	BackupState     bool       `json:"backup_state"`
-	CreatedAt       time.Time  `json:"created_at"`
-	LastUsedAt      *time.Time `json:"last_used_at,omitempty"`
-	Name            string     `json:"name"`
-}
-
-// UserPreferences represents user preferences
-type UserPreferences struct {
-	Language      string                  `json:"language"`
-	Timezone      string                  `json:"timezone"`
-	Theme         string                  `json:"theme"`
-	Notifications NotificationPreferences `json:"notifications"`
-	Privacy       PrivacySettings         `json:"privacy"`
-}
-
-// NotificationPreferences represents notification settings
-type NotificationPreferences struct {
-	Email          bool `json:"email"`
-	SMS            bool `json:"sms"`
-	Push           bool `json:"push"`
-	SecurityAlerts bool `json:"security_alerts"`
-	ProductUpdates bool `json:"product_updates"`
-}
-
-// PrivacySettings represents privacy settings
-type PrivacySettings struct {
-	ProfileVisible bool `json:"profile_visible"`
-	ShowEmail      bool `json:"show_email"`
-	ShowLastSeen   bool `json:"show_last_seen"`
-	AllowAnalytics bool `json:"allow_analytics"`
-}
-
-// Argon2 parameters for ULTRATHINK security
-type Argon2Params struct {
-	Memory      uint32
-	Iterations  uint32
-	Parallelism uint8
-	SaltLength  uint32
-	KeyLength   uint32
-}
-
-// DefaultArgon2Params returns secure default parameters
-func DefaultArgon2Params() *Argon2Params {
-	return &Argon2Params{
-		Memory:      64 * 1024, // 64 MB
-		Iterations:  3,
-		Parallelism: 2,
-		SaltLength:  16,
-		KeyLength:   32,
-	}
-}
-
-// NewUser creates a new user with ULTRATHINK validation
-func NewUser(email, username string) (*User, error) {
+// NewUserBasic creates a new user with basic parameters and ULTRATHINK validation
+func NewUserBasic(email, username string) (*User, error) {
 	// ULTRATHINK: Input validation
-	if email == "" {
-		return nil, fmt.Errorf("email cannot be empty")
-	}
-	if !isValidEmail(email) {
-		return nil, fmt.Errorf("invalid email format")
-	}
-	if username == "" {
-		return nil, fmt.Errorf("username cannot be empty")
-	}
-	if !isValidUsername(username) {
-		return nil, fmt.Errorf("invalid username format")
+	if err := validateBasicUserInput(email, username); err != nil {
+		return nil, err
 	}
 
 	now := time.Now()
 	userID := generateUserID(email)
 
+	user := createBaseUser(userID, email, username, now)
+	user.setDefaultPreferences()
+
+	return user, nil
+}
+
+// validateBasicUserInput validates email and username for user creation
+func validateBasicUserInput(email, username string) error {
+	if email == "" {
+		return fmt.Errorf("email cannot be empty")
+	}
+	if !isValidEmail(email) {
+		return fmt.Errorf("invalid email format")
+	}
+	if username == "" {
+		return fmt.Errorf("username cannot be empty")
+	}
+	if !isValidUsername(username) {
+		return fmt.Errorf("invalid username format")
+	}
+	return nil
+}
+
+// createBaseUser creates a basic user structure with core fields
+func createBaseUser(userID UserID, email, username string, now time.Time) *User {
 	return &User{
 		ID:                 userID,
 		Email:              strings.ToLower(email),
@@ -178,27 +133,106 @@ func NewUser(email, username string) (*User, error) {
 		FailedAttempts:     0,
 		PasswordChangedAt:  now,
 		MustChangePassword: false,
-		Preferences: UserPreferences{
-			Language: "en",
-			Timezone: "UTC",
-			Theme:    "light",
-			Notifications: NotificationPreferences{
-				Email:          true,
-				SMS:            false,
-				Push:           true,
-				SecurityAlerts: true,
-				ProductUpdates: false,
-			},
-			Privacy: PrivacySettings{
-				ProfileVisible: true,
-				ShowEmail:      false,
-				ShowLastSeen:   true,
-				AllowAnalytics: true,
-			},
+		CreatedAt:          now,
+		UpdatedAt:          now,
+	}
+}
+
+// setDefaultPreferences sets default user preferences
+func (u *User) setDefaultPreferences() {
+	u.Preferences = UserPreferences{
+		Language: "en",
+		Timezone: "UTC",
+		Theme:    "light",
+		Notifications: NotificationPreferences{
+			Email:          true,
+			SMS:            false,
+			Push:           true,
+			SecurityAlerts: true,
+			ProductUpdates: false,
 		},
-		CreatedAt: now,
-		UpdatedAt: now,
-	}, nil
+		Privacy: PrivacySettings{
+			ProfileVisible: true,
+			ShowEmail:      false,
+			ShowLastSeen:   true,
+			AllowAnalytics: true,
+		},
+	}
+}
+
+// NewUser creates a new user from UserCreation struct with ULTRATHINK validation
+func NewUser(creation UserCreation) (*User, error) {
+	// ULTRATHINK: Input validation
+	if err := validateUserCreation(creation); err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+	userID := generateUserID(creation.Email)
+
+	// Hash password
+	passwordHash, err := hashPassword(creation.Password)
+	if err != nil {
+		return nil, fmt.Errorf("failed to hash password: %w", err)
+	}
+
+	user := createCompleteUser(creation, userID, passwordHash, now)
+	user.setDefaultPreferences()
+
+	return user, nil
+}
+
+// validateUserCreation validates all fields of UserCreation struct
+func validateUserCreation(creation UserCreation) error {
+	if creation.Email == "" {
+		return fmt.Errorf("email cannot be empty")
+	}
+	if !isValidEmail(creation.Email) {
+		return fmt.Errorf("invalid email format")
+	}
+	if creation.Username == "" {
+		return fmt.Errorf("username cannot be empty")
+	}
+	if !isValidUsername(creation.Username) {
+		return fmt.Errorf("invalid username format")
+	}
+	if creation.Password == "" {
+		return fmt.Errorf("password cannot be empty")
+	}
+	if !isValidPassword(creation.Password) {
+		return fmt.Errorf("password does not meet security requirements")
+	}
+	return nil
+}
+
+// createCompleteUser creates a complete user with all fields from UserCreation
+func createCompleteUser(creation UserCreation, userID UserID, passwordHash string, now time.Time) *User {
+	roles := creation.RoleIDs
+	if len(roles) == 0 {
+		roles = []string{"user"}
+	}
+
+	return &User{
+		ID:                 userID,
+		Email:              strings.ToLower(creation.Email),
+		Username:           creation.Username,
+		PasswordHash:       passwordHash,
+		FirstName:          creation.FirstName,
+		LastName:           creation.LastName,
+		Status:             UserStatusPending,
+		EmailVerified:      false,
+		PhoneVerified:      false,
+		MFAEnabled:         false,
+		MFAType:            MFATypeNone,
+		Roles:              roles,
+		Permissions:        []string{},
+		Metadata:           make(map[string]interface{}),
+		FailedAttempts:     0,
+		PasswordChangedAt:  now,
+		MustChangePassword: false,
+		CreatedAt:          now,
+		UpdatedAt:          now,
+	}
 }
 
 // Validate validates the user entity
@@ -226,57 +260,6 @@ func (u *User) Validate() error {
 		return fmt.Errorf("invalid MFA type")
 	}
 	return nil
-}
-
-// SetPassword sets the user password with Argon2id hashing
-func (u *User) SetPassword(password string) error {
-	// ULTRATHINK: Password strength validation
-	if err := validatePasswordStrength(password); err != nil {
-		return fmt.Errorf("password validation failed: %w", err)
-	}
-
-	params := DefaultArgon2Params()
-	salt := make([]byte, params.SaltLength)
-	if _, err := rand.Read(salt); err != nil {
-		return fmt.Errorf("failed to generate salt: %w", err)
-	}
-
-	hash := argon2.IDKey([]byte(password), salt, params.Iterations, params.Memory, params.Parallelism, params.KeyLength)
-
-	u.PasswordSalt = base64.RawStdEncoding.EncodeToString(salt)
-	u.PasswordHash = base64.RawStdEncoding.EncodeToString(hash)
-	u.PasswordChangedAt = time.Now()
-	u.UpdatedAt = time.Now()
-
-	return nil
-}
-
-// VerifyPassword verifies the user password
-func (u *User) VerifyPassword(password string) bool {
-	salt, err := base64.RawStdEncoding.DecodeString(u.PasswordSalt)
-	if err != nil {
-		return false
-	}
-
-	expectedHash, err := base64.RawStdEncoding.DecodeString(u.PasswordHash)
-	if err != nil {
-		return false
-	}
-
-	params := DefaultArgon2Params()
-	hash := argon2.IDKey([]byte(password), salt, params.Iterations, params.Memory, params.Parallelism, params.KeyLength)
-
-	// Constant time comparison to prevent timing attacks
-	if len(hash) != len(expectedHash) {
-		return false
-	}
-
-	result := byte(0)
-	for i := range hash {
-		result |= hash[i] ^ expectedHash[i]
-	}
-
-	return result == 0
 }
 
 // IsLocked checks if the user account is locked
@@ -378,6 +361,11 @@ func (u *User) IsActive() bool {
 	return u.Status == UserStatusActive
 }
 
+// CanAuthenticate checks if the user can authenticate (active and not locked)
+func (u *User) CanAuthenticate() bool {
+	return u.Status == UserStatusActive && !u.IsLocked()
+}
+
 // IsMFAEnabled checks if MFA is enabled
 func (u *User) IsMFAEnabled() bool {
 	return u.MFAEnabled
@@ -418,78 +406,49 @@ func (u *User) Restore() {
 	u.UpdatedAt = time.Now()
 }
 
-// Helper functions
-
-func generateUserID(email string) UserID {
-	b := make([]byte, 16)
-	rand.Read(b)
-	return UserID(fmt.Sprintf("user_%s_%s",
-		strings.Split(email, "@")[0],
-		base64.RawURLEncoding.EncodeToString(b)[:8]))
+// IncrementFailedLogin increments the failed login attempts (alias for RecordFailedAttempt)
+func (u *User) IncrementFailedLogin() {
+	u.RecordFailedAttempt()
 }
 
-func isValidEmail(email string) bool {
-	pattern := `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`
-	matched, _ := regexp.MatchString(pattern, email)
-	return matched
+// UpdateLastLogin updates the last login information with current time and IP
+func (u *User) UpdateLastLogin() {
+	now := time.Now()
+	u.LastLoginAt = &now
+	u.FailedAttempts = 0
+	u.LockedUntil = nil
+	u.UpdatedAt = now
 }
 
-func isValidUsername(username string) bool {
-	pattern := `^[a-zA-Z0-9_-]{3,32}$`
-	matched, _ := regexp.MatchString(pattern, username)
-	return matched
+// UpdateLastLoginWithDetails updates the last login information with detailed context
+func (u *User) UpdateLastLoginWithDetails(ip net.IP, device string) {
+	now := time.Now()
+	u.LastLoginAt = &now
+	u.LastLoginIP = ip
+	u.LastLoginDevice = device
+	u.FailedAttempts = 0
+	u.LockedUntil = nil
+	u.UpdatedAt = now
 }
 
-func isValidUserStatus(status UserStatus) bool {
-	switch status {
-	case UserStatusActive, UserStatusInactive, UserStatusSuspended, UserStatusDeleted, UserStatusPending:
-		return true
-	default:
-		return false
-	}
+// UnlockAccount unlocks a user account
+func (u *User) UnlockAccount() {
+	u.Status = UserStatusActive
+	u.FailedAttempts = 0
+	u.LockedUntil = nil
+	u.UpdatedAt = time.Now()
 }
 
-func isValidMFAType(mfaType MFAType) bool {
-	switch mfaType {
-	case MFATypeNone, MFATypeTOTP, MFATypeWebAuthn, MFATypeSMS, MFATypeEmail:
-		return true
-	default:
-		return false
+// GetFullName returns the user's full name
+func (u *User) GetFullName() string {
+	if u.FirstName != "" && u.LastName != "" {
+		return u.FirstName + " " + u.LastName
 	}
-}
-
-func validatePasswordStrength(password string) error {
-	// ULTRATHINK: Enterprise password requirements
-	if len(password) < 12 {
-		return fmt.Errorf("password must be at least 12 characters long")
+	if u.FirstName != "" {
+		return u.FirstName
 	}
-
-	var hasUpper, hasLower, hasDigit, hasSpecial bool
-	for _, char := range password {
-		switch {
-		case 'A' <= char && char <= 'Z':
-			hasUpper = true
-		case 'a' <= char && char <= 'z':
-			hasLower = true
-		case '0' <= char && char <= '9':
-			hasDigit = true
-		case strings.ContainsRune("!@#$%^&*()_+-=[]{}|;:,.<>?", char):
-			hasSpecial = true
-		}
+	if u.LastName != "" {
+		return u.LastName
 	}
-
-	if !hasUpper {
-		return fmt.Errorf("password must contain at least one uppercase letter")
-	}
-	if !hasLower {
-		return fmt.Errorf("password must contain at least one lowercase letter")
-	}
-	if !hasDigit {
-		return fmt.Errorf("password must contain at least one digit")
-	}
-	if !hasSpecial {
-		return fmt.Errorf("password must contain at least one special character")
-	}
-
-	return nil
+	return ""
 }

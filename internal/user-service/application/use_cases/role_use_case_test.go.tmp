@@ -699,7 +699,7 @@ func TestRoleUseCase_AssignRoleToUser(t *testing.T) {
 
 	user := createTestUser()
 	user.ID = entities.UserID("user123")
-	user.RoleIDs = []string{} // No existing roles
+	user.Roles = []string{} // No existing roles
 	userRepo.AddUser(user)
 
 	req := &AssignRoleRequest{
@@ -734,7 +734,7 @@ func TestRoleUseCase_RevokeRoleFromUser(t *testing.T) {
 
 	user := createTestUser()
 	user.ID = entities.UserID("user123")
-	user.RoleIDs = []string{"test_role", "other_role"}
+	user.Roles = []string{"test_role", "other_role"}
 	userRepo.AddUser(user)
 
 	err := roleUseCase.RevokeRoleFromUser(context.Background(), entities.RoleID("role123"), entities.UserID("user123"), RequestContext{

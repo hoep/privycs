@@ -1,0 +1,759 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gorilla/mux"
+
+	"github.com/hoep/privycs/internal/orchestrator-service/application/dto"
+	"github.com/hoep/privycs/internal/orchestrator-service/application/use_cases"
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/entities"
+)
+
+// OrchestrationHandler handles REST API requests for orchestration operations
+// ULTRATHINK: Enterprise-grade REST API with comprehensive error handling and validation
+type OrchestrationHandler struct {
+	orchestrationUseCase *use_cases.OrchestrationUseCase
+	clusterUseCase       *use_cases.ClusterUseCase
+	healthUseCase        *use_cases.HealthUseCase
+	logger               use_cases.Logger
+}
+
+// NewOrchestrationHandler creates a new orchestration handler
+func NewOrchestrationHandler(
+	orchestrationUseCase *use_cases.OrchestrationUseCase,
+	clusterUseCase *use_cases.ClusterUseCase,
+	healthUseCase *use_cases.HealthUseCase,
+	logger use_cases.Logger,
+) *OrchestrationHandler {
+	return &OrchestrationHandler{
+		orchestrationUseCase: orchestrationUseCase,
+		clusterUseCase:       clusterUseCase,
+		healthUseCase:        healthUseCase,
+		logger:               logger,
+	}
+}
+
+// APIResponse represents a standard API response structure
+type APIResponse struct {
+	Success bool        `json:"success"`
+	Data    interface{} `json:"data,omitempty"`
+	Error   *APIError   `json:"error,omitempty"`
+	Meta    *APIMeta    `json:"meta,omitempty"`
+}
+
+// APIError represents an error response
+type APIError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	Details string `json:"details,omitempty"`
+}
+
+// APIMeta represents metadata for paginated responses
+type APIMeta struct {
+	Page       int `json:"page,omitempty"`
+	Limit      int `json:"limit,omitempty"`
+	Total      int `json:"total,omitempty"`
+	TotalPages int `json:"total_pages,omitempty"`
+}
+
+// RegisterRoutes registers all orchestration routes with the router
+func (h *OrchestrationHandler) RegisterRoutes(router *mux.Router) {
+	// API prefix
+	api := router.PathPrefix("/api/v1/orchestration").Subrouter()
+
+	// Add middleware
+	api.Use(h.loggingMiddleware)
+	api.Use(h.corsMiddleware)
+	api.Use(h.contentTypeMiddleware)
+
+	// Deployment routes
+	api.HandleFunc("/deployments", h.CreateDeployment).Methods("POST")
+	api.HandleFunc("/deployments", h.ListDeployments).Methods("GET")
+	api.HandleFunc("/deployments/{id}", h.GetDeployment).Methods("GET")
+	api.HandleFunc("/deployments/{id}", h.UpdateDeployment).Methods("PUT")
+	api.HandleFunc("/deployments/{id}", h.DeleteDeployment).Methods("DELETE")
+	api.HandleFunc("/deployments/{id}/execute", h.ExecuteDeployment).Methods("POST")
+	api.HandleFunc("/deployments/{id}/cancel", h.CancelDeployment).Methods("POST")
+	api.HandleFunc("/deployments/{id}/rollback", h.RollbackDeployment).Methods("POST")
+	api.HandleFunc("/deployments/{id}/progress", h.GetDeploymentProgress).Methods("GET")
+	api.HandleFunc("/deployments/{id}/logs", h.GetDeploymentLogs).Methods("GET")
+
+	// Cluster routes
+	api.HandleFunc("/clusters", h.CreateCluster).Methods("POST")
+	api.HandleFunc("/clusters", h.ListClusters).Methods("GET")
+	api.HandleFunc("/clusters/{id}", h.GetCluster).Methods("GET")
+	api.HandleFunc("/clusters/{id}", h.UpdateCluster).Methods("PUT")
+	api.HandleFunc("/clusters/{id}", h.DeleteCluster).Methods("DELETE")
+	api.HandleFunc("/clusters/{id}/servers", h.GetClusterServers).Methods("GET")
+	api.HandleFunc("/clusters/{id}/servers", h.AddClusterServer).Methods("POST")
+	api.HandleFunc("/clusters/{id}/servers/{serverId}", h.RemoveClusterServer).Methods("DELETE")
+	api.HandleFunc("/clusters/{id}/scale", h.ScaleCluster).Methods("POST")
+	api.HandleFunc("/clusters/{id}/health", h.GetClusterHealth).Methods("GET")
+
+	// Configuration routes
+	api.HandleFunc("/config-maps", h.CreateConfigMap).Methods("POST")
+	api.HandleFunc("/config-maps", h.ListConfigMaps).Methods("GET")
+	api.HandleFunc("/config-maps/{id}", h.GetConfigMap).Methods("GET")
+	api.HandleFunc("/config-maps/{id}", h.UpdateConfigMap).Methods("PUT")
+	api.HandleFunc("/config-maps/{id}", h.DeleteConfigMap).Methods("DELETE")
+	api.HandleFunc("/config-maps/{id}/sync", h.SyncConfigMap).Methods("POST")
+	api.HandleFunc("/config-maps/{id}/distribute", h.DistributeConfigMap).Methods("POST")
+
+	// Health routes
+	api.HandleFunc("/health", h.GetSystemHealth).Methods("GET")
+	api.HandleFunc("/health/resources", h.ListResourceHealth).Methods("GET")
+	api.HandleFunc("/health/resources/{resourceId}", h.GetResourceHealth).Methods("GET")
+	api.HandleFunc("/health/resources/{resourceId}/check", h.CheckResourceHealth).Methods("POST")
+	api.HandleFunc("/health/statistics", h.GetHealthStatistics).Methods("GET")
+
+	// Monitoring routes
+	api.HandleFunc("/monitoring/dashboard", h.GetDashboardData).Methods("GET")
+	api.HandleFunc("/monitoring/metrics", h.GetMetrics).Methods("GET")
+	api.HandleFunc("/monitoring/alerts", h.GetActiveAlerts).Methods("GET")
+
+	// System routes
+	api.HandleFunc("/system/status", h.GetSystemStatus).Methods("GET")
+	api.HandleFunc("/system/info", h.GetSystemInfo).Methods("GET")
+}
+
+// Deployment Handlers
+
+// CreateDeployment creates a new deployment
+func (h *OrchestrationHandler) CreateDeployment(w http.ResponseWriter, r *http.Request) {
+	var req dto.DeploymentCreateRequest
+	if err := h.decodeJSON(r, &req); err != nil {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
+		return
+	}
+
+	response, err := h.orchestrationUseCase.CreateDeployment(r.Context(), &req)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusCreated, response)
+}
+
+// ListDeployments retrieves deployments with filtering and pagination
+func (h *OrchestrationHandler) ListDeployments(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	req := &dto.DeploymentListRequest{
+		Limit:  h.getIntParam(query.Get("limit"), 50),
+		Offset: h.getIntParam(query.Get("offset"), 0),
+	}
+
+	// Apply filters
+	if status := query.Get("status"); status != "" {
+		req.Status = &status
+	}
+	if clusterID := query.Get("cluster_id"); clusterID != "" {
+		req.ClusterID = &clusterID
+	}
+	if strategy := query.Get("strategy"); strategy != "" {
+		req.Strategy = &strategy
+	}
+
+	response, err := h.orchestrationUseCase.ListDeployments(r.Context(), req)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	meta := &APIMeta{
+		Page:  req.Offset/req.Limit + 1,
+		Limit: req.Limit,
+		Total: response.Total,
+	}
+	if req.Limit > 0 {
+		meta.TotalPages = (response.Total + req.Limit - 1) / req.Limit
+	}
+
+	h.writeSuccessResponseWithMeta(w, http.StatusOK, response, meta)
+}
+
+// GetDeployment retrieves a specific deployment
+func (h *OrchestrationHandler) GetDeployment(w http.ResponseWriter, r *http.Request) {
+	deploymentID := mux.Vars(r)["id"]
+	if deploymentID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "deployment ID is required")
+		return
+	}
+
+	response, err := h.orchestrationUseCase.GetDeployment(r.Context(), deploymentID)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// ExecuteDeployment executes a deployment
+func (h *OrchestrationHandler) ExecuteDeployment(w http.ResponseWriter, r *http.Request) {
+	deploymentID := mux.Vars(r)["id"]
+	if deploymentID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "deployment ID is required")
+		return
+	}
+
+	response, err := h.orchestrationUseCase.ExecuteDeployment(r.Context(), deploymentID)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// CancelDeployment cancels a running deployment
+func (h *OrchestrationHandler) CancelDeployment(w http.ResponseWriter, r *http.Request) {
+	deploymentID := mux.Vars(r)["id"]
+	if deploymentID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "deployment ID is required")
+		return
+	}
+
+	response, err := h.orchestrationUseCase.CancelDeployment(r.Context(), deploymentID)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// RollbackDeployment rolls back a deployment
+func (h *OrchestrationHandler) RollbackDeployment(w http.ResponseWriter, r *http.Request) {
+	deploymentID := mux.Vars(r)["id"]
+	if deploymentID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "deployment ID is required")
+		return
+	}
+
+	var req dto.DeploymentRollbackRequest
+	if err := h.decodeJSON(r, &req); err != nil {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
+		return
+	}
+
+	response, err := h.orchestrationUseCase.RollbackDeployment(r.Context(), deploymentID, &req)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// GetDeploymentProgress retrieves deployment progress
+func (h *OrchestrationHandler) GetDeploymentProgress(w http.ResponseWriter, r *http.Request) {
+	deploymentID := mux.Vars(r)["id"]
+	if deploymentID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "deployment ID is required")
+		return
+	}
+
+	response, err := h.orchestrationUseCase.GetDeploymentProgress(r.Context(), deploymentID)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// Cluster Handlers
+
+// CreateCluster creates a new cluster
+func (h *OrchestrationHandler) CreateCluster(w http.ResponseWriter, r *http.Request) {
+	var req dto.ClusterCreateRequest
+	if err := h.decodeJSON(r, &req); err != nil {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
+		return
+	}
+
+	response, err := h.clusterUseCase.CreateCluster(r.Context(), &req)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusCreated, response)
+}
+
+// ListClusters retrieves clusters with filtering and pagination
+func (h *OrchestrationHandler) ListClusters(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	req := &dto.ClusterListRequest{
+		Limit:  h.getIntParam(query.Get("limit"), 50),
+		Offset: h.getIntParam(query.Get("offset"), 0),
+	}
+
+	// Apply filters
+	if status := query.Get("status"); status != "" {
+		req.Status = &status
+	}
+	if region := query.Get("region"); region != "" {
+		req.Region = &region
+	}
+	if clusterType := query.Get("type"); clusterType != "" {
+		req.Type = &clusterType
+	}
+
+	response, err := h.clusterUseCase.ListClusters(r.Context(), req)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	meta := &APIMeta{
+		Page:  req.Offset/req.Limit + 1,
+		Limit: req.Limit,
+		Total: response.Total,
+	}
+	if req.Limit > 0 {
+		meta.TotalPages = (response.Total + req.Limit - 1) / req.Limit
+	}
+
+	h.writeSuccessResponseWithMeta(w, http.StatusOK, response, meta)
+}
+
+// GetCluster retrieves a specific cluster
+func (h *OrchestrationHandler) GetCluster(w http.ResponseWriter, r *http.Request) {
+	clusterID := mux.Vars(r)["id"]
+	if clusterID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "cluster ID is required")
+		return
+	}
+
+	response, err := h.clusterUseCase.GetCluster(r.Context(), clusterID)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// ScaleCluster scales a cluster
+func (h *OrchestrationHandler) ScaleCluster(w http.ResponseWriter, r *http.Request) {
+	clusterID := mux.Vars(r)["id"]
+	if clusterID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "cluster ID is required")
+		return
+	}
+
+	var req dto.ClusterScaleRequest
+	if err := h.decodeJSON(r, &req); err != nil {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_REQUEST", err.Error())
+		return
+	}
+
+	response, err := h.clusterUseCase.ScaleCluster(r.Context(), clusterID, &req)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// Health Handlers
+
+// GetSystemHealth retrieves overall system health
+func (h *OrchestrationHandler) GetSystemHealth(w http.ResponseWriter, r *http.Request) {
+	response, err := h.healthUseCase.GetSystemHealth(r.Context())
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// ListResourceHealth retrieves health status for all resources
+func (h *OrchestrationHandler) ListResourceHealth(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	req := &dto.HealthListRequest{
+		Limit:  h.getIntParam(query.Get("limit"), 50),
+		Offset: h.getIntParam(query.Get("offset"), 0),
+	}
+
+	// Apply filters
+	if resourceType := query.Get("resource_type"); resourceType != "" {
+		req.ResourceType = &resourceType
+	}
+	if status := query.Get("status"); status != "" {
+		req.Status = &status
+	}
+
+	response, err := h.healthUseCase.ListResourceHealth(r.Context(), req)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	meta := &APIMeta{
+		Page:  req.Offset/req.Limit + 1,
+		Limit: req.Limit,
+		Total: response.Total,
+	}
+	if req.Limit > 0 {
+		meta.TotalPages = (response.Total + req.Limit - 1) / req.Limit
+	}
+
+	h.writeSuccessResponseWithMeta(w, http.StatusOK, response, meta)
+}
+
+// GetResourceHealth retrieves health status for a specific resource
+func (h *OrchestrationHandler) GetResourceHealth(w http.ResponseWriter, r *http.Request) {
+	resourceID := mux.Vars(r)["resourceId"]
+	if resourceID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "resource ID is required")
+		return
+	}
+
+	resourceType := r.URL.Query().Get("type")
+	if resourceType == "" {
+		resourceType = "cluster" // default
+	}
+
+	response, err := h.healthUseCase.GetResourceHealth(r.Context(), resourceID, entities.ResourceType(resourceType))
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// CheckResourceHealth performs a health check on a specific resource
+func (h *OrchestrationHandler) CheckResourceHealth(w http.ResponseWriter, r *http.Request) {
+	resourceID := mux.Vars(r)["resourceId"]
+	if resourceID == "" {
+		h.writeErrorResponse(w, http.StatusBadRequest, "INVALID_ID", "resource ID is required")
+		return
+	}
+
+	resourceType := r.URL.Query().Get("type")
+	if resourceType == "" {
+		resourceType = "cluster" // default
+	}
+
+	response, err := h.healthUseCase.CheckResourceHealth(r.Context(), resourceID, entities.ResourceType(resourceType))
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// GetHealthStatistics retrieves health statistics
+func (h *OrchestrationHandler) GetHealthStatistics(w http.ResponseWriter, r *http.Request) {
+	resourceType := r.URL.Query().Get("resource_type")
+	var rt *entities.ResourceType
+	if resourceType != "" {
+		t := entities.ResourceType(resourceType)
+		rt = &t
+	}
+
+	response, err := h.healthUseCase.GetHealthStatistics(r.Context(), rt)
+	if err != nil {
+		h.handleUseCaseError(w, err)
+		return
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, response)
+}
+
+// System Handlers
+
+// GetSystemStatus retrieves system status information
+func (h *OrchestrationHandler) GetSystemStatus(w http.ResponseWriter, r *http.Request) {
+	status := map[string]interface{}{
+		"status":    "healthy",
+		"timestamp": time.Now().UTC(),
+		"version":   "1.0.0",
+		"uptime":    time.Since(time.Now().Add(-time.Hour)).Seconds(), // placeholder
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, status)
+}
+
+// GetSystemInfo retrieves system information
+func (h *OrchestrationHandler) GetSystemInfo(w http.ResponseWriter, r *http.Request) {
+	info := map[string]interface{}{
+		"service":     "orchestrator-service",
+		"version":     "1.0.0",
+		"environment": "production",
+		"build_time":  "2025-01-01T00:00:00Z",
+		"go_version":  "go1.21",
+	}
+
+	h.writeSuccessResponse(w, http.StatusOK, info)
+}
+
+// Utility Methods
+
+// decodeJSON decodes JSON request body
+func (h *OrchestrationHandler) decodeJSON(r *http.Request, v interface{}) error {
+	if r.Body == nil {
+		return fmt.Errorf("request body is empty")
+	}
+	defer r.Body.Close()
+
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	
+	if err := decoder.Decode(v); err != nil {
+		return fmt.Errorf("invalid JSON: %w", err)
+	}
+
+	return nil
+}
+
+// writeSuccessResponse writes a successful API response
+func (h *OrchestrationHandler) writeSuccessResponse(w http.ResponseWriter, statusCode int, data interface{}) {
+	response := APIResponse{
+		Success: true,
+		Data:    data,
+	}
+
+	h.writeJSONResponse(w, statusCode, response)
+}
+
+// writeSuccessResponseWithMeta writes a successful API response with metadata
+func (h *OrchestrationHandler) writeSuccessResponseWithMeta(w http.ResponseWriter, statusCode int, data interface{}, meta *APIMeta) {
+	response := APIResponse{
+		Success: true,
+		Data:    data,
+		Meta:    meta,
+	}
+
+	h.writeJSONResponse(w, statusCode, response)
+}
+
+// writeErrorResponse writes an error API response
+func (h *OrchestrationHandler) writeErrorResponse(w http.ResponseWriter, statusCode int, code, message string) {
+	response := APIResponse{
+		Success: false,
+		Error: &APIError{
+			Code:    code,
+			Message: message,
+		},
+	}
+
+	h.writeJSONResponse(w, statusCode, response)
+}
+
+// writeJSONResponse writes a JSON response
+func (h *OrchestrationHandler) writeJSONResponse(w http.ResponseWriter, statusCode int, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		h.logger.Error("failed to encode JSON response", "error", err)
+	}
+}
+
+// handleUseCaseError handles use case errors and maps them to HTTP responses
+func (h *OrchestrationHandler) handleUseCaseError(w http.ResponseWriter, err error) {
+	switch {
+	case isValidationError(err):
+		h.writeErrorResponse(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error())
+	case isNotFoundError(err):
+		h.writeErrorResponse(w, http.StatusNotFound, "NOT_FOUND", err.Error())
+	case isBusinessLogicError(err):
+		h.writeErrorResponse(w, http.StatusUnprocessableEntity, "BUSINESS_LOGIC_ERROR", err.Error())
+	case isConflictError(err):
+		h.writeErrorResponse(w, http.StatusConflict, "CONFLICT", err.Error())
+	default:
+		h.logger.Error("internal server error", "error", err)
+		h.writeErrorResponse(w, http.StatusInternalServerError, "INTERNAL_ERROR", "An internal error occurred")
+	}
+}
+
+// getIntParam parses integer parameter with default value
+func (h *OrchestrationHandler) getIntParam(param string, defaultValue int) int {
+	if param == "" {
+		return defaultValue
+	}
+
+	value, err := strconv.Atoi(param)
+	if err != nil {
+		return defaultValue
+	}
+
+	if value < 0 {
+		return defaultValue
+	}
+
+	return value
+}
+
+// Middleware
+
+// loggingMiddleware logs HTTP requests
+func (h *OrchestrationHandler) loggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		
+		// Log request
+		h.logger.Info("HTTP request started",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"remote_addr", r.RemoteAddr,
+		)
+
+		// Call next handler
+		next.ServeHTTP(w, r)
+
+		// Log completion
+		duration := time.Since(start)
+		h.logger.Info("HTTP request completed",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"duration_ms", duration.Milliseconds(),
+		)
+	})
+}
+
+// corsMiddleware handles CORS headers
+func (h *OrchestrationHandler) corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// contentTypeMiddleware ensures proper content type handling
+func (h *OrchestrationHandler) contentTypeMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Check content type for POST/PUT requests
+		if r.Method == "POST" || r.Method == "PUT" {
+			contentType := r.Header.Get("Content-Type")
+			if contentType != "" && !strings.Contains(contentType, "application/json") {
+				h.writeErrorResponse(w, http.StatusUnsupportedMediaType, "INVALID_CONTENT_TYPE", "Content-Type must be application/json")
+				return
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Error type checking functions (these would be defined in the use_cases package)
+
+func isValidationError(err error) bool {
+	// This would check if the error is a validation error
+	return strings.Contains(err.Error(), "validation")
+}
+
+func isNotFoundError(err error) bool {
+	// This would check if the error is a not found error
+	return strings.Contains(err.Error(), "not found")
+}
+
+func isBusinessLogicError(err error) bool {
+	// This would check if the error is a business logic error
+	return strings.Contains(err.Error(), "business logic") || strings.Contains(err.Error(), "invalid state")
+}
+
+func isConflictError(err error) bool {
+	// This would check if the error is a conflict error
+	return strings.Contains(err.Error(), "conflict") || strings.Contains(err.Error(), "already exists")
+}
+
+// Placeholder implementations for missing handlers
+
+func (h *OrchestrationHandler) UpdateDeployment(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Update deployment not implemented yet")
+}
+
+func (h *OrchestrationHandler) DeleteDeployment(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Delete deployment not implemented yet")
+}
+
+func (h *OrchestrationHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Get deployment logs not implemented yet")
+}
+
+func (h *OrchestrationHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Update cluster not implemented yet")
+}
+
+func (h *OrchestrationHandler) DeleteCluster(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Delete cluster not implemented yet")
+}
+
+func (h *OrchestrationHandler) GetClusterServers(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Get cluster servers not implemented yet")
+}
+
+func (h *OrchestrationHandler) AddClusterServer(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Add cluster server not implemented yet")
+}
+
+func (h *OrchestrationHandler) RemoveClusterServer(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Remove cluster server not implemented yet")
+}
+
+func (h *OrchestrationHandler) GetClusterHealth(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Get cluster health not implemented yet")
+}
+
+func (h *OrchestrationHandler) CreateConfigMap(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Create config map not implemented yet")
+}
+
+func (h *OrchestrationHandler) ListConfigMaps(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "List config maps not implemented yet")
+}
+
+func (h *OrchestrationHandler) GetConfigMap(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Get config map not implemented yet")
+}
+
+func (h *OrchestrationHandler) UpdateConfigMap(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Update config map not implemented yet")
+}
+
+func (h *OrchestrationHandler) DeleteConfigMap(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Delete config map not implemented yet")
+}
+
+func (h *OrchestrationHandler) SyncConfigMap(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Sync config map not implemented yet")
+}
+
+func (h *OrchestrationHandler) DistributeConfigMap(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Distribute config map not implemented yet")
+}
+
+func (h *OrchestrationHandler) GetDashboardData(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Get dashboard data not implemented yet")
+}
+
+func (h *OrchestrationHandler) GetMetrics(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Get metrics not implemented yet")
+}
+
+func (h *OrchestrationHandler) GetActiveAlerts(w http.ResponseWriter, r *http.Request) {
+	h.writeErrorResponse(w, http.StatusNotImplemented, "NOT_IMPLEMENTED", "Get active alerts not implemented yet")
+}

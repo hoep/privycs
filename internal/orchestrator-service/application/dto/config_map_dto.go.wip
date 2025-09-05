@@ -1,0 +1,356 @@
+package dto
+
+import (
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/entities"
+	"time"
+)
+
+// ConfigMapCreateRequest represents a request to create a new configuration map
+type ConfigMapCreateRequest struct {
+	Name          string                      `json:"name" validate:"required,min=3,max=100"`
+	Description   string                      `json:"description" validate:"required,min=1,max=500"`
+	Type          entities.ConfigMapType      `json:"type" validate:"required"`
+	Scope         entities.ConfigMapScope     `json:"scope" validate:"required"`
+	Namespace     string                      `json:"namespace" validate:"required,min=2,max=50"`
+	Configuration map[string]ConfigItemDTO   `json:"configuration"`
+	Target        DistributionTargetDTO       `json:"target"`
+	Tags          map[string]string           `json:"tags" validate:"dive,keys,min=1,max=50,endkeys,min=1,max=100"`
+	Immutable     bool                        `json:"immutable"`
+	TTL           time.Duration               `json:"ttl"`
+}
+
+// ConfigMapUpdateRequest represents a request to update a configuration map
+type ConfigMapUpdateRequest struct {
+	Description   *string                    `json:"description,omitempty" validate:"omitempty,min=1,max=500"`
+	Configuration map[string]ConfigItemDTO  `json:"configuration,omitempty"`
+	Tags          map[string]string          `json:"tags,omitempty"`
+	TTL           *time.Duration             `json:"ttl,omitempty"`
+	UpdatedBy     string                     `json:"updated_by" validate:"required"`
+}
+
+// ConfigMapResponse represents a configuration map in API responses
+type ConfigMapResponse struct {
+	ID              string                      `json:"id"`
+	Name            string                      `json:"name"`
+	Description     string                      `json:"description"`
+	Type            entities.ConfigMapType      `json:"type"`
+	Scope           entities.ConfigMapScope     `json:"scope"`
+	Namespace       string                      `json:"namespace"`
+	Configuration   map[string]ConfigItemDTO   `json:"configuration"`
+	Target          DistributionTargetDTO       `json:"target"`
+	SyncStatuses    []SyncStatusDTO             `json:"sync_statuses"`
+	Version         string                      `json:"version"`
+	PreviousVersion string                      `json:"previous_version,omitempty"`
+	Checksum        string                      `json:"checksum"`
+	Tags            map[string]string           `json:"tags"`
+	Immutable       bool                        `json:"immutable"`
+	TTL             time.Duration               `json:"ttl"`
+	ExpiresAt       *time.Time                  `json:"expires_at,omitempty"`
+	CreatedAt       time.Time                   `json:"created_at"`
+	UpdatedAt       time.Time                   `json:"updated_at"`
+	CreatedBy       string                      `json:"created_by"`
+	UpdatedBy       string                      `json:"updated_by"`
+}
+
+// ConfigMapListResponse represents paginated configuration map list response
+type ConfigMapListResponse struct {
+	ConfigMaps []ConfigMapResponse `json:"config_maps"`
+	Total      int64               `json:"total"`
+	Page       int                 `json:"page"`
+	PageSize   int                 `json:"page_size"`
+	TotalPages int                 `json:"total_pages"`
+}
+
+// ConfigItemDTO represents a configuration item
+type ConfigItemDTO struct {
+	Key         string      `json:"key" validate:"required"`
+	Value       interface{} `json:"value"`
+	Type        string      `json:"type" validate:"required"`
+	Description string      `json:"description"`
+	Required    bool        `json:"required"`
+	Encrypted   bool        `json:"encrypted"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+	UpdatedBy   string      `json:"updated_by"`
+}
+
+// DistributionTargetDTO represents distribution target
+type DistributionTargetDTO struct {
+	ClusterIDs []string          `json:"cluster_ids,omitempty"`
+	ServerIDs  []string          `json:"server_ids,omitempty"`
+	Zones      []string          `json:"zones,omitempty"`
+	Regions    []string          `json:"regions,omitempty"`
+	Tags       map[string]string `json:"tags,omitempty"`
+	Conditions []string          `json:"conditions,omitempty"`
+}
+
+// SyncStatusDTO represents synchronization status
+type SyncStatusDTO struct {
+	TargetID     string        `json:"target_id"`
+	TargetType   string        `json:"target_type"`
+	Status       string        `json:"status"`
+	LastSyncAt   *time.Time    `json:"last_sync_at,omitempty"`
+	SyncDuration time.Duration `json:"sync_duration"`
+	Error        string        `json:"error,omitempty"`
+	Version      string        `json:"version"`
+}
+
+// ConfigMapSyncRequest represents configuration synchronization request
+type ConfigMapSyncRequest struct {
+	ConfigMapID string   `json:"config_map_id" validate:"required"`
+	TargetIDs   []string `json:"target_ids,omitempty"`
+	SyncedBy    string   `json:"synced_by" validate:"required"`
+	Force       bool     `json:"force"`
+}
+
+// ConfigMapSyncResponse represents configuration synchronization response
+type ConfigMapSyncResponse struct {
+	ConfigMapID      string           `json:"config_map_id"`
+	Success          bool             `json:"success"`
+	TargetsReached   []string         `json:"targets_reached"`
+	TargetsFailed    []string         `json:"targets_failed"`
+	DistributionTime time.Duration    `json:"distribution_time"`
+	SyncResults      []SyncResultDTO  `json:"sync_results"`
+	Error            string           `json:"error,omitempty"`
+}
+
+// SyncResultDTO represents synchronization result
+type SyncResultDTO struct {
+	TargetID   string        `json:"target_id"`
+	TargetType string        `json:"target_type"`
+	Success    bool          `json:"success"`
+	SyncTime   time.Duration `json:"sync_time"`
+	Error      string        `json:"error,omitempty"`
+}
+
+// ConfigMapValidationRequest represents configuration validation request
+type ConfigMapValidationRequest struct {
+	ConfigMapID string `json:"config_map_id" validate:"required"`
+}
+
+// ConfigMapValidationResponse represents configuration validation response
+type ConfigMapValidationResponse struct {
+	ConfigMapID      string                   `json:"config_map_id"`
+	Valid            bool                     `json:"valid"`
+	ValidationErrors []ValidationErrorDTO     `json:"validation_errors"`
+	ValidationWarnings []ValidationWarningDTO `json:"validation_warnings"`
+	ValidatedAt      time.Time                `json:"validated_at"`
+}
+
+// ConfigMapVersionResponse represents configuration map version
+type ConfigMapVersionResponse struct {
+	ConfigMapID   string                    `json:"config_map_id"`
+	Version       string                    `json:"version"`
+	Configuration map[string]ConfigItemDTO `json:"configuration"`
+	Checksum      string                    `json:"checksum"`
+	CreatedAt     time.Time                 `json:"created_at"`
+	CreatedBy     string                    `json:"created_by"`
+	ChangeLog     string                    `json:"change_log"`
+}
+
+// ConfigMapCloneRequest represents configuration map cloning request
+type ConfigMapCloneRequest struct {
+	SourceID  string `json:"source_id" validate:"required"`
+	NewName   string `json:"new_name" validate:"required,min=3,max=100"`
+	ClonedBy  string `json:"cloned_by" validate:"required"`
+}
+
+// ConfigMapFilterRequest represents configuration map filtering parameters
+type ConfigMapFilterRequest struct {
+	Type            *string           `json:"type,omitempty"`
+	Scope           *string           `json:"scope,omitempty"`
+	Namespace       *string           `json:"namespace,omitempty"`
+	CreatedBy       *string           `json:"created_by,omitempty"`
+	UpdatedBy       *string           `json:"updated_by,omitempty"`
+	Tags            map[string]string `json:"tags,omitempty"`
+	Version         *string           `json:"version,omitempty"`
+	Immutable       *bool             `json:"immutable,omitempty"`
+	Encrypted       *bool             `json:"encrypted,omitempty"`
+	Synced          *bool             `json:"synced,omitempty"`
+	Expired         *bool             `json:"expired,omitempty"`
+	CreatedAfter    *time.Time        `json:"created_after,omitempty"`
+	CreatedBefore   *time.Time        `json:"created_before,omitempty"`
+	UpdatedAfter    *time.Time        `json:"updated_after,omitempty"`
+	UpdatedBefore   *time.Time        `json:"updated_before,omitempty"`
+	Page            int               `json:"page" validate:"min=1"`
+	PageSize        int               `json:"page_size" validate:"min=1,max=100"`
+	SortBy          string            `json:"sort_by" validate:"omitempty,oneof=name created_at updated_at version sync_count"`
+	SortOrder       string            `json:"sort_order" validate:"omitempty,oneof=asc desc"`
+	IncludeConfig   bool              `json:"include_config"`
+	IncludeSyncStatus bool            `json:"include_sync_status"`
+}
+
+// ConfigMapStatisticsResponse represents configuration map statistics
+type ConfigMapStatisticsResponse struct {
+	TotalConfigMaps    int64                       `json:"total_config_maps"`
+	TypeCounts         map[string]int64            `json:"type_counts"`
+	ScopeCounts        map[string]int64            `json:"scope_counts"`
+	NamespaceCounts    map[string]int64            `json:"namespace_counts"`
+	SyncStatistics     SyncStatisticsDTO           `json:"sync_statistics"`
+	VersionStatistics  VersionStatisticsDTO        `json:"version_statistics"`
+	SizeStatistics     SizeStatisticsDTO           `json:"size_statistics"`
+}
+
+// SyncStatisticsDTO represents synchronization statistics
+type SyncStatisticsDTO struct {
+	TotalConfigMaps    int64                     `json:"total_config_maps"`
+	SyncedConfigMaps   int64                     `json:"synced_config_maps"`
+	UnsyncedConfigMaps int64                     `json:"unsynced_config_maps"`
+	FailedSyncMaps     int64                     `json:"failed_sync_maps"`
+	SyncSuccessRate    float64                   `json:"sync_success_rate"`
+	AverageSyncTime    time.Duration             `json:"average_sync_time"`
+	LastSyncTime       time.Time                 `json:"last_sync_time"`
+	SyncsByStatus      map[string]int64          `json:"syncs_by_status"`
+	SyncsByTarget      map[string]int64          `json:"syncs_by_target"`
+}
+
+// VersionStatisticsDTO represents version statistics
+type VersionStatisticsDTO struct {
+	TotalVersions        int64            `json:"total_versions"`
+	AverageVersionsPerMap float64         `json:"average_versions_per_map"`
+	LatestVersion        string           `json:"latest_version"`
+	OldestVersion        string           `json:"oldest_version"`
+	VersionDistribution  map[string]int64 `json:"version_distribution"`
+}
+
+// SizeStatisticsDTO represents size statistics
+type SizeStatisticsDTO struct {
+	TotalSize         int64            `json:"total_size"`
+	AverageSize       float64          `json:"average_size"`
+	LargestConfigMap  string           `json:"largest_config_map"`
+	SmallestConfigMap string           `json:"smallest_config_map"`
+	SizeDistribution  map[string]int64 `json:"size_distribution"`
+}
+
+// ConfigMapDriftDetectionResponse represents configuration drift detection response
+type ConfigMapDriftDetectionResponse struct {
+	ConfigMapID     string    `json:"config_map_id"`
+	DriftDetected   bool      `json:"drift_detected"`
+	DriftedKeys     []string  `json:"drifted_keys"`
+	MissingKeys     []string  `json:"missing_keys"`
+	ExtraKeys       []string  `json:"extra_keys"`
+	DetectedAt      time.Time `json:"detected_at"`
+	LastKnownState  string    `json:"last_known_state"`
+	CurrentState    string    `json:"current_state"`
+}
+
+// ConfigMapBackupRequest represents configuration map backup request
+type ConfigMapBackupRequest struct {
+	ConfigMapID   string            `json:"config_map_id" validate:"required"`
+	Description   string            `json:"description"`
+	RetentionDays int               `json:"retention_days" validate:"min=1,max=3650"`
+	Tags          map[string]string `json:"tags,omitempty"`
+	BackedUpBy    string            `json:"backed_up_by" validate:"required"`
+}
+
+// ConfigMapBackupResponse represents configuration map backup response
+type ConfigMapBackupResponse struct {
+	BackupID    string            `json:"backup_id"`
+	ConfigMapID string            `json:"config_map_id"`
+	Status      string            `json:"status"`
+	Size        int64             `json:"size"`
+	Checksum    string            `json:"checksum"`
+	Description string            `json:"description"`
+	Tags        map[string]string `json:"tags"`
+	CreatedAt   time.Time         `json:"created_at"`
+	ExpiresAt   time.Time         `json:"expires_at"`
+	BackedUpBy  string            `json:"backed_up_by"`
+}
+
+// ToEntity converts ConfigMapCreateRequest to domain entity
+func (req *ConfigMapCreateRequest) ToEntity(createdBy string) (*entities.ConfigMap, error) {
+	configMap, err := entities.NewConfigMap(req.Name, req.Description, req.Type, req.Scope, req.Namespace, createdBy)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert configuration items
+	for key, item := range req.Configuration {
+		configItem := entities.ConfigurationItem{
+			Key:         item.Key,
+			Value:       item.Value,
+			Type:        item.Type,
+			Description: item.Description,
+			Required:    item.Required,
+			Encrypted:   item.Encrypted,
+			UpdatedAt:   time.Now(),
+			UpdatedBy:   createdBy,
+		}
+		configMap.Configuration[key] = configItem
+	}
+
+	// Convert target
+	configMap.Target = entities.DistributionTarget{
+		ClusterIDs: req.Target.ClusterIDs,
+		ServerIDs:  req.Target.ServerIDs,
+		Zones:      req.Target.Zones,
+		Regions:    req.Target.Regions,
+		Tags:       req.Target.Tags,
+		Conditions: req.Target.Conditions,
+	}
+
+	configMap.Tags = req.Tags
+	configMap.Immutable = req.Immutable
+	configMap.SetTTL(req.TTL)
+
+	return configMap, nil
+}
+
+// FromEntity converts domain entity to ConfigMapResponse
+func (resp *ConfigMapResponse) FromEntity(configMap *entities.ConfigMap) {
+	resp.ID = string(configMap.ID)
+	resp.Name = configMap.Name
+	resp.Description = configMap.Description
+	resp.Type = configMap.Type
+	resp.Scope = configMap.Scope
+	resp.Namespace = configMap.Namespace
+	resp.Version = configMap.Version
+	resp.PreviousVersion = configMap.PreviousVersion
+	resp.Checksum = configMap.Checksum
+	resp.Tags = configMap.Tags
+	resp.Immutable = configMap.Immutable
+	resp.TTL = configMap.TTL
+	resp.ExpiresAt = configMap.ExpiresAt
+	resp.CreatedAt = configMap.CreatedAt
+	resp.UpdatedAt = configMap.UpdatedAt
+	resp.CreatedBy = configMap.CreatedBy
+	resp.UpdatedBy = configMap.UpdatedBy
+
+	// Convert configuration items
+	resp.Configuration = make(map[string]ConfigItemDTO)
+	for key, item := range configMap.Configuration {
+		resp.Configuration[key] = ConfigItemDTO{
+			Key:         item.Key,
+			Value:       item.Value,
+			Type:        item.Type,
+			Description: item.Description,
+			Required:    item.Required,
+			Encrypted:   item.Encrypted,
+			UpdatedAt:   item.UpdatedAt,
+			UpdatedBy:   item.UpdatedBy,
+		}
+	}
+
+	// Convert target
+	resp.Target = DistributionTargetDTO{
+		ClusterIDs: configMap.Target.ClusterIDs,
+		ServerIDs:  configMap.Target.ServerIDs,
+		Zones:      configMap.Target.Zones,
+		Regions:    configMap.Target.Regions,
+		Tags:       configMap.Target.Tags,
+		Conditions: configMap.Target.Conditions,
+	}
+
+	// Convert sync statuses
+	resp.SyncStatuses = make([]SyncStatusDTO, len(configMap.SyncStatuses))
+	for i, status := range configMap.SyncStatuses {
+		resp.SyncStatuses[i] = SyncStatusDTO{
+			TargetID:     status.TargetID,
+			TargetType:   status.TargetType,
+			Status:       status.Status,
+			LastSyncAt:   status.LastSyncAt,
+			SyncDuration: status.SyncDuration,
+			Error:        status.Error,
+			Version:      status.Version,
+		}
+	}
+}

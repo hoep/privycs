@@ -1,0 +1,550 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/entities"
+)
+
+// Additional operation methods for OrchestrationServiceImpl
+// These are the remaining implementation methods that are called by the main service
+
+// executeRollingStrategy executes rolling deployment strategy
+func (s *OrchestrationServiceImpl) executeRollingStrategy(ctx context.Context, deployment *entities.Deployment) (*ExecutionResult, error) {
+	start := time.Now()
+	executionID := s.generateExecutionID(deployment.ID)
+
+	result := &ExecutionResult{
+		DeploymentID:    deployment.ID,
+		ExecutionID:     executionID,
+		Status:          "running",
+		Success:         false,
+		CompletedPhases: []string{},
+		AffectedServers: deployment.Target.ServerIDs,
+	}
+
+	// Execute deployment phases
+	for _, serverID := range deployment.Target.ServerIDs {
+		if err := s.deployToServer(ctx, deployment, serverID); err != nil {
+			result.Status = "failed"
+			result.Error = fmt.Sprintf("failed to deploy to server %s: %v", serverID, err)
+			result.ExecutionTime = time.Since(start)
+			return result, err
+		}
+		result.CompletedPhases = append(result.CompletedPhases, fmt.Sprintf("deploy_%s", serverID))
+
+		// Add delay between server deployments
+		time.Sleep(deployment.RolloutConfig.BatchDelay)
+	}
+
+	result.Status = "completed"
+	result.Success = true
+	result.ExecutionTime = time.Since(start)
+	return result, nil
+}
+
+// executeBlueGreenStrategy executes blue-green deployment strategy
+func (s *OrchestrationServiceImpl) executeBlueGreenStrategy(ctx context.Context, deployment *entities.Deployment) (*ExecutionResult, error) {
+	start := time.Now()
+	executionID := s.generateExecutionID(deployment.ID)
+
+	result := &ExecutionResult{
+		DeploymentID:    deployment.ID,
+		ExecutionID:     executionID,
+		Status:          "running",
+		Success:         false,
+		CompletedPhases: []string{},
+		AffectedServers: deployment.Target.ServerIDs,
+	}
+
+	// Phase 1: Deploy to green environment
+	if err := s.deployToGreenEnvironment(ctx, deployment); err != nil {
+		result.Status = "failed"
+		result.Error = fmt.Sprintf("green deployment failed: %v", err)
+		result.ExecutionTime = time.Since(start)
+		return result, err
+	}
+	result.CompletedPhases = append(result.CompletedPhases, "green_deployment")
+
+	// Phase 2: Switch traffic
+	if err := s.switchTrafficToGreen(ctx, deployment); err != nil {
+		result.Status = "failed"
+		result.Error = fmt.Sprintf("traffic switch failed: %v", err)
+		result.ExecutionTime = time.Since(start)
+		return result, err
+	}
+	result.CompletedPhases = append(result.CompletedPhases, "traffic_switch")
+
+	result.Status = "completed"
+	result.Success = true
+	result.ExecutionTime = time.Since(start)
+	return result, nil
+}
+
+// executeCanaryStrategy executes canary deployment strategy
+func (s *OrchestrationServiceImpl) executeCanaryStrategy(ctx context.Context, deployment *entities.Deployment) (*ExecutionResult, error) {
+	start := time.Now()
+	executionID := s.generateExecutionID(deployment.ID)
+
+	result := &ExecutionResult{
+		DeploymentID:    deployment.ID,
+		ExecutionID:     executionID,
+		Status:          "running",
+		Success:         false,
+		CompletedPhases: []string{},
+		AffectedServers: deployment.Target.ServerIDs,
+	}
+
+	canaryPercent := deployment.RolloutConfig.CanaryPercent
+	canaryServers := s.selectCanaryServers(deployment.Target.ServerIDs, canaryPercent)
+
+	// Phase 1: Deploy to canary servers
+	if err := s.deployToCanaryServers(ctx, deployment, canaryServers); err != nil {
+		result.Status = "failed"
+		result.Error = fmt.Sprintf("canary deployment failed: %v", err)
+		result.ExecutionTime = time.Since(start)
+		return result, err
+	}
+	result.CompletedPhases = append(result.CompletedPhases, "canary_deployment")
+
+	// Phase 2: Monitor canary
+	if err := s.monitorCanaryDeployment(ctx, deployment, canaryServers); err != nil {
+		result.Status = "failed"
+		result.Error = fmt.Sprintf("canary monitoring failed: %v", err)
+		result.RollbackTriggered = true
+		result.ExecutionTime = time.Since(start)
+		return result, err
+	}
+	result.CompletedPhases = append(result.CompletedPhases, "canary_monitoring")
+
+	// Phase 3: Promote canary to all servers
+	remainingServers := s.getRemainingServers(deployment.Target.ServerIDs, canaryPercent)
+	if len(remainingServers) > 0 {
+		if err := s.promoteCanaryToAllServers(ctx, deployment, remainingServers); err != nil {
+			result.Status = "failed"
+			result.Error = fmt.Sprintf("canary promotion failed: %v", err)
+			result.ExecutionTime = time.Since(start)
+			return result, err
+		}
+		result.CompletedPhases = append(result.CompletedPhases, "canary_promotion")
+	}
+
+	result.Status = "completed"
+	result.Success = true
+	result.ExecutionTime = time.Since(start)
+	return result, nil
+}
+
+// validateScalingParameters validates scaling parameters
+func (s *OrchestrationServiceImpl) validateScalingParameters(cluster *entities.Cluster, targetServers int) error {
+	if targetServers < cluster.MinServers {
+		return fmt.Errorf("target servers %d is below minimum %d", targetServers, cluster.MinServers)
+	}
+	if targetServers > cluster.MaxServers {
+		return fmt.Errorf("target servers %d exceeds maximum %d", targetServers, cluster.MaxServers)
+	}
+	if targetServers < 0 {
+		return fmt.Errorf("target servers cannot be negative")
+	}
+	return nil
+}
+
+// executeScaling executes cluster scaling operation
+func (s *OrchestrationServiceImpl) executeScaling(ctx context.Context, cluster *entities.Cluster, targetServers int) (*ScalingResult, error) {
+	start := time.Now()
+	initialCount := len(cluster.Servers)
+
+	result := &ScalingResult{
+		ClusterID:      cluster.ID,
+		InitialServers: initialCount,
+		TargetServers:  targetServers,
+		FinalServers:   initialCount, // Will be updated
+		Success:        false,
+	}
+
+	if targetServers > initialCount {
+		// Scale up
+		serversToAdd := targetServers - initialCount
+		addedServers, err := s.addServersToCluster(ctx, cluster, serversToAdd)
+		if err != nil {
+			result.Error = fmt.Sprintf("scale up failed: %v", err)
+			result.ScalingTime = time.Since(start)
+			return result, err
+		}
+		result.ServersAdded = addedServers
+		result.FinalServers = initialCount + len(addedServers)
+	} else if targetServers < initialCount {
+		// Scale down
+		serversToRemove := initialCount - targetServers
+		removedServers, err := s.removeServersFromCluster(ctx, cluster, serversToRemove)
+		if err != nil {
+			result.Error = fmt.Sprintf("scale down failed: %v", err)
+			result.ScalingTime = time.Since(start)
+			return result, err
+		}
+		result.ServersRemoved = removedServers
+		result.FinalServers = initialCount - len(removedServers)
+	} else {
+		// No scaling needed
+		result.FinalServers = initialCount
+	}
+
+	result.Success = true
+	result.ScalingTime = time.Since(start)
+	return result, nil
+}
+
+// analyzeLoadDistribution analyzes current load distribution
+func (s *OrchestrationServiceImpl) analyzeLoadDistribution(ctx context.Context, cluster *entities.Cluster) (map[string]interface{}, error) {
+	// Simplified load analysis - in production this would query real metrics
+	analysis := map[string]interface{}{
+		"cluster_id":     cluster.ID,
+		"total_servers":  len(cluster.Servers),
+		"active_servers": cluster.ActiveServers,
+		"load_variance":  0.15, // 15% load variance
+		"timestamp":      time.Now(),
+	}
+
+	return analysis, nil
+}
+
+// createRebalancingPlan creates a rebalancing plan based on load analysis
+func (s *OrchestrationServiceImpl) createRebalancingPlan(loadAnalysis map[string]interface{}) (map[string]interface{}, error) {
+	plan := map[string]interface{}{
+		"rebalancing_strategy": "load_balancing",
+		"target_variance":      0.05, // Target 5% variance
+		"actions":              []string{"redistribute_connections", "optimize_routing"},
+		"estimated_time":       5 * time.Minute,
+	}
+
+	return plan, nil
+}
+
+// executeRebalancing executes cluster rebalancing
+func (s *OrchestrationServiceImpl) executeRebalancing(ctx context.Context, cluster *entities.Cluster, plan map[string]interface{}) (*RebalancingResult, error) {
+	start := time.Now()
+
+	result := &RebalancingResult{
+		ClusterID:           cluster.ID,
+		InitialDistribution: map[string]float64{}, // Would be populated from metrics
+		FinalDistribution:   map[string]float64{}, // Would be updated after rebalancing
+		MovedConnections:    0,
+		AffectedServers:     []string{},
+		Success:             true,
+		RebalancingTime:     time.Since(start),
+	}
+
+	// Simulate rebalancing logic
+	for _, server := range cluster.Servers {
+		result.AffectedServers = append(result.AffectedServers, server.ID)
+		result.InitialDistribution[server.ID] = 1.0 / float64(len(cluster.Servers)) // Even distribution
+		result.FinalDistribution[server.ID] = 1.0 / float64(len(cluster.Servers))   // Optimized distribution
+	}
+
+	result.MovedConnections = 100 // Simulated connection moves
+
+	return result, nil
+}
+
+// executeDrainOperation drains connections from a server
+func (s *OrchestrationServiceImpl) executeDrainOperation(ctx context.Context, cluster *entities.Cluster, serverID string) error {
+	// Simulate drain operation
+	_, err := cluster.GetServerByID(serverID)
+	if err != nil {
+		return err
+	}
+
+	// Mark server as draining
+	if err := cluster.UpdateServerStatus(serverID, "draining"); err != nil {
+		return fmt.Errorf("failed to update server status: %w", err)
+	}
+
+	// Simulate drain time
+	time.Sleep(30 * time.Second)
+
+	// Mark server as drained
+	if err := cluster.UpdateServerStatus(serverID, "drained"); err != nil {
+		return fmt.Errorf("failed to update server status to drained: %w", err)
+	}
+
+	// Update cluster in repository
+	if err := s.clusterRepo.Update(ctx, cluster); err != nil {
+		return fmt.Errorf("failed to update cluster: %w", err)
+	}
+
+	return nil
+}
+
+// executeRestoreOperation restores a drained server
+func (s *OrchestrationServiceImpl) executeRestoreOperation(ctx context.Context, cluster *entities.Cluster, serverID string) error {
+	// Restore server to active status
+	if err := cluster.UpdateServerStatus(serverID, "active"); err != nil {
+		return fmt.Errorf("failed to update server status: %w", err)
+	}
+
+	// Update cluster in repository
+	if err := s.clusterRepo.Update(ctx, cluster); err != nil {
+		return fmt.Errorf("failed to update cluster: %w", err)
+	}
+
+	return nil
+}
+
+// analyzeHealthIssues analyzes health issues for a server
+func (s *OrchestrationServiceImpl) analyzeHealthIssues(healthStatus *entities.HealthStatus) (map[string]interface{}, error) {
+	analysis := map[string]interface{}{
+		"server_id":      healthStatus.ServerID,
+		"overall_status": healthStatus.OverallStatus,
+		"issue_count":    len(healthStatus.Alerts),
+		"critical_issues": 0,
+		"recommendations": []string{},
+	}
+
+	criticalCount := 0
+	recommendations := []string{}
+
+	// Analyze alerts
+	for _, alert := range healthStatus.Alerts {
+		if alert.Severity == entities.HealthCheckSeverityCritical {
+			criticalCount++
+			recommendations = append(recommendations, fmt.Sprintf("Address critical alert: %s", alert.Title))
+		}
+	}
+
+	// Analyze failing checks
+	for _, check := range healthStatus.Checks {
+		if check.Status == entities.HealthCheckStatusUnhealthy {
+			recommendations = append(recommendations, fmt.Sprintf("Fix failing check: %s", check.Name))
+		}
+	}
+
+	analysis["critical_issues"] = criticalCount
+	analysis["recommendations"] = recommendations
+
+	return analysis, nil
+}
+
+// determineRemediationAction determines the appropriate remediation action
+func (s *OrchestrationServiceImpl) determineRemediationAction(cluster *entities.Cluster, serverID string, analysis map[string]interface{}) (*RemediationAction, error) {
+	criticalIssues, ok := analysis["critical_issues"].(int)
+	if !ok {
+		criticalIssues = 0
+	}
+
+	action := &RemediationAction{
+		ActionID:    fmt.Sprintf("remediation-%s-%d", serverID, time.Now().Unix()),
+		ServerID:    serverID,
+		ClusterID:   cluster.ID,
+		StartedAt:   time.Now(),
+		Success:     true,
+		Duration:    0,
+	}
+
+	if criticalIssues > 0 {
+		action.Type = "replace"
+		action.Description = "Replace unhealthy server with critical issues"
+		action.Severity = "high"
+		action.Actions = []RemediationStep{
+			{ID: "drain_server", Description: "Drain connections from server", Action: "drain", Timeout: 5 * time.Minute, Status: "pending", StartedAt: time.Now()},
+			{ID: "replace_server", Description: "Replace server with new instance", Action: "replace", Timeout: 10 * time.Minute, Status: "pending", StartedAt: time.Now()},
+			{ID: "validate_replacement", Description: "Validate replacement server", Action: "validate", Timeout: 3 * time.Minute, Status: "pending", StartedAt: time.Now()},
+		}
+	} else {
+		action.Type = "restart"
+		action.Description = "Restart services on unhealthy server"
+		action.Severity = "medium"
+		action.Actions = []RemediationStep{
+			{ID: "restart_services", Description: "Restart all services", Action: "restart", Timeout: 2 * time.Minute, Status: "pending", StartedAt: time.Now()},
+			{ID: "validate_health", Description: "Validate server health after restart", Action: "validate", Timeout: 2 * time.Minute, Status: "pending", StartedAt: time.Now()},
+		}
+	}
+
+	return action, nil
+}
+
+// executeFailover executes failover for a failed server
+func (s *OrchestrationServiceImpl) executeFailover(ctx context.Context, cluster *entities.Cluster, failedServerID string) (*FailoverResult, error) {
+	start := time.Now()
+
+	result := &FailoverResult{
+		ClusterID:       cluster.ID,
+		FailedServerID:  failedServerID,
+		FailoverType:    "automatic",
+		AffectedConnections: 0,
+		Success:         false,
+	}
+
+	// Find a replacement server
+	replacementServer, err := s.findReplacementServer(ctx, cluster, failedServerID)
+	if err != nil {
+		result.Error = fmt.Sprintf("failed to find replacement server: %v", err)
+		result.FailoverTime = time.Since(start)
+		return result, err
+	}
+
+	result.ReplacementServerID = replacementServer
+
+	// Simulate connection migration
+	result.AffectedConnections = 150 // Simulated connection count
+	result.Downtime = 30 * time.Second // Simulated downtime
+
+	// Update cluster state
+	if err := cluster.UpdateServerStatus(failedServerID, "failed"); err != nil {
+		result.Error = fmt.Sprintf("failed to update server status: %v", err)
+		result.FailoverTime = time.Since(start)
+		return result, err
+	}
+
+	if err := cluster.UpdateServerStatus(replacementServer, "active"); err != nil {
+		result.Error = fmt.Sprintf("failed to activate replacement server: %v", err)
+		result.FailoverTime = time.Since(start)
+		return result, err
+	}
+
+	// Update cluster in repository
+	if err := s.clusterRepo.Update(ctx, cluster); err != nil {
+		result.Error = fmt.Sprintf("failed to update cluster: %v", err)
+		result.FailoverTime = time.Since(start)
+		return result, err
+	}
+
+	result.Success = true
+	result.FailoverTime = time.Since(start)
+	return result, nil
+}
+
+// executeRecovery executes recovery for a cluster
+func (s *OrchestrationServiceImpl) executeRecovery(ctx context.Context, cluster *entities.Cluster) (*RecoveryResult, error) {
+	start := time.Now()
+
+	result := &RecoveryResult{
+		ClusterID:    cluster.ID,
+		RecoveryType: "automatic",
+		Success:      false,
+		CompletedAt:  time.Now(),
+	}
+
+	// Attempt to recover failed servers
+	recoveredServers := []string{}
+	recoveryActions := []RecoveryAction{}
+
+	for _, server := range cluster.Servers {
+		if server.Status == "failed" || server.Status == "unhealthy" {
+			action := RecoveryAction{
+				ID:          fmt.Sprintf("recover-%s", server.ID),
+				Type:        "restart",
+				Description: fmt.Sprintf("Recover server %s", server.ID),
+				ServerID:    server.ID,
+				Status:      "completed",
+				Duration:    30 * time.Second,
+			}
+
+			// Simulate recovery attempt
+			if err := cluster.UpdateServerStatus(server.ID, "active"); err == nil {
+				recoveredServers = append(recoveredServers, server.ID)
+				action.Status = "completed"
+			} else {
+				action.Status = "failed"
+				action.Error = err.Error()
+			}
+
+			recoveryActions = append(recoveryActions, action)
+		}
+	}
+
+	result.RecoveredServers = recoveredServers
+	result.RecoveryActions = recoveryActions
+	result.RecoveryTime = time.Since(start)
+	result.Success = len(recoveredServers) > 0
+
+	// Update cluster in repository
+	if err := s.clusterRepo.Update(ctx, cluster); err != nil {
+		result.Success = false
+		result.Error = fmt.Sprintf("failed to update cluster: %v", err)
+		return result, err
+	}
+
+	return result, nil
+}
+
+// Stub implementations for remaining methods
+
+// deployToServer deploys to a single server
+func (s *OrchestrationServiceImpl) deployToServer(ctx context.Context, deployment *entities.Deployment, serverID string) error {
+	// Simulate deployment to server
+	time.Sleep(30 * time.Second)
+	return nil
+}
+
+// deployToGreenEnvironment deploys to green environment
+func (s *OrchestrationServiceImpl) deployToGreenEnvironment(ctx context.Context, deployment *entities.Deployment) error {
+	// Simulate green deployment
+	time.Sleep(2 * time.Minute)
+	return nil
+}
+
+// switchTrafficToGreen switches traffic to green environment
+func (s *OrchestrationServiceImpl) switchTrafficToGreen(ctx context.Context, deployment *entities.Deployment) error {
+	// Simulate traffic switch
+	time.Sleep(30 * time.Second)
+	return nil
+}
+
+// deployToCanaryServers deploys to canary servers
+func (s *OrchestrationServiceImpl) deployToCanaryServers(ctx context.Context, deployment *entities.Deployment, canaryServers []string) error {
+	// Simulate canary deployment
+	time.Sleep(time.Duration(len(canaryServers)) * 30 * time.Second)
+	return nil
+}
+
+// monitorCanaryDeployment monitors canary deployment
+func (s *OrchestrationServiceImpl) monitorCanaryDeployment(ctx context.Context, deployment *entities.Deployment, canaryServers []string) error {
+	// Simulate canary monitoring
+	time.Sleep(5 * time.Minute)
+	return nil
+}
+
+// promoteCanaryToAllServers promotes canary to all servers
+func (s *OrchestrationServiceImpl) promoteCanaryToAllServers(ctx context.Context, deployment *entities.Deployment, remainingServers []string) error {
+	// Simulate promotion to remaining servers
+	time.Sleep(time.Duration(len(remainingServers)) * 30 * time.Second)
+	return nil
+}
+
+// addServersToCluster adds servers to cluster
+func (s *OrchestrationServiceImpl) addServersToCluster(ctx context.Context, cluster *entities.Cluster, count int) ([]string, error) {
+	addedServers := []string{}
+	for i := 0; i < count; i++ {
+		serverID := fmt.Sprintf("server-%d-%d", time.Now().Unix(), i)
+		addedServers = append(addedServers, serverID)
+		
+		// Simulate server provisioning
+		time.Sleep(30 * time.Second)
+	}
+	return addedServers, nil
+}
+
+// removeServersFromCluster removes servers from cluster
+func (s *OrchestrationServiceImpl) removeServersFromCluster(ctx context.Context, cluster *entities.Cluster, count int) ([]string, error) {
+	removedServers := []string{}
+	for i := 0; i < count && i < len(cluster.Servers); i++ {
+		server := cluster.Servers[len(cluster.Servers)-1-i]
+		removedServers = append(removedServers, server.ID)
+		
+		// Simulate server removal
+		time.Sleep(15 * time.Second)
+	}
+	return removedServers, nil
+}
+
+// findReplacementServer finds a replacement server for failover
+func (s *OrchestrationServiceImpl) findReplacementServer(ctx context.Context, cluster *entities.Cluster, failedServerID string) (string, error) {
+	for _, server := range cluster.Servers {
+		if server.ID != failedServerID && server.Status == "active" {
+			return server.ID, nil
+		}
+	}
+	return "", fmt.Errorf("no replacement server available")
+}

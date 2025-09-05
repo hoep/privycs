@@ -1,0 +1,698 @@
+package entities
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"regexp"
+	"time"
+)
+
+// HealthStatusID represents a unique identifier for a health status record
+type HealthStatusID string
+
+// ResourceType represents the type of resource being monitored
+type ResourceType string
+
+const (
+	ResourceTypeServer  ResourceType = "server"
+	ResourceTypeCluster ResourceType = "cluster"
+	ResourceTypeService ResourceType = "service"
+	ResourceTypeDatabase ResourceType = "database"
+	ResourceTypeNetwork ResourceType = "network"
+	ResourceTypeStorage ResourceType = "storage"
+)
+
+// HealthLevel represents the overall health level
+type HealthLevel string
+
+const (
+	HealthLevelHealthy   HealthLevel = "healthy"
+	HealthLevelWarning   HealthLevel = "warning"
+	HealthLevelCritical  HealthLevel = "critical"
+	HealthLevelUnknown   HealthLevel = "unknown"
+)
+
+// HealthCheckType represents the type of health check
+type HealthCheckType string
+
+const (
+	HealthCheckTypeHTTP     HealthCheckType = "http"
+	HealthCheckTypeTCP      HealthCheckType = "tcp"
+	HealthCheckTypeUDP      HealthCheckType = "udp"
+	HealthCheckTypeGRPC     HealthCheckType = "grpc"
+	HealthCheckTypeCommand  HealthCheckType = "command"
+	HealthCheckTypeScript   HealthCheckType = "script"
+	HealthCheckTypeDatabase HealthCheckType = "database"
+	HealthCheckTypeService  HealthCheckType = "service"
+	HealthCheckTypeCustom   HealthCheckType = "custom"
+)
+
+// HealthCheckStatus represents the status of a health check
+type HealthCheckStatus string
+
+const (
+	HealthCheckStatusHealthy   HealthCheckStatus = "healthy"
+	HealthCheckStatusUnhealthy HealthCheckStatus = "unhealthy"
+	HealthCheckStatusWarning   HealthCheckStatus = "warning"
+	HealthCheckStatusUnknown   HealthCheckStatus = "unknown"
+	HealthCheckStatusTimeout   HealthCheckStatus = "timeout"
+	HealthCheckStatusError     HealthCheckStatus = "error"
+)
+
+// HealthCheckSeverity represents the severity of health check issues
+type HealthCheckSeverity string
+
+const (
+	HealthCheckSeverityLow      HealthCheckSeverity = "low"
+	HealthCheckSeverityMedium   HealthCheckSeverity = "medium"
+	HealthCheckSeverityHigh     HealthCheckSeverity = "high"
+	HealthCheckSeverityCritical HealthCheckSeverity = "critical"
+)
+
+// HealthCheck represents an individual health check
+type HealthCheck struct {
+	ID          string                 `json:"id"`
+	Name        string                 `json:"name"`
+	Type        HealthCheckType        `json:"type"`
+	Status      HealthCheckStatus      `json:"status"`
+	Severity    HealthCheckSeverity    `json:"severity"`
+	Description string                 `json:"description"`
+	Target      string                 `json:"target"`
+	Endpoint    string                 `json:"endpoint,omitempty"`
+	Method      string                 `json:"method,omitempty"`
+	Headers     map[string]string      `json:"headers,omitempty"`
+	Timeout     time.Duration          `json:"timeout"`
+	Interval    time.Duration          `json:"interval"`
+	Retries     int                    `json:"retries"`
+	Expected    interface{}            `json:"expected,omitempty"`
+	Actual      interface{}            `json:"actual,omitempty"`
+	Message     string                 `json:"message,omitempty"`
+	Error       string                 `json:"error,omitempty"`
+	Duration    time.Duration          `json:"duration"`
+	LastChecked time.Time              `json:"last_checked"`
+	NextCheck   time.Time              `json:"next_check"`
+	Enabled     bool                   `json:"enabled"`
+	Metadata    map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// HealthMetrics represents aggregated health metrics
+type HealthMetrics struct {
+	TotalChecks     int                         `json:"total_checks"`
+	HealthyChecks   int                         `json:"healthy_checks"`
+	UnhealthyChecks int                         `json:"unhealthy_checks"`
+	WarningChecks   int                         `json:"warning_checks"`
+	UpTimePercent   float64                     `json:"uptime_percent"`
+	ResponseTime    time.Duration               `json:"avg_response_time"`
+	ChecksSummary   map[HealthCheckStatus]int   `json:"checks_summary"`
+	SeveritySummary map[HealthCheckSeverity]int `json:"severity_summary"`
+	TypeSummary     map[HealthCheckType]int     `json:"type_summary"`
+}
+
+// HealthStatistics represents health statistics for queries
+type HealthStatistics struct {
+	TotalResources    int                      `json:"total_resources"`
+	HealthyResources  int                      `json:"healthy_resources"`
+	WarningResources  int                      `json:"warning_resources"`
+	CriticalResources int                      `json:"critical_resources"`
+	UnknownResources  int                      `json:"unknown_resources"`
+	ByResourceType    map[ResourceType]int     `json:"by_resource_type"`
+	ByHealthLevel     map[HealthLevel]int      `json:"by_health_level"`
+	AverageScore      float64                  `json:"average_score"`
+	LastUpdated       time.Time                `json:"last_updated"`
+}
+
+// HealthAlert represents a health-related alert
+type HealthAlert struct {
+	ID           string                 `json:"id"`
+	CheckID      string                 `json:"check_id"`
+	ServerID     string                 `json:"server_id"`
+	Type         string                 `json:"type"`
+	Severity     HealthCheckSeverity    `json:"severity"`
+	Title        string                 `json:"title"`
+	Message      string                 `json:"message"`
+	Status       string                 `json:"status"`
+	Acknowledged bool                   `json:"acknowledged"`
+	CreatedAt    time.Time              `json:"created_at"`
+	UpdatedAt    time.Time              `json:"updated_at"`
+	ResolvedAt   *time.Time             `json:"resolved_at,omitempty"`
+	Metadata     map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// HealthStatus represents a health status entity with ULTRATHINK monitoring
+type HealthStatus struct {
+	ID            HealthStatusID    `json:"id"`
+	ServerID      string            `json:"server_id"`
+	ClusterID     string            `json:"cluster_id"`
+	ServerName    string            `json:"server_name"`
+	ResourceType  ResourceType      `json:"resource_type"`
+	HealthLevel   HealthLevel       `json:"health_level"`
+	Checks        []HealthCheck     `json:"checks"`
+	OverallStatus HealthCheckStatus `json:"overall_status"`
+	Metrics       HealthMetrics     `json:"metrics"`
+	Alerts        []HealthAlert     `json:"alerts"`
+	Tags          map[string]string `json:"tags"`
+	LastUpdate    time.Time         `json:"last_update"`
+	CreatedAt     time.Time         `json:"created_at"`
+	UpdatedAt     time.Time         `json:"updated_at"`
+	
+	// Repository-compatible fields for backward compatibility
+	ResourceID         string                 `json:"resource_id,omitempty"`
+	ResourceName       string                 `json:"resource_name,omitempty"`
+	OverallHealth      string                 `json:"overall_health,omitempty"`
+	HealthScore        float64                `json:"health_score,omitempty"`
+	ComponentHealth    map[string]interface{} `json:"component_health,omitempty"`
+	ChecksPerformed    []string               `json:"checks_performed,omitempty"`
+	FailedChecks       []string               `json:"failed_checks,omitempty"`
+	CheckDetails       map[string]interface{} `json:"check_details,omitempty"`
+	ResponseTimeMs     int64                  `json:"response_time_ms,omitempty"`
+	CpuUsagePercent    float64                `json:"cpu_usage_percent,omitempty"`
+	MemoryUsagePercent float64                `json:"memory_usage_percent,omitempty"`
+	DiskUsagePercent   float64                `json:"disk_usage_percent,omitempty"`
+	NetworkLatencyMs   int64                  `json:"network_latency_ms,omitempty"`
+	ErrorRatePercent   float64                `json:"error_rate_percent,omitempty"`
+	UptimeSeconds      int64                  `json:"uptime_seconds,omitempty"`
+	DowntimeSeconds    int64                  `json:"downtime_seconds,omitempty"`
+	AvailabilityPercent float64               `json:"availability_percent,omitempty"`
+	WarningThresholds  map[string]float64     `json:"warning_thresholds,omitempty"`
+	CriticalThresholds map[string]float64     `json:"critical_thresholds,omitempty"`
+	AlertConditions    []string               `json:"alert_conditions,omitempty"`
+	ActiveAlerts       []string               `json:"active_alerts,omitempty"`
+	CheckTimestamp     time.Time              `json:"check_timestamp,omitempty"`
+	NextCheckAt        *time.Time             `json:"next_check_at,omitempty"`
+	CheckInterval      time.Duration          `json:"check_interval,omitempty"`
+	TrendDirection     string                 `json:"trend_direction,omitempty"`
+	HistoricalData     []interface{}          `json:"historical_data,omitempty"`
+	CheckedBy          string                 `json:"checked_by,omitempty"`
+}
+
+// NewHealthStatus creates a new health status with ULTRATHINK validation
+func NewHealthStatus(serverID, clusterID, serverName string) (*HealthStatus, error) {
+	if err := validateHealthStatusInput(serverID, clusterID, serverName); err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+	healthStatusID := generateHealthStatusID(serverID)
+
+	healthStatus := createBaseHealthStatus(healthStatusID, serverID, clusterID, serverName, now)
+	healthStatus.initializeDefaultChecks()
+
+	return healthStatus, nil
+}
+
+// validateHealthStatusInput validates health status creation parameters
+func validateHealthStatusInput(serverID, clusterID, serverName string) error {
+	if serverID == "" {
+		return fmt.Errorf("server ID cannot be empty")
+	}
+	if !isValidServerID(serverID) {
+		return fmt.Errorf("invalid server ID format")
+	}
+	if clusterID == "" {
+		return fmt.Errorf("cluster ID cannot be empty")
+	}
+	if !isValidClusterID(clusterID) {
+		return fmt.Errorf("invalid cluster ID format")
+	}
+	if serverName == "" {
+		return fmt.Errorf("server name cannot be empty")
+	}
+	if !isValidServerName(serverName) {
+		return fmt.Errorf("invalid server name format")
+	}
+	return nil
+}
+
+// createBaseHealthStatus creates a basic health status structure
+func createBaseHealthStatus(id HealthStatusID, serverID, clusterID, serverName string, now time.Time) *HealthStatus {
+	return &HealthStatus{
+		ID:              id,
+		ServerID:        serverID,
+		ClusterID:       clusterID,
+		ServerName:      serverName,
+		ResourceType:    ResourceTypeServer,
+		HealthLevel:     HealthLevelUnknown,
+		Checks:          []HealthCheck{},
+		OverallStatus:   HealthCheckStatusUnknown,
+		Metrics:         HealthMetrics{},
+		Alerts:          []HealthAlert{},
+		Tags:            make(map[string]string),
+		LastUpdate:      now,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+		// Initialize compatibility fields
+		ResourceID:         serverID,
+		ResourceName:       serverName,
+		OverallHealth:      "unknown",
+		HealthScore:        0.0,
+		ComponentHealth:    make(map[string]interface{}),
+		ChecksPerformed:    []string{},
+		FailedChecks:       []string{},
+		CheckDetails:       make(map[string]interface{}),
+		WarningThresholds:  make(map[string]float64),
+		CriticalThresholds: make(map[string]float64),
+		AlertConditions:    []string{},
+		ActiveAlerts:       []string{},
+		CheckTimestamp:     now,
+		CheckInterval:      5 * time.Minute,
+		TrendDirection:     "stable",
+		HistoricalData:     []interface{}{},
+		CheckedBy:          "system",
+	}
+}
+
+// initializeDefaultChecks creates default health checks for a server
+func (hs *HealthStatus) initializeDefaultChecks() {
+	defaultChecks := []HealthCheck{
+		{
+			ID:          "system_cpu",
+			Name:        "CPU Usage",
+			Type:        HealthCheckTypeCommand,
+			Status:      HealthCheckStatusUnknown,
+			Severity:    HealthCheckSeverityMedium,
+			Description: "Monitor CPU usage percentage",
+			Target:      "system",
+			Timeout:     5 * time.Second,
+			Interval:    30 * time.Second,
+			Retries:     3,
+			Expected:    80.0,
+			Enabled:     true,
+		},
+		{
+			ID:          "system_memory",
+			Name:        "Memory Usage",
+			Type:        HealthCheckTypeCommand,
+			Status:      HealthCheckStatusUnknown,
+			Severity:    HealthCheckSeverityMedium,
+			Description: "Monitor memory usage percentage",
+			Target:      "system",
+			Timeout:     5 * time.Second,
+			Interval:    30 * time.Second,
+			Retries:     3,
+			Expected:    90.0,
+			Enabled:     true,
+		},
+		{
+			ID:          "system_disk",
+			Name:        "Disk Usage",
+			Type:        HealthCheckTypeCommand,
+			Status:      HealthCheckStatusUnknown,
+			Severity:    HealthCheckSeverityHigh,
+			Description: "Monitor disk usage percentage",
+			Target:      "system",
+			Timeout:     5 * time.Second,
+			Interval:    60 * time.Second,
+			Retries:     3,
+			Expected:    95.0,
+			Enabled:     true,
+		},
+		{
+			ID:          "service_connectivity",
+			Name:        "Service Connectivity",
+			Type:        HealthCheckTypeTCP,
+			Status:      HealthCheckStatusUnknown,
+			Severity:    HealthCheckSeverityCritical,
+			Description: "Check if service is listening on configured port",
+			Target:      "service",
+			Timeout:     3 * time.Second,
+			Interval:    15 * time.Second,
+			Retries:     2,
+			Enabled:     true,
+		},
+	}
+
+	hs.Checks = defaultChecks
+	hs.updateNextCheckTimes()
+}
+
+// Validate validates the health status entity
+func (hs *HealthStatus) Validate() error {
+	if hs.ID == "" {
+		return fmt.Errorf("health status ID cannot be empty")
+	}
+	if hs.ServerID == "" {
+		return fmt.Errorf("server ID cannot be empty")
+	}
+	if !isValidServerID(hs.ServerID) {
+		return fmt.Errorf("invalid server ID format")
+	}
+	if hs.ClusterID == "" {
+		return fmt.Errorf("cluster ID cannot be empty")
+	}
+	if !isValidClusterID(hs.ClusterID) {
+		return fmt.Errorf("invalid cluster ID format")
+	}
+	if !isValidHealthCheckStatus(hs.OverallStatus) {
+		return fmt.Errorf("invalid overall status")
+	}
+
+	// Validate individual health checks
+	for i, check := range hs.Checks {
+		if err := validateHealthCheck(check); err != nil {
+			return fmt.Errorf("invalid health check %d: %w", i, err)
+		}
+	}
+
+	return nil
+}
+
+// AddHealthCheck adds a new health check
+func (hs *HealthStatus) AddHealthCheck(check HealthCheck) error {
+	if err := validateHealthCheck(check); err != nil {
+		return err
+	}
+
+	// Check for duplicate check ID
+	for _, existingCheck := range hs.Checks {
+		if existingCheck.ID == check.ID {
+			return fmt.Errorf("health check with ID %s already exists", check.ID)
+		}
+	}
+
+	// Set next check time
+	check.NextCheck = time.Now().Add(check.Interval)
+
+	hs.Checks = append(hs.Checks, check)
+	hs.UpdatedAt = time.Now()
+	hs.updateMetrics()
+
+	return nil
+}
+
+// UpdateHealthCheck updates the result of a health check
+func (hs *HealthStatus) UpdateHealthCheck(checkID string, status HealthCheckStatus, message, errorMsg string, duration time.Duration, actual interface{}) error {
+	checkIndex := -1
+	for i, check := range hs.Checks {
+		if check.ID == checkID {
+			checkIndex = i
+			break
+		}
+	}
+
+	if checkIndex == -1 {
+		return fmt.Errorf("health check %s not found", checkID)
+	}
+
+	now := time.Now()
+	hs.Checks[checkIndex].Status = status
+	hs.Checks[checkIndex].Message = message
+	hs.Checks[checkIndex].Error = errorMsg
+	hs.Checks[checkIndex].Duration = duration
+	hs.Checks[checkIndex].Actual = actual
+	hs.Checks[checkIndex].LastChecked = now
+	hs.Checks[checkIndex].NextCheck = now.Add(hs.Checks[checkIndex].Interval)
+
+	hs.LastUpdate = now
+	hs.UpdatedAt = now
+	hs.updateOverallStatus()
+	hs.updateMetrics()
+
+	// Create alert if check is unhealthy
+	if status == HealthCheckStatusUnhealthy || status == HealthCheckStatusError {
+		hs.createAlert(checkID, status, message, errorMsg)
+	}
+
+	return nil
+}
+
+// RemoveHealthCheck removes a health check
+func (hs *HealthStatus) RemoveHealthCheck(checkID string) error {
+	checkIndex := -1
+	for i, check := range hs.Checks {
+		if check.ID == checkID {
+			checkIndex = i
+			break
+		}
+	}
+
+	if checkIndex == -1 {
+		return fmt.Errorf("health check %s not found", checkID)
+	}
+
+	// Remove check
+	hs.Checks = append(hs.Checks[:checkIndex], hs.Checks[checkIndex+1:]...)
+	hs.UpdatedAt = time.Now()
+	hs.updateMetrics()
+
+	return nil
+}
+
+// GetHealthCheck retrieves a health check by ID
+func (hs *HealthStatus) GetHealthCheck(checkID string) (*HealthCheck, error) {
+	for _, check := range hs.Checks {
+		if check.ID == checkID {
+			return &check, nil
+		}
+	}
+	return nil, fmt.Errorf("health check %s not found", checkID)
+}
+
+// GetChecksReadyForExecution returns checks that are ready to be executed
+func (hs *HealthStatus) GetChecksReadyForExecution() []HealthCheck {
+	now := time.Now()
+	readyChecks := []HealthCheck{}
+
+	for _, check := range hs.Checks {
+		if check.Enabled && now.After(check.NextCheck) {
+			readyChecks = append(readyChecks, check)
+		}
+	}
+
+	return readyChecks
+}
+
+// updateOverallStatus calculates and updates the overall health status
+func (hs *HealthStatus) updateOverallStatus() {
+	if len(hs.Checks) == 0 {
+		hs.OverallStatus = HealthCheckStatusUnknown
+		return
+	}
+
+	criticalUnhealthy := 0
+	highUnhealthy := 0
+	totalUnhealthy := 0
+	totalEnabled := 0
+
+	for _, check := range hs.Checks {
+		if !check.Enabled {
+			continue
+		}
+		totalEnabled++
+
+		if check.Status == HealthCheckStatusUnhealthy || check.Status == HealthCheckStatusError {
+			totalUnhealthy++
+			if check.Severity == HealthCheckSeverityCritical {
+				criticalUnhealthy++
+			} else if check.Severity == HealthCheckSeverityHigh {
+				highUnhealthy++
+			}
+		}
+	}
+
+	// Determine overall status based on severity and count
+	if criticalUnhealthy > 0 {
+		hs.OverallStatus = HealthCheckStatusUnhealthy
+	} else if highUnhealthy > 0 || totalUnhealthy > totalEnabled/2 {
+		hs.OverallStatus = HealthCheckStatusWarning
+	} else if totalUnhealthy > 0 {
+		hs.OverallStatus = HealthCheckStatusWarning
+	} else {
+		hs.OverallStatus = HealthCheckStatusHealthy
+	}
+}
+
+// updateMetrics calculates and updates health metrics
+func (hs *HealthStatus) updateMetrics() {
+	metrics := HealthMetrics{
+		TotalChecks:     len(hs.Checks),
+		ChecksSummary:   make(map[HealthCheckStatus]int),
+		SeveritySummary: make(map[HealthCheckSeverity]int),
+		TypeSummary:     make(map[HealthCheckType]int),
+	}
+
+	var totalDuration time.Duration
+	enabledChecks := 0
+
+	for _, check := range hs.Checks {
+		if check.Enabled {
+			enabledChecks++
+			totalDuration += check.Duration
+		}
+
+		metrics.ChecksSummary[check.Status]++
+		metrics.SeveritySummary[check.Severity]++
+		metrics.TypeSummary[check.Type]++
+
+		switch check.Status {
+		case HealthCheckStatusHealthy:
+			metrics.HealthyChecks++
+		case HealthCheckStatusUnhealthy, HealthCheckStatusError:
+			metrics.UnhealthyChecks++
+		case HealthCheckStatusWarning:
+			metrics.WarningChecks++
+		}
+	}
+
+	// Calculate average response time
+	if enabledChecks > 0 {
+		metrics.ResponseTime = totalDuration / time.Duration(enabledChecks)
+	}
+
+	// Calculate uptime percentage
+	if enabledChecks > 0 {
+		metrics.UpTimePercent = float64(metrics.HealthyChecks) / float64(enabledChecks) * 100.0
+	}
+
+	hs.Metrics = metrics
+}
+
+// updateNextCheckTimes updates next check times for all checks
+func (hs *HealthStatus) updateNextCheckTimes() {
+	now := time.Now()
+	for i := range hs.Checks {
+		if hs.Checks[i].NextCheck.IsZero() {
+			hs.Checks[i].NextCheck = now.Add(hs.Checks[i].Interval)
+		}
+	}
+}
+
+// createAlert creates a new health alert
+func (hs *HealthStatus) createAlert(checkID string, status HealthCheckStatus, message, errorMsg string) {
+	now := time.Now()
+	alertID := generateAlertID(hs.ServerID, checkID)
+
+	alert := HealthAlert{
+		ID:           alertID,
+		CheckID:      checkID,
+		ServerID:     hs.ServerID,
+		Type:         "health_check_failure",
+		Severity:     HealthCheckSeverityHigh,
+		Title:        fmt.Sprintf("Health Check Failed: %s", checkID),
+		Message:      message,
+		Status:       "active",
+		Acknowledged: false,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+		Metadata:     map[string]interface{}{"error": errorMsg},
+	}
+
+	// Check if alert already exists
+	for i, existingAlert := range hs.Alerts {
+		if existingAlert.CheckID == checkID && existingAlert.Status == "active" {
+			// Update existing alert
+			hs.Alerts[i] = alert
+			return
+		}
+	}
+
+	// Add new alert
+	hs.Alerts = append(hs.Alerts, alert)
+}
+
+// AcknowledgeAlert acknowledges an alert
+func (hs *HealthStatus) AcknowledgeAlert(alertID string) error {
+	for i, alert := range hs.Alerts {
+		if alert.ID == alertID {
+			hs.Alerts[i].Acknowledged = true
+			hs.Alerts[i].UpdatedAt = time.Now()
+			return nil
+		}
+	}
+	return fmt.Errorf("alert %s not found", alertID)
+}
+
+// ResolveAlert resolves an alert
+func (hs *HealthStatus) ResolveAlert(alertID string) error {
+	for i, alert := range hs.Alerts {
+		if alert.ID == alertID {
+			now := time.Now()
+			hs.Alerts[i].Status = "resolved"
+			hs.Alerts[i].ResolvedAt = &now
+			hs.Alerts[i].UpdatedAt = now
+			return nil
+		}
+	}
+	return fmt.Errorf("alert %s not found", alertID)
+}
+
+// IsHealthy checks if the server is healthy
+func (hs *HealthStatus) IsHealthy() bool {
+	return hs.OverallStatus == HealthCheckStatusHealthy
+}
+
+// HasActiveAlerts checks if there are active alerts
+func (hs *HealthStatus) HasActiveAlerts() bool {
+	for _, alert := range hs.Alerts {
+		if alert.Status == "active" {
+			return true
+		}
+	}
+	return false
+}
+
+// Helper functions for validation
+
+func generateHealthStatusID(serverID string) HealthStatusID {
+	hash := sha256.Sum256([]byte("health-" + serverID + time.Now().String()))
+	return HealthStatusID(fmt.Sprintf("health-%x", hash[:8]))
+}
+
+func generateAlertID(serverID, checkID string) string {
+	hash := sha256.Sum256([]byte("alert-" + serverID + "-" + checkID + time.Now().String()))
+	return fmt.Sprintf("alert-%x", hash[:8])
+}
+
+func isValidServerID(serverID string) bool {
+	pattern := `^[a-zA-Z0-9][a-zA-Z0-9_-]*[a-zA-Z0-9]$`
+	if len(serverID) == 1 {
+		pattern = `^[a-zA-Z0-9]$`
+	}
+	matched, _ := regexp.MatchString(pattern, serverID)
+	return matched
+}
+
+func isValidClusterID(clusterID string) bool {
+	pattern := `^[a-zA-Z0-9][a-zA-Z0-9_-]*[a-zA-Z0-9]$`
+	if len(clusterID) == 1 {
+		pattern = `^[a-zA-Z0-9]$`
+	}
+	matched, _ := regexp.MatchString(pattern, clusterID)
+	return matched
+}
+
+func isValidServerName(serverName string) bool {
+	pattern := `^[a-zA-Z0-9][a-zA-Z0-9._\- ]*[a-zA-Z0-9]$`
+	if len(serverName) == 1 {
+		pattern = `^[a-zA-Z0-9]$`
+	}
+	matched, _ := regexp.MatchString(pattern, serverName)
+	return matched && len(serverName) <= 253
+}
+
+func isValidHealthCheckStatus(status HealthCheckStatus) bool {
+	switch status {
+	case HealthCheckStatusHealthy, HealthCheckStatusUnhealthy, HealthCheckStatusWarning, HealthCheckStatusUnknown, HealthCheckStatusTimeout, HealthCheckStatusError:
+		return true
+	default:
+		return false
+	}
+}
+
+func validateHealthCheck(check HealthCheck) error {
+	if check.ID == "" {
+		return fmt.Errorf("health check ID cannot be empty")
+	}
+	if check.Name == "" {
+		return fmt.Errorf("health check name cannot be empty")
+	}
+	if check.Timeout <= 0 {
+		return fmt.Errorf("health check timeout must be positive")
+	}
+	if check.Interval <= 0 {
+		return fmt.Errorf("health check interval must be positive")
+	}
+	if check.Retries < 0 {
+		return fmt.Errorf("health check retries cannot be negative")
+	}
+	return nil
+}

@@ -1,0 +1,871 @@
+package repositories
+
+import (
+	"context"
+	"time"
+
+	"github.com/hoep/privycs/internal/agent-registry-service/domain/entities"
+)
+
+// VersionRepository defines the contract for version data persistence
+// ULTRATHINK: Enterprise version repository with comprehensive version management
+type VersionRepository interface {
+	// Basic CRUD operations
+	Create(ctx context.Context, version *entities.Version) error
+	GetByID(ctx context.Context, id entities.VersionID) (*entities.Version, error)
+	Update(ctx context.Context, version *entities.Version) error
+	Delete(ctx context.Context, id entities.VersionID) error
+
+	// Batch operations
+	CreateBatch(ctx context.Context, versions []*entities.Version) error
+	GetByIDs(ctx context.Context, ids []entities.VersionID) ([]*entities.Version, error)
+	UpdateBatch(ctx context.Context, versions []*entities.Version) error
+	DeleteBatch(ctx context.Context, ids []entities.VersionID) error
+
+	// Query operations
+	List(ctx context.Context, opts VersionListOptions) (*VersionListResult, error)
+	Search(ctx context.Context, query string, opts VersionSearchOptions) ([]*entities.Version, error)
+	Count(ctx context.Context, opts VersionCountOptions) (int64, error)
+
+	// Version identification and lookup
+	GetByVersion(ctx context.Context, version string) (*entities.Version, error)
+	GetByBuildNumber(ctx context.Context, buildNumber string) (*entities.Version, error)
+	GetByCodename(ctx context.Context, codename string) (*entities.Version, error)
+	GetByBuildCommit(ctx context.Context, commit string) ([]*entities.Version, error)
+
+	// Version status management
+	GetByStatus(ctx context.Context, status entities.VersionStatus, opts VersionListOptions) ([]*entities.Version, error)
+	GetByType(ctx context.Context, versionType entities.VersionType, opts VersionListOptions) ([]*entities.Version, error)
+	UpdateStatus(ctx context.Context, id entities.VersionID, status entities.VersionStatus) error
+	GetStableVersions(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+	GetBetaVersions(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+	GetDevelopmentVersions(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+	GetDeprecatedVersions(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+
+	// Version ordering and comparison
+	GetLatestVersion(ctx context.Context, includePrerelease bool) (*entities.Version, error)
+	GetLatestStableVersion(ctx context.Context) (*entities.Version, error)
+	GetLatestByType(ctx context.Context, versionType entities.VersionType) (*entities.Version, error)
+	GetVersionsNewerThan(ctx context.Context, version string) ([]*entities.Version, error)
+	GetVersionsOlderThan(ctx context.Context, version string) ([]*entities.Version, error)
+	GetVersionRange(ctx context.Context, minVersion, maxVersion string) ([]*entities.Version, error)
+	GetNextVersion(ctx context.Context, currentVersion string) (*entities.Version, error)
+	GetPreviousVersion(ctx context.Context, currentVersion string) (*entities.Version, error)
+
+	// Platform support
+	GetByPlatform(ctx context.Context, os, architecture string, opts VersionListOptions) ([]*entities.Version, error)
+	GetSupportedPlatforms(ctx context.Context, versionID entities.VersionID) ([]entities.SupportedPlatform, error)
+	AddPlatformSupport(ctx context.Context, versionID entities.VersionID, platform entities.SupportedPlatform) error
+	RemovePlatformSupport(ctx context.Context, versionID entities.VersionID, os, architecture string) error
+
+	// Update priority and rollout
+	GetByUpdatePriority(ctx context.Context, priority entities.UpdatePriority, opts VersionListOptions) ([]*entities.Version, error)
+	GetMandatoryUpdates(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+	GetAutoUpdateVersions(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+	GetVersionsByRolloutStatus(ctx context.Context, rolloutPercentage int) ([]*entities.Version, error)
+	UpdateRolloutStatus(ctx context.Context, id entities.VersionID, percentage int) error
+
+	// Security and vulnerabilities
+	GetVersionsWithSecurityFixes(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+	GetVersionsWithVulnerabilities(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+	GetBySecurityScore(ctx context.Context, minScore int, opts VersionListOptions) ([]*entities.Version, error)
+	AddSecurityFix(ctx context.Context, id entities.VersionID, vulnerability entities.SecurityVulnerability) error
+	AddKnownVulnerability(ctx context.Context, id entities.VersionID, vulnerability entities.SecurityVulnerability) error
+	GetSecurityAdvisories(ctx context.Context, versionID entities.VersionID) ([]entities.SecurityVulnerability, error)
+
+	// Quality and testing
+	GetByQualityScore(ctx context.Context, minScore int, opts VersionListOptions) ([]*entities.Version, error)
+	GetTestedVersions(ctx context.Context, testType string, opts VersionListOptions) ([]*entities.Version, error)
+	UpdateTestingInfo(ctx context.Context, id entities.VersionID, testingInfo entities.TestingInfo) error
+	GetVersionsByTestCoverage(ctx context.Context, minCoverage float64) ([]*entities.Version, error)
+
+	// Dependencies
+	GetVersionDependencies(ctx context.Context, versionID entities.VersionID) ([]entities.Dependency, error)
+	AddDependency(ctx context.Context, versionID entities.VersionID, dependency entities.Dependency) error
+	RemoveDependency(ctx context.Context, versionID entities.VersionID, dependencyName string) error
+	GetVersionsByDependency(ctx context.Context, dependencyName, dependencyVersion string) ([]*entities.Version, error)
+	GetDependencyConflicts(ctx context.Context, versionID entities.VersionID) ([]DependencyConflict, error)
+
+	// Downloads and distribution
+	GetDownloadInfo(ctx context.Context, versionID entities.VersionID, platform string) (*entities.DownloadInfo, error)
+	UpdateDownloadInfo(ctx context.Context, versionID entities.VersionID, platform string, downloadInfo entities.DownloadInfo) error
+	IncrementDownloadCount(ctx context.Context, versionID entities.VersionID, platform string) error
+	GetDownloadStats(ctx context.Context, versionID entities.VersionID) (*DownloadStats, error)
+	GetMostDownloadedVersions(ctx context.Context, limit int, period Period) ([]*entities.Version, error)
+
+	// Installation tracking
+	IncrementInstallationCount(ctx context.Context, versionID entities.VersionID) error
+	DecrementActiveInstallations(ctx context.Context, versionID entities.VersionID) error
+	GetInstallationStats(ctx context.Context, versionID entities.VersionID) (*InstallationStats, error)
+	GetActiveInstallations(ctx context.Context, versionID entities.VersionID) (int64, error)
+	GetVersionsByInstallationCount(ctx context.Context, minInstallations int64) ([]*entities.Version, error)
+
+	// Release management
+	ReleaseVersion(ctx context.Context, id entities.VersionID, releasedBy string) error
+	RetractVersion(ctx context.Context, id entities.VersionID, reason string) error
+	DeprecateVersion(ctx context.Context, id entities.VersionID, reason string, supportEndsAt time.Time) error
+	GetReleasedVersions(ctx context.Context, from, to time.Time) ([]*entities.Version, error)
+	GetPendingReleases(ctx context.Context) ([]*entities.Version, error)
+	GetRetractedVersions(ctx context.Context) ([]*entities.Version, error)
+
+	// Tag and metadata management
+	GetByTag(ctx context.Context, key, value string, opts VersionListOptions) ([]*entities.Version, error)
+	GetByTags(ctx context.Context, tags map[string]string, opts VersionListOptions) ([]*entities.Version, error)
+	UpdateTags(ctx context.Context, id entities.VersionID, tags map[string]string) error
+	UpdateMetadata(ctx context.Context, id entities.VersionID, metadata map[string]interface{}) error
+	GetTagValues(ctx context.Context, key string) ([]string, error)
+
+	// Statistics and analytics
+	GetVersionStats(ctx context.Context) (*VersionStats, error)
+	GetUsageStats(ctx context.Context, from, to time.Time) (*VersionUsageStats, error)
+	GetAdoptionStats(ctx context.Context, versionID entities.VersionID) (*AdoptionStats, error)
+	GetRolloutAnalytics(ctx context.Context, versionID entities.VersionID) (*RolloutAnalytics, error)
+	GetComparisonStats(ctx context.Context, version1, version2 entities.VersionID) (*ComparisonStats, error)
+
+	// Compliance and approval
+	GetApprovedVersions(ctx context.Context, opts VersionListOptions) ([]*entities.Version, error)
+	AddApproval(ctx context.Context, versionID entities.VersionID, approverID string) error
+	RemoveApproval(ctx context.Context, versionID entities.VersionID, approverID string) error
+	GetApprovalHistory(ctx context.Context, versionID entities.VersionID) ([]VersionApproval, error)
+	GetComplianceCheckResults(ctx context.Context, versionID entities.VersionID) ([]ComplianceCheckResult, error)
+
+	// Notification and communication
+	GetVersionsRequiringNotification(ctx context.Context) ([]*entities.Version, error)
+	MarkNotificationSent(ctx context.Context, versionID entities.VersionID, notificationType string) error
+	GetNotificationHistory(ctx context.Context, versionID entities.VersionID) ([]VersionNotification, error)
+	GetVersionAnnouncements(ctx context.Context, versionID entities.VersionID) ([]VersionAnnouncement, error)
+
+	// Migration and upgrade paths
+	GetUpgradePath(ctx context.Context, fromVersion, toVersion string) ([]entities.VersionID, error)
+	GetMigrationSteps(ctx context.Context, fromVersion, toVersion string) ([]MigrationStep, error)
+	GetBreakingChanges(ctx context.Context, fromVersion, toVersion string) ([]BreakingChange, error)
+	CalculateUpgradeComplexity(ctx context.Context, fromVersion, toVersion string) (*UpgradeComplexity, error)
+
+	// Compatibility analysis
+	CheckCompatibility(ctx context.Context, version1, version2 entities.VersionID) (*CompatibilityResult, error)
+	GetCompatibleVersions(ctx context.Context, versionID entities.VersionID) ([]*entities.Version, error)
+	GetIncompatibleVersions(ctx context.Context, versionID entities.VersionID) ([]*entities.Version, error)
+	AnalyzeVersionConflicts(ctx context.Context, versionIDs []entities.VersionID) ([]VersionConflict, error)
+
+	// Cleanup and maintenance
+	CleanupOldVersions(ctx context.Context, keepVersions int) (int64, error)
+	ArchiveVersions(ctx context.Context, ids []entities.VersionID) error
+	PurgeVersions(ctx context.Context, ids []entities.VersionID) error
+	CompactVersionData(ctx context.Context, olderThan time.Time) error
+
+	// GDPR and compliance
+	ExportVersionData(ctx context.Context, id entities.VersionID) (*VersionDataExport, error)
+	AnonymizeVersionData(ctx context.Context, id entities.VersionID) error
+	GetDataRetentionCandidates(ctx context.Context, policy VersionRetentionPolicy) ([]*entities.Version, error)
+	ApplyRetentionPolicy(ctx context.Context, policy VersionRetentionPolicy) (int64, error)
+
+	// Performance optimization
+	GetVersionMetrics(ctx context.Context, versionID entities.VersionID, from, to time.Time) (*VersionMetrics, error)
+	GetPerformanceBenchmarks(ctx context.Context, versionID entities.VersionID) (*PerformanceBenchmarks, error)
+	ComparePerformance(ctx context.Context, version1, version2 entities.VersionID) (*PerformanceComparison, error)
+	GetOptimizationRecommendations(ctx context.Context, versionID entities.VersionID) ([]OptimizationRecommendation, error)
+
+	// Forecasting and planning
+	PredictAdoptionRate(ctx context.Context, versionID entities.VersionID, days int) (*AdoptionForecast, error)
+	EstimateRolloutTime(ctx context.Context, versionID entities.VersionID) (*RolloutEstimate, error)
+	AnalyzeVersionTrends(ctx context.Context, period Period) (*VersionTrendAnalysis, error)
+	GetCapacityPlanning(ctx context.Context, versionID entities.VersionID) (*CapacityPlan, error)
+}
+
+// VersionListOptions defines options for listing versions
+type VersionListOptions struct {
+	Limit             int                      `json:"limit"`
+	Offset            int                      `json:"offset"`
+	SortBy            string                   `json:"sort_by"`
+	SortOrder         string                   `json:"sort_order"`
+	Status            *entities.VersionStatus  `json:"status,omitempty"`
+	Type              *entities.VersionType    `json:"type,omitempty"`
+	UpdatePriority    *entities.UpdatePriority `json:"update_priority,omitempty"`
+	Platform          *PlatformFilter          `json:"platform,omitempty"`
+	SecurityScore     *RangeFilter             `json:"security_score,omitempty"`
+	QualityScore      *RangeFilter             `json:"quality_score,omitempty"`
+	ReleasedFrom      *time.Time               `json:"released_from,omitempty"`
+	ReleasedTo        *time.Time               `json:"released_to,omitempty"`
+	CreatedFrom       *time.Time               `json:"created_from,omitempty"`
+	CreatedTo         *time.Time               `json:"created_to,omitempty"`
+	Tags              map[string]string        `json:"tags,omitempty"`
+	IncludePrerelease bool                     `json:"include_prerelease"`
+	IncludeDeprecated bool                     `json:"include_deprecated"`
+	IncludeRetracted  bool                     `json:"include_retracted"`
+	Filters           map[string]interface{}   `json:"filters,omitempty"`
+}
+
+// VersionSearchOptions defines options for version search
+type VersionSearchOptions struct {
+	Limit         int      `json:"limit"`
+	Offset        int      `json:"offset"`
+	Fields        []string `json:"fields,omitempty"` // Fields to search in
+	Exact         bool     `json:"exact"`            // Exact match vs fuzzy search
+	CaseSensitive bool     `json:"case_sensitive"`   // Case sensitive search
+	IncludeNotes  bool     `json:"include_notes"`    // Include release notes in search
+}
+
+// VersionCountOptions defines options for counting versions
+type VersionCountOptions struct {
+	Status            *entities.VersionStatus  `json:"status,omitempty"`
+	Type              *entities.VersionType    `json:"type,omitempty"`
+	UpdatePriority    *entities.UpdatePriority `json:"update_priority,omitempty"`
+	Platform          *PlatformFilter          `json:"platform,omitempty"`
+	SecurityScore     *RangeFilter             `json:"security_score,omitempty"`
+	QualityScore      *RangeFilter             `json:"quality_score,omitempty"`
+	ReleasedFrom      *time.Time               `json:"released_from,omitempty"`
+	ReleasedTo        *time.Time               `json:"released_to,omitempty"`
+	CreatedFrom       *time.Time               `json:"created_from,omitempty"`
+	CreatedTo         *time.Time               `json:"created_to,omitempty"`
+	Tags              map[string]string        `json:"tags,omitempty"`
+	IncludePrerelease bool                     `json:"include_prerelease"`
+	IncludeDeprecated bool                     `json:"include_deprecated"`
+	IncludeRetracted  bool                     `json:"include_retracted"`
+}
+
+// VersionListResult contains paginated version results
+type VersionListResult struct {
+	Versions   []*entities.Version `json:"versions"`
+	Total      int64               `json:"total"`
+	Limit      int                 `json:"limit"`
+	Offset     int                 `json:"offset"`
+	HasMore    bool                `json:"has_more"`
+	NextCursor string              `json:"next_cursor,omitempty"`
+}
+
+// DependencyConflict represents a dependency conflict
+type DependencyConflict struct {
+	DependencyName     string `json:"dependency_name"`
+	RequiredVersion    string `json:"required_version"`
+	ConflictingVersion string `json:"conflicting_version"`
+	ConflictType       string `json:"conflict_type"` // version_mismatch, incompatible, missing
+	Severity           string `json:"severity"`      // low, medium, high, critical
+	Resolution         string `json:"resolution,omitempty"`
+	Impact             string `json:"impact,omitempty"`
+}
+
+// DownloadStats contains download statistics for a version
+type DownloadStats struct {
+	VersionID           entities.VersionID `json:"version_id"`
+	TotalDownloads      int64              `json:"total_downloads"`
+	DownloadsByPlatform map[string]int64   `json:"downloads_by_platform"`
+	DownloadsByRegion   map[string]int64   `json:"downloads_by_region"`
+	DownloadsToday      int64              `json:"downloads_today"`
+	DownloadsThisWeek   int64              `json:"downloads_this_week"`
+	DownloadsThisMonth  int64              `json:"downloads_this_month"`
+	PeakDownloadRate    int64              `json:"peak_download_rate_per_hour"`
+	LastDownload        time.Time          `json:"last_download"`
+	LastCalculated      time.Time          `json:"last_calculated"`
+}
+
+// InstallationStats contains installation statistics for a version
+type InstallationStats struct {
+	VersionID               entities.VersionID `json:"version_id"`
+	TotalInstallations      int64              `json:"total_installations"`
+	ActiveInstallations     int64              `json:"active_installations"`
+	FailedInstallations     int64              `json:"failed_installations"`
+	InstallationRate        float64            `json:"installation_success_rate"`
+	AverageInstallTime      time.Duration      `json:"average_install_time"`
+	InstallationsByPlatform map[string]int64   `json:"installations_by_platform"`
+	InstallationsByRegion   map[string]int64   `json:"installations_by_region"`
+	UninstallationsCount    int64              `json:"uninstallations_count"`
+	RetentionRate           float64            `json:"retention_rate_percent"`
+	LastCalculated          time.Time          `json:"last_calculated"`
+}
+
+// VersionUsageStats contains usage statistics across all versions
+type VersionUsageStats struct {
+	Period             Period                           `json:"period"`
+	TotalVersions      int64                            `json:"total_versions"`
+	ActiveVersions     int64                            `json:"active_versions"`
+	TotalDownloads     int64                            `json:"total_downloads"`
+	TotalInstallations int64                            `json:"total_installations"`
+	VersionsByStatus   map[entities.VersionStatus]int64 `json:"versions_by_status"`
+	VersionsByType     map[entities.VersionType]int64   `json:"versions_by_type"`
+	PopularVersions    []PopularVersion                 `json:"popular_versions"`
+	GrowthRate         float64                          `json:"growth_rate_percent"`
+	LastCalculated     time.Time                        `json:"last_calculated"`
+}
+
+// PopularVersion represents a popular version with usage metrics
+type PopularVersion struct {
+	VersionID         entities.VersionID `json:"version_id"`
+	Version           string             `json:"version"`
+	DownloadCount     int64              `json:"download_count"`
+	InstallationCount int64              `json:"installation_count"`
+	MarketShare       float64            `json:"market_share_percent"`
+	GrowthRate        float64            `json:"growth_rate_percent"`
+}
+
+// AdoptionStats contains adoption statistics for a specific version
+type AdoptionStats struct {
+	VersionID          entities.VersionID `json:"version_id"`
+	AdoptionRate       float64            `json:"adoption_rate_percent"`
+	AdoptionVelocity   float64            `json:"adoption_velocity"` // adoption rate per day
+	TimeToHalfAdoption time.Duration      `json:"time_to_half_adoption"`
+	MarketPenetration  float64            `json:"market_penetration_percent"`
+	ChurnRate          float64            `json:"churn_rate_percent"`
+	CompetitorAnalysis []CompetitorMetric `json:"competitor_analysis"`
+	AdoptionBySegment  map[string]float64 `json:"adoption_by_segment"`
+	ForecastedAdoption float64            `json:"forecasted_adoption_30_days"`
+	LastCalculated     time.Time          `json:"last_calculated"`
+}
+
+// CompetitorMetric represents competitor version metrics
+type CompetitorMetric struct {
+	Version       string  `json:"version"`
+	AdoptionRate  float64 `json:"adoption_rate_percent"`
+	MarketShare   float64 `json:"market_share_percent"`
+	QualityScore  int     `json:"quality_score"`
+	SecurityScore int     `json:"security_score"`
+}
+
+// RolloutAnalytics contains rollout analytics for a version
+type RolloutAnalytics struct {
+	VersionID           entities.VersionID `json:"version_id"`
+	RolloutStarted      time.Time          `json:"rollout_started"`
+	CurrentPercentage   int                `json:"current_percentage"`
+	EstimatedCompletion time.Time          `json:"estimated_completion"`
+	RolloutVelocity     float64            `json:"rollout_velocity"` // percentage per day
+	SuccessRate         float64            `json:"success_rate_percent"`
+	RollbackCount       int                `json:"rollback_count"`
+	IssuesEncountered   []RolloutIssue     `json:"issues_encountered"`
+	UserFeedback        RolloutFeedback    `json:"user_feedback"`
+	RecommendedActions  []string           `json:"recommended_actions"`
+	LastCalculated      time.Time          `json:"last_calculated"`
+}
+
+// RolloutIssue represents an issue encountered during rollout
+type RolloutIssue struct {
+	IssueType   string    `json:"issue_type"`
+	Severity    string    `json:"severity"`
+	Description string    `json:"description"`
+	Frequency   int       `json:"frequency"`
+	FirstSeen   time.Time `json:"first_seen"`
+	LastSeen    time.Time `json:"last_seen"`
+	Resolution  string    `json:"resolution,omitempty"`
+	Impact      string    `json:"impact"`
+}
+
+// RolloutFeedback represents user feedback during rollout
+type RolloutFeedback struct {
+	TotalFeedback    int      `json:"total_feedback"`
+	PositiveFeedback int      `json:"positive_feedback"`
+	NegativeFeedback int      `json:"negative_feedback"`
+	NeutralFeedback  int      `json:"neutral_feedback"`
+	AverageRating    float64  `json:"average_rating"`
+	CommonIssues     []string `json:"common_issues"`
+	FeatureRequests  []string `json:"feature_requests"`
+}
+
+// ComparisonStats contains comparison statistics between two versions
+type ComparisonStats struct {
+	Version1        entities.VersionID `json:"version1_id"`
+	Version2        entities.VersionID `json:"version2_id"`
+	PerformanceDiff PerformanceDiff    `json:"performance_difference"`
+	SecurityDiff    SecurityDiff       `json:"security_difference"`
+	QualityDiff     QualityDiff        `json:"quality_difference"`
+	AdoptionDiff    AdoptionDiff       `json:"adoption_difference"`
+	FeatureDiff     FeatureDiff        `json:"feature_difference"`
+	Recommendation  string             `json:"recommendation"`
+	LastCalculated  time.Time          `json:"last_calculated"`
+}
+
+// PerformanceDiff represents performance differences
+type PerformanceDiff struct {
+	ResponseTimeDiff   float64 `json:"response_time_difference_percent"`
+	ThroughputDiff     float64 `json:"throughput_difference_percent"`
+	MemoryUsageDiff    float64 `json:"memory_usage_difference_percent"`
+	CPUUsageDiff       float64 `json:"cpu_usage_difference_percent"`
+	ResourceEfficiency float64 `json:"resource_efficiency_difference"`
+}
+
+// SecurityDiff represents security differences
+type SecurityDiff struct {
+	SecurityScoreDiff         int      `json:"security_score_difference"`
+	VulnerabilitiesFixed      int      `json:"vulnerabilities_fixed"`
+	VulnerabilitiesIntroduced int      `json:"vulnerabilities_introduced"`
+	SecurityFeaturesAdded     []string `json:"security_features_added"`
+	SecurityFeaturesRemoved   []string `json:"security_features_removed"`
+}
+
+// QualityDiff represents quality differences
+type QualityDiff struct {
+	QualityScoreDiff     int     `json:"quality_score_difference"`
+	TestCoverageDiff     float64 `json:"test_coverage_difference"`
+	BugFixCount          int     `json:"bug_fix_count"`
+	NewBugCount          int     `json:"new_bug_count"`
+	StabilityImprovement float64 `json:"stability_improvement_percent"`
+}
+
+// AdoptionDiff represents adoption differences
+type AdoptionDiff struct {
+	AdoptionRateDiff     float64 `json:"adoption_rate_difference"`
+	DownloadDiff         int64   `json:"download_difference"`
+	InstallationDiff     int64   `json:"installation_difference"`
+	UserSatisfactionDiff float64 `json:"user_satisfaction_difference"`
+}
+
+// FeatureDiff represents feature differences
+type FeatureDiff struct {
+	FeaturesAdded      []string `json:"features_added"`
+	FeaturesRemoved    []string `json:"features_removed"`
+	FeaturesModified   []string `json:"features_modified"`
+	BreakingChanges    []string `json:"breaking_changes"`
+	DeprecatedFeatures []string `json:"deprecated_features"`
+}
+
+// VersionApproval represents a version approval record
+type VersionApproval struct {
+	ID           string             `json:"id"`
+	VersionID    entities.VersionID `json:"version_id"`
+	ApproverID   string             `json:"approver_id"`
+	ApproverName string             `json:"approver_name"`
+	ApprovedAt   time.Time          `json:"approved_at"`
+	ApprovalType string             `json:"approval_type"` // technical, security, business, final
+	Comments     string             `json:"comments,omitempty"`
+	Conditions   []string           `json:"conditions,omitempty"`
+}
+
+// ComplianceCheckResult represents a compliance check result
+type ComplianceCheckResult struct {
+	ID         string             `json:"id"`
+	VersionID  entities.VersionID `json:"version_id"`
+	Standard   string             `json:"standard"`
+	CheckType  string             `json:"check_type"`
+	Status     string             `json:"status"` // passed, failed, warning
+	Score      int                `json:"score"`
+	Details    string             `json:"details"`
+	CheckedAt  time.Time          `json:"checked_at"`
+	CheckedBy  string             `json:"checked_by"`
+	ValidUntil *time.Time         `json:"valid_until,omitempty"`
+}
+
+// VersionNotification represents a version notification record
+type VersionNotification struct {
+	ID               string             `json:"id"`
+	VersionID        entities.VersionID `json:"version_id"`
+	NotificationType string             `json:"notification_type"`
+	Recipients       []string           `json:"recipients"`
+	SentAt           time.Time          `json:"sent_at"`
+	DeliveryStatus   string             `json:"delivery_status"`
+	Template         string             `json:"template,omitempty"`
+	Content          string             `json:"content,omitempty"`
+}
+
+// VersionAnnouncement represents a version announcement
+type VersionAnnouncement struct {
+	ID          string             `json:"id"`
+	VersionID   entities.VersionID `json:"version_id"`
+	Title       string             `json:"title"`
+	Content     string             `json:"content"`
+	AnnouncedAt time.Time          `json:"announced_at"`
+	AnnouncedBy string             `json:"announced_by"`
+	Channels    []string           `json:"channels"`
+	Audience    []string           `json:"audience"`
+	Priority    string             `json:"priority"`
+}
+
+// MigrationStep represents a migration step in an upgrade path
+type MigrationStep struct {
+	StepNumber   int           `json:"step_number"`
+	FromVersion  string        `json:"from_version"`
+	ToVersion    string        `json:"to_version"`
+	Description  string        `json:"description"`
+	Type         string        `json:"type"` // automatic, manual, script
+	Required     bool          `json:"required"`
+	RiskLevel    string        `json:"risk_level"`
+	Duration     time.Duration `json:"estimated_duration"`
+	Dependencies []string      `json:"dependencies,omitempty"`
+	Rollback     bool          `json:"rollback_supported"`
+	Instructions string        `json:"instructions,omitempty"`
+	Script       string        `json:"script,omitempty"`
+}
+
+// BreakingChange represents a breaking change between versions
+type BreakingChange struct {
+	ChangeID    string   `json:"change_id"`
+	Description string   `json:"description"`
+	AffectedAPI string   `json:"affected_api,omitempty"`
+	OldBehavior string   `json:"old_behavior"`
+	NewBehavior string   `json:"new_behavior"`
+	Workaround  string   `json:"workaround,omitempty"`
+	Impact      string   `json:"impact"`
+	Category    string   `json:"category"`
+	Tags        []string `json:"tags,omitempty"`
+}
+
+// UpgradeComplexity represents upgrade complexity analysis
+type UpgradeComplexity struct {
+	FromVersion     string        `json:"from_version"`
+	ToVersion       string        `json:"to_version"`
+	ComplexityScore int           `json:"complexity_score"` // 1-10
+	EstimatedTime   time.Duration `json:"estimated_time"`
+	RiskLevel       string        `json:"risk_level"`
+	RequiredSteps   int           `json:"required_steps"`
+	BreakingChanges int           `json:"breaking_changes"`
+	DataMigration   bool          `json:"data_migration_required"`
+	ServiceDowntime bool          `json:"service_downtime_required"`
+	Rollback        bool          `json:"rollback_supported"`
+	Recommendations []string      `json:"recommendations"`
+}
+
+// CompatibilityResult represents compatibility analysis result
+type CompatibilityResult struct {
+	Version1           entities.VersionID   `json:"version1_id"`
+	Version2           entities.VersionID   `json:"version2_id"`
+	Compatible         bool                 `json:"compatible"`
+	BackwardCompatible bool                 `json:"backward_compatible"`
+	ForwardCompatible  bool                 `json:"forward_compatible"`
+	CompatibilityScore int                  `json:"compatibility_score"`
+	Issues             []CompatibilityIssue `json:"issues,omitempty"`
+	Warnings           []string             `json:"warnings,omitempty"`
+	Recommendations    []string             `json:"recommendations,omitempty"`
+	LastChecked        time.Time            `json:"last_checked"`
+}
+
+// CompatibilityIssue represents a compatibility issue
+type CompatibilityIssue struct {
+	IssueType   string `json:"issue_type"`
+	Severity    string `json:"severity"`
+	Description string `json:"description"`
+	Component   string `json:"component,omitempty"`
+	Resolution  string `json:"resolution,omitempty"`
+}
+
+// VersionConflict represents a version conflict
+type VersionConflict struct {
+	ConflictType     string               `json:"conflict_type"`
+	Description      string               `json:"description"`
+	AffectedVersions []entities.VersionID `json:"affected_versions"`
+	Severity         string               `json:"severity"`
+	Resolution       string               `json:"resolution,omitempty"`
+	Impact           string               `json:"impact"`
+}
+
+// VersionDataExport contains all version data for GDPR export
+type VersionDataExport struct {
+	Version           *entities.Version       `json:"version"`
+	DownloadStats     DownloadStats           `json:"download_stats"`
+	InstallationStats InstallationStats       `json:"installation_stats"`
+	AdoptionStats     AdoptionStats           `json:"adoption_stats"`
+	ApprovalHistory   []VersionApproval       `json:"approval_history"`
+	Notifications     []VersionNotification   `json:"notifications"`
+	Announcements     []VersionAnnouncement   `json:"announcements"`
+	ComplianceResults []ComplianceCheckResult `json:"compliance_results"`
+	ExportedAt        time.Time               `json:"exported_at"`
+	RequestedBy       string                  `json:"requested_by"`
+}
+
+// VersionRetentionPolicy defines retention rules for version data
+type VersionRetentionPolicy struct {
+	DevelopmentVersionRetention time.Duration `json:"development_version_retention"`
+	BetaVersionRetention        time.Duration `json:"beta_version_retention"`
+	StableVersionRetention      time.Duration `json:"stable_version_retention"`
+	DeprecatedVersionRetention  time.Duration `json:"deprecated_version_retention"`
+	RetractedVersionRetention   time.Duration `json:"retracted_version_retention"`
+	DownloadStatsRetention      time.Duration `json:"download_stats_retention"`
+	InstallStatsRetention       time.Duration `json:"installation_stats_retention"`
+	NotificationRetention       time.Duration `json:"notification_retention"`
+	ApprovalRetention           time.Duration `json:"approval_retention"`
+	AnonymizeAfter              time.Duration `json:"anonymize_after"`
+	HardDeleteAfter             time.Duration `json:"hard_delete_after"`
+}
+
+// VersionMetrics contains performance and usage metrics for a version
+type VersionMetrics struct {
+	VersionID          entities.VersionID `json:"version_id"`
+	Period             Period             `json:"period"`
+	PerformanceMetrics PerformanceMetrics `json:"performance_metrics"`
+	UsageMetrics       UsageMetrics       `json:"usage_metrics"`
+	ErrorMetrics       ErrorMetrics       `json:"error_metrics"`
+	ResourceMetrics    ResourceMetrics    `json:"resource_metrics"`
+	LastCalculated     time.Time          `json:"last_calculated"`
+}
+
+// ErrorMetrics contains error-related metrics
+type ErrorMetrics struct {
+	TotalErrors       int64            `json:"total_errors"`
+	ErrorRate         float64          `json:"error_rate_percent"`
+	ErrorsByType      map[string]int64 `json:"errors_by_type"`
+	CriticalErrors    int64            `json:"critical_errors"`
+	RecoverableErrors int64            `json:"recoverable_errors"`
+	MTBF              time.Duration    `json:"mtbf"`
+	MTTR              time.Duration    `json:"mttr"`
+}
+
+// ResourceMetrics contains resource utilization metrics
+type ResourceMetrics struct {
+	CPUUsage    float64 `json:"average_cpu_usage_percent"`
+	MemoryUsage int64   `json:"average_memory_usage_bytes"`
+	DiskUsage   int64   `json:"average_disk_usage_bytes"`
+	NetworkIO   int64   `json:"average_network_io_bytes"`
+	FileHandles int     `json:"average_file_handles"`
+	ThreadCount int     `json:"average_thread_count"`
+	Efficiency  float64 `json:"resource_efficiency_score"`
+}
+
+// PerformanceBenchmarks contains performance benchmark data
+type PerformanceBenchmarks struct {
+	VersionID      entities.VersionID         `json:"version_id"`
+	BenchmarkSuite string                     `json:"benchmark_suite"`
+	RunAt          time.Time                  `json:"run_at"`
+	Environment    string                     `json:"environment"`
+	Results        map[string]BenchmarkResult `json:"results"`
+	OverallScore   float64                    `json:"overall_score"`
+	Comparison     map[string]float64         `json:"comparison_to_baseline"`
+}
+
+// BenchmarkResult represents a single benchmark result
+type BenchmarkResult struct {
+	TestName   string        `json:"test_name"`
+	Value      float64       `json:"value"`
+	Unit       string        `json:"unit"`
+	Duration   time.Duration `json:"duration"`
+	Memory     int64         `json:"memory_bytes"`
+	Iterations int           `json:"iterations"`
+	Variance   float64       `json:"variance"`
+}
+
+// PerformanceComparison contains performance comparison between versions
+type PerformanceComparison struct {
+	Version1       entities.VersionID `json:"version1_id"`
+	Version2       entities.VersionID `json:"version2_id"`
+	ComparedAt     time.Time          `json:"compared_at"`
+	Improvements   map[string]float64 `json:"improvements_percent"`
+	Regressions    map[string]float64 `json:"regressions_percent"`
+	Winner         entities.VersionID `json:"better_version"`
+	Recommendation string             `json:"recommendation"`
+	Significance   float64            `json:"statistical_significance"`
+}
+
+// OptimizationRecommendation represents an optimization recommendation
+type OptimizationRecommendation struct {
+	Category     string   `json:"category"`
+	Priority     string   `json:"priority"`
+	Title        string   `json:"title"`
+	Description  string   `json:"description"`
+	Impact       string   `json:"expected_impact"`
+	Effort       string   `json:"implementation_effort"`
+	Dependencies []string `json:"dependencies,omitempty"`
+}
+
+// AdoptionForecast contains adoption rate predictions
+type AdoptionForecast struct {
+	VersionID          entities.VersionID `json:"version_id"`
+	ForecastPeriod     int                `json:"forecast_period_days"`
+	PredictedAdoption  []AdoptionPoint    `json:"predicted_adoption"`
+	ConfidenceInterval []ConfidenceBand   `json:"confidence_intervals"`
+	ModelAccuracy      float64            `json:"model_accuracy"`
+	Factors            []AdoptionFactor   `json:"adoption_factors"`
+	Scenarios          map[string]float64 `json:"scenarios"`
+}
+
+// AdoptionPoint represents a point in adoption forecast
+type AdoptionPoint struct {
+	Date          time.Time `json:"date"`
+	AdoptionRate  float64   `json:"adoption_rate_percent"`
+	Installations int64     `json:"predicted_installations"`
+	Confidence    float64   `json:"confidence_level"`
+}
+
+// AdoptionFactor represents a factor influencing adoption
+type AdoptionFactor struct {
+	Factor     string  `json:"factor"`
+	Impact     float64 `json:"impact_weight"`
+	Direction  string  `json:"direction"` // positive, negative
+	Confidence float64 `json:"confidence"`
+}
+
+// RolloutEstimate contains rollout time estimation
+type RolloutEstimate struct {
+	VersionID            entities.VersionID   `json:"version_id"`
+	EstimatedCompletion  time.Time            `json:"estimated_completion"`
+	EstimatedDuration    time.Duration        `json:"estimated_duration"`
+	RecommendedStrategy  string               `json:"recommended_strategy"`
+	RiskFactors          []RiskFactor         `json:"risk_factors"`
+	MilestoneTargets     []RolloutMilestone   `json:"milestone_targets"`
+	ResourceRequirements ResourceRequirements `json:"resource_requirements"`
+}
+
+// RiskFactor represents a rollout risk factor
+type RiskFactor struct {
+	Factor      string  `json:"factor"`
+	Probability float64 `json:"probability"`
+	Impact      string  `json:"impact"`
+	Mitigation  string  `json:"mitigation"`
+}
+
+// RolloutMilestone represents a rollout milestone
+type RolloutMilestone struct {
+	Milestone  string    `json:"milestone"`
+	TargetDate time.Time `json:"target_date"`
+	Percentage int       `json:"rollout_percentage"`
+	Criteria   []string  `json:"success_criteria"`
+}
+
+// ResourceRequirements represents resource requirements for rollout
+type ResourceRequirements struct {
+	Bandwidth     int64         `json:"bandwidth_mbps"`
+	Storage       int64         `json:"storage_bytes"`
+	ComputePower  int           `json:"compute_units"`
+	Staff         int           `json:"staff_hours"`
+	Duration      time.Duration `json:"total_duration"`
+	PeakResources time.Time     `json:"peak_resource_time"`
+}
+
+// VersionTrendAnalysis contains version trend analysis
+type VersionTrendAnalysis struct {
+	Period            Period                     `json:"period"`
+	ReleaseFrequency  ReleaseFrequency           `json:"release_frequency"`
+	QualityTrends     QualityTrends              `json:"quality_trends"`
+	SecurityTrends    SecurityTrends             `json:"security_trends"`
+	AdoptionTrends    AdoptionTrends             `json:"adoption_trends"`
+	PerformanceTrends PerformanceTrends          `json:"performance_trends"`
+	PopularFeatures   []FeaturePopularity        `json:"popular_features"`
+	UserSatisfaction  UserSatisfactionTrend      `json:"user_satisfaction"`
+	MarketShare       MarketShareTrend           `json:"market_share"`
+	PredictedTrends   map[string]TrendPrediction `json:"predicted_trends"`
+}
+
+// ReleaseFrequency contains release frequency analysis
+type ReleaseFrequency struct {
+	AverageInterval  time.Duration `json:"average_release_interval"`
+	ReleasesPerMonth float64       `json:"releases_per_month"`
+	Trend            string        `json:"trend"` // increasing, decreasing, stable
+	Prediction       time.Time     `json:"next_release_prediction"`
+}
+
+// QualityTrends contains quality trend data
+type QualityTrends struct {
+	AverageQualityScore float64       `json:"average_quality_score"`
+	Trend               string        `json:"trend"`
+	TestCoverageTrend   []MetricPoint `json:"test_coverage_trend"`
+	BugDensityTrend     []MetricPoint `json:"bug_density_trend"`
+	StabilityTrend      []MetricPoint `json:"stability_trend"`
+}
+
+// SecurityTrends contains security trend data
+type SecurityTrends struct {
+	AverageSecurityScore    float64       `json:"average_security_score"`
+	Trend                   string        `json:"trend"`
+	VulnerabilityTrend      []MetricPoint `json:"vulnerability_trend"`
+	FixResponseTime         time.Duration `json:"average_fix_response_time"`
+	SecurityFeatureAdoption float64       `json:"security_feature_adoption"`
+}
+
+// AdoptionTrends contains adoption trend data
+type AdoptionTrends struct {
+	OverallTrend     string        `json:"overall_trend"`
+	AdoptionVelocity []MetricPoint `json:"adoption_velocity"`
+	UserGrowthRate   float64       `json:"user_growth_rate"`
+	ChurnRate        float64       `json:"churn_rate"`
+	TimeToAdoption   time.Duration `json:"average_time_to_adoption"`
+}
+
+// FeaturePopularity represents feature popularity metrics
+type FeaturePopularity struct {
+	Feature       string  `json:"feature"`
+	UsageRate     float64 `json:"usage_rate_percent"`
+	UserRating    float64 `json:"user_rating"`
+	AdoptionSpeed float64 `json:"adoption_speed"`
+	RetentionRate float64 `json:"retention_rate"`
+}
+
+// UserSatisfactionTrend contains user satisfaction trend data
+type UserSatisfactionTrend struct {
+	AverageRating    float64       `json:"average_rating"`
+	Trend            string        `json:"trend"`
+	SatisfactionData []MetricPoint `json:"satisfaction_data"`
+	FeedbackVolume   int64         `json:"feedback_volume"`
+	SentimentScore   float64       `json:"sentiment_score"`
+}
+
+// MarketShareTrend contains market share trend data
+type MarketShareTrend struct {
+	CurrentShare       float64            `json:"current_market_share_percent"`
+	Trend              string             `json:"trend"`
+	ShareData          []MetricPoint      `json:"share_data"`
+	CompetitorAnalysis []CompetitorMetric `json:"competitor_analysis"`
+	GrowthOpportunity  float64            `json:"growth_opportunity"`
+}
+
+// TrendPrediction contains trend predictions
+type TrendPrediction struct {
+	Metric         string        `json:"metric"`
+	PredictedValue float64       `json:"predicted_value"`
+	Confidence     float64       `json:"confidence_level"`
+	TimeHorizon    time.Duration `json:"time_horizon"`
+	Factors        []string      `json:"influencing_factors"`
+}
+
+// CapacityPlan contains capacity planning data for a version
+type CapacityPlan struct {
+	VersionID              entities.VersionID      `json:"version_id"`
+	PlanningHorizon        time.Duration           `json:"planning_horizon"`
+	ExpectedLoad           LoadProjection          `json:"expected_load"`
+	ResourceRequirements   ResourceRequirements    `json:"resource_requirements"`
+	ScalingRecommendations []ScalingRecommendation `json:"scaling_recommendations"`
+	BottleneckAnalysis     []Bottleneck            `json:"bottleneck_analysis"`
+	CostProjection         CostProjection          `json:"cost_projection"`
+	RiskAssessment         []CapacityRisk          `json:"risk_assessment"`
+}
+
+// LoadProjection contains load projection data
+type LoadProjection struct {
+	ExpectedUsers    int64     `json:"expected_users"`
+	ExpectedRequests int64     `json:"expected_requests_per_second"`
+	ExpectedData     int64     `json:"expected_data_volume_bytes"`
+	PeakLoad         time.Time `json:"expected_peak_time"`
+	LoadPattern      string    `json:"load_pattern"` // steady, seasonal, bursty
+}
+
+// ScalingRecommendation contains scaling recommendations
+type ScalingRecommendation struct {
+	Component string                 `json:"component"`
+	Action    string                 `json:"action"` // scale_up, scale_out, optimize
+	Timing    time.Time              `json:"recommended_timing"`
+	Resources map[string]interface{} `json:"resources"`
+	Cost      float64                `json:"estimated_cost"`
+	Impact    string                 `json:"impact"`
+	Priority  string                 `json:"priority"`
+}
+
+// Bottleneck represents a potential system bottleneck
+type Bottleneck struct {
+	Component   string    `json:"component"`
+	Type        string    `json:"bottleneck_type"`
+	Severity    string    `json:"severity"`
+	Impact      string    `json:"impact"`
+	Probability float64   `json:"probability"`
+	Mitigation  []string  `json:"mitigation_options"`
+	Timeline    time.Time `json:"expected_occurrence"`
+}
+
+// CostProjection contains cost projection data
+type CostProjection struct {
+	CurrentCost    float64            `json:"current_monthly_cost"`
+	ProjectedCost  float64            `json:"projected_monthly_cost"`
+	CostByCategory map[string]float64 `json:"cost_by_category"`
+	Savings        []CostSaving       `json:"potential_savings"`
+	ROI            float64            `json:"expected_roi"`
+}
+
+// CostSaving represents a potential cost saving
+type CostSaving struct {
+	Category           string        `json:"category"`
+	PotentialSaving    float64       `json:"potential_monthly_saving"`
+	ImplementationCost float64       `json:"implementation_cost"`
+	Payback            time.Duration `json:"payback_period"`
+	Confidence         string        `json:"confidence"`
+}
+
+// CapacityRisk represents a capacity-related risk
+type CapacityRisk struct {
+	Risk            string  `json:"risk"`
+	Probability     float64 `json:"probability"`
+	Impact          string  `json:"impact"`
+	Mitigation      string  `json:"mitigation"`
+	ContingencyPlan string  `json:"contingency_plan"`
+	Owner           string  `json:"risk_owner"`
+}

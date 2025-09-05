@@ -1,0 +1,760 @@
+package use_cases
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/internal/orchestrator-service/application/dto"
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/entities"
+	"github.com/hoep/privycs/internal/orchestrator-service/domain/repositories"
+)
+
+// HealthUseCase handles health monitoring business logic
+type HealthUseCase struct {
+	healthStatusRepo repositories.HealthStatusRepository
+	clusterRepo      repositories.ClusterRepository
+	logger          Logger
+	validator       Validator
+	eventPublisher  EventPublisher
+}
+
+// NewHealthUseCase creates a new health use case
+func NewHealthUseCase(
+	healthStatusRepo repositories.HealthStatusRepository,
+	clusterRepo repositories.ClusterRepository,
+	logger Logger,
+	validator Validator,
+	eventPublisher EventPublisher,
+) *HealthUseCase {
+	if healthStatusRepo == nil {
+		panic("healthStatusRepo cannot be nil")
+	}
+	if clusterRepo == nil {
+		panic("clusterRepo cannot be nil")
+	}
+	if logger == nil {
+		panic("logger cannot be nil")
+	}
+	if validator == nil {
+		panic("validator cannot be nil")
+	}
+	if eventPublisher == nil {
+		panic("eventPublisher cannot be nil")
+	}
+
+	return &HealthUseCase{
+		healthStatusRepo: healthStatusRepo,
+		clusterRepo:      clusterRepo,
+		logger:          logger,
+		validator:       validator,
+		eventPublisher:  eventPublisher,
+	}
+}
+
+// PerformHealthCheck performs comprehensive health checks on targets
+func (uc *HealthUseCase) PerformHealthCheck(ctx context.Context, req *dto.HealthCheckRequest) (*dto.HealthStatusResponse, error) {
+	if req == nil {
+		return nil, NewValidationError("request cannot be nil")
+	}
+
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, NewValidationError(fmt.Sprintf("validation failed: %v", err))
+	}
+
+	startTime := time.Now()
+
+	// Get or create health status
+	healthStatus, err := uc.getOrCreateHealthStatus(ctx, req.Target)
+	if err != nil {
+		uc.logger.Error("failed to get or create health status", "target", req.Target, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to get health status: %v", err))
+	}
+
+	// Perform health checks
+	checkResults := make([]entities.HealthCheck, 0, len(req.Checks))
+	overallScore := float64(0)
+	healthyChecks := 0
+	totalChecks := len(req.Checks)
+
+	if totalChecks == 0 {
+		// Default health checks based on target type
+		req.Checks = uc.getDefaultHealthChecks(req.Target.Type)
+		totalChecks = len(req.Checks)
+	}
+
+	for _, checkSpec := range req.Checks {
+		checkResult, err := uc.performSingleHealthCheck(ctx, req.Target, checkSpec)
+		if err != nil {
+			uc.logger.Warn("health check failed", "target", req.Target.ID, "check", checkSpec.Name, "error", err)
+			checkResult = uc.createFailedHealthCheck(checkSpec, err)
+		}
+
+		checkResults = append(checkResults, *checkResult)
+
+		if checkResult.Status == entities.HealthCheckStatusHealthy {
+			healthyChecks++
+			overallScore += checkResult.Score * checkSpec.Weight
+		}
+	}
+
+	// Calculate overall status and score
+	overallStatus := entities.HealthCheckStatusHealthy
+	if totalChecks > 0 {
+		overallScore = overallScore / float64(totalChecks)
+		if float64(healthyChecks)/float64(totalChecks) < 0.5 {
+			overallStatus = entities.HealthCheckStatusUnhealthy
+		} else if float64(healthyChecks)/float64(totalChecks) < 0.8 {
+			overallStatus = entities.HealthCheckStatusWarning
+		}
+	}
+
+	// Update health status
+	healthStatus.OverallStatus = overallStatus
+	healthStatus.Checks = checkResults
+	healthStatus.UpdatedAt = time.Now()
+
+	// Generate metrics
+	healthStatus.Metrics = uc.generateHealthMetrics(ctx, req.Target, checkResults)
+
+	// Generate alerts if necessary
+	alerts := uc.generateHealthAlerts(ctx, healthStatus, checkResults)
+	healthStatus.Alerts = alerts
+
+	// Store updated health status
+	if err := uc.healthStatusRepo.Update(ctx, healthStatus); err != nil {
+		uc.logger.Error("failed to update health status", "targetID", req.Target.ID, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to update health status: %v", err))
+	}
+
+	// Publish health check completed event
+	event := &HealthCheckCompletedEvent{
+		TargetID:      req.Target.ID,
+		TargetType:    req.Target.Type,
+		Status:        string(overallStatus),
+		Score:         overallScore,
+		ChecksTotal:   totalChecks,
+		ChecksPassed:  healthyChecks,
+		Duration:      time.Since(startTime).Milliseconds(),
+		CompletedAt:   time.Now(),
+	}
+	
+	if err := uc.eventPublisher.Publish(ctx, "health.check.completed", event); err != nil {
+		uc.logger.Warn("failed to publish health check event", "targetID", req.Target.ID, "error", err)
+	}
+
+	// Convert to response
+	response := uc.convertHealthStatusToResponse(healthStatus, req.Options)
+	response.Duration = time.Since(startTime).Milliseconds()
+
+	uc.logger.Info("health check completed", "targetID", req.Target.ID, "status", overallStatus, "score", overallScore)
+	return response, nil
+}
+
+// GetHealthStatus retrieves health status for a target
+func (uc *HealthUseCase) GetHealthStatus(ctx context.Context, targetID, targetType string) (*dto.HealthStatusResponse, error) {
+	if targetID == "" {
+		return nil, NewValidationError("targetID cannot be empty")
+	}
+	if targetType == "" {
+		return nil, NewValidationError("targetType cannot be empty")
+	}
+
+	// Get health status
+	healthStatus, err := uc.healthStatusRepo.GetByTargetID(ctx, entities.HealthStatusID(targetID))
+	if err != nil {
+		uc.logger.Error("failed to get health status", "targetID", targetID, "error", err)
+		return nil, NewNotFoundError(fmt.Sprintf("health status not found: %v", err))
+	}
+
+	// Get additional context based on target type
+	var targetName string
+	switch targetType {
+	case "cluster":
+		if cluster, err := uc.clusterRepo.GetByID(ctx, entities.ClusterID(targetID)); err == nil {
+			targetName = cluster.Name
+		}
+	}
+
+	response := uc.convertHealthStatusToResponse(healthStatus, nil)
+	response.Target.Name = targetName
+
+	return response, nil
+}
+
+// ListHealthStatuses retrieves health statuses with filtering and pagination
+func (uc *HealthUseCase) ListHealthStatuses(ctx context.Context, filter *dto.HealthFilters, pagination *dto.PaginationInfo) (*dto.HealthListResponse, error) {
+	// Set defaults
+	if pagination == nil {
+		pagination = &dto.PaginationInfo{
+			Page:     1,
+			PageSize: 50,
+		}
+	}
+
+	// Validate pagination
+	if pagination.Page < 1 {
+		pagination.Page = 1
+	}
+	if pagination.PageSize < 1 || pagination.PageSize > 100 {
+		pagination.PageSize = 50
+	}
+
+	// Convert DTO filter to repository filter
+	repoFilter := uc.convertHealthFiltersToRepoFilter(filter)
+
+	// Get health statuses
+	healthStatuses, total, err := uc.healthStatusRepo.List(ctx, repoFilter, pagination.Page, pagination.PageSize)
+	if err != nil {
+		uc.logger.Error("failed to list health statuses", "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to list health statuses: %v", err))
+	}
+
+	// Convert to summaries
+	summaries := make([]dto.HealthStatusSummary, len(healthStatuses))
+	for i, healthStatus := range healthStatuses {
+		summaries[i] = uc.convertHealthStatusToSummary(&healthStatus)
+	}
+
+	// Calculate pagination info
+	totalPages := (total + pagination.PageSize - 1) / pagination.PageSize
+	pagination.TotalPages = totalPages
+	pagination.TotalItems = total
+	pagination.HasNext = pagination.Page < totalPages
+	pagination.HasPrev = pagination.Page > 1
+
+	// Get statistics
+	stats, err := uc.healthStatusRepo.GetStatistics(ctx, repoFilter)
+	if err != nil {
+		uc.logger.Warn("failed to get health statistics", "error", err)
+		stats = &repositories.HealthStatistics{}
+	}
+
+	// Get overview
+	overview, err := uc.healthStatusRepo.GetOverview(ctx)
+	if err != nil {
+		uc.logger.Warn("failed to get health overview", "error", err)
+		overview = &repositories.HealthOverview{}
+	}
+
+	response := &dto.HealthListResponse{
+		HealthStatuses: summaries,
+		Pagination:     *pagination,
+		Filters:        uc.convertRepoFilterToHealthFilters(repoFilter),
+		Statistics:     uc.convertHealthStatisticsToDTO(stats),
+		Overview:       uc.convertHealthOverviewToDTO(overview),
+	}
+
+	return response, nil
+}
+
+// GetHealthMetrics retrieves detailed metrics for a target
+func (uc *HealthUseCase) GetHealthMetrics(ctx context.Context, targetID, targetType string, timeRange dto.TimeRangeInfo) (*dto.HealthMetricsResponse, error) {
+	if targetID == "" {
+		return nil, NewValidationError("targetID cannot be empty")
+	}
+	if targetType == "" {
+		return nil, NewValidationError("targetType cannot be empty")
+	}
+
+	// Get health status for basic info
+	healthStatus, err := uc.healthStatusRepo.GetByTargetID(ctx, entities.HealthStatusID(targetID))
+	if err != nil {
+		return nil, NewNotFoundError(fmt.Sprintf("health status not found: %v", err))
+	}
+
+	// Get metrics data
+	metricsData, err := uc.healthStatusRepo.GetMetrics(ctx, entities.HealthStatusID(targetID), timeRange.Start, timeRange.End)
+	if err != nil {
+		uc.logger.Error("failed to get health metrics", "targetID", targetID, "error", err)
+		return nil, NewInternalError(fmt.Sprintf("failed to get metrics: %v", err))
+	}
+
+	// Get target name
+	var targetName string
+	switch targetType {
+	case "cluster":
+		if cluster, err := uc.clusterRepo.GetByID(ctx, entities.ClusterID(targetID)); err == nil {
+			targetName = cluster.Name
+		}
+	}
+
+	response := &dto.HealthMetricsResponse{
+		TargetID:    targetID,
+		TargetType:  targetType,
+		TargetName:  targetName,
+		Metrics:     uc.convertMetricsDataToDTO(metricsData),
+		TimeRange:   timeRange,
+		Resolution:  "1m", // Default resolution
+		DataPoints:  len(metricsData),
+		LastUpdated: healthStatus.UpdatedAt,
+	}
+
+	return response, nil
+}
+
+// Helper methods
+
+func (uc *HealthUseCase) getOrCreateHealthStatus(ctx context.Context, target dto.HealthCheckTarget) (*entities.HealthStatus, error) {
+	// Try to get existing health status
+	healthStatus, err := uc.healthStatusRepo.GetByTargetID(ctx, entities.HealthStatusID(target.ID))
+	if err == nil {
+		return healthStatus, nil
+	}
+
+	// Create new health status if not found
+	healthStatus = &entities.HealthStatus{
+		ID:            entities.HealthStatusID(target.ID),
+		TargetID:      target.ID,
+		TargetType:    target.Type,
+		OverallStatus: entities.HealthCheckStatusUnknown,
+		Checks:        []entities.HealthCheck{},
+		Metrics:       entities.HealthMetrics{},
+		Alerts:        []entities.HealthAlert{},
+		CreatedAt:     time.Now(),
+		UpdatedAt:     time.Now(),
+	}
+
+	if err := uc.healthStatusRepo.Create(ctx, healthStatus); err != nil {
+		return nil, err
+	}
+
+	return healthStatus, nil
+}
+
+func (uc *HealthUseCase) getDefaultHealthChecks(targetType string) []dto.HealthCheckSpec {
+	switch targetType {
+	case "cluster":
+		return []dto.HealthCheckSpec{
+			{
+				Name:        "cluster_api",
+				Type:        "http",
+				Description: "Cluster API availability",
+				Config: dto.HealthCheckConfig{
+					URL:         "/health",
+					Method:      "GET",
+					StatusCodes: []int{200},
+					Timeout:     10,
+				},
+				Weight:   1.0,
+				Critical: true,
+				Enabled:  true,
+			},
+			{
+				Name:        "cluster_resources",
+				Type:        "custom",
+				Description: "Cluster resource availability",
+				Config: dto.HealthCheckConfig{
+					Command: []string{"kubectl", "get", "nodes"},
+					Timeout: 15,
+				},
+				Weight:   0.8,
+				Critical: true,
+				Enabled:  true,
+			},
+		}
+	case "server":
+		return []dto.HealthCheckSpec{
+			{
+				Name:        "server_ping",
+				Type:        "icmp",
+				Description: "Server network connectivity",
+				Config: dto.HealthCheckConfig{
+					Timeout: 5,
+				},
+				Weight:   0.5,
+				Critical: false,
+				Enabled:  true,
+			},
+			{
+				Name:        "server_ssh",
+				Type:        "tcp",
+				Description: "SSH service availability",
+				Config: dto.HealthCheckConfig{
+					Port:    22,
+					Timeout: 10,
+				},
+				Weight:   0.8,
+				Critical: true,
+				Enabled:  true,
+			},
+		}
+	default:
+		return []dto.HealthCheckSpec{
+			{
+				Name:        "basic_connectivity",
+				Type:        "tcp",
+				Description: "Basic connectivity check",
+				Config: dto.HealthCheckConfig{
+					Timeout: 10,
+				},
+				Weight:   1.0,
+				Critical: true,
+				Enabled:  true,
+			},
+		}
+	}
+}
+
+func (uc *HealthUseCase) performSingleHealthCheck(ctx context.Context, target dto.HealthCheckTarget, spec dto.HealthCheckSpec) (*entities.HealthCheck, error) {
+	startTime := time.Now()
+
+	// Simulate health check execution
+	// In real implementation, this would perform actual health checks based on type
+	var status entities.HealthCheckStatus
+	var message string
+	var score float64
+
+	switch spec.Type {
+	case "http":
+		// HTTP health check simulation
+		status = entities.HealthCheckStatusHealthy
+		message = "HTTP endpoint responding"
+		score = 1.0
+	case "tcp":
+		// TCP health check simulation
+		status = entities.HealthCheckStatusHealthy
+		message = "TCP connection successful"
+		score = 1.0
+	case "icmp":
+		// ICMP ping simulation
+		status = entities.HealthCheckStatusHealthy
+		message = "Ping successful"
+		score = 1.0
+	case "custom":
+		// Custom command execution simulation
+		status = entities.HealthCheckStatusHealthy
+		message = "Custom check passed"
+		score = 1.0
+	default:
+		status = entities.HealthCheckStatusUnknown
+		message = fmt.Sprintf("Unknown check type: %s", spec.Type)
+		score = 0.0
+	}
+
+	duration := time.Since(startTime)
+
+	healthCheck := &entities.HealthCheck{
+		ID:          entities.GenerateHealthCheckID(),
+		Name:        spec.Name,
+		Type:        entities.HealthCheckType(spec.Type),
+		Status:      status,
+		Message:     message,
+		Score:       score,
+		Duration:    duration,
+		Timestamp:   time.Now(),
+		Critical:    spec.Critical,
+		Weight:      spec.Weight,
+		Attempts:    1,
+	}
+
+	return healthCheck, nil
+}
+
+func (uc *HealthUseCase) createFailedHealthCheck(spec dto.HealthCheckSpec, err error) *entities.HealthCheck {
+	return &entities.HealthCheck{
+		ID:          entities.GenerateHealthCheckID(),
+		Name:        spec.Name,
+		Type:        entities.HealthCheckType(spec.Type),
+		Status:      entities.HealthCheckStatusUnhealthy,
+		Message:     fmt.Sprintf("Check failed: %v", err),
+		Score:       0.0,
+		Duration:    0,
+		Timestamp:   time.Now(),
+		Critical:    spec.Critical,
+		Weight:      spec.Weight,
+		Attempts:    1,
+	}
+}
+
+func (uc *HealthUseCase) generateHealthMetrics(ctx context.Context, target dto.HealthCheckTarget, checks []entities.HealthCheck) entities.HealthMetrics {
+	// Generate basic metrics
+	totalChecks := len(checks)
+	passedChecks := 0
+	criticalFailed := 0
+	avgDuration := time.Duration(0)
+
+	for _, check := range checks {
+		if check.Status == entities.HealthCheckStatusHealthy {
+			passedChecks++
+		}
+		if check.Critical && check.Status != entities.HealthCheckStatusHealthy {
+			criticalFailed++
+		}
+		avgDuration += check.Duration
+	}
+
+	if totalChecks > 0 {
+		avgDuration = avgDuration / time.Duration(totalChecks)
+	}
+
+	return entities.HealthMetrics{
+		TotalChecks:    totalChecks,
+		PassedChecks:   passedChecks,
+		FailedChecks:   totalChecks - passedChecks,
+		CriticalFailed: criticalFailed,
+		AvgDuration:    avgDuration,
+		LastUpdated:    time.Now(),
+	}
+}
+
+func (uc *HealthUseCase) generateHealthAlerts(ctx context.Context, healthStatus *entities.HealthStatus, checks []entities.HealthCheck) []entities.HealthAlert {
+	var alerts []entities.HealthAlert
+
+	// Generate alerts for failed critical checks
+	for _, check := range checks {
+		if check.Critical && check.Status != entities.HealthCheckStatusHealthy {
+			alert := entities.HealthAlert{
+				ID:          entities.GenerateHealthAlertID(),
+				Name:        fmt.Sprintf("Critical check failed: %s", check.Name),
+				Type:        entities.HealthAlertTypeCritical,
+				Severity:    entities.HealthAlertSeverityHigh,
+				Status:      entities.HealthAlertStatusActive,
+				Message:     check.Message,
+				Source:      check.Name,
+				Target:      healthStatus.TargetID,
+				CreatedAt:   time.Now(),
+				UpdatedAt:   time.Now(),
+			}
+			alerts = append(alerts, alert)
+		}
+	}
+
+	// Generate alert for overall poor health
+	if healthStatus.OverallStatus == entities.HealthCheckStatusUnhealthy {
+		alert := entities.HealthAlert{
+			ID:          entities.GenerateHealthAlertID(),
+			Name:        "Overall health degraded",
+			Type:        entities.HealthAlertTypeWarning,
+			Severity:    entities.HealthAlertSeverityMedium,
+			Status:      entities.HealthAlertStatusActive,
+			Message:     "Multiple health checks are failing",
+			Source:      "health_monitor",
+			Target:      healthStatus.TargetID,
+			CreatedAt:   time.Now(),
+			UpdatedAt:   time.Now(),
+		}
+		alerts = append(alerts, alert)
+	}
+
+	return alerts
+}
+
+func (uc *HealthUseCase) convertHealthStatusToResponse(healthStatus *entities.HealthStatus, options *dto.HealthCheckOptions) *dto.HealthStatusResponse {
+	response := &dto.HealthStatusResponse{
+		ID: string(healthStatus.ID),
+		Target: dto.HealthCheckTargetInfo{
+			Type: healthStatus.TargetType,
+			ID:   healthStatus.TargetID,
+		},
+		OverallStatus: string(healthStatus.OverallStatus),
+		OverallScore:  uc.calculateOverallScore(healthStatus.Checks),
+		LastUpdated:   healthStatus.UpdatedAt,
+		Version:       "1.0",
+	}
+
+	// Convert checks
+	response.Checks = make([]dto.HealthCheckResult, len(healthStatus.Checks))
+	for i, check := range healthStatus.Checks {
+		response.Checks[i] = dto.HealthCheckResult{
+			Name:      check.Name,
+			Type:      string(check.Type),
+			Status:    string(check.Status),
+			Score:     check.Score,
+			Message:   check.Message,
+			Duration:  check.Duration.Milliseconds(),
+			Timestamp: check.Timestamp,
+			Critical:  check.Critical,
+			Weight:    check.Weight,
+			Attempts:  check.Attempts,
+		}
+	}
+
+	// Convert alerts
+	response.Alerts = make([]dto.HealthAlertInfo, len(healthStatus.Alerts))
+	for i, alert := range healthStatus.Alerts {
+		response.Alerts[i] = dto.HealthAlertInfo{
+			ID:          string(alert.ID),
+			Name:        alert.Name,
+			Type:        string(alert.Type),
+			Severity:    string(alert.Severity),
+			Status:      string(alert.Status),
+			Message:     alert.Message,
+			Source:      alert.Source,
+			Target:      alert.Target,
+			CreatedAt:   alert.CreatedAt,
+			UpdatedAt:   alert.UpdatedAt,
+		}
+	}
+
+	// Convert summary
+	response.Summary = dto.HealthSummaryInfo{
+		TotalChecks:     healthStatus.Metrics.TotalChecks,
+		PassingChecks:   healthStatus.Metrics.PassedChecks,
+		FailingChecks:   healthStatus.Metrics.FailedChecks,
+		CriticalChecks:  healthStatus.Metrics.CriticalFailed,
+		OverallScore:    response.OverallScore,
+		HealthGrade:     uc.calculateHealthGrade(response.OverallScore),
+	}
+
+	return response
+}
+
+func (uc *HealthUseCase) convertHealthStatusToSummary(healthStatus *entities.HealthStatus) dto.HealthStatusSummary {
+	return dto.HealthStatusSummary{
+		ID:            string(healthStatus.ID),
+		TargetID:      healthStatus.TargetID,
+		TargetType:    healthStatus.TargetType,
+		OverallStatus: string(healthStatus.OverallStatus),
+		OverallScore:  uc.calculateOverallScore(healthStatus.Checks),
+		CheckCount:    len(healthStatus.Checks),
+		AlertCount:    len(healthStatus.Alerts),
+		LastUpdated:   healthStatus.UpdatedAt,
+	}
+}
+
+func (uc *HealthUseCase) calculateOverallScore(checks []entities.HealthCheck) float64 {
+	if len(checks) == 0 {
+		return 0.0
+	}
+
+	totalScore := 0.0
+	totalWeight := 0.0
+
+	for _, check := range checks {
+		totalScore += check.Score * check.Weight
+		totalWeight += check.Weight
+	}
+
+	if totalWeight == 0 {
+		return 0.0
+	}
+
+	return totalScore / totalWeight
+}
+
+func (uc *HealthUseCase) calculateHealthGrade(score float64) string {
+	switch {
+	case score >= 0.9:
+		return "A"
+	case score >= 0.8:
+		return "B"
+	case score >= 0.7:
+		return "C"
+	case score >= 0.6:
+		return "D"
+	default:
+		return "F"
+	}
+}
+
+func (uc *HealthUseCase) convertHealthFiltersToRepoFilter(filter *dto.HealthFilters) *repositories.HealthFilter {
+	if filter == nil {
+		return &repositories.HealthFilter{}
+	}
+
+	repoFilter := &repositories.HealthFilter{
+		Status:     filter.Status,
+		TargetType: filter.TargetType,
+		Severity:   filter.Severity,
+		CheckType:  filter.CheckType,
+		Labels:     filter.Labels,
+		Search:     filter.Search,
+		HasAlerts:  filter.HasAlerts,
+		Critical:   filter.Critical,
+	}
+
+	if filter.Score.Min != nil {
+		repoFilter.MinScore = filter.Score.Min
+	}
+	if filter.Score.Max != nil {
+		repoFilter.MaxScore = filter.Score.Max
+	}
+
+	if filter.DateRange.From != (time.Time{}) {
+		repoFilter.UpdatedAfter = &filter.DateRange.From
+	}
+	if filter.DateRange.To != (time.Time{}) {
+		repoFilter.UpdatedBefore = &filter.DateRange.To
+	}
+
+	return repoFilter
+}
+
+func (uc *HealthUseCase) convertRepoFilterToHealthFilters(filter *repositories.HealthFilter) dto.HealthFilters {
+	if filter == nil {
+		return dto.HealthFilters{}
+	}
+
+	result := dto.HealthFilters{
+		Status:     filter.Status,
+		TargetType: filter.TargetType,
+		Severity:   filter.Severity,
+		CheckType:  filter.CheckType,
+		Labels:     filter.Labels,
+		Search:     filter.Search,
+		HasAlerts:  filter.HasAlerts,
+		Critical:   filter.Critical,
+	}
+
+	if filter.MinScore != nil {
+		result.Score.Min = filter.MinScore
+	}
+	if filter.MaxScore != nil {
+		result.Score.Max = filter.MaxScore
+	}
+
+	if filter.UpdatedAfter != nil {
+		result.DateRange.From = *filter.UpdatedAfter
+	}
+	if filter.UpdatedBefore != nil {
+		result.DateRange.To = *filter.UpdatedBefore
+	}
+
+	return result
+}
+
+func (uc *HealthUseCase) convertHealthStatisticsToDTO(stats *repositories.HealthStatistics) dto.HealthStatistics {
+	return dto.HealthStatistics{
+		Total:        stats.Total,
+		ByStatus:     stats.ByStatus,
+		ByTargetType: stats.ByTargetType,
+		BySeverity:   stats.BySeverity,
+	}
+}
+
+func (uc *HealthUseCase) convertHealthOverviewToDTO(overview *repositories.HealthOverview) dto.HealthOverview {
+	return dto.HealthOverview{
+		OverallHealth:     overview.OverallHealth,
+		OverallScore:      overview.OverallScore,
+		TotalTargets:      overview.TotalTargets,
+		HealthyTargets:    overview.HealthyTargets,
+		UnhealthyTargets:  overview.UnhealthyTargets,
+		CriticalAlerts:    overview.CriticalAlerts,
+	}
+}
+
+func (uc *HealthUseCase) convertMetricsDataToDTO(metricsData []entities.HealthMetrics) map[string]dto.MetricData {
+	// Convert health metrics to DTO format
+	metrics := make(map[string]dto.MetricData)
+	
+	if len(metricsData) > 0 {
+		// Create time series data from metrics
+		values := make([]dto.MetricValue, len(metricsData))
+		for i, metric := range metricsData {
+			values[i] = dto.MetricValue{
+				Timestamp: metric.LastUpdated,
+				Value:     float64(metric.PassedChecks) / float64(metric.TotalChecks),
+			}
+		}
+
+		metrics["health_score"] = dto.MetricData{
+			Name:   "health_score",
+			Unit:   "percentage",
+			Type:   "gauge",
+			Values: values,
+		}
+	}
+
+	return metrics
+}

@@ -1,0 +1,1048 @@
+package use_cases
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/internal/agent-registry-service/domain/entities"
+	"github.com/hoep/privycs/internal/agent-registry-service/domain/repositories"
+)
+
+// VersionUseCase handles version management operations
+type VersionUseCase struct {
+	// Repository dependencies
+	versionRepo    repositories.VersionRepository
+	agentRepo      repositories.AgentRepository
+	auditRepo      repositories.AuditLogRepository
+	transactionMgr repositories.TransactionManager
+
+	// Service dependencies
+	versionManagement   VersionManagementService
+	notificationService NotificationService
+	auditService        AuditService
+	eventPublisher      EventPublisher
+	validator           Validator
+}
+
+// NewVersionUseCase creates a new VersionUseCase instance
+func NewVersionUseCase(
+	versionRepo repositories.VersionRepository,
+	agentRepo repositories.AgentRepository,
+	auditRepo repositories.AuditLogRepository,
+	transactionMgr repositories.TransactionManager,
+	versionManagement VersionManagementService,
+	notificationService NotificationService,
+	auditService AuditService,
+	eventPublisher EventPublisher,
+	validator Validator,
+) *VersionUseCase {
+	return &VersionUseCase{
+		versionRepo:         versionRepo,
+		agentRepo:           agentRepo,
+		auditRepo:           auditRepo,
+		transactionMgr:      transactionMgr,
+		versionManagement:   versionManagement,
+		notificationService: notificationService,
+		auditService:        auditService,
+		eventPublisher:      eventPublisher,
+		validator:           validator,
+	}
+}
+
+// CreateVersionRequest represents a request to create a new version
+type CreateVersionRequest struct {
+	Version            string                 `json:"version" validate:"required,semver"`
+	Type               entities.VersionType   `json:"type" validate:"required"`
+	Description        string                 `json:"description"`
+	ReleaseNotes       string                 `json:"release_notes"`
+	Changelog          []string               `json:"changelog"`
+	MinAgentVersion    string                 `json:"min_agent_version,omitempty" validate:"omitempty,semver"`
+	MaxAgentVersion    string                 `json:"max_agent_version,omitempty" validate:"omitempty,semver"`
+	SupportedPlatforms []entities.Platform    `json:"supported_platforms"`
+	SecurityFixes      []string               `json:"security_fixes"`
+	BreakingChanges    []string               `json:"breaking_changes"`
+	Metadata           map[string]interface{} `json:"metadata"`
+	RolloutConfig      *RolloutConfiguration  `json:"rollout_config"`
+	RequestContext     RequestContext         `json:"-"`
+}
+
+// RolloutConfiguration represents version rollout configuration
+type RolloutConfiguration struct {
+	Strategy         RolloutStrategy     `json:"strategy"`
+	Phases           []*RolloutPhase     `json:"phases"`
+	AutoRollout      bool                `json:"auto_rollout"`
+	RollbackOnFail   bool                `json:"rollback_on_fail"`
+	CanaryPercent    float64             `json:"canary_percent,omitempty"`
+	RolloutDuration  time.Duration       `json:"rollout_duration"`
+	MonitoringPeriod time.Duration       `json:"monitoring_period"`
+	SuccessCriteria  []*SuccessCriterion `json:"success_criteria"`
+}
+
+// SuccessCriterion represents success criterion for rollout
+type SuccessCriterion struct {
+	Metric      string        `json:"metric"`
+	Operator    string        `json:"operator"` // >, <, >=, <=, ==
+	Threshold   float64       `json:"threshold"`
+	Duration    time.Duration `json:"duration"`
+	Description string        `json:"description"`
+}
+
+// CreateVersionResponse represents version creation response
+type CreateVersionResponse struct {
+	VersionID   entities.VersionID     `json:"version_id"`
+	Version     string                 `json:"version"`
+	Type        entities.VersionType   `json:"type"`
+	Status      entities.VersionStatus `json:"status"`
+	CreatedAt   time.Time              `json:"created_at"`
+	RolloutPlan *RolloutPlan           `json:"rollout_plan,omitempty"`
+	NextActions []string               `json:"next_actions"`
+	Warnings    []string               `json:"warnings,omitempty"`
+}
+
+// ReleaseVersionRequest represents a request to release a version
+type ReleaseVersionRequest struct {
+	VersionID       entities.VersionID `json:"-"`
+	ReleaseNotes    string             `json:"release_notes,omitempty"`
+	TargetAgents    []entities.AgentID `json:"target_agents,omitempty"`
+	RolloutStrategy RolloutStrategy    `json:"rollout_strategy"`
+	ForceRelease    bool               `json:"force_release,omitempty"`
+	RequestContext  RequestContext     `json:"-"`
+}
+
+// ReleaseVersionResponse represents version release response
+type ReleaseVersionResponse struct {
+	VersionID     entities.VersionID     `json:"version_id"`
+	Version       string                 `json:"version"`
+	Status        entities.VersionStatus `json:"status"`
+	ReleasedAt    time.Time              `json:"released_at"`
+	RolloutPlan   *RolloutPlan           `json:"rollout_plan"`
+	TargetAgents  int                    `json:"target_agents"`
+	EstimatedTime time.Duration          `json:"estimated_time"`
+	MonitoringURL string                 `json:"monitoring_url"`
+}
+
+// DeprecateVersionRequest represents a request to deprecate a version
+type DeprecateVersionRequest struct {
+	VersionID          entities.VersionID `json:"-"`
+	Reason             string             `json:"reason" validate:"required"`
+	DeprecationDate    *time.Time         `json:"deprecation_date,omitempty"`
+	ReplacementVersion string             `json:"replacement_version,omitempty" validate:"omitempty,semver"`
+	ForceImmediate     bool               `json:"force_immediate,omitempty"`
+	RequestContext     RequestContext     `json:"-"`
+}
+
+// DeprecateVersionResponse represents version deprecation response
+type DeprecateVersionResponse struct {
+	VersionID         entities.VersionID     `json:"version_id"`
+	Version           string                 `json:"version"`
+	Status            entities.VersionStatus `json:"status"`
+	DeprecatedAt      time.Time              `json:"deprecated_at"`
+	EndOfLifeDate     *time.Time             `json:"end_of_life_date,omitempty"`
+	AffectedAgents    int                    `json:"affected_agents"`
+	MigrationPlan     *MigrationPlan         `json:"migration_plan,omitempty"`
+	NotificationsSent int                    `json:"notifications_sent"`
+}
+
+// MigrationPlan represents migration plan for deprecated version
+type MigrationPlan struct {
+	FromVersion    string             `json:"from_version"`
+	ToVersion      string             `json:"to_version"`
+	MigrationSteps []*MigrationStep   `json:"migration_steps"`
+	Timeline       time.Duration      `json:"timeline"`
+	RiskLevel      UpdateRiskLevel    `json:"risk_level"`
+	Prerequisites  []string           `json:"prerequisites"`
+	Rollback       *RollbackProcedure `json:"rollback"`
+}
+
+// MigrationStep represents single migration step
+type MigrationStep struct {
+	Order         int           `json:"order"`
+	Description   string        `json:"description"`
+	Actions       []string      `json:"actions"`
+	Validation    []string      `json:"validation"`
+	EstimatedTime time.Duration `json:"estimated_time"`
+	Optional      bool          `json:"optional"`
+}
+
+// GetVersionRequest represents a request to get version information
+type GetVersionRequest struct {
+	VersionID      entities.VersionID `json:"-"`
+	IncludeUsage   bool               `json:"include_usage,omitempty"`
+	IncludeRollout bool               `json:"include_rollout,omitempty"`
+	RequestContext RequestContext     `json:"-"`
+}
+
+// GetVersionResponse represents get version response
+type GetVersionResponse struct {
+	Version       *VersionInfo       `json:"version"`
+	Usage         *VersionUsage      `json:"usage,omitempty"`
+	Rollout       *RolloutStatus     `json:"rollout,omitempty"`
+	Compatibility *CompatibilityInfo `json:"compatibility,omitempty"`
+}
+
+// VersionInfo represents comprehensive version information
+type VersionInfo struct {
+	ID                 entities.VersionID     `json:"id"`
+	Version            string                 `json:"version"`
+	Type               entities.VersionType   `json:"type"`
+	Status             entities.VersionStatus `json:"status"`
+	Description        string                 `json:"description"`
+	ReleaseNotes       string                 `json:"release_notes"`
+	Changelog          []string               `json:"changelog"`
+	MinAgentVersion    string                 `json:"min_agent_version,omitempty"`
+	MaxAgentVersion    string                 `json:"max_agent_version,omitempty"`
+	SupportedPlatforms []entities.Platform    `json:"supported_platforms"`
+	SecurityFixes      []string               `json:"security_fixes"`
+	BreakingChanges    []string               `json:"breaking_changes"`
+	Metadata           map[string]interface{} `json:"metadata"`
+	CreatedAt          time.Time              `json:"created_at"`
+	ReleasedAt         *time.Time             `json:"released_at,omitempty"`
+	DeprecatedAt       *time.Time             `json:"deprecated_at,omitempty"`
+	EndOfLifeAt        *time.Time             `json:"end_of_life_at,omitempty"`
+}
+
+// VersionUsage represents version usage statistics
+type VersionUsage struct {
+	TotalAgents  int                          `json:"total_agents"`
+	ActiveAgents int                          `json:"active_agents"`
+	ByStatus     map[entities.AgentStatus]int `json:"by_status"`
+	ByPlatform   map[entities.Platform]int    `json:"by_platform"`
+	ByRegion     map[string]int               `json:"by_region"`
+	AdoptionRate float64                      `json:"adoption_rate"`
+	Trend        string                       `json:"trend"` // increasing, stable, decreasing
+	LastUpdated  time.Time                    `json:"last_updated"`
+}
+
+// CompatibilityInfo represents version compatibility information
+type CompatibilityInfo struct {
+	Compatible        bool     `json:"compatible"`
+	MinServerVersion  string   `json:"min_server_version"`
+	MaxServerVersion  string   `json:"max_server_version"`
+	KnownIssues       []string `json:"known_issues,omitempty"`
+	RecommendedAction string   `json:"recommended_action,omitempty"`
+}
+
+// ListVersionsRequest represents a request to list versions
+type ListVersionsRequest struct {
+	Filter         *VersionFilter `json:"filter,omitempty"`
+	Pagination     *Pagination    `json:"pagination,omitempty"`
+	Sort           *SortOptions   `json:"sort,omitempty"`
+	IncludeUsage   bool           `json:"include_usage,omitempty"`
+	RequestContext RequestContext `json:"-"`
+}
+
+// VersionFilter represents version filtering options
+type VersionFilter struct {
+	Status            []entities.VersionStatus `json:"status,omitempty"`
+	Type              []entities.VersionType   `json:"type,omitempty"`
+	Platform          []entities.Platform      `json:"platform,omitempty"`
+	MinVersion        *string                  `json:"min_version,omitempty"`
+	MaxVersion        *string                  `json:"max_version,omitempty"`
+	HasSecurityFix    *bool                    `json:"has_security_fix,omitempty"`
+	HasBreakingChange *bool                    `json:"has_breaking_change,omitempty"`
+	ReleasedAfter     *time.Time               `json:"released_after,omitempty"`
+	SearchQuery       string                   `json:"search_query,omitempty"`
+}
+
+// ListVersionsResponse represents list versions response
+type ListVersionsResponse struct {
+	Versions []*VersionInfo `json:"versions"`
+	Total    int64          `json:"total"`
+	Page     int            `json:"page"`
+	PageSize int            `json:"page_size"`
+	HasMore  bool           `json:"has_more"`
+	Facets   *VersionFacets `json:"facets,omitempty"`
+}
+
+// VersionFacets represents version facets for filtering
+type VersionFacets struct {
+	StatusCounts   map[entities.VersionStatus]int64 `json:"status_counts"`
+	TypeCounts     map[entities.VersionType]int64   `json:"type_counts"`
+	PlatformCounts map[entities.Platform]int64      `json:"platform_counts"`
+	SecurityCounts map[string]int64                 `json:"security_counts"` // with_fixes, without_fixes
+	BreakingCounts map[string]int64                 `json:"breaking_counts"` // with_breaking, without_breaking
+}
+
+// CheckCompatibilityRequest represents a compatibility check request
+type CheckCompatibilityRequest struct {
+	AgentVersion   string            `json:"agent_version" validate:"required,semver"`
+	ServerVersion  string            `json:"server_version" validate:"required,semver"`
+	Platform       entities.Platform `json:"platform"`
+	RequestContext RequestContext    `json:"-"`
+}
+
+// CheckCompatibilityResponse represents compatibility check response
+type CheckCompatibilityResponse struct {
+	Compatible      bool                 `json:"compatible"`
+	Result          *CompatibilityResult `json:"result"`
+	UpdatePath      *UpdatePath          `json:"update_path,omitempty"`
+	Recommendations []string             `json:"recommendations"`
+	Warnings        []string             `json:"warnings,omitempty"`
+	BlockingIssues  []string             `json:"blocking_issues,omitempty"`
+}
+
+// PlanUpdateRequest represents an update planning request
+type PlanUpdateRequest struct {
+	AgentID        entities.AgentID `json:"agent_id" validate:"required"`
+	TargetVersion  string           `json:"target_version" validate:"required,semver"`
+	UpdateStrategy UpdateStrategy   `json:"update_strategy"`
+	RequestContext RequestContext   `json:"-"`
+}
+
+// UpdateStrategy represents update strategy
+type UpdateStrategy string
+
+const (
+	UpdateStrategyImmediate   UpdateStrategy = "immediate"
+	UpdateStrategyScheduled   UpdateStrategy = "scheduled"
+	UpdateStrategyMaintenance UpdateStrategy = "maintenance"
+	UpdateStrategyCanary      UpdateStrategy = "canary"
+)
+
+// PlanUpdateResponse represents update planning response
+type PlanUpdateResponse struct {
+	AgentID          entities.AgentID        `json:"agent_id"`
+	CurrentVersion   string                  `json:"current_version"`
+	TargetVersion    string                  `json:"target_version"`
+	UpdatePath       *UpdatePath             `json:"update_path"`
+	ValidationResult *UpdateValidationResult `json:"validation_result"`
+	Schedule         *UpdateSchedule         `json:"schedule,omitempty"`
+	EstimatedTime    time.Duration           `json:"estimated_time"`
+	RiskAssessment   *UpdateRiskAssessment   `json:"risk_assessment"`
+}
+
+// UpdateSchedule represents update schedule
+type UpdateSchedule struct {
+	ScheduledAt       time.Time   `json:"scheduled_at"`
+	MaintenanceWindow *TimeWindow `json:"maintenance_window,omitempty"`
+	Prerequisites     []string    `json:"prerequisites"`
+	Notifications     []string    `json:"notifications"`
+}
+
+// TimeWindow represents time window
+type TimeWindow struct {
+	Start    time.Time `json:"start"`
+	End      time.Time `json:"end"`
+	Timezone string    `json:"timezone"`
+}
+
+// CreateVersion creates a new version
+func (uc *VersionUseCase) CreateVersion(ctx context.Context, req *CreateVersionRequest) (*CreateVersionResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Check if version already exists
+	existing, err := uc.versionRepo.FindByVersion(ctx, req.Version)
+	if err == nil && existing != nil {
+		return nil, fmt.Errorf("version %s already exists", req.Version)
+	}
+
+	// Validate version constraints
+	var warnings []string
+	if req.MinAgentVersion != "" && req.MaxAgentVersion != "" {
+		// TODO: Implement version comparison logic
+	}
+
+	// Start transaction
+	tx, err := uc.transactionMgr.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	// Create version entity
+	version, err := entities.NewVersion(
+		req.Version,
+		req.Type,
+		req.Description,
+		req.ReleaseNotes,
+		req.Changelog,
+		req.SecurityFixes,
+		req.BreakingChanges,
+		req.SupportedPlatforms,
+		req.Metadata,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create version: %w", err)
+	}
+
+	// Set version constraints
+	if req.MinAgentVersion != "" {
+		version.SetMinAgentVersion(req.MinAgentVersion)
+	}
+	if req.MaxAgentVersion != "" {
+		version.SetMaxAgentVersion(req.MaxAgentVersion)
+	}
+
+	// Save version
+	if err := uc.versionRepo.Create(ctx, tx, version); err != nil {
+		return nil, fmt.Errorf("failed to save version: %w", err)
+	}
+
+	// Create rollout plan if auto-rollout is enabled
+	var rolloutPlan *RolloutPlan
+	if req.RolloutConfig != nil && req.RolloutConfig.AutoRollout {
+		// Get all agents as potential targets
+		agents, _, err := uc.agentRepo.FindWithFilter(ctx, repositories.AgentFilter{
+			Status: []entities.AgentStatus{entities.AgentStatusActive},
+		})
+		if err == nil && len(agents) > 0 {
+			var targetIDs []entities.AgentID
+			for _, agent := range agents {
+				targetIDs = append(targetIDs, agent.ID())
+			}
+
+			rolloutPlan, err = uc.versionManagement.PlanRollout(
+				req.Version,
+				targetIDs,
+				req.RolloutConfig.Strategy,
+			)
+			if err != nil {
+				warnings = append(warnings, fmt.Sprintf("Failed to create rollout plan: %v", err))
+			}
+		}
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("version.created", map[string]interface{}{
+		"version_id": version.ID(),
+		"version":    version.Version(),
+		"type":       version.Type(),
+		"status":     version.Status(),
+	})
+
+	// Send notification for security versions
+	if version.Type() == entities.VersionTypeSecurity {
+		notification := &Notification{
+			Type:       NotificationTypeVersionUpdate,
+			Severity:   SeverityHigh,
+			Title:      "Security Version Created",
+			Message:    fmt.Sprintf("Security version %s has been created with %d security fixes", version.Version(), len(req.SecurityFixes)),
+			Recipients: []string{"admin@privycs.com"}, // TODO: Get from configuration
+			Channels:   []NotificationChannel{ChannelEmail},
+			CreatedAt:  time.Now().UTC(),
+		}
+		uc.notificationService.SendNotification(ctx, notification)
+	}
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionVersionCreated, "version", entities.AgentID(version.ID().String()), req.RequestContext, map[string]interface{}{
+		"version":          version.Version(),
+		"type":             version.Type(),
+		"security_fixes":   len(req.SecurityFixes),
+		"breaking_changes": len(req.BreakingChanges),
+	})
+
+	nextActions := []string{"review_version"}
+	if rolloutPlan != nil {
+		nextActions = append(nextActions, "approve_rollout")
+	}
+	if version.Type() == entities.VersionTypeSecurity {
+		nextActions = append(nextActions, "expedite_release")
+	}
+
+	return &CreateVersionResponse{
+		VersionID:   version.ID(),
+		Version:     version.Version(),
+		Type:        version.Type(),
+		Status:      version.Status(),
+		CreatedAt:   version.CreatedAt(),
+		RolloutPlan: rolloutPlan,
+		NextActions: nextActions,
+		Warnings:    warnings,
+	}, nil
+}
+
+// ReleaseVersion releases a version for rollout
+func (uc *VersionUseCase) ReleaseVersion(ctx context.Context, req *ReleaseVersionRequest) (*ReleaseVersionResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Get version
+	version, err := uc.versionRepo.FindByID(ctx, req.VersionID)
+	if err != nil {
+		return nil, fmt.Errorf("version not found: %w", err)
+	}
+
+	// Check if version can be released
+	if version.Status() == entities.VersionStatusReleased {
+		return nil, fmt.Errorf("version %s is already released", version.Version())
+	}
+
+	if version.Status() == entities.VersionStatusDeprecated && !req.ForceRelease {
+		return nil, fmt.Errorf("version %s is deprecated, use force_release=true", version.Version())
+	}
+
+	// Get target agents
+	var targetAgents []entities.AgentID
+	if len(req.TargetAgents) > 0 {
+		targetAgents = req.TargetAgents
+	} else {
+		// Get all compatible agents
+		agents, _, err := uc.agentRepo.FindWithFilter(ctx, repositories.AgentFilter{
+			Status: []entities.AgentStatus{entities.AgentStatusActive},
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to get target agents: %w", err)
+		}
+
+		for _, agent := range agents {
+			// Check compatibility
+			compatible, err := uc.versionManagement.CheckCompatibility(agent.Version(), version.Version())
+			if err == nil && compatible.Compatible {
+				targetAgents = append(targetAgents, agent.ID())
+			}
+		}
+	}
+
+	// Plan rollout
+	rolloutPlan, err := uc.versionManagement.PlanRollout(
+		version.Version(),
+		targetAgents,
+		req.RolloutStrategy,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to plan rollout: %w", err)
+	}
+
+	// Start transaction
+	tx, err := uc.transactionMgr.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	// Release version
+	if err := version.Release(); err != nil {
+		return nil, fmt.Errorf("failed to release version: %w", err)
+	}
+
+	// Update release notes if provided
+	if req.ReleaseNotes != "" {
+		version.SetReleaseNotes(req.ReleaseNotes)
+	}
+
+	// Save updated version
+	if err := uc.versionRepo.Update(ctx, tx, version); err != nil {
+		return nil, fmt.Errorf("failed to update version: %w", err)
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Execute rollout if plan exists
+	var rolloutExecution *RolloutExecution
+	if rolloutPlan != nil {
+		rolloutExecution, err = uc.versionManagement.ExecuteRollout(rolloutPlan.ID)
+		if err != nil {
+			// Log error but don't fail the release
+			uc.eventPublisher.PublishAsync("version.rollout_failed", map[string]interface{}{
+				"version_id":   version.ID(),
+				"rollout_plan": rolloutPlan.ID,
+				"error":        err.Error(),
+			})
+		}
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("version.released", map[string]interface{}{
+		"version_id":    version.ID(),
+		"version":       version.Version(),
+		"target_agents": len(targetAgents),
+		"rollout_plan":  rolloutPlan.ID,
+	})
+
+	// Send notifications
+	notification := &Notification{
+		Type:       NotificationTypeVersionUpdate,
+		Severity:   SeverityInfo,
+		Title:      "New Version Released",
+		Message:    fmt.Sprintf("Version %s has been released and is being rolled out to %d agents", version.Version(), len(targetAgents)),
+		Recipients: []string{"admin@privycs.com"}, // TODO: Get from configuration
+		Channels:   []NotificationChannel{ChannelEmail},
+		CreatedAt:  time.Now().UTC(),
+	}
+
+	if version.Type() == entities.VersionTypeSecurity {
+		notification.Severity = SeverityHigh
+		notification.Title = "Security Version Released"
+	}
+
+	uc.notificationService.SendNotification(ctx, notification)
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionVersionReleased, "version", entities.AgentID(version.ID().String()), req.RequestContext, map[string]interface{}{
+		"version":       version.Version(),
+		"target_agents": len(targetAgents),
+		"rollout_plan":  rolloutPlan.ID,
+	})
+
+	estimatedTime := time.Duration(0)
+	if rolloutPlan != nil {
+		estimatedTime = rolloutPlan.TotalTime
+	}
+
+	return &ReleaseVersionResponse{
+		VersionID:     version.ID(),
+		Version:       version.Version(),
+		Status:        version.Status(),
+		ReleasedAt:    time.Now().UTC(),
+		RolloutPlan:   rolloutPlan,
+		TargetAgents:  len(targetAgents),
+		EstimatedTime: estimatedTime,
+		MonitoringURL: fmt.Sprintf("/api/v1/versions/%s/rollout/status", version.ID()),
+	}, nil
+}
+
+// DeprecateVersion deprecates a version
+func (uc *VersionUseCase) DeprecateVersion(ctx context.Context, req *DeprecateVersionRequest) (*DeprecateVersionResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Get version
+	version, err := uc.versionRepo.FindByID(ctx, req.VersionID)
+	if err != nil {
+		return nil, fmt.Errorf("version not found: %w", err)
+	}
+
+	// Check if version can be deprecated
+	if version.Status() == entities.VersionStatusDeprecated {
+		return nil, fmt.Errorf("version %s is already deprecated", version.Version())
+	}
+
+	// Count affected agents
+	agents, _, err := uc.agentRepo.FindWithFilter(ctx, repositories.AgentFilter{
+		VersionExact: &version.Version(),
+		Status:       []entities.AgentStatus{entities.AgentStatusActive, entities.AgentStatusInactive},
+	})
+	affectedAgentsCount := len(agents)
+	if err != nil {
+		affectedAgentsCount = 0 // Continue with deprecation
+	}
+
+	// Start transaction
+	tx, err := uc.transactionMgr.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	// Deprecate version
+	var deprecationDate time.Time
+	if req.DeprecationDate != nil {
+		deprecationDate = *req.DeprecationDate
+	} else if req.ForceImmediate {
+		deprecationDate = time.Now().UTC()
+	} else {
+		deprecationDate = time.Now().UTC().Add(30 * 24 * time.Hour) // 30 days from now
+	}
+
+	if err := version.Deprecate(req.Reason, deprecationDate); err != nil {
+		return nil, fmt.Errorf("failed to deprecate version: %w", err)
+	}
+
+	// Save updated version
+	if err := uc.versionRepo.Update(ctx, tx, version); err != nil {
+		return nil, fmt.Errorf("failed to update version: %w", err)
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	// Create migration plan if replacement version is provided
+	var migrationPlan *MigrationPlan
+	if req.ReplacementVersion != "" {
+		updatePath, err := uc.versionManagement.GetUpdatePath(version.Version(), req.ReplacementVersion)
+		if err == nil {
+			migrationPlan = &MigrationPlan{
+				FromVersion: version.Version(),
+				ToVersion:   req.ReplacementVersion,
+				Timeline:    updatePath.TotalTime,
+				RiskLevel:   updatePath.RiskLevel,
+				Rollback:    updatePath.Rollback,
+			}
+
+			// Convert update steps to migration steps
+			for i, step := range updatePath.Steps {
+				migrationStep := &MigrationStep{
+					Order:         i + 1,
+					Description:   step.Description,
+					Actions:       step.Actions,
+					Validation:    step.Validation,
+					EstimatedTime: step.EstimatedTime,
+				}
+				migrationPlan.MigrationSteps = append(migrationPlan.MigrationSteps, migrationStep)
+			}
+		}
+	}
+
+	// Send notifications to affected agents
+	notificationsSent := 0
+	if affectedAgentsCount > 0 {
+		notification := &Notification{
+			Type:       NotificationTypeVersionUpdate,
+			Severity:   SeverityWarning,
+			Title:      "Version Deprecated",
+			Message:    fmt.Sprintf("Version %s has been deprecated: %s. Please plan to upgrade before %s", version.Version(), req.Reason, deprecationDate.Format("2006-01-02")),
+			Recipients: []string{"admin@privycs.com"}, // TODO: Get from configuration and agent owners
+			Channels:   []NotificationChannel{ChannelEmail},
+			Data: map[string]interface{}{
+				"deprecated_version":  version.Version(),
+				"deprecation_reason":  req.Reason,
+				"deprecation_date":    deprecationDate,
+				"replacement_version": req.ReplacementVersion,
+				"affected_agents":     affectedAgentsCount,
+			},
+			CreatedAt: time.Now().UTC(),
+		}
+
+		if err := uc.notificationService.SendNotification(ctx, notification); err == nil {
+			notificationsSent = 1 // TODO: Count actual recipients
+		}
+	}
+
+	// Publish event
+	uc.eventPublisher.PublishAsync("version.deprecated", map[string]interface{}{
+		"version_id":          version.ID(),
+		"version":             version.Version(),
+		"reason":              req.Reason,
+		"deprecation_date":    deprecationDate,
+		"replacement_version": req.ReplacementVersion,
+		"affected_agents":     affectedAgentsCount,
+	})
+
+	// Audit log
+	uc.auditService.LogWithContext(ctx, entities.AuditActionVersionDeprecated, "version", entities.AgentID(version.ID().String()), req.RequestContext, map[string]interface{}{
+		"version":             version.Version(),
+		"reason":              req.Reason,
+		"deprecation_date":    deprecationDate,
+		"replacement_version": req.ReplacementVersion,
+		"affected_agents":     affectedAgentsCount,
+	})
+
+	// Calculate end of life date (6 months after deprecation)
+	endOfLifeDate := deprecationDate.Add(6 * 30 * 24 * time.Hour)
+
+	return &DeprecateVersionResponse{
+		VersionID:         version.ID(),
+		Version:           version.Version(),
+		Status:            version.Status(),
+		DeprecatedAt:      deprecationDate,
+		EndOfLifeDate:     &endOfLifeDate,
+		AffectedAgents:    affectedAgentsCount,
+		MigrationPlan:     migrationPlan,
+		NotificationsSent: notificationsSent,
+	}, nil
+}
+
+// GetVersion retrieves version information
+func (uc *VersionUseCase) GetVersion(ctx context.Context, req *GetVersionRequest) (*GetVersionResponse, error) {
+	// Get version
+	version, err := uc.versionRepo.FindByID(ctx, req.VersionID)
+	if err != nil {
+		return nil, fmt.Errorf("version not found: %w", err)
+	}
+
+	response := &GetVersionResponse{
+		Version: &VersionInfo{
+			ID:                 version.ID(),
+			Version:            version.Version(),
+			Type:               version.Type(),
+			Status:             version.Status(),
+			Description:        version.Description(),
+			ReleaseNotes:       version.ReleaseNotes(),
+			Changelog:          version.Changelog(),
+			MinAgentVersion:    version.MinAgentVersion(),
+			MaxAgentVersion:    version.MaxAgentVersion(),
+			SupportedPlatforms: version.SupportedPlatforms(),
+			SecurityFixes:      version.SecurityFixes(),
+			BreakingChanges:    version.BreakingChanges(),
+			Metadata:           version.Metadata(),
+			CreatedAt:          version.CreatedAt(),
+			ReleasedAt:         version.ReleasedAt(),
+			DeprecatedAt:       version.DeprecatedAt(),
+			EndOfLifeAt:        version.EndOfLifeAt(),
+		},
+	}
+
+	// Include usage statistics if requested
+	if req.IncludeUsage {
+		agents, _, err := uc.agentRepo.FindWithFilter(ctx, repositories.AgentFilter{
+			VersionExact: &version.Version(),
+		})
+
+		if err == nil {
+			usage := &VersionUsage{
+				TotalAgents: len(agents),
+				ByStatus:    make(map[entities.AgentStatus]int),
+				ByPlatform:  make(map[entities.Platform]int),
+				ByRegion:    make(map[string]int),
+				LastUpdated: time.Now().UTC(),
+			}
+
+			activeCount := 0
+			for _, agent := range agents {
+				usage.ByStatus[agent.Status()]++
+				usage.ByPlatform[entities.Platform(agent.Platform())]++
+
+				if agent.Status() == entities.AgentStatusActive {
+					activeCount++
+				}
+
+				// TODO: Add region information
+				usage.ByRegion["unknown"]++
+			}
+
+			usage.ActiveAgents = activeCount
+			usage.AdoptionRate = float64(activeCount) / float64(len(agents)) * 100
+
+			response.Usage = usage
+		}
+	}
+
+	// Include rollout status if requested
+	if req.IncludeRollout && version.Status() == entities.VersionStatusReleased {
+		// TODO: Get actual rollout status
+		rolloutStatus := &RolloutStatus{
+			Status: ExecutionStatusCompleted,
+			Progress: &RolloutProgress{
+				Total:      100,
+				Completed:  100,
+				Failed:     0,
+				Pending:    0,
+				Percentage: 100.0,
+			},
+			LastUpdated: time.Now().UTC(),
+		}
+		response.Rollout = rolloutStatus
+	}
+
+	// Include compatibility information
+	response.Compatibility = &CompatibilityInfo{
+		Compatible:       true,
+		MinServerVersion: version.MinAgentVersion(),
+		MaxServerVersion: version.MaxAgentVersion(),
+		KnownIssues:      []string{},
+	}
+
+	return response, nil
+}
+
+// ListVersions lists versions with filtering and pagination
+func (uc *VersionUseCase) ListVersions(ctx context.Context, req *ListVersionsRequest) (*ListVersionsResponse, error) {
+	// Set default pagination if not provided
+	if req.Pagination == nil {
+		req.Pagination = &Pagination{Page: 1, PageSize: 50}
+	}
+
+	// Validate pagination
+	if err := uc.validator.Validate(req.Pagination); err != nil {
+		return nil, fmt.Errorf("invalid pagination: %w", err)
+	}
+
+	// Build repository filter
+	repoFilter := repositories.VersionFilter{
+		Limit:  req.Pagination.PageSize,
+		Offset: (req.Pagination.Page - 1) * req.Pagination.PageSize,
+	}
+
+	if req.Filter != nil {
+		repoFilter.Status = req.Filter.Status
+		repoFilter.Type = req.Filter.Type
+		repoFilter.Platform = req.Filter.Platform
+		repoFilter.MinVersion = req.Filter.MinVersion
+		repoFilter.MaxVersion = req.Filter.MaxVersion
+		repoFilter.HasSecurityFix = req.Filter.HasSecurityFix
+		repoFilter.HasBreakingChange = req.Filter.HasBreakingChange
+		repoFilter.ReleasedAfter = req.Filter.ReleasedAfter
+		repoFilter.SearchQuery = req.Filter.SearchQuery
+	}
+
+	// Add sorting
+	if req.Sort != nil {
+		repoFilter.SortBy = req.Sort.Field
+		repoFilter.SortDirection = req.Sort.Direction
+	}
+
+	// Get versions
+	versions, total, err := uc.versionRepo.FindWithFilter(ctx, repoFilter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list versions: %w", err)
+	}
+
+	// Convert to response format
+	var versionInfos []*VersionInfo
+	for _, version := range versions {
+		versionInfo := &VersionInfo{
+			ID:                 version.ID(),
+			Version:            version.Version(),
+			Type:               version.Type(),
+			Status:             version.Status(),
+			Description:        version.Description(),
+			ReleaseNotes:       version.ReleaseNotes(),
+			Changelog:          version.Changelog(),
+			MinAgentVersion:    version.MinAgentVersion(),
+			MaxAgentVersion:    version.MaxAgentVersion(),
+			SupportedPlatforms: version.SupportedPlatforms(),
+			SecurityFixes:      version.SecurityFixes(),
+			BreakingChanges:    version.BreakingChanges(),
+			Metadata:           version.Metadata(),
+			CreatedAt:          version.CreatedAt(),
+			ReleasedAt:         version.ReleasedAt(),
+			DeprecatedAt:       version.DeprecatedAt(),
+			EndOfLifeAt:        version.EndOfLifeAt(),
+		}
+		versionInfos = append(versionInfos, versionInfo)
+	}
+
+	// Calculate pagination info
+	totalPages := (total + int64(req.Pagination.PageSize) - 1) / int64(req.Pagination.PageSize)
+	hasMore := int64(req.Pagination.Page) < totalPages
+
+	response := &ListVersionsResponse{
+		Versions: versionInfos,
+		Total:    total,
+		Page:     req.Pagination.Page,
+		PageSize: req.Pagination.PageSize,
+		HasMore:  hasMore,
+	}
+
+	return response, nil
+}
+
+// CheckCompatibility checks version compatibility
+func (uc *VersionUseCase) CheckCompatibility(ctx context.Context, req *CheckCompatibilityRequest) (*CheckCompatibilityResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Check compatibility through version management service
+	result, err := uc.versionManagement.CheckCompatibility(req.AgentVersion, req.ServerVersion)
+	if err != nil {
+		return nil, fmt.Errorf("compatibility check failed: %w", err)
+	}
+
+	response := &CheckCompatibilityResponse{
+		Compatible:      result.Compatible,
+		Result:          result,
+		Recommendations: []string{},
+		Warnings:        result.Warnings,
+	}
+
+	// Get update path if not compatible
+	if !result.Compatible {
+		updatePath, err := uc.versionManagement.GetUpdatePath(req.AgentVersion, req.ServerVersion)
+		if err == nil {
+			response.UpdatePath = updatePath
+			response.Recommendations = append(response.Recommendations,
+				fmt.Sprintf("Update from %s to %s following the provided update path", req.AgentVersion, req.ServerVersion))
+		}
+
+		response.BlockingIssues = result.Issues
+	}
+
+	// Add platform-specific recommendations
+	if req.Platform != "" {
+		// TODO: Add platform-specific compatibility checks and recommendations
+	}
+
+	return response, nil
+}
+
+// PlanUpdate plans an update for a specific agent
+func (uc *VersionUseCase) PlanUpdate(ctx context.Context, req *PlanUpdateRequest) (*PlanUpdateResponse, error) {
+	// Validate request
+	if err := uc.validator.Validate(req); err != nil {
+		return nil, fmt.Errorf("validation failed: %w", err)
+	}
+
+	// Get agent
+	agent, err := uc.agentRepo.FindByID(ctx, req.AgentID)
+	if err != nil {
+		return nil, fmt.Errorf("agent not found: %w", err)
+	}
+
+	// Get update path
+	updatePath, err := uc.versionManagement.GetUpdatePath(agent.Version(), req.TargetVersion)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get update path: %w", err)
+	}
+
+	// Validate update
+	validationResult, err := uc.versionManagement.ValidateUpdate(req.AgentID, req.TargetVersion)
+	if err != nil {
+		return nil, fmt.Errorf("update validation failed: %w", err)
+	}
+
+	response := &PlanUpdateResponse{
+		AgentID:          req.AgentID,
+		CurrentVersion:   agent.Version(),
+		TargetVersion:    req.TargetVersion,
+		UpdatePath:       updatePath,
+		ValidationResult: validationResult,
+		EstimatedTime:    updatePath.TotalTime,
+		RiskAssessment:   validationResult.RiskAssessment,
+	}
+
+	// Create schedule based on strategy
+	switch req.UpdateStrategy {
+	case UpdateStrategyImmediate:
+		response.Schedule = &UpdateSchedule{
+			ScheduledAt:   time.Now().UTC().Add(5 * time.Minute),
+			Prerequisites: validationResult.Prerequisites,
+		}
+	case UpdateStrategyScheduled:
+		response.Schedule = &UpdateSchedule{
+			ScheduledAt:   time.Now().UTC().Add(24 * time.Hour),
+			Prerequisites: validationResult.Prerequisites,
+		}
+	case UpdateStrategyMaintenance:
+		// Schedule for next maintenance window (e.g., weekend)
+		nextWeekend := time.Now().UTC()
+		for nextWeekend.Weekday() != time.Saturday {
+			nextWeekend = nextWeekend.Add(24 * time.Hour)
+		}
+		nextWeekend = time.Date(nextWeekend.Year(), nextWeekend.Month(), nextWeekend.Day(), 2, 0, 0, 0, time.UTC) // 2 AM UTC
+
+		response.Schedule = &UpdateSchedule{
+			ScheduledAt: nextWeekend,
+			MaintenanceWindow: &TimeWindow{
+				Start:    nextWeekend,
+				End:      nextWeekend.Add(4 * time.Hour),
+				Timezone: "UTC",
+			},
+			Prerequisites: validationResult.Prerequisites,
+		}
+	}
+
+	return response, nil
+}
