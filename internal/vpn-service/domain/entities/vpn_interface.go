@@ -1,0 +1,209 @@
+package entities
+
+import (
+	"fmt"
+	"net"
+	"time"
+)
+
+// VPNInterfaceType represents the type of VPN interface
+type VPNInterfaceType string
+
+const (
+	// VPNTypeWireGuard represents WireGuard VPN protocol
+	VPNTypeWireGuard VPNInterfaceType = "wireguard"
+	// VPNTypeOpenVPN represents OpenVPN protocol
+	VPNTypeOpenVPN VPNInterfaceType = "openvpn"
+	// VPNTypeIPSec represents IPSec protocol
+	VPNTypeIPSec VPNInterfaceType = "ipsec"
+)
+
+// InterfaceStatus represents the current status of a VPN interface
+type InterfaceStatus string
+
+const (
+	// InterfaceStatusDown indicates the interface is not active
+	InterfaceStatusDown InterfaceStatus = "down"
+	// InterfaceStatusUp indicates the interface is active
+	InterfaceStatusUp InterfaceStatus = "up"
+	// InterfaceStatusConfiguring indicates the interface is being configured
+	InterfaceStatusConfiguring InterfaceStatus = "configuring"
+	// InterfaceStatusError indicates the interface has an error
+	InterfaceStatusError InterfaceStatus = "error"
+)
+
+// VPNInterface represents a VPN network interface
+type VPNInterface struct {
+	ID          string           `json:"id"`
+	Name        string           `json:"name"`
+	Type        VPNInterfaceType `json:"type"`
+	Status      InterfaceStatus  `json:"status"`
+	Config      InterfaceConfig  `json:"config"`
+	Statistics  InterfaceStats   `json:"statistics"`
+	CreatedAt   time.Time        `json:"created_at"`
+	UpdatedAt   time.Time        `json:"updated_at"`
+	LastStarted time.Time        `json:"last_started,omitempty"`
+	ErrorMsg    string           `json:"error_msg,omitempty"`
+}
+
+// InterfaceConfig contains configuration for a VPN interface
+type InterfaceConfig struct {
+	Address       net.IPNet              `json:"address"`
+	ListenPort    int                    `json:"listen_port"`
+	PrivateKey    string                 `json:"-"` // Never expose in JSON
+	PublicKey     string                 `json:"public_key"`
+	MTU           int                    `json:"mtu"`
+	DNS           []net.IP               `json:"dns"`
+	Table         string                 `json:"table,omitempty"`
+	PreUp         string                 `json:"pre_up,omitempty"`
+	PostUp        string                 `json:"post_up,omitempty"`
+	PreDown       string                 `json:"pre_down,omitempty"`
+	PostDown      string                 `json:"post_down,omitempty"`
+	SaveConfig    bool                   `json:"save_config"`
+	FwMark        int                    `json:"fw_mark,omitempty"`
+	CustomOptions map[string]interface{} `json:"custom_options,omitempty"`
+}
+
+// InterfaceStats contains statistics for a VPN interface
+type InterfaceStats struct {
+	BytesReceived   uint64        `json:"bytes_received"`
+	BytesSent       uint64        `json:"bytes_sent"`
+	PacketsReceived uint64        `json:"packets_received"`
+	PacketsSent     uint64        `json:"packets_sent"`
+	ConnectedPeers  int           `json:"connected_peers"`
+	TotalPeers      int           `json:"total_peers"`
+	Uptime          time.Duration `json:"uptime"`
+	LastHandshake   time.Time     `json:"last_handshake,omitempty"`
+}
+
+// NewVPNInterface creates a new VPN interface
+func NewVPNInterface(name string, vpnType VPNInterfaceType, config InterfaceConfig) (*VPNInterface, error) {
+	if name == "" {
+		return nil, fmt.Errorf("interface name cannot be empty")
+	}
+
+	if err := validateInterfaceType(vpnType); err != nil {
+		return nil, err
+	}
+
+	if err := validateInterfaceConfig(&config); err != nil {
+		return nil, fmt.Errorf("invalid interface config: %w", err)
+	}
+
+	now := time.Now().UTC()
+	return &VPNInterface{
+		ID:         generateInterfaceID(name, vpnType),
+		Name:       name,
+		Type:       vpnType,
+		Status:     InterfaceStatusDown,
+		Config:     config,
+		Statistics: InterfaceStats{},
+		CreatedAt:  now,
+		UpdatedAt:  now,
+	}, nil
+}
+
+// Start marks the interface as starting
+func (i *VPNInterface) Start() error {
+	if i.Status == InterfaceStatusUp {
+		return fmt.Errorf("interface %s is already up", i.Name)
+	}
+
+	i.Status = InterfaceStatusConfiguring
+	i.UpdatedAt = time.Now().UTC()
+	return nil
+}
+
+// MarkUp marks the interface as up and running
+func (i *VPNInterface) MarkUp() {
+	i.Status = InterfaceStatusUp
+	i.LastStarted = time.Now().UTC()
+	i.UpdatedAt = i.LastStarted
+	i.ErrorMsg = ""
+}
+
+// MarkDown marks the interface as down
+func (i *VPNInterface) MarkDown() {
+	i.Status = InterfaceStatusDown
+	i.UpdatedAt = time.Now().UTC()
+	i.ErrorMsg = ""
+}
+
+// MarkError marks the interface as having an error
+func (i *VPNInterface) MarkError(err error) {
+	i.Status = InterfaceStatusError
+	i.UpdatedAt = time.Now().UTC()
+	if err != nil {
+		i.ErrorMsg = err.Error()
+	}
+}
+
+// UpdateStatistics updates the interface statistics
+func (i *VPNInterface) UpdateStatistics(stats InterfaceStats) {
+	i.Statistics = stats
+	if i.Status == InterfaceStatusUp && !i.LastStarted.IsZero() {
+		i.Statistics.Uptime = time.Since(i.LastStarted)
+	}
+	i.UpdatedAt = time.Now().UTC()
+}
+
+// IsUp returns true if the interface is up
+func (i *VPNInterface) IsUp() bool {
+	return i.Status == InterfaceStatusUp
+}
+
+// GetUptime returns the current uptime of the interface
+func (i *VPNInterface) GetUptime() time.Duration {
+	if i.IsUp() && !i.LastStarted.IsZero() {
+		return time.Since(i.LastStarted)
+	}
+	return 0
+}
+
+// UpdateConfig updates the interface configuration
+func (i *VPNInterface) UpdateConfig(config InterfaceConfig) error {
+	if i.Status == InterfaceStatusUp {
+		return fmt.Errorf("cannot update config while interface is up")
+	}
+
+	if err := validateInterfaceConfig(&config); err != nil {
+		return fmt.Errorf("invalid interface config: %w", err)
+	}
+
+	i.Config = config
+	i.UpdatedAt = time.Now().UTC()
+	return nil
+}
+
+// validateInterfaceType validates the VPN interface type
+func validateInterfaceType(vpnType VPNInterfaceType) error {
+	switch vpnType {
+	case VPNTypeWireGuard, VPNTypeOpenVPN, VPNTypeIPSec:
+		return nil
+	default:
+		return fmt.Errorf("unsupported VPN type: %s", vpnType)
+	}
+}
+
+// validateInterfaceConfig validates the interface configuration
+func validateInterfaceConfig(config *InterfaceConfig) error {
+	if config.ListenPort < 0 || config.ListenPort > 65535 {
+		return fmt.Errorf("invalid listen port: %d", config.ListenPort)
+	}
+
+	if config.MTU < 0 {
+		return fmt.Errorf("invalid MTU: %d", config.MTU)
+	}
+
+	if config.MTU == 0 {
+		config.MTU = 1420 // Default MTU for WireGuard
+	}
+
+	return nil
+}
+
+// generateInterfaceID generates a unique ID for the interface
+func generateInterfaceID(name string, vpnType VPNInterfaceType) string {
+	timestamp := time.Now().UnixNano()
+	return fmt.Sprintf("%s-%s-%d", vpnType, name, timestamp)
+}
