@@ -1,0 +1,106 @@
+/* Default Theme - Privycs 2.0 */
+/* ULTRATHINK: Dynamic theming without hardcoded values */
+
+:root {
+  /* Primary Color: #00cdab */
+  --color-primary-50: 230 253 249;
+  --color-primary-100: 204 251 242;
+  --color-primary-200: 153 247 229;
+  --color-primary-300: 102 239 215;
+  --color-primary-400: 51 226 196;
+  --color-primary-500: 0 205 171; /* #00cdab */
+  --color-primary-600: 0 164 137;
+  --color-primary-700: 0 123 103;
+  --color-primary-800: 0 82 68;
+  --color-primary-900: 0 61 51;
+  --color-primary-950: 0 41 34;
+
+  /* Secondary Color: #1f8efa */
+  --color-secondary-50: 236 247 255;
+  --color-secondary-100: 217 239 255;
+  --color-secondary-200: 179 224 255;
+  --color-secondary-300: 140 208 255;
+  --color-secondary-400: 102 193 255;
+  --color-secondary-500: 31 142 250; /* #1f8efa */
+  --color-secondary-600: 25 114 200;
+  --color-secondary-700: 19 85 150;
+  --color-secondary-800: 13 57 100;
+  --color-secondary-900: 9 43 75;
+  --color-secondary-950: 6 28 50;
+
+  /* Warning Color: #ffc107 */
+  --color-warning-50: 255 250 230;
+  --color-warning-100: 255 245 204;
+  --color-warning-200: 255 235 153;
+  --color-warning-300: 255 224 102;
+  --color-warning-400: 255 214 51;
+  --color-warning-500: 255 193 7; /* #ffc107 */
+  --color-warning-600: 204 154 6;
+  --color-warning-700: 153 116 4;
+  --color-warning-800: 102 77 3;
+  --color-warning-900: 77 58 2;
+  --color-warning-950: 51 39 1;
+
+  /* Danger Color: #ee423d */
+  --color-danger-50: 255 237 237;
+  --color-danger-100: 255 220 219;
+  --color-danger-200: 255 185 183;
+  --color-danger-300: 254 150 147;
+  --color-danger-400: 253 115 111;
+  --color-danger-500: 238 66 61; /* #ee423d */
+  --color-danger-600: 190 53 49;
+  --color-danger-700: 143 40 37;
+  --color-danger-800: 95 26 24;
+  --color-danger-900: 71 20 18;
+  --color-danger-950: 48 13 12;
+
+  /* Light Theme Colors */
+  --color-background: 249 250 251; /* gray-50 */
+  --color-background-secondary: 243 244 246; /* gray-100 */
+  --color-background-tertiary: 229 231 235; /* gray-200 */
+  
+  --color-surface: 255 255 255; /* white */
+  --color-surface-secondary: 249 250 251; /* gray-50 */
+  --color-surface-tertiary: 243 244 246; /* gray-100 */
+  
+  --color-text: 17 24 39; /* gray-900 */
+  --color-text-secondary: 75 85 99; /* gray-600 */
+  --color-text-tertiary: 156 163 175; /* gray-400 */
+  --color-text-inverse: 255 255 255; /* white */
+  
+  --color-border: 229 231 235; /* gray-200 */
+  --color-border-secondary: 209 213 219; /* gray-300 */
+
+  /* Typography */
+  --font-sans: 'Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial';
+  --font-mono: 'Fira Code', 'Cascadia Code', 'Consolas', 'Monaco';
+  
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+}
+
+/* Dark Theme */
+.dark {
+  --color-background: 17 24 39; /* gray-900 */
+  --color-background-secondary: 31 41 55; /* gray-800 */
+  --color-background-tertiary: 55 65 81; /* gray-700 */
+  
+  --color-surface: 31 41 55; /* gray-800 */
+  --color-surface-secondary: 55 65 81; /* gray-700 */
+  --color-surface-tertiary: 75 85 99; /* gray-600 */
+  
+  --color-text: 243 244 246; /* gray-100 */
+  --color-text-secondary: 209 213 219; /* gray-300 */
+  --color-text-tertiary: 156 163 175; /* gray-400 */
+  --color-text-inverse: 17 24 39; /* gray-900 */
+  
+  --color-border: 55 65 81; /* gray-700 */
+  --color-border-secondary: 75 85 99; /* gray-600 */
+}

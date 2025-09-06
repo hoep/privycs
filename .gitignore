@@ -20,6 +20,11 @@ dist/
 build/
 bin/
 
+# Generated files (not subject to quality gates)
+*.pb.go
+*_grpc.pb.go
+proto/generated/
+
 # Node.js / Vue.js
 node_modules/
 npm-debug.log*

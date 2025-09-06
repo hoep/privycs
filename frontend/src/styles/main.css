@@ -1,0 +1,288 @@
+/* Privycs 2.0 - Main Styles */
+/* ULTRATHINK: Clean, maintainable CSS architecture */
+
+/* Import default theme first */
+@import './themes/default.css';
+
+/* Import Tailwind directives */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Base layer overrides */
+@layer base {
+  /* Smooth scrolling */
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Default font and background */
+  body {
+    @apply font-sans antialiased;
+    @apply bg-background text-text;
+    transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out;
+  }
+
+  /* Focus styles */
+  *:focus {
+    outline: none;
+  }
+
+  *:focus-visible {
+    @apply ring-2 ring-primary-500 ring-offset-2;
+  }
+
+  /* Selection styles */
+  ::selection {
+    @apply bg-primary-200 text-primary-900;
+  }
+
+  .dark ::selection {
+    @apply bg-primary-800 text-primary-100;
+  }
+}
+
+/* Component layer */
+@layer components {
+  /* Card component */
+  .card {
+    @apply bg-surface border border-border rounded-lg shadow-sm;
+    @apply transition-shadow duration-200 ease-in-out;
+  }
+
+  .card:hover {
+    @apply shadow-md;
+  }
+
+  /* Button base styles */
+  .btn {
+    @apply inline-flex items-center justify-center;
+    @apply px-4 py-2 rounded-md font-medium;
+    @apply transition-all duration-200 ease-in-out;
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+  }
+
+  .btn-primary {
+    @apply bg-primary-500 text-white;
+    @apply hover:bg-primary-600 active:bg-primary-700;
+    @apply focus-visible:ring-primary-500;
+  }
+
+  .btn-secondary {
+    @apply bg-secondary-500 text-white;
+    @apply hover:bg-secondary-600 active:bg-secondary-700;
+    @apply focus-visible:ring-secondary-500;
+  }
+
+  .btn-danger {
+    @apply bg-danger-500 text-white;
+    @apply hover:bg-danger-600 active:bg-danger-700;
+    @apply focus-visible:ring-danger-500;
+  }
+
+  /* Input styles */
+  .input {
+    @apply w-full px-3 py-2 rounded-md;
+    @apply bg-surface border border-border;
+    @apply text-text placeholder-text-tertiary;
+    @apply focus:border-primary-500 focus:ring-1 focus:ring-primary-500;
+    @apply transition-colors duration-200;
+  }
+
+  /* Badge styles */
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full;
+    @apply text-xs font-medium;
+  }
+
+  .badge-primary {
+    background-color: rgb(0 205 171 / 0.1);
+    color: rgb(0 150 120);
+  }
+
+  .dark .badge-primary {
+    background-color: rgb(0 205 171 / 0.15);
+    color: rgb(0 205 171);
+  }
+
+  .badge-secondary {
+    @apply bg-secondary-100 text-secondary-800;
+  }
+
+  .dark .badge-secondary {
+    @apply bg-secondary-900 text-secondary-200;
+  }
+
+  .badge-warning {
+    @apply bg-warning-100 text-warning-800;
+  }
+
+  .dark .badge-warning {
+    @apply bg-warning-900 text-warning-200;
+  }
+
+  .badge-danger {
+    @apply bg-danger-100 text-danger-800;
+  }
+
+  .dark .badge-danger {
+    @apply bg-danger-900 text-danger-200;
+  }
+
+  /* Sidebar styles */
+  .sidebar {
+    @apply fixed inset-y-0 left-0 z-50;
+    @apply flex flex-col w-64;
+    @apply transition-all duration-300 ease-in-out;
+  }
+  
+  .sidebar {
+    background-color: rgb(248 250 252); /* slate-50 light */
+    border-right: 1px solid rgb(226 232 240); /* slate-200 */
+  }
+  
+  .dark .sidebar {
+    background-color: rgb(15 23 42); /* slate-900 dark */
+    border-right: 1px solid rgb(51 65 85); /* slate-700 */
+  }
+
+  .sidebar.collapsed {
+    @apply w-16;
+  }
+
+  .sidebar-item {
+    @apply flex items-center px-3 py-2 mx-2 rounded-md;
+    @apply text-text-secondary hover:text-text;
+    @apply transition-colors duration-200;
+  }
+  
+  .sidebar-item:hover {
+    background-color: rgb(241 245 249); /* slate-100 light */
+  }
+  
+  .dark .sidebar-item:hover {
+    background-color: rgb(30 41 59); /* slate-800 dark */
+  }
+
+  .sidebar-item.active {
+    background-color: rgb(0 205 171 / 0.1); /* privycs primary with opacity */
+    color: rgb(0 205 171); /* privycs primary */
+    border-left: 3px solid rgb(0 205 171);
+  }
+  
+  .dark .sidebar-item.active {
+    background-color: rgb(0 205 171 / 0.15);
+    color: rgb(0 205 171);
+    border-left: 3px solid rgb(0 205 171);
+  }
+
+  /* Page heading styles */
+  .page-heading {
+    @apply pb-5 border-b border-border;
+  }
+
+  .page-title {
+    @apply text-3xl font-bold text-text;
+  }
+
+  .page-description {
+    @apply mt-2 text-sm text-text-secondary;
+  }
+
+  /* Table styles */
+  .table-card {
+    @apply card overflow-hidden;
+  }
+
+  .table-header {
+    @apply bg-surface-secondary border-b border-border;
+    @apply px-6 py-3 text-left text-xs font-medium;
+    @apply text-text-tertiary uppercase tracking-wider;
+  }
+
+  .table-cell {
+    @apply px-6 py-4 whitespace-nowrap text-sm text-text;
+  }
+
+  .table-row {
+    @apply hover:bg-surface-secondary transition-colors duration-150;
+  }
+
+  /* Stat card styles */
+  .stat-card {
+    @apply card p-6;
+  }
+
+  .stat-icon {
+    @apply h-12 w-12 rounded-lg p-2.5;
+    @apply bg-primary-50 text-primary-600;
+    @apply dark:bg-primary-900 dark:text-primary-400;
+  }
+
+  .stat-value {
+    @apply text-2xl font-semibold text-text;
+  }
+
+  .stat-label {
+    @apply text-sm text-text-secondary;
+  }
+
+  .stat-trend {
+    @apply inline-flex items-center text-sm font-medium;
+  }
+
+  .stat-trend.up {
+    @apply text-green-600 dark:text-green-400;
+  }
+
+  .stat-trend.down {
+    @apply text-danger-600 dark:text-danger-400;
+  }
+}
+
+/* Utility layer */
+@layer utilities {
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary-500 to-secondary-500;
+    @apply bg-clip-text text-transparent;
+  }
+
+  /* Glass effect */
+  .glass {
+    @apply bg-surface/80 backdrop-blur-sm;
+  }
+
+  /* Loading skeleton */
+  .skeleton {
+    @apply animate-pulse bg-gradient-to-r from-surface-secondary via-surface-tertiary to-surface-secondary;
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

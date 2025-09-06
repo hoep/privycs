@@ -1,0 +1,244 @@
+<template>
+  <aside
+    :class="[
+      'sidebar',
+      collapsed ? 'collapsed' : '',
+      'transform transition-all duration-300 ease-in-out'
+    ]"
+  >
+    <!-- Logo Section -->
+    <div class="flex items-center h-16 px-4 border-b border-border">
+      <img
+        src="/privycs.png"
+        alt="Privycs"
+        class="h-8 w-8 flex-shrink-0"
+      />
+      <Transition name="fade">
+        <div v-if="!collapsed" class="ml-3 flex-1">
+          <h1 class="text-lg font-bold text-text">Privycs</h1>
+          <p class="text-xs" style="color: rgb(0 205 171);">Secure.Private.Simple.</p>
+        </div>
+      </Transition>
+      
+      <!-- Toggle Button -->
+      <button
+        @click="emit('toggle')"
+        class="ml-auto p-1.5 rounded-md hover:bg-surface-secondary transition-colors"
+        :class="collapsed ? 'ml-0' : ''"
+      >
+        <Bars3Icon v-if="collapsed" class="h-5 w-5 text-text-secondary" />
+        <ChevronLeftIcon v-else class="h-5 w-5 text-text-secondary" />
+      </button>
+    </div>
+    
+    <!-- Navigation Items -->
+    <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+      <router-link
+        v-for="item in navigationItems"
+        :key="item.name"
+        :to="item.to"
+        v-slot="{ isActive }"
+        custom
+      >
+        <a
+          :class="[
+            'sidebar-item group',
+            isActive ? 'active' : '',
+            collapsed ? 'justify-center' : ''
+          ]"
+          @click="handleNavClick(item.to)"
+        >
+          <component
+            :is="item.icon"
+            :class="[
+              'flex-shrink-0',
+              collapsed ? 'h-6 w-6' : 'h-5 w-5',
+              isActive ? 'text-primary-500' : 'text-text-secondary'
+            ]"
+          />
+          <Transition name="fade">
+            <span v-if="!collapsed" class="ml-3">
+              {{ item.name }}
+            </span>
+          </Transition>
+          
+          <!-- Badge for notifications -->
+          <Transition name="fade">
+            <span
+              v-if="!collapsed && item.badge"
+              class="ml-auto badge badge-primary"
+            >
+              {{ item.badge }}
+            </span>
+          </Transition>
+        </a>
+      </router-link>
+    </nav>
+    
+    <!-- Bottom User Section (Sticky) -->
+    <div class="border-t border-border p-2">
+      <!-- Settings -->
+      <router-link
+        to="/settings"
+        v-slot="{ isActive }"
+        custom
+      >
+        <a
+          :class="[
+            'sidebar-item group mb-2',
+            isActive ? 'active' : '',
+            collapsed ? 'justify-center' : ''
+          ]"
+        >
+          <Cog6ToothIcon
+            :class="[
+              'flex-shrink-0',
+              collapsed ? 'h-6 w-6' : 'h-5 w-5',
+              'text-text-secondary'
+            ]"
+          />
+          <Transition name="fade">
+            <span v-if="!collapsed" class="ml-3">Settings</span>
+          </Transition>
+        </a>
+      </router-link>
+      
+      <!-- User Profile -->
+      <div
+        :class="[
+          'flex items-center px-3 py-2 rounded-md',
+          'hover:bg-surface-tertiary transition-colors cursor-pointer',
+          collapsed ? 'justify-center' : ''
+        ]"
+      >
+        <div class="flex-shrink-0">
+          <div class="h-8 w-8 rounded-full bg-primary-500 flex items-center justify-center">
+            <span class="text-sm font-medium text-white">
+              {{ userInitials }}
+            </span>
+          </div>
+        </div>
+        <Transition name="fade">
+          <div v-if="!collapsed" class="ml-3 flex-1 min-w-0">
+            <p class="text-sm font-medium text-text truncate">
+              {{ userName }}
+            </p>
+            <p class="text-xs text-text-secondary truncate">
+              {{ userEmail }}
+            </p>
+          </div>
+        </Transition>
+      </div>
+    </div>
+  </aside>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import {
+  HomeIcon,
+  ServerIcon,
+  UserGroupIcon,
+  KeyIcon,
+  ChartBarIcon,
+  ShieldCheckIcon,
+  BellIcon,
+  Cog6ToothIcon,
+  DocumentTextIcon,
+  GlobeAltIcon,
+  Bars3Icon,
+  ChevronLeftIcon,
+} from '@heroicons/vue/24/outline'
+
+// Props
+interface Props {
+  collapsed: boolean
+}
+
+const props = defineProps<Props>()
+
+// Emits
+const emit = defineEmits<{
+  toggle: []
+}>()
+
+// Router
+const router = useRouter()
+
+// Navigation items
+const navigationItems = [
+  {
+    name: 'Dashboard',
+    to: '/dashboard',
+    icon: HomeIcon,
+  },
+  {
+    name: 'Servers',
+    to: '/servers',
+    icon: ServerIcon,
+    badge: '3', // Example badge
+  },
+  {
+    name: 'Interfaces',
+    to: '/interfaces',
+    icon: GlobeAltIcon,
+  },
+  {
+    name: 'Users',
+    to: '/users',
+    icon: UserGroupIcon,
+  },
+  {
+    name: 'Access Control',
+    to: '/access-control',
+    icon: KeyIcon,
+  },
+  {
+    name: 'Security',
+    to: '/security',
+    icon: ShieldCheckIcon,
+  },
+  {
+    name: 'Analytics',
+    to: '/analytics',
+    icon: ChartBarIcon,
+  },
+  {
+    name: 'Alerts',
+    to: '/alerts',
+    icon: BellIcon,
+    badge: '5', // Example badge
+  },
+  {
+    name: 'Documentation',
+    to: '/docs',
+    icon: DocumentTextIcon,
+  },
+]
+
+// User info (will come from store in production)
+const userName = computed(() => 'Privycs Maintainer')
+const userEmail = computed(() => 'admin@example.org')
+const userInitials = computed(() => {
+  const names = userName.value.split(' ')
+  return names.map(n => n[0]).join('').toUpperCase()
+})
+
+// Handle navigation click
+const handleNavClick = (to: string) => {
+  router.push(to)
+}
+</script>
+
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease-in-out;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>
