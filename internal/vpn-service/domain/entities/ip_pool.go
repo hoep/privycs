@@ -304,15 +304,22 @@ func (p *IPPool) findNextAvailableIP() (net.IP, error) {
 	ip := p.getFirstUsableIP()
 	lastIP := p.getLastUsableIP()
 
+	// Check all IPs from first to last (inclusive)
 	for {
 		if !p.isIPAllocated(ip) && !p.isIPReserved(ip) {
 			return ip, nil
 		}
 
+		// If we've checked the last IP, we're done
+		if ip.Equal(lastIP) {
+			break
+		}
+
+		// Move to next IP if there are more to check
 		ip = incrementIP(ip)
 
-		// Check if we've reached the end
-		if ip.Equal(lastIP) || isIPGreater(ip, lastIP) {
+		// Safety check: don't go beyond last IP
+		if isIPGreater(ip, lastIP) {
 			break
 		}
 	}
@@ -328,22 +335,45 @@ func (p *IPPool) getFirstUsableIP() net.IP {
 
 // getLastUsableIP returns the last usable IP in the network
 func (p *IPPool) getLastUsableIP() net.IP {
-	ip := p.Network.IP.Mask(p.Network.Mask)
-	ones, _ := p.Network.Mask.Size()
-
-	// Calculate broadcast address
-	for i := ones / 8; i < len(ip); i++ {
-		ip[i] = 0xff
+	// Get the network IP as bytes
+	networkIP := p.Network.IP.To4()
+	if networkIP == nil {
+		networkIP = p.Network.IP.To16()
 	}
 
-	// Apply remaining bits
-	if ones%8 != 0 {
-		idx := ones / 8
-		ip[idx] |= byte(0xff >> (ones % 8))
+	// Convert to big.Int
+	networkInt := new(big.Int).SetBytes(networkIP)
+
+	// Calculate the size of the host portion
+	ones, bits := p.Network.Mask.Size()
+	hostBits := bits - ones
+
+	// Calculate the number of addresses (2^hostBits)
+	numAddresses := new(big.Int).Exp(big.NewInt(2), big.NewInt(int64(hostBits)), nil)
+
+	// Calculate broadcast address (network + 2^hostBits - 1)
+	broadcast := new(big.Int).Add(networkInt, numAddresses)
+	broadcast.Sub(broadcast, big.NewInt(1))
+
+	// Convert back to net.IP
+	broadcastBytes := broadcast.Bytes()
+	var broadcastIP net.IP
+	if len(networkIP) == 4 {
+		// IPv4
+		broadcastIP = make(net.IP, 4)
+		if len(broadcastBytes) <= 4 {
+			copy(broadcastIP[4-len(broadcastBytes):], broadcastBytes)
+		}
+	} else {
+		// IPv6
+		broadcastIP = make(net.IP, 16)
+		if len(broadcastBytes) <= 16 {
+			copy(broadcastIP[16-len(broadcastBytes):], broadcastBytes)
+		}
 	}
 
-	// Return address before broadcast
-	return decrementIP(ip)
+	// Return address before broadcast (last usable)
+	return decrementIP(broadcastIP)
 }
 
 // incrementIP increments an IP address by 1

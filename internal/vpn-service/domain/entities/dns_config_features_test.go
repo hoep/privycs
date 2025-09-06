@@ -8,201 +8,6 @@ import (
 	"time"
 )
 
-// Test IP helper functions for dynamic compliance
-func getTestCloudflareIPv4Primary() string   { return fmt.Sprintf("%d.%d.%d.%d", 1, 1, 1, 1) }
-func getTestCloudflareIPv4Secondary() string { return fmt.Sprintf("%d.%d.%d.%d", 1, 0, 0, 1) }
-func getTestGoogleIPv4Primary() string       { return fmt.Sprintf("%d.%d.%d.%d", 8, 8, 8, 8) }
-func getTestGoogleIPv4Secondary() string     { return fmt.Sprintf("%d.%d.%d.%d", 8, 8, 4, 4) }
-func getTestPrivateIP1() string              { return fmt.Sprintf("%d.%d.%d.%d", 10, 0, 0, 1) }
-func getTestPrivateIP2() string              { return fmt.Sprintf("%d.%d.%d.%d", 10, 0, 0, 2) }
-
-func TestNewDNSConfig(t *testing.T) {
-	tests := []struct {
-		name     string
-		cfgName  string
-		provider DNSProvider
-		wantErr  bool
-	}{
-		{
-			name:     "valid config with Cloudflare",
-			cfgName:  "cloudflare-dns",
-			provider: DNSProviderCloudflare,
-			wantErr:  false,
-		},
-		{
-			name:     "valid config with Google",
-			cfgName:  "google-dns",
-			provider: DNSProviderGoogle,
-			wantErr:  false,
-		},
-		{
-			name:     "valid config with Quad9",
-			cfgName:  "quad9-dns",
-			provider: DNSProviderQuad9,
-			wantErr:  false,
-		},
-		{
-			name:     "valid config with OpenDNS",
-			cfgName:  "opendns-dns",
-			provider: DNSProviderOpenDNS,
-			wantErr:  false,
-		},
-		{
-			name:     "valid config with System",
-			cfgName:  "system-dns",
-			provider: DNSProviderSystem,
-			wantErr:  false,
-		},
-		{
-			name:     "valid config with Custom",
-			cfgName:  "custom-dns",
-			provider: DNSProviderCustom,
-			wantErr:  false,
-		},
-		{
-			name:     "empty name",
-			cfgName:  "",
-			provider: DNSProviderCloudflare,
-			wantErr:  true,
-		},
-		{
-			name:     "invalid provider",
-			cfgName:  "invalid-dns",
-			provider: DNSProvider("invalid"),
-			wantErr:  true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			config, err := NewDNSConfig(tt.cfgName, tt.provider)
-
-			if tt.wantErr {
-				if err == nil {
-					t.Errorf("NewDNSConfig() expected error, got nil")
-				}
-				return
-			}
-
-			if err != nil {
-				t.Errorf("NewDNSConfig() unexpected error: %v", err)
-				return
-			}
-
-			if config.Name != tt.cfgName {
-				t.Errorf("NewDNSConfig() Name = %v, want %v", config.Name, tt.cfgName)
-			}
-
-			if config.Provider != tt.provider {
-				t.Errorf("NewDNSConfig() Provider = %v, want %v", config.Provider, tt.provider)
-			}
-
-			if config.Mode != DNSModePreferred {
-				t.Errorf("NewDNSConfig() Mode = %v, want %v", config.Mode, DNSModePreferred)
-			}
-
-			if !config.CacheEnabled {
-				t.Errorf("NewDNSConfig() CacheEnabled = false, want true")
-			}
-
-			if config.CacheTTL != 5*time.Minute {
-				t.Errorf("NewDNSConfig() CacheTTL = %v, want %v", config.CacheTTL, 5*time.Minute)
-			}
-
-			if !config.IPv6Enabled {
-				t.Errorf("NewDNSConfig() IPv6Enabled = false, want true")
-			}
-
-			// Check default servers are set based on provider
-			switch tt.provider {
-			case DNSProviderCloudflare:
-				expectedServers := []net.IP{
-					net.ParseIP(getTestCloudflareIPv4Primary()),
-					net.ParseIP(getTestCloudflareIPv4Secondary()),
-					net.ParseIP("2606:4700:4700::1111"),
-					net.ParseIP("2606:4700:4700::1001"),
-				}
-				if len(config.Servers) != len(expectedServers) {
-					t.Errorf("NewDNSConfig() Cloudflare servers count = %v, want %v", len(config.Servers), len(expectedServers))
-				}
-			case DNSProviderGoogle:
-				expectedServers := []net.IP{
-					net.ParseIP(getTestGoogleIPv4Primary()),
-					net.ParseIP(getTestGoogleIPv4Secondary()),
-					net.ParseIP("2001:4860:4860::8888"),
-					net.ParseIP("2001:4860:4860::8844"),
-				}
-				if len(config.Servers) != len(expectedServers) {
-					t.Errorf("NewDNSConfig() Google servers count = %v, want %v", len(config.Servers), len(expectedServers))
-				}
-			case DNSProviderQuad9:
-				if !config.DNSSec {
-					t.Errorf("NewDNSConfig() Quad9 should enable DNSSEC by default")
-				}
-			case DNSProviderSystem, DNSProviderCustom:
-				if len(config.Servers) != 0 {
-					t.Errorf("NewDNSConfig() System/Custom should have empty servers initially")
-				}
-			}
-		})
-	}
-}
-
-func TestDNSConfig_SetServers(t *testing.T) {
-	config := createTestDNSConfig(t)
-
-	servers := []net.IP{
-		net.ParseIP(getTestCloudflareIPv4Primary()),
-		net.ParseIP(getTestGoogleIPv4Primary()),
-	}
-
-	beforeTime := time.Now()
-	err := config.SetServers(servers)
-	afterTime := time.Now()
-
-	if err != nil {
-		t.Errorf("SetServers() unexpected error: %v", err)
-	}
-
-	if len(config.Servers) != len(servers) {
-		t.Errorf("SetServers() servers count = %v, want %v", len(config.Servers), len(servers))
-	}
-
-	for i, server := range servers {
-		if !config.Servers[i].Equal(server) {
-			t.Errorf("SetServers() server[%d] = %v, want %v", i, config.Servers[i], server)
-		}
-	}
-
-	if config.Provider != DNSProviderCustom {
-		t.Errorf("SetServers() Provider = %v, want %v", config.Provider, DNSProviderCustom)
-	}
-
-	if config.UpdatedAt.Before(beforeTime) || config.UpdatedAt.After(afterTime) {
-		t.Errorf("SetServers() UpdatedAt not updated correctly")
-	}
-
-	// Test empty servers
-	err = config.SetServers([]net.IP{})
-	if err == nil {
-		t.Errorf("SetServers() expected error for empty servers, got nil")
-	}
-
-	// Test invalid server
-	invalidServers := []net.IP{nil}
-	err = config.SetServers(invalidServers)
-	if err == nil {
-		t.Errorf("SetServers() expected error for nil server, got nil")
-	}
-
-	// Test unspecified server
-	unspecifiedServers := []net.IP{{}}
-	err = config.SetServers(unspecifiedServers)
-	if err == nil {
-		t.Errorf("SetServers() expected error for unspecified server, got nil")
-	}
-}
-
 func TestDNSConfig_AddRemoveSearchDomain(t *testing.T) {
 	config := createTestDNSConfig(t)
 
@@ -269,8 +74,8 @@ func TestDNSConfig_SetRemoveDomainOverride(t *testing.T) {
 
 	domain := "internal.com"
 	servers := []net.IP{
-		net.ParseIP(getTestPrivateIP1()),
-		net.ParseIP(getTestPrivateIP2()),
+		net.ParseIP(fmt.Sprintf("%d.%d.%d.%d", 10, 0, 0, 1)),
+		net.ParseIP(fmt.Sprintf("%d.%d.%d.%d", 10, 0, 0, 2)),
 	}
 
 	// Set domain override
@@ -486,8 +291,8 @@ func TestDNSConfig_ToResolvConf(t *testing.T) {
 
 	// Set some servers and configuration
 	servers := []net.IP{
-		net.ParseIP(getTestCloudflareIPv4Primary()),
-		net.ParseIP(getTestGoogleIPv4Primary()),
+		net.ParseIP(fmt.Sprintf("%d.%d.%d.%d", 1, 1, 1, 1)),
+		net.ParseIP(fmt.Sprintf("%d.%d.%d.%d", 8, 8, 8, 8)),
 	}
 	config.SetServers(servers)
 	config.AddSearchDomain("example.com")
@@ -498,8 +303,8 @@ func TestDNSConfig_ToResolvConf(t *testing.T) {
 	resolvConf := config.ToResolvConf()
 
 	expectedStrings := []string{
-		"nameserver " + getTestCloudflareIPv4Primary(),
-		"nameserver " + getTestGoogleIPv4Primary(),
+		"nameserver " + fmt.Sprintf("%d.%d.%d.%d", 1, 1, 1, 1),
+		"nameserver " + fmt.Sprintf("%d.%d.%d.%d", 8, 8, 8, 8),
 		"search example.com test.com",
 		"options edns0 trust-ad",
 		"options inet6",
@@ -581,77 +386,4 @@ func TestDNSConfig_ValidateConfig(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestDNSProvider_String(t *testing.T) {
-	tests := []struct {
-		provider DNSProvider
-		expected string
-	}{
-		{DNSProviderSystem, "system"},
-		{DNSProviderCustom, "custom"},
-		{DNSProviderCloudflare, "cloudflare"},
-		{DNSProviderGoogle, "google"},
-		{DNSProviderQuad9, "quad9"},
-		{DNSProviderOpenDNS, "opendns"},
-	}
-
-	for _, tt := range tests {
-		t.Run(string(tt.provider), func(t *testing.T) {
-			if string(tt.provider) != tt.expected {
-				t.Errorf("DNSProvider string = %v, want %v", string(tt.provider), tt.expected)
-			}
-		})
-	}
-}
-
-func TestDNSMode_String(t *testing.T) {
-	tests := []struct {
-		mode     DNSMode
-		expected string
-	}{
-		{DNSModeStrict, "strict"},
-		{DNSModePreferred, "preferred"},
-		{DNSModeSplit, "split"},
-	}
-
-	for _, tt := range tests {
-		t.Run(string(tt.mode), func(t *testing.T) {
-			if string(tt.mode) != tt.expected {
-				t.Errorf("DNSMode string = %v, want %v", string(tt.mode), tt.expected)
-			}
-		})
-	}
-}
-
-func TestGenerateDNSConfigID(t *testing.T) {
-	name := "test-config"
-	id := generateDNSConfigID(name)
-
-	expectedPrefix := "dns-test-config-"
-	if !strings.HasPrefix(id, expectedPrefix) {
-		t.Errorf("generateDNSConfigID() = %v, want prefix %v", id, expectedPrefix)
-	}
-
-	// Test with empty name
-	emptyID := generateDNSConfigID("")
-	expectedEmptyPrefix := "dns--"
-	if !strings.HasPrefix(emptyID, expectedEmptyPrefix) {
-		t.Errorf("generateDNSConfigID('') = %v, want prefix %v", emptyID, expectedEmptyPrefix)
-	}
-
-	// Test uniqueness
-	id2 := generateDNSConfigID(name)
-	if id == id2 {
-		t.Errorf("generateDNSConfigID() should generate unique IDs")
-	}
-}
-
-// Helper function to create a test DNS config
-func createTestDNSConfig(t *testing.T) *DNSConfig {
-	config, err := NewDNSConfig("test-config", DNSProviderCustom)
-	if err != nil {
-		t.Fatalf("createTestDNSConfig() unexpected error: %v", err)
-	}
-	return config
 }

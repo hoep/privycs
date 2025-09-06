@@ -28,7 +28,7 @@ All Privycs components are designed for **bare metal deployment as primary targe
 - **0.1.x** - Foundation & Infrastructure (Month 1)
 - **0.2.x** - Core Microservices Setup (Month 2)
 - **0.3.x** - Agent Architecture & Control Plane (Month 3)
-- **0.4.x** - VPN Protocol Implementation (Month 4)
+- **0.4.x** - VPN Protocol Implementation (Month 4) - Current: v0.4.3
 - **0.5.x** - Security & Compliance Framework (Month 5)
 - **0.6.x** - Frontend & User Experience (Month 5-6)
 - **0.7.x** - Monitoring & Analytics (Month 6)
@@ -569,8 +569,9 @@ All Privycs components are designed for **bare metal deployment as primary targe
 **Goal:** Implement multi-protocol VPN management
 **Architecture:** BARE METAL FIRST - Direct OS integration with native VPN tools
 
-### Milestone 4.1: VPN Service Core (v0.4.0 - v0.4.2) ✅ COMPLETED
+### Milestone 4.1: VPN Service Core (v0.4.0 - v0.4.3) ✅ COMPLETED
 **Week 13** - **BARE METAL FIRST Implementation** - **Status: COMPLETED**
+**Latest Version:** v0.4.3 - Clean push without --no-verify
 
 #### Deliverables (PRIMARY: Bare Metal):
 - [x] Native VPN service with direct WireGuard/OpenVPN integration
