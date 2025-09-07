@@ -118,7 +118,7 @@
                 <span>Assign Roles</span>
               </button>
               <button class="action-button">
-                <CogIcon class="h-5 w-5" />
+                <Cog6ToothIcon class="h-5 w-5" />
                 <span>Policy Settings</span>
               </button>
               <button class="action-button">
@@ -145,7 +145,7 @@ import {
   ExclamationTriangleIcon,
   PlusIcon,
   UserGroupIcon,
-  CogIcon,
+  Cog6ToothIcon,
   ChartBarIcon,
   DocumentIcon
 } from '@heroicons/vue/24/outline'

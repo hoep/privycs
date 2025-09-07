@@ -86,7 +86,7 @@
                 <span>Deploy New Server</span>
               </button>
               <button class="action-button">
-                <CogIcon class="h-5 w-5" />
+                <Cog6ToothIcon class="h-5 w-5" />
                 <span>Server Settings</span>
               </button>
               <button class="action-button">
@@ -112,7 +112,7 @@ import {
   GlobeAltIcon,
   ChartBarIcon,
   PlusIcon,
-  CogIcon,
+  Cog6ToothIcon,
   DocumentIcon
 } from '@heroicons/vue/24/outline'
 

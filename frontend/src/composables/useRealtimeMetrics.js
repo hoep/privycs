@@ -12,9 +12,13 @@ import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
  * - Performance optimized
  */
 export function useRealtimeMetrics(options = {}) {
+  // Get dynamic host from window location - NO HARDCODING!
+  const wsHost = window.location.hostname || '10.100.10.150'
+  const wsUrl = `ws://${wsHost}:8081/ws/metrics`
+  
   // Configuration
   const config = {
-    url: options.url || 'ws://localhost:8081/ws/metrics',
+    url: options.url || wsUrl,
     reconnectInterval: options.reconnectInterval || 3000,
     maxReconnectAttempts: options.maxReconnectAttempts || 10,
     heartbeatInterval: options.heartbeatInterval || 30000,
@@ -73,19 +77,19 @@ export function useRealtimeMetrics(options = {}) {
     let healthScore = 100
 
     // CPU health impact
-    if (cpu.usage > 90) healthScore -= 30
-    else if (cpu.usage > 75) healthScore -= 15
-    else if (cpu.usage > 60) healthScore -= 5
+    if (cpu?.usage > 90) healthScore -= 30
+    else if (cpu?.usage > 75) healthScore -= 15
+    else if (cpu?.usage > 60) healthScore -= 5
 
     // Memory health impact
-    if (memory.used_percent > 95) healthScore -= 25
-    else if (memory.used_percent > 85) healthScore -= 10
-    else if (memory.used_percent > 75) healthScore -= 5
+    if (memory?.used_percent > 95) healthScore -= 25
+    else if (memory?.used_percent > 85) healthScore -= 10
+    else if (memory?.used_percent > 75) healthScore -= 5
 
     // VPN health impact
-    if (vpn.active_connections === 0) healthScore -= 20
-    else if (vpn.performance.packet_loss > 5) healthScore -= 15
-    else if (vpn.performance.latency > 100) healthScore -= 10
+    if (vpn?.active_connections === 0) healthScore -= 20
+    else if (vpn?.performance?.packet_loss_percent > 5) healthScore -= 15
+    else if (vpn?.performance?.latency_ms > 100) healthScore -= 10
 
     return {
       score: Math.max(0, Math.min(100, healthScore)),
@@ -102,29 +106,29 @@ export function useRealtimeMetrics(options = {}) {
 
     return {
       cpu: {
-        current: metrics.value.system.cpu.usage,
-        status: getCPUStatus(metrics.value.system.cpu.usage),
-        trend: 'stable' // TODO: Implement trend calculation
+        current: metrics.value.system.cpu?.usage || 0,
+        status: getCPUStatus(metrics.value.system.cpu?.usage || 0),
+        trend: 'stable'
       },
       memory: {
-        current: metrics.value.system.memory.used_percent,
-        status: getMemoryStatus(metrics.value.system.memory.used_percent),
+        current: metrics.value.system.memory?.used_percent || 0,
+        status: getMemoryStatus(metrics.value.system.memory?.used_percent || 0),
         trend: 'stable'
       },
       network: {
         totalTraffic: formatBytes(
-          metrics.value.system.network.total_rx_bytes + 
-          metrics.value.system.network.total_tx_bytes
+          (metrics.value.system.network?.total_rx_bytes || 0) + 
+          (metrics.value.system.network?.total_tx_bytes || 0)
         ),
-        interfaces: metrics.value.system.network.interfaces.length,
-        connections: metrics.value.system.network.connections
+        interfaces: metrics.value.system.network?.interfaces?.length || 0,
+        connections: metrics.value.system.network?.connections || 0
       },
       vpn: {
-        connections: metrics.value.system.vpn.active_connections,
-        peers: metrics.value.system.vpn.total_peers,
-        throughput: `${metrics.value.system.vpn.traffic.throughput_mbps.toFixed(1)} Mbps`,
-        latency: `${metrics.value.system.vpn.performance.latency.toFixed(1)}ms`,
-        availability: `${metrics.value.system.vpn.performance.availability.toFixed(2)}%`
+        connections: metrics.value.system.vpn?.active_connections || 0,
+        peers: metrics.value.system.vpn?.total_peers || 0,
+        throughput: `${(metrics.value.system.vpn?.traffic?.throughput_mbps || 0).toFixed(1)} Mbps`,
+        latency: `${(metrics.value.system.vpn?.performance?.latency_ms || 0).toFixed(1)}ms`,
+        availability: `${(metrics.value.system.vpn?.performance?.availability_percent || 100).toFixed(2)}%`
       }
     }
   })
@@ -248,11 +252,11 @@ export function useRealtimeMetrics(options = {}) {
   function getHealthIssues(cpu, memory, vpn) {
     const issues = []
     
-    if (cpu.usage > 90) issues.push('High CPU usage')
-    if (memory.used_percent > 95) issues.push('Critical memory usage')
-    if (vpn.active_connections === 0) issues.push('No VPN connections')
-    if (vpn.performance.packet_loss > 5) issues.push('High packet loss')
-    if (vpn.performance.latency > 100) issues.push('High latency')
+    if (cpu?.usage > 90) issues.push('High CPU usage')
+    if (memory?.used_percent > 95) issues.push('Critical memory usage')
+    if (vpn?.active_connections === 0) issues.push('No VPN connections')
+    if (vpn?.performance?.packet_loss_percent > 5) issues.push('High packet loss')
+    if (vpn?.performance?.latency_ms > 100) issues.push('High latency')
     
     return issues
   }

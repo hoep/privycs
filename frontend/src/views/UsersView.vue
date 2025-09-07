@@ -19,7 +19,7 @@
         </div>
         <div class="stat-card">
           <div class="stat-icon bg-secondary-100 text-secondary-600">
-            <CheckBadgeIcon class="h-6 w-6" />
+            <CheckCircleIcon class="h-6 w-6" />
           </div>
           <div>
             <div class="stat-value">{{ activeUsers }}</div>
@@ -127,7 +127,7 @@
 import { ref, onMounted } from 'vue'
 import {
   UserGroupIcon,
-  CheckBadgeIcon,
+  CheckCircleIcon,
   ClockIcon,
   ExclamationTriangleIcon,
   UserPlusIcon,

@@ -28,7 +28,7 @@
         </div>
         <div class="stat-card">
           <div class="stat-icon bg-warning-100 text-warning-600">
-            <FireIcon class="h-6 w-6" />
+            <ShieldExclamationIcon class="h-6 w-6" />
           </div>
           <div>
             <div class="stat-value">{{ blockedAttacks }}</div>
@@ -130,7 +130,7 @@
                 <span>Security Scan</span>
               </button>
               <button class="action-button">
-                <FireIcon class="h-5 w-5" />
+                <ShieldExclamationIcon class="h-5 w-5" />
                 <span>Threat Detection</span>
               </button>
               <button class="action-button">
@@ -181,7 +181,7 @@ import { ref } from 'vue'
 import {
   ShieldCheckIcon,
   ExclamationTriangleIcon,
-  FireIcon,
+  ShieldExclamationIcon,
   EyeIcon,
   ArrowPathIcon,
   PlusIcon,

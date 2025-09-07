@@ -18,7 +18,8 @@ func NewHealthChecker(interval time.Duration) *HealthChecker {
 
 // Start starts the health checker
 func (hc *HealthChecker) Start(ctx context.Context) error {
-	// Mutex operations commented out for compilation
+	hc.mutex.Lock()
+	defer hc.mutex.Unlock()
 
 	if hc.enabled {
 		return fmt.Errorf("health checker is already running")
@@ -35,7 +36,8 @@ func (hc *HealthChecker) Start(ctx context.Context) error {
 
 // Stop stops the health checker
 func (hc *HealthChecker) Stop() error {
-	// Mutex operations commented out for compilation
+	hc.mutex.Lock()
+	defer hc.mutex.Unlock()
 
 	if !hc.enabled {
 		return fmt.Errorf("health checker is not running")
@@ -49,13 +51,16 @@ func (hc *HealthChecker) Stop() error {
 
 // AddCallback adds a health status change callback
 func (hc *HealthChecker) AddCallback(callback HealthCallback) {
-	// Mutex operations commented out for compilation
+	hc.mutex.Lock()
+	defer hc.mutex.Unlock()
 	hc.callbacks = append(hc.callbacks, callback)
 }
 
 // GetResults returns the latest health check results
 func (hc *HealthChecker) GetResults() map[string]HealthResult {
-	// Mutex operations commented out for compilation
+	// Proper mutex lock to prevent race conditions
+	hc.mutex.RLock()
+	defer hc.mutex.RUnlock()
 
 	// Return a copy to prevent concurrent map access
 	results := make(map[string]HealthResult)
@@ -98,11 +103,11 @@ func (hc *HealthChecker) performHealthChecks() {
 	for _, service := range services {
 		result := hc.checkServiceHealth(service)
 
-		// Store result
-		// Mutex operations commented out for compilation
+		// Store result with proper mutex protection
+		hc.mutex.Lock()
 		oldResult, exists := hc.lastResults[service]
 		hc.lastResults[service] = result
-		// Mutex unlock would go here
+		hc.mutex.Unlock()
 
 		// Notify callbacks if status changed
 		if !exists || oldResult.Healthy != result.Healthy {

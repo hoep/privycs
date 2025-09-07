@@ -126,7 +126,7 @@
         <div class="metric-card">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-2">
-              <CircuitBoardIcon class="w-5 h-5 text-green-500" />
+              <ServerIcon class="w-5 h-5 text-green-500" />
               <span class="text-sm font-medium text-text">Memory</span>
             </div>
             <div :class="getStatusColor(performanceMetrics.memory.status)" class="text-xs px-2 py-1 rounded font-medium">
@@ -209,26 +209,26 @@
         <h4 class="text-sm font-medium text-text mb-3">Network Interfaces</h4>
         <div class="space-y-2">
           <div
-            v-for="interface in metrics.system.network.interfaces"
-            :key="interface.name"
+            v-for="networkInterface in metrics.system.network.interfaces"
+            :key="networkInterface.name"
             class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg"
           >
             <div class="flex items-center space-x-3">
               <div
-                :class="interface.status === 'up' ? 'bg-green-400' : 'bg-red-400'"
+                :class="networkInterface.status === 'up' ? 'bg-green-400' : 'bg-red-400'"
                 class="w-2 h-2 rounded-full"
               ></div>
               <div>
-                <div class="text-sm font-medium text-text">{{ interface.name }}</div>
+                <div class="text-sm font-medium text-text">{{ networkInterface.name }}</div>
                 <div class="text-xs text-text-secondary">
-                  {{ formatBytes(interface.speed_mbps * 1024 * 1024) }}/s
+                  {{ formatBytes(networkInterface.speed_mbps * 1024 * 1024) }}/s
                 </div>
               </div>
             </div>
             <div class="text-right">
               <div class="text-xs text-text-secondary">RX/TX</div>
               <div class="text-sm font-medium text-text">
-                {{ formatBytes(interface.rx_bytes) }} / {{ formatBytes(interface.tx_bytes) }}
+                {{ formatBytes(networkInterface.rx_bytes) }} / {{ formatBytes(networkInterface.tx_bytes) }}
               </div>
             </div>
           </div>
@@ -298,7 +298,7 @@
 import { computed, watch } from 'vue'
 import {
   CpuChipIcon,
-  CircuitBoardIcon,
+  ServerIcon,
   GlobeAltIcon,
   ShieldCheckIcon,
   ExclamationTriangleIcon,

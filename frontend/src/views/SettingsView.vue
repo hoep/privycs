@@ -195,7 +195,7 @@ import { ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import {
-  CogIcon,
+  Cog6ToothIcon,
   UserIcon,
   ShieldCheckIcon,
   BellIcon,
@@ -213,7 +213,7 @@ const settingsTabs = [
   {
     id: 'general',
     name: 'General',
-    icon: CogIcon
+    icon: Cog6ToothIcon
   },
   {
     id: 'account',

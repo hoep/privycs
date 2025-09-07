@@ -172,7 +172,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onClickOutside } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import {
   ExclamationTriangleIcon,
   ExclamationCircleIcon,
@@ -182,7 +182,7 @@ import {
   XMarkIcon,
   EllipsisVerticalIcon,
   CpuChipIcon,
-  CircuitBoardIcon,
+  ServerIcon,
   GlobeAltIcon,
   SignalIcon,
   ClockIcon,
@@ -265,7 +265,7 @@ function alertIconClass(alert) {
 function getAlertIcon(alert) {
   const iconMap = {
     'cpu': CpuChipIcon,
-    'memory': CircuitBoardIcon,
+    'memory': ServerIcon,
     'network': GlobeAltIcon,
     'vpn': ShieldCheckIcon,
     'latency': ClockIcon,
@@ -344,8 +344,19 @@ function handleAlertAction(action, alert) {
 
 // Close menu when clicking outside
 const menuRef = ref(null)
-onClickOutside(menuRef, () => {
-  showAlertMenu.value = false
+
+const handleClickOutside = (event) => {
+  if (menuRef.value && !menuRef.value.contains(event.target)) {
+    showAlertMenu.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleClickOutside)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleClickOutside)
 })
 </script>
 

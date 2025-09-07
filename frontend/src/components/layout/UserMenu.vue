@@ -98,7 +98,6 @@ import {
   ChevronDownIcon,
   UserIcon,
   Cog6ToothIcon,
-  SwatchIcon,
   ArrowLeftOnRectangleIcon,
   MoonIcon,
   SunIcon

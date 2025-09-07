@@ -19,7 +19,7 @@
         </div>
         <div class="stat-card">
           <div class="stat-icon bg-secondary-100 text-secondary-600">
-            <WifiIcon class="h-6 w-6" />
+            <SignalIcon class="h-6 w-6" />
           </div>
           <div>
             <div class="stat-value">{{ totalTraffic }}</div>
@@ -98,7 +98,7 @@
           <div class="card-content">
             <div class="space-y-3">
               <button class="action-button">
-                <CogIcon class="h-5 w-5" />
+                <Cog6ToothIcon class="h-5 w-5" />
                 <span>Configuration</span>
               </button>
               <button class="action-button">
@@ -125,11 +125,11 @@
 import { ref, onMounted } from 'vue'
 import {
   GlobeAltIcon,
-  WifiIcon,
+  SignalIcon,
   ArrowUpIcon,
   ArrowDownIcon,
   PlusIcon,
-  CogIcon,
+  Cog6ToothIcon,
   ChartBarIcon,
   ShieldCheckIcon,
   DocumentIcon

@@ -20,7 +20,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: `http://${process.env.HOST_IP || 'localhost'}:9090`,
+        target: `http://${process.env.HOST_IP || 'localhost'}:8080`,
         changeOrigin: true
       },
       '/grpc': {

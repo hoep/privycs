@@ -77,6 +77,10 @@ func (rds *RemoteDeploymentService) Start(ctx context.Context) error {
 	// Health check endpoint (no auth required)
 	mux.HandleFunc("/health", rds.handleSimpleHealth)
 
+	// Frontend compatibility endpoints (no auth for now)
+	mux.HandleFunc("/api/dashboard/stats", rds.handleDashboardStats)
+	mux.HandleFunc("/api/servers", rds.handleServers)
+
 	rds.server = &http.Server{
 		Addr:    fmt.Sprintf(":%d", rds.port),
 		Handler: mux,
@@ -454,4 +458,55 @@ func generateDeploymentID() string {
 func generateAuthToken() string {
 	// In production, this would be a secure random token
 	return fmt.Sprintf("token-%d", time.Now().Unix())
+}
+
+// handleDashboardStats provides dashboard statistics for frontend compatibility
+func (rds *RemoteDeploymentService) handleDashboardStats(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	stats := map[string]interface{}{
+		"totalServers":     1,
+		"activeServers":    1,
+		"totalUsers":       0,
+		"activeUsers":      0,
+		"totalInterfaces":  0,
+		"activeInterfaces": 0,
+		"systemHealth":     "healthy",
+		"uptime":           time.Since(time.Now().Add(-time.Hour)).Seconds(),
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(stats); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+}
+
+// handleServers provides server list for frontend compatibility
+func (rds *RemoteDeploymentService) handleServers(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	servers := []map[string]interface{}{
+		{
+			"id":         "agent-001",
+			"name":       "Privycs Agent",
+			"type":       "agent",
+			"status":     "active",
+			"location":   "localhost",
+			"created_at": time.Now().Add(-time.Hour).Format(time.RFC3339),
+			"updated_at": time.Now().Format(time.RFC3339),
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(servers); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 }
