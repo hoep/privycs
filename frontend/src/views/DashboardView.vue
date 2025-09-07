@@ -3,7 +3,9 @@
     <!-- Modern Page Header with Gradient -->
     <div class="relative overflow-hidden">
       <div class="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 opacity-90"></div>
-      <div class="absolute inset-0 bg-[url('data:image/svg+xml;utf8,<svg width=\"60\" height=\"60\" viewBox=\"0 0 60 60\" xmlns=\"http://www.w3.org/2000/svg\"><g fill=\"none\" fill-rule=\"evenodd\"><g fill=\"white\" fill-opacity=\"0.1\"><circle cx=\"30\" cy=\"30\" r=\"2\"/></g></g></svg>')] opacity-20"></div>
+      <div class="absolute inset-0 opacity-20">
+        <div class="w-full h-full" style="background-image: repeating-linear-gradient(45deg, transparent, transparent 20px, rgba(255,255,255,0.1) 20px, rgba(255,255,255,0.1) 21px);"></div>
+      </div>
       <div class="relative px-6 py-12 text-white">
         <div class="max-w-7xl mx-auto">
           <div class="text-center">
