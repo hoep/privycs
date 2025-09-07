@@ -17,7 +17,7 @@ func TestMonitoringSystemIntegration(t *testing.T) {
 
 	// Create test statistics collector
 	statsCollector := wireguard.NewStatisticsCollector(1 * time.Second)
-	
+
 	// Create test configuration
 	config := &MonitoringSystemConfig{
 		MonitoringInterval:  1 * time.Second,
@@ -92,14 +92,14 @@ func TestHandshakeMonitorAlertGeneration(t *testing.T) {
 
 	// Create test statistics collector
 	statsCollector := wireguard.NewStatisticsCollector(1 * time.Second)
-	
+
 	// Create handshake monitor
 	config := &MonitoringConfig{
 		MonitorInterval:   1 * time.Second,
 		HandshakeTimeout:  1 * time.Second,
 		ConnectionTimeout: 2 * time.Second,
 	}
-	
+
 	monitor := NewHandshakeMonitor(statsCollector, config)
 
 	// Create test alert handler to capture alerts
@@ -107,7 +107,7 @@ func TestHandshakeMonitorAlertGeneration(t *testing.T) {
 	testHandler := &TestAlertHandler{
 		alerts: alertReceived,
 	}
-	
+
 	monitor.AddAlertHandler(testHandler)
 
 	// Start monitor
@@ -374,14 +374,14 @@ func (t *TestAlertHandler) HandleAlert(ctx context.Context, alert *HandshakeAler
 		default:
 		}
 	}
-	
+
 	if t.called != nil {
 		select {
 		case t.called <- true:
 		default:
 		}
 	}
-	
+
 	return nil
 }
 
@@ -391,7 +391,7 @@ func isSystemEnvironmentReady() bool {
 	if skipSystemTests := context.TODO().Value("SKIP_SYSTEM_TESTS"); skipSystemTests != nil {
 		return false
 	}
-	
+
 	// In test environment, we'll assume system is ready unless explicitly skipped
 	return true
 }
@@ -405,7 +405,7 @@ func BenchmarkAlertProcessing(b *testing.B) {
 
 	statsCollector := wireguard.NewStatisticsCollector(1 * time.Second)
 	config := getDefaultMonitoringConfig()
-	
+
 	system, err := NewMonitoringSystem(statsCollector, config)
 	if err != nil {
 		b.Fatalf("Failed to create monitoring system: %v", err)

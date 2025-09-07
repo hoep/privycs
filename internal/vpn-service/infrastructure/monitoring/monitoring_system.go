@@ -12,54 +12,54 @@ import (
 
 // MonitoringSystem orchestrates the complete monitoring infrastructure
 type MonitoringSystem struct {
-	handshakeMonitor     *HandshakeMonitor
-	escalationEngine     *AlertEscalationEngine
-	websocketStreamer    *WebSocketAlertStreamer
-	statisticsCollector  *wireguard.StatisticsCollector
-	alertHandlers        map[string]AlertHandler
-	config               *MonitoringSystemConfig
-	ctx                  context.Context
-	cancel               context.CancelFunc
-	running              bool
-	mu                   sync.RWMutex
+	handshakeMonitor    *HandshakeMonitor
+	escalationEngine    *AlertEscalationEngine
+	websocketStreamer   *WebSocketAlertStreamer
+	statisticsCollector *wireguard.StatisticsCollector
+	alertHandlers       map[string]AlertHandler
+	config              *MonitoringSystemConfig
+	ctx                 context.Context
+	cancel              context.CancelFunc
+	running             bool
+	mu                  sync.RWMutex
 }
 
 // MonitoringSystemConfig holds configuration for the monitoring system
 type MonitoringSystemConfig struct {
-	MonitoringInterval    time.Duration           `yaml:"monitoring_interval"`
-	HandshakeTimeout      time.Duration           `yaml:"handshake_timeout"`
-	ConnectionTimeout     time.Duration           `yaml:"connection_timeout"`
-	AlertCooldown         time.Duration           `yaml:"alert_cooldown"`
-	WebSocketBufferSize   int                     `yaml:"websocket_buffer_size"`
-	MaxEscalations        int                     `yaml:"max_escalations"`
-	EnableWebSocket       bool                    `yaml:"enable_websocket"`
-	EnableEscalation      bool                    `yaml:"enable_escalation"`
-	EmailConfig          *EmailConfig            `yaml:"email"`
-	SlackConfig          *SlackConfig            `yaml:"slack"`
-	WebhookConfig        *WebhookConfig          `yaml:"webhook"`
-	EscalationPolicies   []*EscalationPolicy     `yaml:"escalation_policies"`
+	MonitoringInterval  time.Duration       `yaml:"monitoring_interval"`
+	HandshakeTimeout    time.Duration       `yaml:"handshake_timeout"`
+	ConnectionTimeout   time.Duration       `yaml:"connection_timeout"`
+	AlertCooldown       time.Duration       `yaml:"alert_cooldown"`
+	WebSocketBufferSize int                 `yaml:"websocket_buffer_size"`
+	MaxEscalations      int                 `yaml:"max_escalations"`
+	EnableWebSocket     bool                `yaml:"enable_websocket"`
+	EnableEscalation    bool                `yaml:"enable_escalation"`
+	EmailConfig         *EmailConfig        `yaml:"email"`
+	SlackConfig         *SlackConfig        `yaml:"slack"`
+	WebhookConfig       *WebhookConfig      `yaml:"webhook"`
+	EscalationPolicies  []*EscalationPolicy `yaml:"escalation_policies"`
 }
 
 // MonitoringStats provides comprehensive monitoring statistics
 type MonitoringStats struct {
-	SystemStatus         string                  `json:"system_status"`
-	MonitoringUptime     time.Duration           `json:"monitoring_uptime"`
-	TotalAlerts          int64                   `json:"total_alerts"`
-	ActiveEscalations    int                     `json:"active_escalations"`
-	WebSocketClients     int                     `json:"websocket_clients"`
-	HandshakeMonitor     *MonitoringHealth       `json:"handshake_monitor"`
-	LastUpdate           time.Time               `json:"last_update"`
-	PerformanceMetrics   *PerformanceMetrics     `json:"performance_metrics"`
+	SystemStatus       string              `json:"system_status"`
+	MonitoringUptime   time.Duration       `json:"monitoring_uptime"`
+	TotalAlerts        int64               `json:"total_alerts"`
+	ActiveEscalations  int                 `json:"active_escalations"`
+	WebSocketClients   int                 `json:"websocket_clients"`
+	HandshakeMonitor   *MonitoringHealth   `json:"handshake_monitor"`
+	LastUpdate         time.Time           `json:"last_update"`
+	PerformanceMetrics *PerformanceMetrics `json:"performance_metrics"`
 }
 
 // PerformanceMetrics tracks system performance
 type PerformanceMetrics struct {
-	AlertProcessingTime  time.Duration           `json:"alert_processing_time"`
-	EscalationLatency    time.Duration           `json:"escalation_latency"`
-	WebSocketLatency     time.Duration           `json:"websocket_latency"`
-	HandlerSuccessRate   float64                 `json:"handler_success_rate"`
-	MemoryUsage          int64                   `json:"memory_usage_bytes"`
-	GoroutineCount       int                     `json:"goroutine_count"`
+	AlertProcessingTime time.Duration `json:"alert_processing_time"`
+	EscalationLatency   time.Duration `json:"escalation_latency"`
+	WebSocketLatency    time.Duration `json:"websocket_latency"`
+	HandlerSuccessRate  float64       `json:"handler_success_rate"`
+	MemoryUsage         int64         `json:"memory_usage_bytes"`
+	GoroutineCount      int           `json:"goroutine_count"`
 }
 
 // NewMonitoringSystem creates a new comprehensive monitoring system
@@ -77,7 +77,7 @@ func NewMonitoringSystem(statisticsCollector *wireguard.StatisticsCollector, con
 		ConnectionTimeout: config.ConnectionTimeout,
 		AlertCooldown:     config.AlertCooldown,
 	}
-	
+
 	handshakeMonitor := NewHandshakeMonitor(statisticsCollector, handshakeConfig)
 
 	// Create escalation engine
@@ -139,7 +139,7 @@ func (ms *MonitoringSystem) Start() error {
 	ms.registerAlertHandlers()
 
 	ms.running = true
-	
+
 	log.Println("Comprehensive monitoring system started")
 	return nil
 }
@@ -208,8 +208,8 @@ func (ms *MonitoringSystem) GetSystemStats() *MonitoringStats {
 	defer ms.mu.RUnlock()
 
 	stats := &MonitoringStats{
-		SystemStatus:      ms.getSystemStatus(),
-		MonitoringUptime:  time.Since(time.Now()), // Would track actual start time
+		SystemStatus:     ms.getSystemStatus(),
+		MonitoringUptime: time.Since(time.Now()), // Would track actual start time
 		LastUpdate:       time.Now(),
 	}
 
@@ -328,7 +328,7 @@ func (ms *MonitoringSystem) getSystemStatus() string {
 
 	// Check component health
 	handshakeHealth := ms.handshakeMonitor.GetMonitoringHealth()
-	
+
 	switch handshakeHealth.Status {
 	case "healthy":
 		return "healthy"
@@ -348,8 +348,8 @@ func (ms *MonitoringSystem) getPerformanceMetrics() *PerformanceMetrics {
 		EscalationLatency:   200 * time.Millisecond,
 		WebSocketLatency:    10 * time.Millisecond,
 		HandlerSuccessRate:  0.98,
-		MemoryUsage:        1024 * 1024 * 50, // 50MB
-		GoroutineCount:     25,
+		MemoryUsage:         1024 * 1024 * 50, // 50MB
+		GoroutineCount:      25,
 	}
 }
 

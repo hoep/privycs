@@ -12,43 +12,43 @@ import (
 
 // WebSocketAlertStreamer handles real-time alert broadcasting via WebSocket
 type WebSocketAlertStreamer struct {
-	clients           map[*websocket.Conn]*AlertClient
-	clientsMux        sync.RWMutex
-	alertBuffer       chan *HandshakeAlert
-	bufferSize        int
-	broadcastTimeout  time.Duration
-	pingInterval      time.Duration
-	maxRetries        int
+	clients          map[*websocket.Conn]*AlertClient
+	clientsMux       sync.RWMutex
+	alertBuffer      chan *HandshakeAlert
+	bufferSize       int
+	broadcastTimeout time.Duration
+	pingInterval     time.Duration
+	maxRetries       int
 }
 
 // AlertClient represents a WebSocket client subscribed to alerts
 type AlertClient struct {
-	conn                *websocket.Conn
-	subscriptions       map[AlertType]bool
-	severityFilter      AlertSeverity
-	interfaceFilter     []string
-	lastPingSent        time.Time
-	lastPongReceived    time.Time
-	authenticated       bool
-	userID              string
-	permissions         []string
+	conn             *websocket.Conn
+	subscriptions    map[AlertType]bool
+	severityFilter   AlertSeverity
+	interfaceFilter  []string
+	lastPingSent     time.Time
+	lastPongReceived time.Time
+	authenticated    bool
+	userID           string
+	permissions      []string
 }
 
 // AlertMessage represents an alert message sent to WebSocket clients
 type AlertMessage struct {
-	Type      string           `json:"type"`
-	Timestamp time.Time        `json:"timestamp"`
-	Alert     *HandshakeAlert  `json:"alert"`
-	Metadata  *AlertMetadata   `json:"metadata,omitempty"`
+	Type      string          `json:"type"`
+	Timestamp time.Time       `json:"timestamp"`
+	Alert     *HandshakeAlert `json:"alert"`
+	Metadata  *AlertMetadata  `json:"metadata,omitempty"`
 }
 
 // AlertMetadata provides additional context for alerts
 type AlertMetadata struct {
-	TotalAlerts       int                       `json:"total_alerts"`
-	ActiveAlerts      int                       `json:"active_alerts"`
-	AlertsLast24h     int                       `json:"alerts_last_24h"`
-	InterfaceStatus   map[string]string         `json:"interface_status"`
-	TrendAnalysis     *AlertTrendAnalysis       `json:"trend_analysis,omitempty"`
+	TotalAlerts     int                 `json:"total_alerts"`
+	ActiveAlerts    int                 `json:"active_alerts"`
+	AlertsLast24h   int                 `json:"alerts_last_24h"`
+	InterfaceStatus map[string]string   `json:"interface_status"`
+	TrendAnalysis   *AlertTrendAnalysis `json:"trend_analysis,omitempty"`
 }
 
 // AlertTrendAnalysis provides trend analysis for alerts
@@ -61,9 +61,9 @@ type AlertTrendAnalysis struct {
 
 // AlertSubscription represents client subscription preferences
 type AlertSubscription struct {
-	Types       []AlertType   `json:"types"`
-	Severities  []AlertSeverity `json:"severities"`
-	Interfaces  []string      `json:"interfaces"`
+	Types      []AlertType     `json:"types"`
+	Severities []AlertSeverity `json:"severities"`
+	Interfaces []string        `json:"interfaces"`
 }
 
 // NewWebSocketAlertStreamer creates a new WebSocket alert streamer
@@ -208,13 +208,13 @@ func (w *WebSocketAlertStreamer) interfaceMatches(filter []string, interfaceID s
 func (w *WebSocketAlertStreamer) sendMessageToClient(client *AlertClient, message *AlertMessage) {
 	for attempt := 0; attempt < w.maxRetries; attempt++ {
 		err := client.conn.WriteJSON(message)
-		
+
 		if err == nil {
 			return
 		}
 
 		log.Printf("Failed to send alert to client (attempt %d): %v", attempt+1, err)
-		
+
 		if attempt < w.maxRetries-1 {
 			time.Sleep(time.Duration(attempt+1) * 100 * time.Millisecond)
 		}
@@ -228,11 +228,11 @@ func (w *WebSocketAlertStreamer) sendMessageToClient(client *AlertClient, messag
 func (w *WebSocketAlertStreamer) generateAlertMetadata() *AlertMetadata {
 	// This would integrate with your statistics system
 	return &AlertMetadata{
-		TotalAlerts:   w.getTotalAlertsCount(),
-		ActiveAlerts:  w.getActiveAlertsCount(),
-		AlertsLast24h: w.getAlertsLast24h(),
+		TotalAlerts:     w.getTotalAlertsCount(),
+		ActiveAlerts:    w.getActiveAlertsCount(),
+		AlertsLast24h:   w.getAlertsLast24h(),
 		InterfaceStatus: w.getInterfaceStatusMap(),
-		TrendAnalysis: w.getAlertTrendAnalysis(),
+		TrendAnalysis:   w.getAlertTrendAnalysis(),
 	}
 }
 
@@ -270,7 +270,7 @@ func (w *WebSocketAlertStreamer) UnregisterClient(conn *websocket.Conn) {
 		log.Printf("Unregistered alert client: %s", client.userID)
 	}
 	w.clientsMux.Unlock()
-	
+
 	conn.Close()
 }
 
@@ -294,7 +294,7 @@ func (w *WebSocketAlertStreamer) UpdateClientSubscription(conn *websocket.Conn, 
 	if len(subscription.Severities) > 0 {
 		client.severityFilter = subscription.Severities[0] // Use first severity as filter
 	}
-	
+
 	client.interfaceFilter = subscription.Interfaces
 
 	log.Printf("Updated subscriptions for client: %s", client.userID)
@@ -362,7 +362,7 @@ func (w *WebSocketAlertStreamer) cleanupDeadConnections() {
 	defer w.clientsMux.Unlock()
 
 	var toRemove []*websocket.Conn
-	
+
 	for conn, client := range w.clients {
 		if time.Since(client.lastPongReceived) > 3*w.pingInterval {
 			toRemove = append(toRemove, conn)
@@ -390,20 +390,22 @@ func (w *WebSocketAlertStreamer) GetClientStats() map[string]interface{} {
 	defer w.clientsMux.RUnlock()
 
 	stats := map[string]interface{}{
-		"total_clients":        len(w.clients),
+		"total_clients":         len(w.clients),
 		"authenticated_clients": w.countAuthenticatedClients(),
-		"buffer_usage":         len(w.alertBuffer),
-		"buffer_capacity":      w.bufferSize,
+		"buffer_usage":          len(w.alertBuffer),
+		"buffer_capacity":       w.bufferSize,
 	}
 
 	return stats
 }
 
 // Helper methods for metadata generation (would integrate with actual systems)
-func (w *WebSocketAlertStreamer) getTotalAlertsCount() int { return 0 }
+func (w *WebSocketAlertStreamer) getTotalAlertsCount() int  { return 0 }
 func (w *WebSocketAlertStreamer) getActiveAlertsCount() int { return 0 }
-func (w *WebSocketAlertStreamer) getAlertsLast24h() int { return 0 }
-func (w *WebSocketAlertStreamer) getInterfaceStatusMap() map[string]string { return make(map[string]string) }
+func (w *WebSocketAlertStreamer) getAlertsLast24h() int     { return 0 }
+func (w *WebSocketAlertStreamer) getInterfaceStatusMap() map[string]string {
+	return make(map[string]string)
+}
 func (w *WebSocketAlertStreamer) getAlertTrendAnalysis() *AlertTrendAnalysis { return nil }
 
 // countAuthenticatedClients counts authenticated clients

@@ -10,94 +10,94 @@ import (
 
 // AlertEscalationEngine handles alert escalation policies
 type AlertEscalationEngine struct {
-	policies            map[string]*EscalationPolicy
-	activeEscalations   map[string]*ActiveEscalation
-	escalationsMux      sync.RWMutex
-	handlerRegistry     map[string]AlertHandler
-	defaultPolicy       *EscalationPolicy
+	policies                 map[string]*EscalationPolicy
+	activeEscalations        map[string]*ActiveEscalation
+	escalationsMux           sync.RWMutex
+	handlerRegistry          map[string]AlertHandler
+	defaultPolicy            *EscalationPolicy
 	maxConcurrentEscalations int
 }
 
 // EscalationPolicy defines how alerts should be escalated
 type EscalationPolicy struct {
-	ID                string                  `json:"id"`
-	Name              string                  `json:"name"`
-	Description       string                  `json:"description"`
-	Conditions        *EscalationConditions   `json:"conditions"`
-	Levels            []*EscalationLevel      `json:"levels"`
-	MaxEscalationTime time.Duration           `json:"max_escalation_time"`
-	Enabled           bool                    `json:"enabled"`
-	CreatedAt         time.Time               `json:"created_at"`
-	UpdatedAt         time.Time               `json:"updated_at"`
+	ID                string                `json:"id"`
+	Name              string                `json:"name"`
+	Description       string                `json:"description"`
+	Conditions        *EscalationConditions `json:"conditions"`
+	Levels            []*EscalationLevel    `json:"levels"`
+	MaxEscalationTime time.Duration         `json:"max_escalation_time"`
+	Enabled           bool                  `json:"enabled"`
+	CreatedAt         time.Time             `json:"created_at"`
+	UpdatedAt         time.Time             `json:"updated_at"`
 }
 
 // EscalationConditions defines when a policy should be triggered
 type EscalationConditions struct {
-	AlertTypes        []AlertType             `json:"alert_types"`
-	MinSeverity       AlertSeverity           `json:"min_severity"`
-	Interfaces        []string                `json:"interfaces"`
-	TimeWindow        time.Duration           `json:"time_window"`
-	AlertThreshold    int                     `json:"alert_threshold"`
-	BusinessHoursOnly bool                    `json:"business_hours_only"`
+	AlertTypes        []AlertType   `json:"alert_types"`
+	MinSeverity       AlertSeverity `json:"min_severity"`
+	Interfaces        []string      `json:"interfaces"`
+	TimeWindow        time.Duration `json:"time_window"`
+	AlertThreshold    int           `json:"alert_threshold"`
+	BusinessHoursOnly bool          `json:"business_hours_only"`
 }
 
 // EscalationLevel represents a level in the escalation chain
 type EscalationLevel struct {
-	Level             int                     `json:"level"`
-	Name              string                  `json:"name"`
-	Delay             time.Duration           `json:"delay"`
-	Handlers          []string                `json:"handlers"`
-	RequireAck        bool                    `json:"require_ack"`
-	AckTimeout        time.Duration           `json:"ack_timeout"`
-	AutoResolve       bool                    `json:"auto_resolve"`
-	Conditions        *LevelConditions        `json:"conditions,omitempty"`
+	Level       int              `json:"level"`
+	Name        string           `json:"name"`
+	Delay       time.Duration    `json:"delay"`
+	Handlers    []string         `json:"handlers"`
+	RequireAck  bool             `json:"require_ack"`
+	AckTimeout  time.Duration    `json:"ack_timeout"`
+	AutoResolve bool             `json:"auto_resolve"`
+	Conditions  *LevelConditions `json:"conditions,omitempty"`
 }
 
 // LevelConditions defines conditions for specific escalation levels
 type LevelConditions struct {
-	MinDuration       time.Duration           `json:"min_duration"`
-	AlertCount        int                     `json:"alert_count"`
-	SeverityIncrease  bool                    `json:"severity_increase"`
+	MinDuration      time.Duration `json:"min_duration"`
+	AlertCount       int           `json:"alert_count"`
+	SeverityIncrease bool          `json:"severity_increase"`
 }
 
 // ActiveEscalation represents an ongoing escalation
 type ActiveEscalation struct {
-	ID                string                  `json:"id"`
-	PolicyID          string                  `json:"policy_id"`
-	OriginalAlert     *HandshakeAlert         `json:"original_alert"`
-	CurrentLevel      int                     `json:"current_level"`
-	StartTime         time.Time               `json:"start_time"`
-	LastEscalation    time.Time               `json:"last_escalation"`
-	AcknowledgedBy    string                  `json:"acknowledged_by,omitempty"`
-	AcknowledgedAt    time.Time               `json:"acknowledged_at,omitempty"`
-	ResolvedAt        time.Time               `json:"resolved_at,omitempty"`
-	Status            EscalationStatus        `json:"status"`
-	RelatedAlerts     []*HandshakeAlert       `json:"related_alerts"`
-	EscalationHistory []*EscalationEvent      `json:"escalation_history"`
-	Metadata          map[string]interface{}  `json:"metadata"`
+	ID                string                 `json:"id"`
+	PolicyID          string                 `json:"policy_id"`
+	OriginalAlert     *HandshakeAlert        `json:"original_alert"`
+	CurrentLevel      int                    `json:"current_level"`
+	StartTime         time.Time              `json:"start_time"`
+	LastEscalation    time.Time              `json:"last_escalation"`
+	AcknowledgedBy    string                 `json:"acknowledged_by,omitempty"`
+	AcknowledgedAt    time.Time              `json:"acknowledged_at,omitempty"`
+	ResolvedAt        time.Time              `json:"resolved_at,omitempty"`
+	Status            EscalationStatus       `json:"status"`
+	RelatedAlerts     []*HandshakeAlert      `json:"related_alerts"`
+	EscalationHistory []*EscalationEvent     `json:"escalation_history"`
+	Metadata          map[string]interface{} `json:"metadata"`
 }
 
 // EscalationStatus represents the current status of an escalation
 type EscalationStatus string
 
 const (
-	EscalationStatusActive      EscalationStatus = "active"
+	EscalationStatusActive       EscalationStatus = "active"
 	EscalationStatusAcknowledged EscalationStatus = "acknowledged"
-	EscalationStatusResolved    EscalationStatus = "resolved"
-	EscalationStatusTimeout     EscalationStatus = "timeout"
-	EscalationStatusCancelled   EscalationStatus = "cancelled"
+	EscalationStatusResolved     EscalationStatus = "resolved"
+	EscalationStatusTimeout      EscalationStatus = "timeout"
+	EscalationStatusCancelled    EscalationStatus = "cancelled"
 )
 
 // EscalationEvent records events in escalation history
 type EscalationEvent struct {
-	Timestamp   time.Time               `json:"timestamp"`
-	Level       int                     `json:"level"`
-	Action      string                  `json:"action"`
-	HandlerID   string                  `json:"handler_id,omitempty"`
-	UserID      string                  `json:"user_id,omitempty"`
-	Success     bool                    `json:"success"`
-	Error       string                  `json:"error,omitempty"`
-	Metadata    map[string]interface{}  `json:"metadata,omitempty"`
+	Timestamp time.Time              `json:"timestamp"`
+	Level     int                    `json:"level"`
+	Action    string                 `json:"action"`
+	HandlerID string                 `json:"handler_id,omitempty"`
+	UserID    string                 `json:"user_id,omitempty"`
+	Success   bool                   `json:"success"`
+	Error     string                 `json:"error,omitempty"`
+	Metadata  map[string]interface{} `json:"metadata,omitempty"`
 }
 
 // NewAlertEscalationEngine creates a new escalation engine
@@ -107,7 +107,7 @@ func NewAlertEscalationEngine(maxConcurrent int) *AlertEscalationEngine {
 		activeEscalations:        make(map[string]*ActiveEscalation),
 		handlerRegistry:          make(map[string]AlertHandler),
 		maxConcurrentEscalations: maxConcurrent,
-		defaultPolicy:           createDefaultEscalationPolicy(),
+		defaultPolicy:            createDefaultEscalationPolicy(),
 	}
 }
 
@@ -159,15 +159,15 @@ func (e *AlertEscalationEngine) ProcessAlert(ctx context.Context, alert *Handsha
 // startEscalation starts a new escalation
 func (e *AlertEscalationEngine) startEscalation(ctx context.Context, alert *HandshakeAlert, policy *EscalationPolicy) error {
 	escalation := &ActiveEscalation{
-		ID:            e.generateEscalationID(),
-		PolicyID:      policy.ID,
-		OriginalAlert: alert,
-		CurrentLevel:  0,
-		StartTime:     time.Now(),
-		Status:        EscalationStatusActive,
-		RelatedAlerts: []*HandshakeAlert{alert},
+		ID:                e.generateEscalationID(),
+		PolicyID:          policy.ID,
+		OriginalAlert:     alert,
+		CurrentLevel:      0,
+		StartTime:         time.Now(),
+		Status:            EscalationStatusActive,
+		RelatedAlerts:     []*HandshakeAlert{alert},
 		EscalationHistory: []*EscalationEvent{},
-		Metadata:      make(map[string]interface{}),
+		Metadata:          make(map[string]interface{}),
 	}
 
 	e.escalationsMux.Lock()
@@ -194,7 +194,7 @@ func (e *AlertEscalationEngine) runEscalation(ctx context.Context, escalation *A
 		}
 
 		escalationLevel := policy.Levels[level]
-		
+
 		// Wait for delay before escalating to this level
 		if escalationLevel.Delay > 0 && level > 0 {
 			select {
@@ -388,7 +388,7 @@ func (e *AlertEscalationEngine) isBusinessHours() bool {
 	now := time.Now()
 	hour := now.Hour()
 	weekday := now.Weekday()
-	
+
 	// Business hours: 9 AM - 5 PM, Monday - Friday
 	return weekday >= time.Monday && weekday <= time.Friday && hour >= 9 && hour < 17
 }
@@ -448,11 +448,11 @@ func (e *AlertEscalationEngine) waitForAcknowledgment(ctx context.Context, escal
 			if time.Now().After(deadline) {
 				return false
 			}
-			
+
 			e.escalationsMux.RLock()
 			escalation, exists := e.activeEscalations[escalationID]
 			e.escalationsMux.RUnlock()
-			
+
 			if exists && escalation.Status == EscalationStatusAcknowledged {
 				return true
 			}
@@ -487,7 +487,7 @@ func (e *AlertEscalationEngine) cleanupEscalation(escalationID string) {
 	e.escalationsMux.Lock()
 	delete(e.activeEscalations, escalationID)
 	e.escalationsMux.Unlock()
-	
+
 	log.Printf("Cleaned up escalation: %s", escalationID)
 }
 

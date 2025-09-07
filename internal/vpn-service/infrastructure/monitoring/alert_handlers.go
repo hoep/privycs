@@ -13,38 +13,38 @@ import (
 
 // EmailAlertHandler handles alerts via email
 type EmailAlertHandler struct {
-	SMTPHost     string
-	SMTPPort     int
-	Username     string
-	Password     string
-	FromAddress  string
-	ToAddresses  []string
-	Subject      string
-	Template     string
-	MaxRetries   int
-	RetryDelay   time.Duration
+	SMTPHost    string
+	SMTPPort    int
+	Username    string
+	Password    string
+	FromAddress string
+	ToAddresses []string
+	Subject     string
+	Template    string
+	MaxRetries  int
+	RetryDelay  time.Duration
 }
 
 // SlackAlertHandler handles alerts via Slack webhook
 type SlackAlertHandler struct {
-	WebhookURL   string
-	Channel      string
-	Username     string
-	IconEmoji    string
-	MaxRetries   int
-	RetryDelay   time.Duration
-	HTTPTimeout  time.Duration
+	WebhookURL  string
+	Channel     string
+	Username    string
+	IconEmoji   string
+	MaxRetries  int
+	RetryDelay  time.Duration
+	HTTPTimeout time.Duration
 }
 
 // WebhookAlertHandler handles generic webhook alerts
 type WebhookAlertHandler struct {
-	URL          string
-	Method       string
-	Headers      map[string]string
-	MaxRetries   int
-	RetryDelay   time.Duration
-	HTTPTimeout  time.Duration
-	AuthToken    string
+	URL         string
+	Method      string
+	Headers     map[string]string
+	MaxRetries  int
+	RetryDelay  time.Duration
+	HTTPTimeout time.Duration
+	AuthToken   string
 }
 
 // DatabaseAlertHandler stores alerts in database for audit trail
@@ -83,7 +83,7 @@ func (e *EmailAlertHandler) sendEmailWithRetry(ctx context.Context, alert *Hands
 	err := e.sendEmail(ctx, alert)
 	if err != nil {
 		log.Printf("Email send attempt %d failed: %v", attempt+1, err)
-		
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -98,7 +98,7 @@ func (e *EmailAlertHandler) sendEmailWithRetry(ctx context.Context, alert *Hands
 // sendEmail sends the actual email
 func (e *EmailAlertHandler) sendEmail(ctx context.Context, alert *HandshakeAlert) error {
 	auth := smtp.PlainAuth("", e.Username, e.Password, e.SMTPHost)
-	
+
 	body := e.formatEmailBody(alert)
 	msg := e.buildEmailMessage(alert, body)
 
@@ -122,15 +122,15 @@ Metadata:
 
 ---
 Privycs VPN Monitoring System
-`, alert.Type, alert.Severity, alert.InterfaceID, alert.PeerID, 
-   alert.Message, alert.Timestamp.Format(time.RFC3339), 
-   e.formatMetadata(alert.Metadata))
+`, alert.Type, alert.Severity, alert.InterfaceID, alert.PeerID,
+		alert.Message, alert.Timestamp.Format(time.RFC3339),
+		e.formatMetadata(alert.Metadata))
 }
 
 // buildEmailMessage builds the complete email message
 func (e *EmailAlertHandler) buildEmailMessage(alert *HandshakeAlert, body string) string {
 	subject := fmt.Sprintf("[%s] %s - %s", alert.Severity, e.Subject, alert.Type)
-	
+
 	return fmt.Sprintf(`To: %s
 Subject: %s
 Content-Type: text/plain; charset=UTF-8
@@ -174,7 +174,7 @@ func (s *SlackAlertHandler) sendSlackMessageWithRetry(ctx context.Context, alert
 	err := s.sendSlackMessage(ctx, alert)
 	if err != nil {
 		log.Printf("Slack send attempt %d failed: %v", attempt+1, err)
-		
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -189,7 +189,7 @@ func (s *SlackAlertHandler) sendSlackMessageWithRetry(ctx context.Context, alert
 // sendSlackMessage sends the actual Slack message
 func (s *SlackAlertHandler) sendSlackMessage(ctx context.Context, alert *HandshakeAlert) error {
 	payload := s.buildSlackPayload(alert)
-	
+
 	jsonPayload, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("failed to marshal Slack payload: %w", err)
@@ -222,10 +222,10 @@ func (s *SlackAlertHandler) sendSlackMessage(ctx context.Context, alert *Handsha
 // buildSlackPayload builds the Slack message payload
 func (s *SlackAlertHandler) buildSlackPayload(alert *HandshakeAlert) map[string]interface{} {
 	color := s.getSeverityColor(alert.Severity)
-	
+
 	return map[string]interface{}{
-		"channel":   s.Channel,
-		"username":  s.Username,
+		"channel":    s.Channel,
+		"username":   s.Username,
 		"icon_emoji": s.IconEmoji,
 		"attachments": []map[string]interface{}{
 			{
@@ -259,7 +259,7 @@ func (s *SlackAlertHandler) buildSlackPayload(alert *HandshakeAlert) map[string]
 					},
 				},
 				"footer": "Privycs VPN Monitoring",
-				"ts": alert.Timestamp.Unix(),
+				"ts":     alert.Timestamp.Unix(),
 			},
 		},
 	}
@@ -306,7 +306,7 @@ func (w *WebhookAlertHandler) sendWebhookWithRetry(ctx context.Context, alert *H
 	err := w.sendWebhook(ctx, alert)
 	if err != nil {
 		log.Printf("Webhook send attempt %d failed: %v", attempt+1, err)
-		
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -334,7 +334,7 @@ func (w *WebhookAlertHandler) sendWebhook(ctx context.Context, alert *HandshakeA
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	
+
 	if w.AuthToken != "" {
 		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", w.AuthToken))
 	}
@@ -359,14 +359,14 @@ func (w *WebhookAlertHandler) sendWebhook(ctx context.Context, alert *HandshakeA
 
 // Configuration structures for alert handlers
 type EmailConfig struct {
-	SMTPHost     string   `yaml:"smtp_host"`
-	SMTPPort     int      `yaml:"smtp_port"`
-	Username     string   `yaml:"username"`
-	Password     string   `yaml:"password"`
-	FromAddress  string   `yaml:"from_address"`
-	ToAddresses  []string `yaml:"to_addresses"`
-	Subject      string   `yaml:"subject"`
-	Template     string   `yaml:"template"`
+	SMTPHost    string   `yaml:"smtp_host"`
+	SMTPPort    int      `yaml:"smtp_port"`
+	Username    string   `yaml:"username"`
+	Password    string   `yaml:"password"`
+	FromAddress string   `yaml:"from_address"`
+	ToAddresses []string `yaml:"to_addresses"`
+	Subject     string   `yaml:"subject"`
+	Template    string   `yaml:"template"`
 }
 
 type SlackConfig struct {
