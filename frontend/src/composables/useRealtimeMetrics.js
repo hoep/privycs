@@ -1,0 +1,317 @@
+import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
+
+/**
+ * Vue 3 Composable for real-time metrics via WebSocket
+ * Provides reactive system metrics from Agent with automatic reconnection
+ * 
+ * ULTRATHINK Implementation:
+ * - Automatic reconnection with exponential backoff
+ * - Error handling and status tracking
+ * - Reactive data updates
+ * - Memory leak prevention
+ * - Performance optimized
+ */
+export function useRealtimeMetrics(options = {}) {
+  // Configuration
+  const config = {
+    url: options.url || 'ws://localhost:8081/ws/metrics',
+    reconnectInterval: options.reconnectInterval || 3000,
+    maxReconnectAttempts: options.maxReconnectAttempts || 10,
+    heartbeatInterval: options.heartbeatInterval || 30000,
+    ...options
+  }
+
+  // Connection state
+  const isConnected = ref(false)
+  const isConnecting = ref(false)
+  const connectionError = ref(null)
+  const lastConnected = ref(null)
+  const reconnectAttempts = ref(0)
+
+  // Raw metrics data - reactive
+  const rawMetrics = ref(null)
+  const lastUpdate = ref(null)
+
+  // WebSocket instance
+  let websocket = null
+  let reconnectTimer = null
+  let heartbeatTimer = null
+
+  // Processed metrics - computed for performance
+  const metrics = computed(() => {
+    if (!rawMetrics.value?.data?.system) return null
+    
+    const system = rawMetrics.value.data.system
+    return {
+      agent: {
+        id: rawMetrics.value.agent_id,
+        location: rawMetrics.value.location,
+        timestamp: rawMetrics.value.timestamp
+      },
+      system: {
+        cpu: system.cpu,
+        memory: system.memory,
+        network: system.network,
+        disk: system.disk,
+        vpn: system.vpn,
+        processes: system.processes,
+        uptime: system.uptime,
+        loadAvg: system.load_avg
+      }
+    }
+  })
+
+  // System health computed metrics
+  const systemHealth = computed(() => {
+    if (!metrics.value) return null
+
+    const cpu = metrics.value.system.cpu
+    const memory = metrics.value.system.memory
+    const vpn = metrics.value.system.vpn
+
+    // Calculate overall health score (0-100)
+    let healthScore = 100
+
+    // CPU health impact
+    if (cpu.usage > 90) healthScore -= 30
+    else if (cpu.usage > 75) healthScore -= 15
+    else if (cpu.usage > 60) healthScore -= 5
+
+    // Memory health impact
+    if (memory.used_percent > 95) healthScore -= 25
+    else if (memory.used_percent > 85) healthScore -= 10
+    else if (memory.used_percent > 75) healthScore -= 5
+
+    // VPN health impact
+    if (vpn.active_connections === 0) healthScore -= 20
+    else if (vpn.performance.packet_loss > 5) healthScore -= 15
+    else if (vpn.performance.latency > 100) healthScore -= 10
+
+    return {
+      score: Math.max(0, Math.min(100, healthScore)),
+      status: healthScore > 80 ? 'excellent' : 
+              healthScore > 60 ? 'good' : 
+              healthScore > 40 ? 'warning' : 'critical',
+      issues: getHealthIssues(cpu, memory, vpn)
+    }
+  })
+
+  // Performance metrics for dashboard
+  const performanceMetrics = computed(() => {
+    if (!metrics.value) return null
+
+    return {
+      cpu: {
+        current: metrics.value.system.cpu.usage,
+        status: getCPUStatus(metrics.value.system.cpu.usage),
+        trend: 'stable' // TODO: Implement trend calculation
+      },
+      memory: {
+        current: metrics.value.system.memory.used_percent,
+        status: getMemoryStatus(metrics.value.system.memory.used_percent),
+        trend: 'stable'
+      },
+      network: {
+        totalTraffic: formatBytes(
+          metrics.value.system.network.total_rx_bytes + 
+          metrics.value.system.network.total_tx_bytes
+        ),
+        interfaces: metrics.value.system.network.interfaces.length,
+        connections: metrics.value.system.network.connections
+      },
+      vpn: {
+        connections: metrics.value.system.vpn.active_connections,
+        peers: metrics.value.system.vpn.total_peers,
+        throughput: `${metrics.value.system.vpn.traffic.throughput_mbps.toFixed(1)} Mbps`,
+        latency: `${metrics.value.system.vpn.performance.latency.toFixed(1)}ms`,
+        availability: `${metrics.value.system.vpn.performance.availability.toFixed(2)}%`
+      }
+    }
+  })
+
+  // Connection management
+  const connect = () => {
+    if (isConnecting.value || isConnected.value) return
+
+    isConnecting.value = true
+    connectionError.value = null
+
+    try {
+      websocket = new WebSocket(config.url)
+
+      websocket.onopen = () => {
+        console.log('WebSocket connected to metrics service')
+        isConnected.value = true
+        isConnecting.value = false
+        lastConnected.value = new Date()
+        reconnectAttempts.value = 0
+        connectionError.value = null
+
+        // Start heartbeat
+        startHeartbeat()
+      }
+
+      websocket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data)
+          if (data.type === 'system_metrics') {
+            rawMetrics.value = data
+            lastUpdate.value = new Date()
+          }
+        } catch (error) {
+          console.error('Error parsing WebSocket message:', error)
+        }
+      }
+
+      websocket.onclose = (event) => {
+        console.log('WebSocket connection closed:', event.code, event.reason)
+        isConnected.value = false
+        isConnecting.value = false
+        stopHeartbeat()
+
+        // Auto-reconnect if not intentionally closed
+        if (event.code !== 1000 && reconnectAttempts.value < config.maxReconnectAttempts) {
+          scheduleReconnect()
+        }
+      }
+
+      websocket.onerror = (error) => {
+        console.error('WebSocket error:', error)
+        connectionError.value = 'WebSocket connection error'
+        isConnecting.value = false
+      }
+
+    } catch (error) {
+      console.error('Failed to create WebSocket connection:', error)
+      connectionError.value = error.message
+      isConnecting.value = false
+    }
+  }
+
+  const disconnect = () => {
+    if (websocket) {
+      websocket.close(1000, 'Manual disconnect')
+      websocket = null
+    }
+    clearReconnectTimer()
+    stopHeartbeat()
+    isConnected.value = false
+    isConnecting.value = false
+  }
+
+  const scheduleReconnect = () => {
+    if (reconnectTimer) return
+
+    reconnectAttempts.value++
+    const delay = Math.min(1000 * Math.pow(2, reconnectAttempts.value), 30000) // Exponential backoff, max 30s
+
+    console.log(`Reconnecting to metrics service in ${delay}ms (attempt ${reconnectAttempts.value})`)
+    
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      connect()
+    }, delay)
+  }
+
+  const clearReconnectTimer = () => {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer)
+      reconnectTimer = null
+    }
+  }
+
+  const startHeartbeat = () => {
+    heartbeatTimer = setInterval(() => {
+      if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify({ type: 'ping' }))
+      }
+    }, config.heartbeatInterval)
+  }
+
+  const stopHeartbeat = () => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer)
+      heartbeatTimer = null
+    }
+  }
+
+  // Lifecycle management
+  onMounted(() => {
+    connect()
+  })
+
+  onUnmounted(() => {
+    disconnect()
+  })
+
+  // Helper functions
+  function getHealthIssues(cpu, memory, vpn) {
+    const issues = []
+    
+    if (cpu.usage > 90) issues.push('High CPU usage')
+    if (memory.used_percent > 95) issues.push('Critical memory usage')
+    if (vpn.active_connections === 0) issues.push('No VPN connections')
+    if (vpn.performance.packet_loss > 5) issues.push('High packet loss')
+    if (vpn.performance.latency > 100) issues.push('High latency')
+    
+    return issues
+  }
+
+  function getCPUStatus(usage) {
+    if (usage > 90) return 'critical'
+    if (usage > 75) return 'warning'
+    if (usage > 50) return 'moderate'
+    return 'good'
+  }
+
+  function getMemoryStatus(usage) {
+    if (usage > 95) return 'critical'
+    if (usage > 85) return 'warning'
+    if (usage > 75) return 'moderate'
+    return 'good'
+  }
+
+  function formatBytes(bytes) {
+    if (bytes === 0) return '0 Bytes'
+    const k = 1024
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
+    const i = Math.floor(Math.log(bytes) / Math.log(k))
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+  }
+
+  // Public API
+  return {
+    // Connection state
+    isConnected: readonly(isConnected),
+    isConnecting: readonly(isConnecting),
+    connectionError: readonly(connectionError),
+    lastConnected: readonly(lastConnected),
+    lastUpdate: readonly(lastUpdate),
+    reconnectAttempts: readonly(reconnectAttempts),
+
+    // Metrics data
+    metrics: readonly(metrics),
+    rawMetrics: readonly(rawMetrics),
+    systemHealth: readonly(systemHealth),
+    performanceMetrics: readonly(performanceMetrics),
+
+    // Connection control
+    connect,
+    disconnect,
+    
+    // Status helpers
+    isHealthy: computed(() => systemHealth.value?.score > 70),
+    hasMetrics: computed(() => !!metrics.value),
+    connectionStatus: computed(() => {
+      if (isConnected.value) return 'connected'
+      if (isConnecting.value) return 'connecting'
+      if (connectionError.value) return 'error'
+      return 'disconnected'
+    })
+  }
+}
+
+// Helper function to make refs readonly
+function readonly(ref) {
+  return computed(() => ref.value)
+}

@@ -1,0 +1,365 @@
+<template>
+  <div class="realtime-alerts-panel">
+    <!-- Header -->
+    <div class="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="flex items-center space-x-3">
+        <h3 class="text-lg font-medium text-text">System Alerts</h3>
+        <div :class="systemStatusClass" class="flex items-center space-x-2">
+          <div class="status-indicator"></div>
+          <span class="text-xs font-medium capitalize">{{ systemStatus }}</span>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2">
+        <div class="text-xs text-text-secondary">
+          {{ alertStats.total }} alerts • {{ alertStats.last24h }} today
+        </div>
+        <div class="relative">
+          <button
+            @click="showAlertMenu = !showAlertMenu"
+            class="p-1 text-text-secondary hover:text-text rounded"
+          >
+            <EllipsisVerticalIcon class="w-4 h-4" />
+          </button>
+          <div
+            v-if="showAlertMenu"
+            class="absolute right-0 top-8 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10"
+          >
+            <div class="p-2">
+              <button
+                @click="clearResolvedAlerts"
+                class="w-full text-left px-3 py-2 text-sm text-text hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+              >
+                Clear Resolved
+              </button>
+              <button
+                @click="clearAllAlerts"
+                class="w-full text-left px-3 py-2 text-sm text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-900/20 rounded"
+              >
+                Clear All
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Statistics -->
+    <div class="p-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+      <div class="grid grid-cols-4 gap-4">
+        <div class="text-center">
+          <div class="text-sm font-medium text-text">{{ criticalAlertCount }}</div>
+          <div class="text-xs text-danger-600">Critical</div>
+        </div>
+        <div class="text-center">
+          <div class="text-sm font-medium text-text">{{ warningAlertCount }}</div>
+          <div class="text-xs text-warning-600">Warning</div>
+        </div>
+        <div class="text-center">
+          <div class="text-sm font-medium text-text">{{ alertStats.lastHour }}</div>
+          <div class="text-xs text-text-secondary">Last Hour</div>
+        </div>
+        <div class="text-center">
+          <div class="text-sm font-medium text-text">{{ alertStats.resolved }}</div>
+          <div class="text-xs text-green-600">Resolved</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Alerts -->
+    <div class="active-alerts-section">
+      <div v-if="hasActiveAlerts" class="divide-y divide-gray-200 dark:divide-gray-700">
+        <div
+          v-for="alert in activeAlerts"
+          :key="alert.id"
+          class="alert-item"
+          :class="alertItemClass(alert)"
+        >
+          <div class="flex items-start space-x-3 p-4">
+            <!-- Alert Icon -->
+            <div class="flex-shrink-0 mt-0.5">
+              <div :class="alertIconClass(alert)" class="p-2 rounded-full">
+                <component :is="getAlertIcon(alert)" class="w-4 h-4" />
+              </div>
+            </div>
+
+            <!-- Alert Content -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between">
+                <div class="flex-1">
+                  <h4 class="text-sm font-medium text-text">{{ alert.title }}</h4>
+                  <p class="text-xs text-text-secondary mt-1">{{ alert.message }}</p>
+                  <div class="flex items-center space-x-4 mt-2 text-xs text-text-secondary">
+                    <span>{{ formatAlertTime(alert.timestamp) }}</span>
+                    <span class="capitalize">{{ alert.category }}</span>
+                    <span v-if="alert.value !== undefined">
+                      Value: {{ formatAlertValue(alert) }}
+                    </span>
+                  </div>
+                </div>
+                
+                <!-- Alert Actions -->
+                <div class="flex items-center space-x-1 ml-4">
+                  <button
+                    v-if="!alert.acknowledgedAt"
+                    @click="acknowledgeAlert(alert.id)"
+                    class="p-1 text-text-secondary hover:text-text rounded"
+                    title="Acknowledge"
+                  >
+                    <CheckIcon class="w-4 h-4" />
+                  </button>
+                  <button
+                    @click="dismissAlert(alert.id)"
+                    class="p-1 text-text-secondary hover:text-danger-600 rounded"
+                    title="Dismiss"
+                  >
+                    <XMarkIcon class="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <!-- Alert Actions -->
+              <div v-if="alert.actions && alert.actions.length > 0" class="mt-3">
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    v-for="action in alert.actions"
+                    :key="action.action"
+                    @click="handleAlertAction(action, alert)"
+                    class="text-xs px-2 py-1 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300 rounded hover:bg-primary-100 dark:hover:bg-primary-900/30"
+                  >
+                    {{ action.label }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Acknowledged Status -->
+              <div v-if="alert.acknowledgedAt" class="mt-2 flex items-center space-x-2 text-xs text-green-600">
+                <CheckCircleIcon class="w-3 h-3" />
+                <span>Acknowledged {{ formatAlertTime(alert.acknowledgedAt) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- No Active Alerts -->
+      <div v-else class="p-12 text-center">
+        <ShieldCheckIcon class="h-12 w-12 text-green-500 mx-auto" />
+        <p class="text-text mt-4">All systems operational</p>
+        <p class="text-text-secondary text-sm mt-1">No active alerts</p>
+      </div>
+    </div>
+
+    <!-- Recent Resolved Alerts -->
+    <div v-if="recentResolvedAlerts.length > 0" class="border-t border-gray-200 dark:border-gray-700">
+      <div class="p-4">
+        <h4 class="text-sm font-medium text-text mb-3">Recently Resolved</h4>
+        <div class="space-y-2">
+          <div
+            v-for="alert in recentResolvedAlerts"
+            :key="alert.id"
+            class="flex items-center justify-between p-2 bg-green-50 dark:bg-green-900/20 rounded text-xs"
+          >
+            <div class="flex items-center space-x-2">
+              <CheckCircleIcon class="w-3 h-3 text-green-500" />
+              <span class="text-text">{{ alert.title }}</span>
+            </div>
+            <span class="text-text-secondary">{{ formatAlertTime(alert.resolvedAt) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onClickOutside } from 'vue'
+import {
+  ExclamationTriangleIcon,
+  ExclamationCircleIcon,
+  ShieldCheckIcon,
+  CheckIcon,
+  CheckCircleIcon,
+  XMarkIcon,
+  EllipsisVerticalIcon,
+  CpuChipIcon,
+  CircuitBoardIcon,
+  GlobeAltIcon,
+  SignalIcon,
+  ClockIcon,
+} from '@heroicons/vue/24/outline'
+
+import { useRealtimeAlerts } from '@/composables/useRealtimeAlerts'
+
+// Props
+const props = defineProps({
+  metrics: {
+    type: Object,
+    default: null
+  }
+})
+
+// Initialize alerts system
+const {
+  alerts,
+  activeAlerts,
+  alertStats,
+  systemStatus,
+  monitorMetrics,
+  acknowledgeAlert,
+  dismissAlert,
+  clearAllAlerts,
+  clearResolvedAlerts,
+  hasActiveAlerts,
+  criticalAlertCount,
+  warningAlertCount
+} = useRealtimeAlerts()
+
+// Component state
+const showAlertMenu = ref(false)
+
+// Monitor metrics when they change
+watch(() => props.metrics, (newMetrics) => {
+  if (newMetrics) {
+    monitorMetrics(newMetrics)
+  }
+}, { immediate: true })
+
+// Computed properties
+const systemStatusClass = computed(() => {
+  const base = 'px-3 py-1 rounded-full text-xs'
+  const statusColors = {
+    'healthy': `${base} bg-green-50 text-green-700 dark:bg-green-900 dark:text-green-300`,
+    'warning': `${base} bg-yellow-50 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300`,
+    'critical': `${base} bg-red-50 text-red-700 dark:bg-red-900 dark:text-red-300`
+  }
+  return statusColors[systemStatus.value] || statusColors['healthy']
+})
+
+const recentResolvedAlerts = computed(() => {
+  return alerts.value
+    .filter(alert => alert.resolved && alert.resolvedAt)
+    .slice(0, 5)
+    .sort((a, b) => b.resolvedAt - a.resolvedAt)
+})
+
+// Alert styling functions
+function alertItemClass(alert) {
+  const base = 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
+  if (alert.severity === 'critical') {
+    return `${base} border-l-4 border-red-500 bg-red-50/30 dark:bg-red-900/10`
+  } else if (alert.severity === 'warning') {
+    return `${base} border-l-4 border-yellow-500 bg-yellow-50/30 dark:bg-yellow-900/10`
+  }
+  return base
+}
+
+function alertIconClass(alert) {
+  if (alert.severity === 'critical') {
+    return 'bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300'
+  } else if (alert.severity === 'warning') {
+    return 'bg-yellow-100 text-yellow-600 dark:bg-yellow-900 dark:text-yellow-300'
+  }
+  return 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300'
+}
+
+function getAlertIcon(alert) {
+  const iconMap = {
+    'cpu': CpuChipIcon,
+    'memory': CircuitBoardIcon,
+    'network': GlobeAltIcon,
+    'vpn': ShieldCheckIcon,
+    'latency': ClockIcon,
+    'packet_loss': SignalIcon,
+    'availability': ShieldCheckIcon
+  }
+  return iconMap[alert.icon] || ExclamationTriangleIcon
+}
+
+// Utility functions
+function formatAlertTime(timestamp) {
+  if (!timestamp) return 'unknown'
+  const date = new Date(timestamp)
+  const now = new Date()
+  const diffInSeconds = Math.floor((now - date) / 1000)
+  
+  if (diffInSeconds < 60) return `${diffInSeconds}s ago`
+  if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`
+  if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`
+  return date.toLocaleDateString()
+}
+
+function formatAlertValue(alert) {
+  if (alert.value === undefined) return ''
+  
+  if (alert.type.includes('cpu') || alert.type.includes('memory')) {
+    return `${alert.value.toFixed(1)}%`
+  } else if (alert.type.includes('latency')) {
+    return `${alert.value.toFixed(1)}ms`
+  } else if (alert.type.includes('packet_loss')) {
+    return `${alert.value.toFixed(2)}%`
+  } else if (alert.type.includes('availability')) {
+    return `${alert.value.toFixed(2)}%`
+  }
+  
+  return alert.value.toString()
+}
+
+function handleAlertAction(action, alert) {
+  console.log('Alert action triggered:', action.action, 'for alert:', alert.id)
+  
+  // Handle predefined actions
+  switch (action.action) {
+    case 'view_processes':
+      // Navigate to processes view
+      console.log('Navigate to processes view')
+      break
+    case 'view_cpu_details':
+      // Navigate to CPU details
+      console.log('Navigate to CPU details')
+      break
+    case 'view_memory_details':
+      // Navigate to memory details
+      console.log('Navigate to memory details')
+      break
+    case 'free_memory':
+      // Trigger memory cleanup
+      console.log('Trigger memory cleanup')
+      break
+    case 'check_vpn_config':
+      // Navigate to VPN configuration
+      console.log('Navigate to VPN configuration')
+      break
+    case 'restart_vpn':
+      // Restart VPN service
+      console.log('Restart VPN service')
+      break
+    case 'check_interface':
+      // Check network interface
+      console.log('Check network interface:', action.params?.interface)
+      break
+    default:
+      console.log('Custom action:', action.action)
+  }
+}
+
+// Close menu when clicking outside
+const menuRef = ref(null)
+onClickOutside(menuRef, () => {
+  showAlertMenu.value = false
+})
+</script>
+
+<style scoped>
+.realtime-alerts-panel {
+  @apply bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700;
+}
+
+.status-indicator {
+  @apply w-2 h-2 rounded-full animate-pulse;
+  background-color: currentColor;
+}
+
+.alert-item {
+  @apply transition-colors duration-200;
+}
+</style>

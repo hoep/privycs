@@ -65,6 +65,16 @@
       </div>
     </div>
 
+    <!-- Real-time Metrics Panel -->
+    <div class="mt-8">
+      <RealtimeMetricsPanel />
+    </div>
+
+    <!-- Real-time Alerts Panel -->
+    <div class="mt-6">
+      <RealtimeAlertsPanel :metrics="currentMetrics" />
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
       <!-- Recent Servers -->
       <div class="card">
@@ -207,6 +217,13 @@ import {
   UserPlusIcon,
   ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
+
+import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
+import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
+import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
+
+// Initialize real-time metrics for alerts
+const { metrics: currentMetrics } = useRealtimeMetrics()
 
 // Real data from API Gateway
 const stats = ref([

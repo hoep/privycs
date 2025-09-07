@@ -18,7 +18,9 @@ type Agent struct {
 	location          string
 	vpnManager        *vpn.AgentVPNManager
 	deploymentService *vpn.RemoteDeploymentService
+	metricsService    *vpn.MetricsWebSocketService
 	apiPort           int
+	metricsPort       int
 	monitoringEnabled bool
 }
 
@@ -26,13 +28,16 @@ type Agent struct {
 func NewAgent(serverID, location string, apiPort int) *Agent {
 	vpnManager := vpn.NewAgentVPNManager(serverID, location)
 	deploymentService := vpn.NewRemoteDeploymentService(vpnManager, apiPort)
+	metricsService := vpn.NewMetricsWebSocketService(vpnManager)
 
 	return &Agent{
 		serverID:          serverID,
 		location:          location,
 		vpnManager:        vpnManager,
 		deploymentService: deploymentService,
+		metricsService:    metricsService,
 		apiPort:           apiPort,
+		metricsPort:       8081, // WebSocket metrics on separate port
 		monitoringEnabled: true,
 	}
 }
@@ -53,6 +58,14 @@ func (a *Agent) Start(ctx context.Context) error {
 	}
 	log.Printf("Remote deployment service started on port %d", a.apiPort)
 
+	// Start metrics WebSocket service
+	go func() {
+		if err := a.metricsService.Start(a.metricsPort); err != nil {
+			log.Printf("Error starting metrics service: %v", err)
+		}
+	}()
+	log.Printf("Metrics WebSocket service started on port %d", a.metricsPort)
+
 	// Setup health monitoring
 	if a.monitoringEnabled {
 		a.setupHealthMonitoring()
@@ -71,6 +84,10 @@ func (a *Agent) Stop(ctx context.Context) error {
 	if err := a.deploymentService.Stop(ctx); err != nil {
 		log.Printf("Error stopping deployment service: %v", err)
 	}
+
+	// Stop metrics service
+	a.metricsService.Stop()
+	log.Println("Metrics WebSocket service stopped")
 
 	// Stop VPN manager
 	if err := a.vpnManager.Stop(ctx); err != nil {
