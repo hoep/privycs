@@ -198,7 +198,7 @@ func (c *Certificate) DaysUntilExpiry() int {
 		return -1
 	}
 	duration := time.Until(c.NotAfter)
-	return int(duration.Hours() / 24)
+	return int(duration.Hours()/24 + 0.5) // Add 0.5 for proper rounding
 }
 
 // Activate activates the certificate

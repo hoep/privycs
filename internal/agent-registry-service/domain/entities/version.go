@@ -168,7 +168,7 @@ func (v *Version) IsSupportEnded() bool {
 
 // RequiresMandatoryUpdate returns true if this is a mandatory update
 func (v *Version) RequiresMandatoryUpdate() bool {
-	return v.MandatoryUpdate || v.UpdatePriority == UpdatePriorityCritical
+	return v.MandatoryUpdate || v.UpdatePriority == UpdatePriorityCritical || v.UpdatePriority == UpdatePriorityMandatory
 }
 
 // GetDisplayName returns the display name for the version
