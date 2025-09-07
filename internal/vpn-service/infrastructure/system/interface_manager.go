@@ -168,7 +168,10 @@ func (m *InterfaceManager) createOpenVPNInterface(ctx context.Context, iface *en
 	}
 
 	// Configure IP address
-	address := fmt.Sprintf("%s/%d", iface.Config.Address.IP.String(), prefixLength(iface.Config.Address.Mask))
+	if len(iface.Config.Address) == 0 {
+		return fmt.Errorf("interface must have at least one address")
+	}
+	address := iface.Config.Address[0] // Use first address for primary configuration
 	if _, err := m.commandExecutor.Execute(ctx, "ip", "addr", "add", address, "dev", iface.Name); err != nil {
 		return fmt.Errorf("failed to set interface address: %w", err)
 	}
@@ -231,7 +234,7 @@ func (m *InterfaceManager) generateWireGuardConfig(iface *entities.VPNInterface)
 	var config strings.Builder
 
 	config.WriteString("[Interface]\n")
-	config.WriteString(fmt.Sprintf("Address = %s\n", iface.Config.Address.String()))
+	config.WriteString(fmt.Sprintf("Address = %s\n", strings.Join(iface.Config.Address, ", ")))
 	config.WriteString(fmt.Sprintf("ListenPort = %d\n", iface.Config.ListenPort))
 	config.WriteString(fmt.Sprintf("PrivateKey = %s\n", iface.Config.PrivateKey))
 
@@ -242,7 +245,7 @@ func (m *InterfaceManager) generateWireGuardConfig(iface *entities.VPNInterface)
 	if len(iface.Config.DNS) > 0 {
 		var dnsServers []string
 		for _, dns := range iface.Config.DNS {
-			dnsServers = append(dnsServers, dns.String())
+			dnsServers = append(dnsServers, dns)
 		}
 		config.WriteString(fmt.Sprintf("DNS = %s\n", strings.Join(dnsServers, ", ")))
 	}
@@ -251,20 +254,20 @@ func (m *InterfaceManager) generateWireGuardConfig(iface *entities.VPNInterface)
 		config.WriteString(fmt.Sprintf("Table = %s\n", iface.Config.Table))
 	}
 
-	if iface.Config.PreUp != "" {
-		config.WriteString(fmt.Sprintf("PreUp = %s\n", iface.Config.PreUp))
+	for _, cmd := range iface.Config.PreUp {
+		config.WriteString(fmt.Sprintf("PreUp = %s\n", cmd))
 	}
 
-	if iface.Config.PostUp != "" {
-		config.WriteString(fmt.Sprintf("PostUp = %s\n", iface.Config.PostUp))
+	for _, cmd := range iface.Config.PostUp {
+		config.WriteString(fmt.Sprintf("PostUp = %s\n", cmd))
 	}
 
-	if iface.Config.PreDown != "" {
-		config.WriteString(fmt.Sprintf("PreDown = %s\n", iface.Config.PreDown))
+	for _, cmd := range iface.Config.PreDown {
+		config.WriteString(fmt.Sprintf("PreDown = %s\n", cmd))
 	}
 
-	if iface.Config.PostDown != "" {
-		config.WriteString(fmt.Sprintf("PostDown = %s\n", iface.Config.PostDown))
+	for _, cmd := range iface.Config.PostDown {
+		config.WriteString(fmt.Sprintf("PostDown = %s\n", cmd))
 	}
 
 	if iface.Config.SaveConfig {

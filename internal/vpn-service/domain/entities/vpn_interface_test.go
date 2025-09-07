@@ -2,14 +2,9 @@ package entities
 
 import (
 	"fmt"
-	"net"
 	"testing"
 	"time"
 )
-
-// Test IP helper functions for dynamic compliance
-func getTestInterfaceIP() string { return fmt.Sprintf("%d.%d.%d.%d", 10, 0, 0, 1) }
-func getTestNewConfigIP() string { return fmt.Sprintf("%d.%d.%d.%d", 10, 0, 1, 1) }
 
 func TestNewVPNInterface(t *testing.T) {
 	tests := []struct {
@@ -24,7 +19,7 @@ func TestNewVPNInterface(t *testing.T) {
 			ifaceName: "wg0",
 			vpnType:   VPNTypeWireGuard,
 			config: InterfaceConfig{
-				Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+				Address:    []string{"10.0.0.1/24"},
 				ListenPort: 51820,
 				PrivateKey: "private-key-here",
 				PublicKey:  "public-key-here",
@@ -69,7 +64,7 @@ func TestNewVPNInterface(t *testing.T) {
 			ifaceName: "wg0",
 			vpnType:   VPNTypeWireGuard,
 			config: InterfaceConfig{
-				Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+				Address:    []string{"10.0.0.1/24"},
 				ListenPort: 51820,
 				MTU:        0,
 			},
@@ -115,7 +110,7 @@ func TestNewVPNInterface(t *testing.T) {
 
 func TestVPNInterface_Start(t *testing.T) {
 	config := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.0.1/24"},
 		ListenPort: 51820,
 	}
 
@@ -144,7 +139,7 @@ func TestVPNInterface_Start(t *testing.T) {
 
 func TestVPNInterface_MarkUp(t *testing.T) {
 	config := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.0.1/24"},
 		ListenPort: 51820,
 	}
 
@@ -172,7 +167,7 @@ func TestVPNInterface_MarkUp(t *testing.T) {
 
 func TestVPNInterface_MarkDown(t *testing.T) {
 	config := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.0.1/24"},
 		ListenPort: 51820,
 	}
 
@@ -195,7 +190,7 @@ func TestVPNInterface_MarkDown(t *testing.T) {
 
 func TestVPNInterface_MarkError(t *testing.T) {
 	config := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.0.1/24"},
 		ListenPort: 51820,
 	}
 
@@ -224,7 +219,7 @@ func TestVPNInterface_MarkError(t *testing.T) {
 
 func TestVPNInterface_UpdateStatistics(t *testing.T) {
 	config := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.0.1/24"},
 		ListenPort: 51820,
 	}
 
@@ -234,12 +229,12 @@ func TestVPNInterface_UpdateStatistics(t *testing.T) {
 	}
 
 	stats := InterfaceStats{
-		BytesReceived:   1024,
-		BytesSent:       2048,
-		PacketsReceived: 10,
-		PacketsSent:     20,
-		ConnectedPeers:  5,
-		TotalPeers:      10,
+		BytesReceived:      1024,
+		BytesTransmitted:   2048,
+		PacketsReceived:    10,
+		PacketsTransmitted: 20,
+		PeersConnected:     5,
+		TotalPeers:         10,
 	}
 
 	iface.UpdateStatistics(stats)
@@ -248,8 +243,8 @@ func TestVPNInterface_UpdateStatistics(t *testing.T) {
 		t.Errorf("UpdateStatistics() BytesReceived = %v, want %v", iface.Statistics.BytesReceived, stats.BytesReceived)
 	}
 
-	if iface.Statistics.ConnectedPeers != stats.ConnectedPeers {
-		t.Errorf("UpdateStatistics() ConnectedPeers = %v, want %v", iface.Statistics.ConnectedPeers, stats.ConnectedPeers)
+	if iface.Statistics.PeersConnected != stats.PeersConnected {
+		t.Errorf("UpdateStatistics() PeersConnected = %v, want %v", iface.Statistics.PeersConnected, stats.PeersConnected)
 	}
 
 	// Test uptime calculation when interface is up
@@ -264,7 +259,7 @@ func TestVPNInterface_UpdateStatistics(t *testing.T) {
 
 func TestVPNInterface_IsUp(t *testing.T) {
 	config := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.0.1/24"},
 		ListenPort: 51820,
 	}
 
@@ -299,7 +294,7 @@ func TestVPNInterface_IsUp(t *testing.T) {
 
 func TestVPNInterface_GetUptime(t *testing.T) {
 	config := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.0.1/24"},
 		ListenPort: 51820,
 	}
 
@@ -331,7 +326,7 @@ func TestVPNInterface_GetUptime(t *testing.T) {
 
 func TestVPNInterface_UpdateConfig(t *testing.T) {
 	config := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestInterfaceIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.0.1/24"},
 		ListenPort: 51820,
 	}
 
@@ -341,7 +336,7 @@ func TestVPNInterface_UpdateConfig(t *testing.T) {
 	}
 
 	newConfig := InterfaceConfig{
-		Address:    net.IPNet{IP: net.ParseIP(getTestNewConfigIP()), Mask: net.CIDRMask(24, 32)},
+		Address:    []string{"10.0.1.1/24"},
 		ListenPort: 51821,
 		MTU:        1400,
 	}

@@ -154,10 +154,10 @@ func (m *MockVPNInterfaceRepository) UpdateStatistics(ctx context.Context, id st
 	}
 
 	iface.Statistics.BytesReceived = stats.BytesReceived
-	iface.Statistics.BytesSent = stats.BytesSent
+	iface.Statistics.BytesTransmitted = stats.BytesSent
 	iface.Statistics.PacketsReceived = stats.PacketsReceived
-	iface.Statistics.PacketsSent = stats.PacketsSent
-	iface.Statistics.ConnectedPeers = stats.ActiveConnections
+	iface.Statistics.PacketsTransmitted = stats.PacketsSent
+	iface.Statistics.PeersConnected = stats.ActiveConnections
 
 	return nil
 }
@@ -185,14 +185,14 @@ func TestVPNInterfaceRepository(t *testing.T) {
 	}
 
 	// Create test network
-	network, err := testIPs.GetNetwork("wg_interface_1")
+	_, err = testIPs.GetNetwork("wg_interface_1")
 	if err != nil {
 		t.Fatalf("Failed to get network: %v", err)
 	}
 
 	// Create test VPN interface
 	config := entities.InterfaceConfig{
-		Address:    *network,
+		Address:    []string{"10.8.0.1/24"},
 		ListenPort: 51820,
 		MTU:        1420,
 	}
@@ -309,19 +309,19 @@ func TestVPNInterfaceRepositoryFiltering(t *testing.T) {
 	testIPs, _ := test_helpers.LoadTestIPs()
 
 	// Create test networks
-	network1, _ := testIPs.GetNetwork("wg_interface_2")
-	network2, _ := testIPs.GetNetwork("ovpn_interface_1")
+	_, _ = testIPs.GetNetwork("wg_interface_2")
+	_, _ = testIPs.GetNetwork("ovpn_interface_1")
 
 	// Create test interfaces
 	wgConfig := entities.InterfaceConfig{
-		Address:    *network1,
+		Address:    []string{"10.8.1.1/24"},
 		ListenPort: 51820,
 		MTU:        1420,
 	}
 	wgInterface, _ := entities.NewVPNInterface("wg0", entities.VPNTypeWireGuard, wgConfig)
 
 	ovpnConfig := entities.InterfaceConfig{
-		Address:    *network2,
+		Address:    []string{"10.9.0.1/24"},
 		ListenPort: 1194,
 		MTU:        1500,
 	}
@@ -396,9 +396,9 @@ func TestVPNInterfaceRepositoryErrors(t *testing.T) {
 
 	// Load test IPs dynamically
 	testIPs, _ := test_helpers.LoadTestIPs()
-	network, _ := testIPs.GetNetwork("wg_interface_1")
+	_, _ = testIPs.GetNetwork("wg_interface_1")
 	config := entities.InterfaceConfig{
-		Address:    *network,
+		Address:    []string{"10.8.0.1/24"},
 		ListenPort: 51820,
 		MTU:        1420,
 	}

@@ -2,7 +2,6 @@ package entities
 
 import (
 	"fmt"
-	"net"
 	"time"
 )
 
@@ -48,17 +47,17 @@ type VPNInterface struct {
 
 // InterfaceConfig contains configuration for a VPN interface
 type InterfaceConfig struct {
-	Address       net.IPNet              `json:"address"`
+	Address       []string               `json:"address"` // Support multiple addresses
 	ListenPort    int                    `json:"listen_port"`
 	PrivateKey    string                 `json:"-"` // Never expose in JSON
 	PublicKey     string                 `json:"public_key"`
 	MTU           int                    `json:"mtu"`
-	DNS           []net.IP               `json:"dns"`
+	DNS           []string               `json:"dns"` // String format for easier management
 	Table         string                 `json:"table,omitempty"`
-	PreUp         string                 `json:"pre_up,omitempty"`
-	PostUp        string                 `json:"post_up,omitempty"`
-	PreDown       string                 `json:"pre_down,omitempty"`
-	PostDown      string                 `json:"post_down,omitempty"`
+	PreUp         []string               `json:"pre_up,omitempty"`    // Support multiple commands
+	PostUp        []string               `json:"post_up,omitempty"`   // Support multiple commands
+	PreDown       []string               `json:"pre_down,omitempty"`  // Support multiple commands
+	PostDown      []string               `json:"post_down,omitempty"` // Support multiple commands
 	SaveConfig    bool                   `json:"save_config"`
 	FwMark        int                    `json:"fw_mark,omitempty"`
 	CustomOptions map[string]interface{} `json:"custom_options,omitempty"`
@@ -66,14 +65,49 @@ type InterfaceConfig struct {
 
 // InterfaceStats contains statistics for a VPN interface
 type InterfaceStats struct {
-	BytesReceived   uint64        `json:"bytes_received"`
-	BytesSent       uint64        `json:"bytes_sent"`
-	PacketsReceived uint64        `json:"packets_received"`
-	PacketsSent     uint64        `json:"packets_sent"`
-	ConnectedPeers  int           `json:"connected_peers"`
-	TotalPeers      int           `json:"total_peers"`
-	Uptime          time.Duration `json:"uptime"`
-	LastHandshake   time.Time     `json:"last_handshake,omitempty"`
+	BytesReceived      uint64        `json:"bytes_received"`
+	BytesTransmitted   uint64        `json:"bytes_transmitted"` // Renamed for consistency
+	PacketsReceived    uint64        `json:"packets_received"`
+	PacketsTransmitted uint64        `json:"packets_transmitted"` // Renamed for consistency
+	PeersConnected     int           `json:"peers_connected"`     // Renamed for consistency
+	TotalPeers         int           `json:"total_peers"`
+	Uptime             time.Duration `json:"uptime"`
+	LastHandshake      time.Time     `json:"last_handshake,omitempty"`
+}
+
+// InterfaceStatusInfo contains the current operational status of a VPN interface
+type InterfaceStatusInfo struct {
+	Status     InterfaceStatus  `json:"status"`
+	Statistics InterfaceStats   `json:"statistics"`
+	LastSeen   time.Time        `json:"last_seen"`
+	Health     InterfaceHealth  `json:"health"`
+	Errors     []InterfaceError `json:"errors,omitempty"`
+}
+
+// InterfaceHealth represents the health status of an interface
+type InterfaceHealth struct {
+	Status      HealthStatus `json:"status"`
+	Score       int          `json:"score"` // 0-100
+	Issues      []string     `json:"issues,omitempty"`
+	LastChecked time.Time    `json:"last_checked"`
+}
+
+// HealthStatus represents different health states
+type HealthStatus string
+
+const (
+	HealthStatusHealthy  HealthStatus = "healthy"
+	HealthStatusWarning  HealthStatus = "warning"
+	HealthStatusCritical HealthStatus = "critical"
+	HealthStatusUnknown  HealthStatus = "unknown"
+)
+
+// InterfaceError represents an interface error
+type InterfaceError struct {
+	Code      string    `json:"code"`
+	Message   string    `json:"message"`
+	Timestamp time.Time `json:"timestamp"`
+	Severity  string    `json:"severity"`
 }
 
 // NewVPNInterface creates a new VPN interface

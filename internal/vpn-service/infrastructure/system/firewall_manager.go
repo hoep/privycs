@@ -159,7 +159,7 @@ func (m *FirewallManager) setupNATRules(ctx context.Context, iface *entities.VPN
 	rule := &FirewallRule{
 		Chain:     "POSTROUTING",
 		Target:    "MASQUERADE",
-		Source:    iface.Config.Address.String(),
+		Source:    strings.Join(iface.Config.Address, ","),
 		Interface: defaultIface,
 		Comment:   fmt.Sprintf("VPN %s masquerade", iface.Name),
 	}
@@ -183,7 +183,7 @@ func (m *FirewallManager) removeNATRules(ctx context.Context, iface *entities.VP
 	rule := &FirewallRule{
 		Chain:     "POSTROUTING",
 		Target:    "MASQUERADE",
-		Source:    iface.Config.Address.String(),
+		Source:    strings.Join(iface.Config.Address, ","),
 		Interface: defaultIface,
 		Comment:   fmt.Sprintf("VPN %s masquerade", iface.Name),
 	}
@@ -279,7 +279,7 @@ func (m *FirewallManager) setupForwardRules(ctx context.Context, iface *entities
 	rule2 := &FirewallRule{
 		Chain:       "FORWARD",
 		Target:      "ACCEPT",
-		Destination: iface.Config.Address.String(),
+		Destination: strings.Join(iface.Config.Address, ","),
 		Comment:     fmt.Sprintf("VPN %s forward in", iface.Name),
 	}
 
@@ -308,7 +308,7 @@ func (m *FirewallManager) removeForwardRules(ctx context.Context, iface *entitie
 	rule2 := &FirewallRule{
 		Chain:       "FORWARD",
 		Target:      "ACCEPT",
-		Destination: iface.Config.Address.String(),
+		Destination: strings.Join(iface.Config.Address, ","),
 		Comment:     fmt.Sprintf("VPN %s forward in", iface.Name),
 	}
 
@@ -317,68 +317,65 @@ func (m *FirewallManager) removeForwardRules(ctx context.Context, iface *entitie
 
 // addRule adds an iptables rule
 func (m *FirewallManager) addRule(ctx context.Context, rule *FirewallRule, ipv6 bool) error {
-	iptablesCmd := "iptables"
-	if ipv6 {
-		iptablesCmd = "ip6tables"
-	}
-
-	args := []string{"-A", rule.Chain}
-
-	if rule.Protocol != "" && rule.Protocol != "all" {
-		args = append(args, "-p", rule.Protocol)
-	}
-
-	if rule.Source != "" {
-		args = append(args, "-s", rule.Source)
-	}
-
-	if rule.Destination != "" {
-		args = append(args, "-d", rule.Destination)
-	}
-
-	if rule.Interface != "" {
-		if rule.Chain == "INPUT" || rule.Chain == "FORWARD" {
-			args = append(args, "-i", rule.Interface)
-		} else if rule.Chain == "OUTPUT" || rule.Chain == "POSTROUTING" {
-			args = append(args, "-o", rule.Interface)
-		}
-	}
-
-	if rule.Port != "" && rule.Protocol != "" && rule.Protocol != "all" {
-		args = append(args, "--dport", rule.Port)
-	}
-
-	args = append(args, "-j", rule.Target)
-
-	if rule.Comment != "" {
-		args = append(args, "-m", "comment", "--comment", rule.Comment)
-	}
-
-	_, err := m.commandExecutor.Execute(ctx, iptablesCmd, args...)
-	return err
+	return m.executeRule(ctx, rule, ipv6, "-A")
 }
 
 // removeRule removes an iptables rule
 func (m *FirewallManager) removeRule(ctx context.Context, rule *FirewallRule, ipv6 bool) error {
-	iptablesCmd := "iptables"
+	return m.executeRule(ctx, rule, ipv6, "-D")
+}
+
+// executeRule executes an iptables rule with the specified operation
+func (m *FirewallManager) executeRule(ctx context.Context, rule *FirewallRule, ipv6 bool, operation string) error {
+	iptablesCmd := m.getIptablesCommand(ipv6)
+	args := m.buildRuleArguments(rule, operation)
+	_, err := m.commandExecutor.Execute(ctx, iptablesCmd, args...)
+	return err
+}
+
+// getIptablesCommand returns the appropriate iptables command
+func (m *FirewallManager) getIptablesCommand(ipv6 bool) string {
 	if ipv6 {
-		iptablesCmd = "ip6tables"
+		return "ip6tables"
 	}
+	return "iptables"
+}
 
-	args := []string{"-D", rule.Chain}
+// buildRuleArguments builds the argument list for an iptables rule
+func (m *FirewallManager) buildRuleArguments(rule *FirewallRule, operation string) []string {
+	args := []string{operation, rule.Chain}
 
+	args = m.appendProtocolArgs(args, rule)
+	args = m.appendNetworkArgs(args, rule)
+	args = m.appendInterfaceArgs(args, rule)
+	args = m.appendPortArgs(args, rule)
+	args = m.appendTargetArgs(args, rule)
+	args = m.appendCommentArgs(args, rule)
+
+	return args
+}
+
+// appendProtocolArgs adds protocol arguments to the rule
+func (m *FirewallManager) appendProtocolArgs(args []string, rule *FirewallRule) []string {
 	if rule.Protocol != "" && rule.Protocol != "all" {
 		args = append(args, "-p", rule.Protocol)
 	}
+	return args
+}
 
+// appendNetworkArgs adds source and destination arguments to the rule
+func (m *FirewallManager) appendNetworkArgs(args []string, rule *FirewallRule) []string {
 	if rule.Source != "" {
 		args = append(args, "-s", rule.Source)
 	}
-
 	if rule.Destination != "" {
 		args = append(args, "-d", rule.Destination)
 	}
+	return args
+}
 
+// appendInterfaceArgs adds interface arguments to the rule
+func (m *FirewallManager) appendInterfaceArgs(args []string, rule *FirewallRule) []string {
 	if rule.Interface != "" {
 		if rule.Chain == "INPUT" || rule.Chain == "FORWARD" {
 			args = append(args, "-i", rule.Interface)
@@ -386,19 +383,28 @@ func (m *FirewallManager) removeRule(ctx context.Context, rule *FirewallRule, ip
 			args = append(args, "-o", rule.Interface)
 		}
 	}
+	return args
+}
 
+// appendPortArgs adds port arguments to the rule
+func (m *FirewallManager) appendPortArgs(args []string, rule *FirewallRule) []string {
 	if rule.Port != "" && rule.Protocol != "" && rule.Protocol != "all" {
 		args = append(args, "--dport", rule.Port)
 	}
+	return args
+}
 
-	args = append(args, "-j", rule.Target)
+// appendTargetArgs adds target arguments to the rule
+func (m *FirewallManager) appendTargetArgs(args []string, rule *FirewallRule) []string {
+	return append(args, "-j", rule.Target)
+}
 
+// appendCommentArgs adds comment arguments to the rule
+func (m *FirewallManager) appendCommentArgs(args []string, rule *FirewallRule) []string {
 	if rule.Comment != "" {
 		args = append(args, "-m", "comment", "--comment", rule.Comment)
 	}
-
-	_, err := m.commandExecutor.Execute(ctx, iptablesCmd, args...)
-	return err
+	return args
 }
 
 // addNATRule adds an iptables NAT rule
