@@ -294,4 +294,3 @@ func (m *DNSManager) backupOriginalConfig(ctx context.Context) error {
 
 	return nil
 }
-
