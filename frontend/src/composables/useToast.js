@@ -44,9 +44,19 @@ export function useToast() {
     toasts.value = []
   }
 
+  // Convenience function for simple toast messages
+  const showToast = (message, type = 'info', duration = 5000) => {
+    return addToast({
+      message,
+      type,
+      duration
+    })
+  }
+
   return {
     toasts: readonly(toasts),
     addToast,
+    showToast,
     removeToast,
     clearAllToasts
   }
