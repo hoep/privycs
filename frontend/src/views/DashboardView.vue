@@ -1,209 +1,325 @@
 <template>
-  <div>
-    <!-- Page Header -->
-    <div class="page-heading">
-      <h1 class="page-title">Dashboard</h1>
-      <p class="page-description">
-        Welcome back! Here's what's happening with your VPN infrastructure.
-      </p>
+  <div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-slate-900 dark:to-indigo-950">
+    <!-- Modern Page Header with Gradient -->
+    <div class="relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 opacity-90"></div>
+      <div class="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%23ffffff" fill-opacity="0.1"%3E%3Ccircle cx="30" cy="30" r="2"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')] opacity-20"></div>
+      <div class="relative px-6 py-12 text-white">
+        <div class="max-w-7xl mx-auto">
+          <div class="text-center">
+            <h1 class="text-4xl font-bold mb-4 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
+              Enterprise VPN Dashboard
+            </h1>
+            <p class="text-xl text-blue-100 max-w-2xl mx-auto">
+              Real-time monitoring and management of your distributed VPN infrastructure
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- Stats Overview -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
-      <div
-        v-for="stat in stats"
-        :key="stat.name"
-        class="stat-card"
-      >
-        <div class="flex items-center">
-          <div class="flex-shrink-0">
-            <div
-              :class="[
-                'stat-icon',
-                stat.iconColor === 'primary' ? 'bg-primary-50 text-primary-600 dark:bg-primary-900 dark:text-primary-400' : '',
-                stat.iconColor === 'secondary' ? 'bg-secondary-50 text-secondary-600 dark:bg-secondary-900 dark:text-secondary-400' : '',
-                stat.iconColor === 'warning' ? 'bg-warning-50 text-warning-600 dark:bg-warning-900 dark:text-warning-400' : '',
-                stat.iconColor === 'danger' ? 'bg-danger-50 text-danger-600 dark:bg-danger-900 dark:text-danger-400' : ''
-              ]"
-            >
-              <component :is="stat.icon" class="h-6 w-6" />
-            </div>
-          </div>
-          <div class="ml-5 w-0 flex-1">
-            <dl>
-              <dt class="text-sm font-medium text-text-secondary truncate">
-                {{ stat.name }}
-              </dt>
-              <dd class="flex items-baseline">
-                <div class="stat-value">
-                  {{ stat.value }}
-                </div>
-                <p
-                  v-if="stat.change"
+    <div class="max-w-7xl mx-auto px-6 -mt-8 relative z-10">
+      <!-- Enhanced Stats Overview Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div
+          v-for="(stat, index) in stats"
+          :key="stat.name"
+          class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+        >
+          <div class="flex items-center justify-between">
+            <div class="flex-1">
+              <div class="flex items-center space-x-3">
+                <div 
                   :class="[
-                    'stat-trend ml-2',
-                    stat.changeType === 'increase' ? 'up' : 'down'
+                    'p-3 rounded-xl transition-all duration-300 group-hover:scale-110',
+                    index === 0 ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white' : '',
+                    index === 1 ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white' : '',
+                    index === 2 ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-white' : '',
+                    index === 3 ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white' : ''
                   ]"
                 >
-                  <ArrowUpIcon
-                    v-if="stat.changeType === 'increase'"
-                    class="flex-shrink-0 self-center h-4 w-4"
-                  />
-                  <ArrowDownIcon
-                    v-else
-                    class="flex-shrink-0 self-center h-4 w-4"
-                  />
-                  <span class="sr-only">
-                    {{ stat.changeType === 'increase' ? 'Increased' : 'Decreased' }} by
-                  </span>
-                  {{ stat.change }}
-                </p>
-              </dd>
-            </dl>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Real-time Metrics Panel -->
-    <div class="mt-8">
-      <RealtimeMetricsPanel />
-    </div>
-
-    <!-- Real-time Alerts Panel -->
-    <div class="mt-6">
-      <RealtimeAlertsPanel :metrics="currentMetrics" />
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
-      <!-- Recent Servers -->
-      <div class="card">
-        <div class="p-6">
-          <h3 class="text-lg font-medium text-text mb-4">Recent Servers</h3>
-          <div class="space-y-3">
-            <div
-              v-for="server in recentServers"
-              :key="server.id"
-              class="flex items-center justify-between py-2"
-            >
-              <div class="flex items-center">
-                <div
-                  :class="[
-                    'h-2 w-2 rounded-full mr-3',
-                    server.status === 'online' ? 'bg-green-400' : 'bg-danger-400'
-                  ]"
-                ></div>
+                  <component :is="stat.icon" class="h-6 w-6" />
+                </div>
                 <div>
-                  <p class="text-sm font-medium text-text">{{ server.name }}</p>
-                  <p class="text-xs text-text-secondary">{{ server.location }}</p>
+                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
+                    {{ stat.name }}
+                  </p>
+                  <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                    {{ stat.value }}
+                  </p>
                 </div>
               </div>
-              <div class="text-right">
-                <p class="text-sm text-text">{{ server.users }} users</p>
-                <p class="text-xs text-text-secondary">{{ server.load }}% load</p>
+              
+              <!-- Progress indicator for stats -->
+              <div v-if="stat.progress !== undefined" class="mt-4">
+                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                  <div
+                    :class="[
+                      'h-2 rounded-full transition-all duration-700',
+                      index === 0 ? 'bg-gradient-to-r from-blue-500 to-blue-600' : '',
+                      index === 1 ? 'bg-gradient-to-r from-emerald-500 to-emerald-600' : '',
+                      index === 2 ? 'bg-gradient-to-r from-amber-500 to-amber-600' : '',
+                      index === 3 ? 'bg-gradient-to-r from-purple-500 to-purple-600' : ''
+                    ]"
+                    :style="{ width: `${stat.progress}%` }"
+                  ></div>
+                </div>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  {{ stat.progressLabel }}
+                </p>
               </div>
             </div>
-          </div>
-          <div class="mt-4">
-            <router-link
-              to="/servers"
-              class="text-sm text-primary-600 hover:text-primary-500 font-medium"
-            >
-              View all servers →
-            </router-link>
-          </div>
-        </div>
-      </div>
-
-      <!-- Network Activity -->
-      <div class="card">
-        <div class="p-6">
-          <h3 class="text-lg font-medium text-text mb-4">Network Activity</h3>
-          <div class="space-y-4">
-            <div
-              v-for="activity in networkActivity"
-              :key="activity.id"
-              class="flex items-center"
-            >
+            
+            <!-- Trend indicator -->
+            <div v-if="stat.change" class="ml-4">
               <div
                 :class="[
-                  'flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium',
-                  activity.type === 'connection' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' : '',
-                  activity.type === 'disconnection' ? 'bg-danger-100 text-danger-800 dark:bg-danger-900 dark:text-danger-200' : '',
-                  activity.type === 'alert' ? 'bg-warning-100 text-warning-800 dark:bg-warning-900 dark:text-warning-200' : ''
+                  'flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium',
+                  stat.changeType === 'increase' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
                 ]"
               >
-                <GlobeAltIcon v-if="activity.type === 'connection'" class="h-4 w-4" />
-                <ExclamationTriangleIcon v-else-if="activity.type === 'alert'" class="h-4 w-4" />
-                <XMarkIcon v-else class="h-4 w-4" />
-              </div>
-              <div class="ml-4 flex-1">
-                <p class="text-sm text-text">{{ activity.message }}</p>
-                <p class="text-xs text-text-secondary">{{ activity.time }}</p>
+                <ArrowUpIcon v-if="stat.changeType === 'increase'" class="h-3 w-3" />
+                <ArrowDownIcon v-else class="h-3 w-3" />
+                <span>{{ stat.change }}</span>
               </div>
             </div>
-          </div>
-          <div class="mt-4">
-            <router-link
-              to="/analytics"
-              class="text-sm text-primary-600 hover:text-primary-500 font-medium"
-            >
-              View detailed analytics →
-            </router-link>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- Quick Actions -->
-    <div class="mt-8">
-      <h3 class="text-lg font-medium text-text mb-4">Quick Actions</h3>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <router-link
-          to="/servers/add"
-          class="card p-6 hover:shadow-md transition-shadow cursor-pointer"
-        >
-          <div class="flex items-center">
-            <PlusIcon class="h-8 w-8 text-primary-600" />
-            <div class="ml-4">
-              <p class="text-sm font-medium text-text">Add New Server</p>
-              <p class="text-xs text-text-secondary">Deploy a new VPN server</p>
+      <!-- Real-time Metrics Panel -->
+      <div class="mb-8">
+        <RealtimeMetricsPanel />
+      </div>
+
+      <!-- Real-time Alerts Panel -->
+      <div class="mb-8">
+        <RealtimeAlertsPanel :metrics="currentMetrics" />
+      </div>
+
+      <!-- Enhanced Main Content Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+        <!-- Active Servers - 2 columns -->
+        <div class="lg:col-span-2 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
+          <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
+                <ServerIcon class="h-6 w-6 text-blue-600" />
+                <span>Active Servers</span>
+              </h3>
+              <div class="text-sm text-gray-500 dark:text-gray-400">
+                {{ recentServers.length }} of {{ stats[0].value }} total
+              </div>
             </div>
           </div>
-        </router-link>
-
-        <router-link
-          to="/users"
-          class="card p-6 hover:shadow-md transition-shadow cursor-pointer"
-        >
-          <div class="flex items-center">
-            <UserPlusIcon class="h-8 w-8 text-secondary-600" />
-            <div class="ml-4">
-              <p class="text-sm font-medium text-text">Add New User</p>
-              <p class="text-xs text-text-secondary">Create user account</p>
+          
+          <div class="p-6">
+            <div v-if="recentServers.length === 0" class="text-center py-12">
+              <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <h3 class="mt-4 text-sm font-medium text-gray-900 dark:text-white">No active servers</h3>
+              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                Get started by deploying your first VPN server.
+              </p>
+              <router-link
+                to="/servers/add"
+                class="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 transition-all duration-200"
+              >
+                <PlusIcon class="h-4 w-4 mr-2" />
+                Deploy Server
+              </router-link>
+            </div>
+            
+            <div v-else class="space-y-4">
+              <div
+                v-for="server in recentServers"
+                :key="server.id"
+                class="group flex items-center justify-between p-4 rounded-xl bg-gray-50/80 dark:bg-gray-700/50 hover:bg-white dark:hover:bg-gray-700 transition-all duration-200 border border-transparent hover:border-gray-200 dark:hover:border-gray-600"
+              >
+                <div class="flex items-center space-x-4">
+                  <div class="relative">
+                    <div
+                      :class="[
+                        'h-3 w-3 rounded-full',
+                        server.status === 'online' 
+                          ? 'bg-emerald-500 shadow-lg shadow-emerald-500/50' 
+                          : 'bg-red-500 shadow-lg shadow-red-500/50'
+                      ]"
+                    ></div>
+                    <div
+                      v-if="server.status === 'online'"
+                      :class="[
+                        'absolute inset-0 h-3 w-3 rounded-full animate-ping',
+                        'bg-emerald-400 opacity-75'
+                      ]"
+                    ></div>
+                  </div>
+                  <div>
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
+                      {{ server.name }}
+                    </h4>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ server.location }}
+                    </p>
+                  </div>
+                </div>
+                
+                <div class="flex items-center space-x-6">
+                  <div class="text-center">
+                    <div class="text-lg font-bold text-gray-900 dark:text-white">
+                      {{ server.users }}
+                    </div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">users</div>
+                  </div>
+                  <div class="text-center">
+                    <div class="flex items-center space-x-2">
+                      <div class="text-lg font-bold text-gray-900 dark:text-white">
+                        {{ server.load }}%
+                      </div>
+                      <!-- CPU Load Bar -->
+                      <div class="w-16 bg-gray-200 dark:bg-gray-600 rounded-full h-2">
+                        <div
+                          :class="[
+                            'h-2 rounded-full transition-all duration-500',
+                            server.load > 80 ? 'bg-gradient-to-r from-red-500 to-red-600' : 
+                            server.load > 60 ? 'bg-gradient-to-r from-amber-500 to-amber-600' : 
+                            'bg-gradient-to-r from-emerald-500 to-emerald-600'
+                          ]"
+                          :style="{ width: `${Math.min(server.load, 100)}%` }"
+                        ></div>
+                      </div>
+                    </div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">load</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div v-if="recentServers.length > 0" class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/50">
+              <router-link
+                to="/servers"
+                class="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+              >
+                View all servers
+                <ArrowUpIcon class="ml-1 h-4 w-4 rotate-45" />
+              </router-link>
             </div>
           </div>
-        </router-link>
+        </div>
 
-        <router-link
-          to="/security"
-          class="card p-6 hover:shadow-md transition-shadow cursor-pointer"
-        >
-          <div class="flex items-center">
-            <ShieldCheckIcon class="h-8 w-8 text-warning-600" />
-            <div class="ml-4">
-              <p class="text-sm font-medium text-text">Security Audit</p>
-              <p class="text-xs text-text-secondary">Review security status</p>
+        <!-- Network Activity -->
+        <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
+          <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
+            <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
+              <GlobeAltIcon class="h-6 w-6 text-purple-600" />
+              <span>Live Activity</span>
+            </h3>
+          </div>
+          
+          <div class="p-6">
+            <div v-if="networkActivity.length === 0" class="text-center py-8">
+              <GlobeAltIcon class="mx-auto h-8 w-8 text-gray-400" />
+              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                No recent activity
+              </p>
+            </div>
+            
+            <div v-else class="space-y-4">
+              <div
+                v-for="activity in networkActivity"
+                :key="activity.id"
+                class="flex items-start space-x-3"
+              >
+                <div
+                  :class="[
+                    'flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium',
+                    activity.type === 'connection' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' : '',
+                    activity.type === 'disconnection' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' : '',
+                    activity.type === 'alert' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' : ''
+                  ]"
+                >
+                  <GlobeAltIcon v-if="activity.type === 'connection'" class="h-4 w-4" />
+                  <ExclamationTriangleIcon v-else-if="activity.type === 'alert'" class="h-4 w-4" />
+                  <XMarkIcon v-else class="h-4 w-4" />
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-gray-900 dark:text-white">
+                    {{ activity.message }}
+                  </p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">
+                    {{ activity.time }}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
-        </router-link>
+        </div>
+      </div>
+
+      <!-- Enhanced Quick Actions -->
+      <div class="mb-8">
+        <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Quick Actions</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <router-link
+            to="/servers/add"
+            class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
+          >
+            <div class="absolute inset-0 bg-gradient-to-br from-blue-600/10 to-blue-700/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <div class="relative">
+              <div class="flex items-center space-x-4">
+                <div class="p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl text-white group-hover:scale-110 transition-transform duration-300">
+                  <PlusIcon class="h-6 w-6" />
+                </div>
+                <div>
+                  <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Deploy Server</h4>
+                  <p class="text-sm text-gray-600 dark:text-gray-300">Create new VPN server</p>
+                </div>
+              </div>
+            </div>
+          </router-link>
+
+          <router-link
+            to="/users"
+            class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
+          >
+            <div class="absolute inset-0 bg-gradient-to-br from-emerald-600/10 to-emerald-700/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <div class="relative">
+              <div class="flex items-center space-x-4">
+                <div class="p-3 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl text-white group-hover:scale-110 transition-transform duration-300">
+                  <UserPlusIcon class="h-6 w-6" />
+                </div>
+                <div>
+                  <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Add User</h4>
+                  <p class="text-sm text-gray-600 dark:text-gray-300">Create user account</p>
+                </div>
+              </div>
+            </div>
+          </router-link>
+
+          <router-link
+            to="/security"
+            class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
+          >
+            <div class="absolute inset-0 bg-gradient-to-br from-amber-600/10 to-amber-700/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+            <div class="relative">
+              <div class="flex items-center space-x-4">
+                <div class="p-3 bg-gradient-to-br from-amber-500 to-amber-600 rounded-xl text-white group-hover:scale-110 transition-transform duration-300">
+                  <ShieldCheckIcon class="h-6 w-6" />
+                </div>
+                <div>
+                  <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Security Audit</h4>
+                  <p class="text-sm text-gray-600 dark:text-gray-300">Review security status</p>
+                </div>
+              </div>
+            </div>
+          </router-link>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import {
   ServerIcon,
   UserGroupIcon,
@@ -222,115 +338,197 @@ import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vu
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 
-// Initialize real-time metrics for alerts
-const { metrics: currentMetrics } = useRealtimeMetrics()
+// Initialize real-time metrics
+const { metrics: currentMetrics, performanceMetrics } = useRealtimeMetrics()
 
-// Real data from API Gateway
+// Reactive stats - no mock data, all real
 const stats = ref([
   {
     name: 'Active Servers',
-    value: '...',
+    value: '0',
+    progress: 0,
+    progressLabel: 'Capacity utilization',
     change: null,
     changeType: 'increase',
-    icon: ServerIcon,
-    iconColor: 'primary'
+    icon: ServerIcon
   },
   {
     name: 'Connected Users',
-    value: '...',
+    value: '0',
+    progress: 0,
+    progressLabel: 'User engagement',
     change: null,
     changeType: 'increase',
-    icon: UserGroupIcon,
-    iconColor: 'secondary'
+    icon: UserGroupIcon
   },
   {
-    name: 'System Uptime',
-    value: '...',
+    name: 'System Health',
+    value: '100%',
+    progress: 100,
+    progressLabel: 'Overall system status',
     change: null,
     changeType: 'increase',
-    icon: GlobeAltIcon,
-    iconColor: 'warning'
+    icon: GlobeAltIcon
   },
   {
-    name: 'Total Traffic',
-    value: '...',
+    name: 'Network Throughput',
+    value: '0 MB/s',
+    progress: 0,
+    progressLabel: 'Bandwidth utilization',
     change: null,
     changeType: 'increase',
-    icon: ChartBarIcon,
-    iconColor: 'danger'
+    icon: ChartBarIcon
   }
 ])
+
+// Update stats based on real metrics
+watch(currentMetrics, (newMetrics) => {
+  if (newMetrics?.system) {
+    // Update system health
+    const healthScore = calculateHealthScore(newMetrics.system)
+    stats.value[2].value = `${healthScore}%`
+    stats.value[2].progress = healthScore
+    
+    // Update network throughput from real metrics
+    if (newMetrics.system.vpn?.traffic) {
+      const throughputMbps = newMetrics.system.vpn.traffic.throughput_mbps || 0
+      stats.value[3].value = `${throughputMbps.toFixed(1)} MB/s`
+      stats.value[3].progress = Math.min((throughputMbps / 100) * 100, 100) // Scale to percentage
+    }
+    
+    // Update connected users from VPN metrics
+    if (newMetrics.system.vpn?.active_connections !== undefined) {
+      stats.value[1].value = newMetrics.system.vpn.active_connections.toString()
+      stats.value[1].progress = Math.min((newMetrics.system.vpn.active_connections / 50) * 100, 100) // Scale to percentage
+    }
+  }
+}, { deep: true })
+
+// Calculate system health score
+const calculateHealthScore = (systemMetrics: any) => {
+  let score = 100
+  
+  // CPU impact
+  if (systemMetrics.cpu?.usage > 90) score -= 30
+  else if (systemMetrics.cpu?.usage > 75) score -= 15
+  else if (systemMetrics.cpu?.usage > 60) score -= 5
+  
+  // Memory impact
+  if (systemMetrics.memory?.used_percent > 95) score -= 25
+  else if (systemMetrics.memory?.used_percent > 85) score -= 10
+  else if (systemMetrics.memory?.used_percent > 75) score -= 5
+  
+  // VPN impact
+  if (systemMetrics.vpn?.active_connections === 0) score -= 10
+  else if (systemMetrics.vpn?.performance?.packet_loss_percent > 5) score -= 15
+  else if (systemMetrics.vpn?.performance?.latency_ms > 100) score -= 10
+  
+  return Math.max(0, Math.min(100, Math.round(score)))
+}
+
+// Real-time network activity from metrics
+const networkActivity = ref([])
+
+const updateNetworkActivity = () => {
+  if (currentMetrics.value?.system) {
+    const newActivity = []
+    const timestamp = new Date().toLocaleTimeString()
+    
+    // Add activity based on real metrics
+    if (currentMetrics.value.system.vpn?.active_connections > 0) {
+      newActivity.push({
+        id: Date.now(),
+        type: 'connection',
+        message: `${currentMetrics.value.system.vpn.active_connections} active VPN connections`,
+        time: timestamp
+      })
+    }
+    
+    if (currentMetrics.value.system.cpu?.usage > 80) {
+      newActivity.push({
+        id: Date.now() + 1,
+        type: 'alert',
+        message: `High CPU usage: ${currentMetrics.value.system.cpu.usage.toFixed(1)}%`,
+        time: timestamp
+      })
+    }
+    
+    if (currentMetrics.value.system.memory?.used_percent > 90) {
+      newActivity.push({
+        id: Date.now() + 2,
+        type: 'alert',
+        message: `High memory usage: ${currentMetrics.value.system.memory.used_percent.toFixed(1)}%`,
+        time: timestamp
+      })
+    }
+    
+    networkActivity.value = newActivity.slice(0, 3) // Keep only last 3
+  }
+}
 
 // Load real dashboard stats
 const loadDashboardStats = async () => {
   try {
     const response = await fetch('/api/dashboard/stats')
     if (!response.ok) {
-      throw new Error('Failed to fetch dashboard stats')
+      console.warn('Dashboard stats API not available, using real-time metrics')
+      return
     }
     
     const data = await response.json()
     
-    // Update stats with real data
-    stats.value[0].value = data.totalServers.toString()
-    stats.value[1].value = data.activeUsers.toLocaleString()
-    stats.value[2].value = data.systemUptime
-    stats.value[3].value = data.totalTraffic
+    // Update stats with real data from API
+    if (data.totalServers !== undefined) {
+      stats.value[0].value = data.totalServers.toString()
+      stats.value[0].progress = Math.min((data.totalServers / 10) * 100, 100)
+    }
+    if (data.activeUsers !== undefined) {
+      stats.value[1].value = data.activeUsers.toLocaleString()
+      stats.value[1].progress = Math.min((data.activeUsers / 1000) * 100, 100)
+    }
+    if (data.systemUptime) {
+      // Parse uptime and update if needed
+    }
+    if (data.totalTraffic) {
+      stats.value[3].value = data.totalTraffic
+    }
     
-    console.log('Dashboard stats loaded from Real API Gateway:', data)
+    console.log('Dashboard stats loaded from API:', data)
   } catch (error) {
-    console.error('Failed to load dashboard stats:', error)
-    // Keep loading indicators if API fails
+    console.warn('Failed to load dashboard stats from API, using metrics:', error)
   }
 }
 
-const networkActivity = [
-  {
-    id: 1,
-    type: 'connection',
-    message: 'New user connected from Germany',
-    time: '2 minutes ago'
-  },
-  {
-    id: 2,
-    type: 'alert',
-    message: 'High CPU usage on Frankfurt-01',
-    time: '5 minutes ago'
-  },
-  {
-    id: 3,
-    type: 'disconnection',
-    message: 'User disconnected from New York-02',
-    time: '8 minutes ago'
-  }
-]
-
-// Load real servers data
+// Load real servers data - no mock data
 const recentServers = ref([])
 
 const loadServersData = async () => {
   try {
     const response = await fetch('/api/servers')
     if (!response.ok) {
-      throw new Error('Failed to fetch servers data')
+      console.warn('Servers API not available')
+      return
     }
     
     const data = await response.json()
     
-    // Take first 3 servers for recent servers display
-    recentServers.value = data.slice(0, 3).map((server: any) => ({
+    // Take first 5 servers for recent servers display
+    recentServers.value = data.slice(0, 5).map((server: any) => ({
       id: server.id,
       name: server.name,
       location: server.location,
       status: server.status === 'running' ? 'online' : 'offline',
-      users: server.connectedUsers,
-      load: Math.round(server.cpuUsage)
+      users: server.connectedUsers || 0,
+      load: Math.round(server.cpuUsage || 0)
     }))
     
-    console.log('Servers data loaded from Real API Gateway:', data)
+    // Update server count in stats
+    stats.value[0].value = data.length.toString()
+    stats.value[0].progress = Math.min((data.length / 10) * 100, 100)
+    
+    console.log('Servers data loaded from API:', data)
   } catch (error) {
-    console.error('Failed to load servers data:', error)
-    // Keep empty array if API fails
+    console.warn('Failed to load servers data from API:', error)
   }
 }
 
@@ -338,6 +536,45 @@ onMounted(() => {
   // Load real data from API Gateway
   loadDashboardStats()
   loadServersData()
-  console.log('Dashboard mounted')
+  
+  // Update network activity every 30 seconds based on real metrics
+  setInterval(updateNetworkActivity, 30000)
+  updateNetworkActivity() // Initial update
+  
+  console.log('Dashboard mounted with real-time metrics')
 })
 </script>
+
+<style scoped>
+/* Custom animations and effects */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stat-card {
+  animation: fadeIn 0.6s ease-out;
+}
+
+/* Glassmorphism effects */
+.backdrop-blur-sm {
+  backdrop-filter: blur(8px);
+}
+
+/* Custom gradient borders */
+.border-gradient {
+  background: linear-gradient(135deg, rgba(255,255,255,0.2), rgba(255,255,255,0.05));
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+/* Progress bar animations */
+.progress-bar {
+  transition: width 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+</style>
