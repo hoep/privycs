@@ -124,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import {
   UserGroupIcon,
   CheckBadgeIcon,
@@ -137,38 +137,48 @@ import {
   DocumentIcon
 } from '@heroicons/vue/24/outline'
 
-// Mock user data
-const users = ref([
-  {
-    id: 1,
-    name: 'John Doe',
-    email: 'john.doe@company.com',
-    initials: 'JD',
-    role: 'Administrator',
-    status: 'online'
-  },
-  {
-    id: 2,
-    name: 'Jane Smith',
-    email: 'jane.smith@company.com',
-    initials: 'JS',
-    role: 'User',
-    status: 'online'
-  },
-  {
-    id: 3,
-    name: 'Mike Johnson',
-    email: 'mike.johnson@company.com',
-    initials: 'MJ',
-    role: 'User',
-    status: 'offline'
-  }
-])
+// Real user data from API
+const users = ref([])
+const totalUsers = ref(0)
+const activeUsers = ref(0)
+const onlineUsers = ref(0)
+const pendingUsers = ref(0)
 
-const totalUsers = ref(12)
-const activeUsers = ref(10)
-const onlineUsers = ref(7)
-const pendingUsers = ref(2)
+// Load real user data from API
+const loadUsersData = async () => {
+  try {
+    const response = await fetch('/api/users')
+    if (!response.ok) {
+      throw new Error('Failed to fetch users data')
+    }
+    
+    const data = await response.json()
+    users.value = data.map((user: any) => ({
+      id: user.id,
+      name: `${user.firstName} ${user.lastName}`,
+      email: user.email,
+      initials: `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`,
+      role: user.roles.includes('admin') ? 'Administrator' : 'User',
+      status: user.isActive ? 'online' : 'offline'
+    }))
+    
+    // Calculate real stats from user data
+    totalUsers.value = users.value.length
+    activeUsers.value = users.value.filter((user: any) => user.status === 'online').length
+    onlineUsers.value = activeUsers.value // Same as active for now
+    pendingUsers.value = 0 // Would need to implement pending status
+    
+    console.log('Real users data loaded:', data)
+  } catch (error) {
+    console.error('Failed to load users data:', error)
+    // Keep empty arrays if API fails - no fake data fallback
+  }
+}
+
+onMounted(() => {
+  loadUsersData()
+  console.log('Users page mounted - loading real data')
+})
 
 function getBadgeClass(status: string) {
   switch (status) {

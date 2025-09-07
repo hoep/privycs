@@ -206,7 +206,25 @@ func TestMockACLRepository_FindActive(t *testing.T) {
 	acl1, _ := entities.NewACL("Active ACL", "Test Description", resource, entities.EffectAllow, "test-user")
 	acl2, _ := entities.NewACL("Inactive ACL", "Test Description", resource, entities.EffectDeny, "test-user")
 
-	acl1.Activate("test-user")
+	// Add entries to acl1 so it can be activated
+	principal := entities.Principal{Type: entities.PrincipalTypeUser, Identifier: "test-user"}
+	entry := entities.ACLEntry{
+		ID:          "entry-1",
+		Principal:   principal,
+		Permissions: []entities.Permission{entities.PermissionRead},
+		Effect:      entities.EffectAllow,
+		Conditions:  []entities.Condition{},
+		Priority:    100,
+	}
+	err := acl1.AddEntry(entry)
+	if err != nil {
+		t.Errorf("Failed to add entry to ACL: %v", err)
+	}
+
+	err = acl1.Activate("test-user")
+	if err != nil {
+		t.Errorf("Failed to activate ACL: %v", err)
+	}
 	// acl2 remains inactive
 
 	repo.Save(ctx, acl1)

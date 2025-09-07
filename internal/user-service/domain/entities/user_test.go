@@ -72,7 +72,7 @@ func TestNewUser(t *testing.T) {
 				LastName:  "User",
 			},
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 		{
 			name: "Weak password - no special character",
@@ -84,7 +84,7 @@ func TestNewUser(t *testing.T) {
 				LastName:  "User",
 			},
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 		{
 			name: "Password too short",
@@ -96,7 +96,7 @@ func TestNewUser(t *testing.T) {
 				LastName:  "User",
 			},
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 	}
 
@@ -413,13 +413,13 @@ func TestUser_ChangePassword(t *testing.T) {
 			name:        "Weak password - no uppercase",
 			newPassword: "newsecurepass123!",
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 		{
 			name:        "Password too short",
 			newPassword: "Short1!",
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 	}
 
@@ -507,8 +507,8 @@ func TestUser_MFAFunctionality(t *testing.T) {
 	if user.MFASecret != "" {
 		t.Error("Expected MFA secret to be cleared")
 	}
-	if user.MFAType != "" {
-		t.Error("Expected MFA type to be cleared")
+	if user.MFAType != MFATypeNone {
+		t.Error("Expected MFA type to be set to none")
 	}
 }
 
@@ -644,16 +644,17 @@ func TestUtilityFunctions(t *testing.T) {
 		password string
 		valid    bool
 	}{
-		{"SecurePass123!", true},
-		{"Password1@", true},
-		{"MyP@ssw0rd", true},
-		{"password", false},               // no uppercase, no digit, no special
-		{"PASSWORD", false},               // no lowercase, no digit, no special
-		{"Password", false},               // no digit, no special
-		{"Password123", false},            // no special character
-		{"Password!", false},              // no digit
-		{"Short1!", false},                // too short
-		{strings.Repeat("A1!", 43), true}, // 129 chars but valid pattern
+		{"SecurePass123!", true},           // 14 chars - valid
+		{"MyVerySecure1@", true},           // 14 chars - valid
+		{"MyP@ssw0rd123", true},            // 13 chars - valid
+		{"password", false},                // no uppercase, no digit, no special
+		{"PASSWORD", false},                // no lowercase, no digit, no special
+		{"Password", false},                // no digit, no special
+		{"Password123", false},             // no special character
+		{"Password!", false},               // no digit and too short
+		{"Short1!", false},                 // too short (8 chars, need 12+)
+		{"Password1@", false},              // too short (11 chars, need 12+)
+		{strings.Repeat("A1a!", 32), true}, // 128 chars with valid pattern (upper, lower, digit, special)
 	}
 
 	for _, tt := range passwordTests {
@@ -813,37 +814,37 @@ func TestUser_SetPassword(t *testing.T) {
 			name:        "Weak password - no uppercase",
 			newPassword: "newsecurepass123!",
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 		{
 			name:        "Weak password - no lowercase",
 			newPassword: "NEWSECUREPASS123!",
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 		{
 			name:        "Weak password - no digit",
 			newPassword: "NewSecurePass!",
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 		{
 			name:        "Weak password - no special char",
 			newPassword: "NewSecurePass123",
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 		{
 			name:        "Password too short",
 			newPassword: "Short1!",
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 		{
 			name:        "Password with numbers only",
 			newPassword: "123456789012", // only digits, no letters/special
 			expectError: true,
-			errorMsg:    "password validation failed",
+			errorMsg:    "password does not meet security requirements",
 		},
 	}
 
@@ -1068,7 +1069,7 @@ func TestMissingEdgeCases(t *testing.T) {
 			if err == nil {
 				t.Errorf("Expected error for invalid password, but got none for: %s", invalidPassword)
 			}
-			if !strings.Contains(err.Error(), "password validation failed") {
+			if !strings.Contains(err.Error(), "password does not meet security requirements") {
 				t.Errorf("Expected specific error message, got: %v", err)
 			}
 		}

@@ -3,7 +3,8 @@
     :class="[
       'sidebar',
       collapsed ? 'collapsed' : '',
-      'transform transition-all duration-300 ease-in-out'
+      'transform transition-all duration-300 ease-in-out',
+      isMobile ? 'mobile-sidebar' : ''
     ]"
   >
     <!-- Logo Section -->
@@ -154,6 +155,7 @@ import {
 // Props
 interface Props {
   collapsed: boolean
+  isMobile?: boolean
 }
 
 const props = defineProps<Props>()
@@ -169,7 +171,7 @@ const router = useRouter()
 // Navigation items
 const navigationItems = [
   {
-    name: 'Dashboard',
+    name: 'Home',
     to: '/dashboard',
     icon: HomeIcon,
   },

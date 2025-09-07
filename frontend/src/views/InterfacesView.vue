@@ -122,7 +122,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import {
   GlobeAltIcon,
   WifiIcon,
@@ -135,41 +135,52 @@ import {
   DocumentIcon
 } from '@heroicons/vue/24/outline'
 
-// Mock netInterface data
-const netInterfaces = ref([
-  {
-    id: 1,
-    name: 'wg0',
-    network: '10.0.0.0/24',
-    protocol: 'WireGuard',
-    status: 'up',
-    peers: 12,
-    port: 51820
-  },
-  {
-    id: 2,
-    name: 'wg1', 
-    network: '10.0.1.0/24',
-    protocol: 'WireGuard',
-    status: 'up',
-    peers: 8,
-    port: 51821
-  },
-  {
-    id: 3,
-    name: 'tun0',
-    network: '10.8.0.0/24', 
-    protocol: 'OpenVPN',
-    status: 'down',
-    peers: 0,
-    port: 1194
-  }
-])
+// Real interface data from API
+const netInterfaces = ref([])
+const activeInterfaces = ref(0)
+const totalTraffic = ref('0 B')
+const uploadSpeed = ref('0 B/s')
+const downloadSpeed = ref('0 B/s')
 
-const activeInterfaces = ref(2)
-const totalTraffic = ref('42.3 GB')
-const uploadSpeed = ref('1.2 MB/s')
-const downloadSpeed = ref('5.8 MB/s')
+// Load real interface data from API
+const loadInterfacesData = async () => {
+  try {
+    const response = await fetch('/api/interfaces')
+    if (!response.ok) {
+      throw new Error('Failed to fetch interfaces data')
+    }
+    
+    const data = await response.json()
+    netInterfaces.value = data.map((iface: any) => ({
+      id: iface.id,
+      name: iface.name,
+      network: iface.network,
+      protocol: iface.protocol,
+      status: iface.status,
+      peers: iface.peers,
+      port: iface.port
+    }))
+    
+    // Calculate real stats from interface data
+    activeInterfaces.value = netInterfaces.value.filter((iface: any) => iface.status === 'up').length
+    totalTraffic.value = data.length > 0 ? 
+      data.reduce((total: string, iface: any) => iface.traffic || '0 B', '0 B') : '0 B'
+    
+    // For now, set speeds to 0 - would need real-time monitoring
+    uploadSpeed.value = '0 B/s'
+    downloadSpeed.value = '0 B/s'
+    
+    console.log('Real interfaces data loaded:', data)
+  } catch (error) {
+    console.error('Failed to load interfaces data:', error)
+    // Keep empty arrays if API fails - no fake data fallback
+  }
+}
+
+onMounted(() => {
+  loadInterfacesData()
+  console.log('Interfaces page mounted - loading real data')
+})
 </script>
 
 <style scoped>

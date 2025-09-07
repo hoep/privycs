@@ -221,8 +221,8 @@ func NewAgentGroup(name string, groupType GroupType, description string) (*Agent
 // GenerateGroupID generates a unique group ID based on the group name
 func GenerateGroupID(name string) GroupID {
 	cleanName := strings.ToLower(strings.ReplaceAll(name, " ", "-"))
-	timestamp := time.Now().Format("20060102150405")
-	return GroupID(fmt.Sprintf("group-%s-%s", cleanName, timestamp))
+	timestamp := time.Now().UnixNano()
+	return GroupID(fmt.Sprintf("group-%s-%d", cleanName, timestamp))
 }
 
 // AddAgent adds an agent to the group

@@ -299,6 +299,14 @@ func (u *User) RecordSuccessfulLogin(ip net.IP, device string) {
 
 // EnableMFA enables multi-factor authentication
 func (u *User) EnableMFA(mfaType MFAType, secret string) error {
+	if string(mfaType) == "" {
+		return fmt.Errorf("MFA type cannot be empty")
+	}
+
+	if secret == "" {
+		return fmt.Errorf("MFA secret cannot be empty")
+	}
+
 	if !isValidMFAType(mfaType) {
 		return fmt.Errorf("invalid MFA type")
 	}

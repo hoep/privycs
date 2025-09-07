@@ -167,8 +167,8 @@ func NewCertificate(serialNumber string, certType CertificateType, subject strin
 
 // GenerateCertificateID generates a unique certificate ID
 func GenerateCertificateID(serialNumber string) CertificateID {
-	timestamp := time.Now().Format("20060102150405")
-	return CertificateID(fmt.Sprintf("cert-%s-%s", serialNumber, timestamp))
+	timestamp := time.Now().UnixNano()
+	return CertificateID(fmt.Sprintf("cert-%s-%d", serialNumber, timestamp))
 }
 
 // IsActive returns true if the certificate is active

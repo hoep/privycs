@@ -38,6 +38,9 @@ func NewMockUserRepository() *MockUserRepository {
 }
 
 func (m *MockUserRepository) AddUser(user *entities.User) {
+	if user == nil {
+		return
+	}
 	m.users[user.ID] = user
 	m.usersByEmail[user.Email] = user
 	m.usersByUsername[user.Username] = user
@@ -137,51 +140,62 @@ func (m *MockUserRepository) List(ctx context.Context, opts repositories.UserLis
 	if m.listShouldFail {
 		return nil, errors.New("failed to list users")
 	}
-	var users []*entities.User
-	for _, user := range m.users {
-		// Apply filters
-		if opts.Status != nil && user.Status != *opts.Status {
-			continue
-		}
-		if len(opts.RoleIDs) > 0 {
-			hasRole := false
-			for _, roleID := range opts.RoleIDs {
-				for _, userRole := range user.Roles {
-					if userRole == roleID {
-						hasRole = true
-						break
-					}
-				}
-			}
-			if !hasRole {
-				continue
-			}
-		}
-		users = append(users, user)
-	}
 
-	// Apply pagination
-	total := int64(len(users))
-	start := opts.Offset
-	if start >= len(users) {
-		users = []*entities.User{}
-	} else {
-		end := start + opts.Limit
-		if end > len(users) {
-			end = len(users)
-		}
-		if opts.Limit > 0 {
-			users = users[start:end]
-		}
-	}
+	filteredUsers := m.applyFilters(opts)
+	paginatedUsers, total := m.applyPagination(filteredUsers, opts)
 
 	return &repositories.UserListResult{
-		Users:   users,
+		Users:   paginatedUsers,
 		Total:   total,
 		Limit:   opts.Limit,
 		Offset:  opts.Offset,
-		HasMore: opts.Limit > 0 && len(users) == opts.Limit,
+		HasMore: opts.Limit > 0 && len(paginatedUsers) == opts.Limit,
 	}, nil
+}
+
+func (m *MockUserRepository) applyFilters(opts repositories.UserListOptions) []*entities.User {
+	var users []*entities.User
+	for _, user := range m.users {
+		if m.userMatchesStatusFilter(user, opts.Status) && m.userMatchesRoleFilter(user, opts.RoleIDs) {
+			users = append(users, user)
+		}
+	}
+	return users
+}
+
+func (m *MockUserRepository) userMatchesStatusFilter(user *entities.User, status *entities.UserStatus) bool {
+	return status == nil || user.Status == *status
+}
+
+func (m *MockUserRepository) userMatchesRoleFilter(user *entities.User, roleIDs []string) bool {
+	if len(roleIDs) == 0 {
+		return true
+	}
+	for _, roleID := range roleIDs {
+		for _, userRole := range user.Roles {
+			if userRole == roleID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (m *MockUserRepository) applyPagination(users []*entities.User, opts repositories.UserListOptions) ([]*entities.User, int64) {
+	total := int64(len(users))
+	start := opts.Offset
+	if start >= len(users) {
+		return []*entities.User{}, total
+	}
+
+	end := start + opts.Limit
+	if end > len(users) {
+		end = len(users)
+	}
+	if opts.Limit > 0 {
+		users = users[start:end]
+	}
+	return users, total
 }
 
 // Additional methods to implement full UserRepository interface

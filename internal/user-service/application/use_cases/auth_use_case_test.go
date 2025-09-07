@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
+	"github.com/stretchr/testify/require"
 )
 
 // getTestIP returns test IP from environment or RFC 5737 reserved range
@@ -33,16 +34,18 @@ func TestAuthUseCase_Login(t *testing.T) {
 		eventPublisher, validator, mfaService, geoService,
 	)
 
-	user, _ := entities.NewUser(entities.UserCreation{
+	user, err := entities.NewUser(entities.UserCreation{
 		Email:    "test@example.com",
 		Username: "testuser",
+		Password: "Test@Password123!",
 	})
-	user.SetPassword("password123")
+	require.NoError(t, err)
+	require.NotNil(t, user)
 	userRepo.AddUser(user)
 
 	req := &LoginRequest{
 		Email:    "test@example.com",
-		Password: "password123",
+		Password: "Test@Password123!",
 		RequestContext: RequestContext{
 			IPAddress: net.ParseIP(getTestIP()),
 			UserAgent: "Test Agent",

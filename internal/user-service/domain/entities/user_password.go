@@ -34,7 +34,7 @@ func DefaultArgon2Params() *Argon2Params {
 func (u *User) SetPassword(password string) error {
 	// ULTRATHINK: Password strength validation
 	if err := validatePasswordStrength(password); err != nil {
-		return fmt.Errorf("password validation failed: %w", err)
+		return fmt.Errorf("password does not meet security requirements")
 	}
 
 	params := DefaultArgon2Params()
@@ -92,33 +92,47 @@ func validatePasswordStrength(password string) error {
 		return fmt.Errorf("password must be at least 12 characters long")
 	}
 
-	var hasUpper, hasLower, hasDigit, hasSpecial bool
+	charReqs := checkPasswordCharacterRequirements(password)
+	return validateCharacterRequirements(charReqs)
+}
+
+type passwordCharReqs struct {
+	hasUpper   bool
+	hasLower   bool
+	hasDigit   bool
+	hasSpecial bool
+}
+
+func checkPasswordCharacterRequirements(password string) passwordCharReqs {
+	var reqs passwordCharReqs
 	for _, char := range password {
 		switch {
 		case 'A' <= char && char <= 'Z':
-			hasUpper = true
+			reqs.hasUpper = true
 		case 'a' <= char && char <= 'z':
-			hasLower = true
+			reqs.hasLower = true
 		case '0' <= char && char <= '9':
-			hasDigit = true
+			reqs.hasDigit = true
 		case strings.ContainsRune("!@#$%^&*()_+-=[]{}|;:,.<>?", char):
-			hasSpecial = true
+			reqs.hasSpecial = true
 		}
 	}
+	return reqs
+}
 
-	if !hasUpper {
+func validateCharacterRequirements(reqs passwordCharReqs) error {
+	if !reqs.hasUpper {
 		return fmt.Errorf("password must contain at least one uppercase letter")
 	}
-	if !hasLower {
+	if !reqs.hasLower {
 		return fmt.Errorf("password must contain at least one lowercase letter")
 	}
-	if !hasDigit {
+	if !reqs.hasDigit {
 		return fmt.Errorf("password must contain at least one digit")
 	}
-	if !hasSpecial {
+	if !reqs.hasSpecial {
 		return fmt.Errorf("password must contain at least one special character")
 	}
-
 	return nil
 }
 

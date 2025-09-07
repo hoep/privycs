@@ -106,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import {
   ServerIcon,
   GlobeAltIcon,
@@ -116,33 +116,44 @@ import {
   DocumentIcon
 } from '@heroicons/vue/24/outline'
 
-// Mock server data
-const servers = ref([
-  {
-    id: 1,
-    name: 'Frankfurt Server',
-    location: 'Frankfurt, Germany',
-    status: 'online',
-    clients: 15
-  },
-  {
-    id: 2,
-    name: 'London Server',
-    location: 'London, UK',
-    status: 'online',
-    clients: 8
-  },
-  {
-    id: 3,
-    name: 'New York Server',
-    location: 'New York, USA', 
-    status: 'offline',
-    clients: 0
-  }
-])
+// Real server data from API
+const servers = ref([])
+const connectedClients = ref(0)
+const totalBandwidth = ref('0 B')
 
-const connectedClients = ref(23)
-const totalBandwidth = ref('1.2 TB')
+// Load real server data from API
+const loadServersData = async () => {
+  try {
+    const response = await fetch('/api/servers')
+    if (!response.ok) {
+      throw new Error('Failed to fetch servers data')
+    }
+    
+    const data = await response.json()
+    servers.value = data.map((server: any) => ({
+      id: server.id,
+      name: server.name,
+      location: server.location,
+      status: server.status === 'running' ? 'online' : 'offline',
+      clients: server.connectedUsers
+    }))
+    
+    // Calculate totals from real data
+    connectedClients.value = servers.value.reduce((total: number, server: any) => total + server.clients, 0)
+    totalBandwidth.value = servers.value.length > 0 ? 
+      servers.value.reduce((total: string, server: any) => server.traffic || '0 B', '0 B') : '0 B'
+    
+    console.log('Real servers data loaded:', data)
+  } catch (error) {
+    console.error('Failed to load servers data:', error)
+    // Keep empty arrays if API fails - no fake data fallback
+  }
+}
+
+onMounted(() => {
+  loadServersData()
+  console.log('Servers page mounted - loading real data')
+})
 </script>
 
 <style scoped>

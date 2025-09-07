@@ -193,7 +193,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import {
   ServerIcon,
   UserGroupIcon,
@@ -208,68 +208,64 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
 
-// Mock data (will be replaced with real API calls)
-const stats = [
+// Real data from API Gateway
+const stats = ref([
   {
     name: 'Active Servers',
-    value: '12',
-    change: '+2',
+    value: '...',
+    change: null,
     changeType: 'increase',
     icon: ServerIcon,
     iconColor: 'primary'
   },
   {
     name: 'Connected Users',
-    value: '1,429',
-    change: '+3.2%',
+    value: '...',
+    change: null,
     changeType: 'increase',
     icon: UserGroupIcon,
     iconColor: 'secondary'
   },
   {
-    name: 'Total Interfaces',
-    value: '48',
-    change: '+1',
+    name: 'System Uptime',
+    value: '...',
+    change: null,
     changeType: 'increase',
     icon: GlobeAltIcon,
     iconColor: 'warning'
   },
   {
-    name: 'Data Transfer',
-    value: '2.1 TB',
-    change: '+12%',
+    name: 'Total Traffic',
+    value: '...',
+    change: null,
     changeType: 'increase',
     icon: ChartBarIcon,
     iconColor: 'danger'
   }
-]
+])
 
-const recentServers = [
-  {
-    id: 1,
-    name: 'Frankfurt-01',
-    location: 'Frankfurt, Germany',
-    status: 'online',
-    users: 142,
-    load: 78
-  },
-  {
-    id: 2,
-    name: 'New York-02',
-    location: 'New York, USA',
-    status: 'online',
-    users: 98,
-    load: 45
-  },
-  {
-    id: 3,
-    name: 'Tokyo-01',
-    location: 'Tokyo, Japan',
-    status: 'offline',
-    users: 0,
-    load: 0
+// Load real dashboard stats
+const loadDashboardStats = async () => {
+  try {
+    const response = await fetch('/api/dashboard/stats')
+    if (!response.ok) {
+      throw new Error('Failed to fetch dashboard stats')
+    }
+    
+    const data = await response.json()
+    
+    // Update stats with real data
+    stats.value[0].value = data.totalServers.toString()
+    stats.value[1].value = data.activeUsers.toLocaleString()
+    stats.value[2].value = data.systemUptime
+    stats.value[3].value = data.totalTraffic
+    
+    console.log('Dashboard stats loaded from Real API Gateway:', data)
+  } catch (error) {
+    console.error('Failed to load dashboard stats:', error)
+    // Keep loading indicators if API fails
   }
-]
+}
 
 const networkActivity = [
   {
@@ -292,8 +288,39 @@ const networkActivity = [
   }
 ]
 
+// Load real servers data
+const recentServers = ref([])
+
+const loadServersData = async () => {
+  try {
+    const response = await fetch('/api/servers')
+    if (!response.ok) {
+      throw new Error('Failed to fetch servers data')
+    }
+    
+    const data = await response.json()
+    
+    // Take first 3 servers for recent servers display
+    recentServers.value = data.slice(0, 3).map((server: any) => ({
+      id: server.id,
+      name: server.name,
+      location: server.location,
+      status: server.status === 'running' ? 'online' : 'offline',
+      users: server.connectedUsers,
+      load: Math.round(server.cpuUsage)
+    }))
+    
+    console.log('Servers data loaded from Real API Gateway:', data)
+  } catch (error) {
+    console.error('Failed to load servers data:', error)
+    // Keep empty array if API fails
+  }
+}
+
 onMounted(() => {
-  // Load dashboard data
+  // Load real data from API Gateway
+  loadDashboardStats()
+  loadServersData()
   console.log('Dashboard mounted')
 })
 </script>
