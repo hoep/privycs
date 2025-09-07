@@ -147,6 +147,15 @@ func (ts *tokenService) GetTokenClaims(ctx context.Context, tokenString string) 
 func (ts *tokenService) mapClaimsToTokenClaims(claims jwt.MapClaims) (*services.TokenClaims, error) {
 	tokenClaims := &services.TokenClaims{}
 
+	ts.mapBasicClaims(claims, tokenClaims)
+	ts.mapAuthClaims(claims, tokenClaims)
+	ts.mapArrayClaims(claims, tokenClaims)
+
+	return ts.mapTimestampClaims(claims, tokenClaims)
+}
+
+// mapBasicClaims maps basic user claims
+func (ts *tokenService) mapBasicClaims(claims jwt.MapClaims, tokenClaims *services.TokenClaims) {
 	if userID, ok := claims["user_id"].(string); ok {
 		tokenClaims.UserID = userID
 	}
@@ -156,6 +165,10 @@ func (ts *tokenService) mapClaimsToTokenClaims(claims jwt.MapClaims) (*services.
 	if email, ok := claims["email"].(string); ok {
 		tokenClaims.Email = email
 	}
+}
+
+// mapAuthClaims maps authentication-related claims
+func (ts *tokenService) mapAuthClaims(claims jwt.MapClaims, tokenClaims *services.TokenClaims) {
 	if sessionID, ok := claims["session_id"].(string); ok {
 		tokenClaims.SessionID = sessionID
 	}
@@ -168,8 +181,10 @@ func (ts *tokenService) mapClaimsToTokenClaims(claims jwt.MapClaims) (*services.
 	if subject, ok := claims["sub"].(string); ok {
 		tokenClaims.Subject = subject
 	}
+}
 
-	// Handle arrays
+// mapArrayClaims maps array-based claims like roles and permissions
+func (ts *tokenService) mapArrayClaims(claims jwt.MapClaims, tokenClaims *services.TokenClaims) {
 	if roles, ok := claims["roles"].([]interface{}); ok {
 		for _, role := range roles {
 			if roleStr, ok := role.(string); ok {
@@ -177,13 +192,15 @@ func (ts *tokenService) mapClaimsToTokenClaims(claims jwt.MapClaims) (*services.
 			}
 		}
 	}
-	if perms, ok := claims["permissions"].([]interface{}); ok {
-		for _, perm := range perms {
-			if permStr, ok := perm.(string); ok {
+
+	if permissions, ok := claims["permissions"].([]interface{}); ok {
+		for _, permission := range permissions {
+			if permStr, ok := permission.(string); ok {
 				tokenClaims.Permissions = append(tokenClaims.Permissions, permStr)
 			}
 		}
 	}
+
 	if aud, ok := claims["aud"].([]interface{}); ok {
 		for _, a := range aud {
 			if audStr, ok := a.(string); ok {
@@ -191,8 +208,10 @@ func (ts *tokenService) mapClaimsToTokenClaims(claims jwt.MapClaims) (*services.
 			}
 		}
 	}
+}
 
-	// Handle timestamps
+// mapTimestampClaims maps timestamp-related claims
+func (ts *tokenService) mapTimestampClaims(claims jwt.MapClaims, tokenClaims *services.TokenClaims) (*services.TokenClaims, error) {
 	if exp, ok := claims["exp"].(float64); ok {
 		tokenClaims.ExpiresAt = int64(exp)
 	}
@@ -202,7 +221,6 @@ func (ts *tokenService) mapClaimsToTokenClaims(claims jwt.MapClaims) (*services.
 	if nbf, ok := claims["nbf"].(float64); ok {
 		tokenClaims.NotBefore = int64(nbf)
 	}
-
 	return tokenClaims, nil
 }
 

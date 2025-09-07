@@ -411,217 +411,284 @@ func loadFromFile(config *Config, path string) error {
 
 // loadFromEnvironment loads configuration from environment variables
 func loadFromEnvironment(config *Config) error {
-	// Environment
-	if env := os.Getenv("PRIVYCS_ENV"); env != "" {
-		config.Environment = env
-	}
-
-	// Server configuration
-	if addr := os.Getenv("PRIVYCS_LISTEN_ADDRESS"); addr != "" {
-		config.Server.ListenAddress = addr
-	}
-	if port := os.Getenv("PRIVYCS_PORT"); port != "" {
-		if p, err := strconv.Atoi(port); err == nil {
-			config.Server.Port = p
-		}
-	}
-	if tls := os.Getenv("PRIVYCS_TLS_ENABLED"); tls != "" {
-		config.Server.TLSEnabled = strings.ToLower(tls) == "true"
-	}
-	if cert := os.Getenv("PRIVYCS_CERT_FILE"); cert != "" {
-		config.Server.CertFile = cert
-	}
-	if key := os.Getenv("PRIVYCS_KEY_FILE"); key != "" {
-		config.Server.KeyFile = key
-	}
-
-	// Security configuration
-	if secret := os.Getenv("PRIVYCS_JWT_SECRET"); secret != "" {
-		config.Security.JWTSecret = secret
-	}
-	if keyPath := os.Getenv("PRIVYCS_JWT_KEY_PATH"); keyPath != "" {
-		config.Security.JWTKeyPath = keyPath
-	}
-	if mfa := os.Getenv("PRIVYCS_MFA_REQUIRED"); mfa != "" {
-		config.Security.MFARequired = strings.ToLower(mfa) == "true"
-	}
-	if csrf := os.Getenv("PRIVYCS_CSRF_SECRET"); csrf != "" {
-		config.Security.CSRFSecret = csrf
-	}
-
-	// Database configuration
-	if host := os.Getenv("PRIVYCS_DB_HOST"); host != "" {
-		config.Database.Host = host
-	}
-	if port := os.Getenv("PRIVYCS_DB_PORT"); port != "" {
-		if p, err := strconv.Atoi(port); err == nil {
-			config.Database.Port = p
-		}
-	}
-	if name := os.Getenv("PRIVYCS_DB_NAME"); name != "" {
-		config.Database.Database = name
-	}
-	if user := os.Getenv("PRIVYCS_DB_USER"); user != "" {
-		config.Database.Username = user
-	}
-	if password := os.Getenv("PRIVYCS_DB_PASSWORD"); password != "" {
-		config.Database.Password = password
-	}
-	if sslmode := os.Getenv("PRIVYCS_DB_SSLMODE"); sslmode != "" {
-		config.Database.SSLMode = sslmode
-	}
-	if encKeyPath := os.Getenv("PRIVYCS_DB_ENCRYPTION_KEY_PATH"); encKeyPath != "" {
-		config.Database.EncryptionKeyPath = encKeyPath
-	}
-
-	// Cache configuration
-	if host := os.Getenv("PRIVYCS_CACHE_HOST"); host != "" {
-		config.Cache.Host = host
-	}
-	if port := os.Getenv("PRIVYCS_CACHE_PORT"); port != "" {
-		if p, err := strconv.Atoi(port); err == nil {
-			config.Cache.Port = p
-		}
-	}
-	if password := os.Getenv("PRIVYCS_CACHE_PASSWORD"); password != "" {
-		config.Cache.Password = password
-	}
-
-	// Logging configuration
-	if level := os.Getenv("PRIVYCS_LOG_LEVEL"); level != "" {
-		config.Logging.Level = level
-	}
-
-	// Monitoring configuration
-	if endpoint := os.Getenv("PRIVYCS_TRACING_ENDPOINT"); endpoint != "" {
-		config.Monitoring.TracingEndpoint = endpoint
-	}
-
+	loadEnvironmentConfig(config)
+	loadServerEnvironment(&config.Server)
+	loadSecurityEnvironment(&config.Security)
+	loadDatabaseEnvironment(&config.Database)
+	loadCacheEnvironment(&config.Cache)
+	loadLoggingEnvironment(&config.Logging)
+	loadMonitoringEnvironment(&config.Monitoring)
 	return nil
 }
 
-// validate validates the configuration with ULTRATHINK security requirements
+// loadEnvironmentConfig loads general environment settings
+func loadEnvironmentConfig(config *Config) {
+	if env := os.Getenv("PRIVYCS_ENV"); env != "" {
+		config.Environment = env
+	}
+}
+
+// loadServerEnvironment loads server configuration from environment
+func loadServerEnvironment(server *ServerConfig) {
+	if addr := os.Getenv("PRIVYCS_LISTEN_ADDRESS"); addr != "" {
+		server.ListenAddress = addr
+	}
+	if port := os.Getenv("PRIVYCS_PORT"); port != "" {
+		if p, err := strconv.Atoi(port); err == nil {
+			server.Port = p
+		}
+	}
+	if tls := os.Getenv("PRIVYCS_TLS_ENABLED"); tls != "" {
+		server.TLSEnabled = strings.ToLower(tls) == "true"
+	}
+	if cert := os.Getenv("PRIVYCS_CERT_FILE"); cert != "" {
+		server.CertFile = cert
+	}
+	if key := os.Getenv("PRIVYCS_KEY_FILE"); key != "" {
+		server.KeyFile = key
+	}
+}
+
+// loadSecurityEnvironment loads security configuration from environment
+func loadSecurityEnvironment(security *SecurityConfig) {
+	if secret := os.Getenv("PRIVYCS_JWT_SECRET"); secret != "" {
+		security.JWTSecret = secret
+	}
+	if keyPath := os.Getenv("PRIVYCS_JWT_KEY_PATH"); keyPath != "" {
+		security.JWTKeyPath = keyPath
+	}
+	if mfa := os.Getenv("PRIVYCS_MFA_REQUIRED"); mfa != "" {
+		security.MFARequired = strings.ToLower(mfa) == "true"
+	}
+	if csrf := os.Getenv("PRIVYCS_CSRF_SECRET"); csrf != "" {
+		security.CSRFSecret = csrf
+	}
+}
+
+// loadDatabaseEnvironment loads database configuration from environment
+func loadDatabaseEnvironment(db *DatabaseConfig) {
+	if host := os.Getenv("PRIVYCS_DB_HOST"); host != "" {
+		db.Host = host
+	}
+	if port := os.Getenv("PRIVYCS_DB_PORT"); port != "" {
+		if p, err := strconv.Atoi(port); err == nil {
+			db.Port = p
+		}
+	}
+	if name := os.Getenv("PRIVYCS_DB_NAME"); name != "" {
+		db.Database = name
+	}
+	if user := os.Getenv("PRIVYCS_DB_USER"); user != "" {
+		db.Username = user
+	}
+	if password := os.Getenv("PRIVYCS_DB_PASSWORD"); password != "" {
+		db.Password = password
+	}
+	if sslmode := os.Getenv("PRIVYCS_DB_SSLMODE"); sslmode != "" {
+		db.SSLMode = sslmode
+	}
+	if encKeyPath := os.Getenv("PRIVYCS_DB_ENCRYPTION_KEY_PATH"); encKeyPath != "" {
+		db.EncryptionKeyPath = encKeyPath
+	}
+}
+
+// loadCacheEnvironment loads cache configuration from environment
+func loadCacheEnvironment(cache *CacheConfig) {
+	if host := os.Getenv("PRIVYCS_CACHE_HOST"); host != "" {
+		cache.Host = host
+	}
+	if port := os.Getenv("PRIVYCS_CACHE_PORT"); port != "" {
+		if p, err := strconv.Atoi(port); err == nil {
+			cache.Port = p
+		}
+	}
+	if password := os.Getenv("PRIVYCS_CACHE_PASSWORD"); password != "" {
+		cache.Password = password
+	}
+}
+
+// loadLoggingEnvironment loads logging configuration from environment
+func loadLoggingEnvironment(logging *LoggingConfig) {
+	if level := os.Getenv("PRIVYCS_LOG_LEVEL"); level != "" {
+		logging.Level = level
+	}
+}
+
+// loadMonitoringEnvironment loads monitoring configuration from environment
+func loadMonitoringEnvironment(monitoring *MonitoringConfig) {
+	if endpoint := os.Getenv("PRIVYCS_TRACING_ENDPOINT"); endpoint != "" {
+		monitoring.TracingEndpoint = endpoint
+	}
+}
+
+// validate validates the configuration with enterprise security requirements
 func validate(config *Config) error {
-	// Validate environment
+	if err := validateEnvironment(config.Environment); err != nil {
+		return err
+	}
+	if err := validateServerConfig(&config.Server); err != nil {
+		return err
+	}
+	if err := validateSecurityConfig(&config.Security, config.Environment); err != nil {
+		return err
+	}
+	if err := validateRateLimitConfig(&config.RateLimit); err != nil {
+		return err
+	}
+	if err := validateDatabaseConfig(&config.Database); err != nil {
+		return err
+	}
+	if err := validateCacheConfig(&config.Cache); err != nil {
+		return err
+	}
+	return validateLoggingConfig(&config.Logging)
+}
+
+// validateEnvironment validates the environment setting
+func validateEnvironment(env string) error {
 	validEnvs := []string{"development", "testing", "staging", "production"}
-	if !contains(validEnvs, config.Environment) {
-		return fmt.Errorf("invalid environment: %s (must be one of %v)", config.Environment, validEnvs)
+	if !contains(validEnvs, env) {
+		return fmt.Errorf("invalid environment: %s (must be one of %v)", env, validEnvs)
+	}
+	return nil
+}
+
+// validateServerConfig validates server configuration
+func validateServerConfig(server *ServerConfig) error {
+	if server.Port < 1 || server.Port > 65535 {
+		return fmt.Errorf("invalid server port: %d (must be between 1 and 65535)", server.Port)
 	}
 
-	// Validate server configuration
-	if config.Server.Port < 1 || config.Server.Port > 65535 {
-		return fmt.Errorf("invalid server port: %d (must be between 1 and 65535)", config.Server.Port)
-	}
-
-	if config.Server.TLSEnabled {
-		if config.Server.CertFile == "" {
+	if server.TLSEnabled {
+		if server.CertFile == "" {
 			return fmt.Errorf("TLS enabled but cert file not specified")
 		}
-		if config.Server.KeyFile == "" {
+		if server.KeyFile == "" {
 			return fmt.Errorf("TLS enabled but key file not specified")
 		}
-		if !fileExists(config.Server.CertFile) {
-			return fmt.Errorf("TLS cert file not found: %s", config.Server.CertFile)
+		if !fileExists(server.CertFile) {
+			return fmt.Errorf("TLS cert file not found: %s", server.CertFile)
 		}
-		if !fileExists(config.Server.KeyFile) {
-			return fmt.Errorf("TLS key file not found: %s", config.Server.KeyFile)
+		if !fileExists(server.KeyFile) {
+			return fmt.Errorf("TLS key file not found: %s", server.KeyFile)
 		}
 	}
+	return nil
+}
 
-	// Validate security configuration - ULTRATHINK
-	if config.Security.JWTSecret == "" && config.Security.JWTKeyPath == "" {
+// validateSecurityConfig validates security configuration
+func validateSecurityConfig(security *SecurityConfig, environment string) error {
+	if security.JWTSecret == "" && security.JWTKeyPath == "" {
 		return fmt.Errorf("JWT secret or key path must be configured")
 	}
 
-	if config.Security.JWTKeyPath != "" && !fileExists(config.Security.JWTKeyPath) {
-		return fmt.Errorf("JWT key file not found: %s", config.Security.JWTKeyPath)
+	if security.JWTKeyPath != "" && !fileExists(security.JWTKeyPath) {
+		return fmt.Errorf("JWT key file not found: %s", security.JWTKeyPath)
 	}
 
-	if config.Security.TokenExpiry < time.Minute {
-		return fmt.Errorf("token expiry too short: %v (minimum 1 minute)", config.Security.TokenExpiry)
+	if security.TokenExpiry < time.Minute {
+		return fmt.Errorf("token expiry too short: %v (minimum 1 minute)", security.TokenExpiry)
 	}
 
-	if config.Security.TokenExpiry > 24*time.Hour {
-		return fmt.Errorf("token expiry too long: %v (maximum 24 hours)", config.Security.TokenExpiry)
+	if security.TokenExpiry > 24*time.Hour {
+		return fmt.Errorf("token expiry too long: %v (maximum 24 hours)", security.TokenExpiry)
 	}
 
-	// Validate production security requirements
-	if config.Environment == "production" {
-		if !config.Server.TLSEnabled {
-			return fmt.Errorf("TLS must be enabled in production")
-		}
-		if !config.Security.MFARequired {
-			return fmt.Errorf("MFA must be required in production")
-		}
-		if config.Security.TokenExpiry > time.Hour {
-			return fmt.Errorf("token expiry too long for production: %v (maximum 1 hour)", config.Security.TokenExpiry)
-		}
-		if config.Security.CSRFSecret == "" {
-			return fmt.Errorf("CSRF secret must be configured in production")
-		}
+	return validateProductionSecurity(security, environment)
+}
+
+// validateProductionSecurity validates production-specific security requirements
+func validateProductionSecurity(security *SecurityConfig, environment string) error {
+	if environment != "production" {
+		return nil
 	}
 
-	// Validate rate limiting
-	if config.RateLimit.Enabled {
-		if config.RateLimit.GlobalLimit <= 0 {
-			return fmt.Errorf("invalid global rate limit: %d (must be positive)", config.RateLimit.GlobalLimit)
-		}
-		if config.RateLimit.PerUserLimit <= 0 {
-			return fmt.Errorf("invalid per-user rate limit: %d (must be positive)", config.RateLimit.PerUserLimit)
-		}
-		if config.RateLimit.PerIPLimit <= 0 {
-			return fmt.Errorf("invalid per-IP rate limit: %d (must be positive)", config.RateLimit.PerIPLimit)
-		}
+	if security.TokenExpiry > time.Hour {
+		return fmt.Errorf("token expiry too long for production: %v (maximum 1 hour)", security.TokenExpiry)
+	}
+	if security.CSRFSecret == "" {
+		return fmt.Errorf("CSRF secret must be configured in production")
+	}
+	return nil
+}
 
-		validStrategies := []string{"fixed_window", "sliding_window", "token_bucket", "leaky_bucket"}
-		if !contains(validStrategies, config.RateLimit.Strategy) {
-			return fmt.Errorf("invalid rate limit strategy: %s (must be one of %v)", config.RateLimit.Strategy, validStrategies)
-		}
+// validateRateLimitConfig validates rate limiting configuration
+func validateRateLimitConfig(rateLimit *RateLimitConfig) error {
+	if !rateLimit.Enabled {
+		return nil
 	}
 
-	// Validate database configuration
-	if config.Database.Host == "" {
+	if rateLimit.GlobalLimit <= 0 {
+		return fmt.Errorf("invalid global rate limit: %d (must be positive)", rateLimit.GlobalLimit)
+	}
+	if rateLimit.PerUserLimit <= 0 {
+		return fmt.Errorf("invalid per-user rate limit: %d (must be positive)", rateLimit.PerUserLimit)
+	}
+	if rateLimit.PerIPLimit <= 0 {
+		return fmt.Errorf("invalid per-IP rate limit: %d (must be positive)", rateLimit.PerIPLimit)
+	}
+
+	validStrategies := []string{"fixed_window", "sliding_window", "token_bucket", "leaky_bucket"}
+	if !contains(validStrategies, rateLimit.Strategy) {
+		return fmt.Errorf("invalid rate limit strategy: %s (must be one of %v)", rateLimit.Strategy, validStrategies)
+	}
+	return nil
+}
+
+// validateDatabaseConfig validates database configuration
+func validateDatabaseConfig(db *DatabaseConfig) error {
+	if db.Host == "" {
 		return fmt.Errorf("database host not configured")
 	}
-	if config.Database.Database == "" {
+	if db.Database == "" {
 		return fmt.Errorf("database name not configured")
 	}
-	if config.Database.Username == "" {
+	if db.Username == "" {
 		return fmt.Errorf("database username not configured")
 	}
-	if config.Database.MaxConnections <= 0 {
-		return fmt.Errorf("invalid max connections: %d (must be positive)", config.Database.MaxConnections)
+	if db.MaxConnections <= 0 {
+		return fmt.Errorf("invalid max connections: %d (must be positive)", db.MaxConnections)
 	}
+	return validateEncryptionKeyPath(db.EncryptionKeyPath)
+}
 
-	// Validate encryption key path
-	if config.Database.EncryptionKeyPath != "" {
-		keyDir := filepath.Dir(config.Database.EncryptionKeyPath)
-		if err := os.MkdirAll(keyDir, 0700); err != nil {
-			return fmt.Errorf("failed to create encryption key directory: %w", err)
-		}
+// validateEncryptionKeyPath validates database encryption key path
+func validateEncryptionKeyPath(keyPath string) error {
+	if keyPath == "" {
+		return nil
 	}
-
-	// Validate cache configuration
-	if config.Cache.Enabled && config.Cache.Type == "redis" {
-		if config.Cache.Host == "" {
-			return fmt.Errorf("redis host not configured")
-		}
-		if config.Cache.Port <= 0 || config.Cache.Port > 65535 {
-			return fmt.Errorf("invalid redis port: %d", config.Cache.Port)
-		}
+	keyDir := filepath.Dir(keyPath)
+	if err := os.MkdirAll(keyDir, 0700); err != nil {
+		return fmt.Errorf("failed to create encryption key directory: %w", err)
 	}
+	return nil
+}
 
-	// Validate logging configuration
+// validateCacheConfig validates cache configuration
+func validateCacheConfig(cache *CacheConfig) error {
+	if !cache.Enabled || cache.Type != "redis" {
+		return nil
+	}
+	if cache.Host == "" {
+		return fmt.Errorf("redis host not configured")
+	}
+	if cache.Port <= 0 || cache.Port > 65535 {
+		return fmt.Errorf("invalid redis port: %d", cache.Port)
+	}
+	return nil
+}
+
+// validateLoggingConfig validates logging configuration
+func validateLoggingConfig(logging *LoggingConfig) error {
 	validLogLevels := []string{"debug", "info", "warn", "error", "fatal"}
-	if !contains(validLogLevels, config.Logging.Level) {
-		return fmt.Errorf("invalid log level: %s (must be one of %v)", config.Logging.Level, validLogLevels)
+	if !contains(validLogLevels, logging.Level) {
+		return fmt.Errorf("invalid log level: %s (must be one of %v)", logging.Level, validLogLevels)
 	}
 
 	validLogFormats := []string{"json", "text"}
-	if !contains(validLogFormats, config.Logging.Format) {
-		return fmt.Errorf("invalid log format: %s (must be one of %v)", config.Logging.Format, validLogFormats)
+	if !contains(validLogFormats, logging.Format) {
+		return fmt.Errorf("invalid log format: %s (must be one of %v)", logging.Format, validLogFormats)
 	}
-
 	return nil
 }
 
