@@ -3,8 +3,8 @@
 **Projekt:** Privycs 2.0 - Enterprise VPN Management Platform  
 **Version:** 1.0.0  
 **Datum:** 26. August 2025  
-**Letztes Update:** 28. August 2025 - WireGuard System Integration COMPLETED  
-**Status:** VERBINDLICHE ANWEISUNGEN - ULTRATHINK
+**Letztes Update:** 09. September 2025 - Marketing-Begriff Verbot implementiert  
+**Status:** VERBINDLICHE ANWEISUNGEN - ENTERPRISE READY
 
 ---
 
@@ -17,19 +17,24 @@
 - Icons oder ähnliche grafische Symbole
 - Unicode-Symbole außer Standard-Interpunktion
 - Sonderzeichen zur Dekoration
+- Marketing-Begriffe (ULTRATHINK, MEGATHINK, HYPERTHINK, etc.) - **ABSOLUTES VERBOT!**
 
 **RICHTIG:**
 ```
 feat: add user authentication service with MFA support
 fix: resolve database connection pool exhaustion
 docs: update API documentation for security endpoints
+refactor: extract service logic into modular architecture
 ```
 
-**FALSCH:**
+**ABSOLUT VERBOTEN:**
 ```
 feat: 🚀 add user authentication service with MFA support ✅
 fix: 🔥 resolve database connection pool exhaustion 
 docs: 📚 update API documentation for security endpoints
+feat: ULTRATHINK refactor with modular architecture
+refactor: implement MEGATHINK service optimization
+fix: HYPERTHINK performance enhancement completed
 ```
 
 ### 2. HARDCODED VALUES - ABSOLUTES VERBOT
