@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
+  <div class="bg-white/80 dark:bg-slate-800/90 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-slate-600/30 overflow-hidden">
     <!-- Connection Status Header -->
-    <div class="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-700/50 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-900">
+    <div class="flex items-center justify-between p-6 border-b border-gray-100 dark:border-slate-700/50 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-900">
       <div class="flex items-center space-x-3">
         <div class="flex items-center space-x-2">
           <div class="p-2 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg">
@@ -9,7 +9,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
             </svg>
           </div>
-          <h3 class="text-xl font-semibold text-gray-900 dark:text-white">Real-time System Metrics</h3>
+          <h3 class="text-xl font-semibold text-gray-900 dark:text-slate-100">Real-time System Metrics</h3>
         </div>
         <div :class="connectionStatusClass" class="flex items-center space-x-2 px-3 py-1 rounded-full">
           <div :class="statusIndicatorClass" class="w-2 h-2 rounded-full"></div>
@@ -27,7 +27,7 @@
         <button
           v-else
           @click="disconnect"
-          class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm font-medium rounded-lg text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all duration-200"
+          class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-slate-600 text-sm font-medium rounded-lg text-gray-700 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 transition-all duration-200"
         >
           Disconnect
         </button>
@@ -39,63 +39,21 @@
 
     <!-- Metrics Content -->
     <div v-if="hasMetrics" class="p-6 space-y-8">
-      <!-- System Health Score -->
-      <div class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-gray-800 dark:via-gray-900 dark:to-gray-800 rounded-2xl p-6 border border-blue-100 dark:border-gray-700">
+      <!-- System Status Summary - Simplified -->
+      <div class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-slate-800/50 dark:via-slate-700/50 dark:to-slate-800/50 rounded-2xl p-6 border border-blue-100 dark:border-slate-600">
         <div class="flex items-center justify-between">
-          <div class="flex-1">
-            <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">System Health Score</h4>
-            <div class="flex items-center space-x-4">
-              <div class="text-4xl font-bold" :class="healthScoreColor">
-                {{ systemHealth.score }}
-              </div>
-              <div class="flex flex-col">
-                <div class="text-sm text-gray-500 dark:text-gray-400">/100</div>
-                <div :class="healthStatusBadgeClass" class="px-3 py-1 rounded-full text-xs font-semibold mt-1">
-                  {{ systemHealth.status.toUpperCase() }}
-                </div>
-              </div>
+          <div class="flex items-center space-x-4">
+            <div class="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl">
+              <component :is="healthIcon" class="w-8 h-8 text-white" />
+            </div>
+            <div>
+              <h4 class="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-1">System Status</h4>
+              <p class="text-sm text-gray-600 dark:text-slate-300">Real-time monitoring active</p>
             </div>
           </div>
-          <div class="relative w-24 h-24">
-            <svg class="w-24 h-24 transform -rotate-90" viewBox="0 0 96 96">
-              <circle
-                cx="48"
-                cy="48"
-                r="40"
-                stroke="currentColor"
-                stroke-width="8"
-                fill="none"
-                class="text-gray-200 dark:text-gray-700"
-              />
-              <circle
-                cx="48"
-                cy="48"
-                r="40"
-                stroke="currentColor"
-                stroke-width="8"
-                fill="none"
-                :stroke-dasharray="`${(systemHealth.score / 100) * 251.2} 251.2`"
-                :class="healthScoreColor"
-                class="transition-all duration-1000 drop-shadow-sm"
-              />
-            </svg>
-            <div class="absolute inset-0 flex items-center justify-center">
-              <component :is="healthIcon" class="w-8 h-8" :class="healthScoreColor" />
-            </div>
-          </div>
-        </div>
-        
-        <!-- Health Issues -->
-        <div v-if="systemHealth.issues.length > 0" class="mt-6 p-4 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-200 dark:border-amber-800">
-          <h5 class="text-sm font-semibold text-amber-800 dark:text-amber-300 mb-3">System Issues:</h5>
-          <div class="space-y-2">
-            <div
-              v-for="issue in systemHealth.issues"
-              :key="issue"
-              class="flex items-center space-x-2 text-sm text-amber-700 dark:text-amber-300"
-            >
-              <ExclamationTriangleIcon class="w-4 h-4" />
-              <span>{{ issue }}</span>
+          <div class="text-right">
+            <div :class="connectionStatusClass" class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium">
+              {{ isConnected ? 'Connected' : 'Disconnected' }}
             </div>
           </div>
         </div>
@@ -104,80 +62,82 @@
       <!-- Enhanced Key Metrics Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <!-- CPU Usage -->
-        <div class="group bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/50 dark:to-blue-800/30 rounded-2xl shadow-lg border border-blue-200/50 dark:border-blue-700/30 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group bg-gradient-to-br from-blue-50 to-blue-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-blue-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg">
                 <CpuChipIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-white">CPU</span>
-            </div>
-            <div :class="getStatusBadge(performanceMetrics.cpu.status)" class="text-xs px-3 py-1 rounded-full font-semibold">
-              {{ performanceMetrics.cpu.status.toUpperCase() }}
+              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">CPU Usage</span>
             </div>
           </div>
           <div>
             <div class="flex items-end space-x-2 mb-3">
-              <span class="text-3xl font-bold text-gray-900 dark:text-white">
+              <span class="text-3xl font-bold text-gray-900 dark:text-slate-100">
                 {{ performanceMetrics.cpu.current.toFixed(1) }}
               </span>
-              <span class="text-lg text-gray-500 dark:text-gray-400 mb-1">%</span>
+              <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
-            <div class="w-full bg-white/60 dark:bg-gray-700/60 rounded-full h-4 overflow-hidden shadow-inner">
+            <div class="w-full bg-white/60 dark:bg-slate-700/80 rounded-full h-4 overflow-hidden shadow-inner">
               <div
                 class="h-4 rounded-full transition-all duration-1000 bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 shadow-md"
                 :style="{ width: `${Math.min(performanceMetrics.cpu.current, 100)}%` }"
               ></div>
             </div>
-            <div class="text-xs text-gray-600 dark:text-gray-400 mt-2 font-medium">
-              System Performance
+            <div class="text-xs text-gray-600 dark:text-slate-400 mt-2 font-medium">
+              Current CPU Load
             </div>
           </div>
         </div>
 
         <!-- Memory Usage -->
-        <div class="group bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/50 dark:to-emerald-800/30 rounded-2xl shadow-lg border border-emerald-200/50 dark:border-emerald-700/30 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-emerald-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg">
                 <ServerIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-white">Memory</span>
-            </div>
-            <div :class="getStatusBadge(performanceMetrics.memory.status)" class="text-xs px-3 py-1 rounded-full font-semibold">
-              {{ performanceMetrics.memory.status.toUpperCase() }}
+              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Memory Usage</span>
             </div>
           </div>
           <div>
             <div class="flex items-end space-x-2 mb-3">
-              <span class="text-3xl font-bold text-gray-900 dark:text-white">
+              <span class="text-3xl font-bold text-gray-900 dark:text-slate-100">
                 {{ performanceMetrics.memory.current.toFixed(1) }}
               </span>
-              <span class="text-lg text-gray-500 dark:text-gray-400 mb-1">%</span>
+              <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
-            <div class="w-full bg-white/60 dark:bg-gray-700/60 rounded-full h-4 overflow-hidden shadow-inner">
+            <div class="w-full bg-white/60 dark:bg-slate-700/80 rounded-full h-4 overflow-hidden shadow-inner">
               <div
                 class="h-4 rounded-full transition-all duration-1000 bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-700 shadow-md"
                 :style="{ width: `${Math.min(performanceMetrics.memory.current, 100)}%` }"
               ></div>
             </div>
-            <div class="text-xs text-gray-600 dark:text-gray-400 mt-2 font-medium">
-              Memory Utilization
+            <div class="text-xs text-gray-600 dark:text-slate-400 mt-2 font-medium">
+              RAM Utilization
             </div>
           </div>
         </div>
 
         <!-- Network Activity -->
-        <div class="group bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/50 dark:to-purple-800/30 rounded-2xl shadow-lg border border-purple-200/50 dark:border-purple-700/30 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group bg-gradient-to-br from-purple-50 to-purple-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-purple-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl shadow-lg">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-white">Network</span>
+              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Network</span>
             </div>
-            <div class="text-xs px-3 py-1 rounded-full font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-              {{ performanceMetrics.network.interfaces }} INTERFACES
+            <!-- Network Trend Badge -->
+            <div v-if="networkTrendBadge" 
+              :class="[
+                'flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium',
+                networkTrendBadge.type === 'increase' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+              ]"
+            >
+              <ArrowUpIcon v-if="networkTrendBadge.type === 'increase'" class="h-3 w-3" />
+              <ArrowDownIcon v-else class="h-3 w-3" />
+              <span>{{ networkTrendBadge.text }}</span>
             </div>
           </div>
           <div>
@@ -185,45 +145,64 @@
               <div class="text-sm text-gray-600 dark:text-gray-400 font-medium mb-1">Total Traffic</div>
               <div class="text-2xl font-bold text-gray-900 dark:text-white">{{ performanceMetrics.network.totalTraffic }}</div>
             </div>
-            <div class="grid grid-cols-1 gap-2">
-              <div class="flex justify-between items-center bg-white/60 dark:bg-gray-700/60 rounded-lg px-3 py-2">
-                <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">Active Connections</span>
-                <span class="text-sm font-bold text-gray-900 dark:text-white">{{ performanceMetrics.network.connections }}</span>
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
+                <div class="flex items-center justify-center space-x-1 mb-1">
+                  <ArrowUpIcon class="w-3 h-3 text-emerald-500" />
+                  <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">TX</span>
+                </div>
+                <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkTxValue }}</div>
+              </div>
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
+                <div class="flex items-center justify-center space-x-1 mb-1">
+                  <ArrowDownIcon class="w-3 h-3 text-blue-500" />
+                  <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">RX</span>
+                </div>
+                <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkRxValue }}</div>
+              </div>
+            </div>
+            <div class="mt-2">
+              <div class="flex justify-between items-center bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+                <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">Connections</span>
+                <span class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.network.connections }}</span>
               </div>
             </div>
           </div>
         </div>
 
         <!-- VPN Status -->
-        <div class="group bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-900/50 dark:to-indigo-800/30 rounded-2xl shadow-lg border border-indigo-200/50 dark:border-indigo-700/30 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
+        <div class="group bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-indigo-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl shadow-lg">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-white">VPN</span>
+              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">VPN Status</span>
             </div>
-            <div class="text-xs px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200">
-              {{ performanceMetrics.vpn.availability }}
+            <div v-if="performanceMetrics.vpn.connections > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200">
+              ACTIVE
+            </div>
+            <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300">
+              NO CONNECTIONS
             </div>
           </div>
           <div>
             <div class="grid grid-cols-2 gap-3">
-              <div class="bg-white/60 dark:bg-gray-700/60 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Connections</div>
-                <div class="text-lg font-bold text-gray-900 dark:text-white">{{ performanceMetrics.vpn.connections }}</div>
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Connections</div>
+                <div class="text-lg font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.connections }}</div>
               </div>
-              <div class="bg-white/60 dark:bg-gray-700/60 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Peers</div>
-                <div class="text-lg font-bold text-gray-900 dark:text-white">{{ performanceMetrics.vpn.peers }}</div>
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Peers</div>
+                <div class="text-lg font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.peers }}</div>
               </div>
-              <div class="bg-white/60 dark:bg-gray-700/60 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Throughput</div>
-                <div class="text-sm font-bold text-gray-900 dark:text-white">{{ performanceMetrics.vpn.throughput }}</div>
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Throughput</div>
+                <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.throughput }}</div>
               </div>
-              <div class="bg-white/60 dark:bg-gray-700/60 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-gray-400 font-medium">Latency</div>
-                <div class="text-sm font-bold text-gray-900 dark:text-white">{{ performanceMetrics.vpn.latency }}</div>
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Latency</div>
+                <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.latency }}</div>
               </div>
             </div>
           </div>
@@ -323,7 +302,9 @@ import {
   ExclamationTriangleIcon,
   CheckCircleIcon,
   XCircleIcon,
-  ClockIcon
+  ClockIcon,
+  ArrowUpIcon,
+  ArrowDownIcon
 } from '@heroicons/vue/24/outline'
 
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
@@ -352,10 +333,10 @@ onMounted(() => {
 
 // Connection status styling
 const connectionStatusClass = computed(() => {
-  if (isConnected.value) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
-  if (isConnecting.value) return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
-  if (connectionError.value) return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
-  return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300'
+  if (isConnected.value) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200'
+  if (isConnecting.value) return 'bg-amber-100 text-amber-800 dark:bg-amber-800/80 dark:text-amber-200'
+  if (connectionError.value) return 'bg-red-100 text-red-800 dark:bg-red-800/80 dark:text-red-200'
+  return 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-slate-300'
 })
 
 const statusIndicatorClass = computed(() => {
@@ -395,6 +376,136 @@ const healthIcon = computed(() => {
   return XCircleIcon
 })
 
+// Helper function to calculate separate RX/TX rates
+function calculateRxTxRates(network) {
+  if (!network) {
+    return { rxRate: '0 B/s', txRate: '0 B/s' }
+  }
+  
+  const currentTime = Date.now()
+  const currentRxBytes = network.total_rx_bytes || 0
+  const currentTxBytes = network.total_tx_bytes || 0
+  
+  // Initialize or get previous measurement for RX/TX
+  if (!window.rxTxPrevMeasurement) {
+    window.rxTxPrevMeasurement = {
+      rxBytes: currentRxBytes,
+      txBytes: currentTxBytes,
+      timestamp: currentTime
+    }
+    return { rxRate: '0 B/s', txRate: '0 B/s' }
+  }
+  
+  // Calculate deltas
+  const rxDelta = currentRxBytes - window.rxTxPrevMeasurement.rxBytes
+  const txDelta = currentTxBytes - window.rxTxPrevMeasurement.txBytes
+  const timeDelta = (currentTime - window.rxTxPrevMeasurement.timestamp) / 1000 // seconds
+  
+  // Update previous measurement
+  window.rxTxPrevMeasurement = {
+    rxBytes: currentRxBytes,
+    txBytes: currentTxBytes,
+    timestamp: currentTime
+  }
+  
+  // Calculate rates (avoid division by zero)
+  if (timeDelta <= 0.1) { // Require at least 100ms
+    return { rxRate: '0 B/s', txRate: '0 B/s' }
+  }
+  
+  const rxBytesPerSecond = Math.max(0, rxDelta / timeDelta)
+  const txBytesPerSecond = Math.max(0, txDelta / timeDelta)
+  
+  // Format as readable rates
+  const rxRate = formatBytes(rxBytesPerSecond) + '/s'
+  const txRate = formatBytes(txBytesPerSecond) + '/s'
+  
+  return { rxRate, txRate }
+}
+
+// Network trend badge - trend of RX+TX rates (speeds)
+const networkTrendBadge = computed(() => {
+  if (!networkRates.value) return null
+  
+  // Get current combined rate from the already calculated RX+TX rates
+  const rxRateText = networkRates.value.rxRate || '0 B/s'
+  const txRateText = networkRates.value.txRate || '0 B/s'
+  
+  // Convert rate text back to bytes per second for calculation
+  const rxBytesPerSecond = parseRateToBytes(rxRateText)
+  const txBytesPerSecond = parseRateToBytes(txRateText)
+  const currentCombinedRate = rxBytesPerSecond + txBytesPerSecond
+  
+  // Initialize rate tracking
+  if (!window.networkRateComparison) {
+    window.networkRateComparison = {
+      previousRate: currentCombinedRate
+    }
+    return {
+      type: 'increase',
+      text: '+0.0%'
+    }
+  }
+  
+  const tracker = window.networkRateComparison
+  
+  // Calculate rate change percentage
+  let percentChange = 0
+  if (tracker.previousRate > 0) {
+    percentChange = ((currentCombinedRate - tracker.previousRate) / tracker.previousRate) * 100
+  }
+  
+  // Always show badge with current rate change
+  const badge = {
+    type: currentCombinedRate >= tracker.previousRate ? 'increase' : 'decrease',
+    text: `${currentCombinedRate >= tracker.previousRate ? '+' : ''}${percentChange.toFixed(1)}%`
+  }
+  
+  // Update previous rate for next comparison
+  tracker.previousRate = currentCombinedRate
+  
+  return badge
+})
+
+// Helper function to convert rate string back to bytes per second
+function parseRateToBytes(rateText) {
+  if (!rateText || rateText === '0 B/s') return 0
+  
+  const match = rateText.match(/([0-9.]+)\s*([KMGT]?B)\/s/)
+  if (!match) return 0
+  
+  const value = parseFloat(match[1])
+  const unit = match[2]
+  
+  switch (unit) {
+    case 'TB': return value * 1024 * 1024 * 1024 * 1024
+    case 'GB': return value * 1024 * 1024 * 1024
+    case 'MB': return value * 1024 * 1024
+    case 'KB': return value * 1024
+    case 'B': 
+    default: return value
+  }
+}
+
+// Network RX/TX rates - computed once and shared to avoid double calculation
+const networkRates = computed(() => {
+  if (!metrics.value?.system?.network) {
+    return { rxRate: '0 B/s', txRate: '0 B/s' }
+  }
+  
+  return calculateRxTxRates(metrics.value.system.network)
+})
+
+// Network RX value - computed with real RX rate calculation
+const networkRxValue = computed(() => {
+  return networkRates.value.rxRate
+})
+
+// Network TX value - computed with real TX rate calculation
+const networkTxValue = computed(() => {
+  return networkRates.value.txRate
+})
+
 // Metrics availability
 const hasMetrics = computed(() => {
   return metrics.value && performanceMetrics.value && systemHealth.value
@@ -415,12 +526,28 @@ const getStatusBadge = (status: string) => {
   }
 }
 
-// Time ago helper
+// Time ago helper with reactive updates
+const currentTime = ref(new Date())
+
+// Update current time every second for live updates
+onMounted(() => {
+  const timer = setInterval(() => {
+    currentTime.value = new Date()
+  }, 1000)
+  
+  onUnmounted(() => {
+    clearInterval(timer)
+  })
+})
+
 const timeAgo = (date: Date) => {
-  const now = new Date()
+  if (!date) return 'never'
+  
+  const now = currentTime.value
   const diffMs = now.getTime() - date.getTime()
   const diffSecs = Math.floor(diffMs / 1000)
   
+  if (diffSecs < 0) return 'now'
   if (diffSecs < 60) return `${diffSecs}s ago`
   if (diffSecs < 3600) return `${Math.floor(diffSecs / 60)}m ago`
   return `${Math.floor(diffSecs / 3600)}h ago`

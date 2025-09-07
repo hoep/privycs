@@ -106,8 +106,8 @@ export function useRealtimeMetrics(options = {}) {
 
     return {
       cpu: {
-        current: metrics.value.system.cpu?.usage || 0,
-        status: getCPUStatus(metrics.value.system.cpu?.usage || 0),
+        current: metrics.value.system.cpu?.usage_percent || 0,
+        status: getCPUStatus(metrics.value.system.cpu?.usage_percent || 0),
         trend: 'stable'
       },
       memory: {
@@ -121,12 +121,13 @@ export function useRealtimeMetrics(options = {}) {
           (metrics.value.system.network?.total_tx_bytes || 0)
         ),
         interfaces: metrics.value.system.network?.interfaces?.length || 0,
-        connections: metrics.value.system.network?.connections || 0
+        connections: metrics.value.system.network?.active_connections || metrics.value.system.network?.connections || 0,
+        throughput: calculateNetworkThroughput(metrics.value.system.network)
       },
       vpn: {
         connections: metrics.value.system.vpn?.active_connections || 0,
         peers: metrics.value.system.vpn?.total_peers || 0,
-        throughput: `${(metrics.value.system.vpn?.traffic?.throughput_mbps || 0).toFixed(1)} Mbps`,
+        throughput: formatThroughput(metrics.value.system.vpn?.traffic?.throughput_mbps || 0),
         latency: `${(metrics.value.system.vpn?.performance?.latency_ms || 0).toFixed(1)}ms`,
         availability: `${(metrics.value.system.vpn?.performance?.availability_percent || 100).toFixed(2)}%`
       }
@@ -281,6 +282,58 @@ export function useRealtimeMetrics(options = {}) {
     const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
     const i = Math.floor(Math.log(bytes) / Math.log(k))
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+  }
+
+  function formatThroughput(mbps) {
+    if (mbps === 0) return '0 B/s'
+    
+    // Convert Mbps to bytes per second
+    const bytesPerSecond = mbps * 1024 * 1024
+    
+    // Smart unit selection
+    if (bytesPerSecond < 1024) {
+      return `${Math.round(bytesPerSecond)} B/s`
+    } else if (bytesPerSecond < 1024 * 1024) {
+      return `${(bytesPerSecond / 1024).toFixed(1)} KB/s`
+    } else if (bytesPerSecond < 1024 * 1024 * 1024) {
+      return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`
+    } else {
+      return `${(bytesPerSecond / (1024 * 1024 * 1024)).toFixed(1)} GB/s`
+    }
+  }
+
+  function calculateNetworkThroughput(network) {
+    if (!network?.interfaces?.length) return '0 B/s'
+    
+    // Real-time throughput calculation based on byte deltas over time
+    const currentTime = Date.now()
+    const currentTotalBytes = (network.total_rx_bytes || 0) + (network.total_tx_bytes || 0)
+    
+    // Initialize or get previous measurement from window global storage - separate from DashboardView
+    if (!window.realtimeMetricsPrevMeasurement || !window.realtimeMetricsPrevMeasurement.timestamp) {
+      window.realtimeMetricsPrevMeasurement = {
+        totalBytes: currentTotalBytes,
+        timestamp: currentTime
+      }
+      return '0 B/s'
+    }
+    
+    // Calculate deltas
+    const byteDelta = currentTotalBytes - window.realtimeMetricsPrevMeasurement.totalBytes
+    const timeDelta = (currentTime - window.realtimeMetricsPrevMeasurement.timestamp) / 1000 // seconds
+    
+    // Update previous measurement for next calculation
+    window.realtimeMetricsPrevMeasurement = {
+      totalBytes: currentTotalBytes,
+      timestamp: currentTime
+    }
+    
+    // Calculate bytes per second (avoid division by zero)
+    if (timeDelta <= 0) return '0 B/s'
+    const bytesPerSecond = byteDelta / timeDelta
+    
+    // Format as readable throughput
+    return formatBytes(bytesPerSecond) + '/s'
   }
 
   // Public API

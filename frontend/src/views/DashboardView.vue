@@ -28,52 +28,29 @@
           :key="stat.name"
           class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300"
         >
-          <div class="flex items-center justify-between">
-            <div class="flex-1">
-              <div class="flex items-center space-x-3">
-                <div 
-                  :class="[
-                    'p-3 rounded-xl transition-all duration-300 group-hover:scale-110',
-                    index === 0 ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white' : '',
-                    index === 1 ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white' : '',
-                    index === 2 ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-white' : '',
-                    index === 3 ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white' : ''
-                  ]"
-                >
-                  <component :is="stat.icon" class="h-6 w-6" />
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    {{ stat.name }}
-                  </p>
-                  <p class="text-2xl font-bold text-gray-900 dark:text-white">
-                    {{ stat.value }}
-                  </p>
-                </div>
+          <!-- Header with icon, title and trend badge -->
+          <div class="flex items-start justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div 
+                :class="[
+                  'p-3 rounded-xl transition-all duration-300 group-hover:scale-110',
+                  index === 0 ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white' : '',
+                  index === 1 ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white' : '',
+                  index === 2 ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-white' : '',
+                  index === 3 ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white' : ''
+                ]"
+              >
+                <component :is="stat.icon" class="h-6 w-6" />
               </div>
-              
-              <!-- Progress indicator for stats -->
-              <div v-if="stat.progress !== undefined" class="mt-4">
-                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                  <div
-                    :class="[
-                      'h-2 rounded-full transition-all duration-700',
-                      index === 0 ? 'bg-gradient-to-r from-blue-500 to-blue-600' : '',
-                      index === 1 ? 'bg-gradient-to-r from-emerald-500 to-emerald-600' : '',
-                      index === 2 ? 'bg-gradient-to-r from-amber-500 to-amber-600' : '',
-                      index === 3 ? 'bg-gradient-to-r from-purple-500 to-purple-600' : ''
-                    ]"
-                    :style="{ width: `${stat.progress}%` }"
-                  ></div>
-                </div>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {{ stat.progressLabel }}
+              <div>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
+                  {{ stat.name }}
                 </p>
               </div>
             </div>
             
-            <!-- Trend indicator -->
-            <div v-if="stat.change" class="ml-4">
+            <!-- Trend indicator moved to top right -->
+            <div v-if="stat.change" class="flex-shrink-0">
               <div
                 :class="[
                   'flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium',
@@ -85,6 +62,54 @@
                 <span>{{ stat.change }}</span>
               </div>
             </div>
+          </div>
+
+          <!-- Value display with more space -->
+          <div class="mb-4">
+            <div v-if="stat.splitData" class="grid grid-cols-2 gap-4">
+              <!-- RX (Down) -->
+              <div class="text-center">
+                <div class="flex items-center justify-center space-x-1 mb-2">
+                  <ArrowDownIcon class="w-4 h-4 text-blue-500" />
+                  <span class="text-sm text-gray-600 dark:text-gray-400 font-medium">RX</span>
+                </div>
+                <p class="text-xl font-bold text-gray-900 dark:text-white">
+                  {{ stat.splitData.rx }}
+                </p>
+              </div>
+              <!-- TX (Up) -->
+              <div class="text-center">
+                <div class="flex items-center justify-center space-x-1 mb-2">
+                  <ArrowUpIcon class="w-4 h-4 text-emerald-500" />
+                  <span class="text-sm text-gray-600 dark:text-gray-400 font-medium">TX</span>
+                </div>
+                <p class="text-xl font-bold text-gray-900 dark:text-white">
+                  {{ stat.splitData.tx }}
+                </p>
+              </div>
+            </div>
+            <p v-else class="text-3xl font-bold text-gray-900 dark:text-white">
+              {{ stat.value }}
+            </p>
+          </div>
+          
+          <!-- Progress bar at bottom spanning full width -->
+          <div v-if="stat.progress !== undefined">
+            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+              <div
+                :class="[
+                  'h-2 rounded-full transition-all duration-700',
+                  index === 0 ? 'bg-gradient-to-r from-blue-500 to-blue-600' : '',
+                  index === 1 ? 'bg-gradient-to-r from-emerald-500 to-emerald-600' : '',
+                  index === 2 ? 'bg-gradient-to-r from-amber-500 to-amber-600' : '',
+                  index === 3 ? 'bg-gradient-to-r from-purple-500 to-purple-600' : ''
+                ]"
+                :style="{ width: `${stat.progress}%` }"
+              ></div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              {{ stat.progressLabel }}
+            </p>
           </div>
         </div>
       </div>
@@ -373,13 +398,17 @@ const stats = ref([
     icon: GlobeAltIcon
   },
   {
-    name: 'Network Throughput',
-    value: '0 MB/s',
+    name: 'Network Traffic',
+    value: '0 B',
     progress: 0,
-    progressLabel: 'Bandwidth utilization',
+    progressLabel: 'Total data transfer',
     change: null,
     changeType: 'increase',
-    icon: ChartBarIcon
+    icon: GlobeAltIcon,
+    splitData: {
+      rx: '0 B',
+      tx: '0 B'
+    }
   }
 ])
 
@@ -391,11 +420,59 @@ watch(currentMetrics, (newMetrics) => {
     stats.value[2].value = `${healthScore}%`
     stats.value[2].progress = healthScore
     
-    // Update network throughput from real metrics
-    if (newMetrics.system.vpn?.traffic) {
-      const throughputMbps = newMetrics.system.vpn.traffic.throughput_mbps || 0
-      stats.value[3].value = `${throughputMbps.toFixed(1)} MB/s`
-      stats.value[3].progress = Math.min((throughputMbps / 100) * 100, 100) // Scale to percentage
+    // Byte formatting function - define at scope accessible to all network metric calculations
+    const formatBytes = (bytes) => {
+      if (bytes < 1024) return `${bytes} B`
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+      if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+      return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
+    }
+    
+    // Update network throughput from real-time delta calculations
+    if (newMetrics.system.network?.total_rx_bytes && newMetrics.system.network?.total_tx_bytes) {
+      const currentTotalBytes = newMetrics.system.network.total_rx_bytes + newMetrics.system.network.total_tx_bytes
+      const currentTime = new Date()
+      
+      // Store previous measurement for delta calculation
+      if (!window.previousNetworkMeasurement) {
+        window.previousNetworkMeasurement = {
+          totalBytes: currentTotalBytes,
+          timestamp: currentTime
+        }
+        stats.value[3].value = formatBytes(currentTotalBytes)
+        stats.value[3].splitData.rx = formatBytes(newMetrics.system.network.total_rx_bytes)
+        stats.value[3].splitData.tx = formatBytes(newMetrics.system.network.total_tx_bytes)
+        stats.value[3].progress = Math.min(100, Math.round((currentTotalBytes / (20 * 1024 * 1024 * 1024)) * 100))
+      } else {
+        // Calculate delta
+        const byteDelta = currentTotalBytes - window.previousNetworkMeasurement.totalBytes
+        const timeDelta = (currentTime - window.previousNetworkMeasurement.timestamp) / 1000 // seconds
+        
+        if (timeDelta > 0 && byteDelta >= 0) {
+          const bytesPerSecond = byteDelta / timeDelta
+          
+          stats.value[3].value = formatBytes(currentTotalBytes)
+          stats.value[3].splitData.rx = formatBytes(newMetrics.system.network.total_rx_bytes)
+          stats.value[3].splitData.tx = formatBytes(newMetrics.system.network.total_tx_bytes)
+          
+          // Progress bar: scale based on 20 GB = 100%
+          stats.value[3].progress = Math.min(100, Math.round((currentTotalBytes / (20 * 1024 * 1024 * 1024)) * 100))
+          
+          // Store network throughput data for trend calculation in RealtimeMetricsPanel
+          window.networkTrendData = {
+            currentThroughput: bytesPerSecond,
+            previousThroughput: window.lastThroughput
+          }
+          
+          window.lastThroughput = bytesPerSecond
+        }
+        
+        // Update previous measurement
+        window.previousNetworkMeasurement = {
+          totalBytes: currentTotalBytes,
+          timestamp: currentTime
+        }
+      }
     }
     
     // Update connected users from VPN metrics

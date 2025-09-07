@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
@@ -198,11 +199,21 @@ func (ws *MetricsWebSocketService) Start(port int) error {
 	http.HandleFunc("/ws/metrics", ws.handleWebSocket)
 	http.HandleFunc("/api/metrics/current", ws.handleCurrentMetrics)
 
-	server := &http.Server{
-		Addr: fmt.Sprintf(":%d", port),
+	// Get bind address from environment or use hostname
+	bindAddr := os.Getenv("PRIVYCS_BIND_ADDRESS")
+	if bindAddr == "" {
+		if hostname, err := os.Hostname(); err == nil {
+			bindAddr = hostname
+		} else {
+			bindAddr = "0.0.0.0" // Fallback to listen on all interfaces
+		}
 	}
 
-	log.Printf("Starting WebSocket Metrics Service on port %d", port)
+	server := &http.Server{
+		Addr: fmt.Sprintf("%s:%d", bindAddr, port),
+	}
+
+	log.Printf("Starting WebSocket Metrics Service on %s:%d", bindAddr, port)
 	return server.ListenAndServe()
 }
 
@@ -434,21 +445,94 @@ func (c *MetricsClient) writePump() {
 // Helper methods for metrics collection (simplified implementations)
 // In production, these would use proper system calls and libraries
 
+// CPU tracking variables
+var wsCpuMutex sync.Mutex
+var wsLastCPUStat *CPUStat
+
+type CPUStat struct {
+	user      int64
+	nice      int64
+	system    int64
+	idle      int64
+	iowait    int64
+	irq       int64
+	softirq   int64
+	steal     int64
+	guest     int64
+	guestNice int64
+}
+
 func (ws *MetricsWebSocketService) getCPUUsage() float64 {
-	// Read CPU usage from /proc/stat
-	cmd := exec.Command("sh", "-c", "grep 'cpu ' /proc/stat | awk '{usage=($2+$4)*100/($2+$3+$4)} END {print usage}'")
+	// Use sar command for decimal precision: sar -u 1 1 | tail -1 | awk '{print 100-$NF}'
+	cmd := exec.Command("bash", "-c", "sar -u 1 1 | tail -1 | awk '{print 100-$NF}' | head -1")
 	output, err := cmd.Output()
 	if err != nil {
-		return 0.0
+		return 0
 	}
 
-	usageStr := strings.TrimSpace(string(output))
-	usage, err := strconv.ParseFloat(usageStr, 64)
+	usage, err := strconv.ParseFloat(strings.TrimSpace(string(output)), 64)
 	if err != nil {
-		return 0.0
+		return 0
 	}
 
-	return usage
+	return math.Max(0, math.Min(100, usage))
+}
+
+func (ws *MetricsWebSocketService) getCurrentCPUStat() *CPUStat {
+	cmd := exec.Command("sh", "-c", "head -1 /proc/stat")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+
+	line := strings.TrimSpace(string(output))
+	fields := strings.Fields(line)
+
+	if len(fields) < 8 {
+		return nil
+	}
+
+	stat := &CPUStat{}
+
+	// Parse CPU time fields
+	if user, err := strconv.ParseInt(fields[1], 10, 64); err == nil {
+		stat.user = user
+	}
+	if nice, err := strconv.ParseInt(fields[2], 10, 64); err == nil {
+		stat.nice = nice
+	}
+	if system, err := strconv.ParseInt(fields[3], 10, 64); err == nil {
+		stat.system = system
+	}
+	if idle, err := strconv.ParseInt(fields[4], 10, 64); err == nil {
+		stat.idle = idle
+	}
+	if iowait, err := strconv.ParseInt(fields[5], 10, 64); err == nil {
+		stat.iowait = iowait
+	}
+	if irq, err := strconv.ParseInt(fields[6], 10, 64); err == nil {
+		stat.irq = irq
+	}
+	if softirq, err := strconv.ParseInt(fields[7], 10, 64); err == nil {
+		stat.softirq = softirq
+	}
+	if len(fields) > 8 {
+		if steal, err := strconv.ParseInt(fields[8], 10, 64); err == nil {
+			stat.steal = steal
+		}
+	}
+	if len(fields) > 9 {
+		if guest, err := strconv.ParseInt(fields[9], 10, 64); err == nil {
+			stat.guest = guest
+		}
+	}
+	if len(fields) > 10 {
+		if guestNice, err := strconv.ParseInt(fields[10], 10, 64); err == nil {
+			stat.guestNice = guestNice
+		}
+	}
+
+	return stat
 }
 
 func (ws *MetricsWebSocketService) getTotalMemory() uint64 {
@@ -601,17 +685,59 @@ func (ws *MetricsWebSocketService) getActiveConnections() int {
 }
 
 func (ws *MetricsWebSocketService) getDiskFilesystems() []DiskFilesystem {
-	return []DiskFilesystem{
-		{
-			Device:      "/dev/sda1",
-			Mountpoint:  "/",
-			Type:        "ext4",
-			Size:        100 * 1024 * 1024 * 1024, // 100GB
-			Used:        45 * 1024 * 1024 * 1024,  // 45GB used
-			Available:   55 * 1024 * 1024 * 1024,  // 55GB available
-			UsedPercent: 45.0,
-		},
+	filesystems := []DiskFilesystem{}
+
+	// Get real filesystem data from df command
+	cmd := exec.Command("df", "-T", "-B1") // -T for type, -B1 for bytes
+	output, err := cmd.Output()
+	if err != nil {
+		return filesystems
 	}
+
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for i, line := range lines {
+		if i == 0 { // Skip header line
+			continue
+		}
+
+		fields := strings.Fields(line)
+		if len(fields) < 7 {
+			continue
+		}
+
+		// Skip virtual filesystems
+		if strings.HasPrefix(fields[0], "tmpfs") ||
+			strings.HasPrefix(fields[0], "udev") ||
+			strings.HasPrefix(fields[0], "devpts") ||
+			strings.HasPrefix(fields[0], "sysfs") ||
+			strings.HasPrefix(fields[0], "proc") {
+			continue
+		}
+
+		device := fields[0]
+		fstype := fields[1]
+		sizeBytes, _ := strconv.ParseUint(fields[2], 10, 64)
+		usedBytes, _ := strconv.ParseUint(fields[3], 10, 64)
+		availBytes, _ := strconv.ParseUint(fields[4], 10, 64)
+		mountpoint := fields[6]
+
+		usedPercent := 0.0
+		if sizeBytes > 0 {
+			usedPercent = (float64(usedBytes) / float64(sizeBytes)) * 100.0
+		}
+
+		filesystems = append(filesystems, DiskFilesystem{
+			Device:      device,
+			Mountpoint:  mountpoint,
+			Type:        fstype,
+			Size:        sizeBytes,
+			Used:        usedBytes,
+			Available:   availBytes,
+			UsedPercent: math.Round(usedPercent*10) / 10,
+		})
+	}
+
+	return filesystems
 }
 
 func (ws *MetricsWebSocketService) getTotalDiskSize() uint64 {
@@ -658,45 +784,144 @@ func (ws *MetricsWebSocketService) getVPNActiveConnections() int {
 }
 
 func (ws *MetricsWebSocketService) getVPNTotalPeers() int {
-	return 25 + int(time.Now().Unix()%10) // Simulated total peers
+	// Count actual WireGuard peers from all interfaces
+	cmd := exec.Command("sh", "-c", "wg show all | grep '^peer' | wc -l 2>/dev/null || echo 0")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	peers, err := strconv.Atoi(strings.TrimSpace(string(output)))
+	if err != nil {
+		return 0
+	}
+
+	return peers
 }
 
 func (ws *MetricsWebSocketService) getVPNInterfaceMetrics() []VPNInterfaceMetrics {
-	return []VPNInterfaceMetrics{
-		{
-			Name:           "wg0",
+	interfaces := []VPNInterfaceMetrics{}
+
+	// Get real WireGuard interfaces
+	cmd := exec.Command("wg", "show", "all")
+	output, err := cmd.Output()
+	if err != nil {
+		// No WireGuard interfaces found
+		return interfaces
+	}
+
+	outputStr := string(output)
+	lines := strings.Split(outputStr, "\n")
+
+	var currentInterface string
+	var peerCount int
+	var lastHandshake time.Time
+	var rxBytes, txBytes uint64
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		if strings.HasPrefix(line, "interface: ") {
+			// Save previous interface if exists
+			if currentInterface != "" {
+				interfaces = append(interfaces, VPNInterfaceMetrics{
+					Name:           currentInterface,
+					Type:           "wireguard",
+					Status:         "active",
+					ConnectedPeers: peerCount,
+					LastHandshake:  lastHandshake,
+					RxBytes:        rxBytes,
+					TxBytes:        txBytes,
+				})
+			}
+
+			// Start new interface
+			currentInterface = strings.TrimPrefix(line, "interface: ")
+			peerCount = 0
+			lastHandshake = time.Time{}
+			rxBytes = 0
+			txBytes = 0
+		} else if strings.HasPrefix(line, "peer: ") {
+			peerCount++
+		} else if strings.HasPrefix(line, "latest handshake: ") {
+			handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
+			if handshakeStr != "never" {
+				if t, err := time.Parse("2006-01-02 15:04:05", handshakeStr); err == nil {
+					lastHandshake = t
+				}
+			}
+		} else if strings.HasPrefix(line, "transfer: ") {
+			transferStr := strings.TrimPrefix(line, "transfer: ")
+			parts := strings.Split(transferStr, " received, ")
+			if len(parts) == 2 {
+				// Parse received bytes
+				rxStr := strings.TrimSuffix(parts[0], " KiB")
+				rxStr = strings.TrimSuffix(rxStr, " MiB")
+				rxStr = strings.TrimSuffix(rxStr, " GiB")
+				if rx, err := strconv.ParseUint(rxStr, 10, 64); err == nil {
+					rxBytes = rx * 1024 // Convert to bytes
+				}
+
+				// Parse transmitted bytes
+				txStr := strings.TrimSuffix(parts[1], " sent")
+				txStr = strings.TrimSuffix(txStr, " KiB")
+				txStr = strings.TrimSuffix(txStr, " MiB")
+				txStr = strings.TrimSuffix(txStr, " GiB")
+				if tx, err := strconv.ParseUint(txStr, 10, 64); err == nil {
+					txBytes = tx * 1024 // Convert to bytes
+				}
+			}
+		}
+	}
+
+	// Add last interface
+	if currentInterface != "" {
+		interfaces = append(interfaces, VPNInterfaceMetrics{
+			Name:           currentInterface,
 			Type:           "wireguard",
 			Status:         "active",
-			ConnectedPeers: ws.getVPNActiveConnections(),
-			LastHandshake:  time.Now().Add(-30 * time.Second),
-			RxBytes:        uint64(time.Now().Unix() * 1024 * 100),
-			TxBytes:        uint64(time.Now().Unix() * 1024 * 80),
-		},
+			ConnectedPeers: peerCount,
+			LastHandshake:  lastHandshake,
+			RxBytes:        rxBytes,
+			TxBytes:        txBytes,
+		})
 	}
+
+	return interfaces
 }
 
 func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
-	// Get real VPN interface traffic (wg0 if exists)
+	// Get real VPN interface traffic from all WireGuard interfaces
 	var totalRx, totalTx uint64
-	var throughputMbps float64
 
-	// Try to get WireGuard interface stats
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg0:' | awk '{print $2, $10}' 2>/dev/null || echo '0 0'")
+	// Get all WireGuard interfaces from /proc/net/dev
+	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep -E 'wg[0-9]+:' | awk '{rx+=$2; tx+=$10} END {print rx, tx}' 2>/dev/null || echo '0 0'")
 	output, err := cmd.Output()
 	if err == nil {
 		fields := strings.Fields(strings.TrimSpace(string(output)))
-		if len(fields) >= 2 {
+		if len(fields) >= 2 && fields[0] != "0" && fields[1] != "0" {
 			totalRx, _ = strconv.ParseUint(fields[0], 10, 64)
 			totalTx, _ = strconv.ParseUint(fields[1], 10, 64)
 		}
 	}
 
-	// Calculate simple throughput (total traffic in Mbps)
-	totalTraffic := float64(totalRx + totalTx)
-	throughputMbps = (totalTraffic / (1024 * 1024)) // Convert to MB
-	if throughputMbps > 1000 {
-		throughputMbps = throughputMbps / 1000 // Keep reasonable scale
+	// If no WireGuard interfaces, return zero metrics
+	if totalRx == 0 && totalTx == 0 {
+		return VPNTrafficMetrics{
+			TotalRxBytes:  0,
+			TotalTxBytes:  0,
+			RxBytesPerSec: 0,
+			TxBytesPerSec: 0,
+			Throughput:    0,
+		}
 	}
+
+	// Calculate throughput in Mbps (this is cumulative traffic, not real-time throughput)
+	totalTrafficMB := float64(totalRx+totalTx) / (1024 * 1024) // Convert to MB
+	throughputMbps := totalTrafficMB / 8                       // Rough estimate for display purposes
 
 	return VPNTrafficMetrics{
 		TotalRxBytes:  totalRx,
@@ -758,23 +983,57 @@ func (ws *MetricsWebSocketService) getVPNHealthMetrics() map[string]interface{} 
 }
 
 func (ws *MetricsWebSocketService) getProcessCount() int {
-	return 156 + int(time.Now().Unix()%50) // Simulated process count
+	// Get real process count from /proc/stat
+	cmd := exec.Command("sh", "-c", "grep '^processes' /proc/stat | awk '{print $2}'")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	processes, err := strconv.Atoi(strings.TrimSpace(string(output)))
+	if err != nil {
+		return 0
+	}
+
+	return processes
 }
 
 func (ws *MetricsWebSocketService) getSystemUptime() string {
-	// Simulated uptime calculation
-	uptime := time.Since(time.Now().Add(-72 * time.Hour)) // 3 days uptime
-	days := int(uptime.Hours() / 24)
-	hours := int(uptime.Hours()) % 24
-	minutes := int(uptime.Minutes()) % 60
+	// Get real system uptime from /proc/uptime
+	cmd := exec.Command("sh", "-c", "awk '{print $1}' /proc/uptime")
+	output, err := cmd.Output()
+	if err != nil {
+		return "0d 0h 0m"
+	}
+
+	uptimeSeconds, err := strconv.ParseFloat(strings.TrimSpace(string(output)), 64)
+	if err != nil {
+		return "0d 0h 0m"
+	}
+
+	days := int(uptimeSeconds / 86400)
+	hours := int((uptimeSeconds - float64(days*86400)) / 3600)
+	minutes := int((uptimeSeconds - float64(days*86400) - float64(hours*3600)) / 60)
+
 	return fmt.Sprintf("%dd %dh %dm", days, hours, minutes)
 }
 
 func (ws *MetricsWebSocketService) getLoadAverage() []float64 {
-	timestamp := float64(time.Now().Unix())
-	return []float64{
-		1.2 + (timestamp / 100),  // 1 minute
-		1.1 + (timestamp / 200),  // 5 minutes
-		1.05 + (timestamp / 400), // 15 minutes
+	// Get real load average from /proc/loadavg
+	cmd := exec.Command("sh", "-c", "awk '{print $1, $2, $3}' /proc/loadavg")
+	output, err := cmd.Output()
+	if err != nil {
+		return []float64{0.0, 0.0, 0.0}
 	}
+
+	fields := strings.Fields(strings.TrimSpace(string(output)))
+	if len(fields) < 3 {
+		return []float64{0.0, 0.0, 0.0}
+	}
+
+	load1, _ := strconv.ParseFloat(fields[0], 64)
+	load5, _ := strconv.ParseFloat(fields[1], 64)
+	load15, _ := strconv.ParseFloat(fields[2], 64)
+
+	return []float64{load1, load5, load15}
 }

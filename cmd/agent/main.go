@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hoep/privycs/cmd/agent/infrastructure/timeseries"
 	"github.com/hoep/privycs/cmd/agent/infrastructure/vpn"
 )
 
@@ -19,6 +20,7 @@ type Agent struct {
 	vpnManager        *vpn.AgentVPNManager
 	deploymentService *vpn.RemoteDeploymentService
 	metricsService    *vpn.MetricsWebSocketService
+	metricsCollector  *timeseries.MetricsCollector
 	apiPort           int
 	metricsPort       int
 	monitoringEnabled bool
@@ -30,12 +32,28 @@ func NewAgent(serverID, location string, apiPort int) *Agent {
 	deploymentService := vpn.NewRemoteDeploymentService(vpnManager, apiPort)
 	metricsService := vpn.NewMetricsWebSocketService(vpnManager)
 
+	// Initialize metrics collector for time-series database
+	var metricsCollector *timeseries.MetricsCollector
+	dbConnString := os.Getenv("DATABASE_URL")
+	if dbConnString == "" {
+		dbConnString = "postgres://privycs_user:securepw@localhost:5432/privycs_db?sslmode=disable"
+	}
+
+	if collector, err := timeseries.NewMetricsCollector(dbConnString, serverID, 5*time.Second); err != nil {
+		log.Printf("Warning: Failed to initialize metrics collector: %v", err)
+		log.Printf("Time-series metrics will not be stored in database")
+	} else {
+		metricsCollector = collector
+		log.Printf("Time-series metrics collector initialized successfully")
+	}
+
 	return &Agent{
 		serverID:          serverID,
 		location:          location,
 		vpnManager:        vpnManager,
 		deploymentService: deploymentService,
 		metricsService:    metricsService,
+		metricsCollector:  metricsCollector,
 		apiPort:           apiPort,
 		metricsPort:       8081, // WebSocket metrics on separate port
 		monitoringEnabled: true,
@@ -66,6 +84,14 @@ func (a *Agent) Start(ctx context.Context) error {
 	}()
 	log.Printf("Metrics WebSocket service started on port %d", a.metricsPort)
 
+	// Start time-series metrics collector
+	if a.metricsCollector != nil {
+		go func() {
+			a.metricsCollector.Start()
+		}()
+		log.Printf("Time-series metrics collector started (5s interval)")
+	}
+
 	// Setup health monitoring
 	if a.monitoringEnabled {
 		a.setupHealthMonitoring()
@@ -88,6 +114,12 @@ func (a *Agent) Stop(ctx context.Context) error {
 	// Stop metrics service
 	a.metricsService.Stop()
 	log.Println("Metrics WebSocket service stopped")
+
+	// Stop time-series metrics collector
+	if a.metricsCollector != nil {
+		a.metricsCollector.Stop()
+		log.Println("Time-series metrics collector stopped")
+	}
 
 	// Stop VPN manager
 	if err := a.vpnManager.Stop(ctx); err != nil {

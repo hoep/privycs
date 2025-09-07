@@ -63,9 +63,9 @@
   --color-surface-secondary: 249 250 251; /* gray-50 */
   --color-surface-tertiary: 243 244 246; /* gray-100 */
   
-  --color-text: 17 24 39; /* gray-900 */
-  --color-text-secondary: 75 85 99; /* gray-600 */
-  --color-text-tertiary: 156 163 175; /* gray-400 */
+  --color-text: 17 24 39; /* gray-900 - dark enough for readability */
+  --color-text-secondary: 55 65 81; /* gray-700 - darker for better readability */
+  --color-text-tertiary: 107 114 128; /* gray-500 - darker than gray-400 */
   --color-text-inverse: 255 255 255; /* white */
   
   --color-border: 229 231 235; /* gray-200 */
