@@ -1,0 +1,189 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/hoep/privycs/cmd/agent/infrastructure/vpn"
+)
+
+// Agent represents the Privycs Agent
+type Agent struct {
+	serverID          string
+	location          string
+	vpnManager        *vpn.AgentVPNManager
+	deploymentService *vpn.RemoteDeploymentService
+	apiPort           int
+	monitoringEnabled bool
+}
+
+// NewAgent creates a new Privycs Agent
+func NewAgent(serverID, location string, apiPort int) *Agent {
+	vpnManager := vpn.NewAgentVPNManager(serverID, location)
+	deploymentService := vpn.NewRemoteDeploymentService(vpnManager, apiPort)
+
+	return &Agent{
+		serverID:          serverID,
+		location:          location,
+		vpnManager:        vpnManager,
+		deploymentService: deploymentService,
+		apiPort:           apiPort,
+		monitoringEnabled: true,
+	}
+}
+
+// Start starts the agent
+func (a *Agent) Start(ctx context.Context) error {
+	log.Printf("Starting Privycs Agent - Server ID: %s, Location: %s", a.serverID, a.location)
+
+	// Initialize VPN manager
+	if err := a.vpnManager.Initialize(ctx); err != nil {
+		return fmt.Errorf("failed to initialize VPN manager: %w", err)
+	}
+	log.Println("VPN manager initialized successfully")
+
+	// Start remote deployment service
+	if err := a.deploymentService.Start(ctx); err != nil {
+		return fmt.Errorf("failed to start deployment service: %w", err)
+	}
+	log.Printf("Remote deployment service started on port %d", a.apiPort)
+
+	// Setup health monitoring
+	if a.monitoringEnabled {
+		a.setupHealthMonitoring()
+		log.Println("Health monitoring enabled")
+	}
+
+	log.Println("Privycs Agent started successfully")
+	return nil
+}
+
+// Stop stops the agent
+func (a *Agent) Stop(ctx context.Context) error {
+	log.Println("Stopping Privycs Agent...")
+
+	// Stop deployment service
+	if err := a.deploymentService.Stop(ctx); err != nil {
+		log.Printf("Error stopping deployment service: %v", err)
+	}
+
+	// Stop VPN manager
+	if err := a.vpnManager.Stop(ctx); err != nil {
+		log.Printf("Error stopping VPN manager: %v", err)
+	}
+
+	log.Println("Privycs Agent stopped")
+	return nil
+}
+
+// setupHealthMonitoring sets up health monitoring callbacks
+func (a *Agent) setupHealthMonitoring() {
+	healthStatus := a.vpnManager.GetHealthStatus()
+
+	// Log initial health status
+	for service, result := range healthStatus {
+		status := "unhealthy"
+		if result.Healthy {
+			status = "healthy"
+		}
+		log.Printf("Service %s is %s", service, status)
+	}
+
+	// This would set up periodic health monitoring in a production system
+	go a.healthMonitoringLoop()
+}
+
+// healthMonitoringLoop runs the health monitoring loop
+func (a *Agent) healthMonitoringLoop() {
+	ticker := time.NewTicker(60 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			a.logHealthStatus()
+		}
+	}
+}
+
+// logHealthStatus logs current health status
+func (a *Agent) logHealthStatus() {
+	healthStatus := a.vpnManager.GetHealthStatus()
+	deploymentStatus := a.vpnManager.GetStatus()
+
+	log.Printf("Overall deployment state: %s", deploymentStatus.OverallState)
+
+	healthyCount := 0
+	totalServices := len(healthStatus)
+
+	for service, result := range healthStatus {
+		if result.Healthy {
+			healthyCount++
+		} else {
+			log.Printf("Service %s is unhealthy: %s", service, result.Error)
+		}
+	}
+
+	if totalServices > 0 {
+		healthPercentage := float64(healthyCount) / float64(totalServices) * 100
+		log.Printf("Health status: %d/%d services healthy (%.1f%%)", healthyCount, totalServices, healthPercentage)
+	}
+}
+
+// main is the entry point for the agent
+func main() {
+	// Get configuration from environment variables or command line
+	serverID := os.Getenv("PRIVYCS_SERVER_ID")
+	if serverID == "" {
+		serverID = "agent-001"
+	}
+
+	location := os.Getenv("PRIVYCS_LOCATION")
+	if location == "" {
+		location = "unknown"
+	}
+
+	apiPort := 8080
+	if port := os.Getenv("PRIVYCS_API_PORT"); port != "" {
+		// Parse port from environment (simplified)
+		if port == "8081" {
+			apiPort = 8081
+		} else if port == "8082" {
+			apiPort = 8082
+		}
+	}
+
+	// Create agent
+	agent := NewAgent(serverID, location, apiPort)
+
+	// Setup signal handling
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
+
+	// Start agent
+	if err := agent.Start(ctx); err != nil {
+		log.Fatalf("Failed to start agent: %v", err)
+	}
+
+	// Wait for shutdown signal
+	<-sigChan
+	log.Println("Received shutdown signal")
+
+	// Graceful shutdown with timeout
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer shutdownCancel()
+
+	if err := agent.Stop(shutdownCtx); err != nil {
+		log.Printf("Error during shutdown: %v", err)
+	}
+
+	log.Println("Agent shutdown complete")
+}
