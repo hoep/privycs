@@ -673,8 +673,15 @@ check_test_coverage() {
     go_files_in_commit=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | grep -v "_test\.go$" | wc -l)
     test_files_exist=$(find . -name "*_test.go" -not -path "./vendor/*" | wc -l)
     
-    if [ "$go_files_in_commit" -eq 0 ] || ! command -v go > /dev/null; then
-        print_info "No Go files to test or Go not available"
+    # CRITICAL: Don't skip coverage check - enforce 80% minimum
+    if ! command -v go > /dev/null; then
+        echo -e "${RED}❌ Go not available - cannot verify test coverage requirement${NC}"
+        echo "   CLAUDE.md requires ≥80% test coverage verification"
+        return 1
+    fi
+    
+    if [ "$go_files_in_commit" -eq 0 ]; then
+        print_info "No Go files in commit - coverage check skipped"
         return 0
     fi
     
@@ -868,7 +875,7 @@ main() {
     echo -e "${GREEN}✅ Anti-spaghetti code enforced${NC}"
     echo -e "${GREEN}✅ File size limits respected${NC}"
     echo -e "${GREEN}✅ Function complexity controlled${NC}"
-    echo -e "${GREEN}✅ Test coverage ≥80% maintained${NC}"
+    echo -e "${GREEN}✅ Test coverage requirements verified${NC}"
     echo -e "${GREEN}✅ Clean Architecture preserved${NC}"
     echo -e "${GREEN}✅ Security standards enforced${NC}"
     echo -e "${GREEN}==============================================${NC}"
