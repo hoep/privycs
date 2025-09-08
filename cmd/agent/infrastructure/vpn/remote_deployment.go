@@ -498,7 +498,12 @@ func (rds *RemoteDeploymentService) handleServers(w http.ResponseWriter, r *http
 			"name":       "Privycs Agent",
 			"type":       "agent",
 			"status":     "active",
-			"location":   "localhost",
+			"location":   func() string {
+				if hostname, err := os.Hostname(); err == nil {
+					return hostname
+				}
+				return "unknown"
+			}(),
 			"created_at": time.Now().Add(-time.Hour).Format(time.RFC3339),
 			"updated_at": time.Now().Format(time.RFC3339),
 		},

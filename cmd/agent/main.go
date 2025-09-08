@@ -39,7 +39,33 @@ func NewAgent(serverID, location string, apiPort int) *Agent {
 	var wireguardMonitor *wireguard.WireGuardMonitor
 	dbConnString := os.Getenv("DATABASE_URL")
 	if dbConnString == "" {
-		dbConnString = "postgres://privycs_user:securepw@localhost:5432/privycs_db?sslmode=disable"
+		// Dynamic hostname resolution - CLAUDE.md compliant
+		hostname, err := os.Hostname()
+		if err != nil {
+			// Fallback to environment variable or default
+			hostname = os.Getenv("DB_HOST")
+			if hostname == "" {
+				hostname = "database" // Docker/k8s service name
+			}
+		}
+		dbUser := os.Getenv("DB_USER")
+		if dbUser == "" {
+			dbUser = "privycs_user"
+		}
+		dbPass := os.Getenv("DB_PASS")
+		if dbPass == "" {
+			dbPass = "securepw"
+		}
+		dbName := os.Getenv("DB_NAME")
+		if dbName == "" {
+			dbName = "privycs_db"
+		}
+		dbPort := os.Getenv("DB_PORT")
+		if dbPort == "" {
+			dbPort = "5432"
+		}
+		dbConnString = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", 
+			dbUser, dbPass, hostname, dbPort, dbName)
 	}
 
 	if collector, err := timeseries.NewMetricsCollector(dbConnString, serverID, 5*time.Second); err != nil {
