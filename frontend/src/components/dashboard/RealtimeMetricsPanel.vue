@@ -31,7 +31,7 @@
         >
           Disconnect
         </button>
-        <div v-if="lastUpdate" class="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
+        <div v-if="lastUpdate" class="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded min-w-[65px] text-center">
           {{ timeAgo(lastUpdate) }}
         </div>
       </div>
@@ -73,7 +73,7 @@
           </div>
           <div>
             <div class="flex items-end space-x-2 mb-3">
-              <span class="text-3xl font-bold text-gray-900 dark:text-slate-100">
+              <span :class="['text-3xl font-bold', getMetricColorClass('cpu', performanceMetrics.cpu.current) || 'text-gray-900 dark:text-slate-100']">
                 {{ performanceMetrics.cpu.current.toFixed(1) }}
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
@@ -102,7 +102,7 @@
           </div>
           <div>
             <div class="flex items-end space-x-2 mb-3">
-              <span class="text-3xl font-bold text-gray-900 dark:text-slate-100">
+              <span :class="['text-3xl font-bold', getMetricColorClass('memory', performanceMetrics.memory.current) || 'text-gray-900 dark:text-slate-100']">
                 {{ performanceMetrics.memory.current.toFixed(1) }}
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
@@ -190,19 +190,33 @@
             <div class="grid grid-cols-2 gap-3">
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Connections</div>
-                <div class="text-lg font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.connections }}</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', performanceMetrics.vpn.connections) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics.vpn.connections }}/{{ performanceMetrics.vpn.peers }}</div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
-                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Peers</div>
-                <div class="text-lg font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.peers }}</div>
+                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Packet Loss</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', parseFloat(performanceMetrics.vpn.packetLoss)) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics.vpn.packetLoss }}%</div>
               </div>
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Throughput</div>
                 <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.throughput }}</div>
+                <div v-if="performanceMetrics.vpn.throughputTrend && performanceMetrics.vpn.throughputTrend.type !== 'stable'" 
+                  :class="[
+                    'absolute top-1 right-1',
+                    performanceMetrics.vpn.throughputTrend.type === 'increase' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                  ]">
+                  <component :is="performanceMetrics.vpn.throughputTrend.type === 'increase' ? ArrowUpIcon : ArrowDownIcon" class="h-4 w-4" />
+                </div>
               </div>
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Latency</div>
-                <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.latency }}</div>
+                <div :class="['text-sm font-bold', getMetricColorClass('latency', parseFloat(performanceMetrics.vpn.latency)) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics.vpn.latency }}</div>
+                <div v-if="performanceMetrics.vpn.latencyTrend && performanceMetrics.vpn.latencyTrend.type !== 'stable'" 
+                  :class="[
+                    'absolute top-1 right-1',
+                    performanceMetrics.vpn.latencyTrend.type === 'decrease' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                  ]">
+                  <component :is="performanceMetrics.vpn.latencyTrend.type === 'decrease' ? ArrowDownIcon : ArrowUpIcon" class="h-4 w-4" />
+                </div>
               </div>
             </div>
           </div>
@@ -321,7 +335,8 @@ const {
   connectionError,
   lastUpdate,
   connect,
-  disconnect
+  disconnect,
+  getMetricColorClass
 } = useRealtimeMetrics()
 
 // Auto-connect on mount

@@ -77,9 +77,9 @@ export function useRealtimeMetrics(options = {}) {
     let healthScore = 100
 
     // CPU health impact
-    if (cpu?.usage > 90) healthScore -= 30
-    else if (cpu?.usage > 75) healthScore -= 15
-    else if (cpu?.usage > 60) healthScore -= 5
+    if (cpu?.usage_percent > 90) healthScore -= 30
+    else if (cpu?.usage_percent > 75) healthScore -= 15
+    else if (cpu?.usage_percent > 60) healthScore -= 5
 
     // Memory health impact
     if (memory?.used_percent > 95) healthScore -= 25
@@ -127,9 +127,12 @@ export function useRealtimeMetrics(options = {}) {
       vpn: {
         connections: metrics.value.system.vpn?.active_connections || 0,
         peers: metrics.value.system.vpn?.total_peers || 0,
-        throughput: formatThroughput(metrics.value.system.vpn?.traffic?.throughput_mbps || 0),
+        throughput: formatDynamicThroughput(metrics.value.system.vpn?.traffic),
         latency: `${(metrics.value.system.vpn?.performance?.latency_ms || 0).toFixed(1)}ms`,
-        availability: `${(metrics.value.system.vpn?.performance?.availability_percent || 100).toFixed(2)}%`
+        packetLoss: (metrics.value.system.vpn?.performance?.packet_loss_percent || 0).toFixed(1),
+        availability: `${(metrics.value.system.vpn?.performance?.availability_percent || 100).toFixed(2)}%`,
+        throughputTrend: calculateVpnThroughputTrend(metrics.value.system.vpn?.traffic?.throughput_value || 0),
+        latencyTrend: calculateVpnLatencyTrend(metrics.value.system.vpn?.performance?.latency_ms || 0)
       }
     }
   })
@@ -253,7 +256,7 @@ export function useRealtimeMetrics(options = {}) {
   function getHealthIssues(cpu, memory, vpn) {
     const issues = []
     
-    if (cpu?.usage > 90) issues.push('High CPU usage')
+    if (cpu?.usage_percent > 90) issues.push('High CPU usage')
     if (memory?.used_percent > 95) issues.push('Critical memory usage')
     if (vpn?.active_connections === 0) issues.push('No VPN connections')
     if (vpn?.performance?.packet_loss_percent > 5) issues.push('High packet loss')
@@ -274,6 +277,38 @@ export function useRealtimeMetrics(options = {}) {
     if (usage > 85) return 'warning'
     if (usage > 75) return 'moderate'
     return 'good'
+  }
+
+  // New function to get metric color classes based on health thresholds
+  function getMetricColorClass(metric, value) {
+    switch (metric) {
+      case 'cpu':
+        if (value > 90) return 'text-red-400'      // -30 points
+        if (value > 75) return 'text-yellow-400'   // -15 points
+        if (value > 60) return 'text-yellow-400'   // -5 points
+        return ''  // normal/no color
+      
+      case 'memory':
+        if (value > 95) return 'text-red-400'      // -25 points
+        if (value > 85) return 'text-yellow-400'   // -10 points
+        if (value > 75) return 'text-yellow-400'   // -5 points
+        return ''  // normal/no color
+      
+      case 'vpn_connections':
+        if (value === 0) return 'text-red-400'     // -20 points
+        return ''  // normal/no color
+      
+      case 'packet_loss':
+        if (value > 5) return 'text-red-400'       // -15 points
+        return ''  // normal/no color
+      
+      case 'latency':
+        if (value > 100) return 'text-yellow-400'  // -10 points
+        return ''  // normal/no color
+      
+      default:
+        return ''  // normal/no color
+    }
   }
 
   function formatBytes(bytes) {
@@ -300,6 +335,19 @@ export function useRealtimeMetrics(options = {}) {
     } else {
       return `${(bytesPerSecond / (1024 * 1024 * 1024)).toFixed(1)} GB/s`
     }
+  }
+
+  function formatDynamicThroughput(traffic) {
+    if (!traffic) return '0 B/s'
+    
+    // Use new dynamic fields from backend
+    const throughputValue = traffic.throughput_value || 0
+    const throughputUnit = traffic.throughput_unit || 'MB/s'
+    
+    if (throughputValue === 0) return '0 B/s'
+    
+    // Return formatted value with unit
+    return `${throughputValue} ${throughputUnit}`
   }
 
   function calculateNetworkThroughput(network) {
@@ -336,6 +384,67 @@ export function useRealtimeMetrics(options = {}) {
     return formatBytes(bytesPerSecond) + '/s'
   }
 
+  function calculateVpnThroughputTrend(currentThroughput) {
+    if (!window.vpnThroughputTrend) {
+      window.vpnThroughputTrend = { 
+        previous: currentThroughput, 
+        lastTrend: null,
+        unchangedCount: 0 
+      }
+      return { type: 'stable', text: '' }
+    }
+    
+    const previous = window.vpnThroughputTrend.previous
+    const change = Math.abs(currentThroughput - previous)
+    const direction = currentThroughput - previous
+    
+    // Very sensitive threshold - even tiny changes show trends
+    const threshold = Math.max(0.1, previous * 0.05) // 5% of current value or 0.1 minimum
+    
+    let newTrend
+    if (change >= threshold) {
+      // Significant change detected
+      newTrend = direction > 0 ? 'increase' : 'decrease'
+      window.vpnThroughputTrend.unchangedCount = 0
+    } else {
+      // Small or no change - keep showing last trend for continuity  
+      if (window.vpnThroughputTrend.lastTrend && window.vpnThroughputTrend.unchangedCount < 3) {
+        newTrend = window.vpnThroughputTrend.lastTrend
+        window.vpnThroughputTrend.unchangedCount++
+      } else {
+        newTrend = 'stable'
+        window.vpnThroughputTrend.unchangedCount = 0
+      }
+    }
+    
+    window.vpnThroughputTrend.previous = currentThroughput
+    window.vpnThroughputTrend.lastTrend = newTrend === 'stable' ? window.vpnThroughputTrend.lastTrend : newTrend
+    
+    return { type: newTrend, text: '' }
+  }
+
+  function calculateVpnLatencyTrend(currentLatency) {
+    if (!window.vpnLatencyTrend) {
+      window.vpnLatencyTrend = { previous: currentLatency }
+      return { type: 'stable', text: '' }
+    }
+    
+    const previous = window.vpnLatencyTrend.previous
+    const change = currentLatency - previous
+    
+    window.vpnLatencyTrend.previous = currentLatency
+    
+    // Always show trend, no minimum threshold
+    // For latency: decrease = good (green arrow down), increase = bad (red arrow up)
+    if (change < 0) {
+      return { type: 'decrease', text: '' } // Lower latency is better
+    } else if (change > 0) {
+      return { type: 'increase', text: '' } // Higher latency is worse
+    } else {
+      return { type: 'stable', text: '' }
+    }
+  }
+
   // Public API
   return {
     // Connection state
@@ -364,7 +473,10 @@ export function useRealtimeMetrics(options = {}) {
       if (isConnecting.value) return 'connecting'
       if (connectionError.value) return 'error'
       return 'disconnected'
-    })
+    }),
+    
+    // Helper functions
+    getMetricColorClass
   }
 }
 

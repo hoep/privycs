@@ -11,6 +11,7 @@ import (
 
 	"github.com/hoep/privycs/cmd/agent/infrastructure/timeseries"
 	"github.com/hoep/privycs/cmd/agent/infrastructure/vpn"
+	"github.com/hoep/privycs/cmd/agent/infrastructure/wireguard"
 )
 
 // Agent represents the Privycs Agent
@@ -21,6 +22,7 @@ type Agent struct {
 	deploymentService *vpn.RemoteDeploymentService
 	metricsService    *vpn.MetricsWebSocketService
 	metricsCollector  *timeseries.MetricsCollector
+	wireguardMonitor  *wireguard.WireGuardMonitor
 	apiPort           int
 	metricsPort       int
 	monitoringEnabled bool
@@ -34,6 +36,7 @@ func NewAgent(serverID, location string, apiPort int) *Agent {
 
 	// Initialize metrics collector for time-series database
 	var metricsCollector *timeseries.MetricsCollector
+	var wireguardMonitor *wireguard.WireGuardMonitor
 	dbConnString := os.Getenv("DATABASE_URL")
 	if dbConnString == "" {
 		dbConnString = "postgres://privycs_user:securepw@localhost:5432/privycs_db?sslmode=disable"
@@ -47,6 +50,15 @@ func NewAgent(serverID, location string, apiPort int) *Agent {
 		log.Printf("Time-series metrics collector initialized successfully")
 	}
 
+	// Initialize WireGuard monitor
+	if monitor, err := wireguard.NewWireGuardMonitor(dbConnString, serverID, 10*time.Second); err != nil {
+		log.Printf("Warning: Failed to initialize WireGuard monitor: %v", err)
+		log.Printf("WireGuard interfaces will not be monitored")
+	} else {
+		wireguardMonitor = monitor
+		log.Printf("WireGuard monitor initialized successfully")
+	}
+
 	return &Agent{
 		serverID:          serverID,
 		location:          location,
@@ -54,6 +66,7 @@ func NewAgent(serverID, location string, apiPort int) *Agent {
 		deploymentService: deploymentService,
 		metricsService:    metricsService,
 		metricsCollector:  metricsCollector,
+		wireguardMonitor:  wireguardMonitor,
 		apiPort:           apiPort,
 		metricsPort:       8081, // WebSocket metrics on separate port
 		monitoringEnabled: true,
@@ -92,6 +105,14 @@ func (a *Agent) Start(ctx context.Context) error {
 		log.Printf("Time-series metrics collector started (5s interval)")
 	}
 
+	// Start WireGuard monitor
+	if a.wireguardMonitor != nil {
+		go func() {
+			a.wireguardMonitor.Start()
+		}()
+		log.Printf("WireGuard monitor started (10s interval)")
+	}
+
 	// Setup health monitoring
 	if a.monitoringEnabled {
 		a.setupHealthMonitoring()
@@ -119,6 +140,12 @@ func (a *Agent) Stop(ctx context.Context) error {
 	if a.metricsCollector != nil {
 		a.metricsCollector.Stop()
 		log.Println("Time-series metrics collector stopped")
+	}
+
+	// Stop WireGuard monitor
+	if a.wireguardMonitor != nil {
+		a.wireguardMonitor.Stop()
+		log.Println("WireGuard monitor stopped")
 	}
 
 	// Stop VPN manager

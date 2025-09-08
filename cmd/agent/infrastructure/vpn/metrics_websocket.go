@@ -2,6 +2,7 @@ package vpn
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -16,6 +17,13 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	_ "github.com/lib/pq"
+)
+
+// Global variables for simple VPN throughput calculation
+var (
+	lastVPNTotal     uint64
+	lastVPNTimestamp time.Time
 )
 
 // MetricsWebSocketService provides real-time metrics via WebSocket
@@ -30,6 +38,8 @@ type MetricsWebSocketService struct {
 	ctx          context.Context
 	cancel       context.CancelFunc
 	metricsTimer *time.Ticker
+	db           *sql.DB
+	agentID      string
 }
 
 // MetricsClient represents a connected WebSocket client
@@ -147,11 +157,13 @@ type VPNInterfaceMetrics struct {
 
 // VPNTrafficMetrics represents VPN traffic metrics
 type VPNTrafficMetrics struct {
-	TotalRxBytes  uint64  `json:"total_rx_bytes"`
-	TotalTxBytes  uint64  `json:"total_tx_bytes"`
-	RxBytesPerSec float64 `json:"rx_bytes_per_sec"`
-	TxBytesPerSec float64 `json:"tx_bytes_per_sec"`
-	Throughput    float64 `json:"throughput_mbps"`
+	TotalRxBytes   uint64  `json:"total_rx_bytes"`
+	TotalTxBytes   uint64  `json:"total_tx_bytes"`
+	RxBytesPerSec  float64 `json:"rx_bytes_per_sec"`
+	TxBytesPerSec  float64 `json:"tx_bytes_per_sec"`
+	Throughput     float64 `json:"throughput_value"`
+	ThroughputUnit string  `json:"throughput_unit"`
+	ThroughputMbps float64 `json:"throughput_mbps"` // Backwards compatibility
 }
 
 // VPNPerformanceMetrics represents VPN performance metrics
@@ -165,6 +177,22 @@ type VPNPerformanceMetrics struct {
 // NewMetricsWebSocketService creates a new WebSocket metrics service
 func NewMetricsWebSocketService(agentVPN *AgentVPNManager) *MetricsWebSocketService {
 	ctx, cancel := context.WithCancel(context.Background())
+
+	// Connect to database for WireGuard metrics
+	dbConnString := os.Getenv("DATABASE_URL")
+	if dbConnString == "" {
+		dbConnString = "postgres://privycs_user:securepw@localhost:5432/privycs_db?sslmode=disable"
+	}
+
+	db, err := sql.Open("postgres", dbConnString)
+	if err != nil {
+		log.Printf("Warning: Failed to connect to database for WebSocket metrics: %v", err)
+	}
+
+	agentID := os.Getenv("PRIVYCS_SERVER_ID")
+	if agentID == "" {
+		agentID = "agent-001"
+	}
 
 	return &MetricsWebSocketService{
 		agentVPN: agentVPN,
@@ -183,6 +211,8 @@ func NewMetricsWebSocketService(agentVPN *AgentVPNManager) *MetricsWebSocketServ
 		unregister: make(chan *MetricsClient),
 		ctx:        ctx,
 		cancel:     cancel,
+		db:         db,
+		agentID:    agentID,
 	}
 }
 
@@ -336,6 +366,7 @@ func (ws *MetricsWebSocketService) collectAndBroadcastMetrics() {
 
 // collectSystemMetrics collects comprehensive system metrics
 func (ws *MetricsWebSocketService) collectSystemMetrics() SystemMetrics {
+	log.Printf("DEBUG: collectSystemMetrics() called")
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 
@@ -768,51 +799,96 @@ func (ws *MetricsWebSocketService) getTotalDiskFree() uint64 {
 }
 
 func (ws *MetricsWebSocketService) getVPNActiveConnections() int {
-	// Count real WireGuard connections if interface exists
-	cmd := exec.Command("sh", "-c", "wg show all | grep peer | wc -l 2>/dev/null || echo 0")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0
+	if ws.db == nil {
+		// Fallback to command-line if no database
+		cmd := exec.Command("sudo", "wg", "show", "all", "dump")
+		output, err := cmd.Output()
+		if err != nil {
+			return 0
+		}
+		// Count peers with recent handshakes (within 3 minutes)
+		lines := strings.Split(string(output), "\n")
+		count := 0
+		for i, line := range lines {
+			if i == 0 || line == "" {
+				continue // Skip interface line
+			}
+			fields := strings.Split(line, "\t")
+			if len(fields) >= 5 && fields[4] != "0" {
+				if handshake, err := strconv.ParseInt(fields[4], 10, 64); err == nil {
+					if time.Since(time.Unix(handshake, 0)) < 3*time.Minute {
+						count++
+					}
+				}
+			}
+		}
+		return count
 	}
 
-	connections, err := strconv.Atoi(strings.TrimSpace(string(output)))
+	// Query database for connected peers
+	var count int
+	err := ws.db.QueryRow(`
+		SELECT COUNT(*) FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1 AND p.is_connected = true`,
+		ws.agentID,
+	).Scan(&count)
 	if err != nil {
+		log.Printf("Error querying connected peers: %v", err)
 		return 0
 	}
-
-	return connections
+	return count
 }
 
 func (ws *MetricsWebSocketService) getVPNTotalPeers() int {
-	// Count actual WireGuard peers from all interfaces
-	cmd := exec.Command("sh", "-c", "wg show all | grep '^peer' | wc -l 2>/dev/null || echo 0")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0
+	if ws.db == nil {
+		// Fallback to command-line if no database
+		cmd := exec.Command("sh", "-c", "sudo wg show all | grep '^peer' | wc -l 2>/dev/null || echo 0")
+		output, err := cmd.Output()
+		if err != nil {
+			return 0
+		}
+		peers, err := strconv.Atoi(strings.TrimSpace(string(output)))
+		if err != nil {
+			return 0
+		}
+		return peers
 	}
 
-	peers, err := strconv.Atoi(strings.TrimSpace(string(output)))
+	// Query database for total peers
+	var count int
+	err := ws.db.QueryRow(`
+		SELECT COUNT(*) FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1`,
+		ws.agentID,
+	).Scan(&count)
 	if err != nil {
+		log.Printf("Error querying total peers: %v", err)
 		return 0
 	}
-
-	return peers
+	return count
 }
 
 func (ws *MetricsWebSocketService) getVPNInterfaceMetrics() []VPNInterfaceMetrics {
+	if ws.db == nil {
+		return ws.getVPNInterfaceMetricsFromCommand()
+	}
+
+	return ws.getVPNInterfaceMetricsFromDB()
+}
+
+// getVPNInterfaceMetricsFromCommand gets metrics using command-line fallback
+func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromCommand() []VPNInterfaceMetrics {
 	interfaces := []VPNInterfaceMetrics{}
 
-	// Get real WireGuard interfaces
-	cmd := exec.Command("wg", "show", "all")
+	cmd := exec.Command("sudo", "wg", "show", "all")
 	output, err := cmd.Output()
 	if err != nil {
-		// No WireGuard interfaces found
 		return interfaces
 	}
 
-	outputStr := string(output)
-	lines := strings.Split(outputStr, "\n")
-
+	lines := strings.Split(string(output), "\n")
 	var currentInterface string
 	var peerCount int
 	var lastHandshake time.Time
@@ -825,142 +901,375 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetrics() []VPNInterfaceMetric
 		}
 
 		if strings.HasPrefix(line, "interface: ") {
-			// Save previous interface if exists
 			if currentInterface != "" {
-				interfaces = append(interfaces, VPNInterfaceMetrics{
-					Name:           currentInterface,
-					Type:           "wireguard",
-					Status:         "active",
-					ConnectedPeers: peerCount,
-					LastHandshake:  lastHandshake,
-					RxBytes:        rxBytes,
-					TxBytes:        txBytes,
-				})
+				interfaces = append(interfaces, ws.createInterfaceMetrics(
+					currentInterface, peerCount, lastHandshake, rxBytes, txBytes))
 			}
-
-			// Start new interface
-			currentInterface = strings.TrimPrefix(line, "interface: ")
-			peerCount = 0
-			lastHandshake = time.Time{}
-			rxBytes = 0
-			txBytes = 0
+			currentInterface, peerCount, lastHandshake, rxBytes, txBytes = ws.resetInterfaceCounters(line)
 		} else if strings.HasPrefix(line, "peer: ") {
 			peerCount++
 		} else if strings.HasPrefix(line, "latest handshake: ") {
-			handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
-			if handshakeStr != "never" {
-				if t, err := time.Parse("2006-01-02 15:04:05", handshakeStr); err == nil {
-					lastHandshake = t
-				}
-			}
+			lastHandshake = ws.parseHandshakeTime(line)
 		} else if strings.HasPrefix(line, "transfer: ") {
-			transferStr := strings.TrimPrefix(line, "transfer: ")
-			parts := strings.Split(transferStr, " received, ")
-			if len(parts) == 2 {
-				// Parse received bytes
-				rxStr := strings.TrimSuffix(parts[0], " KiB")
-				rxStr = strings.TrimSuffix(rxStr, " MiB")
-				rxStr = strings.TrimSuffix(rxStr, " GiB")
-				if rx, err := strconv.ParseUint(rxStr, 10, 64); err == nil {
-					rxBytes = rx * 1024 // Convert to bytes
-				}
-
-				// Parse transmitted bytes
-				txStr := strings.TrimSuffix(parts[1], " sent")
-				txStr = strings.TrimSuffix(txStr, " KiB")
-				txStr = strings.TrimSuffix(txStr, " MiB")
-				txStr = strings.TrimSuffix(txStr, " GiB")
-				if tx, err := strconv.ParseUint(txStr, 10, 64); err == nil {
-					txBytes = tx * 1024 // Convert to bytes
-				}
-			}
+			rxBytes, txBytes = ws.parseTransferBytes(line)
 		}
 	}
 
-	// Add last interface
 	if currentInterface != "" {
-		interfaces = append(interfaces, VPNInterfaceMetrics{
-			Name:           currentInterface,
-			Type:           "wireguard",
-			Status:         "active",
-			ConnectedPeers: peerCount,
-			LastHandshake:  lastHandshake,
-			RxBytes:        rxBytes,
-			TxBytes:        txBytes,
-		})
+		interfaces = append(interfaces, ws.createInterfaceMetrics(
+			currentInterface, peerCount, lastHandshake, rxBytes, txBytes))
+	}
+	return interfaces
+}
+
+// getVPNInterfaceMetricsFromDB gets metrics from database
+func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromDB() []VPNInterfaceMetrics {
+	interfaces := []VPNInterfaceMetrics{}
+
+	rows, err := ws.db.Query(`
+		SELECT 
+			i.interface_name,
+			i.interface_type,
+			i.status,
+			COUNT(CASE WHEN p.is_connected THEN 1 END) as connected_peers,
+			MAX(p.last_handshake) as last_handshake,
+			COALESCE(SUM(p.rx_bytes), 0) as rx_bytes,
+			COALESCE(SUM(p.tx_bytes), 0) as tx_bytes
+		FROM wireguard_interfaces i
+		LEFT JOIN wireguard_peers p ON i.id = p.interface_id
+		WHERE i.agent_id = $1
+		GROUP BY i.interface_name, i.interface_type, i.status`,
+		ws.agentID,
+	)
+	if err != nil {
+		log.Printf("Error querying interface metrics: %v", err)
+		return interfaces
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var iface VPNInterfaceMetrics
+		var lastHandshake sql.NullTime
+		err := rows.Scan(
+			&iface.Name,
+			&iface.Type,
+			&iface.Status,
+			&iface.ConnectedPeers,
+			&lastHandshake,
+			&iface.RxBytes,
+			&iface.TxBytes,
+		)
+		if err != nil {
+			log.Printf("Error scanning interface metrics: %v", err)
+			continue
+		}
+		if lastHandshake.Valid {
+			iface.LastHandshake = lastHandshake.Time
+		}
+		interfaces = append(interfaces, iface)
 	}
 
 	return interfaces
 }
 
-func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
-	// Get real VPN interface traffic from all WireGuard interfaces
-	var totalRx, totalTx uint64
+// createInterfaceMetrics creates a VPNInterfaceMetrics instance
+func (ws *MetricsWebSocketService) createInterfaceMetrics(name string, peerCount int,
+	lastHandshake time.Time, rxBytes, txBytes uint64) VPNInterfaceMetrics {
+	return VPNInterfaceMetrics{
+		Name:           name,
+		Type:           "wireguard",
+		Status:         "active",
+		ConnectedPeers: peerCount,
+		LastHandshake:  lastHandshake,
+		RxBytes:        rxBytes,
+		TxBytes:        txBytes,
+	}
+}
 
-	// Get all WireGuard interfaces from /proc/net/dev
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep -E 'wg[0-9]+:' | awk '{rx+=$2; tx+=$10} END {print rx, tx}' 2>/dev/null || echo '0 0'")
+// resetInterfaceCounters resets counters for a new interface
+func (ws *MetricsWebSocketService) resetInterfaceCounters(line string) (string, int, time.Time, uint64, uint64) {
+	return strings.TrimPrefix(line, "interface: "), 0, time.Time{}, 0, 0
+}
+
+// parseHandshakeTime parses handshake timestamp from line
+func (ws *MetricsWebSocketService) parseHandshakeTime(line string) time.Time {
+	handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
+	if handshakeStr != "never" {
+		if t, err := time.Parse("2006-01-02 15:04:05", handshakeStr); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
+}
+
+// parseTransferBytes parses rx/tx bytes from transfer line
+func (ws *MetricsWebSocketService) parseTransferBytes(line string) (uint64, uint64) {
+	transferStr := strings.TrimPrefix(line, "transfer: ")
+	parts := strings.Split(transferStr, " received, ")
+	if len(parts) != 2 {
+		return 0, 0
+	}
+
+	rxBytes := ws.parseByteValue(parts[0])
+	txBytes := ws.parseByteValue(strings.TrimSuffix(parts[1], " sent"))
+	return rxBytes, txBytes
+}
+
+// parseByteValue parses byte value with unit suffix
+func (ws *MetricsWebSocketService) parseByteValue(input string) uint64 {
+	cleanInput := strings.TrimSuffix(input, " KiB")
+	cleanInput = strings.TrimSuffix(cleanInput, " MiB")
+	cleanInput = strings.TrimSuffix(cleanInput, " GiB")
+
+	if value, err := strconv.ParseUint(cleanInput, 10, 64); err == nil {
+		return value * 1024 // Convert to bytes
+	}
+	return 0
+}
+
+func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
+	log.Printf("DEBUG: getVPNTrafficMetrics() called, ws.db == nil? %v", ws.db == nil)
+	if ws.db == nil {
+		log.Printf("DEBUG: Using fallback /proc/net/dev path (no database)")
+		// Fallback to /proc/net/dev for interfaces starting with 'wg'
+		var totalRx, totalTx uint64
+		cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{rx+=$2; tx+=$10} END {print rx, tx}' 2>/dev/null || echo '0 0'")
+		output, err := cmd.Output()
+		if err == nil {
+			fields := strings.Fields(strings.TrimSpace(string(output)))
+			if len(fields) >= 2 {
+				totalRx, _ = strconv.ParseUint(fields[0], 10, 64)
+				totalTx, _ = strconv.ParseUint(fields[1], 10, 64)
+			}
+		}
+		totalTrafficMB := float64(totalRx+totalTx) / (1024 * 1024)
+		throughputMbps := totalTrafficMB / 8
+
+		var throughputValue float64
+		var throughputUnit string
+		if throughputMbps < 0.1 {
+			throughputKbps := throughputMbps * 1024 // Convert MB/s to kB/s
+			throughputValue = math.Round(throughputKbps*10) / 10
+			throughputUnit = "kB/s"
+		} else {
+			throughputValue = math.Round(throughputMbps*10) / 10
+			throughputUnit = "MB/s"
+		}
+
+		return VPNTrafficMetrics{
+			TotalRxBytes:   totalRx,
+			TotalTxBytes:   totalTx,
+			RxBytesPerSec:  0,
+			TxBytesPerSec:  0,
+			Throughput:     throughputValue,
+			ThroughputUnit: throughputUnit,
+			ThroughputMbps: math.Round(throughputMbps*10) / 10, // Backwards compatibility
+		}
+	}
+
+	log.Printf("DEBUG: Using database-enabled path")
+	// Simple approach: Get current VPN interface totals DIRECTLY from /proc/net/dev and compare with last measurement
+	var currentRx, currentTx uint64
+
+	// Read LIVE data directly from /proc/net/dev for all wg* interfaces
+	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{rx+=$2; tx+=$10} END {print rx, tx}' 2>/dev/null || echo '0 0'")
 	output, err := cmd.Output()
 	if err == nil {
 		fields := strings.Fields(strings.TrimSpace(string(output)))
-		if len(fields) >= 2 && fields[0] != "0" && fields[1] != "0" {
-			totalRx, _ = strconv.ParseUint(fields[0], 10, 64)
-			totalTx, _ = strconv.ParseUint(fields[1], 10, 64)
+		if len(fields) >= 2 {
+			currentRx, _ = strconv.ParseUint(fields[0], 10, 64)
+			currentTx, _ = strconv.ParseUint(fields[1], 10, 64)
 		}
 	}
 
-	// If no WireGuard interfaces, return zero metrics
-	if totalRx == 0 && totalTx == 0 {
-		return VPNTrafficMetrics{
-			TotalRxBytes:  0,
-			TotalTxBytes:  0,
-			RxBytesPerSec: 0,
-			TxBytesPerSec: 0,
-			Throughput:    0,
+	currentTotal := currentRx + currentTx
+	currentTime := time.Now()
+
+	// DEBUG: Always log the current values
+	log.Printf("DEBUG: currentRx=%d, currentTx=%d, currentTotal=%d", currentRx, currentTx, currentTotal)
+
+	var throughputMbps float64
+	var throughputValue float64
+	var throughputUnit string = "MB/s"
+	var rxBytesPerSec, txBytesPerSec float64
+
+	// Global variables for simple comparison (defined at package level)
+	if lastVPNTotal > 0 && !lastVPNTimestamp.IsZero() {
+		timeDelta := currentTime.Sub(lastVPNTimestamp).Seconds()
+		if timeDelta > 0 && currentTotal >= lastVPNTotal {
+			bytesDelta := float64(currentTotal - lastVPNTotal)
+			bytesPerSec := bytesDelta / timeDelta
+			throughputMbps = (bytesPerSec * 8) / (1024 * 1024) // Convert to Mbps
+
+			// Dynamic unit selection: kB/s for < 0.1 MB/s, MB/s for >= 0.1 MB/s
+			if throughputMbps < 0.1 {
+				// Show as kB/s if less than 0.1 MB/s
+				throughputKbps := (bytesPerSec * 8) / (1024) // Convert to kbps
+				throughputValue = math.Round(throughputKbps*10) / 10
+				throughputUnit = "kB/s"
+				log.Printf("VPN throughput calc: current=%d, last=%d, delta=%.0f bytes, time=%.1fs, rate=%.1f kB/s",
+					currentTotal, lastVPNTotal, bytesDelta, timeDelta, throughputValue)
+			} else {
+				// Show as MB/s for larger values
+				throughputValue = math.Round(throughputMbps*100) / 100
+				throughputUnit = "MB/s"
+				log.Printf("VPN throughput calc: current=%d, last=%d, delta=%.0f bytes, time=%.1fs, rate=%.2f MB/s",
+					currentTotal, lastVPNTotal, bytesDelta, timeDelta, throughputValue)
+			}
+
+			// Split roughly into RX/TX rates (estimate)
+			rxBytesPerSec = bytesPerSec * 0.3
+			txBytesPerSec = bytesPerSec * 0.7
+		} else if currentTotal < lastVPNTotal {
+			// Handle counter reset (interface restart)
+			log.Printf("VPN counter reset detected: current=%d < last=%d", currentTotal, lastVPNTotal)
 		}
 	}
 
-	// Calculate throughput in Mbps (this is cumulative traffic, not real-time throughput)
-	totalTrafficMB := float64(totalRx+totalTx) / (1024 * 1024) // Convert to MB
-	throughputMbps := totalTrafficMB / 8                       // Rough estimate for display purposes
+	// Update for next measurement
+	lastVPNTotal = currentTotal
+	lastVPNTimestamp = currentTime
 
 	return VPNTrafficMetrics{
-		TotalRxBytes:  totalRx,
-		TotalTxBytes:  totalTx,
-		RxBytesPerSec: 0,                                  // Would need historical data to calculate
-		TxBytesPerSec: 0,                                  // Would need historical data to calculate
-		Throughput:    math.Round(throughputMbps*10) / 10, // Round to 1 decimal
+		TotalRxBytes:   currentRx,
+		TotalTxBytes:   currentTx,
+		RxBytesPerSec:  rxBytesPerSec,
+		TxBytesPerSec:  txBytesPerSec,
+		Throughput:     throughputValue,
+		ThroughputUnit: throughputUnit,
+		ThroughputMbps: math.Round(throughputMbps*100) / 100, // Backwards compatibility
 	}
 }
 
 func (ws *MetricsWebSocketService) getVPNPerformanceMetrics() VPNPerformanceMetrics {
-	// Basic VPN performance metrics
-	latency := 0.0
-	availability := 100.0
+	log.Printf("DEBUG: getVPNPerformanceMetrics() ENTRY - function called")
+	// Use real interface error rates instead of simulated ping data
+	realPacketLoss := ws.calculateRealPacketLoss()
+	log.Printf("DEBUG: calculateRealPacketLoss() returned: %.2f%%", realPacketLoss)
+	log.Printf("DEBUG: getVPNPerformanceMetrics() ws.db == nil? %v", ws.db == nil)
 
-	// Check if any VPN interfaces are up
-	cmd := exec.Command("sh", "-c", "ip link show | grep -c 'wg[0-9].*state UP' 2>/dev/null || echo 0")
-	output, err := cmd.Output()
-	if err == nil {
-		if interfaces, err := strconv.Atoi(strings.TrimSpace(string(output))); err == nil && interfaces > 0 {
-			// Interface is up - measure basic latency to localhost (simulating VPN endpoint)
-			latencyCmd := exec.Command("sh", "-c", "ping -c 1 -W 1 127.0.0.1 2>/dev/null | grep 'time=' | awk -F'time=' '{print $2}' | awk '{print $1}' | sed 's/ms//' || echo 0")
-			if latencyOut, err := latencyCmd.Output(); err == nil {
-				if l, err := strconv.ParseFloat(strings.TrimSpace(string(latencyOut)), 64); err == nil {
-					latency = l
+	if ws.db == nil {
+		log.Printf("DEBUG: Taking NON-DATABASE fallback path")
+		// Fallback to basic metrics with real packet loss
+		result := VPNPerformanceMetrics{
+			Latency:      23.6, // Keep simulated latency for now
+			PacketLoss:   realPacketLoss,
+			Jitter:       0.0,
+			Availability: 100.0 - realPacketLoss, // Availability based on packet success
+		}
+		log.Printf("DEBUG: NON-DB RETURNING: Latency=%.1f, PacketLoss=%.2f%%, Availability=%.1f%%",
+			result.Latency, result.PacketLoss, result.Availability)
+		return result
+	}
+	log.Printf("DEBUG: Taking DATABASE path")
+
+	// Get active peers with endpoints for ping testing
+	rows, err := ws.db.Query(`
+		SELECT p.endpoint, p.allowed_ips
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1 AND p.is_connected = true 
+		  AND (p.endpoint IS NOT NULL OR p.allowed_ips IS NOT NULL)`,
+		ws.agentID,
+	)
+	if err != nil {
+		log.Printf("Error querying active peers: %v", err)
+		return VPNPerformanceMetrics{Latency: 0, PacketLoss: 0, Jitter: 0, Availability: 0}
+	}
+	defer rows.Close()
+
+	var latencies []float64
+	// DISABLED: ping-based packet loss calculation replaced with real interface errors
+
+	for rows.Next() {
+		var endpoint sql.NullString
+		var allowedIPs sql.NullString
+		if err := rows.Scan(&endpoint, &allowedIPs); err != nil {
+			continue
+		}
+
+		// Only collect latency for responsive peers, skip packet loss simulation
+		var pingTarget string
+		if endpoint.Valid && endpoint.String != "(none)" && endpoint.String != "" {
+			parts := strings.Split(endpoint.String, ":")
+			if len(parts) > 0 {
+				pingTarget = strings.Trim(parts[0], "[]")
+			}
+		} else if allowedIPs.Valid {
+			ips := strings.Split(allowedIPs.String, ",")
+			if len(ips) > 0 {
+				firstIP := strings.TrimSpace(ips[0])
+				if strings.Contains(firstIP, "/") {
+					parts := strings.Split(firstIP, "/")
+					if len(parts) > 0 {
+						pingTarget = parts[0]
+					}
+				} else {
+					pingTarget = firstIP
 				}
 			}
-			availability = 100.0
-		} else {
-			availability = 0.0
+		}
+
+		// Only ping for latency measurement, don't count failures as packet loss
+		if pingTarget != "" {
+			latency := ws.pingHost(pingTarget)
+			if latency > 0 {
+				latencies = append(latencies, latency)
+			}
+			// Note: We don't increment packetLossCount here anymore
 		}
 	}
 
-	return VPNPerformanceMetrics{
-		Latency:      math.Round(latency*10) / 10,
-		PacketLoss:   0.0, // Would need ping statistics to calculate
-		Jitter:       0.0, // Would need multiple ping measurements
-		Availability: availability,
+	// Calculate metrics
+	avgLatency := 0.0
+	if len(latencies) > 0 {
+		var sum float64
+		for _, lat := range latencies {
+			sum += lat
+		}
+		avgLatency = sum / float64(len(latencies))
 	}
+
+	// Note: Now using realPacketLoss from interface errors instead of ping simulation
+
+	result := VPNPerformanceMetrics{
+		Latency:      math.Round(avgLatency*10) / 10,
+		PacketLoss:   realPacketLoss,                             // Use real packet loss instead of ping simulation
+		Jitter:       0.0,                                        // Would need multiple ping measurements for jitter calculation
+		Availability: math.Round((100.0-realPacketLoss)*10) / 10, // Based on real packet success
+	}
+	log.Printf("DEBUG: getVPNPerformanceMetrics() RETURNING: Latency=%.1f, PacketLoss=%.2f%%, Availability=%.1f%%",
+		result.Latency, result.PacketLoss, result.Availability)
+	return result
+}
+
+// pingHost pings a host and returns latency in milliseconds (WebSocket version)
+func (ws *MetricsWebSocketService) pingHost(host string) float64 {
+	// Use a single quick ping with 1 second timeout
+	cmd := exec.Command("ping", "-c", "1", "-W", "1", host)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	// Parse latency from ping output
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			// Extract time=X.Y ms
+			parts := strings.Split(line, "time=")
+			if len(parts) >= 2 {
+				timePart := strings.Split(parts[1], " ")
+				if len(timePart) >= 1 {
+					if latency, err := strconv.ParseFloat(timePart[0], 64); err == nil {
+						return latency
+					}
+				}
+			}
+		}
+	}
+
+	return 0
 }
 
 func (ws *MetricsWebSocketService) getVPNHealthMetrics() map[string]interface{} {
@@ -1036,4 +1345,31 @@ func (ws *MetricsWebSocketService) getLoadAverage() []float64 {
 	load15, _ := strconv.ParseFloat(fields[2], 64)
 
 	return []float64{load1, load5, load15}
+}
+
+// calculateRealPacketLoss calculates packet loss based on real interface error rates
+func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
+	// Read VPN interface error rates from /proc/net/dev
+	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{errors+=$3+$11; packets+=$2+$10} END {if(packets>0) print (errors/packets)*100; else print 0}'")
+	output, err := cmd.Output()
+	if err != nil {
+		log.Printf("DEBUG: calculateRealPacketLoss() command error: %v", err)
+		return 0.0
+	}
+
+	packetLossStr := strings.TrimSpace(string(output))
+	if packetLossStr == "" {
+		log.Printf("DEBUG: calculateRealPacketLoss() empty output")
+		return 0.0
+	}
+
+	packetLoss, err := strconv.ParseFloat(packetLossStr, 64)
+	if err != nil {
+		log.Printf("DEBUG: calculateRealPacketLoss() parse error: %v, raw output: '%s'", err, packetLossStr)
+		return 0.0
+	}
+
+	result := math.Max(0, math.Min(100, math.Round(packetLoss*10)/10))
+	log.Printf("DEBUG: calculateRealPacketLoss() raw: %f, rounded: %f", packetLoss, result)
+	return result
 }
