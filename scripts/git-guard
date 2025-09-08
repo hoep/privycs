@@ -1,0 +1,14 @@
+#!/bin/bash
+# Git Guard: Prevents --no-verify usage
+# CLAUDE.md Compliance Enforcement
+
+# Check if git commit with --no-verify
+if [[ "$1" == "commit" ]] && [[ "$*" =~ --no-verify ]]; then
+    echo -e "\033[0;31m❌ CLAUDE.md VIOLATION: --no-verify is ABSOLUTELY PROHIBITED!\033[0m"
+    echo "   All quality gates MUST be passed. No exceptions."
+    echo "   Use 'git commit' without --no-verify flag."
+    exit 1
+fi
+
+# Execute original git command
+exec /usr/bin/git "$@"
