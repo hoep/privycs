@@ -128,52 +128,66 @@ func (ws *MetricsWebSocketService) getNetworkMetrics() NetworkMetrics {
 		return NetworkMetrics{}
 	}
 
-	var interfaces []NetworkInterface
-	var totalRx, totalTx uint64
-
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		if strings.Contains(line, ":") && !strings.Contains(line, "Inter-") {
-			fields := strings.Fields(line)
-			if len(fields) >= 10 {
-				name := strings.TrimSuffix(fields[0], ":")
-				rxBytes, _ := strconv.ParseUint(fields[1], 10, 64)
-				rxPackets, _ := strconv.ParseUint(fields[2], 10, 64)
-				rxErrors, _ := strconv.ParseUint(fields[3], 10, 64)
-				txBytes, _ := strconv.ParseUint(fields[9], 10, 64)
-				txPackets, _ := strconv.ParseUint(fields[10], 10, 64)
-				txErrors, _ := strconv.ParseUint(fields[11], 10, 64)
-
-				interfaceType := "ethernet"
-				if strings.HasPrefix(name, "wg") {
-					interfaceType = "wireguard"
-				} else if strings.HasPrefix(name, "lo") {
-					interfaceType = "loopback"
-				}
-
-				interfaces = append(interfaces, NetworkInterface{
-					Name:          name,
-					RxBytes:       rxBytes,
-					TxBytes:       txBytes,
-					RxPackets:     rxPackets,
-					TxPackets:     txPackets,
-					RxErrors:      rxErrors,
-					TxErrors:      txErrors,
-					IsUp:          rxBytes > 0 || txBytes > 0,
-					InterfaceType: interfaceType,
-				})
-
-				totalRx += rxBytes
-				totalTx += txBytes
-			}
-		}
-	}
-
+	interfaces, totalRx, totalTx := ws.parseNetworkDevOutput(string(output))
 	return NetworkMetrics{
 		Interfaces:   interfaces,
 		TotalRxBytes: totalRx,
 		TotalTxBytes: totalTx,
 	}
+}
+
+func (ws *MetricsWebSocketService) parseNetworkDevOutput(output string) ([]NetworkInterface, uint64, uint64) {
+	var interfaces []NetworkInterface
+	var totalRx, totalTx uint64
+
+	lines := strings.Split(output, "\n")
+	for _, line := range lines {
+		if strings.Contains(line, ":") && !strings.Contains(line, "Inter-") {
+			if iface, rx, tx := ws.parseNetworkLine(line); iface != nil {
+				interfaces = append(interfaces, *iface)
+				totalRx += rx
+				totalTx += tx
+			}
+		}
+	}
+	return interfaces, totalRx, totalTx
+}
+
+func (ws *MetricsWebSocketService) parseNetworkLine(line string) (*NetworkInterface, uint64, uint64) {
+	fields := strings.Fields(line)
+	if len(fields) < 10 {
+		return nil, 0, 0
+	}
+
+	name := strings.TrimSuffix(fields[0], ":")
+	rxBytes, _ := strconv.ParseUint(fields[1], 10, 64)
+	rxPackets, _ := strconv.ParseUint(fields[2], 10, 64)
+	rxErrors, _ := strconv.ParseUint(fields[3], 10, 64)
+	txBytes, _ := strconv.ParseUint(fields[9], 10, 64)
+	txPackets, _ := strconv.ParseUint(fields[10], 10, 64)
+	txErrors, _ := strconv.ParseUint(fields[11], 10, 64)
+
+	iface := &NetworkInterface{
+		Name:          name,
+		RxBytes:       rxBytes,
+		TxBytes:       txBytes,
+		RxPackets:     rxPackets,
+		TxPackets:     txPackets,
+		RxErrors:      rxErrors,
+		TxErrors:      txErrors,
+		IsUp:          rxBytes > 0 || txBytes > 0,
+		InterfaceType: determineInterfaceType(name),
+	}
+	return iface, rxBytes, txBytes
+}
+
+func determineInterfaceType(name string) string {
+	if strings.HasPrefix(name, "wg") {
+		return "wireguard"
+	} else if strings.HasPrefix(name, "lo") {
+		return "loopback"
+	}
+	return "ethernet"
 }
 
 // getDiskMetrics retrieves disk usage statistics

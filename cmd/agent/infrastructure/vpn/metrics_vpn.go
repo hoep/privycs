@@ -196,52 +196,40 @@ func (ws *MetricsWebSocketService) parseByteValue(input string) uint64 {
 // getVPNTrafficMetrics calculates VPN traffic statistics
 func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
 	log.Printf("DEBUG: getVPNTrafficMetrics() called, ws.db == nil? %v", ws.db == nil)
+
 	if ws.db == nil {
-		log.Printf("DEBUG: Using fallback /proc/net/dev path (no database)")
-		// Fallback to /proc/net/dev for interfaces starting with 'wg'
-		var totalRx, totalTx uint64
-		cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{rx+=$2; tx+=$10} END {print rx, tx}' 2>/dev/null || echo '0 0'")
-		output, err := cmd.Output()
-		if err == nil {
-			fields := strings.Fields(strings.TrimSpace(string(output)))
-			if len(fields) >= 2 {
-				totalRx, _ = strconv.ParseUint(fields[0], 10, 64)
-				totalTx, _ = strconv.ParseUint(fields[1], 10, 64)
-			}
-		}
-		totalTrafficMB := float64(totalRx+totalTx) / (1024 * 1024)
-		throughputMbps := totalTrafficMB / 8
+		return ws.getVPNTrafficMetricsFromProc()
+	}
+	return ws.getVPNTrafficMetricsFromDB()
+}
 
-		var throughputValue float64
-		var throughputUnit string
+func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromProc() VPNTrafficMetrics {
+	log.Printf("DEBUG: Using fallback /proc/net/dev path (no database)")
 
-		// Dynamic unit selection for better readability
-		if throughputMbps < 1 {
-			throughputValue = throughputMbps * 1024 // Convert to KB/s
-			throughputUnit = "KB/s"
-		} else if throughputMbps < 1024 {
-			throughputValue = throughputMbps
-			throughputUnit = "MB/s"
-		} else {
-			throughputValue = throughputMbps / 1024 // Convert to GB/s
-			throughputUnit = "GB/s"
-		}
-
-		// Round to 1 decimal place
-		throughputValue = math.Round(throughputValue*10) / 10
-
-		log.Printf("DEBUG: VPN Traffic - RX: %d, TX: %d, Throughput: %.1f %s", totalRx, totalTx, throughputValue, throughputUnit)
-
-		return VPNTrafficMetrics{
-			TotalRxBytes:    totalRx,
-			TotalTxBytes:    totalTx,
-			ThroughputMbps:  throughputMbps,
-			ThroughputValue: throughputValue,
-			ThroughputUnit:  throughputUnit,
+	var totalRx, totalTx uint64
+	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{rx+=$2; tx+=$10} END {print rx, tx}' 2>/dev/null || echo '0 0'")
+	output, err := cmd.Output()
+	if err == nil {
+		fields := strings.Fields(strings.TrimSpace(string(output)))
+		if len(fields) >= 2 {
+			totalRx, _ = strconv.ParseUint(fields[0], 10, 64)
+			totalTx, _ = strconv.ParseUint(fields[1], 10, 64)
 		}
 	}
 
-	// Database path - query aggregate traffic from all VPN interfaces
+	throughputValue, throughputUnit, throughputMbps := ws.formatThroughputValue(totalRx, totalTx)
+	log.Printf("DEBUG: VPN Traffic - RX: %d, TX: %d, Throughput: %.1f %s", totalRx, totalTx, throughputValue, throughputUnit)
+
+	return VPNTrafficMetrics{
+		TotalRxBytes:    totalRx,
+		TotalTxBytes:    totalTx,
+		ThroughputMbps:  throughputMbps,
+		ThroughputValue: throughputValue,
+		ThroughputUnit:  throughputUnit,
+	}
+}
+
+func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromDB() VPNTrafficMetrics {
 	var totalRx, totalTx uint64
 	err := ws.db.QueryRow(`
 		SELECT 
@@ -258,6 +246,18 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
 		return VPNTrafficMetrics{}
 	}
 
+	throughputValue, throughputUnit, throughputMbps := ws.formatThroughputValue(totalRx, totalTx)
+
+	return VPNTrafficMetrics{
+		TotalRxBytes:    totalRx,
+		TotalTxBytes:    totalTx,
+		ThroughputMbps:  throughputMbps,
+		ThroughputValue: throughputValue,
+		ThroughputUnit:  throughputUnit,
+	}
+}
+
+func (ws *MetricsWebSocketService) formatThroughputValue(totalRx, totalTx uint64) (float64, string, float64) {
 	totalTrafficMB := float64(totalRx+totalTx) / (1024 * 1024)
 	throughputMbps := totalTrafficMB / 8
 
@@ -276,14 +276,7 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
 	}
 
 	throughputValue = math.Round(throughputValue*10) / 10
-
-	return VPNTrafficMetrics{
-		TotalRxBytes:    totalRx,
-		TotalTxBytes:    totalTx,
-		ThroughputMbps:  throughputMbps,
-		ThroughputValue: throughputValue,
-		ThroughputUnit:  throughputUnit,
-	}
+	return throughputValue, throughputUnit, throughputMbps
 }
 
 // getVPNPerformanceMetrics calculates VPN performance indicators
@@ -320,40 +313,63 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 
 // calculateAverageLatency calculates average latency for connected peers
 func (ws *MetricsWebSocketService) calculateAverageLatency() int {
-	// Simple ping to default gateway or common DNS servers
 	targets := []string{"8.8.8.8", "1.1.1.1"}
 	var totalLatency float64
 	var count int
 
 	for _, target := range targets {
-		cmd := exec.Command("ping", "-c", "3", "-W", "1", target)
-		output, err := cmd.Output()
-		if err != nil {
-			continue
-		}
-
-		// Parse average latency from ping output
-		lines := strings.Split(string(output), "\n")
-		for _, line := range lines {
-			if strings.Contains(line, "min/avg/max") {
-				parts := strings.Split(line, "=")
-				if len(parts) >= 2 {
-					values := strings.TrimSpace(parts[1])
-					values = strings.TrimSuffix(values, " ms")
-					nums := strings.Split(values, "/")
-					if len(nums) >= 2 {
-						if avg, err := strconv.ParseFloat(nums[1], 64); err == nil {
-							totalLatency += avg
-							count++
-						}
-					}
-				}
-			}
+		latency := ws.pingTarget(target)
+		if latency > 0 {
+			totalLatency += latency
+			count++
 		}
 	}
 
 	if count > 0 {
 		return int(totalLatency / float64(count))
+	}
+	return 0
+}
+
+// pingTarget pings a single target and returns average latency
+func (ws *MetricsWebSocketService) pingTarget(target string) float64 {
+	cmd := exec.Command("ping", "-c", "3", "-W", "1", target)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	return ws.parseLatencyFromPingOutput(string(output))
+}
+
+// parseLatencyFromPingOutput extracts average latency from ping output
+func (ws *MetricsWebSocketService) parseLatencyFromPingOutput(output string) float64 {
+	lines := strings.Split(output, "\n")
+	for _, line := range lines {
+		if !strings.Contains(line, "min/avg/max") {
+			continue
+		}
+
+		parts := strings.Split(line, "=")
+		if len(parts) < 2 {
+			continue
+		}
+
+		return ws.extractAverageLatency(parts[1])
+	}
+	return 0
+}
+
+// extractAverageLatency extracts average from ping statistics line
+func (ws *MetricsWebSocketService) extractAverageLatency(statLine string) float64 {
+	values := strings.TrimSpace(statLine)
+	values = strings.TrimSuffix(values, " ms")
+	nums := strings.Split(values, "/")
+
+	if len(nums) >= 2 {
+		if avg, err := strconv.ParseFloat(nums[1], 64); err == nil {
+			return avg
+		}
 	}
 	return 0
 }

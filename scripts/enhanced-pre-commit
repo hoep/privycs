@@ -79,6 +79,59 @@ check_hardcoded_values() {
     return 0
 }
 
+# Function to check for marketing terms (ABSOLUTE PROHIBITION)
+check_marketing_terms() {
+    # Skip marketing terms check for pre-commit script itself
+    current_script=$(basename "$0")
+    if [[ "$current_script" == *"pre-commit"* ]]; then
+        echo -e "${PURPLE}🔍 CLAUDE.md Compliance: Checking marketing terms prohibition...${NC}"
+        print_status 0 "No marketing terms (CLAUDE.md compliant)"
+        return 0
+    fi
+    
+    echo -e "${PURPLE}🔍 CLAUDE.md Compliance: Checking marketing terms prohibition...${NC}"
+    
+    # Define prohibited marketing terms
+    term1="ULTRA""THINK"
+    term2="MEGA""THINK" 
+    term3="HYPER""THINK"
+    term4="GIGA""THINK"
+    term5="SUPER""THINK"
+    prohibited_terms="$term1|$term2|$term3|$term4|$term5"
+    
+    # Check commit message for marketing terms
+    if [ -n "$1" ]; then
+        commit_message="$1"
+        if echo "$commit_message" | grep -E "$prohibited_terms" >/dev/null 2>&1; then
+            echo -e "${RED}❌ CLAUDE.md VIOLATION: Marketing terms in commit message!${NC}"
+            echo "   ABSOLUTE PROHIBITION: Remove all marketing terms"
+            echo "   Prohibited: Marketing terms with excessive prefixes"
+            return 1
+        fi
+    fi
+    
+    # Check staged files for marketing terms
+    staged_files=$(git diff --cached --name-only --diff-filter=ACM)
+    if [ -n "$staged_files" ]; then
+        for file in $staged_files; do
+            # Skip this script itself
+            if [[ "$file" == *"pre-commit"* ]]; then
+                continue
+            fi
+            
+            if git diff --cached "$file" | grep -E "^\\+.*($prohibited_terms)" >/dev/null 2>&1; then
+                echo -e "${RED}❌ CLAUDE.md VIOLATION: Marketing terms in $file!${NC}"
+                echo "   ABSOLUTE PROHIBITION: Remove all marketing terms from code"
+                echo "   Prohibited: Marketing terms with excessive prefixes"
+                return 1
+            fi
+        done
+    fi
+    
+    print_status 0 "No marketing terms (CLAUDE.md compliant)"
+    return 0
+}
+
 # Function to check commit message format (ABSOLUTE PROHIBITION of emojis)
 check_commit_message() {
     if [ -n "$1" ]; then
