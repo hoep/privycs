@@ -1,0 +1,38 @@
+{
+  "test_networks": {
+    "wireguard_subnet": "10.0.0.0/24",
+    "wireguard_peer_subnet": "10.0.1.0/24",
+    "openvpn_subnet": "10.8.0.0/24",
+    "peer_allowed_ip": "10.0.1.2/32",
+    "peer_endpoint": "192.168.1.100:51820"
+  },
+  "dns": {
+    "dns_servers": [
+      "8.8.8.8",
+      "1.1.1.1"
+    ],
+    "bypass_domains": [
+      "*.local",
+      "*.internal"
+    ]
+  },
+  "security": {
+    "split_tunnel_rules": [
+      "192.168.1.0/24",
+      "10.0.0.0/8"
+    ],
+    "private_networks": [
+      "192.168.0.0/16",
+      "10.0.0.0/8",
+      "172.16.0.0/12"
+    ],
+    "whitelist_ips": [
+      "8.8.8.8",
+      "1.1.1.1"
+    ],
+    "emergency_rules": [
+      "allow 127.0.0.1",
+      "allow 192.168.1.1"
+    ]
+  }
+}

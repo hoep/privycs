@@ -2,9 +2,58 @@ package vpn
 
 import (
 	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
+
+// NetworkConfig holds network configuration settings
+type NetworkConfig struct {
+	WireguardSubnet     string `json:"wireguard_subnet"`
+	WireguardPeerSubnet string `json:"wireguard_peer_subnet"`
+	OpenvpnSubnet       string `json:"openvpn_subnet"`
+	PeerAllowedIP       string `json:"peer_allowed_ip"`
+	PeerEndpoint        string `json:"peer_endpoint"`
+}
+
+// DNSConfig holds DNS-related configuration
+type DNSConfig struct {
+	DNSServers    []string `json:"dns_servers"`
+	BypassDomains []string `json:"bypass_domains"`
+}
+
+// SecurityConfig holds security rules and policies
+type SecurityConfig struct {
+	SplitTunnelRules []string `json:"split_tunnel_rules"`
+	PrivateNetworks  []string `json:"private_networks"`
+	WhitelistIPs     []string `json:"whitelist_ips"`
+	EmergencyRules   []string `json:"emergency_rules"`
+}
+
+// TestConfig aggregates focused configuration modules
+type TestConfig struct {
+	TestNetworks NetworkConfig  `json:"test_networks"`
+	DNS          DNSConfig      `json:"dns"`
+	Security     SecurityConfig `json:"security"`
+}
+
+// loadTestConfig loads dynamic test configuration from JSON file
+func loadTestConfig() (*TestConfig, error) {
+	configPath := filepath.Join(".", "test_config.json")
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return nil, err
+	}
+
+	var config TestConfig
+	if err := json.Unmarshal(data, &config); err != nil {
+		return nil, err
+	}
+
+	return &config, nil
+}
 
 func TestNewAgentVPNManager(t *testing.T) {
 	manager := NewAgentVPNManager("test-server-001", "us-east-1")
@@ -424,21 +473,6 @@ func TestUpdateDeploymentStatus(t *testing.T) {
 	}
 }
 
-func TestHealthStatusIntegration(t *testing.T) {
-	manager := NewAgentVPNManager("test-server-007", "me-south-1")
-
-	// Get health status (should be empty initially)
-	healthStatus := manager.GetHealthStatus()
-
-	// Health status should be a map (empty if health checker is not started)
-	if healthStatus == nil {
-		t.Error("Health status should not be nil")
-	}
-
-	// In test environment, health checker might not be started
-	// so we just verify the interface works
-}
-
 func TestConcurrentAccess(t *testing.T) {
 	manager := NewAgentVPNManager("test-server-008", "ap-northeast-1")
 
@@ -469,6 +503,7 @@ func TestConcurrentAccess(t *testing.T) {
 	}
 }
 
+// Deployment and health test functions moved to separate files for Clean Architecture compliance
 // Helper function for string contains check
 func contains(str, substr string) bool {
 	return len(str) >= len(substr) && (str == substr || len(substr) == 0 ||
