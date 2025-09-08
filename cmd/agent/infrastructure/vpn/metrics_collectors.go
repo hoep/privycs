@@ -1,10 +1,6 @@
 package vpn
 
 import (
-	"database/sql"
-	"fmt"
-	"log"
-	"math"
 	"os/exec"
 	"runtime"
 	"strconv"
@@ -81,35 +77,33 @@ func (ws *MetricsWebSocketService) getMemoryMetrics() MemoryMetrics {
 		return MemoryMetrics{}
 	}
 
-	var total, available, free, cached, buffers uint64
-	lines := strings.Split(string(output), "\n")
+	memInfo := parseMemInfo(string(output))
+	return calculateMemoryMetrics(memInfo)
+}
+
+// parseMemInfo parses /proc/meminfo output
+func parseMemInfo(output string) map[string]uint64 {
+	info := make(map[string]uint64)
+	lines := strings.Split(output, "\n")
 
 	for _, line := range lines {
 		fields := strings.Fields(line)
 		if len(fields) >= 3 {
-			key := strings.TrimSuffix(fields[0], ":")
-			value, err := strconv.ParseUint(fields[1], 10, 64)
-			if err != nil {
-				continue
-			}
-			value *= 1024 // Convert from KB to bytes
-
-			switch key {
-			case "MemTotal":
-				total = value
-			case "MemAvailable":
-				available = value
-			case "MemFree":
-				free = value
-			case "Cached":
-				cached = value
-			case "Buffers":
-				buffers = value
+			fieldName := strings.TrimSuffix(fields[0], ":")
+			if value, err := strconv.ParseUint(fields[1], 10, 64); err == nil {
+				info[fieldName] = value * 1024 // Convert KB to bytes
 			}
 		}
 	}
+	return info
+}
 
+// calculateMemoryMetrics calculates memory usage metrics
+func calculateMemoryMetrics(info map[string]uint64) MemoryMetrics {
+	total := info["MemTotal"]
+	available := info["MemAvailable"]
 	used := total - available
+
 	var usedPercent float64
 	if total > 0 {
 		usedPercent = (float64(used) / float64(total)) * 100
@@ -120,9 +114,9 @@ func (ws *MetricsWebSocketService) getMemoryMetrics() MemoryMetrics {
 		Available:   available,
 		Used:        used,
 		UsedPercent: usedPercent,
-		Free:        free,
-		Cached:      cached,
-		Buffers:     buffers,
+		Free:        info["MemFree"],
+		Cached:      info["Cached"],
+		Buffers:     info["Buffers"],
 	}
 }
 

@@ -10,6 +10,16 @@
 
 ## ABSOLUTE VERBINDLICHE REGELN
 
+### 0. BUSINESS LOGIC PRESERVATION - ABSOLUTES VERBOT
+
+**UNTER KEINEN UMSTÄNDEN** dürfen Features, Business Logic oder Funktionalitäten entfernt werden:
+- **NIEMALS** bestehende Business Logic löschen ohne EXPLIZITE Freigabe
+- **NIEMALS** HTTP Handler, API Endpoints oder Service-Funktionen entfernen
+- **NIEMALS** Deployment Logic, Configuration Management oder Status Tracking löschen
+- **ALLE** Änderungen an bestehender Funktionalität MÜSSEN vorher genehmigt werden
+- **BEI REFACTORING**: Code splitten und reorganisieren - ABER FUNKTIONALITÄT BEIBEHALTEN
+- **KEINE AUSNAHMEN. KEINE LÖSCHUNGEN OHNE RÜCKFRAGEN.**
+
 ### 1. COMMIT MESSAGES UND COMMUNICATION - ABSOLUTES VERBOT
 
 **UNTER KEINEN UMSTÄNDEN** sind in Commit Messages oder sonstigen Messages erlaubt:

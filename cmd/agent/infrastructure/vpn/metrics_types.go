@@ -92,14 +92,14 @@ type NetworkMetrics struct {
 
 // NetworkInterface represents a single network interface
 type NetworkInterface struct {
-	Name         string `json:"name"`
-	RxBytes      uint64 `json:"rx_bytes"`
-	TxBytes      uint64 `json:"tx_bytes"`
-	RxPackets    uint64 `json:"rx_packets"`
-	TxPackets    uint64 `json:"tx_packets"`
-	RxErrors     uint64 `json:"rx_errors"`
-	TxErrors     uint64 `json:"tx_errors"`
-	IsUp         bool   `json:"is_up"`
+	Name          string `json:"name"`
+	RxBytes       uint64 `json:"rx_bytes"`
+	TxBytes       uint64 `json:"tx_bytes"`
+	RxPackets     uint64 `json:"rx_packets"`
+	TxPackets     uint64 `json:"tx_packets"`
+	RxErrors      uint64 `json:"rx_errors"`
+	TxErrors      uint64 `json:"tx_errors"`
+	IsUp          bool   `json:"is_up"`
 	InterfaceType string `json:"interface_type"`
 }
 
@@ -115,10 +115,10 @@ type DiskMetrics struct {
 
 // VPNMetrics represents VPN-specific metrics
 type VPNMetrics struct {
-	ActiveConnections int                  `json:"active_connections"`
-	TotalPeers        int                  `json:"total_peers"`
+	ActiveConnections int                   `json:"active_connections"`
+	TotalPeers        int                   `json:"total_peers"`
 	Interfaces        []VPNInterfaceMetrics `json:"interfaces"`
-	Traffic           VPNTrafficMetrics    `json:"traffic"`
+	Traffic           VPNTrafficMetrics     `json:"traffic"`
 	Performance       VPNPerformanceMetrics `json:"performance"`
 }
 
@@ -137,17 +137,17 @@ type VPNInterfaceMetrics struct {
 
 // VPNTrafficMetrics represents VPN traffic statistics
 type VPNTrafficMetrics struct {
-	TotalRxBytes     uint64  `json:"total_rx_bytes"`
-	TotalTxBytes     uint64  `json:"total_tx_bytes"`
-	ThroughputMbps   float64 `json:"throughput_mbps"`
-	ThroughputValue  float64 `json:"throughput_value"`
-	ThroughputUnit   string  `json:"throughput_unit"`
+	TotalRxBytes    uint64  `json:"total_rx_bytes"`
+	TotalTxBytes    uint64  `json:"total_tx_bytes"`
+	ThroughputMbps  float64 `json:"throughput_mbps"`
+	ThroughputValue float64 `json:"throughput_value"`
+	ThroughputUnit  string  `json:"throughput_unit"`
 }
 
 // VPNPerformanceMetrics represents VPN performance indicators
 type VPNPerformanceMetrics struct {
-	LatencyMs             float64 `json:"latency_ms"`
-	PacketLossPercent     float64 `json:"packet_loss_percent"`
-	AvailabilityPercent   float64 `json:"availability_percent"`
-	ConnectionStability   string  `json:"connection_stability"`
+	LatencyMs           float64 `json:"latency_ms"`
+	PacketLossPercent   float64 `json:"packet_loss_percent"`
+	AvailabilityPercent float64 `json:"availability_percent"`
+	ConnectionStability string  `json:"connection_stability"`
 }

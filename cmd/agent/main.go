@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -30,60 +31,15 @@ type Agent struct {
 
 // NewAgent creates a new Privycs Agent
 func NewAgent(serverID, location string, apiPort int) *Agent {
+	// Initialize core services
 	vpnManager := vpn.NewAgentVPNManager(serverID, location)
 	deploymentService := vpn.NewRemoteDeploymentService(vpnManager, apiPort)
-	metricsService := vpn.NewMetricsWebSocketService(vpnManager)
+	metricsService := createMetricsService(vpnManager, serverID)
 
-	// Initialize metrics collector for time-series database
-	var metricsCollector *timeseries.MetricsCollector
-	var wireguardMonitor *wireguard.WireGuardMonitor
-	dbConnString := os.Getenv("DATABASE_URL")
-	if dbConnString == "" {
-		// Dynamic hostname resolution - CLAUDE.md compliant
-		hostname, err := os.Hostname()
-		if err != nil {
-			// Fallback to environment variable or default
-			hostname = os.Getenv("DB_HOST")
-			if hostname == "" {
-				hostname = "database" // Docker/k8s service name
-			}
-		}
-		dbUser := os.Getenv("DB_USER")
-		if dbUser == "" {
-			dbUser = "privycs_user"
-		}
-		dbPass := os.Getenv("DB_PASS")
-		if dbPass == "" {
-			dbPass = "securepw"
-		}
-		dbName := os.Getenv("DB_NAME")
-		if dbName == "" {
-			dbName = "privycs_db"
-		}
-		dbPort := os.Getenv("DB_PORT")
-		if dbPort == "" {
-			dbPort = "5432"
-		}
-		dbConnString = fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", 
-			dbUser, dbPass, hostname, dbPort, dbName)
-	}
-
-	if collector, err := timeseries.NewMetricsCollector(dbConnString, serverID, 5*time.Second); err != nil {
-		log.Printf("Warning: Failed to initialize metrics collector: %v", err)
-		log.Printf("Time-series metrics will not be stored in database")
-	} else {
-		metricsCollector = collector
-		log.Printf("Time-series metrics collector initialized successfully")
-	}
-
-	// Initialize WireGuard monitor
-	if monitor, err := wireguard.NewWireGuardMonitor(dbConnString, serverID, 10*time.Second); err != nil {
-		log.Printf("Warning: Failed to initialize WireGuard monitor: %v", err)
-		log.Printf("WireGuard interfaces will not be monitored")
-	} else {
-		wireguardMonitor = monitor
-		log.Printf("WireGuard monitor initialized successfully")
-	}
+	// Initialize monitoring components
+	dbConnString := getDatabaseConnectionString()
+	metricsCollector := initMetricsCollector(dbConnString, serverID)
+	wireguardMonitor := initWireGuardMonitor(dbConnString, serverID)
 
 	return &Agent{
 		serverID:          serverID,
@@ -97,6 +53,39 @@ func NewAgent(serverID, location string, apiPort int) *Agent {
 		metricsPort:       8081, // WebSocket metrics on separate port
 		monitoringEnabled: true,
 	}
+}
+
+// createMetricsService creates and initializes the metrics service
+func createMetricsService(vpnManager *vpn.AgentVPNManager, serverID string) *vpn.MetricsWebSocketService {
+	service, err := vpn.NewMetricsWebSocketService(vpnManager, "", serverID)
+	if err != nil {
+		log.Fatalf("Failed to create metrics service: %v", err)
+	}
+	return service
+}
+
+// initMetricsCollector initializes the metrics collector
+func initMetricsCollector(dbConnString, serverID string) *timeseries.MetricsCollector {
+	collector, err := timeseries.NewMetricsCollector(dbConnString, serverID, 5*time.Second)
+	if err != nil {
+		log.Printf("Warning: Failed to initialize metrics collector: %v", err)
+		log.Printf("Time-series metrics will not be stored in database")
+		return nil
+	}
+	log.Printf("Time-series metrics collector initialized successfully")
+	return collector
+}
+
+// initWireGuardMonitor initializes the WireGuard monitor
+func initWireGuardMonitor(dbConnString, serverID string) *wireguard.WireGuardMonitor {
+	monitor, err := wireguard.NewWireGuardMonitor(dbConnString, serverID, 10*time.Second)
+	if err != nil {
+		log.Printf("Warning: Failed to initialize WireGuard monitor: %v", err)
+		log.Printf("WireGuard interfaces will not be monitored")
+		return nil
+	}
+	log.Printf("WireGuard monitor initialized successfully")
+	return monitor
 }
 
 // Start starts the agent
@@ -117,9 +106,7 @@ func (a *Agent) Start(ctx context.Context) error {
 
 	// Start metrics WebSocket service
 	go func() {
-		if err := a.metricsService.Start(a.metricsPort); err != nil {
-			log.Printf("Error starting metrics service: %v", err)
-		}
+		a.metricsService.Start()
 	}()
 	log.Printf("Metrics WebSocket service started on port %d", a.metricsPort)
 
@@ -237,28 +224,40 @@ func (a *Agent) logHealthStatus() {
 	}
 }
 
-// main is the entry point for the agent
-func main() {
-	// Get configuration from environment variables or command line
+// getAgentConfiguration loads configuration from environment variables
+func getAgentConfiguration() (string, string, int) {
 	serverID := os.Getenv("PRIVYCS_SERVER_ID")
 	if serverID == "" {
-		serverID = "agent-001"
+		hostname, err := os.Hostname()
+		if err != nil {
+			serverID = fmt.Sprintf("agent-%d", time.Now().Unix())
+		} else {
+			serverID = fmt.Sprintf("agent-%s", hostname)
+		}
 	}
 
 	location := os.Getenv("PRIVYCS_LOCATION")
 	if location == "" {
-		location = "unknown"
+		if hostname, err := os.Hostname(); err == nil {
+			location = hostname
+		} else {
+			location = fmt.Sprintf("host-%d", time.Now().Unix())
+		}
 	}
 
 	apiPort := 8080
 	if port := os.Getenv("PRIVYCS_API_PORT"); port != "" {
-		// Parse port from environment (simplified)
-		if port == "8081" {
-			apiPort = 8081
-		} else if port == "8082" {
-			apiPort = 8082
+		if parsedPort, err := strconv.Atoi(port); err == nil {
+			apiPort = parsedPort
 		}
 	}
+
+	return serverID, location, apiPort
+}
+
+// main is the entry point for the agent
+func main() {
+	serverID, location, apiPort := getAgentConfiguration()
 
 	// Create agent
 	agent := NewAgent(serverID, location, apiPort)
