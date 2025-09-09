@@ -1,0 +1,9 @@
+{
+  "dns_servers": [
+    "8.8.8.8",
+    "1.1.1.1",
+    "8.8.4.4",
+    "1.0.0.1"
+  ],
+  "description": "Fallback DNS servers for VPN latency measurement when no peers are available"
+}

@@ -55,11 +55,17 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromCommand() []VPNInte
 	}
 
 	lines := strings.Split(string(output), "\n")
+	return ws.parseWGInterfaceOutput(lines, interfaces)
+}
+
+// parseWGInterfaceOutput parses wg command output into interface metrics
+func (ws *MetricsWebSocketService) parseWGInterfaceOutput(lines []string, interfaces []VPNInterfaceMetrics) []VPNInterfaceMetrics {
 	var currentInterface string
 	var totalPeers int
 	var activePeers int
 	var lastHandshake time.Time
 	var rxBytes, txBytes uint64
+
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -67,32 +73,44 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromCommand() []VPNInte
 		}
 
 		if strings.HasPrefix(line, "interface: ") {
-			if currentInterface != "" {
-				interfaces = append(interfaces, ws.createInterfaceMetrics(
-					currentInterface, activePeers, totalPeers, lastHandshake, rxBytes, txBytes))
-			}
-			currentInterface = strings.TrimPrefix(line, "interface: ")
-			totalPeers = 0
+			interfaces = ws.finalizeCurrentInterface(interfaces, currentInterface,
+				activePeers, totalPeers, lastHandshake, rxBytes, txBytes)
+			currentInterface, totalPeers, lastHandshake, rxBytes, txBytes = ws.resetInterfaceCounters(line)
 			activePeers = 0
-			lastHandshake = time.Time{}
-			rxBytes = 0
-			txBytes = 0
-		} else if strings.HasPrefix(line, "peer: ") {
-			totalPeers++
-		} else if strings.HasPrefix(line, "latest handshake: ") {
-			handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
-			if ws.isRecentHandshake(handshakeStr) {
-				activePeers++
-			}
-			peerHandshake := ws.parseHandshakeTime(line)
-			if peerHandshake.After(lastHandshake) {
-				lastHandshake = peerHandshake
-			}
-		} else if strings.HasPrefix(line, "transfer: ") {
-			rxBytes, txBytes = ws.parseTransferBytes(line)
+		} else {
+			activePeers, totalPeers, lastHandshake, rxBytes, txBytes = ws.processWGOutputLine(
+				line, activePeers, totalPeers, lastHandshake, rxBytes, txBytes)
 		}
 	}
 
+	return ws.finalizeCurrentInterface(interfaces, currentInterface,
+		activePeers, totalPeers, lastHandshake, rxBytes, txBytes)
+}
+
+// processWGOutputLine processes a single line from wg command output
+func (ws *MetricsWebSocketService) processWGOutputLine(line string, activePeers, totalPeers int,
+	lastHandshake time.Time, rxBytes, txBytes uint64) (int, int, time.Time, uint64, uint64) {
+	if strings.HasPrefix(line, "peer: ") {
+		totalPeers++
+	} else if strings.HasPrefix(line, "latest handshake: ") {
+		handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
+		if ws.isRecentHandshake(handshakeStr) {
+			activePeers++
+		}
+		peerHandshake := ws.parseHandshakeTime(line)
+		if peerHandshake.After(lastHandshake) {
+			lastHandshake = peerHandshake
+		}
+	} else if strings.HasPrefix(line, "transfer: ") {
+		rxBytes, txBytes = ws.parseTransferBytes(line)
+	}
+	return activePeers, totalPeers, lastHandshake, rxBytes, txBytes
+}
+
+// finalizeCurrentInterface adds current interface to metrics if it exists
+func (ws *MetricsWebSocketService) finalizeCurrentInterface(interfaces []VPNInterfaceMetrics,
+	currentInterface string, activePeers, totalPeers int, lastHandshake time.Time,
+	rxBytes, txBytes uint64) []VPNInterfaceMetrics {
 	if currentInterface != "" {
 		interfaces = append(interfaces, ws.createInterfaceMetrics(
 			currentInterface, activePeers, totalPeers, lastHandshake, rxBytes, txBytes))
@@ -273,64 +291,75 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromDB() VPNTrafficMetric
 func (ws *MetricsWebSocketService) formatThroughputValue(totalRx, totalTx uint64) (float64, string, float64) {
 	currentTime := time.Now()
 	currentTotal := totalRx + totalTx
-	
+
 	// Get previous measurement from global VPN variables
 	prevTotal := lastVPNTotal
 	prevTime := lastVPNTimestamp
-	
+
 	// Initialize on first run
 	if prevTime.IsZero() {
 		lastVPNTotal = currentTotal
 		lastVPNTimestamp = currentTime
 		return 0.0, "B/s", 0.0
 	}
-	
-	// Calculate throughput: bytes/second
-	timeDelta := currentTime.Sub(prevTime).Seconds()
-	if timeDelta <= 0 {
+
+	bytesPerSecond := ws.calculateBytesPerSecond(currentTime, currentTotal, prevTime, prevTotal)
+	if bytesPerSecond < 0 {
 		return 0.0, "B/s", 0.0
 	}
-	
+
+	// Update for next calculation only when we have a meaningful measurement
+	lastVPNTotal = currentTotal
+	lastVPNTimestamp = currentTime
+
+	return ws.formatThroughputUnits(bytesPerSecond)
+}
+
+// calculateBytesPerSecond calculates throughput in bytes per second
+func (ws *MetricsWebSocketService) calculateBytesPerSecond(currentTime time.Time, currentTotal uint64,
+	prevTime time.Time, prevTotal uint64) float64 {
+	timeDelta := currentTime.Sub(prevTime).Seconds()
+	if timeDelta <= 0 {
+		return -1
+	}
+
 	byteDelta := currentTotal - prevTotal
 	if byteDelta < 0 {
 		// Counter reset or overflow - restart measurement
 		lastVPNTotal = currentTotal
 		lastVPNTimestamp = currentTime
-		return 0.0, "B/s", 0.0
+		return -1
 	}
-	
-	bytesPerSecond := float64(byteDelta) / timeDelta
-	
-	// Update for next calculation only when we have a meaningful measurement
-	lastVPNTotal = currentTotal
-	lastVPNTimestamp = currentTime
-	
-	// Format with appropriate unit
+
+	return float64(byteDelta) / timeDelta
+}
+
+// formatThroughputUnits formats bytes per second into appropriate units
+func (ws *MetricsWebSocketService) formatThroughputUnits(bytesPerSecond float64) (float64, string, float64) {
 	var throughputValue float64
 	var throughputUnit string
-	var throughputMbps float64
-	
+	throughputMbps := bytesPerSecond / (1024 * 1024)
+
 	if bytesPerSecond < 1024 {
 		throughputValue = bytesPerSecond
 		throughputUnit = "B/s"
-		throughputMbps = bytesPerSecond / (1024 * 1024)
 	} else if bytesPerSecond < 1024*1024 {
 		throughputValue = bytesPerSecond / 1024
 		throughputUnit = "KB/s"
-		throughputMbps = bytesPerSecond / (1024 * 1024)
 	} else if bytesPerSecond < 1024*1024*1024 {
 		throughputValue = bytesPerSecond / (1024 * 1024)
 		throughputUnit = "MB/s"
-		throughputMbps = bytesPerSecond / (1024 * 1024)
 	} else {
 		throughputValue = bytesPerSecond / (1024 * 1024 * 1024)
 		throughputUnit = "GB/s"
-		throughputMbps = bytesPerSecond / (1024 * 1024)
 	}
-	
+
 	throughputValue = math.Round(throughputValue*10) / 10
 	return throughputValue, throughputUnit, throughputMbps
 }
+
+// Initialize config loader for fallback targets
+var vpnConfigLoader = NewConfigLoader()
 
 // getVPNPerformanceMetrics calculates VPN performance indicators
 func (ws *MetricsWebSocketService) getVPNPerformanceMetrics() VPNPerformanceMetrics {
@@ -341,7 +370,7 @@ func (ws *MetricsWebSocketService) getVPNPerformanceMetrics() VPNPerformanceMetr
 
 	latency := ws.calculateAverageLatency()
 	log.Printf("DEBUG: Calculated average latency: %d ms", latency)
-	
+
 	return VPNPerformanceMetrics{
 		LatencyMs:           float64(latency),
 		PacketLossPercent:   packetLoss,
@@ -371,15 +400,15 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 // calculateAverageLatency calculates average latency for connected WireGuard peers with caching
 func (ws *MetricsWebSocketService) calculateAverageLatency() int {
 	currentTime := time.Now()
-	
+
 	// Only ping every 2 seconds, return cached value immediately
 	if currentTime.Sub(lastLatencyCheck) < latencyCheckInterval && lastVPNLatency > 0 {
 		return lastVPNLatency
 	}
-	
+
 	// Start async latency calculation without blocking metrics
 	go ws.calculateLatencyAsync(currentTime)
-	
+
 	// Return current cached value immediately
 	return lastVPNLatency
 }
@@ -388,13 +417,20 @@ func (ws *MetricsWebSocketService) calculateAverageLatency() int {
 func (ws *MetricsWebSocketService) calculateLatencyAsync(startTime time.Time) {
 	log.Printf("DEBUG: Calculating fresh latency async...")
 	lastLatencyCheck = startTime
-	
+
 	// Get active WireGuard peer IPs
 	peerIPs := ws.getActivePeerIPs()
+
+	// Add discovered subnet gateways for routing interfaces
+	routingGateways := ws.getSubnetGateways("wgRouter1", ws.getRoutingSubnets("wgRouter1"))
+	peerIPs = append(peerIPs, routingGateways...)
+
 	if len(peerIPs) == 0 {
 		log.Printf("DEBUG: No active WireGuard peer IPs found, using fallback targets")
-		// Fallback to external targets if no peers found
-		peerIPs = []string{"8.8.8.8", "1.1.1.1"}
+		// Load fallback targets from configuration
+		if fallbackTargets, err := vpnConfigLoader.LoadFallbackTargets(); err == nil {
+			peerIPs = fallbackTargets
+		}
 	}
 
 	var totalLatency float64
@@ -487,16 +523,16 @@ func (ws *MetricsWebSocketService) isRecentHandshake(handshakeStr string) bool {
 	if handshakeStr == "" || handshakeStr == "never" {
 		return false
 	}
-	
+
 	log.Printf("DEBUG: Checking handshake: '%s'", handshakeStr)
-	
+
 	// Active if within last 10 minutes (extended for VPN latency measurement)
 	if strings.Contains(handshakeStr, "second") ||
 		strings.Contains(handshakeStr, "minute") {
 		log.Printf("DEBUG: Handshake '%s' considered ACTIVE", handshakeStr)
 		return true
 	}
-	
+
 	log.Printf("DEBUG: Handshake '%s' considered INACTIVE", handshakeStr)
 	return false
 }
@@ -511,58 +547,84 @@ func (ws *MetricsWebSocketService) getActivePeerIPs() []string {
 	}
 
 	log.Printf("DEBUG: wg show output length: %d bytes", len(output))
-
-	var peerIPs []string
 	lines := strings.Split(string(output), "\n")
-	var isActivePeer bool
+	return ws.parseActivePeerIPs(lines)
+}
 
+// parseActivePeerIPs parses wg output to extract active peer IPs
+func (ws *MetricsWebSocketService) parseActivePeerIPs(lines []string) []string {
+	var peerIPs []string
+	var isActivePeer bool
 	var currentPeerIPs []string
-	
+
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
 
-		if strings.HasPrefix(line, "peer: ") {
-			// Reset for new peer
-			isActivePeer = false
-			currentPeerIPs = nil
-		} else if strings.HasPrefix(line, "allowed ips: ") {
-			// Store IPs for this peer
-			allowedIPs := strings.TrimPrefix(line, "allowed ips: ")
-			ipList := strings.Split(allowedIPs, ", ")
-			for _, ipRange := range ipList {
-				if strings.Contains(ipRange, "/") && !strings.Contains(ipRange, ":") {
-					parts := strings.Split(ipRange, "/")
-					ip := parts[0]
-					subnet := parts[1]
-					
-					// Only ping /32 individual host addresses, not network ranges
-					if subnet == "32" {
-						// Handle allowed IPs - ping the allowed IP directly
-						if strings.HasPrefix(ip, "10.") || strings.HasPrefix(ip, "192.168.") {
-							currentPeerIPs = append(currentPeerIPs, ip)
-							log.Printf("DEBUG: Found pingable host IP: %s (from %s)", ip, ipRange)
-						}
-					} else {
-						log.Printf("DEBUG: Skipping network range: %s (subnet /%s)", ip, subnet)
-					}
-				}
-			}
-		} else if strings.HasPrefix(line, "latest handshake: ") {
-			handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
-			isActivePeer = ws.isRecentHandshake(handshakeStr)
-			// If peer is active, add all its IPs
-			if isActivePeer {
-				for _, ip := range currentPeerIPs {
-					peerIPs = append(peerIPs, ip)
-					log.Printf("DEBUG: Found active peer IP: %s", ip)
-				}
-			}
+		peerIPs, isActivePeer, currentPeerIPs = ws.processPeerLine(
+			line, peerIPs, isActivePeer, currentPeerIPs)
+	}
+
+	// Handle last peer after the loop
+	if isActivePeer && len(currentPeerIPs) > 0 {
+		peerIPs = append(peerIPs, currentPeerIPs...)
+		for _, ip := range currentPeerIPs {
+			log.Printf("DEBUG: Found active peer IP: %s", ip)
 		}
 	}
 
 	log.Printf("DEBUG: Total active peer IPs found: %d", len(peerIPs))
 	return peerIPs
+}
+
+// processPeerLine processes a single line from wg output for peer IP extraction
+func (ws *MetricsWebSocketService) processPeerLine(line string, peerIPs []string,
+	isActivePeer bool, currentPeerIPs []string) ([]string, bool, []string) {
+	if strings.HasPrefix(line, "peer: ") {
+		// When starting a new peer, add previous peer's IPs if it was active
+		if isActivePeer && len(currentPeerIPs) > 0 {
+			peerIPs = append(peerIPs, currentPeerIPs...)
+			for _, ip := range currentPeerIPs {
+				log.Printf("DEBUG: Found active peer IP: %s", ip)
+			}
+		}
+		isActivePeer = false
+		currentPeerIPs = nil
+	} else if strings.HasPrefix(line, "allowed ips: ") {
+		currentPeerIPs = ws.extractAllowedIPs(line)
+	} else if strings.HasPrefix(line, "latest handshake: ") {
+		handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
+		if ws.isRecentHandshake(handshakeStr) {
+			isActivePeer = true
+		}
+	}
+	return peerIPs, isActivePeer, currentPeerIPs
+}
+
+// extractAllowedIPs extracts pingable host IPs from allowed ips line
+func (ws *MetricsWebSocketService) extractAllowedIPs(line string) []string {
+	var currentPeerIPs []string
+	allowedIPs := strings.TrimPrefix(line, "allowed ips: ")
+	ipList := strings.Split(allowedIPs, ", ")
+
+	for _, ipRange := range ipList {
+		if !strings.Contains(ipRange, "/") || strings.Contains(ipRange, ":") {
+			continue
+		}
+
+		parts := strings.Split(ipRange, "/")
+		ip := parts[0]
+		subnet := parts[1]
+
+		if subnet == "32" && (strings.HasPrefix(ip, "10.") || strings.HasPrefix(ip, "192.168.")) {
+			currentPeerIPs = append(currentPeerIPs, ip)
+			log.Printf("DEBUG: Found pingable host IP: %s (from %s)", ip, ipRange)
+		} else if subnet != "32" {
+			log.Printf("DEBUG: Skipping network range: %s (subnet /%s)", ip, subnet)
+		}
+	}
+
+	return currentPeerIPs
 }

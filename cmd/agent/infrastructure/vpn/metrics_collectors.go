@@ -24,61 +24,88 @@ func (ws *MetricsWebSocketService) getSystemMetrics() SystemMetrics {
 	}
 }
 
-// getCPUMetrics retrieves CPU usage statistics
+// getCPUMetrics retrieves CPU usage statistics efficiently
 func (ws *MetricsWebSocketService) getCPUMetrics() CPUMetrics {
-	cmd := exec.Command("grep", "cpu", "/proc/stat")
-	output, err := cmd.Output()
+	data, err := os.ReadFile("/proc/stat")
 	if err != nil {
 		return CPUMetrics{
 			Cores:   runtime.NumCPU(),
 			Threads: runtime.NumCPU(),
 		}
 	}
-
-	lines := strings.Split(string(output), "\n")
+	lines := strings.Split(string(data), "\n")
 	if len(lines) > 0 {
 		fields := strings.Fields(lines[0])
 		if len(fields) >= 8 {
-			user, _ := strconv.ParseFloat(fields[1], 64)
-			nice, _ := strconv.ParseFloat(fields[2], 64)
-			system, _ := strconv.ParseFloat(fields[3], 64)
-			idle, _ := strconv.ParseFloat(fields[4], 64)
-			iowait, _ := strconv.ParseFloat(fields[5], 64)
+			user, _ := strconv.ParseUint(fields[1], 10, 64)
+			nice, _ := strconv.ParseUint(fields[2], 10, 64)
+			system, _ := strconv.ParseUint(fields[3], 10, 64)
+			idle, _ := strconv.ParseUint(fields[4], 10, 64)
+			iowait, _ := strconv.ParseUint(fields[5], 10, 64)
+			irq, _ := strconv.ParseUint(fields[6], 10, 64)
+			softirq, _ := strconv.ParseUint(fields[7], 10, 64)
 
-			total := user + nice + system + idle + iowait
-			if total > 0 {
-				userPercent := (user / total) * 100
-				systemPercent := (system / total) * 100
-				idlePercent := (idle / total) * 100
-				usagePercent := 100 - idlePercent
+			currentTotal := user + nice + system + idle + iowait + irq + softirq
+			currentIdle := idle + iowait
+			currentUser := user + nice
+			currentSystem := system + irq + softirq
 
-				return CPUMetrics{
-					Usage:   usagePercent,
-					User:    userPercent,
-					System:  systemPercent,
-					Idle:    idlePercent,
-					Cores:   runtime.NumCPU(),
-					Threads: runtime.NumCPU(),
+			// Calculate CPU percentage from previous measurement
+			if lastCPUTotal > 0 {
+				totalDelta := currentTotal - lastCPUTotal
+				idleDelta := currentIdle - lastCPUIdle
+				userDelta := currentUser - lastCPUUser  
+				systemDelta := currentSystem - lastCPUSystem
+
+				if totalDelta > 0 {
+					cpuUsage := 100.0 * (float64(totalDelta - idleDelta) / float64(totalDelta))
+					userUsage := 100.0 * (float64(userDelta) / float64(totalDelta))
+					systemUsage := 100.0 * (float64(systemDelta) / float64(totalDelta))
+					idleUsage := 100.0 * (float64(idleDelta) / float64(totalDelta))
+
+					// Update previous values for next calculation
+					lastCPUTotal = currentTotal
+					lastCPUIdle = currentIdle
+					lastCPUUser = currentUser
+					lastCPUSystem = currentSystem
+
+					return CPUMetrics{
+						Usage:   cpuUsage,
+						User:    userUsage,
+						System:  systemUsage,
+						Idle:    idleUsage,
+						Cores:   runtime.NumCPU(),
+						Threads: runtime.NumCPU(),
+					}
 				}
 			}
+
+			// Initialize previous values on first run
+			lastCPUTotal = currentTotal
+			lastCPUIdle = currentIdle
+			lastCPUUser = currentUser
+			lastCPUSystem = currentSystem
 		}
 	}
 
 	return CPUMetrics{
+		Usage:   0.0,
+		User:    0.0,
+		System:  0.0,
+		Idle:    100.0,
 		Cores:   runtime.NumCPU(),
 		Threads: runtime.NumCPU(),
 	}
 }
 
-// getMemoryMetrics retrieves memory usage statistics
+// getMemoryMetrics retrieves memory usage statistics efficiently
 func (ws *MetricsWebSocketService) getMemoryMetrics() MemoryMetrics {
-	cmd := exec.Command("cat", "/proc/meminfo")
-	output, err := cmd.Output()
+	data, err := os.ReadFile("/proc/meminfo")
 	if err != nil {
 		return MemoryMetrics{}
 	}
 
-	memInfo := parseMemInfo(string(output))
+	memInfo := parseMemInfo(string(data))
 	return calculateMemoryMetrics(memInfo)
 }
 

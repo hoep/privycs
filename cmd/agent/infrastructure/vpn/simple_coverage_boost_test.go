@@ -67,12 +67,15 @@ func TestInterfaceResetCountersSimple(t *testing.T) {
 func TestCreateInterfaceMetricsBoost(t *testing.T) {
 	service := &MetricsWebSocketService{}
 
-	metrics := service.createInterfaceMetrics("wg0", 2, time.Now(), 1024, 2048)
+	metrics := service.createInterfaceMetrics("wg0", 2, 4, time.Now(), 1024, 2048)
 	if metrics.Name != "wg0" {
 		t.Errorf("Expected name 'wg0', got '%s'", metrics.Name)
 	}
 	if metrics.ConnectedPeers != 2 {
-		t.Errorf("Expected 2 peers, got %d", metrics.ConnectedPeers)
+		t.Errorf("Expected 2 connected peers, got %d", metrics.ConnectedPeers)
+	}
+	if metrics.TotalPeers != 4 {
+		t.Errorf("Expected 4 total peers, got %d", metrics.TotalPeers)
 	}
 	if metrics.RxBytes != 1024 {
 		t.Errorf("Expected RX bytes 1024, got %d", metrics.RxBytes)

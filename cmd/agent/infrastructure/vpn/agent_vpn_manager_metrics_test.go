@@ -49,7 +49,7 @@ func TestCreateInterfaceMetrics(t *testing.T) {
 	}
 
 	testTime := time.Now()
-	iface := ws.createInterfaceMetrics("wg0", 5, testTime, 1024, 2048)
+	iface := ws.createInterfaceMetrics("wg0", 5, 8, testTime, 1024, 2048)
 
 	if iface.Name != "wg0" {
 		t.Errorf("Expected interface name 'wg0', got '%s'", iface.Name)
@@ -65,6 +65,10 @@ func TestCreateInterfaceMetrics(t *testing.T) {
 
 	if iface.ConnectedPeers != 5 {
 		t.Errorf("Expected 5 connected peers, got %d", iface.ConnectedPeers)
+	}
+
+	if iface.TotalPeers != 8 {
+		t.Errorf("Expected 8 total peers, got %d", iface.TotalPeers)
 	}
 
 	if iface.RxBytes != 1024 {

@@ -1,0 +1,16 @@
+{
+  "gateway_candidates": {
+    "standard_ips": [".1", ".254", ".253", ".100", ".10", ".2"],
+    "timeout_seconds": 2,
+    "cache_interval_minutes": 5
+  },
+  "ping_config": {
+    "count": 1,
+    "timeout_seconds": 2,
+    "command": "ping"
+  },
+  "discovery_config": {
+    "max_concurrent_pings": 3,
+    "retry_attempts": 1
+  }
+}

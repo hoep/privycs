@@ -18,6 +18,14 @@ var (
 	latencyCheckInterval = 2 * time.Second // Check latency every 2 seconds for live updates
 )
 
+// Global variables for CPU delta calculation
+var (
+	lastCPUTotal uint64
+	lastCPUIdle  uint64
+	lastCPUUser  uint64
+	lastCPUSystem uint64
+)
+
 // MetricsWebSocketService provides real-time metrics via WebSocket
 // Enhanced version 0.6.1.10 with strict quality gates
 type MetricsWebSocketService struct {
