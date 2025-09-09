@@ -1,26 +1,52 @@
 <template>
   <div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-slate-900 dark:to-indigo-950">
-    <!-- Modern Page Header with Gradient -->
-    <div class="relative overflow-hidden">
-      <div class="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-600 opacity-90"></div>
-      <div class="absolute inset-0 opacity-20">
-        <div class="w-full h-full" style="background-image: repeating-linear-gradient(45deg, transparent, transparent 20px, rgba(255,255,255,0.1) 20px, rgba(255,255,255,0.1) 21px);"></div>
-      </div>
-      <div class="relative px-6 py-12 text-white">
-        <div class="max-w-7xl mx-auto">
-          <div class="text-center">
-            <h1 class="text-4xl font-bold mb-4 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">
-              Enterprise VPN Dashboard
-            </h1>
-            <p class="text-xl text-blue-100 max-w-2xl mx-auto">
-              Real-time monitoring and management of your distributed VPN infrastructure
-            </p>
+    <!-- Modern Clean Header -->
+    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto px-6 py-6">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.031 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                </svg>
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  Enterprise VPN Dashboard
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Real-time monitoring and management
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center space-x-3">
+            <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+              <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span>Live</span>
+            </div>
+            <button 
+              @click="refreshAllData"
+              :disabled="isRefreshing"
+              class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              :title="isRefreshing ? 'Refreshing...' : 'Refresh all data'"
+            >
+              <svg 
+                :class="['w-5 h-5', isRefreshing ? 'animate-spin' : '']" 
+                fill="none" 
+                stroke="currentColor" 
+                viewBox="0 0 24 24"
+              >
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+            </button>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-6 -mt-8 relative z-10">
+    <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Enhanced Stats Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <div
@@ -408,6 +434,9 @@ import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 // Initialize real-time metrics
 const { metrics: currentMetrics, performanceMetrics } = useRealtimeMetrics()
 
+// Refresh functionality
+const isRefreshing = ref(false)
+
 // Reactive stats - no mock data, all real
 const stats = ref([
   {
@@ -506,6 +535,35 @@ const updateLatencyData = async () => {
         provider.loading = false
       })
     }
+  }
+}
+
+// Refresh all dashboard data
+const refreshAllData = async () => {
+  if (isRefreshing.value) return
+  
+  isRefreshing.value = true
+  
+  try {
+    // Refresh latency data
+    await updateLatencyData()
+    
+    // Reset network measurement for fresh calculation
+    if (window.previousNetworkMeasurement) {
+      delete window.previousNetworkMeasurement
+    }
+    
+    // Trigger a fresh metrics update
+    // The useRealtimeMetrics composable will automatically refresh WebSocket data
+    console.log('Dashboard data refreshed')
+    
+    // Small delay to show the refresh animation
+    await new Promise(resolve => setTimeout(resolve, 500))
+    
+  } catch (error) {
+    console.error('Failed to refresh dashboard data:', error)
+  } finally {
+    isRefreshing.value = false
   }
 }
 
