@@ -11,8 +11,11 @@ import (
 
 // Global variables for simple VPN throughput calculation
 var (
-	lastVPNTotal     uint64
-	lastVPNTimestamp time.Time
+	lastVPNTotal        uint64
+	lastVPNTimestamp    time.Time
+	lastVPNLatency      int
+	lastLatencyCheck    time.Time
+	latencyCheckInterval = 2 * time.Second // Check latency every 2 seconds for live updates
 )
 
 // MetricsWebSocketService provides real-time metrics via WebSocket
@@ -85,9 +88,10 @@ type MemoryMetrics struct {
 
 // NetworkMetrics represents network interface metrics
 type NetworkMetrics struct {
-	Interfaces   []NetworkInterface `json:"interfaces"`
-	TotalRxBytes uint64             `json:"total_rx_bytes"`
-	TotalTxBytes uint64             `json:"total_tx_bytes"`
+	Interfaces        []NetworkInterface `json:"interfaces"`
+	TotalRxBytes      uint64             `json:"total_rx_bytes"`
+	TotalTxBytes      uint64             `json:"total_tx_bytes"`
+	ActiveConnections int                `json:"active_connections"`
 }
 
 // NetworkInterface represents a single network interface
@@ -128,6 +132,7 @@ type VPNInterfaceMetrics struct {
 	Type           string    `json:"type"`
 	Status         string    `json:"status"`
 	ConnectedPeers int       `json:"connected_peers"`
+	TotalPeers     int       `json:"total_peers"`
 	LastHandshake  time.Time `json:"last_handshake"`
 	RxBytes        uint64    `json:"rx_bytes"`
 	TxBytes        uint64    `json:"tx_bytes"`

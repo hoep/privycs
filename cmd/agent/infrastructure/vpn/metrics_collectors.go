@@ -1,6 +1,7 @@
 package vpn
 
 import (
+	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
@@ -129,10 +130,13 @@ func (ws *MetricsWebSocketService) getNetworkMetrics() NetworkMetrics {
 	}
 
 	interfaces, totalRx, totalTx := ws.parseNetworkDevOutput(string(output))
+	activeConnections := ws.getActiveNetworkConnections()
+	
 	return NetworkMetrics{
-		Interfaces:   interfaces,
-		TotalRxBytes: totalRx,
-		TotalTxBytes: totalTx,
+		Interfaces:        interfaces,
+		TotalRxBytes:      totalRx,
+		TotalTxBytes:      totalTx,
+		ActiveConnections: activeConnections,
 	}
 }
 
@@ -263,4 +267,37 @@ func (ws *MetricsWebSocketService) getLoadAverage() []float64 {
 	}
 
 	return []float64{0, 0, 0}
+}
+
+// getActiveNetworkConnections counts active TCP/UDP connections efficiently
+func (ws *MetricsWebSocketService) getActiveNetworkConnections() int {
+	connections := 0
+	
+	// Count TCP connections directly from /proc/net/tcp (state 01 = ESTABLISHED)
+	if data, err := os.ReadFile("/proc/net/tcp"); err == nil {
+		lines := strings.Split(string(data), "\n")
+		for _, line := range lines[1:] { // Skip header
+			if strings.Contains(line, " 01 ") {
+				connections++
+			}
+		}
+	}
+	
+	// Count TCP6 connections if available
+	if data, err := os.ReadFile("/proc/net/tcp6"); err == nil {
+		lines := strings.Split(string(data), "\n")
+		for _, line := range lines[1:] { // Skip header
+			if strings.Contains(line, " 01 ") {
+				connections++
+			}
+		}
+	}
+	
+	// Count UDP connections (active sockets)
+	if data, err := os.ReadFile("/proc/net/udp"); err == nil {
+		lines := strings.Split(string(data), "\n")
+		connections += len(lines) - 2 // Subtract header and empty line
+	}
+	
+	return connections
 }
