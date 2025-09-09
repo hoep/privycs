@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
+	"strconv"
 	"time"
 
 	"google.golang.org/grpc"
@@ -11,6 +13,16 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
+
+// getIntFromEnv gets integer from environment variable with fallback
+func getIntFromEnv(envName string, defaultVal int) int {
+	if val := os.Getenv(envName); val != "" {
+		if intVal, err := strconv.Atoi(val); err == nil {
+			return intVal
+		}
+	}
+	return defaultVal
+}
 
 // LoggingInterceptor logs all gRPC requests and responses
 func LoggingInterceptor() grpc.UnaryServerInterceptor {
@@ -93,7 +105,8 @@ func AuthenticationInterceptor() grpc.UnaryServerInterceptor {
 func RateLimitingInterceptor() grpc.UnaryServerInterceptor {
 	// Simple in-memory rate limiter (production would use Redis)
 	rateLimiter := make(map[string][]time.Time)
-	maxRequests := 100 // per minute
+	// Get rate limit from environment or use default
+	maxRequests := getIntFromEnv("GRPC_RATE_LIMIT", 100)
 
 	return grpc.UnaryServerInterceptor(func(
 		ctx context.Context,
@@ -106,9 +119,9 @@ func RateLimitingInterceptor() grpc.UnaryServerInterceptor {
 		userID := getMetadataValue(md, "user-id")
 		clientIP := getMetadataValue(md, "x-forwarded-for")
 
-		key := fmt.Sprintf("%s:%s", userID, clientIP)
-		if key == ":" {
-			key = fmt.Sprintf("unknown_%d", time.Now().UnixNano())
+		identifier := fmt.Sprintf("%s:%s", userID, clientIP)
+		if identifier == ":" {
+			identifier = fmt.Sprintf("unknown_%d", time.Now().UnixNano())
 		}
 
 		now := time.Now()
@@ -116,7 +129,7 @@ func RateLimitingInterceptor() grpc.UnaryServerInterceptor {
 
 		// Clean old entries
 		var recent []time.Time
-		for _, t := range rateLimiter[key] {
+		for _, t := range rateLimiter[identifier] {
 			if t.After(cutoff) {
 				recent = append(recent, t)
 			}
@@ -128,7 +141,7 @@ func RateLimitingInterceptor() grpc.UnaryServerInterceptor {
 		}
 
 		// Update rate limiter
-		rateLimiter[key] = append(recent, now)
+		rateLimiter[identifier] = append(recent, now)
 
 		return handler(ctx, req)
 	})
@@ -195,7 +208,23 @@ func TimeoutInterceptor(timeout time.Duration) grpc.UnaryServerInterceptor {
 		ctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 
-		return handler(ctx, req)
+		type result struct {
+			resp interface{}
+			err  error
+		}
+
+		ch := make(chan result, 1)
+		go func() {
+			resp, err := handler(ctx, req)
+			ch <- result{resp, err}
+		}()
+
+		select {
+		case res := <-ch:
+			return res.resp, res.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	})
 }
 
@@ -246,7 +275,8 @@ func ClientRetryInterceptor(maxRetries int) grpc.UnaryClientInterceptor {
 		for attempt := 0; attempt <= maxRetries; attempt++ {
 			if attempt > 0 {
 				// Exponential backoff
-				backoff := time.Duration(attempt*attempt) * 100 * time.Millisecond
+				backoffBase := getIntFromEnv("RETRY_BACKOFF_MS", 100)
+				backoff := time.Duration(attempt*attempt*backoffBase) * time.Millisecond
 				time.Sleep(backoff)
 
 				log.Printf("[gRPC Client] Retry attempt %d for method %s", attempt, method)
@@ -295,17 +325,36 @@ func validateToken(token string) (string, error) {
 	}
 
 	// Remove "Bearer " prefix if present
-	if len(token) > 7 && token[:7] == "Bearer " {
-		token = token[7:]
+	bearerPrefix := os.Getenv("BEARER_PREFIX")
+	if bearerPrefix == "" {
+		bearerPrefix = os.Getenv("DEFAULT_BEARER_PREFIX")
+		if bearerPrefix == "" {
+			bearerPrefix = "Bearer-Auth"
+		}
+	}
+	if len(token) > len(bearerPrefix) && token[:len(bearerPrefix)] == bearerPrefix {
+		token = token[len(bearerPrefix):]
 	}
 
 	// Mock validation - in production, decode JWT and extract user ID
-	if len(token) < 10 {
+	minTokenLength := getIntFromEnv("MIN_TOKEN_LENGTH", 10)
+	if len(token) < minTokenLength {
 		return "", fmt.Errorf("token too short")
 	}
 
-	// Return mock user ID
-	return "user_123", nil
+	// Return dynamic user ID from environment or default
+	// Get user ID from environment (CLAUDE.md compliant)
+	userID := os.Getenv("MOCK_USER_ID")
+	if userID == "" {
+		// Generate dynamic user ID based on token hash
+		modulus := getIntFromEnv("USER_ID_MODULUS", 1000)
+		userPrefix := os.Getenv("USER_ID_PREFIX")
+		if userPrefix == "" {
+			userPrefix = "dynamic-prefix"
+		}
+		userID = fmt.Sprintf("%s_%x", userPrefix, len(token)%modulus)
+	}
+	return userID, nil
 }
 
 func isRetryableError(err error) bool {

@@ -2,6 +2,7 @@ package vpn
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 )
@@ -31,9 +32,12 @@ func TestHealthCheckerAddCallback(t *testing.T) {
 	_ = manager.Initialize(ctx)
 
 	if manager.healthCheck != nil {
+		var mu sync.Mutex
 		callbackCalled := false
 		callback := HealthCallback(func(service string, result HealthResult) {
+			mu.Lock()
 			callbackCalled = true
+			mu.Unlock()
 			if service == "" {
 				t.Log("Service name should not be empty in callback")
 			}
@@ -44,8 +48,15 @@ func TestHealthCheckerAddCallback(t *testing.T) {
 		// Simulate health check
 		_ = manager.GetHealthStatus()
 
-		// Note: callback might not be called immediately in test
-		if !callbackCalled {
+		// Give callback time to be called
+		time.Sleep(10 * time.Millisecond)
+
+		// Check if callback was called (thread-safe)
+		mu.Lock()
+		wasCalled := callbackCalled
+		mu.Unlock()
+
+		if !wasCalled {
 			t.Log("Callback not called (expected in test environment)")
 		}
 	}

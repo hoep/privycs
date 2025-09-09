@@ -208,13 +208,24 @@ func (p *GoroutinePool) getWorker() *worker {
 	}
 
 	// Create a new worker if under limit
+	p.mu.Lock()
 	if p.workerCount < p.maxWorkers {
-		worker := p.createWorker()
+		workerID := p.workerCount
 		p.workerCount++
+		p.mu.Unlock()
+
+		worker := &worker{
+			id:      workerID,
+			pool:    p,
+			jobChan: make(chan Job, 1),
+			quit:    make(chan bool),
+			busy:    new(int32),
+		}
 		atomic.AddInt64(p.metrics.activeWorkers, 1)
 		go worker.start()
 		return worker
 	}
+	p.mu.Unlock()
 
 	// Wait for an available worker
 	select {
@@ -467,10 +478,16 @@ func (p *GoroutinePool) GetMetrics() *GoroutinePoolMetrics {
 
 // GetStats returns pool statistics
 func (p *GoroutinePool) GetStats() map[string]interface{} {
+	p.mu.RLock()
+	workerCount := p.workerCount
+	maxWorkers := p.maxWorkers
+	queueSize := p.queueSize
+	p.mu.RUnlock()
+
 	return map[string]interface{}{
-		"worker_count":       p.workerCount,
-		"max_workers":        p.maxWorkers,
-		"queue_size":         p.queueSize,
+		"worker_count":       workerCount,
+		"max_workers":        maxWorkers,
+		"queue_size":         queueSize,
 		"queue_length":       atomic.LoadInt64(p.metrics.queueLength),
 		"active_workers":     atomic.LoadInt64(p.metrics.activeWorkers),
 		"idle_workers":       atomic.LoadInt64(p.metrics.idleWorkers),

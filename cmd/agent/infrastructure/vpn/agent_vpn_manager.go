@@ -338,8 +338,8 @@ func (avm *AgentVPNManager) deployKillSwitch(ctx context.Context, config map[str
 
 // GetStatus returns the current deployment status
 func (avm *AgentVPNManager) GetStatus() DeploymentStatus {
-	avm.mutex.RLock()
-	defer avm.mutex.RUnlock()
+	avm.mutex.Lock()
+	defer avm.mutex.Unlock()
 
 	// Update status with real-time checks
 	avm.updateDeploymentStatus()

@@ -82,6 +82,19 @@ func (stm *SplitTunnelManager) EnableSplitTunnel(ctx context.Context, vpnInterfa
 		return fmt.Errorf("split tunnel policy cannot be nil")
 	}
 
+	// Validate mode early to avoid unnecessary operations
+	validModes := []string{"inclusive", "exclusive", "intelligent"}
+	validMode := false
+	for _, mode := range validModes {
+		if policy.Mode == mode {
+			validMode = true
+			break
+		}
+	}
+	if !validMode {
+		return fmt.Errorf("unsupported split tunnel mode: %s", policy.Mode)
+	}
+
 	stm.mutex.Lock()
 	defer stm.mutex.Unlock()
 
@@ -267,12 +280,7 @@ func (stm *SplitTunnelManager) applyIntelligentMode(ctx context.Context, vpnIfac
 	// - Latency-based routing
 
 	// Detect local networks
-	localNetworks := []string{
-		"10.0.0.0/8",
-		"172.16.0.0/12",
-		"192.168.0.0/16",
-		"169.254.0.0/16", // Link-local
-	}
+	localNetworks := GetLocalNetworks()
 
 	// Always bypass local networks
 	for _, network := range localNetworks {
@@ -508,7 +516,7 @@ func (stm *SplitTunnelManager) getDefaultInterface() (*TunnelInterface, error) {
 		return nil, fmt.Errorf("failed to get default route: %w", err)
 	}
 
-	// Parse output: "default via 192.168.1.1 dev eth0 proto dhcp metric 100"
+	// Parse output: "default via <gateway> dev <interface> proto dhcp metric 100"
 	lines := strings.Split(string(output), "\n")
 	for _, line := range lines {
 		if strings.HasPrefix(line, "default") {

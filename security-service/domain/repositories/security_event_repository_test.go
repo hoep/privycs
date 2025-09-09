@@ -716,13 +716,13 @@ func TestMockSecurityEventRepository_ComplexSecurityIncidentWorkflow(t *testing.
 	repo.Update(ctx, intrusionEvent)
 
 	// Test finding events by status after workflow
-	acknowledgedEvents, err := repo.FindByStatus(ctx, entities.EventStatusAcknowledged)
+	inProgressEvents, err := repo.FindByStatus(ctx, entities.EventStatusInProgress)
 	if err != nil {
-		t.Errorf("Expected no error finding acknowledged events: %v", err)
+		t.Errorf("Expected no error finding in-progress events: %v", err)
 	}
 
-	if len(acknowledgedEvents) != 2 { // Two events still acknowledged, one resolved
-		t.Errorf("Expected 2 acknowledged events, got %d", len(acknowledgedEvents))
+	if len(inProgressEvents) != 2 { // Two events still in progress, one resolved
+		t.Errorf("Expected 2 in-progress events, got %d", len(inProgressEvents))
 	}
 
 	resolvedEvents, err := repo.FindByStatus(ctx, entities.EventStatusResolved)

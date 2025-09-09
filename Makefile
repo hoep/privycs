@@ -1,4 +1,4 @@
-.PHONY: help dev build test clean docker-up docker-down migrate lint security-scan format deps proto proto-generate
+.PHONY: help dev build test clean docker-up docker-down migrate lint security-scan format deps proto proto-generate build-all start stop agent latency-monitor frontend
 
 # Default target
 help: ## Show this help message
@@ -6,6 +6,50 @@ help: ## Show this help message
 	@echo ''
 	@echo 'Targets:'
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-15s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+# Build targets
+BIN_DIR := bin
+GO_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
+
+build-all: agent latency-monitor ## Build all binaries
+
+agent: $(BIN_DIR)/agent ## Build agent binary
+$(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
+	@mkdir -p $(BIN_DIR)
+	@echo "Building agent..."
+	@go build -o $(BIN_DIR)/agent cmd/agent/main.go cmd/agent/config.go
+
+latency-monitor: $(BIN_DIR)/latency-monitor ## Build latency monitor binary  
+$(BIN_DIR)/latency-monitor: cmd/latency-monitor/main.go $(GO_FILES)
+	@mkdir -p $(BIN_DIR)
+	@echo "Building latency-monitor..."
+	@go build -o $(BIN_DIR)/latency-monitor cmd/latency-monitor/main.go
+
+# System control
+start: build-all ## Start complete Privycs system
+	@echo "Starting Privycs 2.0 Platform..."
+	@./privycs-start.sh
+
+stop: ## Stop complete Privycs system
+	@echo "Stopping Privycs 2.0 Platform..."
+	@./privycs-stop.sh
+
+# Individual services
+run-agent: agent ## Run agent service
+	@./$(BIN_DIR)/agent
+
+run-latency: latency-monitor ## Run latency monitor service
+	@./$(BIN_DIR)/latency-monitor
+
+# Frontend
+frontend-deps: ## Install frontend dependencies
+	@cd frontend && npm install
+
+frontend-dev: frontend-deps ## Start frontend development server
+	@cd frontend && npm run dev
+
+frontend-build: frontend-deps ## Build frontend for production
+	@cd frontend && npm run build
 
 # Development
 dev: ## Start development environment
@@ -55,20 +99,8 @@ proto: ## Generate Go code from proto files
 	
 	@echo "Proto generation complete"
 
-# Build
-build: proto ## Build all services
-	@echo "Building all services..."
-	@for service in services/*; do \
-		if [ -d "$$service" ] && [ -f "$$service/main.go" ]; then \
-			echo "Building $$service..."; \
-			cd $$service && go build -o ../../bin/$$(basename $$service) .; \
-			cd ../..; \
-		fi \
-	done
-	@echo "Building agent..."
-	@if [ -f "agent/main.go" ]; then \
-		cd agent && go build -o ../bin/privycs-agent .; \
-	fi
+# Legacy build - use build-all instead
+build: build-all ## Build all services (legacy alias)
 
 # Testing
 test: ## Run all tests
@@ -85,6 +117,35 @@ test-integration: ## Run integration tests only
 
 benchmark: ## Run benchmarks
 	go test -bench=. -benchmem ./...
+
+# Cleanup
+clean: ## Clean built binaries and cache
+	@echo "Cleaning..."
+	@rm -rf $(BIN_DIR)/*
+	@go clean -cache -modcache -testcache
+	@rm -f coverage.out coverage.html unit_coverage.out
+	@echo "Clean completed"
+
+# Dependencies  
+deps: ## Download dependencies
+	@echo "Downloading dependencies..."
+	@go mod download
+	@go mod tidy
+	@cd frontend && npm install
+	@echo "Dependencies updated"
+
+# Docker helpers
+docker-build: ## Build Docker images
+	@echo "Building Docker images..."
+	@docker build -t privycs/agent:latest -f docker/agent.Dockerfile .
+	@docker build -t privycs/latency-monitor:latest -f docker/latency.Dockerfile .
+
+# Quick development commands
+quick: build-all ## Quick build and test
+	@echo "Quick build and basic tests..."
+	@go test -short -race ./... 
+
+all: clean deps build-all test ## Full build pipeline
 
 # Code Quality
 lint: ## Run linters

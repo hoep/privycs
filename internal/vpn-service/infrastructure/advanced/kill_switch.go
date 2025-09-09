@@ -95,6 +95,19 @@ func (ks *KillSwitch) Enable(ctx context.Context, config *KillSwitchConfig) erro
 		return fmt.Errorf("VPN interface must be specified")
 	}
 
+	// Validate mode early to avoid unnecessary operations
+	validModes := []string{"strict", "relaxed", "custom"}
+	validMode := false
+	for _, mode := range validModes {
+		if config.Mode == mode {
+			validMode = true
+			break
+		}
+	}
+	if !validMode {
+		return fmt.Errorf("unsupported kill switch mode: %s", config.Mode)
+	}
+
 	ks.mutex.Lock()
 	defer ks.mutex.Unlock()
 
@@ -230,7 +243,7 @@ func (ks *KillSwitch) applyStrictMode(ctx context.Context, config *KillSwitchCon
 
 	// Allow LAN if configured
 	if config.AllowLAN {
-		lanSubnets := []string{"192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"}
+		lanSubnets := GetPrivateSubnets()
 		for _, subnet := range lanSubnets {
 			lanRules := []FirewallRule{
 				{Table: "filter", Chain: "OUTPUT", Rule: fmt.Sprintf("-d %s -j ACCEPT", subnet), Priority: 30, Type: "allow"},
@@ -250,10 +263,15 @@ func (ks *KillSwitch) applyStrictMode(ctx context.Context, config *KillSwitchCon
 // applyRelaxedMode applies relaxed kill switch rules (allows some traffic)
 func (ks *KillSwitch) applyRelaxedMode(ctx context.Context, config *KillSwitchConfig) error {
 	// Allow all LAN traffic
-	lanRules := []FirewallRule{
-		{Table: "filter", Chain: "OUTPUT", Rule: "-d 192.168.0.0/16 -j ACCEPT", Priority: 10, Type: "allow"},
-		{Table: "filter", Chain: "OUTPUT", Rule: "-d 10.0.0.0/8 -j ACCEPT", Priority: 10, Type: "allow"},
-		{Table: "filter", Chain: "OUTPUT", Rule: "-d 172.16.0.0/12 -j ACCEPT", Priority: 10, Type: "allow"},
+	var lanRules []FirewallRule
+	for _, subnet := range GetPrivateSubnets() {
+		lanRules = append(lanRules, FirewallRule{
+			Table:    "filter",
+			Chain:    "OUTPUT",
+			Rule:     fmt.Sprintf("-d %s -j ACCEPT", subnet),
+			Priority: 10,
+			Type:     "allow",
+		})
 	}
 	ks.rules = append(ks.rules, lanRules...)
 

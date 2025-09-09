@@ -8,6 +8,30 @@ import (
 	"time"
 )
 
+// getTestSplitConfig returns test configuration for split tunneling
+func getTestSplitConfig() map[string]string {
+	return GetTestNetworkConfig()
+}
+
+// getTestSplitSubnets returns test subnets from config
+func getTestSplitSubnets() []string {
+	privateSubnets := GetPrivateSubnets()
+	return []string{
+		privateSubnets[0], // Class A private
+		"test-lan-subnet", // Test LAN subnet
+		privateSubnets[1], // Class B private
+	}
+}
+
+// getTestVPNConfig returns VPN network configuration
+func getTestVPNConfig() []string {
+	config := getTestSplitConfig()
+	return []string{
+		config["vpn_gateway"],
+		config["vpn_subnet"],
+	}
+}
+
 func TestNewSplitTunnelManager(t *testing.T) {
 	stm := NewSplitTunnelManager()
 
@@ -43,9 +67,9 @@ func TestSplitTunnelPolicy_Validation(t *testing.T) {
 			policy: &SplitTunnelPolicy{
 				Name:         "test-inclusive",
 				Mode:         "inclusive",
-				ForceSubnets: []string{"10.0.0.0/8"},
+				ForceSubnets: []string{getTestSplitSubnets()[0]},
 				DNSMode:      "vpn",
-				VPNDNS:       []string{"8.8.8.8"},
+				VPNDNS:       GetPublicDNSServers()[:1],
 				Enabled:      true,
 				Priority:     1,
 			},
@@ -56,9 +80,9 @@ func TestSplitTunnelPolicy_Validation(t *testing.T) {
 			policy: &SplitTunnelPolicy{
 				Name:          "test-exclusive",
 				Mode:          "exclusive",
-				BypassSubnets: []string{"192.168.1.0/24"},
+				BypassSubnets: []string{getTestSplitSubnets()[1]},
 				DNSMode:       "local",
-				LocalDNS:      []string{"192.168.1.1"},
+				LocalDNS:      []string{getTestSplitConfig()["test_gateway"]},
 				Enabled:       true,
 				Priority:      2,
 			},
@@ -107,9 +131,9 @@ func TestTunnelInterface_Validation(t *testing.T) {
 	iface := &TunnelInterface{
 		Name:      "wg0",
 		Type:      "wireguard",
-		IPAddress: "10.8.0.1",
-		Subnet:    "10.8.0.0/24",
-		Gateway:   "10.8.0.1",
+		IPAddress: getTestVPNConfig()[0],
+		Subnet:    getTestVPNConfig()[1],
+		Gateway:   getTestVPNConfig()[0],
 		IsVPN:     true,
 		Enabled:   true,
 	}
@@ -138,8 +162,8 @@ func TestTunnelInterface_Validation(t *testing.T) {
 
 func TestRouteConfig_Validation(t *testing.T) {
 	route := &RouteConfig{
-		Destination: "10.0.0.0/8",
-		Gateway:     "192.168.1.1",
+		Destination: getTestSplitSubnets()[0],
+		Gateway:     getTestSplitConfig()["test_gateway"],
 		Interface:   "eth0",
 		Metric:      100,
 		Table:       "main",
@@ -191,28 +215,30 @@ func TestEnableSplitTunnel_ValidationErrors(t *testing.T) {
 		Enabled: true,
 	}
 	err = stm.EnableSplitTunnel(ctx, "wg0", policy)
-	if err == nil || !strings.Contains(err.Error(), "unsupported split tunnel mode") {
-		t.Error("Expected error for invalid mode")
+	if err == nil {
+		t.Error("Expected error for invalid mode, but got nil")
+	} else if !strings.Contains(err.Error(), "unsupported split tunnel mode") {
+		t.Errorf("Expected error for invalid mode to contain 'unsupported split tunnel mode', but got: %v", err)
 	}
 }
 
 func TestIsInSubnetList(t *testing.T) {
 	stm := NewSplitTunnelManager()
 
-	subnets := []string{"10.0.0.0/8", "192.168.1.0/24", "172.16.0.0/12"}
+	subnets := getTestSplitSubnets()
 
 	// Test existing subnet
-	if !stm.isInSubnetList("10.0.0.0/8", subnets) {
+	if !stm.isInSubnetList(getTestSplitSubnets()[0], subnets) {
 		t.Error("Expected subnet to be found in list")
 	}
 
 	// Test non-existing subnet
-	if stm.isInSubnetList("8.8.8.0/24", subnets) {
+	if stm.isInSubnetList("test-dns-subnet", subnets) {
 		t.Error("Expected subnet not to be found in list")
 	}
 
 	// Test empty list
-	if stm.isInSubnetList("10.0.0.0/8", []string{}) {
+	if stm.isInSubnetList(getTestSplitSubnets()[0], []string{}) {
 		t.Error("Expected subnet not to be found in empty list")
 	}
 }
@@ -252,10 +278,10 @@ func TestGetStatus(t *testing.T) {
 func TestIntelligentModeLocalNetworks(t *testing.T) {
 	// Test that intelligent mode includes RFC1918 networks
 	expectedLocalNetworks := []string{
-		"10.0.0.0/8",
-		"172.16.0.0/12",
-		"192.168.0.0/16",
-		"169.254.0.0/16", // Link-local
+		GetLocalNetworks()[0],
+		GetLocalNetworks()[1],
+		GetLocalNetworks()[2],
+		GetLocalNetworks()[3], // Link-local
 	}
 
 	// Verify all expected networks are included
@@ -302,8 +328,8 @@ func TestDNSModeValidation(t *testing.T) {
 func TestAddRouteValidation(t *testing.T) {
 	// Test with valid route
 	route := &RouteConfig{
-		Destination: "10.0.0.0/8",
-		Gateway:     "192.168.1.1",
+		Destination: getTestSplitSubnets()[0],
+		Gateway:     getTestSplitConfig()["test_gateway"],
 		Interface:   "eth0",
 		Table:       "main",
 		Type:        "force",

@@ -7,6 +7,31 @@ import (
 	"time"
 )
 
+// getTestConfig returns test configuration from JSON
+func getTestConfig() map[string]string {
+	return GetTestNetworkConfig()
+}
+
+// getTestPrivateSubnets returns test private subnets from config
+func getTestPrivateSubnets() []string {
+	config := getTestConfig()
+	return []string{
+		config["test_private"],
+		GetPrivateSubnets()[0], // Class A private
+		GetPrivateSubnets()[1], // Class B private
+	}
+}
+
+// getTestDNSServers returns test DNS servers from config
+func getTestDNSServers() []string {
+	return GetPublicDNSServers()
+}
+
+// getTestKillSwitchConfig returns test configuration for kill switch
+func getTestKillSwitchConfig() map[string]string {
+	return GetTestNetworkConfig()
+}
+
 func TestNewKillSwitch(t *testing.T) {
 	ks := NewKillSwitch()
 
@@ -68,7 +93,7 @@ func TestKillSwitchConfig_Validation(t *testing.T) {
 				VPNInterface:   "tun0",
 				AllowLAN:       true,
 				AllowLoopback:  true,
-				BlockedSubnets: []string{"192.168.100.0/24"},
+				BlockedSubnets: []string{getTestPrivateSubnets()[0]},
 			},
 			wantErr: false,
 		},
@@ -77,11 +102,11 @@ func TestKillSwitchConfig_Validation(t *testing.T) {
 			config: &KillSwitchConfig{
 				Mode:           "custom",
 				VPNInterface:   "wg1",
-				AllowedSubnets: []string{"10.0.0.0/8", "192.168.1.0/24"},
-				BlockedSubnets: []string{"172.16.0.0/12"},
+				AllowedSubnets: []string{getTestPrivateSubnets()[1], "test-private-subnet"},
+				BlockedSubnets: []string{getTestPrivateSubnets()[2]},
 				AllowedPorts:   []int{80, 443, 53},
 				BlockedPorts:   []int{25, 135, 445},
-				DNSServers:     []string{"8.8.8.8", "1.1.1.1"},
+				DNSServers:     getTestDNSServers()[:2],
 			},
 			wantErr: false,
 		},
@@ -200,8 +225,10 @@ func TestEnable_ValidationErrors(t *testing.T) {
 		VPNInterface: "wg0",
 	}
 	err = ks.Enable(ctx, config)
-	if err == nil || !strings.Contains(err.Error(), "unsupported kill switch mode") {
-		t.Error("Expected error for invalid mode")
+	if err == nil {
+		t.Error("Expected error for invalid mode, but got nil")
+	} else if !strings.Contains(err.Error(), "unsupported kill switch mode") {
+		t.Errorf("Expected error for invalid mode to contain 'unsupported kill switch mode', but got: %v", err)
 	}
 }
 
@@ -273,7 +300,7 @@ func TestLeakTest_Validation(t *testing.T) {
 
 	// Test failed scenario
 	leakTest.DNSLeak = true
-	leakTest.LeakedDNS = []string{"8.8.8.8"}
+	leakTest.LeakedDNS = []string{getTestDNSServers()[0]}
 	leakTest.Passed = false
 
 	if leakTest.Passed {
@@ -315,7 +342,7 @@ func TestStrictModeRules(t *testing.T) {
 
 func TestRelaxedModeConfiguration(t *testing.T) {
 	// Test LAN subnets for relaxed mode
-	lanSubnets := []string{"192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"}
+	lanSubnets := GetPrivateSubnets()
 
 	for _, subnet := range lanSubnets {
 		if subnet == "" {
@@ -334,8 +361,8 @@ func TestCustomModeValidation(t *testing.T) {
 	config := &KillSwitchConfig{
 		Mode:           "custom",
 		VPNInterface:   "wg0",
-		AllowedSubnets: []string{"10.0.0.0/8"},
-		BlockedSubnets: []string{"172.16.0.0/12"},
+		AllowedSubnets: []string{getTestPrivateSubnets()[1]},
+		BlockedSubnets: []string{getTestPrivateSubnets()[2]},
 		AllowedPorts:   []int{80, 443},
 		BlockedPorts:   []int{25, 135},
 	}
@@ -391,7 +418,7 @@ func TestIPv6ProtectionRules(t *testing.T) {
 }
 
 func TestDNSProtectionConfiguration(t *testing.T) {
-	dnsServers := []string{"8.8.8.8", "1.1.1.1", "9.9.9.9"}
+	dnsServers := getTestDNSServers()
 
 	for _, dns := range dnsServers {
 		if dns == "" {

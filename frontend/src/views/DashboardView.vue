@@ -93,6 +93,46 @@
             </p>
           </div>
           
+          <!-- Latency Providers (only for Network card) -->
+          <div v-if="stat.latencyProviders" class="mb-4">
+            <div class="grid grid-cols-3 gap-2">
+              <div 
+                v-for="provider in stat.latencyProviders" 
+                :key="provider.name"
+                class="flex flex-col items-center p-2 bg-gray-50/80 dark:bg-gray-700/50 rounded-lg"
+              >
+                <!-- Provider Icon -->
+                <div class="w-5 h-5 mb-1">
+                  <!-- Microsoft Icon -->
+                  <svg v-if="provider.icon === 'microsoft'" class="w-5 h-5" viewBox="0 0 24 24">
+                    <path fill="#00BCF2" d="M0 0h11.5v11.5H0z"/>
+                    <path fill="#00B4FF" d="M12.5 0H24v11.5H12.5z"/>
+                    <path fill="#40E0D0" d="M0 12.5h11.5V24H0z"/>
+                    <path fill="#FFB900" d="M12.5 12.5H24V24H12.5z"/>
+                  </svg>
+                  <!-- Google Icon -->
+                  <svg v-else-if="provider.icon === 'google'" class="w-5 h-5" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                  </svg>
+                  <!-- Cloudflare Icon -->
+                  <svg v-else-if="provider.icon === 'cloudflare'" class="w-5 h-5" viewBox="0 0 24 24">
+                    <path fill="#F48120" d="M21.69 14.7c.07-.33.1-.69.02-1.07a3.21 3.21 0 0 0-2.95-2.6h-.5l-.19-.02c-.06-.71-.34-1.39-.84-1.9a3.41 3.41 0 0 0-2.41-1c-1.26 0-2.37.69-2.96 1.73a4.8 4.8 0 0 0-3.8-1.9c-2.31 0-4.29 1.62-4.8 3.84C5.06 11.96 4 13.22 4 14.7c0 .11.01.22.02.33H21.67c.01-.11.02-.22.02-.33z"/>
+                  </svg>
+                </div>
+                <!-- Latency -->
+                <div class="text-center">
+                  <span v-if="!provider.loading" class="text-xs font-medium text-gray-600 dark:text-gray-400">
+                    {{ provider.latency.replace('ms', ' ms') }}
+                  </span>
+                  <div v-else class="w-3 h-3 border border-gray-300 border-t-blue-500 rounded-full animate-spin"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          
           <!-- Progress bar at bottom spanning full width -->
           <div v-if="stat.progress !== undefined">
             <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
@@ -346,7 +386,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import {
   ServerIcon,
   UserGroupIcon,
@@ -398,19 +438,90 @@ const stats = ref([
     icon: GlobeAltIcon
   },
   {
-    name: 'Network Traffic',
-    value: '0 B',
-    progress: 0,
-    progressLabel: 'Total data transfer',
+    name: 'Network Stats',
     change: null,
     changeType: 'increase',
     icon: GlobeAltIcon,
     splitData: {
       rx: '0 B',
       tx: '0 B'
-    }
+    },
+    latencyProviders: [
+      { name: 'Microsoft', icon: 'microsoft', latency: '0ms', loading: true },
+      { name: 'Google', icon: 'google', latency: '0ms', loading: true },
+      { name: 'Cloudflare', icon: 'cloudflare', latency: '0ms', loading: true }
+    ]
   }
 ])
+
+// Latency monitoring
+const getLatencyApiUrl = () => {
+  // Get API URL from environment or use current host
+  const apiHost = import.meta.env.VITE_LATENCY_API_HOST || window.location.hostname
+  const apiPort = import.meta.env.VITE_LATENCY_API_PORT || '8082'
+  return `http://${apiHost}:${apiPort}/api/v1/latency`
+}
+
+const updateLatencyData = async () => {
+  try {
+    const apiUrl = getLatencyApiUrl()
+    console.log('Fetching latency data from:', apiUrl)
+    const response = await fetch(apiUrl)
+    if (response.ok) {
+      const latencyData = await response.json()
+      console.log('Latency data received:', latencyData)
+      
+      // Update latency providers in Network card (index 3)
+      if (stats.value[3].latencyProviders) {
+        stats.value[3].latencyProviders.forEach(provider => {
+          const data = latencyData[provider.icon]
+          console.log(`Provider ${provider.icon}:`, data)
+          if (data && data.status === 'ok') {
+            provider.latency = `${Math.round(data.latency)}ms`
+            provider.loading = false
+            console.log(`Updated ${provider.icon} latency to:`, provider.latency)
+          } else {
+            provider.latency = 'Error'
+            provider.loading = false
+            console.log(`Error for provider ${provider.icon}`)
+          }
+        })
+      }
+    } else {
+      console.error('API response not ok:', response.status, response.statusText)
+      // Set error state for all providers
+      if (stats.value[3].latencyProviders) {
+        stats.value[3].latencyProviders.forEach(provider => {
+          provider.latency = 'Error'
+          provider.loading = false
+        })
+      }
+    }
+  } catch (error) {
+    console.error('Failed to fetch latency data:', error)
+    // Set error state for all providers
+    if (stats.value[3].latencyProviders) {
+      stats.value[3].latencyProviders.forEach(provider => {
+        provider.latency = 'Error'
+        provider.loading = false
+      })
+    }
+  }
+}
+
+// Start latency monitoring on component mount
+onMounted(() => {
+  // Initial fetch
+  updateLatencyData()
+  
+  // Update every 60 seconds
+  const latencyInterval = setInterval(updateLatencyData, 60000)
+  
+  // Cleanup on unmount
+  onUnmounted(() => {
+    clearInterval(latencyInterval)
+  })
+})
 
 // Update stats based on real metrics
 watch(currentMetrics, (newMetrics) => {
@@ -439,10 +550,8 @@ watch(currentMetrics, (newMetrics) => {
           totalBytes: currentTotalBytes,
           timestamp: currentTime
         }
-        stats.value[3].value = formatBytes(currentTotalBytes)
         stats.value[3].splitData.rx = formatBytes(newMetrics.system.network.total_rx_bytes)
         stats.value[3].splitData.tx = formatBytes(newMetrics.system.network.total_tx_bytes)
-        stats.value[3].progress = Math.min(100, Math.round((currentTotalBytes / (20 * 1024 * 1024 * 1024)) * 100))
       } else {
         // Calculate delta
         const byteDelta = currentTotalBytes - window.previousNetworkMeasurement.totalBytes
@@ -451,12 +560,8 @@ watch(currentMetrics, (newMetrics) => {
         if (timeDelta > 0 && byteDelta >= 0) {
           const bytesPerSecond = byteDelta / timeDelta
           
-          stats.value[3].value = formatBytes(currentTotalBytes)
           stats.value[3].splitData.rx = formatBytes(newMetrics.system.network.total_rx_bytes)
           stats.value[3].splitData.tx = formatBytes(newMetrics.system.network.total_tx_bytes)
-          
-          // Progress bar: scale based on 20 GB = 100%
-          stats.value[3].progress = Math.min(100, Math.round((currentTotalBytes / (20 * 1024 * 1024 * 1024)) * 100))
           
           // Store network throughput data for trend calculation in RealtimeMetricsPanel
           window.networkTrendData = {

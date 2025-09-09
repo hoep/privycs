@@ -1,0 +1,21 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": "8082"
+  },
+  "providers": {
+    "microsoft": "www.microsoft.com",
+    "google": "www.google.com", 
+    "cloudflare": "1.1.1.1"
+  },
+  "monitoring": {
+    "interval_seconds": 60,
+    "ping_count": 3,
+    "ping_timeout_ms": 2000
+  },
+  "frontend_origins": [
+    "http://localhost:3000",
+    "http://10.100.10.150:3000",
+    "http://127.0.0.1:3000"
+  ]
+}
