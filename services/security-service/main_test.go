@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/hoep/privycs/pkg/config"
 )
 
 func TestSecurityServiceHealth(t *testing.T) {
@@ -32,8 +34,22 @@ func TestSecurityServiceHealth(t *testing.T) {
 	}
 }
 
-func TestServiceVariables(t *testing.T) {
-	if service != "security-service" {
-		t.Errorf("Expected service to be 'security-service', got %s", service)
+func TestServiceConfig(t *testing.T) {
+	// Test enterprise dynamic configuration
+	serviceConfig, err := config.GetServiceConfig("security-service", 8082)
+	if err != nil {
+		t.Fatalf("Failed to get service config: %v", err)
+	}
+
+	if serviceConfig.ServiceName != "security-service" {
+		t.Errorf("Expected service name to be 'security-service', got %s", serviceConfig.ServiceName)
+	}
+
+	if serviceConfig.Version == "" {
+		t.Errorf("Version should not be empty")
+	}
+
+	if serviceConfig.Port != 8082 {
+		t.Errorf("Expected port to be 8082, got %d", serviceConfig.Port)
 	}
 }
