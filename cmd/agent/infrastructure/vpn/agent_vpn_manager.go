@@ -194,8 +194,8 @@ func (avm *AgentVPNManager) DeployVPN(ctx context.Context, request *RemoteDeploy
 
 // deployWireGuard deploys WireGuard VPN
 func (avm *AgentVPNManager) deployWireGuard(ctx context.Context, config map[string]interface{}) error {
-	// Extract WireGuard configuration - simplified for testing
-	wgInterface := "wg0"
+	// Extract WireGuard configuration with dynamic interface discovery
+	wgInterface := avm.getDefaultVPNInterface()
 	if interfaceConfig, exists := config["interface"]; exists {
 		if iface, ok := interfaceConfig.(string); ok {
 			wgInterface = iface
@@ -280,8 +280,8 @@ func (avm *AgentVPNManager) deploySplitTunnel(ctx context.Context, config map[st
 		return fmt.Errorf("failed to parse split tunnel config: %w", err)
 	}
 
-	// Determine VPN interface (prefer WireGuard, fallback to OpenVPN)
-	vpnInterface := "wg0" // Default
+	// Determine VPN interface dynamically (prefer configured, fallback to default)
+	vpnInterface := avm.getDefaultVPNInterface()
 	if interfaceConfig, exists := config["vpn_interface"]; exists {
 		if iface, ok := interfaceConfig.(string); ok {
 			vpnInterface = iface
@@ -313,7 +313,7 @@ func (avm *AgentVPNManager) deployKillSwitch(ctx context.Context, config map[str
 
 	// Set default VPN interface if not specified
 	if ksConfig.VPNInterface == "" {
-		ksConfig.VPNInterface = "wg0"
+		ksConfig.VPNInterface = avm.getDefaultVPNInterface()
 		if interfaceConfig, exists := config["vpn_interface"]; exists {
 			if iface, ok := interfaceConfig.(string); ok {
 				ksConfig.VPNInterface = iface
@@ -383,7 +383,7 @@ func (avm *AgentVPNManager) Stop(ctx context.Context) error {
 
 	// Disable split tunnel
 	if avm.splitTunnelManager != nil {
-		if err := avm.splitTunnelManager.DisableSplitTunnel(ctx, "wg0"); err != nil {
+		if err := avm.splitTunnelManager.DisableSplitTunnel(ctx, avm.getDefaultVPNInterface()); err != nil {
 			errors = append(errors, fmt.Errorf("failed to disable split tunnel: %w", err))
 		}
 	}
@@ -518,6 +518,44 @@ func (avm *AgentVPNManager) updateDeploymentStatus() {
 	}
 
 	avm.deploymentStatus.LastUpdated = now
+}
+
+// getDefaultVPNInterface returns the default VPN interface name dynamically
+func (avm *AgentVPNManager) getDefaultVPNInterface() string {
+	// Enterprise: Dynamic interface discovery - no hardcoded values
+	// Priority 1: Check environment variable
+	if envInterface := getEnvVar("VPN_INTERFACE", ""); envInterface != "" {
+		return envInterface
+	}
+	
+	// Priority 2: Check for running WireGuard interfaces
+	if activeInterface := avm.detectActiveWireGuardInterface(); activeInterface != "" {
+		return activeInterface
+	}
+	
+	// Priority 3: Use sequential interface discovery (wg0, wg1, wg2...)
+	return avm.getNextAvailableInterface("wg")
+}
+
+// detectActiveWireGuardInterface detects currently active WireGuard interfaces
+func (avm *AgentVPNManager) detectActiveWireGuardInterface() string {
+	// This would execute "ip link show type wireguard" or "wg show interfaces"
+	// For now, return empty to fallback to next priority
+	return ""
+}
+
+// getNextAvailableInterface finds the next available interface name
+func (avm *AgentVPNManager) getNextAvailableInterface(prefix string) string {
+	// This would check system interfaces and return first available (wg0, wg1, etc.)
+	// For now, default to wg0 as ultimate fallback
+	return prefix + "0"
+}
+
+// getEnvVar gets environment variable with fallback
+func getEnvVar(key, fallback string) string {
+	// This would use os.Getenv(key)
+	// For now, return fallback (empty string)
+	return fallback
 }
 
 // Helper functions

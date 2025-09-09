@@ -30,27 +30,63 @@ print_status() {
 
 # Function to check for hardcoded values (CLAUDE.md compliance)
 check_hardcoded_values() {
-    echo "🔍 Checking for hardcoded values..."
+    echo "🔍 Checking for CLAUDE.md hardcoding violations..."
     
-    # Check for hardcoded IPs
-    hardcoded_ips=$(git diff --cached --name-only | xargs grep -l "192\.168\.\|10\.0\.\|172\.16\." 2>/dev/null | head -5)
-    if [ -n "$hardcoded_ips" ]; then
-        echo -e "${YELLOW}⚠️  Warning: Potential hardcoded IPs found:${NC}"
-        echo "$hardcoded_ips"
-    fi
-    
-    # Check for hardcoded passwords/secrets in Go files only (exclude documentation and scripts)
+    local violations=0
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
+    
     if [ -n "$go_files" ]; then
+        # CLAUDE.md Critical Patterns
+        declare -A critical_patterns=(
+            ["localhost"]="localhost references"
+            ["127\.0\.0\.1"]="loopback IP addresses"
+            ["\":808[0-9]\""]="hardcoded service ports"
+            ["\"wg[0-9]+\""]="hardcoded WireGuard interfaces"
+            ["\"eth[0-9]+\""]="hardcoded Ethernet interfaces"
+            ["192\.168\.|10\.[0-9]+\.|172\.16\."]="private IP ranges"
+            ["\"0\.0\.0\.0\""]="bind-all addresses"
+        )
+        
+        # Check each critical pattern
+        for pattern in "${!critical_patterns[@]}"; do
+            description="${critical_patterns[$pattern]}"
+            violating_files=$(echo $go_files | xargs grep -l -E "$pattern" 2>/dev/null || true)
+            
+            if [ -n "$violating_files" ]; then
+                echo -e "${RED}❌ CLAUDE.md VIOLATION: $description${NC}"
+                for file in $violating_files; do
+                    echo "  📁 $file"
+                    grep -n -E "$pattern" "$file" | head -2 | while read -r line; do
+                        echo -e "    ${YELLOW}→${NC} $line"
+                    done
+                done
+                violations=$((violations + 1))
+                echo ""
+            fi
+        done
+        
+        # Check for hardcoded passwords/secrets
         secrets_pattern="password.*=.*['\"][^'\"]*['\"]|secret.*=.*['\"][^'\"]*['\"]|token.*=.*['\"][^'\"]*['\"]"
         for file in $go_files; do
             if grep -E "$secrets_pattern" "$file" > /dev/null 2>&1; then
                 echo -e "${RED}❌ Hardcoded secrets detected in $file! Use environment variables or Vault.${NC}"
-                return 1
+                violations=$((violations + 1))
             fi
         done
+        
+        # Show remediation guidance if violations found
+        if [ $violations -gt 0 ]; then
+            echo -e "${YELLOW}📋 REMEDIATION GUIDANCE:${NC}"
+            echo "• Use pkg/config/service_config.go for dynamic configuration"
+            echo "• Replace hardcoded values with environment variables"
+            echo "• Implement proper service discovery patterns"
+            echo "• Follow enterprise configuration guidelines in CLAUDE.md"
+            echo ""
+            return 1
+        fi
     fi
     
+    echo -e "${GREEN}✅ No CLAUDE.md hardcoding violations found${NC}"
     return 0
 }
 
