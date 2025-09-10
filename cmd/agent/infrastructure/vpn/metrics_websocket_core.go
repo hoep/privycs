@@ -13,8 +13,13 @@ import (
 )
 
 // NewMetricsWebSocketService creates a new WebSocket metrics service
-func NewMetricsWebSocketService(agentVPN *AgentVPNManager, dbConnString, agentID string) (*MetricsWebSocketService, error) {
+func NewMetricsWebSocketService(agentVPN *AgentVPNManager, dbConnString, agentID string, port int) (*MetricsWebSocketService, error) {
 	ctx, cancel := context.WithCancel(context.Background())
+
+	// Use default port if not specified
+	if port == 0 {
+		port = 8081
+	}
 
 	service := &MetricsWebSocketService{
 		agentVPN:   agentVPN,
@@ -25,6 +30,7 @@ func NewMetricsWebSocketService(agentVPN *AgentVPNManager, dbConnString, agentID
 		ctx:        ctx,
 		cancel:     cancel,
 		agentID:    agentID,
+		port:       port,
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool {
 				return true
@@ -45,7 +51,7 @@ func NewMetricsWebSocketService(agentVPN *AgentVPNManager, dbConnString, agentID
 
 // Start starts the WebSocket service and metrics collection
 func (ws *MetricsWebSocketService) Start() {
-	log.Printf("Starting WebSocket metrics service on port 8081...")
+	log.Printf("Starting WebSocket metrics service on port %d...", ws.port)
 
 	// Start metrics collection timer
 	ws.metricsTimer = time.NewTicker(2 * time.Second)
@@ -56,22 +62,23 @@ func (ws *MetricsWebSocketService) Start() {
 	// Start metrics collection
 	go ws.collectMetrics()
 
-	// Setup HTTP handler
-	http.HandleFunc("/ws/metrics", ws.handleWebSocketConnection)
+	// Create isolated mux to avoid global conflicts
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ws/metrics", ws.handleWebSocketConnection)
 
-	// Start HTTP server
-	server := &http.Server{
-		Addr:    ":8081",
-		Handler: nil,
+	// Start HTTP server with isolated mux
+	ws.server = &http.Server{
+		Addr:    fmt.Sprintf(":%d", ws.port),
+		Handler: mux,
 	}
 
 	go func() {
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := ws.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Printf("WebSocket server error: %v", err)
 		}
 	}()
 
-	log.Printf("WebSocket metrics service started successfully")
+	log.Printf("WebSocket metrics service started successfully on port %d", ws.port)
 }
 
 // Stop stops the WebSocket service
@@ -80,6 +87,15 @@ func (ws *MetricsWebSocketService) Stop() {
 
 	if ws.metricsTimer != nil {
 		ws.metricsTimer.Stop()
+	}
+
+	// Shutdown HTTP server gracefully
+	if ws.server != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := ws.server.Shutdown(ctx); err != nil {
+			log.Printf("Error shutting down WebSocket server: %v", err)
+		}
 	}
 
 	ws.cancel()

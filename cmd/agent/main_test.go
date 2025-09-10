@@ -207,7 +207,8 @@ func TestAgent_Start(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			agent := NewAgent("test-server", "test-location", 8080)
+			// Use unique ports for each test to avoid conflicts
+			agent := NewAgentWithPorts("test-server", "test-location", 18080, 18081)
 			if tt.setupMock != nil {
 				tt.setupMock(agent)
 			}
@@ -232,7 +233,8 @@ func TestAgent_Start(t *testing.T) {
 }
 
 func TestAgent_Stop(t *testing.T) {
-	agent := NewAgent("test-server", "test-location", 8080)
+	// Use unique ports to avoid conflicts
+	agent := NewAgentWithPorts("test-server", "test-location", 28080, 28081)
 
 	// Start first
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -254,7 +256,8 @@ func TestAgent_Stop(t *testing.T) {
 }
 
 func TestAgent_HealthMonitoring(t *testing.T) {
-	agent := NewAgent("health-test-server", "test-location", 8085)
+	// Use unique ports to avoid conflicts
+	agent := NewAgentWithPorts("health-test-server", "test-location", 38085, 38086)
 
 	// Test logHealthStatus doesn't panic (skip setupHealthMonitoring due to WebSocket conflicts)
 	t.Run("log health status", func(t *testing.T) {

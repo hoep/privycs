@@ -14,7 +14,7 @@ import (
 
 func TestWebSocketConnectionHandlerDirect(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
-	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Skipf("Could not create websocket service: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestWebSocketConnectionHandlerDirect(t *testing.T) {
 
 func TestWebSocketPumpsDirect(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
-	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Skipf("Could not create websocket service: %v", err)
 	}
@@ -108,10 +108,10 @@ func TestDatabaseFunctionDirectCall(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
 
 	// Try to create service with a real-looking but non-existent DB connection
-	service, err := NewMetricsWebSocketService(agentVPN, "postgres://testuser:testpass@testserver:5432/testdb?sslmode=disable", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "postgres://testuser:testpass@testserver:5432/testdb?sslmode=disable", "test-agent", 0)
 	if err != nil {
 		// Expected - fallback to service without DB
-		service, err = NewMetricsWebSocketService(agentVPN, "", "test-agent")
+		service, err = NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 		if err != nil {
 			t.Skipf("Could not create service: %v", err)
 		}
@@ -138,7 +138,7 @@ func TestDatabaseFunctionDirectCall(t *testing.T) {
 
 func TestWebSocketHubRunning(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
-	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Skipf("Could not create websocket service: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestWebSocketHubRunning(t *testing.T) {
 
 func TestWebSocketServiceWithRealConnection(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
-	_, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	_, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Skipf("Could not create websocket service: %v", err)
 	}
@@ -244,7 +244,7 @@ func TestWebSocketServiceWithRealConnection(t *testing.T) {
 
 func TestWebSocketCollectMetricsFunction(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
-	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Skipf("Could not create websocket service: %v", err)
 	}
@@ -270,7 +270,7 @@ func TestWebSocketCollectMetricsFunction(t *testing.T) {
 
 func TestWebSocketWritePumpDirectly(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
-	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Skipf("Could not create websocket service: %v", err)
 	}

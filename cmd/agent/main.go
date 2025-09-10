@@ -31,10 +31,15 @@ type Agent struct {
 
 // NewAgent creates a new Privycs Agent
 func NewAgent(serverID, location string, apiPort int) *Agent {
+	return NewAgentWithPorts(serverID, location, apiPort, 8081)
+}
+
+// NewAgentWithPorts creates a new agent instance with custom ports
+func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Agent {
 	// Initialize core services
 	vpnManager := vpn.NewAgentVPNManager(serverID, location)
 	deploymentService := vpn.NewRemoteDeploymentService(vpnManager, apiPort)
-	metricsService := createMetricsService(vpnManager, serverID)
+	metricsService := createMetricsService(vpnManager, serverID, metricsPort)
 
 	// Initialize monitoring components
 	dbConnString := getDatabaseConnectionString()
@@ -50,14 +55,14 @@ func NewAgent(serverID, location string, apiPort int) *Agent {
 		metricsCollector:  metricsCollector,
 		wireguardMonitor:  wireguardMonitor,
 		apiPort:           apiPort,
-		metricsPort:       8081, // WebSocket metrics on separate port
+		metricsPort:       metricsPort,
 		monitoringEnabled: true,
 	}
 }
 
 // createMetricsService creates and initializes the metrics service
-func createMetricsService(vpnManager *vpn.AgentVPNManager, serverID string) *vpn.MetricsWebSocketService {
-	service, err := vpn.NewMetricsWebSocketService(vpnManager, "", serverID)
+func createMetricsService(vpnManager *vpn.AgentVPNManager, serverID string, port int) *vpn.MetricsWebSocketService {
+	service, err := vpn.NewMetricsWebSocketService(vpnManager, "", serverID, port)
 	if err != nil {
 		log.Fatalf("Failed to create metrics service: %v", err)
 	}

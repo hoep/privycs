@@ -3,6 +3,7 @@ package vpn
 import (
 	"context"
 	"database/sql"
+	"net/http"
 	"sync"
 	"time"
 
@@ -41,6 +42,8 @@ type MetricsWebSocketService struct {
 	metricsTimer *time.Ticker
 	db           *sql.DB
 	agentID      string
+	port         int
+	server       *http.Server
 }
 
 // MetricsClient represents a connected WebSocket client

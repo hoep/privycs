@@ -392,7 +392,7 @@ func TestRemoteDeploymentServiceForCoverage(t *testing.T) {
 // Test database functions for WebSocket service
 func TestWebSocketDatabaseFunctionsForCoverage(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
-	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Skipf("Could not create websocket service: %v", err)
 	}
@@ -426,10 +426,10 @@ func TestDatabaseFunctionsSafeCall(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
 
 	// Create service with actual database attempt (will fail but exercise the function)
-	service, err := NewMetricsWebSocketService(agentVPN, "postgres://test:test@testserver:5432/testdb", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "postgres://testuser:testpass@testserver:5432/testdb?sslmode=disable", "test-agent", 0)
 	if err != nil {
 		// Expected to fail - create with empty connection string instead
-		service, err = NewMetricsWebSocketService(agentVPN, "", "test-agent")
+		service, err = NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 		if err != nil {
 			t.Skipf("Could not create websocket service: %v", err)
 		}
@@ -458,7 +458,7 @@ func TestDatabaseFunctionsSafeCall(t *testing.T) {
 // Test WebSocket connection handling with mock HTTP setup
 func TestWebSocketConnectionHandlingSafe(t *testing.T) {
 	agentVPN := &AgentVPNManager{}
-	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	service, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Skipf("Could not create websocket service: %v", err)
 	}

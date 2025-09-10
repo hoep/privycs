@@ -109,7 +109,7 @@ func TestServiceCreation80Coverage(t *testing.T) {
 	}
 
 	// Try WebSocket service creation with empty connection string
-	wsService, err := NewMetricsWebSocketService(agentVPN, "", "test-agent")
+	wsService, err := NewMetricsWebSocketService(agentVPN, "", "test-agent", 0)
 	if err != nil {
 		t.Logf("WebSocket service creation returned error (expected): %v", err)
 	}
