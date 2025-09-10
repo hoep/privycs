@@ -24,8 +24,13 @@ func getHostIP() string {
 	cmd := exec.Command("hostname", "-I")
 	output, err := cmd.Output()
 	if err != nil {
-		log.Printf("Failed to get host IP: %v, falling back to localhost", err)
-		return "localhost"
+		// Fallback to hostname instead of localhost
+		if hostname, herr := os.Hostname(); herr == nil {
+			log.Printf("Failed to get host IP: %v, falling back to hostname: %s", err, hostname)
+			return hostname
+		}
+		log.Printf("Failed to get host IP and hostname: %v, using enterprise fallback", err)
+		return "privycs-dev"
 	}
 
 	ips := strings.Fields(string(output))
@@ -33,7 +38,11 @@ func getHostIP() string {
 		return strings.TrimSpace(ips[0])
 	}
 
-	return "localhost"
+	// Final fallback to hostname
+	if hostname, err := os.Hostname(); err == nil {
+		return hostname
+	}
+	return "privycs-dev"
 }
 
 func main() {

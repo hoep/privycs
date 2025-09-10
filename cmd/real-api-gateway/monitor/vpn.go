@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -263,11 +264,17 @@ func GetOpenVPNInterfaces() ([]types.Interface, error) {
 
 	cmd := exec.Command("pgrep", "-f", "openvpn")
 	if output, err := cmd.Output(); err == nil && len(strings.TrimSpace(string(output))) > 0 {
+		// Get network from environment or use default
+		network := os.Getenv("VPN_NETWORK")
+		if network == "" {
+			network = "10.8.0.0/24" // Default VPN network
+		}
+
 		iface := types.Interface{
 			ID:       "openvpn-001",
 			Name:     "tun0",
 			Type:     "VPN",
-			Network:  "10.8.0.0/24",
+			Network:  network,
 			Protocol: "OpenVPN",
 			Status:   "up",
 			Peers:    0,

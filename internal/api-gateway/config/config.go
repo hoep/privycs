@@ -279,9 +279,18 @@ func setDefaults(config *Config) {
 		BlockDuration:   15 * time.Minute,
 	}
 
-	// Database defaults
+	// Database defaults - dynamic host resolution
+	dbHost := os.Getenv("DB_HOST")
+	if dbHost == "" {
+		if hostname, err := os.Hostname(); err == nil {
+			dbHost = hostname
+		} else {
+			dbHost = "privycs-dev" // Enterprise fallback
+		}
+	}
+
 	config.Database = DatabaseConfig{
-		Host:              "localhost",
+		Host:              dbHost,
 		Port:              5432,
 		Database:          "privycs_api_gateway",
 		Username:          "privycs",
@@ -295,11 +304,16 @@ func setDefaults(config *Config) {
 		EncryptionKeyPath: "/etc/privycs/keys/field_encryption.key",
 	}
 
-	// Cache defaults
+	// Cache defaults - dynamic host resolution
+	cacheHost := os.Getenv("REDIS_HOST")
+	if cacheHost == "" {
+		cacheHost = dbHost // Reuse database host for cache
+	}
+
 	config.Cache = CacheConfig{
 		Enabled:         true,
 		Type:            "memory",
-		Host:            "localhost",
+		Host:            cacheHost,
 		Port:            6379,
 		Database:        0,
 		PoolSize:        10,

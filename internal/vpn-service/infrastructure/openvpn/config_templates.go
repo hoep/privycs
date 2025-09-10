@@ -386,11 +386,17 @@ func (ct *ConfigTemplates) ValidateServerConfig(config *ServerConfig) error {
 
 // GetDefaultServerConfig returns a default server configuration
 func (ct *ConfigTemplates) GetDefaultServerConfig(serverName string) *ServerConfig {
+	// Get network from environment or use default
+	network := os.Getenv("OPENVPN_NETWORK")
+	if network == "" {
+		network = "10.8.0.0" // Default OpenVPN network
+	}
+
 	return &ServerConfig{
 		ServerName:       serverName,
 		Port:             1194,
 		Protocol:         "udp",
-		Network:          "10.8.0.0",
+		Network:          network,
 		Netmask:          "255.255.255.0",
 		Cipher:           "AES-256-GCM",
 		Auth:             "SHA256",
