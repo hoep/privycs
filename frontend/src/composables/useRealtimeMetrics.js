@@ -12,9 +12,9 @@ import { ref, reactive, onMounted, onUnmounted, computed } from 'vue'
  * - Performance optimized
  */
 export function useRealtimeMetrics(options = {}) {
-  // Get dynamic host from window location - NO HARDCODING!
+  // Connect to Gateway instead of Agent - WSS on port 8443
   const wsHost = window.location.hostname || '10.100.10.150'
-  const wsUrl = `ws://${wsHost}:8081/ws/metrics`
+  const wsUrl = `wss://${wsHost}:8443/ws/metrics`
   
   // Configuration
   const config = {

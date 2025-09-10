@@ -11,13 +11,19 @@ help: ## Show this help message
 BIN_DIR := bin
 GO_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 
-build-all: agent latency-monitor ## Build all binaries
+build-all: agent gateway latency-monitor ## Build all binaries
 
 agent: $(BIN_DIR)/agent ## Build agent binary
 $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 	@mkdir -p $(BIN_DIR)
 	@echo "Building agent..."
-	@go build -o $(BIN_DIR)/agent cmd/agent/main.go cmd/agent/config.go
+	@go build -o $(BIN_DIR)/agent cmd/agent/*.go
+
+gateway: $(BIN_DIR)/gateway ## Build gateway binary
+$(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
+	@mkdir -p $(BIN_DIR)
+	@echo "Building gateway..."
+	@go build -o $(BIN_DIR)/gateway cmd/gateway/*.go
 
 latency-monitor: $(BIN_DIR)/latency-monitor ## Build latency monitor binary  
 $(BIN_DIR)/latency-monitor: cmd/latency-monitor/main.go $(GO_FILES)
@@ -37,6 +43,9 @@ stop: ## Stop complete Privycs system
 # Individual services
 run-agent: agent ## Run agent service
 	@./$(BIN_DIR)/agent
+
+run-gateway: gateway ## Run gateway service
+	@./$(BIN_DIR)/gateway
 
 run-latency: latency-monitor ## Run latency monitor service
 	@./$(BIN_DIR)/latency-monitor

@@ -22,8 +22,9 @@ type Agent struct {
 	vpnManager        *vpn.AgentVPNManager
 	deploymentService *vpn.RemoteDeploymentService
 	metricsService    *vpn.MetricsWebSocketService
-	metricsCollector  *timeseries.MetricsCollector
+	metricsCollector  interface{} // Now supports both old and new collectors
 	wireguardMonitor  *wireguard.WireGuardMonitor
+	wsAgent           *WebSocketAgent
 	apiPort           int
 	metricsPort       int
 	monitoringEnabled bool
@@ -41,10 +42,10 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 	deploymentService := vpn.NewRemoteDeploymentService(vpnManager, apiPort)
 	metricsService := createMetricsService(vpnManager, serverID, metricsPort)
 
-	// Initialize monitoring components
-	dbConnString := getDatabaseConnectionString()
-	metricsCollector := initMetricsCollector(dbConnString, serverID)
-	wireguardMonitor := initWireGuardMonitor(dbConnString, serverID)
+	// Initialize WebSocket connection to gateway
+	wsAgent := initWebSocketAgent(serverID, location)
+	metricsCollector := initWSMetricsCollector(serverID, location, wsAgent)
+	wireguardMonitor := initWireGuardMonitor("", serverID) // No DB connection needed
 
 	return &Agent{
 		serverID:          serverID,
@@ -54,6 +55,7 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 		metricsService:    metricsService,
 		metricsCollector:  metricsCollector,
 		wireguardMonitor:  wireguardMonitor,
+		wsAgent:           wsAgent,
 		apiPort:           apiPort,
 		metricsPort:       metricsPort,
 		monitoringEnabled: true,
@@ -93,6 +95,55 @@ func initWireGuardMonitor(dbConnString, serverID string) *wireguard.WireGuardMon
 	return monitor
 }
 
+// initWebSocketAgent initializes the WebSocket agent for gateway connection
+func initWebSocketAgent(serverID, location string) *WebSocketAgent {
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		log.Printf("Warning: Failed to load config for WebSocket agent: %v", err)
+		log.Printf("Using default WebSocket configuration")
+		
+		// Default configuration
+		wsConfig := &GatewayClientConfig{
+			GatewayURL:        "wss://localhost:443/ws/agent",
+			AgentID:           serverID,
+			Location:          location,
+			Token:             "default-token", // TODO: Implement proper JWT
+			SkipTLSVerify:     true,
+			ReconnectInterval: 5 * time.Second,
+			HeartbeatInterval: 30 * time.Second,
+		}
+		
+		return NewWebSocketAgent(wsConfig)
+	}
+	
+	// Get gateway host from config
+	gatewayHost := "localhost"
+	if config.Gateway.Host != "" && config.Gateway.Host != "0.0.0.0" {
+		gatewayHost = config.Gateway.Host
+	}
+	
+	wsConfig := &GatewayClientConfig{
+		GatewayURL:        fmt.Sprintf("wss://%s:443/ws/agent", gatewayHost),
+		AgentID:           serverID,
+		Location:          location,
+		Token:             "agent-token-" + serverID, // TODO: Implement proper JWT
+		SkipTLSVerify:     true, // For self-signed certificates
+		ReconnectInterval: 5 * time.Second,
+		HeartbeatInterval: 30 * time.Second,
+	}
+	
+	agent := NewWebSocketAgent(wsConfig)
+	log.Printf("WebSocket agent initialized for gateway: %s", wsConfig.GatewayURL)
+	return agent
+}
+
+// initWSMetricsCollector initializes the WebSocket metrics collector
+func initWSMetricsCollector(serverID, location string, wsAgent *WebSocketAgent) *WSMetricsCollector {
+	collector := NewWSMetricsCollector(serverID, location, wsAgent)
+	log.Printf("WebSocket metrics collector initialized for agent %s", serverID)
+	return collector
+}
+
 // Start starts the agent
 func (a *Agent) Start(ctx context.Context) error {
 	log.Printf("Starting Privycs Agent - Server ID: %s, Location: %s", a.serverID, a.location)
@@ -115,12 +166,19 @@ func (a *Agent) Start(ctx context.Context) error {
 	}()
 	log.Printf("Metrics WebSocket service started on port %d", a.metricsPort)
 
-	// Start time-series metrics collector
-	if a.metricsCollector != nil {
-		go func() {
-			a.metricsCollector.Start()
-		}()
-		log.Printf("Time-series metrics collector started (5s interval)")
+	// Start WebSocket agent for gateway communication
+	if a.wsAgent != nil {
+		if err := a.wsAgent.Start(); err != nil {
+			log.Printf("Failed to start WebSocket agent: %v", err)
+		} else {
+			log.Printf("WebSocket agent started - connected to gateway")
+		}
+	}
+
+	// Start WebSocket metrics collector
+	if wsCollector, ok := a.metricsCollector.(*WSMetricsCollector); ok {
+		wsCollector.Start()
+		log.Printf("WebSocket metrics collector started (5s interval)")
 	}
 
 	// Start WireGuard monitor
@@ -154,10 +212,16 @@ func (a *Agent) Stop(ctx context.Context) error {
 	a.metricsService.Stop()
 	log.Println("Metrics WebSocket service stopped")
 
-	// Stop time-series metrics collector
-	if a.metricsCollector != nil {
-		a.metricsCollector.Stop()
-		log.Println("Time-series metrics collector stopped")
+	// Stop WebSocket agent
+	if a.wsAgent != nil {
+		a.wsAgent.Stop()
+		log.Println("WebSocket agent stopped")
+	}
+
+	// Stop WebSocket metrics collector
+	if wsCollector, ok := a.metricsCollector.(*WSMetricsCollector); ok {
+		wsCollector.Stop()
+		log.Println("WebSocket metrics collector stopped")
 	}
 
 	// Stop WireGuard monitor
@@ -262,7 +326,7 @@ func getAgentConfiguration() (string, string, int) {
 
 // main is the entry point for the agent
 func main() {
-	serverID, location, apiPort := getAgentConfiguration()
+	serverID, location, apiPort := getAgentConfigFromJSON()
 
 	// Create agent
 	agent := NewAgent(serverID, location, apiPort)

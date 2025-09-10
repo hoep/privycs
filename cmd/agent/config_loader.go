@@ -1,0 +1,154 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/ioutil"
+	"os"
+	"path/filepath"
+)
+
+// PrivycsConfig represents the main configuration structure
+type PrivycsConfig struct {
+	Environment  string       `json:"environment"`
+	SystemConfig SystemConfig `json:"system_config"`
+	Database     DatabaseConf `json:"database"`
+	Agent        AgentConfig  `json:"agent"`
+	Gateway      GatewayConf  `json:"gateway"`
+	Frontend     FrontendConf `json:"frontend"`
+	Logging      LoggingConf  `json:"logging"`
+	Security     SecurityConf `json:"security"`
+}
+
+type SystemConfig struct {
+	Hostname string `json:"hostname"`
+	Domain   string `json:"domain"`
+}
+
+type DatabaseConf struct {
+	Host               string `json:"host"`
+	Port               int    `json:"port"`
+	Name               string `json:"name"`
+	Username           string `json:"username"`
+	Password           string `json:"password"`
+	SSLMode            string `json:"ssl_mode"`
+	MaxConnections     int    `json:"max_connections"`
+	ConnectionTimeout  string `json:"connection_timeout"`
+}
+
+type AgentConfig struct {
+	ServerID                   string `json:"server_id"`
+	Location                   string `json:"location"`
+	APIPort                    int    `json:"api_port"`
+	MetricsPort                int    `json:"metrics_port"`
+	MonitoringEnabled          bool   `json:"monitoring_enabled"`
+	WireguardMonitorInterval   string `json:"wireguard_monitor_interval"`
+	MetricsCollectionInterval  string `json:"metrics_collection_interval"`
+}
+
+type GatewayConf struct {
+	Host             string   `json:"host"`
+	Port             int      `json:"port"`
+	WebSocketEnabled bool     `json:"websocket_enabled"`
+	TLSEnabled       bool     `json:"tls_enabled"`
+	CertFile         string   `json:"cert_file"`
+	KeyFile          string   `json:"key_file"`
+	CORSOrigins      []string `json:"cors_origins"`
+}
+
+type FrontendConf struct {
+	Port          int    `json:"port"`
+	Host          string `json:"host"`
+	APIBaseURL    string `json:"api_base_url"`
+	WebSocketURL  string `json:"websocket_url"`
+	LatencyAPIURL string `json:"latency_api_url"`
+}
+
+type LoggingConf struct {
+	Level       string `json:"level"`
+	Format      string `json:"format"`
+	EnableDebug bool   `json:"enable_debug"`
+}
+
+type SecurityConf struct {
+	JWTSecret string `json:"jwt_secret"`
+	CSRFEnabled bool `json:"csrf_enabled"`
+}
+
+// Global config instance
+var privycsConfig *PrivycsConfig
+
+// loadPrivycsConfig loads configuration from JSON file
+func loadPrivycsConfig() (*PrivycsConfig, error) {
+	if privycsConfig != nil {
+		return privycsConfig, nil
+	}
+
+	configPath := getConfigPath()
+	data, err := ioutil.ReadFile(configPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read config file %s: %w", configPath, err)
+	}
+
+	var config PrivycsConfig
+	if err := json.Unmarshal(data, &config); err != nil {
+		return nil, fmt.Errorf("failed to parse config: %w", err)
+	}
+
+	privycsConfig = &config
+	return privycsConfig, nil
+}
+
+// getConfigPath returns the path to the configuration file
+func getConfigPath() string {
+	if configPath := os.Getenv("PRIVYCS_CONFIG_PATH"); configPath != "" {
+		return configPath
+	}
+
+	// Try relative paths
+	candidates := []string{
+		"config/privycs.json",
+		"../config/privycs.json",
+		"../../config/privycs.json",
+		"/etc/privycs/privycs.json",
+		"/opt/privycs/config/privycs.json",
+	}
+
+	for _, candidate := range candidates {
+		if _, err := os.Stat(candidate); err == nil {
+			abs, _ := filepath.Abs(candidate)
+			return abs
+		}
+	}
+
+	// Default fallback
+	return "config/privycs.json"
+}
+
+// getDatabaseConnectionStringFromConfig returns database connection string from config
+func getDatabaseConnectionStringFromConfig() string {
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		// Fallback to environment/defaults
+		return getDatabaseConnectionString()
+	}
+
+	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
+		config.Database.Username,
+		config.Database.Password,
+		config.Database.Host,
+		config.Database.Port,
+		config.Database.Name,
+		config.Database.SSLMode)
+}
+
+// getAgentConfigFromJSON returns agent-specific configuration
+func getAgentConfigFromJSON() (string, string, int) {
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		// Fallback to environment/defaults
+		return getAgentConfiguration()
+	}
+
+	return config.Agent.ServerID, config.Agent.Location, config.Agent.APIPort
+}

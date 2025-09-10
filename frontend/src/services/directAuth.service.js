@@ -6,8 +6,8 @@
 
 class DirectAuthService {
   constructor() {
-    // Connect to gRPC service via HTTP gateway (we'll implement this)
-    this.baseURL = 'http://localhost:8083/api/v1/auth'
+    // Connect to Gateway API endpoints
+    this.baseURL = 'https://localhost:8443/api'
   }
 
   /**

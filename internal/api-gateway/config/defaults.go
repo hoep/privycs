@@ -96,7 +96,7 @@ func setDatabaseDefaults(config *Config) {
 		if hostname, err := os.Hostname(); err == nil {
 			dbHost = hostname
 		} else {
-			dbHost = "privycs-dev" // Enterprise fallback
+			dbHost = "localhost" // Enterprise fallback
 		}
 	}
 
@@ -125,7 +125,7 @@ func setCacheDefaults(config *Config) {
 			if hostname, err := os.Hostname(); err == nil {
 				cacheHost = hostname
 			} else {
-				cacheHost = "privycs-dev"
+				cacheHost = "localhost"
 			}
 		} else {
 			cacheHost = dbHost // Reuse database host for cache

@@ -13,8 +13,8 @@ const { proto } = window
  */
 class GRPCAuthService {
   constructor() {
-    // Connect directly to User Service gRPC endpoint
-    this.client = new UserServiceClient('http://localhost:8081', null, null)
+    // Connect to Gateway which provides API endpoints
+    this.client = new UserServiceClient('https://localhost:8443', null, null)
   }
 
   /**

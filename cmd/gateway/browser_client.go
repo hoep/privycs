@@ -1,0 +1,129 @@
+package main
+
+import (
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+// BrowserClient handles WebSocket connections from frontend browsers
+type BrowserClient struct {
+	conn          *websocket.Conn
+	gateway       *Gateway
+	authenticated bool
+	clientID      string
+}
+
+// HandleBrowserWebSocket handles WebSocket connections from browsers
+func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request) {
+	conn, err := g.upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		log.Printf("Failed to upgrade browser connection: %v", err)
+		return
+	}
+	defer conn.Close()
+
+	client := &BrowserClient{
+		conn:     conn,
+		gateway:  g,
+		clientID: r.Header.Get("X-Client-Id"),
+	}
+
+	client.handleConnection()
+}
+
+// handleConnection manages browser WebSocket connection
+func (c *BrowserClient) handleConnection() {
+	// Send initial status
+	c.sendStatus()
+
+	// Start periodic updates
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
+	done := make(chan bool)
+	
+	// Read messages from browser
+	go func() {
+		for {
+			var msg map[string]interface{}
+			err := c.conn.ReadJSON(&msg)
+			if err != nil {
+				if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+					log.Printf("Browser WebSocket error: %v", err)
+				}
+				done <- true
+				return
+			}
+
+			// Handle browser requests
+			c.handleBrowserMessage(msg)
+		}
+	}()
+
+	// Send periodic updates
+	for {
+		select {
+		case <-ticker.C:
+			c.sendMetricsUpdate()
+		case <-done:
+			return
+		}
+	}
+}
+
+// handleBrowserMessage processes messages from browser
+func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
+	msgType, _ := msg["type"].(string)
+	
+	switch msgType {
+	case "subscribe_metrics":
+		agentID, _ := msg["agent_id"].(string)
+		c.subscribeToMetrics(agentID)
+	case "get_status":
+		c.sendStatus()
+	case "get_agents":
+		c.sendAgentList()
+	default:
+		log.Printf("Unknown browser message type: %s", msgType)
+	}
+}
+
+// sendStatus sends current status to browser
+func (c *BrowserClient) sendStatus() {
+	status := c.gateway.GetDashboardStats()
+	c.sendMessage("status", status)
+}
+
+// sendAgentList sends agent list to browser
+func (c *BrowserClient) sendAgentList() {
+	agents := c.gateway.GetConnectedAgents()
+	c.sendMessage("agents", agents)
+}
+
+// sendMetricsUpdate sends latest metrics to browser
+func (c *BrowserClient) sendMetricsUpdate() {
+	metrics, _ := c.gateway.dbManager.GetLatestMetrics("", 10)
+	c.sendMessage("metrics", metrics)
+}
+
+// subscribeToMetrics subscribes browser to agent metrics
+func (c *BrowserClient) subscribeToMetrics(agentID string) {
+	// TODO: Implement real-time metrics subscription
+	log.Printf("Browser subscribed to metrics for agent: %s", agentID)
+}
+
+// sendMessage sends a message to browser
+func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
+	msg := map[string]interface{}{
+		"type":      msgType,
+		"timestamp": time.Now(),
+		"data":      data,
+	}
+	
+	if err := c.conn.WriteJSON(msg); err != nil {
+		log.Printf("Failed to send message to browser: %v", err)
+	}
+}
