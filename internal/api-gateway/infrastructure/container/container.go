@@ -65,8 +65,8 @@ func (c *Container) wireRepositories() {
 // wireServices initializes service implementations
 func (c *Container) wireServices() {
 	// Cryptographic services
-	c.KeyManager = crypto.NewKeyManager(c.KeyRepository, c.SecurityConfig.JWTKeyPath)
-	c.TokenService = crypto.NewTokenService(c.KeyManager, c.SecurityConfig.TokenExpiry)
+	c.KeyManager = crypto.NewKeyManager(c.KeyRepository, c.SecurityConfig.JWT.KeyPath)
+	c.TokenService = crypto.NewTokenService(c.KeyManager, c.SecurityConfig.JWT.TokenExpiry)
 
 	// Validation services
 	c.PatternMatcher = validation.NewPatternMatcher()
@@ -81,8 +81,8 @@ func (c *Container) wireUseCases() {
 		c.TokenService,
 		c.SessionRepository,
 		c.KeyManager,
-		c.SecurityConfig.TokenExpiry,
-		c.SecurityConfig.MFARequired,
+		c.SecurityConfig.JWT.TokenExpiry,
+		c.SecurityConfig.Authentication.MFARequired,
 	)
 
 	// Validation use cases
@@ -141,10 +141,16 @@ func (c *Container) InitializeServices() error {
 // CreateDefaultSecurityConfig creates default security configuration for testing
 func CreateDefaultSecurityConfig() *config.SecurityConfig {
 	return &config.SecurityConfig{
-		JWTSecret:   "default-jwt-secret-key",
-		JWTKeyPath:  "/tmp/privycs-keys",
-		TokenExpiry: 15 * time.Minute,
-		MFARequired: false,
-		Headers:     make(map[string]string),
+		JWT: config.JWTConfig{
+			Secret:      "default-jwt-secret-key",
+			KeyPath:     "/tmp/privycs-keys",
+			TokenExpiry: 15 * time.Minute,
+		},
+		Authentication: config.AuthenticationConfig{
+			MFARequired: false,
+		},
+		HTTPSecurity: config.HTTPSecurityConfig{
+			Headers: make(map[string]string),
+		},
 	}
 }

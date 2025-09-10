@@ -253,19 +253,19 @@ func TestCreateDefaultSecurityConfig(t *testing.T) {
 		t.Fatal("CreateDefaultSecurityConfig() returned nil")
 	}
 
-	if config.JWTSecret == "" {
+	if config.JWT.Secret == "" {
 		t.Error("JWTSecret should not be empty")
 	}
 
-	if config.JWTKeyPath == "" {
+	if config.JWT.KeyPath == "" {
 		t.Error("JWTKeyPath should not be empty")
 	}
 
-	if config.TokenExpiry == 0 {
+	if config.JWT.TokenExpiry == 0 {
 		t.Error("TokenExpiry should not be zero")
 	}
 
-	if config.Headers == nil {
+	if config.HTTPSecurity.Headers == nil {
 		t.Error("Headers map should be initialized")
 	}
 }

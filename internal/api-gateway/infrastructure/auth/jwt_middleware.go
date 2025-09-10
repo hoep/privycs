@@ -62,7 +62,7 @@ func NewJWTManager(config *config.SecurityConfig) (*JWTManager, error) {
 
 // loadKeys loads RSA public/private keys from filesystem
 func (j *JWTManager) loadKeys() error {
-	if j.config.JWTKeyPath == "" {
+	if j.config.JWT.KeyPath == "" {
 		return fmt.Errorf("JWT key path not configured")
 	}
 
@@ -75,7 +75,7 @@ func (j *JWTManager) loadKeys() error {
 
 // loadPrivateKey loads and parses the private key
 func (j *JWTManager) loadPrivateKey() error {
-	privateKeyPath := j.config.JWTKeyPath + "/private.pem"
+	privateKeyPath := j.config.JWT.KeyPath + "/private.pem"
 	privateKeyData, err := os.ReadFile(privateKeyPath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -95,7 +95,7 @@ func (j *JWTManager) loadPrivateKey() error {
 
 // loadPublicKey loads and parses the public key
 func (j *JWTManager) loadPublicKey() error {
-	publicKeyPath := j.config.JWTKeyPath + "/public.pem"
+	publicKeyPath := j.config.JWT.KeyPath + "/public.pem"
 	publicKeyData, err := os.ReadFile(publicKeyPath)
 	if err != nil {
 		return fmt.Errorf("failed to read public key: %w", err)
@@ -143,7 +143,7 @@ func (j *JWTManager) parsePublicKeyData(data []byte) (*rsa.PublicKey, error) {
 // generateAndStoreKeys generates new RSA key pair and stores in filesystem
 func (j *JWTManager) generateAndStoreKeys() error {
 	// Create key directory with secure permissions
-	if err := os.MkdirAll(j.config.JWTKeyPath, 0700); err != nil {
+	if err := os.MkdirAll(j.config.JWT.KeyPath, 0700); err != nil {
 		return fmt.Errorf("failed to create key directory: %w", err)
 	}
 
@@ -160,7 +160,7 @@ func (j *JWTManager) generateAndStoreKeys() error {
 		Bytes: privateKeyBytes,
 	})
 
-	privateKeyPath := j.config.JWTKeyPath + "/private.pem"
+	privateKeyPath := j.config.JWT.KeyPath + "/private.pem"
 	if err := os.WriteFile(privateKeyPath, privateKeyPEM, 0600); err != nil {
 		return fmt.Errorf("failed to write private key: %w", err)
 	}
@@ -176,7 +176,7 @@ func (j *JWTManager) generateAndStoreKeys() error {
 		Bytes: publicKeyBytes,
 	})
 
-	publicKeyPath := j.config.JWTKeyPath + "/public.pem"
+	publicKeyPath := j.config.JWT.KeyPath + "/public.pem"
 	if err := os.WriteFile(publicKeyPath, publicKeyPEM, 0644); err != nil {
 		return fmt.Errorf("failed to write public key: %w", err)
 	}
@@ -199,7 +199,7 @@ func (j *JWTManager) GenerateToken(req TokenRequest) (string, error) {
 		MFAVerified: req.MFAVerified,
 		SessionID:   generateSessionID(),
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(j.config.TokenExpiry)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(j.config.JWT.TokenExpiry)),
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
 			Issuer:    "privycs-api-gateway",
@@ -232,7 +232,7 @@ func (j *JWTManager) ValidateToken(tokenString string) (*Claims, error) {
 		}
 
 		// Check if MFA is required but not verified
-		if j.config.MFARequired && !claims.MFAVerified {
+		if j.config.Authentication.MFARequired && !claims.MFAVerified {
 			return nil, fmt.Errorf("MFA verification required")
 		}
 

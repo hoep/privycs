@@ -154,12 +154,12 @@ func (s *Server) setupRateLimitingMiddleware(rateLimitCfg *config.RateLimitConfi
 
 // setupCustomSecurityHeaders applies custom security headers
 func (s *Server) setupCustomSecurityHeaders(securityCfg *config.SecurityConfig) {
-	if len(securityCfg.Headers) == 0 {
+	if len(securityCfg.HTTPSecurity.Headers) == 0 {
 		return
 	}
 
 	s.app.Use(func(c *fiber.Ctx) error {
-		for key, value := range securityCfg.Headers {
+		for key, value := range securityCfg.HTTPSecurity.Headers {
 			c.Set(key, value)
 		}
 		return c.Next()

@@ -62,8 +62,10 @@ func TestSetupMiddleware(t *testing.T) {
 	}
 
 	securityCfg := &config.SecurityConfig{
-		Headers: map[string]string{
-			"X-Custom-Header": "test-value",
+		HTTPSecurity: config.HTTPSecurityConfig{
+			Headers: map[string]string{
+				"X-Custom-Header": "test-value",
+			},
 		},
 	}
 

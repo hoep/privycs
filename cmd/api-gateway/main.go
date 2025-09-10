@@ -152,7 +152,7 @@ func gracefulShutdown(server *fiber.Server) error {
 // validateSecurityConfig ensures all security requirements are met
 func validateSecurityConfig(cfg *config.Config) error {
 	// ULTRATHINK: Validate JWT keys exist
-	if cfg.Security.JWTSecret == "" {
+	if cfg.Security.JWT.Secret == "" {
 		return fmt.Errorf("JWT secret not configured")
 	}
 
@@ -167,7 +167,7 @@ func validateSecurityConfig(cfg *config.Config) error {
 	}
 
 	// ULTRATHINK: Validate security headers are configured
-	if len(cfg.Security.Headers) == 0 {
+	if len(cfg.Security.HTTPSecurity.Headers) == 0 {
 		return fmt.Errorf("security headers not configured")
 	}
 

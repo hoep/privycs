@@ -13,10 +13,14 @@ func TestNewJWTManager(t *testing.T) {
 	tempDir := t.TempDir()
 
 	securityConfig := &config.SecurityConfig{
-		JWTSecret:   "test-secret-key",
-		JWTKeyPath:  tempDir,
-		TokenExpiry: 15 * time.Minute,
-		MFARequired: false,
+		JWT: config.JWTConfig{
+			Secret:      "test-secret-key",
+			KeyPath:     tempDir,
+			TokenExpiry: 15 * time.Minute,
+		},
+		Authentication: config.AuthenticationConfig{
+			MFARequired: false,
+		},
 	}
 
 	manager, err := NewJWTManager(securityConfig)
@@ -52,10 +56,14 @@ func TestGenerateToken(t *testing.T) {
 	tempDir := t.TempDir()
 
 	securityConfig := &config.SecurityConfig{
-		JWTSecret:   "test-secret",
-		JWTKeyPath:  tempDir,
-		TokenExpiry: 15 * time.Minute,
-		MFARequired: false,
+		JWT: config.JWTConfig{
+			Secret:      "test-secret",
+			KeyPath:     tempDir,
+			TokenExpiry: 15 * time.Minute,
+		},
+		Authentication: config.AuthenticationConfig{
+			MFARequired: false,
+		},
 	}
 
 	manager, err := NewJWTManager(securityConfig)
@@ -118,10 +126,14 @@ func TestValidateToken(t *testing.T) {
 	tempDir := t.TempDir()
 
 	securityConfig := &config.SecurityConfig{
-		JWTSecret:   "test-secret",
-		JWTKeyPath:  tempDir,
-		TokenExpiry: 15 * time.Minute,
-		MFARequired: false,
+		JWT: config.JWTConfig{
+			Secret:      "test-secret",
+			KeyPath:     tempDir,
+			TokenExpiry: 15 * time.Minute,
+		},
+		Authentication: config.AuthenticationConfig{
+			MFARequired: false,
+		},
 	}
 
 	manager, err := NewJWTManager(securityConfig)
@@ -195,10 +207,14 @@ func TestMiddleware(t *testing.T) {
 	tempDir := t.TempDir()
 
 	securityConfig := &config.SecurityConfig{
-		JWTSecret:   "test-secret",
-		JWTKeyPath:  tempDir,
-		TokenExpiry: 15 * time.Minute,
-		MFARequired: false,
+		JWT: config.JWTConfig{
+			Secret:      "test-secret",
+			KeyPath:     tempDir,
+			TokenExpiry: 15 * time.Minute,
+		},
+		Authentication: config.AuthenticationConfig{
+			MFARequired: false,
+		},
 	}
 
 	manager, err := NewJWTManager(securityConfig)
