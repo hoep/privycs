@@ -7,8 +7,8 @@ class GatewayService {
   constructor() {
     // Connect to Gateway on port 443 with HTTPS
     const host = window.location.hostname || 'localhost'
-    this.baseURL = `https://${host}:8443/api`
-    this.wsURL = `wss://${host}:8443/ws`
+    this.baseURL = `http://${host}:8090/api`
+    this.wsURL = `ws://${host}:8090/ws`
   }
 
   /**

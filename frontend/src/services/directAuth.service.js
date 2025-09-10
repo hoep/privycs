@@ -7,7 +7,7 @@
 class DirectAuthService {
   constructor() {
     // Connect to Gateway API endpoints
-    this.baseURL = 'https://localhost:8443/api'
+    this.baseURL = 'http://localhost:8090/api'
   }
 
   /**

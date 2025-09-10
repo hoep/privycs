@@ -104,7 +104,7 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 		
 		// Default configuration
 		wsConfig := &GatewayClientConfig{
-			GatewayURL:        "wss://localhost:443/ws/agent",
+			GatewayURL:        "ws://localhost:8090/ws/agent",
 			AgentID:           serverID,
 			Location:          location,
 			Token:             "default-token", // TODO: Implement proper JWT
@@ -123,7 +123,7 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 	}
 	
 	wsConfig := &GatewayClientConfig{
-		GatewayURL:        fmt.Sprintf("wss://%s:443/ws/agent", gatewayHost),
+		GatewayURL:        fmt.Sprintf("ws://%s:8090/ws/agent", gatewayHost),
 		AgentID:           serverID,
 		Location:          location,
 		Token:             "agent-token-" + serverID, // TODO: Implement proper JWT
