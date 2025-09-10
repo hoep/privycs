@@ -221,28 +221,40 @@ func TestGetVPNTrafficMetrics(t *testing.T) {
 func TestFormatThroughputValue(t *testing.T) {
 	ws := &MetricsWebSocketService{}
 
-	// Test KB/s range
-	value1, unit1, mbps1 := ws.formatThroughputValue(512, 512) // 1KB total = very low throughput
-	if unit1 != "KB/s" {
-		t.Errorf("Expected KB/s unit for low traffic, got %s", unit1)
+	// formatThroughputValue is stateful, first call always returns B/s:0.0
+	value1, unit1, mbps1 := ws.formatThroughputValue(512, 512) // Initialization call
+	if unit1 != "B/s" {
+		t.Errorf("Expected B/s for initialization, got %s", unit1)
 	}
-	if value1 <= 0 {
-		t.Errorf("Expected positive value, got %f", value1)
+	if value1 != 0.0 {
+		t.Errorf("Expected 0.0 for initialization, got %f", value1)
 	}
-	if mbps1 < 0 {
-		t.Errorf("Expected non-negative Mbps, got %f", mbps1)
+	if mbps1 != 0.0 {
+		t.Errorf("Expected 0.0 Mbps for initialization, got %f", mbps1)
 	}
 
-	// Test MB/s range - need at least 8MB total to get throughput >= 1 Mbps
-	value2, unit2, mbps2 := ws.formatThroughputValue(4*1024*1024, 4*1024*1024) // 8MB total
-	if unit2 != "MB/s" {
-		t.Errorf("Expected MB/s unit for medium traffic, got %s", unit2)
+	// Test direct unit formatting which is the actual formatting logic
+	value2, unit2, mbps2 := ws.formatThroughputUnits(1024) // 1KB/s
+	if unit2 != "KB/s" {
+		t.Errorf("Expected KB/s for 1024 B/s, got %s", unit2)
 	}
-	if value2 <= 0 {
-		t.Errorf("Expected positive value, got %f", value2)
+	if value2 != 1.0 {
+		t.Errorf("Expected 1.0 KB/s, got %f", value2)
 	}
-	if mbps2 <= mbps1 {
-		t.Errorf("Expected higher Mbps for larger traffic: %f vs %f", mbps2, mbps1)
+	if mbps2 < 0 {
+		t.Errorf("Expected non-negative Mbps, got %f", mbps2)
+	}
+
+	// Test MB/s range
+	value3, unit3, mbps3 := ws.formatThroughputUnits(1024 * 1024) // 1MB/s
+	if unit3 != "MB/s" {
+		t.Errorf("Expected MB/s for 1MB/s, got %s", unit3)
+	}
+	if value3 != 1.0 {
+		t.Errorf("Expected 1.0 MB/s, got %f", value3)
+	}
+	if mbps3 != 1.0 {
+		t.Errorf("Expected 1.0 Mbps, got %f", mbps3)
 	}
 }
 

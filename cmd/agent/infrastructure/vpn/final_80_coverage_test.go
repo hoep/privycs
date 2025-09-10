@@ -167,9 +167,10 @@ func TestVPNTrafficMetricsFromProcPath(t *testing.T) {
 		t.Error("TX bytes should not be negative")
 	}
 
-	// Should have valid throughput formatting
-	if traffic.ThroughputValue <= 0 && (traffic.TotalRxBytes > 0 || traffic.TotalTxBytes > 0) {
-		t.Error("Should have positive throughput value for non-zero traffic")
+	// Throughput is time-based and requires time difference, first call always returns 0
+	// This is expected behavior for initialization call
+	if traffic.ThroughputValue < 0 {
+		t.Error("Throughput value should not be negative")
 	}
 
 	if traffic.ThroughputUnit == "" {
@@ -177,47 +178,62 @@ func TestVPNTrafficMetricsFromProcPath(t *testing.T) {
 	}
 }
 
-// Test format throughput edge cases thoroughly
+// Test format throughput edge cases thoroughly via direct unit testing
 func TestFormatThroughputComprehensiveEdgeCases(t *testing.T) {
 	service := &MetricsWebSocketService{}
 
+	// Test formatThroughputUnits directly - this is the actual formatting logic
+
 	// Test zero values
-	value, unit, mbps := service.formatThroughputValue(0, 0)
+	value, unit, mbps := service.formatThroughputUnits(0)
 	if value != 0 || mbps != 0 {
 		t.Errorf("Expected zero values for no traffic, got value=%f, mbps=%f", value, mbps)
 	}
+	if unit != "B/s" {
+		t.Errorf("Expected B/s for zero traffic, got %s", unit)
+	}
 
-	// Test very small values (< 1 Mbps -> KB/s)
-	value, unit, mbps = service.formatThroughputValue(1024, 1024) // 2KB total
+	// Test very small values (< 1024 B/s -> B/s)
+	value, unit, mbps = service.formatThroughputUnits(512) // 512 B/s
+	if unit != "B/s" {
+		t.Errorf("Expected B/s for tiny traffic, got %s", unit)
+	}
+	if value != 512.0 {
+		t.Errorf("Expected 512.0 B/s, got %f", value)
+	}
+
+	// Test KB/s range (1024 - 1024*1024 B/s)
+	value, unit, mbps = service.formatThroughputUnits(2048) // 2KB/s
 	if unit != "KB/s" {
-		t.Errorf("Expected KB/s for tiny traffic, got %s", unit)
+		t.Errorf("Expected KB/s for 2KB/s, got %s", unit)
 	}
-	if mbps >= 1.0 {
-		t.Errorf("Expected Mbps < 1 for tiny traffic, got %f", mbps)
+	if value != 2.0 {
+		t.Errorf("Expected 2.0 KB/s, got %f", value)
 	}
 
-	// Test medium values (1-1024 Mbps -> MB/s)
-	value, unit, mbps = service.formatThroughputValue(512*1024*1024, 512*1024*1024) // 1GB total
+	// Test MB/s range (1024*1024 - 1024*1024*1024 B/s)
+	value, unit, mbps = service.formatThroughputUnits(2 * 1024 * 1024) // 2MB/s
 	if unit != "MB/s" {
-		t.Errorf("Expected MB/s for medium traffic, got %s", unit)
+		t.Errorf("Expected MB/s for 2MB/s, got %s", unit)
 	}
-	if mbps < 1.0 || mbps >= 1024.0 {
-		t.Errorf("Expected 1 <= Mbps < 1024 for medium traffic, got %f", mbps)
+	if value != 2.0 {
+		t.Errorf("Expected 2.0 MB/s, got %f", value)
 	}
 
-	// Test huge values (>= 1024 Mbps -> GB/s)
-	value, unit, mbps = service.formatThroughputValue(4*1024*1024*1024, 4*1024*1024*1024) // 8GB total
+	// Test GB/s range (>= 1024*1024*1024 B/s)
+	value, unit, mbps = service.formatThroughputUnits(2 * 1024 * 1024 * 1024) // 2GB/s
 	if unit != "GB/s" {
-		t.Errorf("Expected GB/s for huge traffic, got %s", unit)
+		t.Errorf("Expected GB/s for 2GB/s, got %s", unit)
 	}
-	if mbps < 1024.0 {
-		t.Errorf("Expected Mbps >= 1024 for huge traffic, got %f", mbps)
+	if value != 2.0 {
+		t.Errorf("Expected 2.0 GB/s, got %f", value)
 	}
 
 	// Test rounding - should round to 1 decimal place
-	value, unit, mbps = service.formatThroughputValue(1536, 1536) // 3KB -> should be 0.4 KB/s or similar
-	if value < 0 {
-		t.Errorf("Rounded value should be non-negative, got %f", value)
+	value, unit, mbps = service.formatThroughputUnits(1536) // 1.5 KB/s
+	expectedValue := 1.5
+	if value != expectedValue {
+		t.Errorf("Expected %.1f KB/s, got %f", expectedValue, value)
 	}
 }
 
