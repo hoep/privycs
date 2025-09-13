@@ -453,7 +453,6 @@ const stats = ref([
     value: computed(() => {
       // Active Servers = 1 wenn das System läuft (WebSocket connected)
       const systemRunning = currentMetrics.value?.system ? 1 : 0
-      console.log('🔍 Active Servers computed:', systemRunning, 'system available:', !!currentMetrics.value?.system)
       return systemRunning.toString()
     }),
     progress: computed(() => {
@@ -474,7 +473,6 @@ const stats = ref([
       const connected = performanceMetrics.value?.vpn?.connections || 0;
       
       // Debug: Connected Users field mapping
-      // console.log('Connected Users:', connected);
       
       return connected.toString();
     }),
@@ -539,11 +537,7 @@ const stats = ref([
     changeType: 'increase',
     icon: GlobeAltIcon,
     splitData: computed(() => {
-      console.log('🔍 DEBUG currentMetrics.value:', currentMetrics.value)
-      console.log('🔍 DEBUG currentMetrics.value?.network:', currentMetrics.value?.network)
       if (currentMetrics.value?.network) {
-        console.log('🔍 DEBUG Network Stats Cards RX:', currentMetrics.value.network.bytes_received)
-        console.log('🔍 DEBUG Network Stats Cards TX:', currentMetrics.value.network.bytes_sent)
         const formatBytes = (bytes) => {
           if (!bytes) return '0 B'
           if (bytes < 1024) return `${bytes} B`
@@ -568,36 +562,50 @@ const stats = ref([
 
 // Latency monitoring
 const getLatencyApiUrl = () => {
-  // Get API URL from environment or use current host
+  // Use Gateway API instead of separate latency service
   const apiHost = import.meta.env.VITE_LATENCY_API_HOST || window.location.hostname
-  const apiPort = import.meta.env.VITE_LATENCY_API_PORT || '8082'
+  const apiPort = import.meta.env.VITE_LATENCY_API_PORT || '8090'
   return `http://${apiHost}:${apiPort}/api/v1/latency`
 }
 
 const updateLatencyData = async () => {
   try {
     const apiUrl = getLatencyApiUrl()
-    console.log('Fetching latency data from:', apiUrl)
     const response = await fetch(apiUrl)
     if (response.ok) {
-      const latencyData = await response.json()
-      console.log('Latency data received:', latencyData)
+      const data = await response.json()
       
-      // Update latency providers in Network card (index 3)
-      if (stats.value[3].latencyProviders) {
-        stats.value[3].latencyProviders.forEach(provider => {
-          const data = latencyData[provider.icon]
-          console.log(`Provider ${provider.icon}:`, data)
-          if (data && data.status === 'ok') {
-            provider.latency = `${Math.round(data.latency)}ms`
+      // New API structure: { results: [...], timestamp: ..., status: "success" }
+      if (data.status === 'success' && data.results) {
+        // Update latency providers in Network card (index 3)
+        if (stats.value[3].latencyProviders) {
+          stats.value[3].latencyProviders.forEach(provider => {
+            // Map provider icon names to provider names from the API
+            const providerMap = {
+              'microsoft': 'microsoft',
+              'google': 'google', 
+              'cloudflare': 'cloudflare'
+            }
+            const providerName = providerMap[provider.icon]
+            const result = data.results.find(r => r.provider === providerName)
+            
+            if (result && result.success) {
+              provider.latency = `${Math.round(result.latency_ms)}ms`
+              provider.loading = false
+            } else {
+              provider.latency = result?.error ? 'Timeout' : 'Error'
+              provider.loading = false
+            }
+          })
+        }
+      } else {
+        // Handle no_data status or other errors
+        if (stats.value[3].latencyProviders) {
+          stats.value[3].latencyProviders.forEach(provider => {
+            provider.latency = data.status === 'no_data' ? 'Pending' : 'Error'
             provider.loading = false
-            console.log(`Updated ${provider.icon} latency to:`, provider.latency)
-          } else {
-            provider.latency = 'Error'
-            provider.loading = false
-            console.log(`Error for provider ${provider.icon}`)
-          }
-        })
+          })
+        }
       }
     } else {
       console.error('API response not ok:', response.status, response.statusText)
@@ -638,7 +646,6 @@ const refreshAllData = async () => {
     
     // Trigger a fresh metrics update
     // The useRealtimeMetrics composable will automatically refresh WebSocket data
-    console.log('Dashboard data refreshed')
     
     // Small delay to show the refresh animation
     await new Promise(resolve => setTimeout(resolve, 500))
@@ -656,7 +663,7 @@ onMounted(() => {
   updateLatencyData()
   
   // Update every 60 seconds
-  const latencyInterval = setInterval(updateLatencyData, 60000)
+  const latencyInterval = setInterval(updateLatencyData, 300000) // 5 minutes to match backend
   
   // Cleanup on unmount
   onUnmounted(() => {
@@ -666,7 +673,6 @@ onMounted(() => {
 
 // Update stats based on real metrics
 watch(currentMetrics, (newMetrics) => {
-  console.log('🎯 WATCH currentMetrics triggered:', newMetrics)
   if (newMetrics?.system) {
     // Update system health
     const healthScore = calculateHealthScore(newMetrics.system)
@@ -727,10 +733,6 @@ watch(currentMetrics, (newMetrics) => {
 
 // Calculate system health score
 const calculateHealthScore = (systemMetrics: any) => {
-  console.log('🔍 calculateHealthScore systemMetrics:', systemMetrics)
-  console.log('🔍 calculateHealthScore systemMetrics.cpu:', systemMetrics.cpu)
-  console.log('🔍 calculateHealthScore systemMetrics.vpn:', systemMetrics.vpn)
-  console.log('🔍 calculateHealthScore systemMetrics.vpn?.active_connections:', systemMetrics.vpn?.active_connections)
   
   let score = 100
   
@@ -761,9 +763,6 @@ const updateNetworkActivity = () => {
     const timestamp = new Date().toLocaleTimeString()
     
     // Add activity based on real metrics
-    console.log('🔍 updateNetworkActivity currentMetrics.value.system:', currentMetrics.value.system)
-    console.log('🔍 updateNetworkActivity currentMetrics.value.system.vpn:', currentMetrics.value.system.vpn)
-    console.log('🔍 updateNetworkActivity vpn.active_connections:', currentMetrics.value.system.vpn?.active_connections)
     
     if (currentMetrics.value.system.vpn?.active_connections > 0) {
       newActivity.push({
@@ -807,7 +806,6 @@ const loadVpnDataFallback = async () => {
           connected_peers: data.vpn.summary.connected_peers || 0,
           total_peers: data.vpn.summary.total_peers || 0
         }
-        console.log('✅ VPN fallback data loaded:', staticVpnData.value)
       }
     }
   } catch (error) {
@@ -842,7 +840,6 @@ const loadDashboardStats = async () => {
       // Computed properties handle traffic data automatically
     }
     
-    console.log('Dashboard stats loaded from API:', data)
   } catch (error) {
     console.warn('Failed to load dashboard stats from API, using metrics:', error)
   }
@@ -873,7 +870,6 @@ const loadServersData = async () => {
     
     // Server count handled by computed properties in stats array
     
-    console.log('Servers data loaded from API:', data)
   } catch (error) {
     console.warn('Failed to load servers data from API:', error)
   }
@@ -883,7 +879,6 @@ onMounted(() => {
   // Auto-connect to WebSocket for real-time metrics
   if (!isConnected.value) {
     connect()
-    console.log('🔌 Dashboard: Establishing WebSocket connection for real-time metrics')
   }
   
   // Load real data from API Gateway
@@ -896,7 +891,6 @@ onMounted(() => {
   setInterval(updateNetworkActivity, 30000)
   updateNetworkActivity() // Initial update
   
-  console.log('Dashboard mounted with real-time metrics')
 })
 </script>
 

@@ -3,8 +3,9 @@ package main
 import (
 	"crypto/tls"
 	"fmt"
-	"log"
 	"net/url"
+	"os"
+	"os/exec"
 	"sync"
 	"time"
 
@@ -60,7 +61,7 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 
 // Start starts the WebSocket agent
 func (w *WebSocketAgent) Start() error {
-	log.Printf("Starting WebSocket agent for gateway connection")
+// log.Printf("Starting WebSocket agent for gateway connection")
 
 	// Start connection manager
 	go w.connectionManager()
@@ -73,7 +74,7 @@ func (w *WebSocketAgent) Start() error {
 
 	// Try initial connection, but don't fail if it doesn't work - let reconnect handle it
 	if err := w.connect(); err != nil {
-		log.Printf("Initial connection failed: %v - will retry via reconnect mechanism", err)
+// log.Printf("Initial connection failed: %v - will retry via reconnect mechanism", err)
 		go func() {
 			w.reconnectCh <- true
 		}()
@@ -84,7 +85,7 @@ func (w *WebSocketAgent) Start() error {
 
 // Stop stops the WebSocket agent
 func (w *WebSocketAgent) Stop() error {
-	log.Println("Stopping WebSocket agent...")
+// log.Println("Stopping WebSocket agent...")
 
 	close(w.stopCh)
 
@@ -99,7 +100,7 @@ func (w *WebSocketAgent) Stop() error {
 
 // connect establishes WebSocket connection to gateway
 func (w *WebSocketAgent) connect() error {
-	log.Printf("Connecting to gateway: %s", w.config.GatewayURL)
+// log.Printf("Connecting to gateway: %s", w.config.GatewayURL)
 
 	// Parse URL
 	u, err := url.Parse(w.config.GatewayURL)
@@ -128,7 +129,7 @@ func (w *WebSocketAgent) connect() error {
 	w.conn = conn
 	w.mutex.Unlock()
 
-	log.Println("Connected to gateway, sending authentication...")
+// log.Println("Connected to gateway, sending authentication...")
 
 	// Send authentication
 	if err := w.authenticate(); err != nil {
@@ -160,7 +161,7 @@ func (w *WebSocketAgent) authenticate() error {
 // messageHandler handles incoming messages from gateway
 func (w *WebSocketAgent) messageHandler() {
 	defer func() {
-		log.Println("Message handler stopped")
+// log.Println("Message handler stopped")
 		w.reconnectCh <- true
 	}()
 
@@ -172,7 +173,7 @@ func (w *WebSocketAgent) messageHandler() {
 		var msg GatewayMessage
 		err := conn.ReadJSON(&msg)
 		if err != nil {
-			log.Printf("Failed to read message from gateway: %v", err)
+// log.Printf("Failed to read message from gateway: %v", err)
 			return
 		}
 
@@ -187,7 +188,7 @@ func (w *WebSocketAgent) messageHandler() {
 		case "config":
 			w.handleConfig(msg)
 		default:
-			log.Printf("Unknown message type from gateway: %s", msg.Type)
+// log.Printf("Unknown message type from gateway: %s", msg.Type)
 		}
 	}
 }
@@ -196,17 +197,17 @@ func (w *WebSocketAgent) messageHandler() {
 func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
 	authenticated, _ := msg.Data["authenticated"].(bool)
 	if authenticated {
-		log.Println("Successfully authenticated with gateway")
+// log.Println("Successfully authenticated with gateway")
 		w.authenticated = true
 	} else {
-		log.Println("Authentication failed")
+// log.Println("Authentication failed")
 		w.authenticated = false
 	}
 }
 
 // handleCommand handles command from gateway
 func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
-	log.Printf("Received command from gateway: %v", msg.Data)
+// log.Printf("Received command from gateway: %v", msg.Data)
 
 	command, _ := msg.Data["command"].(string)
 	args, _ := msg.Data["arguments"].(map[string]interface{})
@@ -234,17 +235,17 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 func (w *WebSocketAgent) handleHeartbeat(msg GatewayMessage) {
 	// FIXED: Don't respond to heartbeats to avoid ping-pong loop
 	// Just acknowledge receipt - no response needed
-	log.Printf("DEBUG: Received heartbeat from gateway at %v", msg.Timestamp)
+// log.Printf("DEBUG: Received heartbeat from gateway at %v", msg.Timestamp)
 }
 
 // handleConfig handles configuration updates
 func (w *WebSocketAgent) handleConfig(msg GatewayMessage) {
-	log.Printf("Received config update: %v", msg.Data)
+// log.Printf("Received config update: %v", msg.Data)
 }
 
 // executeCommand executes a command received from gateway
 func (w *WebSocketAgent) executeCommand(command string, args map[string]interface{}) *CommandResult {
-	log.Printf("Executing command: %s with args: %v", command, args)
+// log.Printf("Executing command: %s with args: %v", command, args)
 
 	switch command {
 	case "restart_service":
@@ -253,6 +254,14 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.getStatus()
 	case "update_config":
 		return w.updateConfig(args)
+	case "update_wireguard_config":
+		return w.updateWireguardConfig(args)
+	case "add_wireguard_peer":
+		return w.addWireguardPeer(args)
+	case "remove_wireguard_peer":
+		return w.removeWireguardPeer(args)
+	case "restart_wireguard_interface":
+		return w.restartWireguardInterface(args)
 	default:
 		return &CommandResult{
 			Success: false,
@@ -271,7 +280,7 @@ type CommandResult struct {
 // restartService restarts a service
 func (w *WebSocketAgent) restartService(args map[string]interface{}) *CommandResult {
 	serviceName, _ := args["service_name"].(string)
-	log.Printf("Restarting service: %s", serviceName)
+// log.Printf("Restarting service: %s", serviceName)
 
 	// TODO: Implement actual service restart
 	return &CommandResult{
@@ -295,7 +304,7 @@ func (w *WebSocketAgent) getStatus() *CommandResult {
 
 // updateConfig updates agent configuration
 func (w *WebSocketAgent) updateConfig(args map[string]interface{}) *CommandResult {
-	log.Printf("Updating configuration: %v", args)
+// log.Printf("Updating configuration: %v", args)
 
 	// TODO: Implement configuration update
 	return &CommandResult{
@@ -304,20 +313,169 @@ func (w *WebSocketAgent) updateConfig(args map[string]interface{}) *CommandResul
 	}
 }
 
+// updateWireguardConfig updates WireGuard interface configuration
+func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	configContent, _ := args["config"].(string)
+	
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+	
+	if configContent == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "config content required", 
+		}
+	}
+	
+	// Write config to /etc/wireguard/
+	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
+	
+	// Stop interface if running
+	cmd := exec.Command("wg-quick", "down", interfaceName)
+	cmd.Run() // Ignore errors if interface not running
+	
+	// Write new config
+	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write config: %v", err),
+		}
+	}
+	
+	// Start interface with new config
+	cmd = exec.Command("wg-quick", "up", interfaceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start interface: %v", err),
+		}
+	}
+	
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s updated and restarted", interfaceName),
+	}
+}
+
+// addWireguardPeer adds a peer to existing WireGuard interface
+func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	publicKey, _ := args["public_key"].(string)
+	allowedIPs, _ := args["allowed_ips"].(string)
+	endpoint, _ := args["endpoint"].(string)
+	
+	if interfaceName == "" || publicKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface and public_key required",
+		}
+	}
+	
+	// Build wg command
+	cmdArgs := []string{"set", interfaceName, "peer", publicKey}
+	
+	if allowedIPs != "" {
+		cmdArgs = append(cmdArgs, "allowed-ips", allowedIPs)
+	}
+	
+	if endpoint != "" {
+		cmdArgs = append(cmdArgs, "endpoint", endpoint)
+	}
+	
+	cmd := exec.Command("wg", cmdArgs...)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to add peer: %v", err),
+		}
+	}
+	
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Peer %s added to interface %s", publicKey[:12]+"...", interfaceName),
+	}
+}
+
+// removeWireguardPeer removes a peer from WireGuard interface
+func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	publicKey, _ := args["public_key"].(string)
+	
+	if interfaceName == "" || publicKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface and public_key required",
+		}
+	}
+	
+	cmd := exec.Command("wg", "set", interfaceName, "peer", publicKey, "remove")
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to remove peer: %v", err),
+		}
+	}
+	
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Peer %s removed from interface %s", publicKey[:12]+"...", interfaceName),
+	}
+}
+
+// restartWireguardInterface restarts a WireGuard interface
+func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+	
+	// Stop interface
+	cmd := exec.Command("wg-quick", "down", interfaceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to stop interface: %v", err),
+		}
+	}
+	
+	// Start interface
+	cmd = exec.Command("wg-quick", "up", interfaceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start interface: %v", err),
+		}
+	}
+	
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s restarted", interfaceName),
+	}
+}
+
 // SendMetrics sends metrics to gateway
 func (w *WebSocketAgent) SendMetrics(metrics interface{}) error {
 	if !w.authenticated {
-		log.Printf("DEBUG: SendMetrics failed - not authenticated with gateway")
+// log.Printf("DEBUG: SendMetrics failed - not authenticated with gateway")
 		return fmt.Errorf("not authenticated with gateway")
 	}
 
-	log.Printf("DEBUG: SendMetrics called - sending to metricsCh")
+// log.Printf("DEBUG: SendMetrics called - sending to metricsCh")
 	select {
 	case w.metricsCh <- metrics:
-		log.Printf("DEBUG: Metrics sent to channel successfully")
+// log.Printf("DEBUG: Metrics sent to channel successfully")
 		return nil
 	default:
-		log.Printf("DEBUG: SendMetrics failed - metrics channel full")
+// log.Printf("DEBUG: SendMetrics failed - metrics channel full")
 		return fmt.Errorf("metrics channel full")
 	}
 }
@@ -359,13 +517,13 @@ func (w *WebSocketAgent) metricsSender() {
 		select {
 		case metrics := <-w.metricsCh:
 			if w.authenticated {
-				log.Printf("DEBUG: metricsSender - sending metrics message to gateway (auth: %v)", w.authenticated)
+// log.Printf("DEBUG: metricsSender - sending metrics message to gateway (auth: %v)", w.authenticated)
 				// Convert metrics to map[string]interface{} safely
 				var metricsData map[string]interface{}
 				if data, ok := metrics.(map[string]interface{}); ok {
 					metricsData = data
 				} else {
-					log.Printf("ERROR: Unable to convert metrics to map, got type %T", metrics)
+// log.Printf("ERROR: Unable to convert metrics to map, got type %T", metrics)
 					continue
 				}
 
@@ -377,14 +535,14 @@ func (w *WebSocketAgent) metricsSender() {
 				}
 
 				if err := w.sendMessage(msg); err != nil {
-					log.Printf("Failed to send metrics: %v", err)
-					log.Printf("DEBUG: Setting authenticated = false due to send error")
+// log.Printf("Failed to send metrics: %v", err)
+// log.Printf("DEBUG: Setting authenticated = false due to send error")
 					w.authenticated = false // Reset auth on send failure
 				} else {
-					log.Printf("DEBUG: Metrics message sent to gateway successfully")
+// log.Printf("DEBUG: Metrics message sent to gateway successfully")
 				}
 			} else {
-				log.Printf("DEBUG: metricsSender - skipping metrics (not authenticated - auth: %v)", w.authenticated)
+// log.Printf("DEBUG: metricsSender - skipping metrics (not authenticated - auth: %v)", w.authenticated)
 			}
 		case status := <-w.statusCh:
 			if w.authenticated {
@@ -396,7 +554,7 @@ func (w *WebSocketAgent) metricsSender() {
 				}
 
 				if err := w.sendMessage(msg); err != nil {
-					log.Printf("Failed to send status: %v", err)
+// log.Printf("Failed to send status: %v", err)
 				}
 			}
 		case <-w.stopCh:
@@ -424,7 +582,7 @@ func (w *WebSocketAgent) heartbeatSender() {
 				}
 
 				if err := w.sendMessage(msg); err != nil {
-					log.Printf("Failed to send heartbeat: %v", err)
+// log.Printf("Failed to send heartbeat: %v", err)
 				}
 			}
 		case <-w.stopCh:
@@ -441,7 +599,7 @@ func (w *WebSocketAgent) connectionManager() {
 	for {
 		select {
 		case <-w.reconnectCh:
-			log.Println("Connection lost, attempting to reconnect...")
+// log.Println("Connection lost, attempting to reconnect...")
 
 			w.mutex.Lock()
 			w.authenticated = false
@@ -456,7 +614,7 @@ func (w *WebSocketAgent) connectionManager() {
 
 			// Attempt to reconnect
 			if err := w.connect(); err != nil {
-				log.Printf("Reconnection failed: %v", err)
+// log.Printf("Reconnection failed: %v", err)
 				// Don't send to channel - ticker will handle periodic retries
 			}
 
@@ -467,7 +625,7 @@ func (w *WebSocketAgent) connectionManager() {
 			w.mutex.RUnlock()
 
 			if !isConnected {
-				log.Println("Connection check: not connected, attempting to reconnect...")
+// log.Println("Connection check: not connected, attempting to reconnect...")
 
 				w.mutex.Lock()
 				w.authenticated = false
@@ -479,7 +637,7 @@ func (w *WebSocketAgent) connectionManager() {
 
 				// Attempt to reconnect
 				if err := w.connect(); err != nil {
-					log.Printf("Periodic reconnection failed: %v", err)
+// log.Printf("Periodic reconnection failed: %v", err)
 				}
 			}
 

@@ -93,9 +93,9 @@ func NewRoleUseCase(
 	}
 }
 
-// CreateRole creates a new role with ULTRATHINK validation
+// CreateRole creates a new role with comprehensive validation
 func (uc *RoleUseCase) CreateRole(ctx context.Context, req *CreateRoleRequest) (*RoleResponse, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := uc.validator.Validate(req); err != nil {
 		return nil, fmt.Errorf("validation failed: %w", err)
 	}
@@ -132,7 +132,7 @@ func (uc *RoleUseCase) GetRole(ctx context.Context, roleID entities.RoleID, acto
 
 // UpdateRole updates an existing role
 func (uc *RoleUseCase) UpdateRole(ctx context.Context, req *UpdateRoleRequest) (*RoleResponse, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := uc.validator.Validate(req); err != nil {
 		return nil, fmt.Errorf("validation failed: %w", err)
 	}
@@ -189,7 +189,7 @@ func (uc *RoleUseCase) DeleteRole(ctx context.Context, roleID entities.RoleID, a
 
 // AssignRoleToUser assigns a role to a user
 func (uc *RoleUseCase) AssignRoleToUser(ctx context.Context, req *AssignRoleRequest) error {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := uc.validator.Validate(req); err != nil {
 		return fmt.Errorf("validation failed: %w", err)
 	}

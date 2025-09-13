@@ -1,5 +1,5 @@
 // Privycs 2.0 - Main Application Entry
-// ULTRATHINK: Clean initialization with theme support
+// Clean initialization with theme support
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
@@ -31,6 +31,4 @@ initTheme()
 
 // Development helpers
 if (import.meta.env.DEV) {
-  console.log('🚀 Privycs 2.0 - Development Mode')
-  console.log('🔒 Secure.Private.Simple.')
 }

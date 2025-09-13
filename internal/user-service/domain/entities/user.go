@@ -45,7 +45,7 @@ const (
 	RiskLevelCritical RiskLevel = "critical"
 )
 
-// User represents a user entity with ULTRATHINK security
+// User represents a user entity with enterprise security
 type User struct {
 	ID                  UserID                 `json:"id"`
 	Email               string                 `json:"email"`
@@ -83,9 +83,9 @@ type User struct {
 	DeletedAt           *time.Time             `json:"deleted_at,omitempty"`
 }
 
-// NewUserBasic creates a new user with basic parameters and ULTRATHINK validation
+// NewUserBasic creates a new user with basic parameters and comprehensive validation
 func NewUserBasic(email, username string) (*User, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := validateBasicUserInput(email, username); err != nil {
 		return nil, err
 	}
@@ -160,9 +160,9 @@ func (u *User) setDefaultPreferences() {
 	}
 }
 
-// NewUser creates a new user from UserCreation struct with ULTRATHINK validation
+// NewUser creates a new user from UserCreation struct with comprehensive validation
 func NewUser(creation UserCreation) (*User, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := validateUserCreation(creation); err != nil {
 		return nil, err
 	}
@@ -237,7 +237,7 @@ func createCompleteUser(creation UserCreation, userID UserID, passwordHash strin
 
 // Validate validates the user entity
 func (u *User) Validate() error {
-	// ULTRATHINK: Comprehensive validation
+	// Comprehensive validation
 	if u.ID == "" {
 		return fmt.Errorf("user ID cannot be empty")
 	}
@@ -275,7 +275,7 @@ func (u *User) RecordFailedAttempt() {
 	u.FailedAttempts++
 	u.UpdatedAt = time.Now()
 
-	// ULTRATHINK: Progressive lockout
+	// Progressive lockout
 	if u.FailedAttempts >= 5 {
 		lockDuration := time.Duration(u.FailedAttempts-4) * 5 * time.Minute
 		if lockDuration > 24*time.Hour {

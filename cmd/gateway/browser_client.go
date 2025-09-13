@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"net/http"
 	"time"
 
@@ -20,7 +19,7 @@ type BrowserClient struct {
 func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn, err := g.upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("Failed to upgrade browser connection: %v", err)
+// log.Printf("Failed to upgrade browser connection: %v", err)
 		return
 	}
 	defer conn.Close()
@@ -56,7 +55,7 @@ func (c *BrowserClient) handleConnection() {
 			err := c.conn.ReadJSON(&msg)
 			if err != nil {
 				if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-					log.Printf("Browser WebSocket error: %v", err)
+// log.Printf("Browser WebSocket error: %v", err)
 				}
 				done <- true
 				return
@@ -94,7 +93,7 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 	case "get_agents":
 		c.sendAgentList()
 	default:
-		log.Printf("Unknown browser message type: %s", msgType)
+// log.Printf("Unknown browser message type: %s", msgType)
 	}
 }
 
@@ -116,13 +115,13 @@ func (c *BrowserClient) sendMetricsUpdate() {
 	c.gateway.agentsMutex.RLock()
 	defer c.gateway.agentsMutex.RUnlock()
 
-	log.Printf("DEBUG: sendMetricsUpdate - checking %d agents", len(c.gateway.agents))
+// log.Printf("DEBUG: sendMetricsUpdate - checking %d agents", len(c.gateway.agents))
 
 	for agentID, agent := range c.gateway.agents {
 		// Send system metrics
 		systemMetrics := agent.GetSystemMetrics()
 		if systemMetrics != nil && len(systemMetrics) > 0 {
-			log.Printf("DEBUG: Sending system metrics for agent %s", agentID)
+// log.Printf("DEBUG: Sending system metrics for agent %s", agentID)
 			metricsMsg := map[string]interface{}{
 				"agent_id":  agentID,
 				"location":  agent.Location,
@@ -135,7 +134,7 @@ func (c *BrowserClient) sendMetricsUpdate() {
 		// Send VPN metrics separately
 		vpnMetrics := agent.GetVPNMetrics()
 		if vpnMetrics != nil && len(vpnMetrics) > 0 {
-			log.Printf("DEBUG: Sending VPN metrics for agent %s: %+v", agentID, vpnMetrics)
+// log.Printf("DEBUG: Sending VPN metrics for agent %s: %+v", agentID, vpnMetrics)
 			vpnMsg := map[string]interface{}{
 				"agent_id":  agentID,
 				"location":  agent.Location,
@@ -150,7 +149,7 @@ func (c *BrowserClient) sendMetricsUpdate() {
 // subscribeToMetrics subscribes browser to agent metrics
 func (c *BrowserClient) subscribeToMetrics(agentID string) {
 	// TODO: Implement real-time metrics subscription
-	log.Printf("Browser subscribed to metrics for agent: %s", agentID)
+// log.Printf("Browser subscribed to metrics for agent: %s", agentID)
 }
 
 // sendMessage sends a message to browser
@@ -161,11 +160,11 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 		"data":      data,
 	}
 
-	log.Printf("DEBUG: Attempting to send message to browser - Type: %s, Data: %+v", msgType, data)
+// log.Printf("DEBUG: Attempting to send message to browser - Type: %s, Data: %+v", msgType, data)
 
 	if err := c.conn.WriteJSON(msg); err != nil {
-		log.Printf("Failed to send message to browser: %v", err)
+// log.Printf("Failed to send message to browser: %v", err)
 	} else {
-		log.Printf("DEBUG: Successfully sent %s message to browser", msgType)
+// log.Printf("DEBUG: Successfully sent %s message to browser", msgType)
 	}
 }

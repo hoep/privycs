@@ -8,7 +8,7 @@ import (
 )
 
 // UserRepository defines the contract for user data persistence
-// ULTRATHINK: Enterprise repository with advanced querying and security
+// Enterprise repository with advanced querying and security
 type UserRepository interface {
 	// Basic CRUD operations
 	Create(ctx context.Context, user *entities.User) error

@@ -31,7 +31,7 @@ VIOLATIONS=$(gocyclo -over $THRESHOLD . | grep -v "_test.go" || true)
 
 if [ -n "$VIOLATIONS" ]; then
     echo ""
-    echo "❌ Cyclomatic complexity violations found:"
+    echo "Cyclomatic complexity violations found:"
     echo "Functions with complexity > $THRESHOLD:"
     echo ""
     echo "$VIOLATIONS"
@@ -40,5 +40,5 @@ if [ -n "$VIOLATIONS" ]; then
     echo "Consider extracting helper methods or breaking down complex logic."
     exit 1
 else
-    echo "✅ Cyclomatic complexity check passed (threshold: $THRESHOLD)"
+    echo "Cyclomatic complexity check passed (threshold: $THRESHOLD)"
 fi

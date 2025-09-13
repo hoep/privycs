@@ -14,7 +14,7 @@ if [[ -z "$AGENT_ID" ]]; then
     exit 1
 fi
 
-echo "🔐 Creating SECURE agent deployment for: $AGENT_ID"
+echo "Creating SECURE agent deployment for: $AGENT_ID"
 
 # 1. GENERATE UNIQUE JWT TOKEN FOR THIS AGENT
 JWT_SECRET=$(openssl rand -base64 32)
@@ -23,7 +23,7 @@ JWT_HEADER=$(echo -n '{"alg":"HS256","typ":"JWT"}' | base64 | tr -d '=')
 JWT_SIGNATURE=$(echo -n "$JWT_HEADER.$JWT_PAYLOAD" | openssl dgst -sha256 -hmac "$JWT_SECRET" -binary | base64 | tr -d '=')
 JWT_TOKEN="$JWT_HEADER.$JWT_PAYLOAD.$JWT_SIGNATURE"
 
-echo "✅ Unique JWT token generated for $AGENT_ID"
+echo "Unique JWT token generated for $AGENT_ID"
 
 # 2. CREATE AGENT-SPECIFIC CLIENT CERTIFICATE
 if [[ -f "./ssl/ca/privycs-root-ca.key" ]]; then
@@ -70,12 +70,12 @@ EOF
     
     rm -f "/tmp/agent-$AGENT_ID.csr" "/tmp/agent-$AGENT_ID.conf"
     
-    echo "✅ Agent-specific client certificate created"
+    echo "Agent-specific client certificate created"
     MTLS_ENABLED="true"
     CLIENT_CERT="./agent-$AGENT_ID.crt"
     CLIENT_KEY="./agent-$AGENT_ID.key"
 else
-    echo "⚠️ Root CA not found, using JWT-only authentication"
+    echo "Root CA not found, using JWT-only authentication"
     MTLS_ENABLED="false"
     CLIENT_CERT=""
     CLIENT_KEY=""
@@ -142,7 +142,7 @@ cat > "$OUTPUT_DIR/agent-config.json" <<EOF
 }
 EOF
 
-echo "✅ Secure configuration created"
+echo "Secure configuration created"
 
 # 4. CREATE SECURITY SUMMARY
 cat > "$OUTPUT_DIR/SECURITY.md" <<EOF
@@ -169,19 +169,19 @@ $(if [[ "$MTLS_ENABLED" == "true" ]]; then echo "- \`agent-$AGENT_ID.crt\`: Agen
 ## Compromise Scenarios
 
 ### If Root CA is distributed:
-- ❌ Cannot decrypt traffic (only public key)
-- ❌ Cannot impersonate Gateway (needs private key)
-- ✅ Can verify Gateway authenticity
+- Cannot decrypt traffic (only public key)
+- Cannot impersonate Gateway (needs private key)
+- Can verify Gateway authenticity
 
 ### If JWT token is compromised:
-- ⚠️ Attacker can connect as this specific agent
-- ✅ Limited to this agent's permissions only
-- ✅ Can be revoked on Gateway side
+- Attacker can connect as this specific agent
+- Limited to this agent's permissions only
+- Can be revoked on Gateway side
 
 ### If Agent certificate is compromised:
-- ⚠️ Attacker can authenticate as this agent
-- ✅ Limited to this agent only (not other agents)
-- ✅ Can be revoked individually
+- Attacker can authenticate as this agent
+- Limited to this agent only (not other agents)
+- Can be revoked individually
 
 ## Deployment Security
 1. Transfer package over secure channel (SSH/SCP)
@@ -195,17 +195,17 @@ Generated: $(date)
 EOF
 
 echo ""
-echo "🎉 SECURE agent deployment package created!"
-echo "📦 Location: $OUTPUT_DIR/"
+echo "SECURE agent deployment package created!"
+echo "Location: $OUTPUT_DIR/"
 echo ""
-echo "🔒 SECURITY SUMMARY:"
-echo "  - JWT Token: ✅ Unique per agent"
-echo "  - mTLS: ✅ $(if [[ "$MTLS_ENABLED" == "true" ]]; then echo "Enabled"; else echo "Disabled"; fi)"
-echo "  - Certificate Pinning: ✅ Enabled"  
-echo "  - Audit Logging: ✅ Enabled"
+echo "SECURITY SUMMARY:"
+echo "  - JWT Token: Unique per agent"
+echo "  - mTLS: $(if [[ "$MTLS_ENABLED" == "true" ]]; then echo "Enabled"; else echo "Disabled"; fi)"
+echo "  - Certificate Pinning: Enabled"  
+echo "  - Audit Logging: Enabled"
 echo ""
-echo "📋 DEPLOYMENT:"
+echo "DEPLOYMENT:"
 echo "  tar -czf privycs-agent-$AGENT_ID-secure.tar.gz -C '$OUTPUT_DIR' ."
 echo "  scp privycs-agent-$AGENT_ID-secure.tar.gz user@server:/tmp/"
 echo ""
-echo "⚠️ IMPORTANT: Keep agent private keys secure!"
+echo "IMPORTANT: Keep agent private keys secure!"

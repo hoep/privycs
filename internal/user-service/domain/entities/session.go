@@ -32,7 +32,7 @@ const (
 	SessionStatusInactive SessionStatus = "inactive"
 )
 
-// Session represents a user session with ULTRATHINK security
+// Session represents a user session with enterprise security
 type Session struct {
 	ID               SessionID              `json:"id"`
 	UserID           UserID                 `json:"user_id"`
@@ -100,9 +100,9 @@ type SecurityEvent struct {
 	Timestamp   time.Time `json:"timestamp"`
 }
 
-// NewSession creates a new session with ULTRATHINK security
+// NewSession creates a new session with enterprise security
 func NewSession(userID UserID, sessionType SessionType, ip net.IP) (*Session, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if userID == "" {
 		return nil, fmt.Errorf("user ID cannot be empty")
 	}
@@ -119,7 +119,7 @@ func NewSession(userID UserID, sessionType SessionType, ip net.IP) (*Session, er
 	refreshToken := generateSecureToken(64)
 	csrfToken := generateSecureToken(32)
 
-	// ULTRATHINK: Configure timeouts based on session type
+	// Configure timeouts based on session type
 	idleTimeout, absoluteTimeout := getTimeoutsForType(sessionType)
 
 	return &Session{
@@ -155,7 +155,7 @@ func NewSession(userID UserID, sessionType SessionType, ip net.IP) (*Session, er
 
 // Validate validates the session entity
 func (s *Session) Validate() error {
-	// ULTRATHINK: Comprehensive validation
+	// Comprehensive validation
 	if s.ID == "" {
 		return fmt.Errorf("session ID cannot be empty")
 	}
@@ -430,7 +430,7 @@ func isValidSessionStatus(status SessionStatus) bool {
 }
 
 func getTimeoutsForType(sessionType SessionType) (idle time.Duration, absolute time.Duration) {
-	// ULTRATHINK: Security-focused timeout configuration
+	// Security-focused timeout configuration
 	switch sessionType {
 	case SessionTypeWeb:
 		return 30 * time.Minute, 8 * time.Hour

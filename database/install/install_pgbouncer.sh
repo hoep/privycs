@@ -275,7 +275,7 @@ echo ""
 
 # Service status
 echo "Service Status:"
-systemctl is-active pgbouncer && echo "  ✅ PgBouncer service is running" || echo "  ❌ PgBouncer service is stopped"
+systemctl is-active pgbouncer && echo "  PgBouncer service is running" || echo "  PgBouncer service is stopped"
 
 # Load credentials
 if [[ -f ~/.privycs_db_credentials ]]; then
@@ -289,12 +289,12 @@ if [[ -f ~/.privycs_db_credentials ]]; then
             echo ""
             echo "Database Stats:"
             psql -h localhost -p 6432 -U pgbouncer -d pgbouncer -c "SHOW DATABASES;" 2>/dev/null
-        } || echo "  ❌ Could not connect to PgBouncer admin interface"
+        } || echo "  Could not connect to PgBouncer admin interface"
     else
-        echo "  ❓ PgBouncer admin credentials not found"
+        echo "  PgBouncer admin credentials not found"
     fi
 else
-    echo "  ❓ Credentials file not found"
+    echo "  Credentials file not found"
 fi
 
 echo ""

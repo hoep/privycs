@@ -1,5 +1,5 @@
 // Theme Type Definitions - Privycs 2.0
-// ULTRATHINK: Type-safe theme management
+// Type-safe theme management
 
 export interface ColorShade {
   50: string

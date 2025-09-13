@@ -2,7 +2,6 @@ package vpn
 
 import (
 	"database/sql"
-	"log"
 	"net"
 	"os/exec"
 	"strconv"
@@ -107,14 +106,14 @@ func (ws *MetricsWebSocketService) validateCachedGateway(cacheKey, allowedIP str
 
 	if latency > 0 {
 		ws.updateGatewayCache(cacheKey, cached.ip, latency, currentTime)
-		log.Printf("DEBUG: Validated cached gateway %s for %s (%.1fms)", cached.ip, allowedIP, latency)
+// log.Printf("DEBUG: Validated cached gateway %s for %s (%.1fms)", cached.ip, allowedIP, latency)
 		return cached.ip
 	}
 
 	// Gateway failed, remove from cache
 	delete(gatewayCache, cacheKey)
 	delete(lastGatewayCheck, cacheKey)
-	log.Printf("DEBUG: Cached gateway %s for %s failed, will rediscover", cached.ip, allowedIP)
+// log.Printf("DEBUG: Cached gateway %s for %s failed, will rediscover", cached.ip, allowedIP)
 	return ""
 }
 
@@ -138,7 +137,7 @@ func (ws *MetricsWebSocketService) discoverAndCacheGateway(cacheKey, allowedIP s
 	ws.updateGatewayCache(cacheKey, gateway, latency, currentTime)
 	lastGatewayCheck[cacheKey] = currentTime
 
-	log.Printf("DEBUG: Discovered and cached gateway %s for subnet %s (%.1fms)", gateway, allowedIP, latency)
+// log.Printf("DEBUG: Discovered and cached gateway %s for subnet %s (%.1fms)", gateway, allowedIP, latency)
 	return gateway
 }
 
@@ -157,7 +156,7 @@ func (ws *MetricsWebSocketService) getCachedGateway(interfaceName, subnetCIDR st
 
 	if err != nil {
 		if err != sql.ErrNoRows {
-			log.Printf("DEBUG: Error querying cached gateway: %v", err)
+// log.Printf("DEBUG: Error querying cached gateway: %v", err)
 		}
 		return ""
 	}
@@ -177,7 +176,7 @@ func (ws *MetricsWebSocketService) cacheGateway(interfaceName, subnetCIDR, gatew
 	`, ws.agentID, interfaceName, subnetCIDR, gatewayIP, int(latency), "ping")
 
 	if err != nil {
-		log.Printf("DEBUG: Error caching gateway: %v", err)
+// log.Printf("DEBUG: Error caching gateway: %v", err)
 	}
 }
 
@@ -192,7 +191,7 @@ func (ws *MetricsWebSocketService) updateGatewayStats(interfaceName, subnetCIDR,
 	`, ws.agentID, interfaceName, subnetCIDR, pingMs, success)
 
 	if err != nil {
-		log.Printf("DEBUG: Error updating gateway stats: %v", err)
+// log.Printf("DEBUG: Error updating gateway stats: %v", err)
 	}
 }
 
@@ -215,7 +214,7 @@ func (ws *MetricsWebSocketService) parseSubnetBase(subnetCIDR string) string {
 
 	_, ipNet, err := net.ParseCIDR(subnetCIDR)
 	if err != nil {
-		log.Printf("DEBUG: Invalid subnet CIDR %s: %v", subnetCIDR, err)
+// log.Printf("DEBUG: Invalid subnet CIDR %s: %v", subnetCIDR, err)
 		return ""
 	}
 
@@ -242,16 +241,16 @@ func (ws *MetricsWebSocketService) buildGatewayCandidates(baseIP string) []strin
 
 // testGatewayCandidates tests candidate IPs and returns first working gateway
 func (ws *MetricsWebSocketService) testGatewayCandidates(subnetCIDR string, candidates []string) string {
-	log.Printf("DEBUG: Discovering gateway for subnet %s, testing candidates: %v", subnetCIDR, candidates)
+// log.Printf("DEBUG: Discovering gateway for subnet %s, testing candidates: %v", subnetCIDR, candidates)
 
 	for _, candidate := range candidates {
 		if latency := ws.pingTarget(candidate); latency > 0 {
-			log.Printf("DEBUG: Found gateway %s for subnet %s (%.1fms)", candidate, subnetCIDR, latency)
+// log.Printf("DEBUG: Found gateway %s for subnet %s (%.1fms)", candidate, subnetCIDR, latency)
 			return candidate
 		}
 	}
 
-	log.Printf("DEBUG: No gateway found for subnet %s", subnetCIDR)
+// log.Printf("DEBUG: No gateway found for subnet %s", subnetCIDR)
 	return ""
 }
 

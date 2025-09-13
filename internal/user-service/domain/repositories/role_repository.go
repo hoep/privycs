@@ -8,7 +8,7 @@ import (
 )
 
 // RoleRepository defines the contract for role data persistence
-// ULTRATHINK: Enterprise RBAC repository with hierarchical role management
+// Enterprise RBAC repository with hierarchical role management
 type RoleRepository interface {
 	// Basic CRUD operations
 	Create(ctx context.Context, role *entities.Role) error

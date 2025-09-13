@@ -56,6 +56,18 @@ func LoadConfig() (*GatewayConfig, error) {
 						user, pass, host, int(port), name, sslMode)
 				}
 
+				// Latency monitor configuration
+				if latencyConfig, ok := jsonConfig["latency_monitor"].(map[string]interface{}); ok {
+					if providers, ok := latencyConfig["providers"].(map[string]interface{}); ok {
+						config.LatencyProviders = make(map[string]string)
+						for key, value := range providers {
+							if host, ok := value.(string); ok {
+								config.LatencyProviders[key] = host
+							}
+						}
+					}
+				}
+
 				return config, nil
 			}
 		}
@@ -68,7 +80,7 @@ func LoadConfig() (*GatewayConfig, error) {
 		CertFile:           "./ssl/privycs.crt",
 		KeyFile:            "./ssl/privycs.key",
 		CAFile:             "./ssl/ca/privycs-root-ca.crt",
-		DatabaseURL:        "postgres://privycs:privycs123@localhost:5432/privycs?sslmode=disable",
+		DatabaseURL:        "postgres://privycs:privycs_dev_pass@localhost:5432/privycs?sslmode=disable",
 		TLSEnabled:         true,
 		EnableMTLS:         true,
 		HeartbeatInterval:  60 * time.Second,
@@ -115,12 +127,9 @@ func main() {
 
 	// Wait for shutdown signal
 	<-sigChan
-	log.Println("Received shutdown signal")
 
 	// Graceful shutdown
 	if err := gateway.Stop(); err != nil {
 		log.Printf("Error during shutdown: %v", err)
 	}
-
-	log.Println("Gateway shutdown complete")
 }

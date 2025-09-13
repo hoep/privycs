@@ -10,7 +10,7 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Argon2 parameters for ULTRATHINK security
+// Argon2 parameters for enterprise security
 type Argon2Params struct {
 	Memory      uint32
 	Iterations  uint32
@@ -32,7 +32,7 @@ func DefaultArgon2Params() *Argon2Params {
 
 // SetPassword sets the user password with Argon2id hashing
 func (u *User) SetPassword(password string) error {
-	// ULTRATHINK: Password strength validation
+	// Password strength validation
 	if err := validatePasswordStrength(password); err != nil {
 		return fmt.Errorf("password does not meet security requirements")
 	}
@@ -87,7 +87,7 @@ func (u *User) ChangePassword(newPassword string) error {
 }
 
 func validatePasswordStrength(password string) error {
-	// ULTRATHINK: Enterprise password requirements
+	// Enterprise password requirements
 	if len(password) < 12 {
 		return fmt.Errorf("password must be at least 12 characters long")
 	}
@@ -141,7 +141,7 @@ func isValidPassword(password string) bool {
 	return validatePasswordStrength(password) == nil
 }
 
-// hashPassword hashes a password using Argon2id with ULTRATHINK security
+// hashPassword hashes a password using Argon2id with enterprise security
 func hashPassword(password string) (string, error) {
 	params := DefaultArgon2Params()
 

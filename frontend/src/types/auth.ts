@@ -1,5 +1,5 @@
 // Authentication Types - Privycs 2.0
-// ULTRATHINK: Type-safe authentication system
+// Type-safe authentication system
 
 export interface User {
   id: string

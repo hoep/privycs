@@ -74,7 +74,7 @@ func (h *UserManagementHelpers) GetUser(ctx context.Context, userID entities.Use
 
 // UpdateUser updates an existing user
 func (h *UserManagementHelpers) UpdateUser(ctx context.Context, req *UpdateUserRequest) (*UserResponse, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := h.validator.Validate(req); err != nil {
 		return nil, fmt.Errorf("validation failed: %w", err)
 	}
@@ -101,7 +101,7 @@ func (h *UserManagementHelpers) UpdateUser(ctx context.Context, req *UpdateUserR
 
 // ChangePassword changes a user's password
 func (h *UserManagementHelpers) ChangePassword(ctx context.Context, req *ChangePasswordRequest) error {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := h.validator.Validate(req); err != nil {
 		return fmt.Errorf("validation failed: %w", err)
 	}

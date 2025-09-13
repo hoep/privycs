@@ -32,7 +32,7 @@ type Provider struct {
 }
 
 // OAuth2Service implements OAuth2/OIDC provider integration
-// ULTRATHINK: Enterprise-grade OAuth2 with zero hardcoding
+// Enterprise-grade OAuth2 with zero hardcoding
 type OAuth2Service struct {
 	providers  map[string]*Provider
 	httpClient *http.Client
@@ -54,7 +54,7 @@ func NewOAuth2Service() *OAuth2Service {
 }
 
 // RegisterProvider registers an OAuth2/OIDC provider
-// ULTRATHINK: Dynamic provider configuration - no hardcoded values
+// Dynamic provider configuration - no hardcoded values
 func (s *OAuth2Service) RegisterProvider(name string, provider *Provider) error {
 	if name == "" {
 		return fmt.Errorf("provider name cannot be empty")

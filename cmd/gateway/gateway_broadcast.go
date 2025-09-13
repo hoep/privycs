@@ -16,8 +16,6 @@ func (g *Gateway) registerBrowserClient(client *BrowserClient) {
 	if g.systemMetricsChecker != nil {
 		g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
 	}
-
-	log.Printf("Browser client registered, total clients: %d", len(g.browserClients))
 }
 
 // unregisterBrowserClient removes a browser client from broadcasts
@@ -26,7 +24,6 @@ func (g *Gateway) unregisterBrowserClient(client *BrowserClient) {
 	defer g.browserClientsMutex.Unlock()
 
 	delete(g.browserClients, client)
-	log.Printf("Browser client unregistered, remaining clients: %d", len(g.browserClients))
 }
 
 // BroadcastToFrontendClients sends a message to all connected browser clients
@@ -49,9 +46,6 @@ func (g *Gateway) BroadcastToFrontendClients(message map[string]interface{}) {
 	}
 	wg.Wait()
 
-	if len(clients) > 0 {
-		log.Printf("Broadcasted message to %d frontend clients", len(clients))
-	}
 }
 
 // SendMessage sends a message to the browser client

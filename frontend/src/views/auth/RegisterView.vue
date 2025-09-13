@@ -132,7 +132,6 @@ const form = reactive<RegisterData>({
 })
 
 const handleSubmit = async () => {
-  console.log('Register form submitted:', form)
   // TODO: Implement registration logic
 }
 </script>

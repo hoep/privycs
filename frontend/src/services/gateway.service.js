@@ -126,7 +126,6 @@ class GatewayService {
       const ws = new WebSocket(wsUrl)
       
       ws.onopen = () => {
-        console.log(`WebSocket connected to gateway: ${wsUrl}`)
       }
       
       ws.onerror = (error) => {

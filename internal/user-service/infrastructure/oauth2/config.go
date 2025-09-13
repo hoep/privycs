@@ -8,7 +8,7 @@ import (
 )
 
 // OAuth2Config represents OAuth2 service configuration
-// ULTRATHINK: Zero hardcoding - all providers configured via environment
+// Zero hardcoding - all providers configured via environment
 type OAuth2Config struct {
 	Providers map[string]*Provider `json:"providers"`
 	// Global settings
@@ -18,7 +18,7 @@ type OAuth2Config struct {
 }
 
 // LoadConfig loads OAuth2 configuration from environment variables
-// ULTRATHINK: Dynamic configuration without hardcoded provider details
+// Dynamic configuration without hardcoded provider details
 func LoadConfig() (*OAuth2Config, error) {
 	config := &OAuth2Config{
 		Providers:      make(map[string]*Provider),
@@ -170,7 +170,7 @@ func (c *OAuth2Config) getDefaultScopes(provider string) []string {
 }
 
 // LoadPredefinedProviders loads common OAuth2 providers with dynamic configuration
-// ULTRATHINK: Even predefined providers use environment variables
+// Even predefined providers use environment variables
 func LoadPredefinedProviders(service *OAuth2Service) error {
 	// Google OAuth2
 	if isProviderEnabled("google") {

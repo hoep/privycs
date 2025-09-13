@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket Test</title>
+</head>
+<body>
+    <h1>WebSocket Connection Test</h1>
+    <div id="status">Connecting...</div>
+    <div id="messages"></div>
+
+    <script>
+        const wsHost = window.location.hostname || '10.100.10.150'
+        const wsUrl = `ws://${wsHost}:8090/ws/metrics`
+        
+        console.log('🔌 Testing WebSocket URL:', wsUrl)
+        
+        const statusDiv = document.getElementById('status')
+        const messagesDiv = document.getElementById('messages')
+        
+        function addMessage(msg) {
+            const p = document.createElement('p')
+            p.textContent = new Date().toLocaleTimeString() + ': ' + msg
+            messagesDiv.appendChild(p)
+            console.log(msg)
+        }
+        
+        try {
+            const ws = new WebSocket(wsUrl)
+            
+            ws.onopen = () => {
+                statusDiv.textContent = '✅ Connected'
+                statusDiv.style.color = 'green'
+                addMessage('✅ WebSocket connected successfully!')
+            }
+            
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data)
+                    addMessage(`📊 Received: ${data.type} - ${JSON.stringify(data).substring(0, 100)}...`)
+                } catch (e) {
+                    addMessage(`📊 Received: ${event.data.substring(0, 100)}...`)
+                }
+            }
+            
+            ws.onclose = (event) => {
+                statusDiv.textContent = '❌ Disconnected'
+                statusDiv.style.color = 'red'
+                addMessage(`❌ WebSocket closed: ${event.code} - ${event.reason}`)
+            }
+            
+            ws.onerror = (error) => {
+                statusDiv.textContent = '🔥 Error'
+                statusDiv.style.color = 'red'
+                addMessage(`🔥 WebSocket error: ${error.type}`)
+                console.error('WebSocket error:', error)
+            }
+            
+        } catch (error) {
+            statusDiv.textContent = '🔥 Failed to create'
+            statusDiv.style.color = 'red'
+            addMessage(`🔥 Failed to create WebSocket: ${error.message}`)
+            console.error('Failed to create WebSocket:', error)
+        }
+    </script>
+</body>
+</html>

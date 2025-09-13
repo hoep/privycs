@@ -1,5 +1,5 @@
 // Auth Store - Privycs 2.0
-// ULTRATHINK: Centralized authentication state management
+// Centralized authentication state management
 
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'

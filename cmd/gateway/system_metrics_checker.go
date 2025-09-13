@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log"
 	"os"
 	"os/exec"
 	"runtime"
@@ -89,7 +88,7 @@ func NewSystemMetricsChecker(gateway *Gateway) *SystemMetricsChecker {
 
 // Start begins collecting system metrics every 5 seconds
 func (smc *SystemMetricsChecker) Start() error {
-	log.Println("Starting SystemMetricsChecker for Privycs server metrics...")
+// log.Println("Starting SystemMetricsChecker for Privycs server metrics...")
 
 	smc.ticker = time.NewTicker(5 * time.Second)
 
@@ -101,13 +100,13 @@ func (smc *SystemMetricsChecker) Start() error {
 			case <-smc.ticker.C:
 				smc.collectAndSendMetrics()
 			case <-smc.stopCh:
-				log.Println("SystemMetricsChecker stopped")
+// log.Println("SystemMetricsChecker stopped")
 				return
 			}
 		}
 	}()
 
-	log.Println("SystemMetricsChecker started successfully")
+// log.Println("SystemMetricsChecker started successfully")
 	return nil
 }
 
@@ -164,11 +163,11 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	smc.connectedAgentsMu.RLock()
 	systemData.ConnectedAgents = smc.connectedAgents
 	smc.connectedAgentsMu.RUnlock()
-	log.Printf("DEBUG: Connected agents to gateway: %d", systemData.ConnectedAgents)
+// log.Printf("DEBUG: Connected agents to gateway: %d", systemData.ConnectedAgents)
 
 	// Active Network Connections - for the local main server
 	systemData.ActiveConnections = smc.getActiveNetworkConnections()
-	log.Printf("DEBUG: Gateway active network connections: %d", systemData.ActiveConnections)
+// log.Printf("DEBUG: Gateway active network connections: %d", systemData.ActiveConnections)
 
 	// Network Metrics - ONLY eth0, exclude loopback
 	if netStats, err := net.IOCountersWithContext(ctx, true); err == nil && len(netStats) > 0 {
@@ -237,9 +236,6 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 		}
 
 		smc.gateway.BroadcastToFrontendClients(message)
-		log.Printf("DEBUG: SystemMetricsChecker FULL MESSAGE: %+v", message)
-		log.Printf("DEBUG: SystemMetricsChecker sent system metrics - CPU: %.1f%%, Memory: %.1f%%, Agents: %d",
-			systemData.CPUUsage, systemData.MemoryUsage, systemData.ConnectedAgents)
 	}
 }
 
@@ -308,7 +304,7 @@ func (smc *SystemMetricsChecker) getActiveNetworkConnections() int {
 		connections += udpCount
 	}
 
-	log.Printf("DEBUG: Gateway Active connections - TCP: %d, TCP6: %d, UDP: %d, Total: %d", tcpCount, tcp6Count, udpCount, connections)
+// log.Printf("DEBUG: Gateway Active connections - TCP: %d, TCP6: %d, UDP: %d, Total: %d", tcpCount, tcp6Count, udpCount, connections)
 	return connections
 }
 
@@ -361,7 +357,7 @@ func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {
 	totalActivePeers := 0
 	totalAgents := len(smc.gateway.agents)
 
-	log.Printf("DEBUG: getVPNPeerCountFromAgents - checking %d total agents", totalAgents)
+// log.Printf("DEBUG: getVPNPeerCountFromAgents - checking %d total agents", totalAgents)
 	// Code removed - moved to dedicated VPN metrics processor
 	// See gateway VPN metrics handler for proper implementation
 }

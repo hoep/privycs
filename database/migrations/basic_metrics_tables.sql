@@ -1,5 +1,5 @@
 -- Basic Time-Series Tables for Metrics (without TimescaleDB)
--- ULTRATHINK: Simplified version for development
+-- Simplified version for development
 
 -- Network Metrics Time-Series Table
 CREATE TABLE IF NOT EXISTS network_metrics_timeseries (

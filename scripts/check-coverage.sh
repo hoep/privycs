@@ -63,13 +63,13 @@ check_system_deps
 # Run tests with coverage
 echo "Running go test with coverage..."
 if ! go test $TEST_TAGS -coverprofile="$COVERAGE_FILE" -covermode=atomic ./...; then
-    echo "❌ Tests failed"
+    echo "Tests failed"
     exit 1
 fi
 
 # Check if coverage file was generated
 if [ ! -f "$COVERAGE_FILE" ]; then
-    echo "❌ Coverage file not generated"
+    echo "Coverage file not generated"
     exit 1
 fi
 
@@ -77,7 +77,7 @@ fi
 COVERAGE=$(go tool cover -func="$COVERAGE_FILE" | grep total | awk '{print $3}' | sed 's/%//')
 
 if [ -z "$COVERAGE" ]; then
-    echo "❌ Unable to calculate coverage"
+    echo "Unable to calculate coverage"
     exit 1
 fi
 
@@ -89,7 +89,7 @@ echo "Required threshold: ${THRESHOLD}%"
 
 if [ "$COVERAGE_INT" -lt "$THRESHOLD" ]; then
     echo ""
-    echo "❌ Coverage check failed!"
+    echo "Coverage check failed!"
     echo "Current: ${COVERAGE}%, Required: ${THRESHOLD}%"
     echo ""
     
@@ -105,7 +105,7 @@ if [ "$COVERAGE_INT" -lt "$THRESHOLD" ]; then
     
     exit 1
 else
-    echo "✅ Coverage check passed: ${COVERAGE}%"
+    echo "Coverage check passed: ${COVERAGE}%"
 fi
 
 # Clean up

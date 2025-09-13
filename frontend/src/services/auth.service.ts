@@ -1,5 +1,5 @@
 // Auth Service - Privycs 2.0
-// ULTRATHINK: gRPC-based authentication service
+// gRPC-based authentication service
 
 import type { 
   LoginCredentials, 

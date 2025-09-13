@@ -40,6 +40,7 @@ type Gateway struct {
 	tlsConfig            *tls.Config
 	apiHandlers          *APIHandlers
 	systemMetricsChecker *SystemMetricsChecker
+	latencyMonitor       *LatencyMonitor
 	browserClients       map[*BrowserClient]bool
 	browserClientsMutex  sync.RWMutex
 	// Throughput tracking for rate calculation
@@ -61,6 +62,7 @@ type GatewayConfig struct {
 	HeartbeatInterval  time.Duration
 	MetricsWriteBuffer int
 	EnableDebug        bool
+	LatencyProviders   map[string]string
 }
 
 // NewGateway creates a new gateway instance
@@ -93,6 +95,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize SystemMetricsChecker for local Privycs server metrics
 	gateway.systemMetricsChecker = NewSystemMetricsChecker(gateway)
 
+	// Initialize LatencyMonitor for network latency monitoring
+	gateway.latencyMonitor = NewLatencyMonitor(config)
+
 	return gateway, nil
 }
 
@@ -109,7 +114,6 @@ func configureTLS(config *GatewayConfig) *tls.Config {
 
 	if config.EnableMTLS && config.CAFile != "" {
 		tlsConfig.ClientAuth = tls.RequireAndVerifyClientCert
-		log.Println("mTLS enabled - requiring client certificates")
 	}
 
 	return tlsConfig
@@ -126,7 +130,6 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	g.agentsMutex.Lock()
 	defer g.agentsMutex.Unlock()
 	g.agents[agent.ID] = agent
-	log.Printf("Agent registered: %s (Total: %d)", agent.ID, len(g.agents))
 
 	// Update SystemMetricsChecker with new agent count
 	if g.systemMetricsChecker != nil {
@@ -144,7 +147,6 @@ func (g *Gateway) UnregisterAgent(agentID string) {
 		metrics := agent.GetAndClearMetrics()
 		g.flushMetrics(agentID, metrics)
 		delete(g.agents, agentID)
-		log.Printf("Agent removed: %s (Total: %d)", agentID, len(g.agents))
 
 		// Update SystemMetricsChecker with new agent count
 		if g.systemMetricsChecker != nil {
@@ -198,13 +200,18 @@ func (g *Gateway) GetDashboardStats() map[string]interface{} {
 	activeAgents := len(g.agents)
 	g.agentsMutex.RUnlock()
 
+	dbStatus := false
+	if g.dbManager != nil {
+		dbStatus = g.dbManager.HealthCheck()
+	}
+	
 	return map[string]interface{}{
 		"active_agents":   activeAgents,
 		"total_servers":   activeAgents,
 		"active_vpns":     0, // TODO: Implement VPN tracking
 		"total_users":     0, // TODO: Implement user tracking
 		"gateway_status":  "operational",
-		"database_status": g.dbManager.HealthCheck(),
+		"database_status": dbStatus,
 	}
 }
 
@@ -224,15 +231,27 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 	if len(metrics) == 0 {
 		return
 	}
+	
+	// Skip database writes if database is not available
+	if g.dbManager == nil {
+		log.Printf("Database not available, skipping metrics storage for agent %s", agentID)
+		return
+	}
 
 	// Separate metrics by type
-	var networkMetrics, systemMetrics []GatewayMessage
+	var networkMetrics, systemMetrics, vpnMetrics []GatewayMessage
 	for _, m := range metrics {
 		switch m.Data["metric_type"] {
 		case "network":
 			networkMetrics = append(networkMetrics, m)
 		case "system":
 			systemMetrics = append(systemMetrics, m)
+		case "vpn", "agent_metrics", "":
+			// Most current agent metrics come without explicit type or as "vpn"
+			vpnMetrics = append(vpnMetrics, m)
+		default:
+			// Unknown type - treat as VPN metrics (current agent behavior)
+			vpnMetrics = append(vpnMetrics, m)
 		}
 	}
 
@@ -243,10 +262,8 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 	if err := g.dbManager.WriteSystemMetrics(agentID, systemMetrics); err != nil {
 		log.Printf("Failed to write system metrics: %v", err)
 	}
-
-	total := len(networkMetrics) + len(systemMetrics)
-	if total > 0 {
-		log.Printf("Wrote %d metrics to database for agent %s", total, agentID)
+	if err := g.dbManager.WriteVPNMetrics(agentID, vpnMetrics); err != nil {
+		log.Printf("Failed to write VPN metrics: %v", err)
 	}
 }
 
@@ -268,6 +285,7 @@ func (g *Gateway) Start() error {
 	router.HandleFunc("/api/dashboard/stats", g.apiHandlers.HandleDashboardStats)
 	router.HandleFunc("/api/servers", g.apiHandlers.HandleServers)
 	router.HandleFunc("/api/interfaces", g.apiHandlers.HandleInterfaces)
+	router.HandleFunc("/api/v1/latency", g.latencyMonitor.HandleLatencyAPI)
 	router.HandleFunc("/health", g.apiHandlers.HandleHealth)
 
 	// Configure CORS
@@ -295,18 +313,20 @@ func (g *Gateway) Start() error {
 		log.Printf("Warning: Failed to start SystemMetricsChecker: %v", err)
 	}
 
+	// Start LatencyMonitor for network latency monitoring  
+	if err := g.latencyMonitor.Start(); err != nil {
+		log.Printf("Warning: Failed to start LatencyMonitor: %v", err)
+	}
+
 	if g.config.TLSEnabled {
-		log.Printf("Starting WSS C&C Gateway on %s:%d (HTTPS/WSS)", g.config.Host, g.config.Port)
 		return g.httpServer.ListenAndServeTLS(g.config.CertFile, g.config.KeyFile)
 	} else {
-		log.Printf("Starting WebSocket C&C Gateway on %s:%d (HTTP/WS)", g.config.Host, g.config.Port)
 		return g.httpServer.ListenAndServe()
 	}
 }
 
 // Stop gracefully stops the gateway
 func (g *Gateway) Stop() error {
-	log.Println("Stopping gateway...")
 
 	// Close all agent connections
 	g.agentsMutex.Lock()

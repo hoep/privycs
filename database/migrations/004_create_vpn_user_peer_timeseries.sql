@@ -1,5 +1,5 @@
 -- VPN, User & Peer Time-Series Tables for Complete Monitoring
--- ULTRATHINK: Enterprise monitoring needs comprehensive time-series data
+-- Enterprise monitoring needs comprehensive time-series data
 
 -- VPN Interface Metrics Time-Series
 CREATE TABLE vpn_interface_metrics_timeseries (

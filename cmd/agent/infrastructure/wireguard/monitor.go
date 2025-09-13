@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"database/sql"
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"os/exec"
@@ -87,17 +86,17 @@ func NewWireGuardMonitor(dbConnString, agentID string, checkInterval time.Durati
 		configTimestamps: make(map[string]int64),
 	}
 
-	log.Printf("WireGuard monitor initialized for agent %s with %v check interval", agentID, checkInterval)
+// log.Printf("WireGuard monitor initialized for agent %s with %v check interval", agentID, checkInterval)
 	return monitor, nil
 }
 
 // Start begins monitoring WireGuard configurations
 func (m *WireGuardMonitor) Start() {
-	log.Printf("Starting WireGuard monitoring for agent %s", m.agentID)
+// log.Printf("Starting WireGuard monitoring for agent %s", m.agentID)
 
 	// Initial sync
 	if err := m.syncConfigurations(); err != nil {
-		log.Printf("Error during initial sync: %v", err)
+// log.Printf("Error during initial sync: %v", err)
 	}
 
 	ticker := time.NewTicker(m.checkInterval)
@@ -107,13 +106,13 @@ func (m *WireGuardMonitor) Start() {
 		select {
 		case <-ticker.C:
 			if err := m.checkAndSync(); err != nil {
-				log.Printf("Error checking WireGuard configs: %v", err)
+// log.Printf("Error checking WireGuard configs: %v", err)
 			}
 			if err := m.collectMetrics(); err != nil {
-				log.Printf("Error collecting WireGuard metrics: %v", err)
+// log.Printf("Error collecting WireGuard metrics: %v", err)
 			}
 		case <-m.stopChan:
-			log.Printf("Stopping WireGuard monitoring for agent %s", m.agentID)
+// log.Printf("Stopping WireGuard monitoring for agent %s", m.agentID)
 			return
 		}
 	}
@@ -145,7 +144,7 @@ func (m *WireGuardMonitor) checkAndSync() error {
 	for _, file := range configFiles {
 		info, err := os.Stat(file)
 		if err != nil {
-			log.Printf("Error stating file %s: %v", file, err)
+// log.Printf("Error stating file %s: %v", file, err)
 			continue
 		}
 
@@ -154,7 +153,7 @@ func (m *WireGuardMonitor) checkAndSync() error {
 
 		if oldMtime, exists := m.configTimestamps[file]; !exists || oldMtime != mtime {
 			hasChanges = true
-			log.Printf("Detected change in %s (old: %d, new: %d)", file, oldMtime, mtime)
+// log.Printf("Detected change in %s (old: %d, new: %d)", file, oldMtime, mtime)
 		}
 	}
 
@@ -162,7 +161,7 @@ func (m *WireGuardMonitor) checkAndSync() error {
 	for file := range m.configTimestamps {
 		if _, exists := currentConfigs[file]; !exists {
 			hasChanges = true
-			log.Printf("Detected deletion of %s", file)
+// log.Printf("Detected deletion of %s", file)
 		}
 	}
 
@@ -196,7 +195,7 @@ func (m *WireGuardMonitor) listConfigFiles() ([]string, error) {
 
 // syncConfigurations syncs all WireGuard configurations to the database
 func (m *WireGuardMonitor) syncConfigurations() error {
-	log.Printf("Syncing WireGuard configurations for agent %s", m.agentID)
+// log.Printf("Syncing WireGuard configurations for agent %s", m.agentID)
 
 	configFiles, err := m.listConfigFiles()
 	if err != nil {
@@ -208,7 +207,7 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 		"UPDATE wireguard_interfaces SET status = 'inactive' WHERE agent_id = $1",
 		m.agentID,
 	); err != nil {
-		log.Printf("Error marking interfaces as inactive: %v", err)
+// log.Printf("Error marking interfaces as inactive: %v", err)
 	}
 
 	for _, configFile := range configFiles {
@@ -217,7 +216,7 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 		// Parse configuration file
 		iface, err := m.parseConfigFile(configFile)
 		if err != nil {
-			log.Printf("Error parsing %s: %v", configFile, err)
+// log.Printf("Error parsing %s: %v", configFile, err)
 			continue
 		}
 
@@ -242,13 +241,13 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 
 		// Save to database
 		if err := m.saveInterface(iface); err != nil {
-			log.Printf("Error saving interface %s: %v", interfaceName, err)
+// log.Printf("Error saving interface %s: %v", interfaceName, err)
 		}
 	}
 
 	// Delete interfaces that no longer have config files
 	if err := m.cleanupDeletedInterfaces(configFiles); err != nil {
-		log.Printf("Error cleaning up deleted interfaces: %v", err)
+// log.Printf("Error cleaning up deleted interfaces: %v", err)
 	}
 
 	return nil
@@ -562,13 +561,13 @@ func (m *WireGuardMonitor) cleanupDeletedInterfaces(currentConfigFiles []string)
 
 	// Delete interfaces that no longer exist
 	for _, name := range toDelete {
-		log.Printf("Deleting interface %s (config file removed)", name)
+// log.Printf("Deleting interface %s (config file removed)", name)
 		_, err := m.db.Exec(
 			"DELETE FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2",
 			m.agentID, name,
 		)
 		if err != nil {
-			log.Printf("Error deleting interface %s: %v", name, err)
+// log.Printf("Error deleting interface %s: %v", name, err)
 		}
 	}
 
@@ -586,23 +585,23 @@ func (m *WireGuardMonitor) collectMetrics() error {
 		// Get runtime stats from wg show
 		stats, err := m.getInterfaceStats(iface)
 		if err != nil {
-			log.Printf("Error getting stats for %s: %v", iface, err)
+// log.Printf("Error getting stats for %s: %v", iface, err)
 			continue
 		}
 
 		// Update peer status and collect metrics
 		if err := m.updatePeerMetrics(iface, stats); err != nil {
-			log.Printf("Error updating peer metrics for %s: %v", iface, err)
+// log.Printf("Error updating peer metrics for %s: %v", iface, err)
 		}
 
 		// Measure latency to connected peers
 		if err := m.measurePeerLatency(iface); err != nil {
-			log.Printf("Error measuring latency for %s: %v", iface, err)
+// log.Printf("Error measuring latency for %s: %v", iface, err)
 		}
 
 		// Store time series metrics
 		if err := m.storeMetrics(iface, stats); err != nil {
-			log.Printf("Error storing metrics for %s: %v", iface, err)
+// log.Printf("Error storing metrics for %s: %v", iface, err)
 		}
 	}
 
@@ -733,7 +732,7 @@ func (m *WireGuardMonitor) updatePeerMetrics(interfaceName string, stats *Interf
 			interfaceID, peerPubKey,
 		)
 		if err != nil {
-			log.Printf("Error updating peer %s: %v", peerPubKey, err)
+// log.Printf("Error updating peer %s: %v", peerPubKey, err)
 		}
 	}
 
@@ -792,7 +791,7 @@ func (m *WireGuardMonitor) measurePeerLatency(interfaceName string) error {
 				latency, peerID,
 			)
 			if err != nil {
-				log.Printf("Error updating latency for peer %d: %v", peerID, err)
+// log.Printf("Error updating latency for peer %d: %v", peerID, err)
 			}
 		}
 	}
@@ -892,7 +891,7 @@ func (m *WireGuardMonitor) storeMetrics(interfaceName string, stats *InterfaceSt
 			rxBytes, txBytes, latency, handshakeSecondsAgo,
 		)
 		if err != nil {
-			log.Printf("Error storing peer metrics: %v", err)
+// log.Printf("Error storing peer metrics: %v", err)
 		}
 	}
 

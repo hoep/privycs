@@ -3,7 +3,6 @@ package timeseries
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -96,13 +95,13 @@ func NewMetricsCollector(dbConnString, agentID string, collectionInterval time.D
 		stopChan: make(chan struct{}),
 	}
 
-	log.Printf("Metrics collector initialized for agent %s with %v interval", agentID, collectionInterval)
+// log.Printf("Metrics collector initialized for agent %s with %v interval", agentID, collectionInterval)
 	return collector, nil
 }
 
 // Start begins the metrics collection process
 func (mc *MetricsCollector) Start() {
-	log.Printf("Starting metrics collection for agent %s", mc.agentID)
+// log.Printf("Starting metrics collection for agent %s", mc.agentID)
 
 	ticker := time.NewTicker(mc.interval)
 	defer ticker.Stop()
@@ -111,10 +110,10 @@ func (mc *MetricsCollector) Start() {
 		select {
 		case <-ticker.C:
 			if err := mc.collectAndStore(); err != nil {
-				log.Printf("Error collecting metrics: %v", err)
+// log.Printf("Error collecting metrics: %v", err)
 			}
 		case <-mc.stopChan:
-			log.Printf("Stopping metrics collection for agent %s", mc.agentID)
+// log.Printf("Stopping metrics collection for agent %s", mc.agentID)
 			return
 		}
 	}
@@ -135,11 +134,11 @@ func (mc *MetricsCollector) collectAndStore() error {
 	// Collect network interface metrics
 	networkMetrics, err := mc.collectNetworkMetrics(now)
 	if err != nil {
-		log.Printf("Error collecting network metrics: %v", err)
+// log.Printf("Error collecting network metrics: %v", err)
 	} else {
 		for _, metric := range networkMetrics {
 			if err := mc.storeNetworkMetric(metric); err != nil {
-				log.Printf("Error storing network metric: %v", err)
+// log.Printf("Error storing network metric: %v", err)
 			}
 		}
 	}
@@ -147,10 +146,10 @@ func (mc *MetricsCollector) collectAndStore() error {
 	// Collect system-wide metrics
 	systemMetric, err := mc.collectSystemMetrics(now)
 	if err != nil {
-		log.Printf("Error collecting system metrics: %v", err)
+// log.Printf("Error collecting system metrics: %v", err)
 	} else {
 		if err := mc.storeSystemMetric(systemMetric); err != nil {
-			log.Printf("Error storing system metric: %v", err)
+// log.Printf("Error storing system metric: %v", err)
 		}
 	}
 

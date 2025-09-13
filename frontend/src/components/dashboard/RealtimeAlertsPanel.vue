@@ -305,40 +305,31 @@ function formatAlertValue(alert) {
 }
 
 function handleAlertAction(action, alert) {
-  console.log('Alert action triggered:', action.action, 'for alert:', alert.id)
   
   // Handle predefined actions
   switch (action.action) {
     case 'view_processes':
       // Navigate to processes view
-      console.log('Navigate to processes view')
       break
     case 'view_cpu_details':
       // Navigate to CPU details
-      console.log('Navigate to CPU details')
       break
     case 'view_memory_details':
       // Navigate to memory details
-      console.log('Navigate to memory details')
       break
     case 'free_memory':
       // Trigger memory cleanup
-      console.log('Trigger memory cleanup')
       break
     case 'check_vpn_config':
       // Navigate to VPN configuration
-      console.log('Navigate to VPN configuration')
       break
     case 'restart_vpn':
       // Restart VPN service
-      console.log('Restart VPN service')
       break
     case 'check_interface':
       // Check network interface
-      console.log('Check network interface:', action.params?.interface)
       break
     default:
-      console.log('Custom action:', action.action)
   }
 }
 

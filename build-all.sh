@@ -18,7 +18,7 @@ BIN_DIR="$SCRIPT_DIR/bin"
 # Create bin directory
 mkdir -p "$BIN_DIR"
 
-echo -e "${BLUE}🔨 Building All Privycs Binaries${NC}"
+echo -e "${BLUE}Building All Privycs Binaries${NC}"
 echo "================================="
 echo "Target directory: $BIN_DIR"
 echo ""
@@ -32,16 +32,16 @@ build_binary() {
     echo -e "${YELLOW}Building $name...${NC}"
     if [ -n "$extra_files" ]; then
         if go build -o "$BIN_DIR/$name" "$cmd_path" $extra_files; then
-            echo -e "${GREEN}✅ $name built successfully${NC}"
+            echo -e "${GREEN}$name built successfully${NC}"
         else
-            echo -e "${RED}❌ Failed to build $name${NC}"
+            echo -e "${RED}Failed to build $name${NC}"
             return 1
         fi
     else
         if go build -o "$BIN_DIR/$name" "$cmd_path"; then
-            echo -e "${GREEN}✅ $name built successfully${NC}"
+            echo -e "${GREEN}$name built successfully${NC}"
         else
-            echo -e "${RED}❌ Failed to build $name${NC}"
+            echo -e "${RED}Failed to build $name${NC}"
             return 1
         fi
     fi
@@ -51,11 +51,11 @@ build_binary() {
 cd "$SCRIPT_DIR"
 
 # Ensure dependencies are up to date
-echo -e "${YELLOW}🔄 Updating dependencies...${NC}"
+echo -e "${YELLOW}Updating dependencies...${NC}"
 go mod tidy
 
 # Build all binaries
-echo -e "${YELLOW}📦 Building binaries...${NC}"
+echo -e "${YELLOW}Building binaries...${NC}"
 
 # Core services
 build_binary "agent" "cmd/agent/main.go" "cmd/agent/config.go"
@@ -69,9 +69,9 @@ for service in api-gateway user-service vpn-service security-service monitoring-
 done
 
 echo ""
-echo -e "${GREEN}🎉 Build completed successfully!${NC}"
+echo -e "${GREEN}Build completed successfully!${NC}"
 echo ""
-echo -e "${BLUE}📋 Built binaries:${NC}"
+echo -e "${BLUE}Built binaries:${NC}"
 ls -la "$BIN_DIR/"
 echo ""
-echo -e "${BLUE}🚀 Ready to start with: ./privycs-start.sh${NC}"
+echo -e "${BLUE}Ready to start with: ./privycs-start.sh${NC}"

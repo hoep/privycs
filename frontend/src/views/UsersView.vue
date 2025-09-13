@@ -168,7 +168,6 @@ const loadUsersData = async () => {
     onlineUsers.value = activeUsers.value // Same as active for now
     pendingUsers.value = 0 // Would need to implement pending status
     
-    console.log('Real users data loaded:', data)
   } catch (error) {
     console.error('Failed to load users data:', error)
     // Keep empty arrays if API fails - no fake data fallback
@@ -177,7 +176,6 @@ const loadUsersData = async () => {
 
 onMounted(() => {
   loadUsersData()
-  console.log('Users page mounted - loading real data')
 })
 
 function getBadgeClass(status: string) {

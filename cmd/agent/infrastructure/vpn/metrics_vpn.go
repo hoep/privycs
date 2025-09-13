@@ -3,7 +3,6 @@ package vpn
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"math"
 	"os/exec"
 	"strconv"
@@ -44,7 +43,7 @@ func (ws *MetricsWebSocketService) getVPNMetrics() VPNMetrics {
 		lastKnownVPNMetrics = &metrics
 	} else if lastKnownVPNMetrics != nil {
 		// Use cached metrics if current ones are all zero
-		log.Printf("DEBUG: Using cached VPN metrics due to zero values")
+// log.Printf("DEBUG: Using cached VPN metrics due to zero values")
 		return *lastKnownVPNMetrics
 	}
 
@@ -154,7 +153,7 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromDB() []VPNInterface
 		ws.agentID,
 	)
 	if err != nil {
-		log.Printf("Error querying interface metrics: %v", err)
+// log.Printf("Error querying interface metrics: %v", err)
 		return interfaces
 	}
 	defer rows.Close()
@@ -172,7 +171,7 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromDB() []VPNInterface
 			&iface.TxBytes,
 		)
 		if err != nil {
-			log.Printf("Error scanning interface metrics: %v", err)
+// log.Printf("Error scanning interface metrics: %v", err)
 			continue
 		}
 		if lastHandshake.Valid {
@@ -242,7 +241,7 @@ func (ws *MetricsWebSocketService) parseByteValue(input string) uint64 {
 
 // getVPNTrafficMetrics calculates VPN traffic statistics
 func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
-	log.Printf("DEBUG: getVPNTrafficMetrics() called, ws.db == nil? %v", ws.db == nil)
+// log.Printf("DEBUG: getVPNTrafficMetrics() called, ws.db == nil? %v", ws.db == nil)
 
 	if ws.db == nil {
 		return ws.getVPNTrafficMetricsFromProc()
@@ -251,7 +250,7 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
 }
 
 func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromProc() VPNTrafficMetrics {
-	log.Printf("DEBUG: Using fallback /proc/net/dev path (no database)")
+// log.Printf("DEBUG: Using fallback /proc/net/dev path (no database)")
 
 	var totalRx, totalTx uint64
 	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{rx+=$2; tx+=$10} END {print rx, tx}' 2>/dev/null || echo '0 0'")
@@ -265,7 +264,7 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromProc() VPNTrafficMetr
 	}
 
 	throughputValue, throughputUnit, throughputMbps := ws.formatThroughputValue(totalRx, totalTx)
-	log.Printf("DEBUG: VPN Traffic - RX: %d, TX: %d, Throughput: %.1f %s", totalRx, totalTx, throughputValue, throughputUnit)
+// log.Printf("DEBUG: VPN Traffic - RX: %d, TX: %d, Throughput: %.1f %s", totalRx, totalTx, throughputValue, throughputUnit)
 
 	return VPNTrafficMetrics{
 		TotalRxBytes:    totalRx,
@@ -289,12 +288,12 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromDB() VPNTrafficMetric
 	).Scan(&totalRx, &totalTx)
 
 	if err != nil {
-		log.Printf("Error querying VPN traffic metrics: %v", err)
+// log.Printf("Error querying VPN traffic metrics: %v", err)
 		// Return cached metrics if available
 		metricsCacheMutex.RLock()
 		defer metricsCacheMutex.RUnlock()
 		if lastKnownTraffic != nil {
-			log.Printf("DEBUG: Using cached traffic metrics due to DB error")
+// log.Printf("DEBUG: Using cached traffic metrics due to DB error")
 			return *lastKnownTraffic
 		}
 		return VPNTrafficMetrics{}
@@ -422,13 +421,13 @@ var (
 
 // getVPNPerformanceMetrics calculates VPN performance indicators
 func (ws *MetricsWebSocketService) getVPNPerformanceMetrics() VPNPerformanceMetrics {
-	log.Printf("DEBUG: getVPNPerformanceMetrics() called")
+// log.Printf("DEBUG: getVPNPerformanceMetrics() called")
 	// Real packet loss calculation from interface statistics
 	packetLoss := ws.calculateRealPacketLoss()
-	log.Printf("DEBUG: Real packet loss calculated: %.1f%%", packetLoss)
+// log.Printf("DEBUG: Real packet loss calculated: %.1f%%", packetLoss)
 
 	latency := ws.calculateAverageLatency()
-	log.Printf("DEBUG: Calculated average latency: %d ms", latency)
+// log.Printf("DEBUG: Calculated average latency: %d ms", latency)
 
 	return VPNPerformanceMetrics{
 		LatencyMs:           float64(latency),
@@ -447,7 +446,7 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 	if !lastPacketLossTime.IsZero() && currentTime.Sub(lastPacketLossTime) < 5*time.Second && lastKnownPacketLoss > 0 {
 		cachedValue := lastKnownPacketLoss
 		metricsCacheMutex.RUnlock()
-		log.Printf("DEBUG: Using cached packet loss: %.1f%%", cachedValue)
+// log.Printf("DEBUG: Using cached packet loss: %.1f%%", cachedValue)
 		return cachedValue
 	}
 	metricsCacheMutex.RUnlock()
@@ -455,13 +454,13 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{errors+=$3+$11; packets+=$2+$10} END {if(packets>0) print (errors/packets)*100; else print 0}'")
 	output, err := cmd.Output()
 	if err != nil {
-		log.Printf("DEBUG: calculateRealPacketLoss() command error: %v", err)
+// log.Printf("DEBUG: calculateRealPacketLoss() command error: %v", err)
 		// Return cached value if available
 		metricsCacheMutex.RLock()
 		if lastKnownPacketLoss > 0 {
 			cachedValue := lastKnownPacketLoss
 			metricsCacheMutex.RUnlock()
-			log.Printf("DEBUG: Using cached packet loss due to error: %.1f%%", cachedValue)
+// log.Printf("DEBUG: Using cached packet loss due to error: %.1f%%", cachedValue)
 			return cachedValue
 		}
 		metricsCacheMutex.RUnlock()
@@ -476,7 +475,7 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 		if lastKnownPacketLoss > 0 {
 			cachedValue := lastKnownPacketLoss
 			metricsCacheMutex.RUnlock()
-			log.Printf("DEBUG: Using cached packet loss due to parse error: %.1f%%", cachedValue)
+// log.Printf("DEBUG: Using cached packet loss due to parse error: %.1f%%", cachedValue)
 			return cachedValue
 		}
 		metricsCacheMutex.RUnlock()
@@ -491,20 +490,20 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 		lastKnownPacketLoss = result
 		lastPacketLossTime = currentTime
 		metricsCacheMutex.Unlock()
-		log.Printf("DEBUG: Cached new packet loss value: %.1f%%", result)
+// log.Printf("DEBUG: Cached new packet loss value: %.1f%%", result)
 	} else if result == 0 {
 		// If current is 0, use cached if available
 		metricsCacheMutex.RLock()
 		if lastKnownPacketLoss > 0 && currentTime.Sub(lastPacketLossTime) < 30*time.Second {
 			cachedValue := lastKnownPacketLoss
 			metricsCacheMutex.RUnlock()
-			log.Printf("DEBUG: Using cached packet loss instead of 0: %.1f%%", cachedValue)
+// log.Printf("DEBUG: Using cached packet loss instead of 0: %.1f%%", cachedValue)
 			return cachedValue
 		}
 		metricsCacheMutex.RUnlock()
 	}
 
-	log.Printf("DEBUG: Real packet loss calculation - Raw: %s, Parsed: %.1f, Final: %.1f", packetLossStr, packetLoss, result)
+// log.Printf("DEBUG: Real packet loss calculation - Raw: %s, Parsed: %.1f, Final: %.1f", packetLossStr, packetLoss, result)
 	return result
 }
 
@@ -513,7 +512,7 @@ func (ws *MetricsWebSocketService) calculatePacketLossPerInterface() map[string]
 	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg'")
 	output, err := cmd.Output()
 	if err != nil {
-		log.Printf("DEBUG: calculatePacketLossPerInterface() command error: %v", err)
+// log.Printf("DEBUG: calculatePacketLossPerInterface() command error: %v", err)
 		return make(map[string]float64)
 	}
 
@@ -544,7 +543,7 @@ func (ws *MetricsWebSocketService) calculatePacketLossPerInterface() map[string]
 		txErrors, txErr2 := strconv.ParseFloat(fields[11], 64)  // TX errors
 
 		if rxErr1 != nil || rxErr2 != nil || txErr1 != nil || txErr2 != nil {
-			log.Printf("DEBUG: Error parsing interface %s stats", interfaceName)
+// log.Printf("DEBUG: Error parsing interface %s stats", interfaceName)
 			continue
 		}
 
@@ -560,8 +559,8 @@ func (ws *MetricsWebSocketService) calculatePacketLossPerInterface() map[string]
 		packetLoss = math.Max(0, math.Min(100, math.Round(packetLoss*10)/10))
 		interfacePacketLoss[interfaceName] = packetLoss
 
-		log.Printf("DEBUG: Interface %s - Packets: %.0f, Errors: %.0f, Loss: %.1f%%",
-			interfaceName, totalPackets, totalErrors, packetLoss)
+		// log.Printf("DEBUG: Interface %s - Packets: %.0f, Errors: %.0f, Loss: %.1f%%",
+		//	interfaceName, totalPackets, totalErrors, packetLoss)
 	}
 
 	return interfacePacketLoss
@@ -572,7 +571,7 @@ func (ws *MetricsWebSocketService) calculateAverageLatency() int {
 	// Load gateways from configuration with fallback
 	gateways, err := loadNetworkConstants()
 	if err != nil {
-		log.Printf("DEBUG: Error loading network constants, using config-based fallback: %v", err)
+// log.Printf("DEBUG: Error loading network constants, using config-based fallback: %v", err)
 		gateways = loadFallbackGateways()
 	}
 
@@ -600,7 +599,7 @@ func (ws *MetricsWebSocketService) calculateAverageLatency() int {
 
 // calculateLatencyAsync performs ping calculation in background
 func (ws *MetricsWebSocketService) calculateLatencyAsync(startTime time.Time) {
-	log.Printf("DEBUG: Calculating fresh latency async...")
+// log.Printf("DEBUG: Calculating fresh latency async...")
 	lastLatencyCheck = startTime
 
 	// Get active WireGuard peer IPs
@@ -611,7 +610,7 @@ func (ws *MetricsWebSocketService) calculateLatencyAsync(startTime time.Time) {
 	peerIPs = append(peerIPs, routingGateways...)
 
 	if len(peerIPs) == 0 {
-		log.Printf("DEBUG: No active WireGuard peer IPs found, using fallback targets")
+// log.Printf("DEBUG: No active WireGuard peer IPs found, using fallback targets")
 		// Load fallback targets from configuration
 		if fallbackTargets, err := vpnConfigLoader.LoadFallbackTargets(); err == nil {
 			peerIPs = fallbackTargets
@@ -626,15 +625,15 @@ func (ws *MetricsWebSocketService) calculateLatencyAsync(startTime time.Time) {
 		if latency > 0 {
 			totalLatency += latency
 			count++
-			log.Printf("DEBUG: Pinged %s: %.1f ms", target, latency)
+// log.Printf("DEBUG: Pinged %s: %.1f ms", target, latency)
 		}
 	}
 
 	if count > 0 {
 		lastVPNLatency = int(totalLatency / float64(count))
-		log.Printf("DEBUG: New average latency calculated: %d ms (from %d targets)", lastVPNLatency, count)
+// log.Printf("DEBUG: New average latency calculated: %d ms (from %d targets)", lastVPNLatency, count)
 	} else {
-		log.Printf("DEBUG: Ping failed, keeping last latency: %d ms", lastVPNLatency)
+// log.Printf("DEBUG: Ping failed, keeping last latency: %d ms", lastVPNLatency)
 	}
 }
 
@@ -709,7 +708,7 @@ func (ws *MetricsWebSocketService) isRecentHandshake(handshakeStr string) bool {
 		return false
 	}
 
-	log.Printf("DEBUG: Checking handshake: '%s'", handshakeStr)
+// log.Printf("DEBUG: Checking handshake: '%s'", handshakeStr)
 
 	// Parse the handshake time string to determine if peer is active
 	// WireGuard shows: "X seconds ago", "X minutes ago", "X hours ago", "X days ago"
@@ -728,22 +727,22 @@ func (ws *MetricsWebSocketService) isRecentHandshake(handshakeStr string) bool {
 	// Consider peers active if handshake was within last 3 hours
 	switch {
 	case strings.Contains(parts[1], "second"):
-		log.Printf("DEBUG: Handshake '%s' considered ACTIVE (seconds)", handshakeStr)
+// log.Printf("DEBUG: Handshake '%s' considered ACTIVE (seconds)", handshakeStr)
 		return true
 	case strings.Contains(parts[1], "minute"):
-		log.Printf("DEBUG: Handshake '%s' considered ACTIVE (minutes)", handshakeStr)
+// log.Printf("DEBUG: Handshake '%s' considered ACTIVE (minutes)", handshakeStr)
 		return true
 	case strings.Contains(parts[1], "hour"):
 		// Active if less than 3 hours
 		if value <= 3 {
-			log.Printf("DEBUG: Handshake '%s' considered ACTIVE (%d hours)", handshakeStr, value)
+// log.Printf("DEBUG: Handshake '%s' considered ACTIVE (%d hours)", handshakeStr, value)
 			return true
 		}
-		log.Printf("DEBUG: Handshake '%s' considered INACTIVE (%d hours)", handshakeStr, value)
+// log.Printf("DEBUG: Handshake '%s' considered INACTIVE (%d hours)", handshakeStr, value)
 		return false
 	default:
 		// Days or anything else is considered inactive
-		log.Printf("DEBUG: Handshake '%s' considered INACTIVE", handshakeStr)
+// log.Printf("DEBUG: Handshake '%s' considered INACTIVE", handshakeStr)
 		return false
 	}
 }
@@ -753,11 +752,11 @@ func (ws *MetricsWebSocketService) getActivePeerIPs() []string {
 	cmd := exec.Command("sudo", "wg", "show", "all")
 	output, err := cmd.Output()
 	if err != nil {
-		log.Printf("DEBUG: getActivePeerIPs() wg command error: %v", err)
+// log.Printf("DEBUG: getActivePeerIPs() wg command error: %v", err)
 		return nil
 	}
 
-	log.Printf("DEBUG: wg show output length: %d bytes", len(output))
+// log.Printf("DEBUG: wg show output length: %d bytes", len(output))
 	lines := strings.Split(string(output), "\n")
 	return ws.parseActivePeerIPs(lines)
 }
@@ -781,12 +780,12 @@ func (ws *MetricsWebSocketService) parseActivePeerIPs(lines []string) []string {
 	// Handle last peer after the loop
 	if isActivePeer && len(currentPeerIPs) > 0 {
 		peerIPs = append(peerIPs, currentPeerIPs...)
-		for _, ip := range currentPeerIPs {
-			log.Printf("DEBUG: Found active peer IP: %s", ip)
+		for _ = range currentPeerIPs {
+// log.Printf("DEBUG: Found active peer IP: %s", ip)
 		}
 	}
 
-	log.Printf("DEBUG: Total active peer IPs found: %d", len(peerIPs))
+// log.Printf("DEBUG: Total active peer IPs found: %d", len(peerIPs))
 	return peerIPs
 }
 
@@ -797,8 +796,8 @@ func (ws *MetricsWebSocketService) processPeerLine(line string, peerIPs []string
 		// When starting a new peer, add previous peer's IPs if it was active
 		if isActivePeer && len(currentPeerIPs) > 0 {
 			peerIPs = append(peerIPs, currentPeerIPs...)
-			for _, ip := range currentPeerIPs {
-				log.Printf("DEBUG: Found active peer IP: %s", ip)
+			for _ = range currentPeerIPs {
+// log.Printf("DEBUG: Found active peer IP: %s", ip)
 			}
 		}
 		isActivePeer = false
@@ -831,9 +830,9 @@ func (ws *MetricsWebSocketService) extractAllowedIPs(line string) []string {
 
 		if subnet == "32" && (strings.HasPrefix(ip, "10.") || strings.HasPrefix(ip, "192.168.")) {
 			currentPeerIPs = append(currentPeerIPs, ip)
-			log.Printf("DEBUG: Found pingable host IP: %s (from %s)", ip, ipRange)
+// log.Printf("DEBUG: Found pingable host IP: %s (from %s)", ip, ipRange)
 		} else if subnet != "32" {
-			log.Printf("DEBUG: Skipping network range: %s (subnet /%s)", ip, subnet)
+// log.Printf("DEBUG: Skipping network range: %s (subnet /%s)", ip, subnet)
 		}
 	}
 

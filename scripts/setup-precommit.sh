@@ -34,9 +34,9 @@ pre-commit install
 # Run a test to ensure everything works
 echo "Testing pre-commit configuration..."
 if pre-commit run --all-files; then
-    echo "✅ Pre-commit setup completed successfully!"
+    echo "Pre-commit setup completed successfully!"
 else
-    echo "⚠️  Pre-commit setup completed with warnings"
+    echo "Pre-commit setup completed with warnings"
     echo "Some checks failed - this is normal for the initial setup"
     echo "Run 'pre-commit run --all-files' to see detailed results"
 fi

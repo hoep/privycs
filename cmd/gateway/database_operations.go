@@ -3,7 +3,6 @@ package main
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"time"
 )
 
@@ -14,121 +13,213 @@ type DatabaseManager struct {
 
 // NewDatabaseManager creates a new database manager
 func NewDatabaseManager(connectionString string) (*DatabaseManager, error) {
+	fmt.Printf("DEBUG: Attempting database connection with: %s\n", connectionString)
+	
 	db, err := sql.Open("postgres", connectionString)
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to database: %w", err)
+		return nil, fmt.Errorf("failed to open database connection: %w", err)
 	}
 
-	// Test connection
+	// Set connection pool settings BEFORE ping
+	db.SetMaxOpenConns(1)  // Reduce to 1 for testing
+	db.SetMaxIdleConns(1)  // Reduce to 1 for testing
+	db.SetConnMaxLifetime(30 * time.Second)  // Shorter lifetime for testing
+	
+	fmt.Printf("DEBUG: Testing database connection...\n")
+	
+	// Test connection with timeout
 	if err := db.Ping(); err != nil {
+		db.Close()  // Close connection on ping failure
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
+	
+	fmt.Printf("DEBUG: Database connection successful!\n")
 
-	// Set connection pool settings
-	db.SetMaxOpenConns(25)
-	db.SetMaxIdleConns(5)
-	db.SetConnMaxLifetime(5 * time.Minute)
-
-	log.Println("Connected to PostgreSQL database")
+// log.Println("Connected to PostgreSQL database")
 	return &DatabaseManager{db: db}, nil
 }
 
-// WriteNetworkMetrics writes network metrics to database
+// WriteNetworkMetrics writes network metrics to network_metrics_timeseries table
 func (dm *DatabaseManager) WriteNetworkMetrics(agentID string, metrics []GatewayMessage) error {
 	if len(metrics) == 0 {
 		return nil
 	}
-
-	tx, err := dm.db.Begin()
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-
-	stmt, err := tx.Prepare(`
-		INSERT INTO network_metrics_timeseries 
-		(timestamp, server_id, interface_name, bytes_received, bytes_sent, 
-		 packets_received, packets_sent, errors_in, errors_out, drop_in, drop_out)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-	`)
-	if err != nil {
-		return fmt.Errorf("failed to prepare statement: %w", err)
-	}
-	defer stmt.Close()
 
 	for _, metric := range metrics {
 		if metric.Data["metric_type"] != "network" {
 			continue
 		}
 
-		_, err = stmt.Exec(
-			metric.Timestamp,
-			agentID,
-			metric.Data["interface_name"],
-			metric.Data["bytes_received"],
-			metric.Data["bytes_sent"],
-			metric.Data["packets_received"],
-			metric.Data["packets_sent"],
-			metric.Data["errors_in"],
-			metric.Data["errors_out"],
-			metric.Data["drop_in"],
-			metric.Data["drop_out"],
-		)
+		_, err := dm.db.Exec(`
+			INSERT INTO network_metrics_timeseries (
+				time, agent_id, interface_name, rx_bytes, tx_bytes, 
+				rx_packets, tx_packets, interface_status, 
+				interface_speed_mbps, system_uptime_seconds
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		`, 
+			metric.Timestamp, agentID, 
+			getStringValue(metric.Data, "interface_name", "unknown"),
+			getInt64Value(metric.Data, "bytes_received", 0),
+			getInt64Value(metric.Data, "bytes_sent", 0),
+			getInt64Value(metric.Data, "packets_received", 0),
+			getInt64Value(metric.Data, "packets_sent", 0),
+			getStringValue(metric.Data, "interface_status", "unknown"),
+			getIntValue(metric.Data, "interface_speed_mbps", 0),
+			getIntValue(metric.Data, "system_uptime_seconds", 0))
+		
 		if err != nil {
-			log.Printf("Failed to insert network metric: %v", err)
+			return fmt.Errorf("failed to write network metric: %w", err)
 		}
 	}
 
-	return tx.Commit()
+	return nil
 }
 
-// WriteSystemMetrics writes system metrics to database
+// WriteSystemMetrics writes system metrics to system_metrics_timeseries table
 func (dm *DatabaseManager) WriteSystemMetrics(agentID string, metrics []GatewayMessage) error {
 	if len(metrics) == 0 {
 		return nil
 	}
-
-	tx, err := dm.db.Begin()
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-
-	stmt, err := tx.Prepare(`
-		INSERT INTO system_metrics_timeseries 
-		(timestamp, server_id, cpu_usage, memory_usage, memory_total, 
-		 disk_usage, disk_total, load_average, process_count, uptime_seconds)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-	`)
-	if err != nil {
-		return fmt.Errorf("failed to prepare statement: %w", err)
-	}
-	defer stmt.Close()
 
 	for _, metric := range metrics {
 		if metric.Data["metric_type"] != "system" {
 			continue
 		}
 
-		_, err = stmt.Exec(
-			metric.Timestamp,
-			agentID,
-			metric.Data["cpu_usage"],
-			metric.Data["memory_usage"],
-			metric.Data["memory_total"],
-			metric.Data["disk_usage"],
-			metric.Data["disk_total"],
-			metric.Data["load_average"],
-			metric.Data["process_count"],
-			metric.Data["uptime_seconds"],
-		)
+		_, err := dm.db.Exec(`
+			INSERT INTO system_metrics_timeseries (
+				time, agent_id, cpu_usage_percent, cpu_cores,
+				memory_total_bytes, memory_used_bytes, memory_available_bytes, memory_used_percent,
+				network_total_rx_bytes, network_total_tx_bytes, network_active_connections, network_interfaces_count,
+				vpn_active_connections, vpn_total_peers, vpn_interfaces_count,
+				system_uptime_seconds, system_load_avg_1m, system_load_avg_5m, system_load_avg_15m, system_processes
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+		`, 
+			metric.Timestamp, agentID, 
+			getFloat64Value(metric.Data, "cpu_usage", 0.0),
+			getIntValue(metric.Data, "cpu_cores", 0),
+			getInt64Value(metric.Data, "memory_total", 0),
+			getInt64Value(metric.Data, "memory_used", 0),
+			getInt64Value(metric.Data, "memory_available", 0),
+			getFloat64Value(metric.Data, "memory_usage", 0.0),
+			getInt64Value(metric.Data, "network_total_rx_bytes", 0),
+			getInt64Value(metric.Data, "network_total_tx_bytes", 0),
+			getIntValue(metric.Data, "network_active_connections", 0),
+			getIntValue(metric.Data, "network_interfaces_count", 0),
+			getIntValue(metric.Data, "vpn_active_connections", 0),
+			getIntValue(metric.Data, "vpn_total_peers", 0),
+			getIntValue(metric.Data, "vpn_interfaces_count", 0),
+			getIntValue(metric.Data, "uptime_seconds", 0),
+			getFloat64Value(metric.Data, "load_average_1m", 0.0),
+			getFloat64Value(metric.Data, "load_average_5m", 0.0),
+			getFloat64Value(metric.Data, "load_average_15m", 0.0),
+			getIntValue(metric.Data, "process_count", 0))
+		
 		if err != nil {
-			log.Printf("Failed to insert system metric: %v", err)
+			return fmt.Errorf("failed to write system metric: %w", err)
 		}
 	}
 
-	return tx.Commit()
+	return nil
 }
+
+// WriteVPNMetrics writes VPN metrics to wireguard_metrics_timeseries table
+func (dm *DatabaseManager) WriteVPNMetrics(agentID string, metrics []GatewayMessage) error {
+	if len(metrics) == 0 {
+		return nil
+	}
+
+	for _, metric := range metrics {
+		if metric.Data["metric_type"] != "vpn" && metric.Data["metric_type"] != "agent_metrics" && metric.Data["metric_type"] != "" {
+			continue
+		}
+
+		_, err := dm.db.Exec(`
+			INSERT INTO wireguard_metrics_timeseries (
+				time, agent_id, interface_name, peer_public_key,
+				rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
+				latency_ms, last_handshake_seconds_ago, connected_peers, total_peers
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		`, 
+			metric.Timestamp, agentID, 
+			getStringValue(metric.Data, "interface_name", "wg0"),
+			nilIfEmpty(getStringValue(metric.Data, "peer_public_key", "")),
+			getInt64Value(metric.Data, "total_rx", 0),
+			getInt64Value(metric.Data, "total_tx", 0),
+			getInt64Value(metric.Data, "rx_rate", 0),
+			getInt64Value(metric.Data, "tx_rate", 0),
+			getFloat64Value(metric.Data, "latency_ms", 0.0),
+			getIntValue(metric.Data, "last_handshake_seconds_ago", 0),
+			getIntValue(metric.Data, "connected_peers", 0),
+			getIntValue(metric.Data, "total_peers", 0))
+		
+		if err != nil {
+			return fmt.Errorf("failed to write VPN metric: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// Helper functions for safe type conversion
+func getStringValue(data map[string]interface{}, key string, fallback string) string {
+	if value, exists := data[key]; exists && value != nil {
+		if str, ok := value.(string); ok {
+			return str
+		}
+	}
+	return fallback
+}
+
+func getIntValue(data map[string]interface{}, key string, fallback int) int {
+	if value, exists := data[key]; exists && value != nil {
+		switch v := value.(type) {
+		case int:
+			return v
+		case int64:
+			return int(v)
+		case float64:
+			return int(v)
+		}
+	}
+	return fallback
+}
+
+func getInt64Value(data map[string]interface{}, key string, fallback int64) int64 {
+	if value, exists := data[key]; exists && value != nil {
+		switch v := value.(type) {
+		case int64:
+			return v
+		case int:
+			return int64(v)
+		case float64:
+			return int64(v)
+		}
+	}
+	return fallback
+}
+
+func getFloat64Value(data map[string]interface{}, key string, fallback float64) float64 {
+	if value, exists := data[key]; exists && value != nil {
+		switch v := value.(type) {
+		case float64:
+			return v
+		case int:
+			return float64(v)
+		case int64:
+			return float64(v)
+		}
+	}
+	return fallback
+}
+
+func nilIfEmpty(s string) interface{} {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
 
 // GetLatestMetrics retrieves latest metrics from database
 func (dm *DatabaseManager) GetLatestMetrics(agentID string, limit int) ([]map[string]interface{}, error) {

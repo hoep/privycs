@@ -37,9 +37,9 @@ func NewUserCreationHelpers(
 	}
 }
 
-// CreateUser creates a new user with ULTRATHINK security
+// CreateUser creates a new user with enterprise security
 func (h *UserCreationHelpers) CreateUser(ctx context.Context, req *CreateUserRequest) (*UserResponse, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := h.validator.Validate(req); err != nil {
 		return nil, fmt.Errorf("validation failed: %w", err)
 	}

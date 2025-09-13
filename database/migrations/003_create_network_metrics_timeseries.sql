@@ -1,5 +1,5 @@
 -- Network Metrics Time-Series Table for Real-Time Throughput Calculation
--- ULTRATHINK: Professional monitoring requires timestamped data for delta calculations
+-- Professional monitoring requires timestamped data for delta calculations
 
 CREATE EXTENSION IF NOT EXISTS timescaledb CASCADE;
 

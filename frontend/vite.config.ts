@@ -39,5 +39,17 @@ export default defineConfig({
         }
       }
     }
+  },
+  esbuild: {
+    sourcemap: false
+  },
+  optimizeDeps: {
+    include: ['vue'],
+    esbuildOptions: {
+      sourcemap: false
+    }
+  },
+  css: {
+    devSourcemap: false
   }
 })

@@ -8,7 +8,7 @@ import (
 )
 
 // SessionRepository defines the contract for session data persistence
-// ULTRATHINK: Enterprise session management with security and analytics
+// Enterprise session management with security and analytics
 type SessionRepository interface {
 	// Basic CRUD operations
 	Create(ctx context.Context, session *entities.Session) error

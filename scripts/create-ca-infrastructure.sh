@@ -12,12 +12,12 @@ CERT_VALIDITY=365   # 1 year for server certificates
 
 mkdir -p "$CA_DIR" "$CERTS_DIR"
 
-echo "🏛️ Creating Privycs Certificate Authority Infrastructure"
+echo "Creating Privycs Certificate Authority Infrastructure"
 
 # 1. CREATE ROOT CA PRIVATE KEY
 openssl genrsa -out "$CA_DIR/privycs-root-ca.key" 4096
 chmod 600 "$CA_DIR/privycs-root-ca.key"
-echo "✅ Root CA private key created"
+echo "Root CA private key created"
 
 # 2. CREATE ROOT CA CERTIFICATE
 cat > "$CA_DIR/ca.conf" <<EOF
@@ -43,7 +43,7 @@ authorityKeyIdentifier = keyid:always,issuer
 EOF
 
 openssl req -new -x509 -key "$CA_DIR/privycs-root-ca.key" -out "$CA_DIR/privycs-root-ca.crt" -days "$VALIDITY_DAYS" -config "$CA_DIR/ca.conf" -extensions ca_ext
-echo "✅ Root CA certificate created (valid for $VALIDITY_DAYS days)"
+echo "Root CA certificate created (valid for $VALIDITY_DAYS days)"
 
 # 3. CREATE GATEWAY CERTIFICATE
 openssl genrsa -out "$CERTS_DIR/gateway.key" 2048
@@ -84,14 +84,14 @@ openssl req -new -key "$CERTS_DIR/gateway.key" -out "$CERTS_DIR/gateway.csr" -co
 
 # Sign Gateway Certificate with Root CA
 openssl x509 -req -in "$CERTS_DIR/gateway.csr" -CA "$CA_DIR/privycs-root-ca.crt" -CAkey "$CA_DIR/privycs-root-ca.key" -CAcreateserial -out "$CERTS_DIR/gateway.crt" -days "$CERT_VALIDITY" -extensions gateway_ext -extfile "$CERTS_DIR/gateway.conf"
-echo "✅ Gateway certificate created and signed"
+echo "Gateway certificate created and signed"
 
 # 4. CREATE AGENT CERTIFICATE TEMPLATE FUNCTION
 create_agent_cert() {
     local agent_id="$1"
     local agent_hostname="$2"
     
-    echo "📡 Creating certificate for Agent: $agent_id ($agent_hostname)"
+    echo "Creating certificate for Agent: $agent_id ($agent_hostname)"
     
     openssl genrsa -out "$CERTS_DIR/agent-$agent_id.key" 2048
     chmod 600 "$CERTS_DIR/agent-$agent_id.key"
@@ -132,7 +132,7 @@ EOF
     # Cleanup CSR
     rm -f "$CERTS_DIR/agent-$agent_id.csr" "$CERTS_DIR/agent-$agent_id.conf"
     
-    echo "✅ Agent certificate created: agent-$agent_id.crt"
+    echo "Agent certificate created: agent-$agent_id.crt"
 }
 
 # Create default agent certificate
@@ -142,9 +142,9 @@ create_agent_cert "001" "localhost"
 rm -f "$CERTS_DIR/gateway.csr" "$CERTS_DIR/gateway.conf"
 
 echo ""
-echo "🎉 Certificate Authority Infrastructure Created!"
+echo "Certificate Authority Infrastructure Created!"
 echo ""
-echo "📋 FILES CREATED:"
+echo "FILES CREATED:"
 echo "Root CA:"
 echo "  - $CA_DIR/privycs-root-ca.crt (distribute to ALL agents)"
 echo "  - $CA_DIR/privycs-root-ca.key (KEEP SECURE on main server)"
@@ -157,7 +157,7 @@ echo "Agent Example:"
 echo "  - $CERTS_DIR/agent-001.crt (Agent client certificate)"
 echo "  - $CERTS_DIR/agent-001.key (Agent private key)"
 echo ""
-echo "🔧 DEPLOYMENT INSTRUCTIONS:"
+echo "DEPLOYMENT INSTRUCTIONS:"
 echo "1. Main Server (Gateway):"
 echo "   - Use: gateway.crt + gateway.key"
 echo "   - Keep: privycs-root-ca.key (for signing new agent certificates)"
@@ -166,6 +166,6 @@ echo "2. Remote Agent Servers:"
 echo "   - Copy: privycs-root-ca.crt (to trust Gateway certificates)"
 echo "   - Copy: agent-XXX.crt + agent-XXX.key (for mTLS authentication)"
 echo ""
-echo "📝 To create additional agent certificates:"
+echo "To create additional agent certificates:"
 echo "   create_agent_cert \"server-02\" \"192.168.1.100\""
 echo "   create_agent_cert \"berlin-office\" \"office.company.com\""

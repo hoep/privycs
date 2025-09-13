@@ -170,7 +170,6 @@ const loadInterfacesData = async () => {
     uploadSpeed.value = '0 B/s'
     downloadSpeed.value = '0 B/s'
     
-    console.log('Real interfaces data loaded:', data)
   } catch (error) {
     console.error('Failed to load interfaces data:', error)
     // Keep empty arrays if API fails - no fake data fallback
@@ -179,7 +178,6 @@ const loadInterfacesData = async () => {
 
 onMounted(() => {
   loadInterfacesData()
-  console.log('Interfaces page mounted - loading real data')
 })
 </script>
 

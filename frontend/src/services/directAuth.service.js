@@ -15,7 +15,6 @@ class DirectAuthService {
    */
   async login(credentials) {
     try {
-      console.log('Direct login attempt:', credentials.email)
 
       // For now, let's implement client-side validation using the same logic as the gRPC service
       // This is a temporary solution until we get gRPC-Web working properly
@@ -67,7 +66,6 @@ class DirectAuthService {
       const accessToken = this.generateToken('access', user.id)
       const refreshToken = this.generateToken('refresh', user.id)
 
-      console.log('Login successful for:', user.email)
 
       return {
         success: true,
@@ -122,7 +120,6 @@ class DirectAuthService {
    */
   async logout(sessionId) {
     try {
-      console.log('Logout request for session:', sessionId)
       
       // In a real implementation, revoke the session
       return { success: true }

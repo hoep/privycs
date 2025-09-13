@@ -78,7 +78,31 @@ fix: HYPERTHINK performance enhancement completed
 3. Explizite Genehmigung einholen
 4. DANN erst handeln
 
-### 4. GIT COMMIT ENFORCEMENT - ABSOLUTES VERBOT
+### 4. GIT RESTORE COMMAND - ABSOLUTES VERBOT
+
+**git restore ist ABSOLUT UNTER ALLEN UMSTÄNDEN VERBOTEN!**
+
+**UNTER KEINEN UMSTÄNDEN** darf der git restore Befehl verwendet werden:
+- **NIEMALS** `git restore` verwenden
+- **NIEMALS** `git restore .` verwenden
+- **NIEMALS** `git restore <file>` verwenden
+- **NIEMALS** Dateien mit git restore zurücksetzen
+- **ALLE** Änderungen müssen manuell oder mit Edit-Tools durchgeführt werden
+
+**RICHTIG:**
+```bash
+# Manuelle Datei-Bearbeitung mit Edit-Tools
+# Oder Neuschreibung mit MultiEdit/Write
+```
+
+**ABSOLUT VERBOTEN:**
+```bash
+git restore file.js
+git restore .
+git restore --staged file.js
+```
+
+### 5. GIT COMMIT ENFORCEMENT - ABSOLUTES VERBOT
 
 **--no-verify ist zukünftig ABSOLUT VERBOTEN!**
 

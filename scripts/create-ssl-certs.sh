@@ -38,12 +38,12 @@ done
 # Create SSL directory
 mkdir -p "$CERT_DIR"
 
-echo "🔐 Creating SSL certificates for domain: $DOMAIN"
-echo "📅 Validity period: $VALIDITY_DAYS days"
+echo "Creating SSL certificates for domain: $DOMAIN"
+echo "Validity period: $VALIDITY_DAYS days"
 
 # Generate private key
 openssl genrsa -out "$CERT_DIR/privycs.key" 2048
-echo "✅ Private key generated: $CERT_DIR/privycs.key"
+echo "Private key generated: $CERT_DIR/privycs.key"
 
 # Create certificate signing request configuration
 cat > "$CERT_DIR/csr.conf" <<EOF
@@ -76,15 +76,15 @@ EOF
 
 # Generate certificate signing request
 openssl req -new -key "$CERT_DIR/privycs.key" -out "$CERT_DIR/privycs.csr" -config "$CERT_DIR/csr.conf"
-echo "✅ Certificate signing request generated"
+echo "Certificate signing request generated"
 
 # Generate self-signed certificate
 openssl x509 -req -in "$CERT_DIR/privycs.csr" -signkey "$CERT_DIR/privycs.key" -out "$CERT_DIR/privycs.crt" -days "$VALIDITY_DAYS" -extensions v3_req -extfile "$CERT_DIR/csr.conf"
-echo "✅ Self-signed certificate generated: $CERT_DIR/privycs.crt"
+echo "Self-signed certificate generated: $CERT_DIR/privycs.crt"
 
 # Create PEM bundle (certificate + private key)
 cat "$CERT_DIR/privycs.crt" "$CERT_DIR/privycs.key" > "$CERT_DIR/privycs.pem"
-echo "✅ PEM bundle created: $CERT_DIR/privycs.pem"
+echo "PEM bundle created: $CERT_DIR/privycs.pem"
 
 # Set proper permissions
 chmod 600 "$CERT_DIR/privycs.key"
@@ -93,13 +93,13 @@ chmod 644 "$CERT_DIR/privycs.pem"
 
 # Display certificate information
 echo ""
-echo "📋 CERTIFICATE INFORMATION:"
+echo "CERTIFICATE INFORMATION:"
 openssl x509 -in "$CERT_DIR/privycs.crt" -text -noout | grep -A2 "Subject:"
 openssl x509 -in "$CERT_DIR/privycs.crt" -text -noout | grep -A10 "Subject Alternative Name"
 openssl x509 -in "$CERT_DIR/privycs.crt" -noout -dates
 
 echo ""
-echo "🔧 INTEGRATION INSTRUCTIONS:"
+echo "INTEGRATION INSTRUCTIONS:"
 echo "Gateway TLS Config:"
 echo "  CertFile: \"$CERT_DIR/privycs.crt\""
 echo "  KeyFile:  \"$CERT_DIR/privycs.key\""
@@ -112,4 +112,4 @@ echo "  TLSInsecureSkipVerify: true  // für self-signed certificates"
 rm -f "$CERT_DIR/csr.conf" "$CERT_DIR/privycs.csr"
 
 echo ""
-echo "🎉 SSL certificates successfully created in $CERT_DIR/"
+echo "SSL certificates successfully created in $CERT_DIR/"

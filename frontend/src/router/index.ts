@@ -1,5 +1,5 @@
 // Router Configuration - Privycs 2.0
-// ULTRATHINK: Structured routing with authentication guards
+// Structured routing with authentication guards
 
 import { createRouter, createWebHistory, RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -189,7 +189,6 @@ router.beforeEach(async (to, from, next) => {
 router.afterEach((to, from) => {
   // Track page view (integrate with analytics service)
   if (import.meta.env.PROD) {
-    console.log('Page view:', to.path)
     // TODO: Send to analytics service
   }
 })

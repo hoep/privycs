@@ -127,7 +127,7 @@ func NewAuthUseCase(
 
 // Login authenticates a user and creates a session
 func (uc *AuthUseCase) Login(ctx context.Context, req *LoginRequest) (*LoginResponse, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if err := uc.validator.Validate(req); err != nil {
 		return nil, fmt.Errorf("validation failed: %w", err)
 	}

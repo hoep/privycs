@@ -62,9 +62,9 @@ type RoleHierarchy struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
-// NewRole creates a new role with ULTRATHINK validation
+// NewRole creates a new role with comprehensive validation
 func NewRole(name, displayName, description string) (*Role, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if name == "" {
 		return nil, fmt.Errorf("role name cannot be empty")
 	}
@@ -97,7 +97,7 @@ func NewRole(name, displayName, description string) (*Role, error) {
 
 // Validate validates the role entity
 func (r *Role) Validate() error {
-	// ULTRATHINK: Comprehensive validation
+	// Comprehensive validation
 	if r.ID == "" {
 		return fmt.Errorf("role ID cannot be empty")
 	}

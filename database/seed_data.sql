@@ -1,5 +1,5 @@
 -- Privycs 2.0 Demo Data
--- ULTRATHINK: Enterprise seed data for development
+-- Enterprise seed data for development
 
 -- Demo users with realistic data
 INSERT INTO users (

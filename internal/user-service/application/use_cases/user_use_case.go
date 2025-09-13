@@ -121,7 +121,7 @@ func NewUserUseCase(
 	}
 }
 
-// CreateUser creates a new user with ULTRATHINK security
+// CreateUser creates a new user with enterprise security
 func (uc *UserUseCase) CreateUser(ctx context.Context, req *CreateUserRequest) (*UserResponse, error) {
 	return uc.creationHelpers.CreateUser(ctx, req)
 }

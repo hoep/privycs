@@ -35,14 +35,12 @@ func NewAgent(serverID, location string, apiPort int) *Agent {
 	return NewAgentWithPorts(serverID, location, apiPort, 8081)
 }
 
-// NewAgentWithPorts creates a new agent instance with custom ports
+// NewAgentWithPorts creates a new agent instance - all communication via Gateway WebSocket
 func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Agent {
 	// Initialize core services
 	vpnManager := vpn.NewAgentVPNManager(serverID, location)
-	deploymentService := vpn.NewRemoteDeploymentService(vpnManager, apiPort)
-	metricsService := createMetricsService(vpnManager, serverID, metricsPort)
-
-	// Initialize WebSocket connection to gateway
+	
+	// All communication via Gateway WebSocket - no need for HTTP services
 	wsAgent := initWebSocketAgent(serverID, location)
 	metricsCollector := initWSMetricsCollector(serverID, location, wsAgent, vpnManager)
 	wireguardMonitor := initWireGuardMonitor("", serverID) // No DB connection needed
@@ -51,8 +49,8 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 		serverID:          serverID,
 		location:          location,
 		vpnManager:        vpnManager,
-		deploymentService: deploymentService,
-		metricsService:    metricsService,
+		deploymentService: nil, // Removed - using Gateway WebSocket commands
+		metricsService:    nil, // Removed - using Gateway WebSocket
 		metricsCollector:  metricsCollector,
 		wireguardMonitor:  wireguardMonitor,
 		wsAgent:           wsAgent,
@@ -62,14 +60,7 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 	}
 }
 
-// createMetricsService creates and initializes the metrics service
-func createMetricsService(vpnManager *vpn.AgentVPNManager, serverID string, port int) *vpn.MetricsWebSocketService {
-	service, err := vpn.NewMetricsWebSocketService(vpnManager, "", serverID, port)
-	if err != nil {
-		log.Fatalf("Failed to create metrics service: %v", err)
-	}
-	return service
-}
+// createMetricsService - REMOVED: Using Gateway WebSocket for all communication
 
 // initMetricsCollector initializes the metrics collector
 func initMetricsCollector(dbConnString, serverID string) *timeseries.MetricsCollector {
@@ -97,7 +88,6 @@ func initWireGuardMonitor(dbConnString, serverID string) *wireguard.WireGuardMon
 
 // initWebSocketAgent initializes the WebSocket agent for gateway connection
 func initWebSocketAgent(serverID, location string) *WebSocketAgent {
-	log.Printf("DEBUG: Starting WebSocket agent initialization for %s at %s", serverID, location)
 	config, err := loadPrivycsConfig()
 	if err != nil {
 		log.Printf("Warning: Failed to load config for WebSocket agent: %v", err)
@@ -160,28 +150,16 @@ func (a *Agent) Start(ctx context.Context) error {
 	}
 	log.Println("VPN manager initialized successfully")
 
-	// Start remote deployment service
-	if err := a.deploymentService.Start(ctx); err != nil {
-		return fmt.Errorf("failed to start deployment service: %w", err)
-	}
-	log.Printf("Remote deployment service started on port %d", a.apiPort)
-
-	// Start metrics WebSocket service
-	go func() {
-		a.metricsService.Start()
-	}()
-	log.Printf("Metrics WebSocket service started on port %d", a.metricsPort)
+	// REMOVED: HTTP services - using Gateway WebSocket for all communication
+	log.Printf("Agent running in WebSocket-only mode - no HTTP ports needed")
 
 	// Start WebSocket agent for gateway communication
 	if a.wsAgent != nil {
-		log.Printf("DEBUG: Starting WebSocket agent...")
 		if err := a.wsAgent.Start(); err != nil {
 			log.Printf("Failed to start WebSocket agent: %v", err)
 		} else {
 			log.Printf("WebSocket agent started - connected to gateway")
 		}
-	} else {
-		log.Printf("DEBUG: WebSocket agent is nil - not starting")
 	}
 
 	// Start WebSocket metrics collector

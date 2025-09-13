@@ -11,25 +11,24 @@ help: ## Show this help message
 BIN_DIR := bin
 GO_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 
-build-all: agent gateway latency-monitor ## Build all binaries
+build-all: agent gateway ## Build all binaries (WebSocket-only architecture)
 
-agent: $(BIN_DIR)/agent ## Build agent binary
+agent: $(BIN_DIR)/agent ## Build agent binary (WebSocket client only - no HTTP ports)
 $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 	@mkdir -p $(BIN_DIR)
-	@echo "Building agent..."
+	@echo "Building agent (WebSocket-only)..."
 	@go build -o $(BIN_DIR)/agent cmd/agent/*.go
 
-gateway: $(BIN_DIR)/gateway ## Build gateway binary
+gateway: $(BIN_DIR)/gateway ## Build gateway binary (HTTP + WebSocket hub)
 $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
 	@mkdir -p $(BIN_DIR)
-	@echo "Building gateway..."
+	@echo "Building gateway (HTTP + WebSocket hub)..."
 	@go build -o $(BIN_DIR)/gateway cmd/gateway/*.go
 
-latency-monitor: $(BIN_DIR)/latency-monitor ## Build latency monitor binary  
-$(BIN_DIR)/latency-monitor: cmd/latency-monitor/main.go $(GO_FILES)
-	@mkdir -p $(BIN_DIR)
-	@echo "Building latency-monitor..."
-	@go build -o $(BIN_DIR)/latency-monitor cmd/latency-monitor/main.go
+# Legacy latency-monitor removed - integrated into gateway
+latency-monitor: ## DEPRECATED: Latency monitoring integrated into gateway
+	@echo "DEPRECATED: Latency monitoring is now integrated into the gateway"
+	@echo "Use 'make gateway' instead"
 
 # System control
 start: build-all ## Start complete Privycs system
@@ -40,15 +39,19 @@ stop: ## Stop complete Privycs system
 	@echo "Stopping Privycs 2.0 Platform..."
 	@./privycs-stop.sh
 
-# Individual services
-run-agent: agent ## Run agent service
+# Individual services (WebSocket-only architecture)
+run-agent: agent ## Run agent service (WebSocket client - no HTTP ports)
+	@echo "Starting Agent (WebSocket-only mode)..."
 	@./$(BIN_DIR)/agent
 
-run-gateway: gateway ## Run gateway service
+run-gateway: gateway ## Run gateway service (HTTP + WebSocket hub on port 8090)
+	@echo "Starting Gateway (HTTP + WebSocket hub on port 8090)..."
 	@./$(BIN_DIR)/gateway
 
-run-latency: latency-monitor ## Run latency monitor service
-	@./$(BIN_DIR)/latency-monitor
+# Legacy latency service removed
+run-latency: ## DEPRECATED: Latency monitoring integrated into gateway
+	@echo "DEPRECATED: Latency monitoring is now integrated into the gateway"
+	@echo "Use 'make run-gateway' instead"
 
 # Frontend
 frontend-deps: ## Install frontend dependencies

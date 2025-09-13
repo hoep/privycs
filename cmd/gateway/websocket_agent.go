@@ -142,12 +142,9 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 	// Check message type
 	metricType, _ := msg.Data["metric_type"].(string)
 
-	log.Printf("🔍 CRITICAL DEBUG: Raw message data from agent %s: %+v", agent.ID, msg.Data)
-	log.Printf("🔍 METRIC TYPE EXTRACTED: '%s'", metricType)
 
 	// Handle new consolidated agent_metrics structure
 	if metricType == "agent_metrics" {
-		log.Printf("✅ DEBUG: Processing consolidated agent metrics for agent %s", agent.ID)
 		g.handleConsolidatedAgentMetrics(agent, msg)
 		return
 	}
@@ -164,7 +161,7 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 		msg.Data["metric_type"] = "vpn"
 	}
 
-	log.Printf("⚠️ DEBUG: Processing legacy VPN metrics for agent %s, type: %s", agent.ID, metricType)
+	log.Printf("DEBUG: Processing legacy VPN metrics for agent %s, type: %s", agent.ID, metricType)
 
 	// Mark as VPN metric from agent
 	msg.AgentID = agent.ID
@@ -203,11 +200,8 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 
 	// Extract VPN metrics from consolidated structure
 	if vpnData, exists := msg.Data["vpn"].(map[string]interface{}); exists {
-		log.Printf("DEBUG: Found VPN data in consolidated metrics")
-
 		// Extract summary data for Frontend
 		if summary, summaryExists := vpnData["summary"].(map[string]interface{}); summaryExists {
-			log.Printf("DEBUG: Extracting VPN summary: %+v", summary)
 
 			// Create clean message for frontend forwarding
 			frontendMessage := map[string]interface{}{
@@ -227,8 +221,6 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 				frontendMessage["vpn_interfaces"] = interfaces
 			}
 
-			log.Printf("DEBUG: Forwarding consolidated VPN metrics to Frontend - Connected: %v/%v, Latency: %v",
-				summary["connected_peers"], summary["total_peers"], summary["latency"])
 
 			// Forward to all browser clients
 			g.forwardConsolidatedMetricsToFrontend(agent.ID, frontendMessage)
@@ -258,9 +250,7 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 			"data": metricsData,
 		}
 		if err := client.conn.WriteJSON(message); err != nil {
-			log.Printf("DEBUG: Failed to send consolidated metrics to browser client: %v", err)
-		} else {
-			log.Printf("DEBUG: Forwarded consolidated metrics to browser client")
+			log.Printf("Failed to send consolidated metrics to browser client: %v", err)
 		}
 	}
 }
@@ -373,21 +363,21 @@ func (g *Gateway) shouldForwardVPNMetrics(vpnData map[string]interface{}) bool {
 
 // getMetricValue returns Agent's formatted value if available, otherwise returns fallback
 func getMetricValue(vpnData map[string]interface{}, key string, fallback interface{}) interface{} {
-	log.Printf("🔍 getMetricValue searching for '%s' in: %v", key, vpnData)
+	log.Printf("getMetricValue searching for '%s' in: %v", key, vpnData)
 
 	// First check root level
 	if value, exists := vpnData[key]; exists && value != nil {
 		// Skip null/nil values
 		if strVal, ok := value.(string); ok && strVal != "" && strVal != "<nil>" {
-			log.Printf("✅ Found '%s' at root level: %s", key, strVal)
+			log.Printf("Found '%s' at root level: %s", key, strVal)
 			return value
 		}
 	}
 
 	// Check nested under "data" key
 	if dataMap, ok := vpnData["data"].(map[string]interface{}); ok {
-		log.Printf("🔍 Checking data level for '%s'", key)
-		log.Printf("🔍 Available keys in dataMap: %v", func() []string {
+		log.Printf("Checking data level for '%s'", key)
+		log.Printf("Available keys in dataMap: %v", func() []string {
 			keys := []string{}
 			for k := range dataMap {
 				keys = append(keys, k)
@@ -397,25 +387,25 @@ func getMetricValue(vpnData map[string]interface{}, key string, fallback interfa
 		if value, exists := dataMap[key]; exists && value != nil {
 			// Skip null/nil values
 			if strVal, ok := value.(string); ok && strVal != "" && strVal != "<nil>" {
-				log.Printf("✅ Found '%s' at data level: %s", key, strVal)
+				log.Printf("Found '%s' at data level: %s", key, strVal)
 				return value
 			}
 		}
 
 		// Check double-nested under "data.data" key (Agent wraps in extra data layer)
 		if innerDataMap, ok := dataMap["data"].(map[string]interface{}); ok {
-			log.Printf("🔍 Checking data.data level for '%s'", key)
+			log.Printf("Checking data.data level for '%s'", key)
 			if value, exists := innerDataMap[key]; exists && value != nil {
 				// Skip null/nil values
 				if strVal, ok := value.(string); ok && strVal != "" && strVal != "<nil>" {
-					log.Printf("✅ Found '%s' at data.data level: %s", key, strVal)
+					log.Printf("Found '%s' at data.data level: %s", key, strVal)
 					return value
 				}
 			}
 		}
 	}
 
-	log.Printf("❌ Could not find valid '%s', using fallback: %v", key, fallback)
+	log.Printf("Could not find valid '%s', using fallback: %v", key, fallback)
 	// Return fallback calculated value
 	return fallback
 }
@@ -506,7 +496,7 @@ func (g *Gateway) forwardVPNMetricsToFrontend(agentID string, vpnData map[string
 	actualPacketLoss := getMetricValue(vpnData, "packet_loss", calculatedMetrics["packet_loss"])
 	actualLatency := getMetricValue(vpnData, "latency", calculatedMetrics["latency"])
 
-	log.Printf("🔧 CRITICAL DEBUG - Gateway getMetricValue results:")
+	log.Printf("CRITICAL DEBUG - Gateway getMetricValue results:")
 	log.Printf("  - throughput: agent=%v, calculated=%v, final=%v", vpnData["throughput"], calculatedMetrics["throughput"], actualThroughput)
 	log.Printf("  - packet_loss: agent=%v, calculated=%v, final=%v", vpnData["packet_loss"], calculatedMetrics["packet_loss"], actualPacketLoss)
 	log.Printf("  - latency: agent=%v, calculated=%v, final=%v", vpnData["latency"], calculatedMetrics["latency"], actualLatency)
@@ -531,7 +521,7 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 	agentHasPacketLoss := getMetricValue(vpnData, "packet_loss", nil) != nil
 	agentHasThroughput := getMetricValue(vpnData, "throughput", nil) != nil
 
-	log.Printf("🔍 Agent formatted values check: latency=%v, packet_loss=%v, throughput=%v", agentHasLatency, agentHasPacketLoss, agentHasThroughput)
+	log.Printf("Agent formatted values check: latency=%v, packet_loss=%v, throughput=%v", agentHasLatency, agentHasPacketLoss, agentHasThroughput)
 
 	// Extract traffic data for throughput calculation
 	if traffic != nil {
@@ -577,9 +567,9 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 				if !agentHasThroughput {
 					throughputRate := g.calculateThroughputRate(totalRxBytes, totalTxBytes)
 					metrics["throughput"] = throughputRate
-					log.Printf("🔧 Gateway calculated throughput: %s", throughputRate)
+					log.Printf("Gateway calculated throughput: %s", throughputRate)
 				} else {
-					log.Printf("🚫 Skipping throughput calculation - Agent has formatted value")
+					log.Printf("Skipping throughput calculation - Agent has formatted value")
 				}
 			}
 		}
@@ -617,9 +607,9 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 				if interfaceCount > 0 && !agentHasPacketLoss {
 					avgLoss := totalLoss / float64(interfaceCount)
 					metrics["packet_loss"] = fmt.Sprintf("%.1f%%", avgLoss)
-					log.Printf("🔧 Gateway calculated packet_loss: %.1f%%", avgLoss)
+					log.Printf("Gateway calculated packet_loss: %.1f%%", avgLoss)
 				} else if agentHasPacketLoss {
-					log.Printf("🚫 Skipping packet_loss calculation - Agent has formatted value")
+					log.Printf("Skipping packet_loss calculation - Agent has formatted value")
 				}
 			}
 		}
@@ -661,9 +651,9 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 				if peerCount > 0 && !agentHasLatency {
 					avgLatency := totalLatency / float64(peerCount)
 					metrics["latency"] = fmt.Sprintf("%.1f ms", avgLatency)
-					log.Printf("🔧 Gateway calculated latency: %.1f ms", avgLatency)
+					log.Printf("Gateway calculated latency: %.1f ms", avgLatency)
 				} else if agentHasLatency {
-					log.Printf("🚫 Skipping latency calculation - Agent has formatted value")
+					log.Printf("Skipping latency calculation - Agent has formatted value")
 				}
 			}
 		}

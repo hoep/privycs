@@ -5,7 +5,7 @@ import { useToast } from '@/composables/useToast'
  * Vue 3 Composable for real-time system alerts
  * Monitors metrics and generates alerts based on thresholds
  * 
- * ULTRATHINK Implementation:
+ * Implementation features:
  * - Configurable alert thresholds
  * - Rate limiting to prevent spam
  * - Persistent alert history

@@ -8,7 +8,7 @@ import (
 )
 
 // AuditLogRepository defines the contract for audit log persistence
-// ULTRATHINK: Enterprise audit logging with compliance and analytics
+// Enterprise audit logging with compliance and analytics
 type AuditLogRepository interface {
 	// Basic operations
 	Create(ctx context.Context, log *entities.AuditLog) error

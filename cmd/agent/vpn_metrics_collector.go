@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"math"
 	"os"
 	"os/exec"
@@ -43,13 +42,13 @@ func (v *VPNMetricsCollector) CollectComprehensiveMetrics() map[string]interface
 
 // collectInterfaceMetrics collects metrics for all WireGuard interfaces
 func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{} {
-	log.Printf("DEBUG: collectInterfaceMetrics() called")
+// log.Printf("DEBUG: collectInterfaceMetrics() called")
 	interfaces := []map[string]interface{}{}
 
 	// Run wg show to get all interfaces
 	output, err := runCommand("wg", "show", "all")
 	if err != nil {
-		log.Printf("ERROR: Failed to run wg show: %v", err)
+// log.Printf("ERROR: Failed to run wg show: %v", err)
 		return interfaces
 	}
 
@@ -155,9 +154,9 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 	}
 
 	// Get packet loss for all interfaces
-	log.Printf("DEBUG: Calling calculatePacketLossPerInterface()")
+// log.Printf("DEBUG: Calling calculatePacketLossPerInterface()")
 	packetLossMap := v.calculatePacketLossPerInterface()
-	log.Printf("DEBUG: Got %d interfaces with packet loss data", len(packetLossMap))
+// log.Printf("DEBUG: Got %d interfaces with packet loss data", len(packetLossMap))
 
 	// Calculate interface-level metrics
 	for i, iface := range interfaces {
@@ -197,7 +196,7 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 		if ifaceName, ok := iface["name"].(string); ok {
 			if packetLoss, found := packetLossMap[ifaceName]; found {
 				interfaces[i]["packet_loss_percent"] = packetLoss
-				log.Printf("DEBUG: Interface %s packet loss: %.1f%%", ifaceName, packetLoss)
+// log.Printf("DEBUG: Interface %s packet loss: %.1f%%", ifaceName, packetLoss)
 			} else {
 				interfaces[i]["packet_loss_percent"] = 0.0
 			}
@@ -212,7 +211,7 @@ func (v *VPNMetricsCollector) calculatePacketLossPerInterface() map[string]float
 	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg'")
 	output, err := cmd.Output()
 	if err != nil {
-		log.Printf("DEBUG: calculatePacketLossPerInterface() command error: %v", err)
+// log.Printf("DEBUG: calculatePacketLossPerInterface() command error: %v", err)
 		return make(map[string]float64)
 	}
 
@@ -243,7 +242,7 @@ func (v *VPNMetricsCollector) calculatePacketLossPerInterface() map[string]float
 		txErrors, txErr2 := strconv.ParseFloat(fields[11], 64)  // TX errors
 
 		if rxErr1 != nil || rxErr2 != nil || txErr1 != nil || txErr2 != nil {
-			log.Printf("DEBUG: Error parsing interface %s stats", interfaceName)
+// log.Printf("DEBUG: Error parsing interface %s stats", interfaceName)
 			continue
 		}
 
@@ -259,8 +258,8 @@ func (v *VPNMetricsCollector) calculatePacketLossPerInterface() map[string]float
 		packetLoss = math.Max(0, math.Min(100, math.Round(packetLoss*10)/10))
 		interfacePacketLoss[interfaceName] = packetLoss
 
-		log.Printf("DEBUG: Interface %s - Packets: %.0f, Errors: %.0f, Loss: %.1f%%",
-			interfaceName, totalPackets, totalErrors, packetLoss)
+		// log.Printf("DEBUG: Interface %s - Packets: %.0f, Errors: %.0f, Loss: %.1f%%",
+		//	interfaceName, totalPackets, totalErrors, packetLoss)
 	}
 
 	return interfacePacketLoss
@@ -272,7 +271,7 @@ func (v *VPNMetricsCollector) checkConfigChanges() []map[string]interface{} {
 
 	files, err := filepath.Glob(filepath.Join(v.confPath, "*.conf"))
 	if err != nil {
-		log.Printf("ERROR: Failed to list conf files: %v", err)
+// log.Printf("ERROR: Failed to list conf files: %v", err)
 		return changes
 	}
 
@@ -340,7 +339,7 @@ func (v *VPNMetricsCollector) discoverSubnetGateway(subnet string) string {
 	for _, candidate := range candidates {
 		if v.pingPeer(candidate) > 0 {
 			v.cachedSubnetGWs[subnet] = candidate
-			log.Printf("DEBUG: Discovered gateway %s for subnet %s", candidate, subnet)
+// log.Printf("DEBUG: Discovered gateway %s for subnet %s", candidate, subnet)
 			return candidate
 		}
 	}

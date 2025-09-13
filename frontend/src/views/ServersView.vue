@@ -143,7 +143,6 @@ const loadServersData = async () => {
     totalBandwidth.value = servers.value.length > 0 ? 
       servers.value.reduce((total: string, server: any) => server.traffic || '0 B', '0 B') : '0 B'
     
-    console.log('Real servers data loaded:', data)
   } catch (error) {
     console.error('Failed to load servers data:', error)
     // Keep empty arrays if API fails - no fake data fallback
@@ -152,7 +151,6 @@ const loadServersData = async () => {
 
 onMounted(() => {
   loadServersData()
-  console.log('Servers page mounted - loading real data')
 })
 </script>
 

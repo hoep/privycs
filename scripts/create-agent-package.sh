@@ -21,22 +21,22 @@ PACKAGE_DIR="$OUTPUT_DIR/privycs-agent-$AGENT_ID"
 rm -rf "$PACKAGE_DIR"
 mkdir -p "$PACKAGE_DIR"
 
-echo "📦 Creating deployment package for Agent: $AGENT_ID"
-echo "🎯 Target Gateway: $GATEWAY_HOST"
+echo "Creating deployment package for Agent: $AGENT_ID"
+echo "Target Gateway: $GATEWAY_HOST"
 
 # 1. BUILD AGENT BINARY
-echo "🔨 Building agent binary..."
+echo "Building agent binary..."
 cd cmd/agent
 go build -o "../../$PACKAGE_DIR/privycs-agent" .
 cd ../..
-echo "✅ Agent binary built"
+echo "Agent binary built"
 
 # 2. COPY ROOT CA CERTIFICATE (for Gateway trust)
 if [[ -f "./ssl/ca/privycs-root-ca.crt" ]]; then
     cp "./ssl/ca/privycs-root-ca.crt" "$PACKAGE_DIR/"
-    echo "✅ Root CA certificate included"
+    echo "Root CA certificate included"
 else
-    echo "⚠️ Root CA not found, using self-signed fallback"
+    echo "Root CA not found, using self-signed fallback"
     cp "./ssl/privycs.crt" "$PACKAGE_DIR/gateway-trust.crt"
 fi
 
@@ -72,7 +72,7 @@ cat > "$PACKAGE_DIR/agent-config.json" <<EOF
   }
 }
 EOF
-echo "✅ Agent configuration created"
+echo "Agent configuration created"
 
 # 4. CREATE INSTALLATION SCRIPT
 cat > "$PACKAGE_DIR/install-agent.sh" <<'EOF'
@@ -85,7 +85,7 @@ INSTALL_DIR="/opt/privycs"
 SERVICE_DIR="/etc/systemd/system"
 USER="privycs"
 
-echo "🚀 Installing Privycs Agent..."
+echo "Installing Privycs Agent..."
 
 # Create user and directories
 sudo useradd -r -d "$INSTALL_DIR" -s /bin/false "$USER" 2>/dev/null || true
@@ -126,13 +126,13 @@ sudo systemctl daemon-reload
 sudo systemctl enable privycs-agent
 sudo systemctl start privycs-agent
 
-echo "✅ Privycs Agent installed and started!"
-echo "📊 Check status: sudo systemctl status privycs-agent"
-echo "📋 View logs: sudo journalctl -u privycs-agent -f"
+echo "Privycs Agent installed and started!"
+echo "Check status: sudo systemctl status privycs-agent"
+echo "View logs: sudo journalctl -u privycs-agent -f"
 EOF
 
 chmod +x "$PACKAGE_DIR/install-agent.sh"
-echo "✅ Installation script created"
+echo "Installation script created"
 
 # 5. CREATE UNINSTALL SCRIPT
 cat > "$PACKAGE_DIR/uninstall-agent.sh" <<'EOF'
@@ -141,7 +141,7 @@ cat > "$PACKAGE_DIR/uninstall-agent.sh" <<'EOF'
 # Privycs Agent Uninstallation Script
 set -e
 
-echo "🗑️ Uninstalling Privycs Agent..."
+echo "Uninstalling Privycs Agent..."
 
 # Stop and disable service
 sudo systemctl stop privycs-agent 2>/dev/null || true
@@ -155,11 +155,11 @@ sudo rm -rf "/opt/privycs"
 # Remove user (optional)
 # sudo userdel privycs 2>/dev/null || true
 
-echo "✅ Privycs Agent uninstalled!"
+echo "Privycs Agent uninstalled!"
 EOF
 
 chmod +x "$PACKAGE_DIR/uninstall-agent.sh"
-echo "✅ Uninstallation script created"
+echo "Uninstallation script created"
 
 # 6. CREATE README
 cat > "$PACKAGE_DIR/README.md" <<EOF
@@ -209,7 +209,7 @@ sudo ./uninstall-agent.sh
 For issues, check the main Privycs documentation.
 EOF
 
-echo "✅ README created"
+echo "README created"
 
 # 7. CREATE PACKAGE ARCHIVE
 cd "$OUTPUT_DIR"
@@ -217,11 +217,11 @@ tar -czf "privycs-agent-$AGENT_ID.tar.gz" "privycs-agent-$AGENT_ID/"
 cd - > /dev/null
 
 echo ""
-echo "🎉 Agent deployment package created!"
-echo "📦 Package location: $OUTPUT_DIR/privycs-agent-$AGENT_ID.tar.gz"
+echo "Agent deployment package created!"
+echo "Package location: $OUTPUT_DIR/privycs-agent-$AGENT_ID.tar.gz"
 echo "📂 Extract directory: $PACKAGE_DIR/"
 echo ""
-echo "🚀 DEPLOYMENT INSTRUCTIONS:"
+echo "DEPLOYMENT INSTRUCTIONS:"
 echo "1. Copy package to target server:"
 echo "   scp $OUTPUT_DIR/privycs-agent-$AGENT_ID.tar.gz user@server:/tmp/"
 echo ""

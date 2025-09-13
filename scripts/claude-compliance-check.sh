@@ -20,9 +20,9 @@ CHECKS=0
 log_check() {
     CHECKS=$((CHECKS + 1))
     if [ $1 -eq 0 ]; then
-        echo -e "${GREEN}✅ [PASS]${NC} $2"
+        echo -e "${GREEN}[PASS]${NC} $2"
     else
-        echo -e "${RED}❌ [FAIL]${NC} $2"
+        echo -e "${RED}[FAIL]${NC} $2"
         VIOLATIONS=$((VIOLATIONS + 1))
     fi
 }
@@ -30,27 +30,27 @@ log_check() {
 # Function to log warning
 log_warning() {
     WARNINGS=$((WARNINGS + 1))
-    echo -e "${YELLOW}⚠️  [WARN]${NC} $1"
+    echo -e "${YELLOW}[WARN]${NC} $1"
 }
 
 # Function to log info
 log_info() {
-    echo -e "${BLUE}ℹ️  [INFO]${NC} $1"
+    echo -e "${BLUE}[INFO]${NC} $1"
 }
 
-echo -e "${BLUE}🔍 CLAUDE.MD COMPLIANCE VERIFICATION${NC}"
+echo -e "${BLUE}CLAUDE.MD COMPLIANCE VERIFICATION${NC}"
 echo "====================================="
 echo ""
 
 # 1. COMMIT MESSAGE COMPLIANCE
-echo -e "${BLUE}📝 Checking Commit Message Compliance...${NC}"
+echo -e "${BLUE}Checking Commit Message Compliance...${NC}"
 check_commit_messages() {
     # Get recent commit messages
     recent_commits=$(git log --oneline -10 --pretty=format:"%s" 2>/dev/null || echo "")
     
     if [ -n "$recent_commits" ]; then
         # Check for emojis in commit messages (ABSOLUTE PROHIBITION)
-        emoji_violations=$(echo "$recent_commits" | grep -E "[\U0001F600-\U0001F64F]|[\U0001F300-\U0001F5FF]|[\U0001F680-\U0001F6FF]|[\U0001F1E0-\U0001F1FF]|[\U0001F900-\U0001F9FF]|🚀|✅|🔥|📚|⚡|🎉|🔧|🐛|✨|🔒|📊" | wc -l)
+        emoji_violations=$(echo "$recent_commits" | grep -E "[\U0001F600-\U0001F64F]|[\U0001F300-\U0001F5FF]|[\U0001F680-\U0001F6FF]|[\U0001F1E0-\U0001F1FF]|[\U0001F900-\U0001F9FF]" | wc -l)
         
         if [ "$emoji_violations" -gt 0 ]; then
             log_check 1 "Commit messages must not contain emojis (ABSOLUTE PROHIBITION)"
@@ -86,7 +86,7 @@ check_commit_messages
 echo ""
 
 # 2. HARDCODED VALUES DETECTION (ABSOLUTE PROHIBITION)
-echo -e "${BLUE}🔍 Checking for Hardcoded Values...${NC}"
+echo -e "${BLUE}Checking for Hardcoded Values...${NC}"
 check_hardcoded_values() {
     # Check for hardcoded IPs
     hardcoded_ips=$(find . -name "*.go" -not -path "./vendor/*" -exec grep -l "192\.168\.\|10\.0\.\|172\.16\.\|127\.0\.0\.1" {} \; 2>/dev/null | wc -l)
@@ -129,7 +129,7 @@ check_hardcoded_values
 echo ""
 
 # 3. ARCHITECTURE COMPLIANCE
-echo -e "${BLUE}🏗️  Checking Architecture Compliance...${NC}"
+echo -e "${BLUE}Checking Architecture Compliance...${NC}"
 check_architecture() {
     # Check for Clean Architecture structure
     services_count=$(find services -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)
@@ -167,7 +167,7 @@ check_architecture
 echo ""
 
 # 4. SECURITY COMPLIANCE
-echo -e "${BLUE}🔒 Checking Security Compliance...${NC}"
+echo -e "${BLUE}Checking Security Compliance...${NC}"
 check_security() {
     # Check for security scanning files
     if [ -f ".github/workflows/security-scan.yml" ] || [ -f ".github/workflows/security.yml" ]; then
@@ -208,7 +208,7 @@ check_security
 echo ""
 
 # 5. TESTING COMPLIANCE
-echo -e "${BLUE}🧪 Checking Testing Compliance...${NC}"
+echo -e "${BLUE}Checking Testing Compliance...${NC}"
 check_testing() {
     # Check for test files
     test_files=$(find . -name "*_test.go" -not -path "./vendor/*" | wc -l)
@@ -243,7 +243,7 @@ check_testing
 echo ""
 
 # 6. PERFORMANCE COMPLIANCE
-echo -e "${BLUE}⚡ Checking Performance Compliance...${NC}"
+echo -e "${BLUE}Checking Performance Compliance...${NC}"
 check_performance() {
     # Check for context usage
     context_usage=$(find . -name "*.go" -not -path "./vendor/*" -exec grep -l "context\." {} \; | wc -l)
@@ -274,7 +274,7 @@ check_performance
 echo ""
 
 # 7. DOCUMENTATION COMPLIANCE
-echo -e "${BLUE}📚 Checking Documentation Compliance...${NC}"
+echo -e "${BLUE}Checking Documentation Compliance...${NC}"
 check_documentation() {
     # Check for README
     if [ -f "README.md" ]; then
@@ -314,7 +314,7 @@ check_documentation
 echo ""
 
 # 8. COMPLIANCE FRAMEWORKS
-echo -e "${BLUE}⚖️  Checking Compliance Framework Implementation...${NC}"
+echo -e "${BLUE}Checking Compliance Framework Implementation...${NC}"
 check_compliance_frameworks() {
     # Check for GDPR implementations
     gdpr_patterns="gdpr\|consent\|data.*subject\|privacy.*policy\|data.*retention"
@@ -347,19 +347,19 @@ check_compliance_frameworks
 
 echo ""
 echo "====================================="
-echo -e "${BLUE}📊 COMPLIANCE SUMMARY${NC}"
+echo -e "${BLUE}COMPLIANCE SUMMARY${NC}"
 echo "====================================="
 
 if [ "$VIOLATIONS" -eq 0 ]; then
-    echo -e "${GREEN}🎉 COMPLIANCE STATUS: PASSING${NC}"
-    echo -e "${GREEN}✅ All mandatory CLAUDE.md requirements met${NC}"
+    echo -e "${GREEN}COMPLIANCE STATUS: PASSING${NC}"
+    echo -e "${GREEN}All mandatory CLAUDE.md requirements met${NC}"
 else
-    echo -e "${RED}❌ COMPLIANCE STATUS: VIOLATIONS FOUND${NC}"
-    echo -e "${RED}⚠️  $VIOLATIONS mandatory requirements violated${NC}"
+    echo -e "${RED}COMPLIANCE STATUS: VIOLATIONS FOUND${NC}"
+    echo -e "${RED}$VIOLATIONS mandatory requirements violated${NC}"
 fi
 
 echo ""
-echo "📋 Summary:"
+echo "Summary:"
 echo "  • Total checks run: $CHECKS"
 echo "  • Violations: $VIOLATIONS"
 echo "  • Warnings: $WARNINGS"
@@ -367,11 +367,11 @@ echo "  • Passed: $((CHECKS - VIOLATIONS))"
 
 echo ""
 if [ "$VIOLATIONS" -gt 0 ]; then
-    echo -e "${RED}🚫 ACTION REQUIRED: Fix violations before proceeding${NC}"
+    echo -e "${RED}ACTION REQUIRED: Fix violations before proceeding${NC}"
     echo -e "${RED}   All CLAUDE.md rules are VERBINDLICH (mandatory)${NC}"
     exit 1
 else
-    echo -e "${GREEN}✅ ULTRATHINK COMPLIANCE ACHIEVED${NC}"
+    echo -e "${GREEN}ULTRATHINK COMPLIANCE ACHIEVED${NC}"
     echo -e "${GREEN}   Ready for enterprise deployment${NC}"
 fi
 

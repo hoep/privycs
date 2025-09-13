@@ -1,5 +1,5 @@
 // Theme Composable - Privycs 2.0
-// ULTRATHINK: Dynamic theme management without hardcoded CSS
+// Dynamic theme management without hardcoded CSS
 
 import { ref, computed, watch } from 'vue'
 import type { UserTheme, Theme, ColorShade } from '@/types/theme'

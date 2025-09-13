@@ -146,9 +146,9 @@ type RiskMetadata struct {
 	Anomalous   bool     `json:"anomalous"`
 }
 
-// NewAuditLog creates a new audit log entry with ULTRATHINK compliance
+// NewAuditLog creates a new audit log entry with enterprise compliance
 func NewAuditLog(action AuditAction, resource string, userID, actorID UserID) (*AuditLog, error) {
-	// ULTRATHINK: Input validation
+	// Input validation
 	if !isValidAuditAction(action) {
 		return nil, fmt.Errorf("invalid audit action")
 	}
@@ -193,7 +193,7 @@ func NewAuditLog(action AuditAction, resource string, userID, actorID UserID) (*
 
 // Validate validates the audit log entry
 func (a *AuditLog) Validate() error {
-	// ULTRATHINK: Comprehensive validation
+	// Comprehensive validation
 	if a.ID == "" {
 		return fmt.Errorf("audit log ID cannot be empty")
 	}
@@ -427,7 +427,7 @@ func getSeverityForAction(action AuditAction) AuditSeverity {
 }
 
 func calculateRetentionDate(action AuditAction, timestamp time.Time) time.Time {
-	// ULTRATHINK: Compliance-based retention periods
+	// Compliance-based retention periods
 	switch action {
 	// Security events - 5 years
 	case AuditActionSecurityAlert, AuditActionIPBlocked, AuditActionSuspiciousActivity:

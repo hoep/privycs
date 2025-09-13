@@ -236,7 +236,7 @@ echo ""
 
 # Service status
 echo "Service Status:"
-systemctl is-active postgresql && echo "  ✅ PostgreSQL service is running" || echo "  ❌ PostgreSQL service is stopped"
+systemctl is-active postgresql && echo "  PostgreSQL service is running" || echo "  PostgreSQL service is stopped"
 
 # Connection test
 echo ""
@@ -245,14 +245,14 @@ if [[ -f ~/.privycs_db_credentials ]]; then
     DB_PASSWORD=$(grep "Database Password:" ~/.privycs_db_credentials | cut -d' ' -f3)
     export PGPASSWORD="$DB_PASSWORD"
     if psql -h localhost -U privycs -d privycs -c "SELECT 1;" > /dev/null 2>&1; then
-        echo "  ✅ Database connection successful"
+        echo "  Database connection successful"
         VERSION=$(psql -h localhost -U privycs -d privycs -t -c "SELECT version();" | head -1 | sed 's/^ *//')
-        echo "  📊 $VERSION"
+        echo "  $VERSION"
     else
-        echo "  ❌ Database connection failed"
+        echo "  Database connection failed"
     fi
 else
-    echo "  ❓ Database credentials not found"
+    echo "  Database credentials not found"
 fi
 
 echo ""
@@ -263,7 +263,7 @@ if [[ -n "$DB_PASSWORD" ]]; then
             'Tables: ' || count(*) 
         FROM information_schema.tables 
         WHERE table_schema = 'public';" 2>/dev/null)
-    echo "  📈 $STATS"
+    echo "  $STATS"
 fi
 EOF
     
