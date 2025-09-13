@@ -182,8 +182,8 @@
             <div v-if="performanceMetrics.vpn.connections > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200">
               ACTIVE
             </div>
-            <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300">
-              NO CONNECTIONS
+            <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-yellow-100 text-yellow-800 dark:bg-yellow-800/80 dark:text-yellow-200">
+              READY
             </div>
           </div>
           <div>
@@ -209,7 +209,7 @@
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Latency</div>
-                <div :class="['text-sm font-bold', getMetricColorClass('latency', parseFloat(performanceMetrics.vpn.latency)) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics.vpn.latency }}</div>
+                <div :class="['text-sm font-bold', getMetricColorClass('latency', parseFloat(performanceMetrics.vpn.latency)) || 'text-gray-900 dark:text-slate-100']">{{ formatLatency(performanceMetrics.vpn.latency) }}</div>
                 <div v-if="performanceMetrics.vpn.latencyTrend && performanceMetrics.vpn.latencyTrend.type !== 'stable'" 
                   :class="[
                     'absolute top-1 right-1',
@@ -328,6 +328,7 @@ import { useToast } from '@/composables/useToast'
 const { showToast } = useToast()
 const {
   metrics,
+  currentMetrics,
   performanceMetrics, 
   systemHealth,
   isConnected,
@@ -338,6 +339,14 @@ const {
   disconnect,
   getMetricColorClass
 } = useRealtimeMetrics()
+
+// Format latency with one decimal place and ms suffix
+const formatLatency = (latency) => {
+  if (latency === null || latency === undefined) return '0.0 ms'
+  const num = parseFloat(latency)
+  if (isNaN(num)) return '0.0 ms'
+  return `${num.toFixed(1)} ms`
+}
 
 // Auto-connect on mount
 onMounted(() => {
@@ -504,11 +513,11 @@ function parseRateToBytes(rateText) {
 
 // Network RX/TX rates - computed once and shared to avoid double calculation
 const networkRates = computed(() => {
-  if (!metrics.value?.system?.network) {
+  if (!currentMetrics.value?.network) {
     return { rxRate: '0 B/s', txRate: '0 B/s' }
   }
   
-  return calculateRxTxRates(metrics.value.system.network)
+  return calculateRxTxRates(currentMetrics.value.network)
 })
 
 // Network RX value - computed with real RX rate calculation

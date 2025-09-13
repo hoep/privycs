@@ -1,0 +1,443 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// VPNMetricsCollector collects comprehensive VPN metrics
+type VPNMetricsCollector struct {
+	confPath        string // /etc/wireguard/
+	lastConfModTime map[string]time.Time
+	cachedSubnetGWs map[string]string // subnet -> gateway IP
+}
+
+// NewVPNMetricsCollector creates a new VPN metrics collector
+func NewVPNMetricsCollector() *VPNMetricsCollector {
+	return &VPNMetricsCollector{
+		confPath:        "/etc/wireguard/",
+		lastConfModTime: make(map[string]time.Time),
+		cachedSubnetGWs: make(map[string]string),
+	}
+}
+
+// CollectComprehensiveMetrics collects all VPN metrics as per architecture
+func (v *VPNMetricsCollector) CollectComprehensiveMetrics() map[string]interface{} {
+	metrics := map[string]interface{}{
+		"metric_type": "vpn_comprehensive",
+		"timestamp":   time.Now(),
+		"interfaces":  v.collectInterfaceMetrics(),
+		"conf_files":  v.checkConfigChanges(),
+	}
+
+	return metrics
+}
+
+// collectInterfaceMetrics collects metrics for all WireGuard interfaces
+func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{} {
+	log.Printf("DEBUG: collectInterfaceMetrics() called")
+	interfaces := []map[string]interface{}{}
+
+	// Run wg show to get all interfaces
+	output, err := runCommand("wg", "show", "all")
+	if err != nil {
+		log.Printf("ERROR: Failed to run wg show: %v", err)
+		return interfaces
+	}
+
+	// Parse the output
+	currentInterface := ""
+	currentPeers := []map[string]interface{}{}
+	lines := strings.Split(output, "\n")
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+
+		// New interface
+		if strings.HasPrefix(line, "interface:") {
+			// Save previous interface if exists
+			if currentInterface != "" {
+				interfaces = append(interfaces, map[string]interface{}{
+					"name":  currentInterface,
+					"peers": currentPeers,
+				})
+			}
+
+			currentInterface = strings.TrimSpace(strings.TrimPrefix(line, "interface:"))
+			currentPeers = []map[string]interface{}{}
+
+		} else if strings.HasPrefix(line, "peer:") && currentInterface != "" {
+			// New peer
+			peerKey := strings.TrimSpace(strings.TrimPrefix(line, "peer:"))
+			peer := map[string]interface{}{
+				"public_key": peerKey,
+			}
+
+			// Collect peer details from next lines
+			for i := 1; i < len(lines); i++ {
+				nextLine := strings.TrimSpace(lines[i])
+				if nextLine == "" || strings.HasPrefix(nextLine, "peer:") || strings.HasPrefix(nextLine, "interface:") {
+					break
+				}
+
+				if strings.Contains(nextLine, "endpoint:") {
+					peer["endpoint"] = strings.TrimSpace(strings.Split(nextLine, "endpoint:")[1])
+				} else if strings.Contains(nextLine, "allowed ips:") {
+					allowedIPs := strings.TrimSpace(strings.Split(nextLine, "allowed ips:")[1])
+					peer["allowed_ips"] = strings.Split(allowedIPs, ",")
+
+					// DISABLED: Check if subnet and discover gateway (causes 50%+ CPU usage!)
+					// Subnet discovery disabled due to excessive ping operations
+					if false {
+						for _, ip := range strings.Split(allowedIPs, ",") {
+							ip = strings.TrimSpace(ip)
+							if strings.Contains(ip, "/24") || strings.Contains(ip, "/16") {
+								// This is a subnet, try to discover gateway
+								subnet := strings.Split(ip, "/")[0]
+								if gw := v.discoverSubnetGateway(subnet); gw != "" {
+									peer["subnet_gateway"] = gw
+								}
+							}
+						}
+					}
+				} else if strings.Contains(nextLine, "latest handshake:") {
+					handshake := strings.TrimSpace(strings.Split(nextLine, "latest handshake:")[1])
+					peer["last_handshake"] = handshake
+					peer["is_active"] = v.isHandshakeRecent(handshake)
+
+					// SMART: Ping active peers with rate limiting (max 3 peers per cycle)
+					// Only ping if active and not a subnet range
+					if peer["is_active"].(bool) {
+						if allowedIPs, ok := peer["allowed_ips"].([]string); ok && len(allowedIPs) > 0 {
+							// Use first allowed IP for ping - only if it's a single host (not subnet)
+							firstIP := strings.TrimSpace(allowedIPs[0])
+							if strings.Contains(firstIP, "/32") || !strings.Contains(firstIP, "/") {
+								ip := strings.Split(firstIP, "/")[0]
+								if latency := v.pingPeerFast(ip); latency > 0 {
+									peer["latency_ms"] = latency
+								}
+							}
+						}
+					}
+				} else if strings.Contains(nextLine, "transfer:") {
+					// Parse RX/TX data
+					transfer := strings.TrimSpace(strings.Split(nextLine, "transfer:")[1])
+					parts := strings.Split(transfer, ",")
+					for _, part := range parts {
+						part = strings.TrimSpace(part)
+						if strings.Contains(part, "received") {
+							peer["rx_bytes"] = parseBytes(part)
+						} else if strings.Contains(part, "sent") {
+							peer["tx_bytes"] = parseBytes(part)
+						}
+					}
+				}
+			}
+
+			currentPeers = append(currentPeers, peer)
+		}
+	}
+
+	// Save last interface
+	if currentInterface != "" {
+		interfaces = append(interfaces, map[string]interface{}{
+			"name":  currentInterface,
+			"peers": currentPeers,
+		})
+	}
+
+	// Get packet loss for all interfaces
+	log.Printf("DEBUG: Calling calculatePacketLossPerInterface()")
+	packetLossMap := v.calculatePacketLossPerInterface()
+	log.Printf("DEBUG: Got %d interfaces with packet loss data", len(packetLossMap))
+
+	// Calculate interface-level metrics
+	for i, iface := range interfaces {
+		peers := iface["peers"].([]map[string]interface{})
+		totalPeers := len(peers)
+		activePeers := 0
+		totalRX := int64(0)
+		totalTX := int64(0)
+		totalLatency := float64(0)
+		latencyCount := 0
+
+		for _, peer := range peers {
+			if active, ok := peer["is_active"].(bool); ok && active {
+				activePeers++
+			}
+			if rx, ok := peer["rx_bytes"].(int64); ok {
+				totalRX += rx
+			}
+			if tx, ok := peer["tx_bytes"].(int64); ok {
+				totalTX += tx
+			}
+			if lat, ok := peer["latency_ms"].(float64); ok {
+				totalLatency += lat
+				latencyCount++
+			}
+		}
+
+		interfaces[i]["total_peers"] = totalPeers
+		interfaces[i]["active_peers"] = activePeers
+		interfaces[i]["total_rx_bytes"] = totalRX
+		interfaces[i]["total_tx_bytes"] = totalTX
+		if latencyCount > 0 {
+			interfaces[i]["avg_latency_ms"] = totalLatency / float64(latencyCount)
+		}
+
+		// Add packet loss for this interface
+		if ifaceName, ok := iface["name"].(string); ok {
+			if packetLoss, found := packetLossMap[ifaceName]; found {
+				interfaces[i]["packet_loss_percent"] = packetLoss
+				log.Printf("DEBUG: Interface %s packet loss: %.1f%%", ifaceName, packetLoss)
+			} else {
+				interfaces[i]["packet_loss_percent"] = 0.0
+			}
+		}
+	}
+
+	return interfaces
+}
+
+// calculatePacketLossPerInterface calculates packet loss for each WireGuard interface
+func (v *VPNMetricsCollector) calculatePacketLossPerInterface() map[string]float64 {
+	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg'")
+	output, err := cmd.Output()
+	if err != nil {
+		log.Printf("DEBUG: calculatePacketLossPerInterface() command error: %v", err)
+		return make(map[string]float64)
+	}
+
+	interfacePacketLoss := make(map[string]float64)
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+
+		// Parse /proc/net/dev format: interface: rxBytes rxPackets rxErrs ... txBytes txPackets txErrs ...
+		fields := strings.Fields(line)
+		if len(fields) < 11 {
+			continue
+		}
+
+		interfaceName := strings.TrimSuffix(fields[0], ":")
+		if !strings.HasPrefix(interfaceName, "wg") {
+			continue
+		}
+
+		// RX: bytes=1, packets=2, errs=3, drop=4, fifo=5, frame=6, compressed=7, multicast=8
+		// TX: bytes=9, packets=10, errs=11, drop=12, fifo=13, colls=14, carrier=15, compressed=16
+		rxPackets, rxErr1 := strconv.ParseFloat(fields[2], 64)  // RX packets
+		rxErrors, rxErr2 := strconv.ParseFloat(fields[3], 64)   // RX errors
+		txPackets, txErr1 := strconv.ParseFloat(fields[10], 64) // TX packets
+		txErrors, txErr2 := strconv.ParseFloat(fields[11], 64)  // TX errors
+
+		if rxErr1 != nil || rxErr2 != nil || txErr1 != nil || txErr2 != nil {
+			log.Printf("DEBUG: Error parsing interface %s stats", interfaceName)
+			continue
+		}
+
+		totalPackets := rxPackets + txPackets
+		totalErrors := rxErrors + txErrors
+
+		var packetLoss float64
+		if totalPackets > 0 {
+			packetLoss = (totalErrors / totalPackets) * 100
+		}
+
+		// Round to 1 decimal place and limit to 0-100%
+		packetLoss = math.Max(0, math.Min(100, math.Round(packetLoss*10)/10))
+		interfacePacketLoss[interfaceName] = packetLoss
+
+		log.Printf("DEBUG: Interface %s - Packets: %.0f, Errors: %.0f, Loss: %.1f%%",
+			interfaceName, totalPackets, totalErrors, packetLoss)
+	}
+
+	return interfacePacketLoss
+}
+
+// checkConfigChanges checks for changes in WireGuard config files
+func (v *VPNMetricsCollector) checkConfigChanges() []map[string]interface{} {
+	changes := []map[string]interface{}{}
+
+	files, err := filepath.Glob(filepath.Join(v.confPath, "*.conf"))
+	if err != nil {
+		log.Printf("ERROR: Failed to list conf files: %v", err)
+		return changes
+	}
+
+	for _, file := range files {
+		info, err := os.Stat(file)
+		if err != nil {
+			continue
+		}
+
+		baseName := filepath.Base(file)
+		lastMod, exists := v.lastConfModTime[baseName]
+
+		if !exists || info.ModTime().After(lastMod) {
+			// File is new or modified
+			content, err := os.ReadFile(file)
+			if err == nil {
+				changes = append(changes, map[string]interface{}{
+					"file":     baseName,
+					"action":   "modified",
+					"content":  string(content),
+					"mod_time": info.ModTime(),
+				})
+			}
+			v.lastConfModTime[baseName] = info.ModTime()
+		}
+	}
+
+	return changes
+}
+
+// isHandshakeRecent checks if handshake is within 3 minutes
+func (v *VPNMetricsCollector) isHandshakeRecent(handshake string) bool {
+	// Parse handshake time string like "2 minutes, 35 seconds ago"
+	if strings.Contains(handshake, "second") && !strings.Contains(handshake, "minute") {
+		return true // Only seconds ago
+	}
+	if strings.Contains(handshake, "1 minute") || strings.Contains(handshake, "2 minute") {
+		return true // 1 or 2 minutes
+	}
+	if strings.Contains(handshake, "3 minute") && !strings.Contains(handshake, "3 minutes") {
+		return true // Exactly 3 minutes (edge case)
+	}
+	return false
+}
+
+// discoverSubnetGateway tries to find the gateway for a subnet
+func (v *VPNMetricsCollector) discoverSubnetGateway(subnet string) string {
+	// Check cache first
+	if gw, exists := v.cachedSubnetGWs[subnet]; exists {
+		// Verify cached gateway is still reachable
+		if v.pingPeer(gw) > 0 {
+			return gw
+		}
+		// Cache is stale, remove it
+		delete(v.cachedSubnetGWs, subnet)
+	}
+
+	// Try common gateway IPs
+	candidates := []string{
+		subnet + ".1",
+		subnet + ".254",
+		subnet + ".253",
+	}
+
+	for _, candidate := range candidates {
+		if v.pingPeer(candidate) > 0 {
+			v.cachedSubnetGWs[subnet] = candidate
+			log.Printf("DEBUG: Discovered gateway %s for subnet %s", candidate, subnet)
+			return candidate
+		}
+	}
+
+	return ""
+}
+
+// pingPeer pings a peer and returns latency in ms (slow version for discovery)
+func (v *VPNMetricsCollector) pingPeer(ip string) float64 {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	cmd := runCommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	// Parse ping output for latency
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				var latency float64
+				fmt.Sscanf(timeStr, "%f", &latency)
+				return latency
+			}
+		}
+	}
+
+	return 0
+}
+
+// pingPeerFast pings a peer with reduced timeout for active monitoring
+func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
+	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+	defer cancel()
+
+	cmd := runCommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	// Parse ping output for latency
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				var latency float64
+				fmt.Sscanf(timeStr, "%f", &latency)
+				return latency
+			}
+		}
+	}
+
+	return 0
+}
+
+// parseBytes converts byte string to int64
+func parseBytes(str string) int64 {
+	// Remove units and parse
+	str = strings.ReplaceAll(str, "received", "")
+	str = strings.ReplaceAll(str, "sent", "")
+	str = strings.TrimSpace(str)
+
+	multiplier := int64(1)
+	if strings.Contains(str, "KiB") {
+		multiplier = 1024
+		str = strings.ReplaceAll(str, "KiB", "")
+	} else if strings.Contains(str, "MiB") {
+		multiplier = 1024 * 1024
+		str = strings.ReplaceAll(str, "MiB", "")
+	} else if strings.Contains(str, "GiB") {
+		multiplier = 1024 * 1024 * 1024
+		str = strings.ReplaceAll(str, "GiB", "")
+	} else if strings.Contains(str, "B") {
+		str = strings.ReplaceAll(str, "B", "")
+	}
+
+	str = strings.TrimSpace(str)
+	var value float64
+	fmt.Sscanf(str, "%f", &value)
+	return int64(value * float64(multiplier))
+}
+
+// Helper functions for command execution
+func runCommand(name string, args ...string) (string, error) {
+	cmd := exec.Command(name, args...)
+	output, err := cmd.Output()
+	return string(output), err
+}
+
+func runCommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, name, args...)
+}

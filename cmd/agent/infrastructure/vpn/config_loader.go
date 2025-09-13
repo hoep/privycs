@@ -9,8 +9,9 @@ import (
 
 // FallbackTargets represents fallback DNS servers configuration
 type FallbackTargets struct {
-	DNSServers  []string `json:"dns_servers"`
-	Description string   `json:"description"`
+	DNSServers      []string `json:"dns_servers"`
+	LatencyGateways []string `json:"latency_gateways"`
+	Description     string   `json:"description"`
 }
 
 // GatewayConfig represents gateway discovery configuration

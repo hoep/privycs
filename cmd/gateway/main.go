@@ -24,11 +24,12 @@ func LoadConfig() (*GatewayConfig, error) {
 			if gwConfig, ok := jsonConfig["gateway"].(map[string]interface{}); ok {
 				config := &GatewayConfig{
 					Host:               "0.0.0.0", // Bind to all interfaces
-					Port:               443,
+					Port:               8090,      // Default to development port
+					TLSEnabled:         false,     // Default to TLS disabled for development
 					HeartbeatInterval:  60 * time.Second,
 					MetricsWriteBuffer: 10,
 				}
-				
+
 				if port, ok := gwConfig["port"].(float64); ok {
 					config.Port = int(port)
 				}
@@ -38,7 +39,10 @@ func LoadConfig() (*GatewayConfig, error) {
 				if keyFile, ok := gwConfig["key_file"].(string); ok {
 					config.KeyFile = keyFile
 				}
-				
+				if tlsEnabled, ok := gwConfig["tls_enabled"].(bool); ok {
+					config.TLSEnabled = tlsEnabled
+				}
+
 				// Database configuration
 				if dbConfig, ok := jsonConfig["database"].(map[string]interface{}); ok {
 					host, _ := dbConfig["host"].(string)
@@ -47,11 +51,11 @@ func LoadConfig() (*GatewayConfig, error) {
 					user, _ := dbConfig["username"].(string)
 					pass, _ := dbConfig["password"].(string)
 					sslMode, _ := dbConfig["ssl_mode"].(string)
-					
+
 					config.DatabaseURL = fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
 						user, pass, host, int(port), name, sslMode)
 				}
-				
+
 				return config, nil
 			}
 		}
@@ -65,6 +69,7 @@ func LoadConfig() (*GatewayConfig, error) {
 		KeyFile:            "./ssl/privycs.key",
 		CAFile:             "./ssl/ca/privycs-root-ca.crt",
 		DatabaseURL:        "postgres://privycs:privycs123@localhost:5432/privycs?sslmode=disable",
+		TLSEnabled:         true,
 		EnableMTLS:         true,
 		HeartbeatInterval:  60 * time.Second,
 		MetricsWriteBuffer: 10,

@@ -31,6 +31,10 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 		clientID: r.Header.Get("X-Client-Id"),
 	}
 
+	// Register client for broadcasts
+	g.registerBrowserClient(client)
+	defer g.unregisterBrowserClient(client)
+
 	client.handleConnection()
 }
 
@@ -44,7 +48,7 @@ func (c *BrowserClient) handleConnection() {
 	defer ticker.Stop()
 
 	done := make(chan bool)
-	
+
 	// Read messages from browser
 	go func() {
 		for {
@@ -77,8 +81,11 @@ func (c *BrowserClient) handleConnection() {
 // handleBrowserMessage processes messages from browser
 func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 	msgType, _ := msg["type"].(string)
-	
+
 	switch msgType {
+	case "ping":
+		// Respond to heartbeat ping with pong
+		c.sendMessage("pong", map[string]interface{}{"timestamp": time.Now()})
 	case "subscribe_metrics":
 		agentID, _ := msg["agent_id"].(string)
 		c.subscribeToMetrics(agentID)
@@ -105,8 +112,39 @@ func (c *BrowserClient) sendAgentList() {
 
 // sendMetricsUpdate sends latest metrics to browser
 func (c *BrowserClient) sendMetricsUpdate() {
-	metrics, _ := c.gateway.dbManager.GetLatestMetrics("", 10)
-	c.sendMessage("metrics", metrics)
+	// Get connected agents and their latest metrics
+	c.gateway.agentsMutex.RLock()
+	defer c.gateway.agentsMutex.RUnlock()
+
+	log.Printf("DEBUG: sendMetricsUpdate - checking %d agents", len(c.gateway.agents))
+
+	for agentID, agent := range c.gateway.agents {
+		// Send system metrics
+		systemMetrics := agent.GetSystemMetrics()
+		if systemMetrics != nil && len(systemMetrics) > 0 {
+			log.Printf("DEBUG: Sending system metrics for agent %s", agentID)
+			metricsMsg := map[string]interface{}{
+				"agent_id":  agentID,
+				"location":  agent.Location,
+				"timestamp": time.Now(),
+				"data":      systemMetrics,
+			}
+			c.sendMessage("metrics", metricsMsg)
+		}
+
+		// Send VPN metrics separately
+		vpnMetrics := agent.GetVPNMetrics()
+		if vpnMetrics != nil && len(vpnMetrics) > 0 {
+			log.Printf("DEBUG: Sending VPN metrics for agent %s: %+v", agentID, vpnMetrics)
+			vpnMsg := map[string]interface{}{
+				"agent_id":  agentID,
+				"location":  agent.Location,
+				"timestamp": time.Now(),
+				"data":      vpnMetrics,
+			}
+			c.sendMessage("metrics", vpnMsg)
+		}
+	}
 }
 
 // subscribeToMetrics subscribes browser to agent metrics
@@ -122,8 +160,12 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 		"timestamp": time.Now(),
 		"data":      data,
 	}
-	
+
+	log.Printf("DEBUG: Attempting to send message to browser - Type: %s, Data: %+v", msgType, data)
+
 	if err := c.conn.WriteJSON(msg); err != nil {
 		log.Printf("Failed to send message to browser: %v", err)
+	} else {
+		log.Printf("DEBUG: Successfully sent %s message to browser", msgType)
 	}
 }

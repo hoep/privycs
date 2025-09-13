@@ -18,6 +18,9 @@ type AgentConnection struct {
 	RemoteAddr     string
 	ConnectedAt    time.Time
 	MetricsBuffer  []GatewayMessage
+	LatestMetrics  map[string]interface{}
+	SystemMetrics  map[string]interface{}
+	VPNMetrics     map[string]interface{}
 	mutex          sync.RWMutex
 	commandChannel chan GatewayMessage
 }
@@ -31,6 +34,9 @@ func NewAgentConnection(conn *websocket.Conn, remoteAddr string) *AgentConnectio
 		LastHeartbeat:  time.Now(),
 		commandChannel: make(chan GatewayMessage, 10),
 		MetricsBuffer:  make([]GatewayMessage, 0),
+		LatestMetrics:  make(map[string]interface{}),
+		SystemMetrics:  make(map[string]interface{}),
+		VPNMetrics:     make(map[string]interface{}),
 	}
 }
 
@@ -87,4 +93,50 @@ func (a *AgentConnection) Close() {
 // IsAlive checks if the connection is still alive
 func (a *AgentConnection) IsAlive(timeout time.Duration) bool {
 	return time.Since(a.GetLastHeartbeat()) < timeout
+}
+
+// UpdateLatestMetrics updates the latest metrics data
+func (a *AgentConnection) UpdateLatestMetrics(metrics map[string]interface{}) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	// Initialize if nil
+	if a.LatestMetrics == nil {
+		a.LatestMetrics = make(map[string]interface{})
+	}
+
+	// Store in appropriate bucket based on metric_category
+	metricCategory, _ := metrics["metric_category"].(string)
+	switch metricCategory {
+	case "system_metrics":
+		a.SystemMetrics = metrics
+	case "vpn_metrics":
+		a.VPNMetrics = metrics
+	default:
+		// Fallback: merge all metrics
+		for key, value := range metrics {
+			a.LatestMetrics[key] = value
+		}
+	}
+}
+
+// GetLatestMetrics returns the latest metrics
+func (a *AgentConnection) GetLatestMetrics() map[string]interface{} {
+	a.mutex.RLock()
+	defer a.mutex.RUnlock()
+	return a.LatestMetrics
+}
+
+// GetSystemMetrics returns system metrics only
+func (a *AgentConnection) GetSystemMetrics() map[string]interface{} {
+	a.mutex.RLock()
+	defer a.mutex.RUnlock()
+	return a.SystemMetrics
+}
+
+// GetVPNMetrics returns VPN metrics only
+func (a *AgentConnection) GetVPNMetrics() map[string]interface{} {
+	a.mutex.RLock()
+	defer a.mutex.RUnlock()
+	return a.VPNMetrics
 }

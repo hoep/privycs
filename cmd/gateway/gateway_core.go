@@ -17,36 +17,50 @@ import (
 )
 
 var (
-	ErrAgentNotFound  = errors.New("agent not found")
-	ErrCommandTimeout = errors.New("command timeout")
+	ErrAgentNotFound    = errors.New("agent not found")
+	ErrCommandTimeout   = errors.New("command timeout")
 	ErrNotAuthenticated = errors.New("not authenticated")
 )
 
+// ThroughputData tracks previous traffic values for rate calculation
+type ThroughputData struct {
+	TotalRxBytes uint64
+	TotalTxBytes uint64
+	Timestamp    time.Time
+}
+
 // Gateway represents the C&C gateway server
 type Gateway struct {
-	agents      map[string]*AgentConnection
-	agentsMutex sync.RWMutex
-	dbManager   *DatabaseManager
-	config      *GatewayConfig
-	upgrader    websocket.Upgrader
-	httpServer  *http.Server
-	tlsConfig   *tls.Config
-	apiHandlers *APIHandlers
+	agents               map[string]*AgentConnection
+	agentsMutex          sync.RWMutex
+	dbManager            *DatabaseManager
+	config               *GatewayConfig
+	upgrader             websocket.Upgrader
+	httpServer           *http.Server
+	tlsConfig            *tls.Config
+	apiHandlers          *APIHandlers
+	systemMetricsChecker *SystemMetricsChecker
+	browserClients       map[*BrowserClient]bool
+	browserClientsMutex  sync.RWMutex
+	// Throughput tracking for rate calculation
+	throughputHistory map[string]*ThroughputData
+	throughputMutex   sync.RWMutex
 }
 
 // GatewayConfig holds gateway configuration
 type GatewayConfig struct {
-	Host                string
-	Port                int
-	CertFile            string
-	KeyFile             string
-	CAFile              string
-	DatabaseURL         string
-	EnableMTLS          bool
-	JWTSecret           string
-	HeartbeatInterval   time.Duration
-	MetricsWriteBuffer  int
-	EnableDebug         bool
+	Host               string
+	Port               int
+	CertFile           string
+	KeyFile            string
+	CAFile             string
+	DatabaseURL        string
+	TLSEnabled         bool
+	EnableMTLS         bool
+	JWTSecret          string
+	HeartbeatInterval  time.Duration
+	MetricsWriteBuffer int
+	EnableDebug        bool
 }
 
 // NewGateway creates a new gateway instance
@@ -69,10 +83,16 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 			ReadBufferSize:  1024,
 			WriteBufferSize: 1024,
 		},
-		tlsConfig: tlsConfig,
+		tlsConfig:         tlsConfig,
+		browserClients:    make(map[*BrowserClient]bool),
+		throughputHistory: make(map[string]*ThroughputData),
 	}
 
 	gateway.apiHandlers = NewAPIHandlers(gateway)
+
+	// Initialize SystemMetricsChecker for local Privycs server metrics
+	gateway.systemMetricsChecker = NewSystemMetricsChecker(gateway)
+
 	return gateway, nil
 }
 
@@ -107,19 +127,29 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	defer g.agentsMutex.Unlock()
 	g.agents[agent.ID] = agent
 	log.Printf("Agent registered: %s (Total: %d)", agent.ID, len(g.agents))
+
+	// Update SystemMetricsChecker with new agent count
+	if g.systemMetricsChecker != nil {
+		g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
+	}
 }
 
 // UnregisterAgent removes an agent connection
 func (g *Gateway) UnregisterAgent(agentID string) {
 	g.agentsMutex.Lock()
 	defer g.agentsMutex.Unlock()
-	
+
 	if agent, exists := g.agents[agentID]; exists {
 		// Flush any remaining metrics
 		metrics := agent.GetAndClearMetrics()
 		g.flushMetrics(agentID, metrics)
 		delete(g.agents, agentID)
 		log.Printf("Agent removed: %s (Total: %d)", agentID, len(g.agents))
+
+		// Update SystemMetricsChecker with new agent count
+		if g.systemMetricsChecker != nil {
+			g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
+		}
 	}
 }
 
@@ -226,7 +256,10 @@ func (g *Gateway) Start() error {
 
 	// WebSocket endpoint for agents
 	router.HandleFunc("/ws/agent", g.HandleWebSocket)
-	
+
+	// WebSocket endpoint for browser frontend
+	router.HandleFunc("/ws/metrics", g.HandleBrowserWebSocket)
+
 	// API endpoints
 	router.HandleFunc("/api/status", g.apiHandlers.HandleStatus)
 	router.HandleFunc("/api/metrics", g.apiHandlers.HandleMetrics)
@@ -257,18 +290,24 @@ func (g *Gateway) Start() error {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	log.Printf("Starting WSS C&C Gateway on %s:%d", g.config.Host, g.config.Port)
-	
-	if g.config.CertFile != "" && g.config.KeyFile != "" {
-		return g.httpServer.ListenAndServeTLS(g.config.CertFile, g.config.KeyFile)
+	// Start SystemMetricsChecker for local Privycs server metrics
+	if err := g.systemMetricsChecker.Start(); err != nil {
+		log.Printf("Warning: Failed to start SystemMetricsChecker: %v", err)
 	}
-	return g.httpServer.ListenAndServe()
+
+	if g.config.TLSEnabled {
+		log.Printf("Starting WSS C&C Gateway on %s:%d (HTTPS/WSS)", g.config.Host, g.config.Port)
+		return g.httpServer.ListenAndServeTLS(g.config.CertFile, g.config.KeyFile)
+	} else {
+		log.Printf("Starting WebSocket C&C Gateway on %s:%d (HTTP/WS)", g.config.Host, g.config.Port)
+		return g.httpServer.ListenAndServe()
+	}
 }
 
 // Stop gracefully stops the gateway
 func (g *Gateway) Stop() error {
 	log.Println("Stopping gateway...")
-	
+
 	// Close all agent connections
 	g.agentsMutex.Lock()
 	for _, agent := range g.agents {

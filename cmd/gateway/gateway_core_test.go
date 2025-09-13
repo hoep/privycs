@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -132,7 +133,7 @@ func TestGetConnectedAgents(t *testing.T) {
 
 func TestGetDashboardStats(t *testing.T) {
 	gateway := &Gateway{
-		agents: make(map[string]*AgentConnection),
+		agents:    make(map[string]*AgentConnection),
 		dbManager: &DatabaseManager{}, // Mock database manager
 	}
 
@@ -177,9 +178,9 @@ func TestWebSocketUpgrade(t *testing.T) {
 	authMsg := GatewayMessage{
 		Type: MessageTypeAuth,
 		Data: map[string]interface{}{
-			"agent_id":  "test-agent",
-			"location":  "test-location",
-			"token":     "test-token",
+			"agent_id": "test-agent",
+			"location": "test-location",
+			"token":    "test-token",
 		},
 	}
 

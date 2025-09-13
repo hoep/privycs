@@ -178,7 +178,7 @@ func (ws *MetricsWebSocketService) collectMetrics() {
 		case <-ws.metricsTimer.C:
 			metrics := ws.getSystemMetrics()
 			message := MetricsMessage{
-				Type:      "system_metrics",
+				Type:      "metrics",
 				Timestamp: time.Now(),
 				AgentID:   ws.agentID,
 				Location:  ws.getAgentLocation(),
@@ -190,7 +190,7 @@ func (ws *MetricsWebSocketService) collectMetrics() {
 			// DEBUG: Log VPN interface data being sent
 			if len(metrics.VPN.Interfaces) > 0 {
 				for _, iface := range metrics.VPN.Interfaces {
-					log.Printf("DEBUG: Sending VPN Interface %s - Connected: %d, Total: %d", 
+					log.Printf("DEBUG: Sending VPN Interface %s - Connected: %d, Total: %d",
 						iface.Name, iface.ConnectedPeers, iface.TotalPeers)
 				}
 			}

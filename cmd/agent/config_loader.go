@@ -26,24 +26,25 @@ type SystemConfig struct {
 }
 
 type DatabaseConf struct {
-	Host               string `json:"host"`
-	Port               int    `json:"port"`
-	Name               string `json:"name"`
-	Username           string `json:"username"`
-	Password           string `json:"password"`
-	SSLMode            string `json:"ssl_mode"`
-	MaxConnections     int    `json:"max_connections"`
-	ConnectionTimeout  string `json:"connection_timeout"`
+	Host              string `json:"host"`
+	Port              int    `json:"port"`
+	Name              string `json:"name"`
+	Username          string `json:"username"`
+	Password          string `json:"password"`
+	SSLMode           string `json:"ssl_mode"`
+	MaxConnections    int    `json:"max_connections"`
+	ConnectionTimeout string `json:"connection_timeout"`
 }
 
 type AgentConfig struct {
-	ServerID                   string `json:"server_id"`
-	Location                   string `json:"location"`
-	APIPort                    int    `json:"api_port"`
-	MetricsPort                int    `json:"metrics_port"`
-	MonitoringEnabled          bool   `json:"monitoring_enabled"`
-	WireguardMonitorInterval   string `json:"wireguard_monitor_interval"`
-	MetricsCollectionInterval  string `json:"metrics_collection_interval"`
+	ServerID                  string `json:"server_id"`
+	Location                  string `json:"location"`
+	APIPort                   int    `json:"api_port"`
+	MetricsPort               int    `json:"metrics_port"`
+	MonitoringEnabled         bool   `json:"monitoring_enabled"`
+	WireguardMonitorInterval  string `json:"wireguard_monitor_interval"`
+	MetricsCollectionInterval string `json:"metrics_collection_interval"`
+	GatewayURL                string `json:"gateway_url"`
 }
 
 type GatewayConf struct {
@@ -71,8 +72,8 @@ type LoggingConf struct {
 }
 
 type SecurityConf struct {
-	JWTSecret string `json:"jwt_secret"`
-	CSRFEnabled bool `json:"csrf_enabled"`
+	JWTSecret   string `json:"jwt_secret"`
+	CSRFEnabled bool   `json:"csrf_enabled"`
 }
 
 // Global config instance
@@ -151,4 +152,48 @@ func getAgentConfigFromJSON() (string, string, int) {
 	}
 
 	return config.Agent.ServerID, config.Agent.Location, config.Agent.APIPort
+}
+
+// NetworkConstants represents network configuration structure
+type NetworkConstants struct {
+	LatencyGateways []string `json:"latency_gateways"`
+}
+
+// loadNetworkConstants loads network constants from configuration file
+func loadNetworkConstants() ([]string, error) {
+	configPaths := []string{
+		"config/network-constants.json",
+		"../config/network-constants.json",
+		"../../config/network-constants.json",
+	}
+
+	var data []byte
+	var err error
+
+	for _, path := range configPaths {
+		if _, statErr := os.Stat(path); statErr == nil {
+			data, err = ioutil.ReadFile(path)
+			if err == nil {
+				break
+			}
+		}
+	}
+
+	if err != nil {
+		// Return fallback gateways if config file not found
+		return []string{"10.30.10.254", "192.168.15.254", "10.40.10.254"}, nil
+	}
+
+	var networkConstants NetworkConstants
+	if err := json.Unmarshal(data, &networkConstants); err != nil {
+		// Return fallback gateways if parsing fails
+		return []string{"10.30.10.254", "192.168.15.254", "10.40.10.254"}, nil
+	}
+
+	if len(networkConstants.LatencyGateways) == 0 {
+		// Return fallback gateways if no gateways configured
+		return []string{"10.30.10.254", "192.168.15.254", "10.40.10.254"}, nil
+	}
+
+	return networkConstants.LatencyGateways, nil
 }

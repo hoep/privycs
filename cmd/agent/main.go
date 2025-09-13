@@ -44,7 +44,7 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 
 	// Initialize WebSocket connection to gateway
 	wsAgent := initWebSocketAgent(serverID, location)
-	metricsCollector := initWSMetricsCollector(serverID, location, wsAgent)
+	metricsCollector := initWSMetricsCollector(serverID, location, wsAgent, vpnManager)
 	wireguardMonitor := initWireGuardMonitor("", serverID) // No DB connection needed
 
 	return &Agent{
@@ -97,12 +97,13 @@ func initWireGuardMonitor(dbConnString, serverID string) *wireguard.WireGuardMon
 
 // initWebSocketAgent initializes the WebSocket agent for gateway connection
 func initWebSocketAgent(serverID, location string) *WebSocketAgent {
+	log.Printf("DEBUG: Starting WebSocket agent initialization for %s at %s", serverID, location)
 	config, err := loadPrivycsConfig()
 	if err != nil {
 		log.Printf("Warning: Failed to load config for WebSocket agent: %v", err)
 		log.Printf("Using default WebSocket configuration")
-		
-		// Default configuration
+
+		// Default configuration - use localhost as fallback
 		wsConfig := &GatewayClientConfig{
 			GatewayURL:        "ws://localhost:8090/ws/agent",
 			AgentID:           serverID,
@@ -112,34 +113,39 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 			ReconnectInterval: 5 * time.Second,
 			HeartbeatInterval: 30 * time.Second,
 		}
-		
+
 		return NewWebSocketAgent(wsConfig)
 	}
-	
-	// Get gateway host from config
-	gatewayHost := "localhost"
-	if config.Gateway.Host != "" && config.Gateway.Host != "0.0.0.0" {
-		gatewayHost = config.Gateway.Host
+
+	// Use gateway URL from config if available, otherwise build from gateway config
+	gatewayURL := config.Agent.GatewayURL
+	if gatewayURL == "" {
+		// Fallback: build URL from gateway configuration
+		gatewayHost := "localhost"
+		if config.Gateway.Host != "" && config.Gateway.Host != "0.0.0.0" {
+			gatewayHost = config.Gateway.Host
+		}
+		gatewayURL = fmt.Sprintf("ws://%s:%d/ws/agent", gatewayHost, config.Gateway.Port)
 	}
-	
+
 	wsConfig := &GatewayClientConfig{
-		GatewayURL:        fmt.Sprintf("ws://%s:8090/ws/agent", gatewayHost),
+		GatewayURL:        gatewayURL,
 		AgentID:           serverID,
 		Location:          location,
 		Token:             "agent-token-" + serverID, // TODO: Implement proper JWT
-		SkipTLSVerify:     true, // For self-signed certificates
+		SkipTLSVerify:     true,                      // For self-signed certificates
 		ReconnectInterval: 5 * time.Second,
 		HeartbeatInterval: 30 * time.Second,
 	}
-	
+
 	agent := NewWebSocketAgent(wsConfig)
 	log.Printf("WebSocket agent initialized for gateway: %s", wsConfig.GatewayURL)
 	return agent
 }
 
 // initWSMetricsCollector initializes the WebSocket metrics collector
-func initWSMetricsCollector(serverID, location string, wsAgent *WebSocketAgent) *WSMetricsCollector {
-	collector := NewWSMetricsCollector(serverID, location, wsAgent)
+func initWSMetricsCollector(serverID, location string, wsAgent *WebSocketAgent, vpnManager *vpn.AgentVPNManager) *WSMetricsCollector {
+	collector := NewWSMetricsCollector(serverID, location, wsAgent, vpnManager)
 	log.Printf("WebSocket metrics collector initialized for agent %s", serverID)
 	return collector
 }
@@ -168,11 +174,14 @@ func (a *Agent) Start(ctx context.Context) error {
 
 	// Start WebSocket agent for gateway communication
 	if a.wsAgent != nil {
+		log.Printf("DEBUG: Starting WebSocket agent...")
 		if err := a.wsAgent.Start(); err != nil {
 			log.Printf("Failed to start WebSocket agent: %v", err)
 		} else {
 			log.Printf("WebSocket agent started - connected to gateway")
 		}
+	} else {
+		log.Printf("DEBUG: WebSocket agent is nil - not starting")
 	}
 
 	// Start WebSocket metrics collector

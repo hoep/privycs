@@ -3,6 +3,9 @@ package vpn
 import (
 	"context"
 	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -26,6 +29,108 @@ type AgentVPNManager struct {
 	healthCheck       *HealthChecker
 	deploymentStatus  DeploymentStatus
 	mutex             sync.RWMutex
+	metricsService    *MetricsWebSocketService
+}
+
+// GetInterfaceStats returns VPN interface statistics for WebSocket metrics
+func (avm *AgentVPNManager) GetInterfaceStats() []map[string]interface{} {
+	return avm.getRealWireGuardStats()
+}
+
+// getRealWireGuardStats gets real WireGuard interface stats by parsing wg show output
+func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
+	stats := make([]map[string]interface{}, 0)
+
+	// Execute wg show to get real interface data
+	cmd := exec.Command("sudo", "wg", "show")
+	output, err := cmd.Output()
+	if err != nil {
+		// Return empty stats if wg show fails
+		return stats
+	}
+
+	// Parse wg show output to count active/total peers per interface
+	lines := strings.Split(string(output), "\n")
+	var currentInterface string
+	interfaceStats := make(map[string]map[string]int)
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+
+		// Interface line: "interface: wgMobile1"
+		if strings.HasPrefix(line, "interface:") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				currentInterface = parts[1]
+				interfaceStats[currentInterface] = map[string]int{
+					"connected": 0,
+					"total":     0,
+				}
+			}
+			continue
+		}
+
+		// Peer line: "peer: ABC123..."
+		if strings.HasPrefix(line, "peer:") && currentInterface != "" {
+			interfaceStats[currentInterface]["total"]++
+			continue
+		}
+
+		// Latest handshake line determines if peer is active
+		if strings.Contains(line, "latest handshake:") && currentInterface != "" {
+			handshakeText := strings.Split(line, "latest handshake:")[1]
+			handshakeText = strings.TrimSpace(handshakeText)
+
+			// Consider peer active if handshake is recent (< 5 minutes)
+			if avm.isHandshakeActive(handshakeText) {
+				interfaceStats[currentInterface]["connected"]++
+			}
+		}
+	}
+
+	// Convert to expected format
+	for ifaceName, counts := range interfaceStats {
+		stats = append(stats, map[string]interface{}{
+			"name":            ifaceName,
+			"type":            "wireguard",
+			"connected_peers": counts["connected"],
+			"total_peers":     counts["total"],
+		})
+	}
+
+	return stats
+}
+
+// isHandshakeActive determines if a handshake timestamp indicates an active peer
+func (avm *AgentVPNManager) isHandshakeActive(handshakeText string) bool {
+	handshakeText = strings.ToLower(strings.TrimSpace(handshakeText))
+
+	// Active if recent handshake
+	if strings.Contains(handshakeText, "seconds ago") ||
+		strings.Contains(handshakeText, "second ago") ||
+		handshakeText == "now" {
+		return true
+	}
+
+	// Active if within 5 minutes
+	if strings.Contains(handshakeText, "minutes ago") ||
+		strings.Contains(handshakeText, "minute ago") {
+		// Parse minute count
+		parts := strings.Fields(handshakeText)
+		for i, part := range parts {
+			if part == "minute" || part == "minutes" {
+				if i > 0 {
+					if minutes, err := strconv.Atoi(parts[i-1]); err == nil {
+						return minutes <= 5
+					}
+				}
+				break
+			}
+		}
+	}
+
+	// Everything else (hours, days) is inactive
+	return false
 }
 
 // DeploymentStatus represents the deployment status of VPN services
@@ -527,12 +632,12 @@ func (avm *AgentVPNManager) getDefaultVPNInterface() string {
 	if envInterface := getEnvVar("VPN_INTERFACE", ""); envInterface != "" {
 		return envInterface
 	}
-	
+
 	// Priority 2: Check for running WireGuard interfaces
 	if activeInterface := avm.detectActiveWireGuardInterface(); activeInterface != "" {
 		return activeInterface
 	}
-	
+
 	// Priority 3: Use sequential interface discovery (wg0, wg1, wg2...)
 	return avm.getNextAvailableInterface("wg")
 }
@@ -556,6 +661,36 @@ func getEnvVar(key, fallback string) string {
 	// This would use os.Getenv(key)
 	// For now, return fallback (empty string)
 	return fallback
+}
+
+// GetTrafficMetrics returns current VPN traffic metrics
+func (avm *AgentVPNManager) GetTrafficMetrics() map[string]interface{} {
+	// Get the global metrics service instance if available
+	if globalMetricsService != nil {
+		return globalMetricsService.GetCurrentTrafficMetrics()
+	}
+
+	// Return empty if not available
+	return map[string]interface{}{
+		"throughput_display": "0 B/s",
+		"rx_bytes":           0,
+		"tx_bytes":           0,
+	}
+}
+
+// GetPerformanceMetrics returns current VPN performance metrics
+func (avm *AgentVPNManager) GetPerformanceMetrics() map[string]interface{} {
+	// Get the global metrics service instance if available
+	if globalMetricsService != nil {
+		return globalMetricsService.GetCurrentPerformanceMetrics()
+	}
+
+	// Use the last known global latency
+	return map[string]interface{}{
+		"latency":      float64(GetLastVPNLatency()),
+		"packet_loss":  0.0,
+		"availability": 100.0,
+	}
 }
 
 // Helper functions

@@ -1,6 +1,7 @@
 package vpn
 
 import (
+	"log"
 	"os"
 	"os/exec"
 	"runtime"
@@ -54,11 +55,11 @@ func (ws *MetricsWebSocketService) getCPUMetrics() CPUMetrics {
 			if lastCPUTotal > 0 {
 				totalDelta := currentTotal - lastCPUTotal
 				idleDelta := currentIdle - lastCPUIdle
-				userDelta := currentUser - lastCPUUser  
+				userDelta := currentUser - lastCPUUser
 				systemDelta := currentSystem - lastCPUSystem
 
 				if totalDelta > 0 {
-					cpuUsage := 100.0 * (float64(totalDelta - idleDelta) / float64(totalDelta))
+					cpuUsage := 100.0 * (float64(totalDelta-idleDelta) / float64(totalDelta))
 					userUsage := 100.0 * (float64(userDelta) / float64(totalDelta))
 					systemUsage := 100.0 * (float64(systemDelta) / float64(totalDelta))
 					idleUsage := 100.0 * (float64(idleDelta) / float64(totalDelta))
@@ -158,7 +159,7 @@ func (ws *MetricsWebSocketService) getNetworkMetrics() NetworkMetrics {
 
 	interfaces, totalRx, totalTx := ws.parseNetworkDevOutput(string(output))
 	activeConnections := ws.getActiveNetworkConnections()
-	
+
 	return NetworkMetrics{
 		Interfaces:        interfaces,
 		TotalRxBytes:      totalRx,
@@ -299,32 +300,42 @@ func (ws *MetricsWebSocketService) getLoadAverage() []float64 {
 // getActiveNetworkConnections counts active TCP/UDP connections efficiently
 func (ws *MetricsWebSocketService) getActiveNetworkConnections() int {
 	connections := 0
-	
+	tcpCount := 0
+	tcp6Count := 0
+	udpCount := 0
+
 	// Count TCP connections directly from /proc/net/tcp (state 01 = ESTABLISHED)
 	if data, err := os.ReadFile("/proc/net/tcp"); err == nil {
 		lines := strings.Split(string(data), "\n")
 		for _, line := range lines[1:] { // Skip header
 			if strings.Contains(line, " 01 ") {
-				connections++
+				tcpCount++
 			}
 		}
+		connections += tcpCount
 	}
-	
+
 	// Count TCP6 connections if available
 	if data, err := os.ReadFile("/proc/net/tcp6"); err == nil {
 		lines := strings.Split(string(data), "\n")
 		for _, line := range lines[1:] { // Skip header
 			if strings.Contains(line, " 01 ") {
-				connections++
+				tcp6Count++
 			}
 		}
+		connections += tcp6Count
 	}
-	
+
 	// Count UDP connections (active sockets)
 	if data, err := os.ReadFile("/proc/net/udp"); err == nil {
 		lines := strings.Split(string(data), "\n")
-		connections += len(lines) - 2 // Subtract header and empty line
+		udpCount = len(lines) - 2 // Subtract header and empty line
+		if udpCount < 0 {
+			udpCount = 0
+		}
+		connections += udpCount
 	}
-	
+
+	log.Printf("DEBUG: Active connections - TCP: %d, TCP6: %d, UDP: %d, Total: %d", tcpCount, tcp6Count, udpCount, connections)
 	return connections
 }

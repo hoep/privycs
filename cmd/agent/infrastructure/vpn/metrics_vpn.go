@@ -2,6 +2,7 @@ package vpn
 
 import (
 	"database/sql"
+	"fmt"
 	"log"
 	"math"
 	"os/exec"
@@ -26,13 +27,28 @@ func (ws *MetricsWebSocketService) getVPNMetrics() VPNMetrics {
 		}
 	}
 
-	return VPNMetrics{
+	metrics := VPNMetrics{
 		ActiveConnections: activePeers,
 		TotalPeers:        totalPeers,
 		Interfaces:        interfaces,
 		Traffic:           traffic,
 		Performance:       performance,
 	}
+
+	// Cache good metrics and use cache if current metrics are zero
+	metricsCacheMutex.Lock()
+	defer metricsCacheMutex.Unlock()
+
+	// If we have valid metrics, cache them
+	if activePeers > 0 || totalPeers > 0 || traffic.TotalRxBytes > 0 || traffic.TotalTxBytes > 0 {
+		lastKnownVPNMetrics = &metrics
+	} else if lastKnownVPNMetrics != nil {
+		// Use cached metrics if current ones are all zero
+		log.Printf("DEBUG: Using cached VPN metrics due to zero values")
+		return *lastKnownVPNMetrics
+	}
+
+	return metrics
 }
 
 // getVPNInterfaceMetrics gets metrics using command-line fallback or database
@@ -274,18 +290,34 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromDB() VPNTrafficMetric
 
 	if err != nil {
 		log.Printf("Error querying VPN traffic metrics: %v", err)
+		// Return cached metrics if available
+		metricsCacheMutex.RLock()
+		defer metricsCacheMutex.RUnlock()
+		if lastKnownTraffic != nil {
+			log.Printf("DEBUG: Using cached traffic metrics due to DB error")
+			return *lastKnownTraffic
+		}
 		return VPNTrafficMetrics{}
 	}
 
 	throughputValue, throughputUnit, throughputMbps := ws.formatThroughputValue(totalRx, totalTx)
 
-	return VPNTrafficMetrics{
+	metrics := VPNTrafficMetrics{
 		TotalRxBytes:    totalRx,
 		TotalTxBytes:    totalTx,
 		ThroughputMbps:  throughputMbps,
 		ThroughputValue: throughputValue,
 		ThroughputUnit:  throughputUnit,
 	}
+
+	// Cache good metrics
+	if totalRx > 0 || totalTx > 0 {
+		metricsCacheMutex.Lock()
+		lastKnownTraffic = &metrics
+		metricsCacheMutex.Unlock()
+	}
+
+	return metrics
 }
 
 func (ws *MetricsWebSocketService) formatThroughputValue(totalRx, totalTx uint64) (float64, string, float64) {
@@ -300,11 +332,31 @@ func (ws *MetricsWebSocketService) formatThroughputValue(totalRx, totalTx uint64
 	if prevTime.IsZero() {
 		lastVPNTotal = currentTotal
 		lastVPNTimestamp = currentTime
+		// Return cached throughput if available instead of 0
+		metricsCacheMutex.RLock()
+		if lastKnownTraffic != nil && lastKnownTraffic.ThroughputValue > 0 {
+			value := lastKnownTraffic.ThroughputValue
+			unit := lastKnownTraffic.ThroughputUnit
+			mbps := lastKnownTraffic.ThroughputMbps
+			metricsCacheMutex.RUnlock()
+			return value, unit, mbps
+		}
+		metricsCacheMutex.RUnlock()
 		return 0.0, "B/s", 0.0
 	}
 
 	bytesPerSecond := ws.calculateBytesPerSecond(currentTime, currentTotal, prevTime, prevTotal)
 	if bytesPerSecond < 0 {
+		// Return cached throughput if available instead of 0
+		metricsCacheMutex.RLock()
+		if lastKnownTraffic != nil && lastKnownTraffic.ThroughputValue > 0 {
+			value := lastKnownTraffic.ThroughputValue
+			unit := lastKnownTraffic.ThroughputUnit
+			mbps := lastKnownTraffic.ThroughputMbps
+			metricsCacheMutex.RUnlock()
+			return value, unit, mbps
+		}
+		metricsCacheMutex.RUnlock()
 		return 0.0, "B/s", 0.0
 	}
 
@@ -361,6 +413,13 @@ func (ws *MetricsWebSocketService) formatThroughputUnits(bytesPerSecond float64)
 // Initialize config loader for fallback targets
 var vpnConfigLoader = NewConfigLoader()
 
+// Global variables for VPN metrics
+var (
+	lastTrafficBytes     = uint64(0)
+	lastTrafficTime      = time.Now()
+	globalMetricsService *MetricsWebSocketService
+)
+
 // getVPNPerformanceMetrics calculates VPN performance indicators
 func (ws *MetricsWebSocketService) getVPNPerformanceMetrics() VPNPerformanceMetrics {
 	log.Printf("DEBUG: getVPNPerformanceMetrics() called")
@@ -381,33 +440,159 @@ func (ws *MetricsWebSocketService) getVPNPerformanceMetrics() VPNPerformanceMetr
 
 // calculateRealPacketLoss calculates real packet loss from WireGuard interface error statistics
 func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
+	currentTime := time.Now()
+
+	// Check if we should use cached value (within 5 seconds)
+	metricsCacheMutex.RLock()
+	if !lastPacketLossTime.IsZero() && currentTime.Sub(lastPacketLossTime) < 5*time.Second && lastKnownPacketLoss > 0 {
+		cachedValue := lastKnownPacketLoss
+		metricsCacheMutex.RUnlock()
+		log.Printf("DEBUG: Using cached packet loss: %.1f%%", cachedValue)
+		return cachedValue
+	}
+	metricsCacheMutex.RUnlock()
+
 	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{errors+=$3+$11; packets+=$2+$10} END {if(packets>0) print (errors/packets)*100; else print 0}'")
 	output, err := cmd.Output()
 	if err != nil {
 		log.Printf("DEBUG: calculateRealPacketLoss() command error: %v", err)
+		// Return cached value if available
+		metricsCacheMutex.RLock()
+		if lastKnownPacketLoss > 0 {
+			cachedValue := lastKnownPacketLoss
+			metricsCacheMutex.RUnlock()
+			log.Printf("DEBUG: Using cached packet loss due to error: %.1f%%", cachedValue)
+			return cachedValue
+		}
+		metricsCacheMutex.RUnlock()
 		return 0.0
 	}
+
 	packetLossStr := strings.TrimSpace(string(output))
 	packetLoss, err := strconv.ParseFloat(packetLossStr, 64)
 	if err != nil {
+		// Return cached value if available
+		metricsCacheMutex.RLock()
+		if lastKnownPacketLoss > 0 {
+			cachedValue := lastKnownPacketLoss
+			metricsCacheMutex.RUnlock()
+			log.Printf("DEBUG: Using cached packet loss due to parse error: %.1f%%", cachedValue)
+			return cachedValue
+		}
+		metricsCacheMutex.RUnlock()
 		return 0.0
 	}
+
 	result := math.Max(0, math.Min(100, math.Round(packetLoss*10)/10))
+
+	// Cache the result if it's valid (> 0)
+	if result > 0 {
+		metricsCacheMutex.Lock()
+		lastKnownPacketLoss = result
+		lastPacketLossTime = currentTime
+		metricsCacheMutex.Unlock()
+		log.Printf("DEBUG: Cached new packet loss value: %.1f%%", result)
+	} else if result == 0 {
+		// If current is 0, use cached if available
+		metricsCacheMutex.RLock()
+		if lastKnownPacketLoss > 0 && currentTime.Sub(lastPacketLossTime) < 30*time.Second {
+			cachedValue := lastKnownPacketLoss
+			metricsCacheMutex.RUnlock()
+			log.Printf("DEBUG: Using cached packet loss instead of 0: %.1f%%", cachedValue)
+			return cachedValue
+		}
+		metricsCacheMutex.RUnlock()
+	}
+
 	log.Printf("DEBUG: Real packet loss calculation - Raw: %s, Parsed: %.1f, Final: %.1f", packetLossStr, packetLoss, result)
 	return result
 }
 
-// calculateAverageLatency calculates average latency for connected WireGuard peers with caching
-func (ws *MetricsWebSocketService) calculateAverageLatency() int {
-	currentTime := time.Now()
-
-	// Only ping every 2 seconds, return cached value immediately
-	if currentTime.Sub(lastLatencyCheck) < latencyCheckInterval && lastVPNLatency > 0 {
-		return lastVPNLatency
+// calculatePacketLossPerInterface calculates packet loss for each WireGuard interface
+func (ws *MetricsWebSocketService) calculatePacketLossPerInterface() map[string]float64 {
+	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg'")
+	output, err := cmd.Output()
+	if err != nil {
+		log.Printf("DEBUG: calculatePacketLossPerInterface() command error: %v", err)
+		return make(map[string]float64)
 	}
 
-	// Start async latency calculation without blocking metrics
-	go ws.calculateLatencyAsync(currentTime)
+	interfacePacketLoss := make(map[string]float64)
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+
+		// Parse /proc/net/dev format: interface: rxBytes rxPackets rxErrs ... txBytes txPackets txErrs ...
+		fields := strings.Fields(line)
+		if len(fields) < 11 {
+			continue
+		}
+
+		interfaceName := strings.TrimSuffix(fields[0], ":")
+		if !strings.HasPrefix(interfaceName, "wg") {
+			continue
+		}
+
+		// RX: bytes=1, packets=2, errs=3, drop=4, fifo=5, frame=6, compressed=7, multicast=8
+		// TX: bytes=9, packets=10, errs=11, drop=12, fifo=13, colls=14, carrier=15, compressed=16
+		rxPackets, rxErr1 := strconv.ParseFloat(fields[2], 64)  // RX packets
+		rxErrors, rxErr2 := strconv.ParseFloat(fields[3], 64)   // RX errors
+		txPackets, txErr1 := strconv.ParseFloat(fields[10], 64) // TX packets
+		txErrors, txErr2 := strconv.ParseFloat(fields[11], 64)  // TX errors
+
+		if rxErr1 != nil || rxErr2 != nil || txErr1 != nil || txErr2 != nil {
+			log.Printf("DEBUG: Error parsing interface %s stats", interfaceName)
+			continue
+		}
+
+		totalPackets := rxPackets + txPackets
+		totalErrors := rxErrors + txErrors
+
+		var packetLoss float64
+		if totalPackets > 0 {
+			packetLoss = (totalErrors / totalPackets) * 100
+		}
+
+		// Round to 1 decimal place and limit to 0-100%
+		packetLoss = math.Max(0, math.Min(100, math.Round(packetLoss*10)/10))
+		interfacePacketLoss[interfaceName] = packetLoss
+
+		log.Printf("DEBUG: Interface %s - Packets: %.0f, Errors: %.0f, Loss: %.1f%%",
+			interfaceName, totalPackets, totalErrors, packetLoss)
+	}
+
+	return interfacePacketLoss
+}
+
+// calculateAverageLatency calculates average latency for connected WireGuard peers with caching
+func (ws *MetricsWebSocketService) calculateAverageLatency() int {
+	// Load gateways from configuration with fallback
+	gateways, err := loadNetworkConstants()
+	if err != nil {
+		log.Printf("DEBUG: Error loading network constants, using config-based fallback: %v", err)
+		gateways = loadFallbackGateways()
+	}
+
+	for _, gateway := range gateways {
+		pingCmd := exec.Command("ping", "-c", "1", "-W", "1", gateway)
+		if pingOutput, pingErr := pingCmd.Output(); pingErr == nil {
+			pingLines := strings.Split(string(pingOutput), "\n")
+			for _, pingLine := range pingLines {
+				if strings.Contains(pingLine, "time=") {
+					parts := strings.Split(pingLine, "time=")
+					if len(parts) > 1 {
+						timeStr := strings.Split(parts[1], " ")[0]
+						if latencyFloat, parseErr := strconv.ParseFloat(timeStr, 64); parseErr == nil {
+							return int(latencyFloat)
+						}
+					}
+				}
+			}
+		}
+	}
 
 	// Return current cached value immediately
 	return lastVPNLatency
@@ -526,15 +711,41 @@ func (ws *MetricsWebSocketService) isRecentHandshake(handshakeStr string) bool {
 
 	log.Printf("DEBUG: Checking handshake: '%s'", handshakeStr)
 
-	// Active if within last 10 minutes (extended for VPN latency measurement)
-	if strings.Contains(handshakeStr, "second") ||
-		strings.Contains(handshakeStr, "minute") {
-		log.Printf("DEBUG: Handshake '%s' considered ACTIVE", handshakeStr)
-		return true
+	// Parse the handshake time string to determine if peer is active
+	// WireGuard shows: "X seconds ago", "X minutes ago", "X hours ago", "X days ago"
+	parts := strings.Fields(handshakeStr)
+	if len(parts) < 2 {
+		return false
 	}
 
-	log.Printf("DEBUG: Handshake '%s' considered INACTIVE", handshakeStr)
-	return false
+	// Get the numeric value
+	value, err := strconv.Atoi(parts[0])
+	if err != nil {
+		return false
+	}
+
+	// Check the time unit and determine if active
+	// Consider peers active if handshake was within last 3 hours
+	switch {
+	case strings.Contains(parts[1], "second"):
+		log.Printf("DEBUG: Handshake '%s' considered ACTIVE (seconds)", handshakeStr)
+		return true
+	case strings.Contains(parts[1], "minute"):
+		log.Printf("DEBUG: Handshake '%s' considered ACTIVE (minutes)", handshakeStr)
+		return true
+	case strings.Contains(parts[1], "hour"):
+		// Active if less than 3 hours
+		if value <= 3 {
+			log.Printf("DEBUG: Handshake '%s' considered ACTIVE (%d hours)", handshakeStr, value)
+			return true
+		}
+		log.Printf("DEBUG: Handshake '%s' considered INACTIVE (%d hours)", handshakeStr, value)
+		return false
+	default:
+		// Days or anything else is considered inactive
+		log.Printf("DEBUG: Handshake '%s' considered INACTIVE", handshakeStr)
+		return false
+	}
 }
 
 // getActivePeerIPs extracts IP addresses from active WireGuard peers
@@ -627,4 +838,40 @@ func (ws *MetricsWebSocketService) extractAllowedIPs(line string) []string {
 	}
 
 	return currentPeerIPs
+}
+
+// GetLastVPNLatency returns the last calculated VPN latency
+func GetLastVPNLatency() int {
+	return lastVPNLatency
+}
+
+// GetCurrentTrafficMetrics returns current traffic metrics for external use
+func (ws *MetricsWebSocketService) GetCurrentTrafficMetrics() map[string]interface{} {
+	traffic := ws.getVPNTrafficMetrics()
+	result := make(map[string]interface{})
+
+	result["rx_bytes"] = traffic.TotalRxBytes
+	result["tx_bytes"] = traffic.TotalTxBytes
+	result["throughput_mbps"] = traffic.ThroughputMbps
+	// Format throughput for display
+	if traffic.ThroughputMbps < 1.0 {
+		result["throughput_display"] = fmt.Sprintf("%.1f KB/s", traffic.ThroughputMbps*1024)
+	} else {
+		result["throughput_display"] = fmt.Sprintf("%.1f MB/s", traffic.ThroughputMbps)
+	}
+
+	return result
+}
+
+// GetCurrentPerformanceMetrics returns current performance metrics for external use
+func (ws *MetricsWebSocketService) GetCurrentPerformanceMetrics() map[string]interface{} {
+	perf := ws.getVPNPerformanceMetrics()
+	result := make(map[string]interface{})
+
+	// Use the global last known latency which is updated regularly
+	result["latency"] = float64(lastVPNLatency)
+	result["packet_loss"] = perf.PacketLossPercent
+	result["availability"] = perf.AvailabilityPercent
+
+	return result
 }

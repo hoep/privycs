@@ -12,18 +12,24 @@ import (
 
 // Global variables for simple VPN throughput calculation
 var (
-	lastVPNTotal        uint64
-	lastVPNTimestamp    time.Time
-	lastVPNLatency      int
-	lastLatencyCheck    time.Time
+	lastVPNTotal         uint64
+	lastVPNTimestamp     time.Time
+	lastVPNLatency       int
+	lastLatencyCheck     time.Time
 	latencyCheckInterval = 2 * time.Second // Check latency every 2 seconds for live updates
+	// Cache for last known good VPN metrics to prevent falling to 0
+	lastKnownVPNMetrics *VPNMetrics
+	lastKnownTraffic    *VPNTrafficMetrics
+	lastKnownPacketLoss float64
+	lastPacketLossTime  time.Time
+	metricsCacheMutex   sync.RWMutex
 )
 
 // Global variables for CPU delta calculation
 var (
-	lastCPUTotal uint64
-	lastCPUIdle  uint64
-	lastCPUUser  uint64
+	lastCPUTotal  uint64
+	lastCPUIdle   uint64
+	lastCPUUser   uint64
 	lastCPUSystem uint64
 )
 
