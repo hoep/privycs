@@ -70,12 +70,22 @@ func TestNewAgent(t *testing.T) {
 				t.Error("Expected vpnManager to be initialized")
 			}
 
-			if agent.deploymentService == nil {
-				t.Error("Expected deploymentService to be initialized")
+			// WebSocket-only architecture - HTTP services should be nil
+			if agent.deploymentService != nil {
+				t.Error("Expected deploymentService to be nil in WebSocket-only architecture")
 			}
 
-			if agent.metricsService == nil {
-				t.Error("Expected metricsService to be initialized")
+			if agent.metricsService != nil {
+				t.Error("Expected metricsService to be nil in WebSocket-only architecture")
+			}
+
+			// Verify WebSocket components are initialized
+			if agent.wsAgent == nil {
+				t.Error("Expected wsAgent to be initialized")
+			}
+
+			if agent.metricsCollector == nil {
+				t.Error("Expected WebSocket metricsCollector to be initialized")
 			}
 
 			// Note: metricsCollector and wireguardMonitor might be nil if DB connection fails
@@ -453,12 +463,22 @@ func TestEnterpriseCompliance(t *testing.T) {
 			t.Error("VPN manager should be initialized (dependency injection)")
 		}
 
-		if agent.deploymentService == nil {
-			t.Error("Deployment service should be initialized (service layer)")
+		// WebSocket-only architecture - HTTP services should be nil for enterprise compliance
+		if agent.deploymentService != nil {
+			t.Error("Deployment service should be nil (WebSocket-only enterprise architecture)")
 		}
 
-		if agent.metricsService == nil {
-			t.Error("Metrics service should be initialized (observability)")
+		if agent.metricsService != nil {
+			t.Error("Metrics service should be nil (WebSocket-only enterprise architecture)")
+		}
+
+		// Verify WebSocket enterprise components are initialized
+		if agent.wsAgent == nil {
+			t.Error("WebSocket agent should be initialized (enterprise gateway communication)")
+		}
+
+		if agent.metricsCollector == nil {
+			t.Error("WebSocket metrics collector should be initialized (enterprise observability)")
 		}
 
 		// Verify monitoring is enabled by default (enterprise requirement)
