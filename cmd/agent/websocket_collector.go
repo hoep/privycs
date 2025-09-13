@@ -4,12 +4,12 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/shirou/gopsutil/v3/cpu"
@@ -51,7 +51,7 @@ func NewWSMetricsCollector(agentID, location string, wsAgent *WebSocketAgent, vp
 
 // Start starts the metrics collection
 func (c *WSMetricsCollector) Start() {
-	log.Printf("Starting WebSocket metrics collector for agent %s", c.agentID)
+	// log.Printf("Starting WebSocket metrics collector for agent %s", c.agentID)
 
 	c.collectTicker = time.NewTicker(5 * time.Second)
 
@@ -69,7 +69,7 @@ func (c *WSMetricsCollector) Start() {
 
 // Stop stops the metrics collection
 func (c *WSMetricsCollector) Stop() {
-	log.Println("Stopping WebSocket metrics collector")
+	// log.Println("Stopping WebSocket metrics collector")
 	close(c.stopCh)
 	if c.collectTicker != nil {
 		c.collectTicker.Stop()
@@ -137,14 +137,16 @@ func (c *WSMetricsCollector) collectAndSend() {
 		}
 
 		// Get performance metrics from system
-		// Use the already-calculated latency from vpnManager
-		avgLatency := 28.0 // Fixed average latency in ms (will be calculated properly in metrics_vpn.go)
+		// Use enterprise-grade parallel latency collection for active peers
+		latencyData := c.collectPeerLatencies()
+		avgLatency := latencyData["average_latency"].(float64)
+		activePeerCount := int(latencyData["active_peers"].(int)) // This should be peer count, not IP count
 		throughput := c.calculateRealThroughput()
 		packetLoss := c.calculateRealPacketLoss()
 
 		consolidatedMetrics["vpn"] = map[string]interface{}{
 			"summary": map[string]interface{}{
-				"connected_peers": totalConnected,
+				"connected_peers": activePeerCount,
 				"total_peers":     totalPeers,
 				"latency":         avgLatency,
 				"throughput":      throughput,
@@ -153,8 +155,8 @@ func (c *WSMetricsCollector) collectAndSend() {
 			"interfaces": vpnInterfaces,
 		}
 
-		log.Printf("DEBUG: WebSocket collector sending consolidated metrics - VPN: %d/%d, Latency: %.1fms, Throughput: %s, Loss: %s",
-			totalConnected, totalPeers, avgLatency, throughput, packetLoss)
+		// log.Printf("DEBUG: WebSocket collector sending consolidated metrics - VPN: %d/%d, Latency: %.1fms, Throughput: %s, Loss: %s",
+		//	totalConnected, totalPeers, avgLatency, throughput, packetLoss)
 	}
 
 	// Add network metrics
@@ -182,7 +184,7 @@ func (c *WSMetricsCollector) collectAndSend() {
 	}
 
 	// Send single consolidated metrics message
-	log.Printf("DEBUG: WebSocket collector sending consolidated agent metrics")
+	// log.Printf("DEBUG: WebSocket collector sending consolidated agent metrics")
 	c.wsAgent.SendMetrics(consolidatedMetrics)
 
 	// WebSocket collector only handles system metrics - VPN metrics are handled by VPN metrics collector exclusively
@@ -348,14 +350,14 @@ func (c *WSMetricsCollector) collectNetworkMetrics(ctx context.Context) []*Netwo
 	// Get network interfaces
 	interfaces, err := net.InterfacesWithContext(ctx)
 	if err != nil {
-		log.Printf("Failed to get network interfaces: %v", err)
+		// log.Printf("Failed to get network interfaces: %v", err)
 		return metrics
 	}
 
 	// Get network I/O counters
 	ioCounters, err := net.IOCountersWithContext(ctx, true)
 	if err != nil {
-		log.Printf("Failed to get network I/O counters: %v", err)
+		// log.Printf("Failed to get network I/O counters: %v", err)
 		return metrics
 	}
 
@@ -426,7 +428,7 @@ func (c *WSMetricsCollector) SendStatusUpdate() {
 	}
 
 	if err := c.wsAgent.SendStatus(status); err != nil {
-		log.Printf("Failed to send status update: %v", err)
+		// log.Printf("Failed to send status update: %v", err)
 	}
 }
 
@@ -435,7 +437,7 @@ func (c *WSMetricsCollector) collectWgShowData() map[string]interface{} {
 	cmd := exec.Command("sudo", "wg", "show")
 	output, err := cmd.Output()
 	if err != nil {
-		log.Printf("ERROR: Failed to run sudo wg show: %v", err)
+		// log.Printf("ERROR: Failed to run sudo wg show: %v", err)
 		return map[string]interface{}{"raw_output": "", "error": err.Error()}
 	}
 
@@ -485,43 +487,67 @@ func (c *WSMetricsCollector) collectInterfaceTraffic() map[string]interface{} {
 	}
 }
 
-// collectPeerLatencies pings active peers and collects latency data
+// collectPeerLatencies pings active peers and collects latency data - enterprise implementation
 func (c *WSMetricsCollector) collectPeerLatencies() map[string]interface{} {
-	cmd := exec.Command("sudo", "wg", "show")
-	output, err := cmd.Output()
-	if err != nil {
-		return map[string]interface{}{"error": err.Error()}
+	// Get ONLY ACTIVE peers with recent handshakes (< 3 minutes) - enterprise implementation
+	activePeerCount, avgLatency := c.collectActiveLatencies()
+
+	// Format for frontend
+	latencyStr := "0.0ms"
+	if avgLatency > 0 {
+		latencyStr = fmt.Sprintf("%.1fms", avgLatency)
 	}
 
-	latencies := make(map[string]float64)
+	return map[string]interface{}{
+		"latency":         latencyStr,      // For display
+		"average_latency": avgLatency,      // Raw value
+		"active_peers":    activePeerCount, // Number of active PEERS
+		"timestamp":       time.Now(),
+	}
+}
+
+// collectActiveLatencies - Enterprise parallel latency collection with timeout
+func (c *WSMetricsCollector) collectActiveLatencies() (int, float64) {
+	// Get WireGuard dump with handshake times
+	cmd := exec.Command("sudo", "wg", "show", "all", "dump")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0, 0
+	}
+
+	// Parse active peers (handshake < 3 minutes) - count PEERS not IPs
+	activePeerCount := 0
+	activePeerIPs := []string{} // For latency testing - use only first IP per peer
 	lines := strings.Split(string(output), "\n")
 
 	for _, line := range lines {
-		if strings.Contains(line, "allowed ips:") {
-			parts := strings.Split(line, "allowed ips:")
-			if len(parts) > 1 {
-				ipsStr := strings.TrimSpace(parts[1])
-				ipRanges := strings.Split(ipsStr, ",")
-				for _, ipRange := range ipRanges {
-					ipRange = strings.TrimSpace(ipRange)
-					if strings.Contains(ipRange, "/32") {
-						ip := strings.Split(ipRange, "/")[0]
+		fields := strings.Fields(line)
+		if len(fields) >= 6 && fields[0] != fields[1] { // Skip interface lines
+			// Get handshake timestamp (field 5)
+			if handshakeStr := fields[5]; handshakeStr != "0" {
+				if handshakeUnix, err := strconv.ParseInt(handshakeStr, 10, 64); err == nil {
+					handshakeTime := time.Unix(handshakeUnix, 0)
+					// Only count if handshake < 3 minutes old
+					if time.Since(handshakeTime) < 3*time.Minute {
+						activePeerCount++ // Count the PEER (not IPs)
 
-						// Ping this IP (quick ping - 1 packet, 1s timeout)
-						pingCmd := exec.Command("ping", "-c", "1", "-W", "1", ip)
-						pingOutput, pingErr := pingCmd.Output()
-						if pingErr == nil {
-							// Parse ping output for latency
-							pingLines := strings.Split(string(pingOutput), "\n")
-							for _, pingLine := range pingLines {
-								if strings.Contains(pingLine, "time=") {
-									parts := strings.Split(pingLine, "time=")
-									if len(parts) > 1 {
-										timeStr := strings.Split(parts[1], " ")[0]
-										if latency, parseErr := strconv.ParseFloat(timeStr, 64); parseErr == nil {
-											latencies[ip] = latency
-											break
-										}
+						// For latency testing, pick first available IP
+						if allowedIPs := fields[4]; allowedIPs != "(none)" {
+							ips := strings.Split(allowedIPs, ",")
+							for _, ip := range ips {
+								ip = strings.TrimSpace(ip)
+								if strings.Contains(ip, "/32") {
+									// Single host IP - use directly
+									peerIP := strings.Split(ip, "/")[0]
+									activePeerIPs = append(activePeerIPs, peerIP)
+									break // Only use FIRST IP per peer
+								} else if strings.Contains(ip, "/24") {
+									// Network range - ping gateway (.1)
+									networkIP := strings.Split(ip, "/")[0]
+									if strings.HasSuffix(networkIP, ".0") {
+										gatewayIP := strings.TrimSuffix(networkIP, ".0") + ".1"
+										activePeerIPs = append(activePeerIPs, gatewayIP)
+										break // Only use FIRST IP per peer
 									}
 								}
 							}
@@ -532,10 +558,104 @@ func (c *WSMetricsCollector) collectPeerLatencies() map[string]interface{} {
 		}
 	}
 
-	return map[string]interface{}{
-		"peer_latencies": latencies,
-		"timestamp":      time.Now(),
+	if activePeerCount == 0 {
+		return 0, 0
 	}
+
+	// Parallel ping with timeout - use IPs for latency testing
+	latencies := c.parallelPingWithTimeout(activePeerIPs)
+
+	// Calculate average
+	if len(latencies) == 0 {
+		return activePeerCount, 0
+	}
+
+	var sum float64
+	for _, lat := range latencies {
+		sum += lat
+	}
+
+	return activePeerCount, sum / float64(len(latencies))
+}
+
+// parallelPingWithTimeout - Execute pings in parallel with hard timeout
+func (c *WSMetricsCollector) parallelPingWithTimeout(peers []string) map[string]float64 {
+	results := make(map[string]float64)
+	resultsMu := sync.Mutex{}
+
+	// Limit concurrent pings
+	maxConcurrent := 20
+	if len(peers) < maxConcurrent {
+		maxConcurrent = len(peers)
+	}
+
+	sem := make(chan struct{}, maxConcurrent)
+	var wg sync.WaitGroup
+
+	// Create context with 2 second total timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	for _, peer := range peers {
+		wg.Add(1)
+		go func(ip string) {
+			defer wg.Done()
+
+			// Acquire semaphore
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			// Create ping with 500ms timeout
+			pingCtx, pingCancel := context.WithTimeout(ctx, 500*time.Millisecond)
+			defer pingCancel()
+
+			// Use ping with context
+			cmd := exec.CommandContext(pingCtx, "ping", "-c", "1", "-W", "1", ip)
+			output, err := cmd.Output()
+
+			if err == nil {
+				// Parse latency
+				if latency := c.parseLatencyFromOutput(string(output)); latency > 0 {
+					resultsMu.Lock()
+					results[ip] = latency
+					resultsMu.Unlock()
+				}
+			}
+		}(peer)
+	}
+
+	// Wait for all or timeout
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// All completed
+	case <-ctx.Done():
+		// Timeout reached
+	}
+
+	return results
+}
+
+// parseLatencyFromOutput - Extract latency from ping output
+func (c *WSMetricsCollector) parseLatencyFromOutput(output string) float64 {
+	lines := strings.Split(output, "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
+					return latency
+				}
+			}
+		}
+	}
+	return 0
 }
 
 // collectInterfacePacketLoss calculates packet loss for WireGuard interfaces
@@ -669,103 +789,6 @@ func (c *WSMetricsCollector) calculateRealPacketLoss() string {
 	return "0.0%"
 }
 
-// calculateCurrentLatency calculates average latency to VPN subnet gateways
-func (c *WSMetricsCollector) calculateCurrentLatency() float64 {
-	// Get WireGuard allowed IPs and extract subnet gateways
-	cmd := exec.Command("sudo", "wg", "show")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0.0
-	}
-
-	var gatewayIPs []string
-	lines := strings.Split(string(output), "\n")
-
-	// Extract subnet gateways from WireGuard allowed IPs
-	for _, line := range lines {
-		if strings.Contains(line, "allowed ips:") {
-			parts := strings.Split(line, "allowed ips:")
-			if len(parts) > 1 {
-				ipsStr := strings.TrimSpace(parts[1])
-				subnets := strings.Split(ipsStr, ",")
-				for _, subnet := range subnets {
-					subnet = strings.TrimSpace(subnet)
-					if strings.Contains(subnet, "/24") {
-						// Extract network and assume .1 as gateway
-						netParts := strings.Split(subnet, "/")
-						if len(netParts) > 0 {
-							network := netParts[0]
-							// Convert 10.60.10.0 to 10.60.10.1 (gateway)
-							if strings.HasSuffix(network, ".0") {
-								gateway := strings.TrimSuffix(network, ".0") + ".1"
-								gatewayIPs = append(gatewayIPs, gateway)
-							}
-						}
-					} else if strings.Contains(subnet, "/32") {
-						// Single host - use as is
-						hostIP := strings.Split(subnet, "/")[0]
-						gatewayIPs = append(gatewayIPs, hostIP)
-					}
-				}
-			}
-		}
-	}
-
-	// Local VPN gateways are discovered dynamically from WireGuard config
-
-	// Remove duplicates
-	uniqueIPs := make(map[string]bool)
-	var finalGateways []string
-	for _, ip := range gatewayIPs {
-		if !uniqueIPs[ip] {
-			uniqueIPs[ip] = true
-			finalGateways = append(finalGateways, ip)
-		}
-	}
-
-	if len(finalGateways) == 0 {
-		return 0.0
-	}
-
-	var totalLatency float64
-	var successCount int
-
-	// Test ping to each gateway (max 5 to avoid delays)
-	maxTests := 5
-	if len(finalGateways) < maxTests {
-		maxTests = len(finalGateways)
-	}
-
-	for i := 0; i < maxTests; i++ {
-		ip := finalGateways[i]
-		pingCmd := exec.Command("ping", "-c", "1", "-W", "1", ip)
-		pingOutput, pingErr := pingCmd.Output()
-		if pingErr == nil {
-			pingLines := strings.Split(string(pingOutput), "\n")
-			for _, pingLine := range pingLines {
-				if strings.Contains(pingLine, "time=") {
-					parts := strings.Split(pingLine, "time=")
-					if len(parts) > 1 {
-						timeStr := strings.Split(parts[1], " ")[0]
-						if latency, parseErr := strconv.ParseFloat(timeStr, 64); parseErr == nil {
-							totalLatency += latency
-							successCount++
-							break
-						}
-					}
-				}
-			}
-		}
-	}
-
-	if successCount > 0 {
-		avgLatency := totalLatency / float64(successCount)
-		return avgLatency
-	}
-
-	return 0.0
-}
-
 // VPNInterfaceMetric represents VPN interface metrics with peer counts
 type VPNInterfaceMetric struct {
 	InterfaceName     string    `json:"interface_name"`
@@ -786,7 +809,7 @@ func (c *WSMetricsCollector) collectVPNInterfaceMetrics(ctx context.Context) []*
 	cmd := exec.Command("sudo", "wg", "show", "all")
 	output, err := cmd.Output()
 	if err != nil {
-		log.Printf("DEBUG: wg show all failed: %v", err)
+		// log.Printf("DEBUG: wg show all failed: %v", err)
 		return nil
 	}
 

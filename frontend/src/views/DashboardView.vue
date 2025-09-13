@@ -469,16 +469,14 @@ const stats = ref([
   {
     name: 'Connected Users', 
     value: computed(() => {
-      // REAL VPN PEER DATA: Use performanceMetrics vpn object for persistent data
+      // ONLY USE REAL VPN PEER DATA from WebSocket - no fallback
+      // Use 'connections' field (not 'connected_peers') from performanceMetrics
       const connected = performanceMetrics.value?.vpn?.connections || 0;
       
-      // FALLBACK: Use staticVpnData if WebSocket is not working
-      const fallbackConnected = staticVpnData.value?.connected_peers || 0;
+      // Debug: Connected Users field mapping
+      // console.log('Connected Users:', connected);
       
-      // Use whichever is greater (real data vs fallback)
-      const finalConnected = Math.max(connected, fallbackConnected);
-      
-      return finalConnected.toString();
+      return connected.toString();
     }),
     progress: computed(() => {
       const connected = currentMetrics.value?.system?.connected_agents || 0

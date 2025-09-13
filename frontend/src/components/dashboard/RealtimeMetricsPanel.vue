@@ -73,15 +73,15 @@
           </div>
           <div>
             <div class="flex items-end space-x-2 mb-3">
-              <span :class="['text-3xl font-bold', getMetricColorClass('cpu', performanceMetrics.cpu.current) || 'text-gray-900 dark:text-slate-100']">
-                {{ performanceMetrics.cpu.current.toFixed(1) }}
+              <span :class="['text-3xl font-bold', getMetricColorClass('cpu', performanceMetrics?.cpu?.current) || 'text-gray-900 dark:text-slate-100']">
+                {{ performanceMetrics?.cpu?.current?.toFixed(1) || '0.0' }}
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
             <div class="w-full bg-white/60 dark:bg-slate-700/80 rounded-full h-4 overflow-hidden shadow-inner">
               <div
                 class="h-4 rounded-full transition-all duration-1000 bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 shadow-md"
-                :style="{ width: `${Math.min(performanceMetrics.cpu.current, 100)}%` }"
+                :style="{ width: `${Math.min(performanceMetrics?.cpu?.current || 0, 100)}%` }"
               ></div>
             </div>
             <div class="text-xs text-gray-600 dark:text-slate-400 mt-2 font-medium">
@@ -102,15 +102,15 @@
           </div>
           <div>
             <div class="flex items-end space-x-2 mb-3">
-              <span :class="['text-3xl font-bold', getMetricColorClass('memory', performanceMetrics.memory.current) || 'text-gray-900 dark:text-slate-100']">
-                {{ performanceMetrics.memory.current.toFixed(1) }}
+              <span :class="['text-3xl font-bold', getMetricColorClass('memory', performanceMetrics?.memory?.current) || 'text-gray-900 dark:text-slate-100']">
+                {{ performanceMetrics?.memory?.current?.toFixed(1) || '0.0' }}
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
             <div class="w-full bg-white/60 dark:bg-slate-700/80 rounded-full h-4 overflow-hidden shadow-inner">
               <div
                 class="h-4 rounded-full transition-all duration-1000 bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-700 shadow-md"
-                :style="{ width: `${Math.min(performanceMetrics.memory.current, 100)}%` }"
+                :style="{ width: `${Math.min(performanceMetrics?.memory?.current || 0, 100)}%` }"
               ></div>
             </div>
             <div class="text-xs text-gray-600 dark:text-slate-400 mt-2 font-medium">
@@ -143,7 +143,7 @@
           <div>
             <div class="mb-3">
               <div class="text-sm text-gray-600 dark:text-gray-400 font-medium mb-1">Total Traffic</div>
-              <div class="text-2xl font-bold text-gray-900 dark:text-white">{{ performanceMetrics.network.totalTraffic }}</div>
+              <div class="text-2xl font-bold text-gray-900 dark:text-white">{{ performanceMetrics?.network?.totalTraffic || '0 B' }}</div>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
@@ -164,7 +164,7 @@
             <div class="mt-2">
               <div class="flex justify-between items-center bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
                 <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">Connections</span>
-                <span class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.network.connections }}</span>
+                <span class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics?.network?.connections || 0 }}</span>
               </div>
             </div>
           </div>
@@ -179,7 +179,7 @@
               </div>
               <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">VPN Status</span>
             </div>
-            <div v-if="performanceMetrics.vpn.connections > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200">
+            <div v-if="performanceMetrics?.vpn?.connections > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200">
               ACTIVE
             </div>
             <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-yellow-100 text-yellow-800 dark:bg-yellow-800/80 dark:text-yellow-200">
@@ -190,32 +190,32 @@
             <div class="grid grid-cols-2 gap-3">
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Connections</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', performanceMetrics.vpn.connections) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics.vpn.connections }}/{{ performanceMetrics.vpn.peers }}</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', performanceMetrics?.vpn?.connections || 0) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics?.vpn?.connections || 0 }}/{{ performanceMetrics?.vpn?.peers || 0 }}</div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Packet Loss</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', parseFloat(performanceMetrics.vpn.packetLoss)) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics.vpn.packetLoss }}%</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', parseFloat(performanceMetrics?.vpn?.packetLoss || '0')) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics?.vpn?.packetLoss || '0.0' }}%</div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Throughput</div>
-                <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics.vpn.throughput }}</div>
-                <div v-if="performanceMetrics.vpn.throughputTrend && performanceMetrics.vpn.throughputTrend.type !== 'stable'" 
+                <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics?.vpn?.throughput || '0 B/s' }}</div>
+                <div v-if="performanceMetrics?.vpn?.throughputTrend && performanceMetrics?.vpn?.throughputTrend?.type !== 'stable'" 
                   :class="[
                     'absolute top-1 right-1',
-                    performanceMetrics.vpn.throughputTrend.type === 'increase' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                    performanceMetrics?.vpn?.throughputTrend?.type === 'increase' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                   ]">
-                  <component :is="performanceMetrics.vpn.throughputTrend.type === 'increase' ? ArrowUpIcon : ArrowDownIcon" class="h-4 w-4" />
+                  <component :is="performanceMetrics?.vpn?.throughputTrend?.type === 'increase' ? ArrowUpIcon : ArrowDownIcon" class="h-4 w-4" />
                 </div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Latency</div>
-                <div :class="['text-sm font-bold', getMetricColorClass('latency', parseFloat(performanceMetrics.vpn.latency)) || 'text-gray-900 dark:text-slate-100']">{{ formatLatency(performanceMetrics.vpn.latency) }}</div>
-                <div v-if="performanceMetrics.vpn.latencyTrend && performanceMetrics.vpn.latencyTrend.type !== 'stable'" 
+                <div :class="['text-sm font-bold', getMetricColorClass('latency', parseFloat(performanceMetrics?.vpn?.latency || '0')) || 'text-gray-900 dark:text-slate-100']">{{ formatLatency(performanceMetrics?.vpn?.latency || '0.0 ms') }}</div>
+                <div v-if="performanceMetrics?.vpn?.latencyTrend && performanceMetrics?.vpn?.latencyTrend?.type !== 'stable'" 
                   :class="[
                     'absolute top-1 right-1',
-                    performanceMetrics.vpn.latencyTrend.type === 'decrease' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                    performanceMetrics?.vpn?.latencyTrend?.type === 'decrease' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                   ]">
-                  <component :is="performanceMetrics.vpn.latencyTrend.type === 'decrease' ? ArrowDownIcon : ArrowUpIcon" class="h-4 w-4" />
+                  <component :is="performanceMetrics?.vpn?.latencyTrend?.type === 'decrease' ? ArrowDownIcon : ArrowUpIcon" class="h-4 w-4" />
                 </div>
               </div>
             </div>

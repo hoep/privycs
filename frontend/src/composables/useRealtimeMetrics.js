@@ -189,15 +189,25 @@ export function useRealtimeMetrics(options = {}) {
         })
       },
       vpn: {
-        connections: vpnMetrics.value?.connected_peers || 0,
+        connections: vpnMetrics.value?.connected_peers || vpnMetrics.value?.connections || 0,
         peers: vpnMetrics.value?.total_peers || 0,
         // USE REAL VPN METRICS - no fallback to system latency!
         throughput: vpnMetrics.value?.throughput || '0 B/s',
         latency: vpnMetrics.value?.latency || '0.0ms',
         packetLoss: vpnMetrics.value?.packet_loss ? String(vpnMetrics.value.packet_loss).replace('%', '') : '0.0',
         availability: '100.00%',
-        throughputTrend: calculateVpnThroughputTrend(parseThroughputToBytes(vpnMetrics.value?.throughput || '0 B/s')) || 'stable',
-        latencyTrend: calculateVpnLatencyTrend(getStableLatencyValue(vpnMetrics.value?.latency, null) || 0) || 'stable'
+        throughputTrend: (() => {
+          const trend = calculateVpnThroughputTrend(parseThroughputToBytes(vpnMetrics.value?.throughput || '0 B/s')) || 'stable'
+          console.log('🔍 VPN Throughput Trend:', JSON.stringify(trend), 'from', vpnMetrics.value?.throughput)
+          return trend
+        })(),
+        latencyTrend: (() => {
+          const latencyValue = getStableLatencyValue(vpnMetrics.value?.latency, null) || 0
+          const trend = calculateVpnLatencyTrend(latencyValue) || 'stable'
+          console.log('🔍 VPN Latency Trend:', JSON.stringify(trend), 'from latency:', vpnMetrics.value?.latency, 'parsed:', latencyValue)
+          console.log('🔍 VPN Metrics Debug:', JSON.stringify(vpnMetrics.value, null, 2))
+          return trend
+        })()
       }
     }
   })
@@ -727,10 +737,14 @@ export function useRealtimeMetrics(options = {}) {
   function getStableLatencyValue(vpnLatency, systemLatency) {
     // Parse VPN latency if available
     let currentLatency = 0
-    if (vpnLatency && typeof vpnLatency === 'string') {
-      const match = vpnLatency.match(/^([\d.]+)\s*ms$/)
-      if (match) {
-        currentLatency = parseFloat(match[1])
+    if (vpnLatency) {
+      if (typeof vpnLatency === 'string') {
+        const match = vpnLatency.match(/^([\d.]+)\s*ms$/)
+        if (match) {
+          currentLatency = parseFloat(match[1])
+        }
+      } else if (typeof vpnLatency === 'number') {
+        currentLatency = vpnLatency
       }
     }
     
