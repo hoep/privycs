@@ -50,22 +50,34 @@
 
     <!-- Alert Statistics -->
     <div class="p-6 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-700/30 border-b border-gray-100 dark:border-gray-700/50">
-      <div class="grid grid-cols-4 gap-4">
-        <div class="text-center">
-          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ criticalAlertCount }}</div>
-          <div class="text-xs text-red-600">Critical</div>
+      <div class="grid grid-cols-4 gap-3">
+        <!-- Critical Mini Card -->
+        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-red-200 dark:border-red-800/30">
+          <div class="text-center">
+            <div class="text-xs text-red-600 dark:text-red-400 font-medium mb-1">Critical</div>
+            <div class="text-xl font-bold text-gray-900 dark:text-white">{{ criticalAlertCount }}</div>
+          </div>
         </div>
-        <div class="text-center">
-          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ warningAlertCount }}</div>
-          <div class="text-xs text-yellow-600">Warning</div>
+        <!-- Warning Mini Card -->
+        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-yellow-200 dark:border-yellow-800/30">
+          <div class="text-center">
+            <div class="text-xs text-yellow-600 dark:text-yellow-400 font-medium mb-1">Warning</div>
+            <div class="text-xl font-bold text-gray-900 dark:text-white">{{ warningAlertCount }}</div>
+          </div>
         </div>
-        <div class="text-center">
-          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ alertStats.lastHour }}</div>
-          <div class="text-xs text-gray-500 dark:text-gray-400">Last Hour</div>
+        <!-- Last Hour Mini Card -->
+        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-blue-200 dark:border-blue-800/30">
+          <div class="text-center">
+            <div class="text-xs text-blue-600 dark:text-blue-400 font-medium mb-1">Last Hour</div>
+            <div class="text-xl font-bold text-gray-900 dark:text-white">{{ alertStats.lastHour }}</div>
+          </div>
         </div>
-        <div class="text-center">
-          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ alertStats.resolved }}</div>
-          <div class="text-xs text-green-600">Resolved</div>
+        <!-- Resolved Mini Card -->
+        <div class="p-3 bg-white/70 dark:bg-gray-700/50 rounded-lg border border-green-200 dark:border-green-800/30">
+          <div class="text-center">
+            <div class="text-xs text-green-600 dark:text-green-400 font-medium mb-1">Resolved</div>
+            <div class="text-xl font-bold text-gray-900 dark:text-white">{{ alertStats.resolved }}</div>
+          </div>
         </div>
       </div>
     </div>
