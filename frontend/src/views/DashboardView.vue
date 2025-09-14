@@ -93,8 +93,8 @@
           <!-- Value display with more space -->
           <div class="mb-4">
             <div v-if="stat.splitData" class="grid grid-cols-2 gap-3">
-              <!-- RX (Down) - Mini Card with Border -->
-              <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg border border-gray-200 dark:border-gray-600">
+              <!-- RX (Down) - Mini Card -->
+              <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg">
                 <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowDownIcon class="w-3.5 h-3.5 text-blue-500" />
                   <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">RX</span>
@@ -103,8 +103,8 @@
                   {{ stat.splitData.rx }}
                 </p>
               </div>
-              <!-- TX (Up) - Mini Card with Border -->
-              <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg border border-gray-200 dark:border-gray-600">
+              <!-- TX (Up) - Mini Card -->
+              <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg">
                 <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowUpIcon class="w-3.5 h-3.5 text-emerald-500" />
                   <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">TX</span>
@@ -261,7 +261,7 @@
                     <div class="text-lg font-bold text-gray-900 dark:text-white">
                       {{ server.users }}
                     </div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">users</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">connected users</div>
                   </div>
                   <div class="text-center">
                     <div class="flex items-center space-x-2">
@@ -560,12 +560,16 @@ const stats = ref([
   }
 ])
 
+// API Configuration
+const getApiBaseUrl = () => {
+  const apiHost = import.meta.env.VITE_API_HOST || window.location.hostname
+  const apiPort = import.meta.env.VITE_API_PORT || '8090'
+  return `http://${apiHost}:${apiPort}/api`
+}
+
 // Latency monitoring
 const getLatencyApiUrl = () => {
-  // Use Gateway API instead of separate latency service
-  const apiHost = import.meta.env.VITE_LATENCY_API_HOST || window.location.hostname
-  const apiPort = import.meta.env.VITE_LATENCY_API_PORT || '8090'
-  return `http://${apiHost}:${apiPort}/api/v1/latency`
+  return `${getApiBaseUrl()}/v1/latency`
 }
 
 const updateLatencyData = async () => {
@@ -740,25 +744,15 @@ const updateServerListFromMetrics = (newMetrics: any) => {
     return
   }
   
-  // Update existing server with real-time data
-  const server = recentServers.value.find(s => s.id === 'privycs-dev')
+  // Update existing server with real-time data (match any server, typically the first one from API)
+  const server = recentServers.value.find(s => s.id.includes('privycs-dev') || s.name.includes('privycs-dev'))
   if (server) {
     server.status = 'online' // If we're getting metrics, server is online
     server.users = performanceMetrics.value?.vpn?.connections || 0
     server.load = Math.round(newMetrics.system.cpu_usage || 0)
     server.lastSeen = new Date().toISOString()
-  } else {
-    // Add server if not exists
-    recentServers.value.push({
-      id: 'privycs-dev',
-      name: 'privycs-dev',
-      location: 'Development Server',
-      status: 'online',
-      users: performanceMetrics.value?.vpn?.connections || 0,
-      load: Math.round(newMetrics.system.cpu_usage || 0),
-      lastSeen: new Date().toISOString()
-    })
   }
+  // Remove the else block to prevent duplicate entries
 }
 
 // Calculate system health score
@@ -787,7 +781,8 @@ const calculateHealthScore = (systemMetrics: any) => {
 // Real-time network activity from metrics
 const networkActivity = ref([])
 
-const updateNetworkActivity = () => {
+
+const updateNetworkActivityFallback = () => {
   if (currentMetrics.value?.system) {
     const newActivity = []
     const timestamp = new Date().toLocaleTimeString()
@@ -828,7 +823,7 @@ const updateNetworkActivity = () => {
 // Load VPN data from Gateway API as fallback
 const loadVpnDataFallback = async () => {
   try {
-    const response = await fetch('http://10.100.10.150:8090/api/v1/metrics/current')
+    const response = await fetch(`${getApiBaseUrl()}/metrics/current`)
     if (response.ok) {
       const data = await response.json()
       if (data.vpn && data.vpn.summary) {
@@ -880,7 +875,7 @@ const recentServers = ref([])
 
 const loadServersData = async () => {
   try {
-    const response = await fetch('http://10.100.10.150:8090/api/agents')
+    const response = await fetch(`${getApiBaseUrl()}/agents`)
     if (!response.ok) {
       console.warn('Agents API not available')
       return
@@ -888,24 +883,26 @@ const loadServersData = async () => {
     
     const data = await response.json()
     
-    // Transform agent data to server format
-    if (data.agents && Array.isArray(data.agents)) {
-      recentServers.value = data.agents.map((agent: any) => ({
-        id: agent.agent_id || agent.id,
-        name: agent.agent_id || agent.id,
+    // Transform agent data to server format  
+    if (Array.isArray(data) && data.length > 0) {
+      recentServers.value = data.map((agent: any) => ({
+        id: agent.id,
+        name: agent.location || agent.id,
         location: agent.location || 'Unknown Location',
         status: agent.authenticated ? 'online' : 'offline',
-        users: agent.latest_metrics?.vpn?.active_connections || 0,
-        load: Math.round(agent.latest_metrics?.system?.cpu_usage || 0),
+        users: currentMetrics.value?.vpn?.active_connections || 0,
+        load: Math.round(currentMetrics.value?.system?.cpu_usage || 0),
         lastSeen: agent.last_heartbeat,
         connectedAt: agent.connected_at
       }))
+    } else {
+      console.warn('No agents returned from Gateway API')
     }
     
   } catch (error) {
     console.warn('Failed to load agents data from API:', error)
-    // Fallback: create server entry from real-time metrics if agent is connected
-    if (currentMetrics.value?.system) {
+    // Only fallback if no servers were already loaded from API
+    if (recentServers.value.length === 0 && currentMetrics.value?.system) {
       recentServers.value = [{
         id: 'privycs-dev',
         name: 'privycs-dev',  
@@ -938,9 +935,9 @@ onMounted(() => {
   
   // Note: VPN fallback data is set as static value until WebSocket is fixed
   
-  // Update network activity every 30 seconds based on real metrics
-  setInterval(updateNetworkActivity, 30000)
-  updateNetworkActivity() // Initial update
+  // Initialize network activity with system data
+  updateNetworkActivityFallback()
+  setInterval(updateNetworkActivityFallback, 30000)
   
 })
 </script>

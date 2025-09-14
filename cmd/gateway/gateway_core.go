@@ -134,6 +134,7 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	g.agentsMutex.Lock()
 	defer g.agentsMutex.Unlock()
 	g.agents[agent.ID] = agent
+	log.Printf("DEBUG: Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
 
 	// Update SystemMetricsChecker with new agent count
 	if g.systemMetricsChecker != nil {
@@ -183,6 +184,11 @@ func (g *Gateway) SendCommandToAgent(agentID string, command map[string]interfac
 func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	g.agentsMutex.RLock()
 	defer g.agentsMutex.RUnlock()
+	
+	log.Printf("DEBUG: GetConnectedAgents called - Total agents in map: %d", len(g.agents))
+	for id, agent := range g.agents {
+		log.Printf("DEBUG: Agent in map - ID=%s, Authenticated=%v, LastHeartbeat=%v", id, agent.Authenticated, agent.LastHeartbeat)
+	}
 
 	agents := make([]map[string]interface{}, 0, len(g.agents))
 	for _, agent := range g.agents {
@@ -195,6 +201,7 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 			"remote_addr":    agent.RemoteAddr,
 		})
 	}
+	log.Printf("DEBUG: Returning %d agents from GetConnectedAgents", len(agents))
 	return agents
 }
 
@@ -306,6 +313,11 @@ func (g *Gateway) Start() error {
 		alertsHandler := NewAlertsHandler(g.dbManager.db)
 		alertsHandler.RegisterRoutes(router)
 		log.Println("Alert system endpoints registered")
+		
+		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
+		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)
+		// g.peerActivityHandler.RegisterRoutes(router)
+		// log.Println("Peer activity endpoints registered")
 	}
 
 	// Configure CORS

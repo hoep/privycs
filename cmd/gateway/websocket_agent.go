@@ -162,6 +162,7 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 	}
 
 	log.Printf("DEBUG: Processing legacy VPN metrics for agent %s, type: %s", agent.ID, metricType)
+	log.Printf("DEBUG: VPN metrics data: %+v", msg.Data)
 
 	// Mark as VPN metric from agent
 	msg.AgentID = agent.ID
@@ -191,6 +192,8 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 // handleConsolidatedAgentMetrics processes the new consolidated metrics structure from agents
 func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg GatewayMessage) {
+	log.Printf("DEBUG: Processing consolidated agent metrics from %s", agent.ID)
+	log.Printf("DEBUG: Full consolidated metrics data: %+v", msg.Data)
 	// Mark message as from agent
 	msg.AgentID = agent.ID
 	if msg.Data == nil {
@@ -749,3 +752,4 @@ func (g *Gateway) validateJWTToken(token string) bool {
 	// TODO: Implement proper JWT validation
 	return token != "" // For now, accept any non-empty token
 }
+
