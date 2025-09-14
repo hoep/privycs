@@ -1,0 +1,380 @@
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+	"time"
+)
+
+// WireGuardInterface represents a WireGuard interface configuration
+type WireGuardInterface struct {
+	ID            int       `json:"id"`
+	AgentID       string    `json:"agent_id"`
+	InterfaceName string    `json:"interface_name"`
+	ListenPort    int       `json:"listen_port"`
+	Address       string    `json:"address"`
+	PrivateKey    string    `json:"private_key,omitempty"`
+	PublicKey     string    `json:"public_key"`
+	DNSServers    string    `json:"dns_servers"`
+	Status        string    `json:"status"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+// WireGuardPeer represents a WireGuard peer configuration
+type WireGuardPeer struct {
+	ID                  int       `json:"id"`
+	InterfaceID         int       `json:"interface_id"`
+	PublicKey           string    `json:"public_key"`
+	PeerName            string    `json:"peer_name"`
+	PresharedKey        string    `json:"preshared_key,omitempty"`
+	Endpoint            string    `json:"endpoint"`
+	AllowedIPs          string    `json:"allowed_ips"`
+	PersistentKeepalive int       `json:"persistent_keepalive"`
+	PeerType            string    `json:"peer_type"`
+	IsConnected         bool      `json:"is_connected"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+// UpsertWireGuardInterface creates or updates a WireGuard interface
+// Uses ON CONFLICT to prevent duplicates based on (agent_id, interface_name)
+func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (*WireGuardInterface, error) {
+	query := `
+		INSERT INTO wireguard_interfaces (
+			agent_id, interface_name, listen_port, address, 
+			private_key, public_key, dns_servers, status, 
+			created_at, updated_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, 
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		)
+		ON CONFLICT (agent_id, interface_name) 
+		DO UPDATE SET 
+			listen_port = EXCLUDED.listen_port,
+			address = EXCLUDED.address,
+			private_key = EXCLUDED.private_key,
+			public_key = EXCLUDED.public_key,
+			dns_servers = EXCLUDED.dns_servers,
+			status = EXCLUDED.status,
+			updated_at = CURRENT_TIMESTAMP
+		RETURNING id, interface_name, status, created_at, updated_at`
+
+	var result WireGuardInterface
+	err := dm.db.QueryRow(
+		query,
+		iface.AgentID,
+		iface.InterfaceName,
+		iface.ListenPort,
+		iface.Address,
+		iface.PrivateKey,
+		iface.PublicKey,
+		iface.DNSServers,
+		iface.Status,
+	).Scan(&result.ID, &result.InterfaceName, &result.Status, &result.CreatedAt, &result.UpdatedAt)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to upsert WireGuard interface: %w", err)
+	}
+
+	result.AgentID = iface.AgentID
+	result.ListenPort = iface.ListenPort
+	result.Address = iface.Address
+	result.PublicKey = iface.PublicKey
+	result.DNSServers = iface.DNSServers
+
+	log.Printf("Interface upserted: %s (ID: %d, Status: %s)", result.InterfaceName, result.ID, result.Status)
+	return &result, nil
+}
+
+// UpsertWireGuardPeer creates or updates a WireGuard peer
+// Uses ON CONFLICT to prevent duplicates based on (interface_id, public_key)
+func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardPeer, error) {
+	query := `
+		INSERT INTO wireguard_peers (
+			interface_id, public_key, peer_name, preshared_key, 
+			endpoint, allowed_ips, persistent_keepalive, peer_type, 
+			is_connected, created_at, updated_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, $9,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		)
+		ON CONFLICT (interface_id, public_key)
+		DO UPDATE SET 
+			peer_name = EXCLUDED.peer_name,
+			preshared_key = EXCLUDED.preshared_key,
+			endpoint = EXCLUDED.endpoint,
+			allowed_ips = EXCLUDED.allowed_ips,
+			persistent_keepalive = EXCLUDED.persistent_keepalive,
+			peer_type = EXCLUDED.peer_type,
+			is_connected = EXCLUDED.is_connected,
+			updated_at = CURRENT_TIMESTAMP
+		RETURNING id, public_key, peer_name, is_connected, created_at, updated_at`
+
+	var result WireGuardPeer
+	err := dm.db.QueryRow(
+		query,
+		peer.InterfaceID,
+		peer.PublicKey,
+		peer.PeerName,
+		peer.PresharedKey,
+		peer.Endpoint,
+		peer.AllowedIPs,
+		peer.PersistentKeepalive,
+		peer.PeerType,
+		peer.IsConnected,
+	).Scan(&result.ID, &result.PublicKey, &result.PeerName, &result.IsConnected, &result.CreatedAt, &result.UpdatedAt)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to upsert WireGuard peer: %w", err)
+	}
+
+	result.InterfaceID = peer.InterfaceID
+	result.Endpoint = peer.Endpoint
+	result.AllowedIPs = peer.AllowedIPs
+	result.PersistentKeepalive = peer.PersistentKeepalive
+	result.PeerType = peer.PeerType
+
+	log.Printf("Peer upserted: %s (ID: %d, Connected: %t)", result.PeerName, result.ID, result.IsConnected)
+	return &result, nil
+}
+
+// SyncWireGuardConfiguration performs a complete configuration sync
+// This ensures the database reflects the current state without duplicates
+func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces []WireGuardInterface) error {
+	// Begin transaction for atomic operation
+	tx, err := dm.db.Begin()
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		} else {
+			tx.Commit()
+		}
+	}()
+
+	log.Printf("Starting WireGuard configuration sync for agent: %s", agentID)
+
+	for _, iface := range interfaces {
+		// Upsert interface
+		result, err := dm.UpsertWireGuardInterface(&iface)
+		if err != nil {
+			return fmt.Errorf("failed to sync interface %s: %w", iface.InterfaceName, err)
+		}
+
+		// Sync peers for this interface
+		if len(iface.Peers) > 0 {
+			err = dm.syncInterfacePeers(result.ID, iface.Peers)
+			if err != nil {
+				return fmt.Errorf("failed to sync peers for interface %s: %w", iface.InterfaceName, err)
+			}
+		}
+
+		log.Printf("Synced interface: %s with %d peers", result.InterfaceName, len(iface.Peers))
+	}
+
+	log.Printf("WireGuard configuration sync completed for agent: %s", agentID)
+	return nil
+}
+
+// syncInterfacePeers syncs all peers for a specific interface
+func (dm *DatabaseManager) syncInterfacePeers(interfaceID int, peers []WireGuardPeer) error {
+	// Track which peers should exist
+	currentPeerKeys := make([]string, 0, len(peers))
+
+	// Upsert each peer
+	for _, peer := range peers {
+		peer.InterfaceID = interfaceID
+		_, err := dm.UpsertWireGuardPeer(&peer)
+		if err != nil {
+			return fmt.Errorf("failed to upsert peer %s: %w", peer.PublicKey, err)
+		}
+		currentPeerKeys = append(currentPeerKeys, peer.PublicKey)
+	}
+
+	// Remove peers that are no longer in the configuration
+	if len(currentPeerKeys) > 0 {
+		err := dm.cleanupOrphanedPeers(interfaceID, currentPeerKeys)
+		if err != nil {
+			return fmt.Errorf("failed to cleanup orphaned peers: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// cleanupOrphanedPeers removes peers that are no longer in the current configuration
+func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys []string) error {
+	if len(currentPeerKeys) == 0 {
+		return nil
+	}
+
+	// Build placeholders for IN clause
+	placeholders := make([]string, len(currentPeerKeys))
+	args := []interface{}{interfaceID}
+	
+	for i, key := range currentPeerKeys {
+		placeholders[i] = fmt.Sprintf("$%d", i+2)
+		args = append(args, key)
+	}
+
+	query := fmt.Sprintf(`
+		DELETE FROM wireguard_peers 
+		WHERE interface_id = $1 
+		  AND public_key NOT IN (%s)
+		RETURNING public_key`,
+		string(placeholders[0]))
+
+	for i := 1; i < len(placeholders); i++ {
+		query = fmt.Sprintf("%s, %s", query[:len(query)-1], placeholders[i]) + ")"
+	}
+
+	rows, err := dm.db.Query(query, args...)
+	if err != nil {
+		return fmt.Errorf("failed to cleanup orphaned peers: %w", err)
+	}
+	defer rows.Close()
+
+	deletedCount := 0
+	for rows.Next() {
+		var deletedKey string
+		if err := rows.Scan(&deletedKey); err != nil {
+			return fmt.Errorf("failed to scan deleted peer key: %w", err)
+		}
+		deletedCount++
+		log.Printf("Removed orphaned peer: %s", deletedKey)
+	}
+
+	if deletedCount > 0 {
+		log.Printf("Cleaned up %d orphaned peers for interface %d", deletedCount, interfaceID)
+	}
+
+	return nil
+}
+
+// GetWireGuardInterface retrieves a WireGuard interface by agent and name
+func (dm *DatabaseManager) GetWireGuardInterface(agentID, interfaceName string) (*WireGuardInterface, error) {
+	query := `
+		SELECT id, agent_id, interface_name, listen_port, address, 
+			   public_key, dns_servers, status, created_at, updated_at
+		FROM wireguard_interfaces 
+		WHERE agent_id = $1 AND interface_name = $2`
+
+	var iface WireGuardInterface
+	err := dm.db.QueryRow(query, agentID, interfaceName).Scan(
+		&iface.ID,
+		&iface.AgentID,
+		&iface.InterfaceName,
+		&iface.ListenPort,
+		&iface.Address,
+		&iface.PublicKey,
+		&iface.DNSServers,
+		&iface.Status,
+		&iface.CreatedAt,
+		&iface.UpdatedAt,
+	)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil // Interface not found
+		}
+		return nil, fmt.Errorf("failed to get WireGuard interface: %w", err)
+	}
+
+	return &iface, nil
+}
+
+// GetWireGuardPeers retrieves all peers for a WireGuard interface
+func (dm *DatabaseManager) GetWireGuardPeers(interfaceID int) ([]WireGuardPeer, error) {
+	query := `
+		SELECT id, interface_id, public_key, peer_name, endpoint, 
+			   allowed_ips, persistent_keepalive, peer_type, is_connected,
+			   created_at, updated_at
+		FROM wireguard_peers 
+		WHERE interface_id = $1 
+		ORDER BY created_at ASC`
+
+	rows, err := dm.db.Query(query, interfaceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query WireGuard peers: %w", err)
+	}
+	defer rows.Close()
+
+	var peers []WireGuardPeer
+	for rows.Next() {
+		var peer WireGuardPeer
+		err := rows.Scan(
+			&peer.ID,
+			&peer.InterfaceID,
+			&peer.PublicKey,
+			&peer.PeerName,
+			&peer.Endpoint,
+			&peer.AllowedIPs,
+			&peer.PersistentKeepalive,
+			&peer.PeerType,
+			&peer.IsConnected,
+			&peer.CreatedAt,
+			&peer.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan WireGuard peer: %w", err)
+		}
+		peers = append(peers, peer)
+	}
+
+	return peers, nil
+}
+
+// Add Peers field to WireGuardInterface struct for convenience
+// This is used in SyncWireGuardConfiguration
+func init() {
+	// This ensures the WireGuardInterface struct can hold peers during sync operations
+	// The Peers field would be added to the struct definition above if needed
+}
+
+// Extension to WireGuardInterface to include peers during sync operations
+type WireGuardInterfaceWithPeers struct {
+	WireGuardInterface
+	Peers []WireGuardPeer `json:"peers"`
+}
+
+// UpdatedSyncWireGuardConfiguration with proper interface+peers structure
+func (dm *DatabaseManager) SyncWireGuardConfigurationWithPeers(agentID string, interfaces []WireGuardInterfaceWithPeers) error {
+	tx, err := dm.db.Begin()
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		} else {
+			tx.Commit()
+		}
+	}()
+
+	log.Printf("Starting WireGuard configuration sync for agent: %s", agentID)
+
+	for _, iface := range interfaces {
+		// Upsert interface
+		result, err := dm.UpsertWireGuardInterface(&iface.WireGuardInterface)
+		if err != nil {
+			return fmt.Errorf("failed to sync interface %s: %w", iface.InterfaceName, err)
+		}
+
+		// Sync peers for this interface
+		if len(iface.Peers) > 0 {
+			err = dm.syncInterfacePeers(result.ID, iface.Peers)
+			if err != nil {
+				return fmt.Errorf("failed to sync peers for interface %s: %w", iface.InterfaceName, err)
+			}
+		}
+
+		log.Printf("Synced interface: %s with %d peers", result.InterfaceName, len(iface.Peers))
+	}
+
+	log.Printf("WireGuard configuration sync completed for agent: %s", agentID)
+	return nil
+}
