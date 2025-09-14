@@ -40,6 +40,7 @@ type Gateway struct {
 	tlsConfig            *tls.Config
 	apiHandlers          *APIHandlers
 	systemMetricsChecker *SystemMetricsChecker
+	alertsGenerator      *SystemAlertsGenerator
 	latencyMonitor       *LatencyMonitor
 	browserClients       map[*BrowserClient]bool
 	browserClientsMutex  sync.RWMutex
@@ -97,6 +98,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 	// Initialize LatencyMonitor for network latency monitoring
 	gateway.latencyMonitor = NewLatencyMonitor(config)
+
+	// Initialize AlertsGenerator for system alerts
+	gateway.alertsGenerator = NewSystemAlertsGenerator(gateway)
 
 	return gateway, nil
 }
@@ -204,7 +208,7 @@ func (g *Gateway) GetDashboardStats() map[string]interface{} {
 	if g.dbManager != nil {
 		dbStatus = g.dbManager.HealthCheck()
 	}
-	
+
 	return map[string]interface{}{
 		"active_agents":   activeAgents,
 		"total_servers":   activeAgents,
@@ -231,7 +235,7 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 	if len(metrics) == 0 {
 		return
 	}
-	
+
 	// Skip database writes if database is not available
 	if g.dbManager == nil {
 		log.Printf("Database not available, skipping metrics storage for agent %s", agentID)
@@ -269,6 +273,11 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 
 // Start starts the gateway server
 func (g *Gateway) Start() error {
+	// Start system alerts monitoring
+	if g.alertsGenerator != nil {
+		g.alertsGenerator.StartMonitoring()
+	}
+
 	router := mux.NewRouter()
 
 	// WebSocket endpoint for agents
@@ -291,6 +300,13 @@ func (g *Gateway) Start() error {
 	// Server metrics API endpoints
 	serverMetricsAPI := NewServerMetricsAPIHandler(g)
 	serverMetricsAPI.RegisterServerMetricsRoutes(router)
+
+	// Alert system API endpoints
+	if g.dbManager != nil && g.dbManager.db != nil {
+		alertsHandler := NewAlertsHandler(g.dbManager.db)
+		alertsHandler.RegisterRoutes(router)
+		log.Println("Alert system endpoints registered")
+	}
 
 	// Configure CORS
 	c := cors.New(cors.Options{
@@ -317,7 +333,7 @@ func (g *Gateway) Start() error {
 		log.Printf("Warning: Failed to start SystemMetricsChecker: %v", err)
 	}
 
-	// Start LatencyMonitor for network latency monitoring  
+	// Start LatencyMonitor for network latency monitoring
 	if err := g.latencyMonitor.Start(); err != nil {
 		log.Printf("Warning: Failed to start LatencyMonitor: %v", err)
 	}

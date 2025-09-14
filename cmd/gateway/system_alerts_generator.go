@@ -1,0 +1,284 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+)
+
+// SystemAlertsGenerator generates system alerts for Gateway and Agent status
+type SystemAlertsGenerator struct {
+	gateway        *Gateway
+	lastAgentCheck time.Time
+	knownAgents    map[string]time.Time // agent_id -> last_seen
+	alertEndpoint  string
+}
+
+// NewSystemAlertsGenerator creates a new system alerts generator
+func NewSystemAlertsGenerator(gateway *Gateway) *SystemAlertsGenerator {
+	return &SystemAlertsGenerator{
+		gateway:       gateway,
+		knownAgents:   make(map[string]time.Time),
+		alertEndpoint: "http://localhost:8090/api/v1/alerts/create",
+	}
+}
+
+// StartMonitoring starts monitoring agents and gateway status
+func (sag *SystemAlertsGenerator) StartMonitoring() {
+	// Check agent connections every 30 seconds
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+
+		for range ticker.C {
+			sag.checkAgentConnections()
+		}
+	}()
+
+	// Check Gateway health every 60 seconds
+	go func() {
+		ticker := time.NewTicker(60 * time.Second)
+		defer ticker.Stop()
+
+		for range ticker.C {
+			sag.checkGatewayHealth()
+		}
+	}()
+
+	log.Println("System Alerts Generator started monitoring")
+}
+
+// checkAgentConnections monitors agent connectivity
+func (sag *SystemAlertsGenerator) checkAgentConnections() {
+	if sag.gateway == nil {
+		return
+	}
+
+	now := time.Now()
+
+	// Get current connected agents
+	sag.gateway.agentsMutex.RLock()
+	currentAgents := make(map[string]time.Time)
+	for agentID, agent := range sag.gateway.agents {
+		currentAgents[agentID] = agent.LastHeartbeat
+	}
+	sag.gateway.agentsMutex.RUnlock()
+
+	// Check for disconnected agents
+	for agentID, lastSeen := range sag.knownAgents {
+		if _, exists := currentAgents[agentID]; !exists {
+			// Agent disconnected
+			sag.createAlert(AlertData{
+				AlertType: "agent_disconnected",
+				Severity:  "critical",
+				Category:  "connectivity",
+				Title:     "Agent Disconnected",
+				Message:   fmt.Sprintf("Agent %s has disconnected from Gateway", agentID),
+				ServerID:  agentID,
+				Metadata: map[string]interface{}{
+					"last_seen":    lastSeen.Unix(),
+					"disconnected": now.Unix(),
+					"duration":     int(now.Sub(lastSeen).Seconds()),
+				},
+			})
+		}
+	}
+
+	// Check for new agents
+	for agentID, lastSeen := range currentAgents {
+		if _, wasKnown := sag.knownAgents[agentID]; !wasKnown {
+			// New agent connected
+			sag.createAlert(AlertData{
+				AlertType: "agent_connected",
+				Severity:  "info",
+				Category:  "connectivity",
+				Title:     "Agent Connected",
+				Message:   fmt.Sprintf("Agent %s has connected to Gateway", agentID),
+				ServerID:  agentID,
+				Metadata: map[string]interface{}{
+					"connected_at": now.Unix(),
+					"first_seen":   lastSeen.Unix(),
+				},
+			})
+		}
+	}
+
+	// Check for agents with stale connections (no activity in 2 minutes)
+	for agentID, lastSeen := range currentAgents {
+		if now.Sub(lastSeen) > 2*time.Minute {
+			sag.createAlert(AlertData{
+				AlertType: "agent_stale_connection",
+				Severity:  "warning",
+				Category:  "connectivity",
+				Title:     "Agent Connection Stale",
+				Message:   fmt.Sprintf("Agent %s hasn't sent heartbeat in %v", agentID, now.Sub(lastSeen).Round(time.Second)),
+				ServerID:  agentID,
+				Metadata: map[string]interface{}{
+					"last_heartbeat": lastSeen.Unix(),
+					"stale_duration": int(now.Sub(lastSeen).Seconds()),
+				},
+			})
+		}
+	}
+
+	// Update known agents
+	sag.knownAgents = currentAgents
+	sag.lastAgentCheck = now
+}
+
+// checkGatewayHealth monitors Gateway health
+func (sag *SystemAlertsGenerator) checkGatewayHealth() {
+	if sag.gateway == nil {
+		return
+	}
+
+	now := time.Now()
+
+	// Check database connectivity
+	if sag.gateway.dbManager == nil || !sag.gateway.dbManager.HealthCheck() {
+		sag.createAlert(AlertData{
+			AlertType: "gateway_database_down",
+			Severity:  "critical",
+			Category:  "infrastructure",
+			Title:     "Gateway Database Connection Lost",
+			Message:   "Gateway cannot connect to PostgreSQL database",
+			Metadata: map[string]interface{}{
+				"checked_at": now.Unix(),
+				"db_status":  "disconnected",
+			},
+		})
+	}
+
+	// Check agent count
+	sag.gateway.agentsMutex.RLock()
+	agentCount := len(sag.gateway.agents)
+	sag.gateway.agentsMutex.RUnlock()
+
+	if agentCount == 0 {
+		sag.createAlert(AlertData{
+			AlertType: "gateway_no_agents",
+			Severity:  "critical",
+			Category:  "connectivity",
+			Title:     "No Agents Connected",
+			Message:   "Gateway has no active agent connections",
+			Metadata: map[string]interface{}{
+				"checked_at":   now.Unix(),
+				"agent_count":  agentCount,
+				"expected_min": 1,
+			},
+		})
+	} else if agentCount < 2 { // Warning if less than expected agents
+		sag.createAlert(AlertData{
+			AlertType: "gateway_low_agent_count",
+			Severity:  "warning",
+			Category:  "connectivity",
+			Title:     "Low Agent Count",
+			Message:   fmt.Sprintf("Only %d agent(s) connected to Gateway", agentCount),
+			Metadata: map[string]interface{}{
+				"checked_at":   now.Unix(),
+				"agent_count":  agentCount,
+				"expected_min": 2,
+			},
+		})
+	}
+}
+
+// AlertData represents alert data to be sent
+type AlertData struct {
+	AlertType string                 `json:"alert_type"`
+	Severity  string                 `json:"severity"`
+	Category  string                 `json:"category"`
+	Title     string                 `json:"title"`
+	Message   string                 `json:"message"`
+	ServerID  string                 `json:"server_id,omitempty"`
+	Metadata  map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// createAlert sends an alert to the alert system
+func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
+	// Generate unique alert ID
+	alertID := fmt.Sprintf("%s_%d", alertData.AlertType, time.Now().Unix())
+
+	// Prepare alert payload
+	payload := map[string]interface{}{
+		"alert_id":   alertID,
+		"alert_type": alertData.AlertType,
+		"severity":   alertData.Severity,
+		"category":   alertData.Category,
+		"title":      alertData.Title,
+		"message":    alertData.Message,
+		"server_id":  alertData.ServerID,
+		"metadata":   alertData.Metadata,
+	}
+
+	// Convert to JSON
+	jsonData, err := json.Marshal(payload)
+	if err != nil {
+		log.Printf("Failed to marshal alert data: %v", err)
+		return
+	}
+
+	// Send HTTP request
+	resp, err := http.Post(sag.alertEndpoint, "application/json", bytes.NewBuffer(jsonData))
+	if err != nil {
+		log.Printf("Failed to send alert: %v", err)
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("Alert endpoint returned status %d for alert: %s", resp.StatusCode, alertData.Title)
+	} else {
+		log.Printf("System alert created: [%s] %s", alertData.Severity, alertData.Title)
+	}
+}
+
+// GetAgentConnectionStatus returns current agent connection status
+func (sag *SystemAlertsGenerator) GetAgentConnectionStatus() map[string]interface{} {
+	if sag.gateway == nil {
+		return map[string]interface{}{
+			"status":      "error",
+			"message":     "Gateway not available",
+			"agent_count": 0,
+			"last_check":  sag.lastAgentCheck.Unix(),
+		}
+	}
+
+	sag.gateway.agentsMutex.RLock()
+	agentCount := len(sag.gateway.agents)
+	agents := make([]map[string]interface{}, 0, agentCount)
+
+	now := time.Now()
+	for agentID, agent := range sag.gateway.agents {
+		status := "connected"
+		if now.Sub(agent.LastHeartbeat) > 2*time.Minute {
+			status = "stale"
+		}
+
+		agents = append(agents, map[string]interface{}{
+			"agent_id":  agentID,
+			"last_seen": agent.LastHeartbeat.Unix(),
+			"location":  agent.Location,
+			"status":    status,
+			"duration":  int(now.Sub(agent.LastHeartbeat).Seconds()),
+		})
+	}
+	sag.gateway.agentsMutex.RUnlock()
+
+	overallStatus := "healthy"
+	if agentCount == 0 {
+		overallStatus = "critical"
+	} else if agentCount < 2 {
+		overallStatus = "warning"
+	}
+
+	return map[string]interface{}{
+		"status":      overallStatus,
+		"agent_count": agentCount,
+		"agents":      agents,
+		"last_check":  sag.lastAgentCheck.Unix(),
+	}
+}
