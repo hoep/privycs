@@ -288,6 +288,10 @@ func (g *Gateway) Start() error {
 	router.HandleFunc("/api/v1/latency", g.latencyMonitor.HandleLatencyAPI)
 	router.HandleFunc("/health", g.apiHandlers.HandleHealth)
 
+	// Server metrics API endpoints
+	serverMetricsAPI := NewServerMetricsAPIHandler(g)
+	serverMetricsAPI.RegisterServerMetricsRoutes(router)
+
 	// Configure CORS
 	c := cors.New(cors.Options{
 		AllowedOrigins:   []string{"http://localhost:3000", "http://10.100.10.150:3000", "https://localhost:3000"},

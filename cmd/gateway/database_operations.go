@@ -8,7 +8,8 @@ import (
 
 // DatabaseManager handles all database operations
 type DatabaseManager struct {
-	db *sql.DB
+	db                      *sql.DB
+	serverMetricsRepository *ServerMetricsRepository
 }
 
 // NewDatabaseManager creates a new database manager
@@ -35,8 +36,21 @@ func NewDatabaseManager(connectionString string) (*DatabaseManager, error) {
 
 	fmt.Printf("DEBUG: Database connection successful!\n")
 
+	// Initialize server metrics repository
+	serverMetricsRepo := NewServerMetricsRepository(db)
+	
+	// Ensure server metrics table exists
+	if err := serverMetricsRepo.EnsureTableExists(); err != nil {
+		fmt.Printf("DEBUG: Failed to create server metrics table: %v\n", err)
+	} else {
+		fmt.Printf("DEBUG: Server metrics table ready\n")
+	}
+
 	// log.Println("Connected to PostgreSQL database")
-	return &DatabaseManager{db: db}, nil
+	return &DatabaseManager{
+		db:                      db,
+		serverMetricsRepository: serverMetricsRepo,
+	}, nil
 }
 
 // WriteNetworkMetrics writes network metrics to network_metrics_timeseries table
@@ -285,6 +299,50 @@ func (dm *DatabaseManager) Close() error {
 		return dm.db.Close()
 	}
 	return nil
+}
+
+// WriteServerMetrics writes server metrics using the new ServerMetric structure
+func (dm *DatabaseManager) WriteServerMetrics(metrics []*ServerMetric) error {
+	if dm.serverMetricsRepository == nil {
+		return fmt.Errorf("server metrics repository not initialized")
+	}
+	
+	if len(metrics) == 0 {
+		return nil
+	}
+	
+	if len(metrics) == 1 {
+		return dm.serverMetricsRepository.Insert(metrics[0])
+	}
+	
+	return dm.serverMetricsRepository.InsertBatch(metrics)
+}
+
+// GetServerMetricsHistory retrieves historical server metrics for dashboard
+func (dm *DatabaseManager) GetServerMetricsHistory(serverID string, duration time.Duration) ([]*ServerMetricPoint, []*ServerMetricPoint, error) {
+	if dm.serverMetricsRepository == nil {
+		return nil, nil, fmt.Errorf("server metrics repository not initialized")
+	}
+	
+	return dm.serverMetricsRepository.GetCPUMemoryHistory(serverID, duration, "5s")
+}
+
+// GetLatestServerMetric retrieves the latest server metric
+func (dm *DatabaseManager) GetLatestServerMetric(serverID string) (*ServerMetric, error) {
+	if dm.serverMetricsRepository == nil {
+		return nil, fmt.Errorf("server metrics repository not initialized")
+	}
+	
+	return dm.serverMetricsRepository.GetLatest(serverID)
+}
+
+// GetServerMetricTimeSeries retrieves time-series data for a specific metric
+func (dm *DatabaseManager) GetServerMetricTimeSeries(serverID string, metricName string, startTime, endTime time.Time) (*ServerMetricSeries, error) {
+	if dm.serverMetricsRepository == nil {
+		return nil, fmt.Errorf("server metrics repository not initialized")
+	}
+	
+	return dm.serverMetricsRepository.GetTimeSeries(serverID, metricName, startTime, endTime)
 }
 
 // HealthCheck performs a database health check

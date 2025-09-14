@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
@@ -125,49 +126,93 @@ func (smc *SystemMetricsChecker) UpdateConnectedAgents(count int) {
 // collectAndSendMetrics collects all system metrics and sends to frontend
 func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	ctx := context.Background()
+	timestamp := time.Now()
 
-	// Collect local system metrics
+	// Create ServerMetric for database storage
+	serverMetric := &ServerMetric{
+		Timestamp:        timestamp,
+		ServerID:         "privycs-server",
+		AgentID:          "gateway-agent",
+		CollectionSource: "system-metrics-checker",
+		DataQualityScore: 1.0,
+	}
+
+	// Get dynamic hostname
+	if hostname, err := os.Hostname(); err == nil {
+		serverMetric.Hostname = hostname
+	} else {
+		serverMetric.Hostname = "unknown"
+	}
+
+	// Collect local system metrics (legacy structure for WebSocket)
 	systemData := &SystemMetricsData{
 		MetricType: "system",
-		Timestamp:  time.Now(),
-		AgentID:    "privycs-server", // This is the Privycs server, not a VPN agent
+		Timestamp:  timestamp,
+		AgentID:    "privycs-server",
 		Location:   "privycs-frontend-server",
 	}
 
 	// CPU Metrics
 	if cpuPercent, err := cpu.PercentWithContext(ctx, time.Second, false); err == nil && len(cpuPercent) > 0 {
 		systemData.CPUUsage = cpuPercent[0]
+		serverMetric.CPUUsagePercent = cpuPercent[0]
+		serverMetric.CPUCores = runtime.NumCPU()
 	}
 
 	// Memory Metrics
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		systemData.MemoryUsage = memInfo.UsedPercent
 		systemData.MemoryTotal = int64(memInfo.Total)
+		
+		// Convert to ServerMetric format (MB)
+		serverMetric.MemoryUsagePercent = memInfo.UsedPercent
+		serverMetric.MemoryTotalMB = int64(memInfo.Total / (1024 * 1024))
+		serverMetric.MemoryUsedMB = int64(memInfo.Used / (1024 * 1024))
+		serverMetric.MemoryAvailableMB = int64(memInfo.Available / (1024 * 1024))
+		serverMetric.MemoryFreeMB = int64(memInfo.Free / (1024 * 1024))
+		serverMetric.MemoryCachedMB = int64(memInfo.Cached / (1024 * 1024))
+		serverMetric.MemoryBuffersMB = int64(memInfo.Buffers / (1024 * 1024))
 	}
 
 	// Disk Metrics
 	if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil {
 		systemData.DiskUsage = diskInfo.UsedPercent
 		systemData.DiskTotal = int64(diskInfo.Total)
+		
+		// Convert to ServerMetric format (GB)
+		serverMetric.DiskUsagePercent = diskInfo.UsedPercent
+		serverMetric.DiskTotalGB = int64(diskInfo.Total / (1024 * 1024 * 1024))
+		serverMetric.DiskUsedGB = int64(diskInfo.Used / (1024 * 1024 * 1024))
+		serverMetric.DiskAvailableGB = int64(diskInfo.Free / (1024 * 1024 * 1024))
 	}
 
 	// Load Average
 	if loadInfo, err := load.AvgWithContext(ctx); err == nil {
 		systemData.LoadAverage = loadInfo.Load1
+		serverMetric.CPULoadAvg1m = loadInfo.Load1
+		serverMetric.CPULoadAvg5m = loadInfo.Load5
+		serverMetric.CPULoadAvg15m = loadInfo.Load15
 	}
 
 	// Process Count (approximation)
 	systemData.ProcessCount = runtime.NumGoroutine()
+	serverMetric.ProcessesTotal = runtime.NumGoroutine()
+	serverMetric.ProcessesRunning = 1 // Gateway is running
+	serverMetric.ProcessesSleeping = runtime.NumGoroutine() - 1
 
 	// Connected Agents Count - actual connected agent count (NOT VPN peers!)
 	smc.connectedAgentsMu.RLock()
 	systemData.ConnectedAgents = smc.connectedAgents
 	smc.connectedAgentsMu.RUnlock()
-// log.Printf("DEBUG: Connected agents to gateway: %d", systemData.ConnectedAgents)
+	
+	// Map connected agents to VPN metrics
+	serverMetric.VPNActiveConnections = smc.connectedAgents
+	serverMetric.VPNTotalPeers = smc.connectedAgents
 
 	// Active Network Connections - for the local main server
 	systemData.ActiveConnections = smc.getActiveNetworkConnections()
-// log.Printf("DEBUG: Gateway active network connections: %d", systemData.ActiveConnections)
+	serverMetric.NetworkTotalConnections = smc.getActiveNetworkConnections()
+	serverMetric.NetworkEstablishedConnections = smc.getActiveNetworkConnections()
 
 	// Network Metrics - ONLY eth0, exclude loopback
 	if netStats, err := net.IOCountersWithContext(ctx, true); err == nil && len(netStats) > 0 {
@@ -185,22 +230,39 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 			systemData.NetworkBytesSent = eth0Stats.BytesSent
 			systemData.NetworkPacketsRecv = eth0Stats.PacketsRecv
 			systemData.NetworkPacketsSent = eth0Stats.PacketsSent
+			
+			// Convert to ServerMetric format (MB/s - requires rate calculation)
+			// For now, store raw bytes and calculate rates in database
+			serverMetric.NetworkRXMBPerSec = float64(eth0Stats.BytesRecv) / (1024 * 1024)
+			serverMetric.NetworkTXMBPerSec = float64(eth0Stats.BytesSent) / (1024 * 1024)
 		} else {
 			// Fallback: exclude loopback, sum other interfaces
+			var totalRX, totalTX uint64
 			for _, stat := range netStats {
 				if stat.Name != "lo" && stat.Name != "loopback" {
+					totalRX += stat.BytesRecv
+					totalTX += stat.BytesSent
 					systemData.NetworkBytesReceived += stat.BytesRecv
 					systemData.NetworkBytesSent += stat.BytesSent
 					systemData.NetworkPacketsRecv += stat.PacketsRecv
 					systemData.NetworkPacketsSent += stat.PacketsSent
 				}
 			}
+			serverMetric.NetworkRXMBPerSec = float64(totalRX) / (1024 * 1024)
+			serverMetric.NetworkTXMBPerSec = float64(totalTX) / (1024 * 1024)
 		}
 	}
 
 	// External Connectivity Tests (async)
 	go smc.updateExternalLatency()
 	systemData.ExternalLatency = smc.latencyProviders
+
+	// Store server metrics in database
+	if smc.gateway != nil && smc.gateway.dbManager != nil {
+		if err := smc.gateway.dbManager.WriteServerMetrics([]*ServerMetric{serverMetric}); err != nil {
+			fmt.Printf("DEBUG: Failed to write server metrics to database: %v\n", err)
+		}
+	}
 
 	// Send metrics to all connected frontend clients
 	if smc.gateway != nil {
