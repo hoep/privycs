@@ -1,22 +1,27 @@
 <template>
-  <div class="realtime-alerts-panel">
+  <div class="realtime-alerts-panel bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
     <!-- Header -->
-    <div class="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+    <div class="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-700/50">
       <div class="flex items-center space-x-3">
-        <h3 class="text-lg font-medium text-text">System Alerts</h3>
-        <div :class="systemStatusClass" class="flex items-center space-x-2">
-          <div class="status-indicator"></div>
-          <span class="text-xs font-medium capitalize">{{ systemStatus }}</span>
+        <div class="p-3 bg-gradient-to-br from-red-500 to-orange-600 rounded-xl text-white">
+          <ExclamationTriangleIcon class="h-6 w-6" />
+        </div>
+        <div>
+          <h3 class="text-xl font-semibold text-gray-900 dark:text-white">System Alerts</h3>
+          <div :class="systemStatusClass" class="flex items-center space-x-2 mt-1">
+            <div class="status-indicator"></div>
+            <span class="text-xs font-medium capitalize">{{ systemStatus }}</span>
+          </div>
         </div>
       </div>
       <div class="flex items-center space-x-2">
-        <div class="text-xs text-text-secondary">
+        <div class="text-sm text-gray-500 dark:text-gray-400">
           {{ alertStats.total }} alerts • {{ alertStats.last24h }} today
         </div>
         <div class="relative">
           <button
             @click="showAlertMenu = !showAlertMenu"
-            class="p-1 text-text-secondary hover:text-text rounded"
+            class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded"
           >
             <EllipsisVerticalIcon class="w-4 h-4" />
           </button>
@@ -27,13 +32,13 @@
             <div class="p-2">
               <button
                 @click="clearResolvedAlerts"
-                class="w-full text-left px-3 py-2 text-sm text-text hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+                class="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
               >
                 Clear Resolved
               </button>
               <button
                 @click="clearAllAlerts"
-                class="w-full text-left px-3 py-2 text-sm text-danger-600 hover:bg-danger-50 dark:hover:bg-danger-900/20 rounded"
+                class="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
               >
                 Clear All
               </button>
@@ -44,30 +49,30 @@
     </div>
 
     <!-- Alert Statistics -->
-    <div class="p-4 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+    <div class="p-6 bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-800/50 dark:to-gray-700/30 border-b border-gray-100 dark:border-gray-700/50">
       <div class="grid grid-cols-4 gap-4">
         <div class="text-center">
-          <div class="text-sm font-medium text-text">{{ criticalAlertCount }}</div>
-          <div class="text-xs text-danger-600">Critical</div>
+          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ criticalAlertCount }}</div>
+          <div class="text-xs text-red-600">Critical</div>
         </div>
         <div class="text-center">
-          <div class="text-sm font-medium text-text">{{ warningAlertCount }}</div>
-          <div class="text-xs text-warning-600">Warning</div>
+          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ warningAlertCount }}</div>
+          <div class="text-xs text-yellow-600">Warning</div>
         </div>
         <div class="text-center">
-          <div class="text-sm font-medium text-text">{{ alertStats.lastHour }}</div>
-          <div class="text-xs text-text-secondary">Last Hour</div>
+          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ alertStats.lastHour }}</div>
+          <div class="text-xs text-gray-500 dark:text-gray-400">Last Hour</div>
         </div>
         <div class="text-center">
-          <div class="text-sm font-medium text-text">{{ alertStats.resolved }}</div>
+          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ alertStats.resolved }}</div>
           <div class="text-xs text-green-600">Resolved</div>
         </div>
       </div>
     </div>
 
     <!-- Active Alerts -->
-    <div class="active-alerts-section">
-      <div v-if="hasActiveAlerts" class="divide-y divide-gray-200 dark:divide-gray-700">
+    <div class="active-alerts-section p-6">
+      <div v-if="hasActiveAlerts" class="divide-y divide-gray-100 dark:divide-gray-700/50">
         <div
           v-for="alert in activeAlerts"
           :key="alert.id"
@@ -86,9 +91,9 @@
             <div class="flex-1 min-w-0">
               <div class="flex items-start justify-between">
                 <div class="flex-1">
-                  <h4 class="text-sm font-medium text-text">{{ alert.title }}</h4>
-                  <p class="text-xs text-text-secondary mt-1">{{ alert.message }}</p>
-                  <div class="flex items-center space-x-4 mt-2 text-xs text-text-secondary">
+                  <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ alert.title }}</h4>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">{{ alert.message }}</p>
+                  <div class="flex items-center space-x-4 mt-2 text-xs text-gray-500 dark:text-gray-400">
                     <span>{{ formatAlertTime(alert.timestamp) }}</span>
                     <span class="capitalize">{{ alert.category }}</span>
                     <span v-if="alert.value !== undefined">
@@ -102,14 +107,14 @@
                   <button
                     v-if="!alert.acknowledgedAt"
                     @click="acknowledgeAlert(alert.id)"
-                    class="p-1 text-text-secondary hover:text-text rounded"
+                    class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded"
                     title="Acknowledge"
                   >
                     <CheckIcon class="w-4 h-4" />
                   </button>
                   <button
                     @click="dismissAlert(alert.id)"
-                    class="p-1 text-text-secondary hover:text-danger-600 rounded"
+                    class="p-1 text-gray-400 hover:text-red-600 rounded"
                     title="Dismiss"
                   >
                     <XMarkIcon class="w-4 h-4" />
@@ -142,17 +147,17 @@
       </div>
 
       <!-- No Active Alerts -->
-      <div v-else class="p-12 text-center">
+      <div v-else class="py-12 text-center">
         <ShieldCheckIcon class="h-12 w-12 text-green-500 mx-auto" />
-        <p class="text-text mt-4">All systems operational</p>
-        <p class="text-text-secondary text-sm mt-1">No active alerts</p>
+        <p class="text-gray-900 dark:text-white mt-4 font-medium">All systems operational</p>
+        <p class="text-gray-500 dark:text-gray-400 text-sm mt-1">No active alerts</p>
       </div>
     </div>
 
     <!-- Recent Resolved Alerts -->
-    <div v-if="recentResolvedAlerts.length > 0" class="border-t border-gray-200 dark:border-gray-700">
-      <div class="p-4">
-        <h4 class="text-sm font-medium text-text mb-3">Recently Resolved</h4>
+    <div v-if="recentResolvedAlerts.length > 0" class="border-t border-gray-100 dark:border-gray-700/50">
+      <div class="p-6">
+        <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">Recently Resolved</h4>
         <div class="space-y-2">
           <div
             v-for="alert in recentResolvedAlerts"
@@ -161,9 +166,9 @@
           >
             <div class="flex items-center space-x-2">
               <CheckCircleIcon class="w-3 h-3 text-green-500" />
-              <span class="text-text">{{ alert.title }}</span>
+              <span class="text-gray-700 dark:text-gray-300">{{ alert.title }}</span>
             </div>
-            <span class="text-text-secondary">{{ formatAlertTime(alert.resolvedAt) }}</span>
+            <span class="text-gray-500 dark:text-gray-400">{{ formatAlertTime(alert.resolvedAt) }}</span>
           </div>
         </div>
       </div>
@@ -352,16 +357,17 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.realtime-alerts-panel {
-  @apply bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700;
-}
-
 .status-indicator {
   @apply w-2 h-2 rounded-full animate-pulse;
   background-color: currentColor;
 }
 
 .alert-item {
-  @apply transition-colors duration-200;
+  @apply transition-all duration-200 hover:scale-[1.01];
+}
+
+/* Glassmorphism effect */
+.realtime-alerts-panel {
+  backdrop-filter: blur(8px);
 }
 </style>
