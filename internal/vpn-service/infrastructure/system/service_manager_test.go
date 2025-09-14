@@ -25,7 +25,7 @@ func TestServiceManager(t *testing.T) {
 	}
 
 	config := entities.InterfaceConfig{
-		Address:    *network,
+		Address:    []string{network.String()},
 		ListenPort: 51820,
 		MTU:        1420,
 	}
@@ -82,7 +82,7 @@ func TestServiceManagerConfiguration(t *testing.T) {
 	network, _ := testIPs.GetNetwork("wg_interface_1")
 
 	config := entities.InterfaceConfig{
-		Address:    *network,
+		Address:    []string{network.String()},
 		ListenPort: 51820,
 		MTU:        1420,
 	}

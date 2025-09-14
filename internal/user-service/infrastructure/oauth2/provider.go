@@ -478,3 +478,43 @@ func getBool(m map[string]interface{}, key string) bool {
 	}
 	return false
 }
+
+// GetProvider retrieves a registered OAuth2 provider by name
+func (s *OAuth2Service) GetProvider(name string) (*Provider, error) {
+	if name == "" {
+		return nil, fmt.Errorf("provider name cannot be empty")
+	}
+
+	provider, exists := s.providers[name]
+	if !exists {
+		return nil, fmt.Errorf("provider '%s' not found", name)
+	}
+
+	return provider, nil
+}
+
+// ListProviders returns all registered OAuth2 providers
+func (s *OAuth2Service) ListProviders() []*Provider {
+	providers := make([]*Provider, 0, len(s.providers))
+
+	for _, provider := range s.providers {
+		providers = append(providers, provider)
+	}
+
+	return providers
+}
+
+// RemoveProvider removes a registered OAuth2 provider
+func (s *OAuth2Service) RemoveProvider(name string) error {
+	if name == "" {
+		return fmt.Errorf("provider name cannot be empty")
+	}
+
+	_, exists := s.providers[name]
+	if !exists {
+		return fmt.Errorf("provider '%s' not found", name)
+	}
+
+	delete(s.providers, name)
+	return nil
+}

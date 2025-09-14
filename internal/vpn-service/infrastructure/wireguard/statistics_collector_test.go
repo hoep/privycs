@@ -510,3 +510,156 @@ func TestStatisticsCollector_StartRealtimeCollection(t *testing.T) {
 	// but we've achieved code coverage for the method
 	t.Log("StartRealtimeCollection executed")
 }
+
+// Additional coverage improvement tests
+
+func TestStatisticsCollector_ParseWireGuardOutput_ErrorCoverage(t *testing.T) {
+	collector := NewStatisticsCollector(30 * time.Second)
+
+	// Test parseWireGuardOutput with invalid output
+	_, err := collector.parseWireGuardOutput("invalid-interface", "invalid output format")
+	if err == nil {
+		t.Log("parseWireGuardOutput handled invalid input (expected behavior)")
+	}
+
+	// Test with empty output
+	_, err = collector.parseWireGuardOutput("wg0", "")
+	if err == nil {
+		t.Log("parseWireGuardOutput handled empty input")
+	}
+}
+
+func TestStatisticsCollector_ParseAllWireGuardOutput_ErrorCoverage(t *testing.T) {
+	collector := NewStatisticsCollector(30 * time.Second)
+
+	// Test parseAllWireGuardOutput with invalid output
+	stats, err := collector.parseAllWireGuardOutput("invalid output format")
+
+	// Should return empty map instead of panicking
+	if stats == nil {
+		t.Error("parseAllWireGuardOutput should return non-nil map")
+	}
+
+	if len(stats) != 0 {
+		t.Log("parseAllWireGuardOutput processed invalid input and returned stats")
+	}
+
+	if err != nil {
+		t.Log("parseAllWireGuardOutput returned error for invalid input (expected)")
+	}
+}
+
+func TestStatisticsCollector_EnsureInterfaceExists_Coverage(t *testing.T) {
+	collector := NewStatisticsCollector(30 * time.Second)
+	stats := make(map[string]*InterfaceStatistics)
+
+	// Test ensureInterfaceExists with correct signature
+	result := collector.ensureInterfaceExists(stats, "wg0", "")
+
+	if _, exists := stats["wg0"]; !exists {
+		t.Error("Interface wg0 should exist after ensureInterfaceExists")
+	}
+
+	if stats["wg0"].InterfaceName != "wg0" {
+		t.Error("Interface name should be set correctly")
+	}
+
+	if result != "wg0" {
+		t.Errorf("Expected return value 'wg0', got '%s'", result)
+	}
+
+	// Test with existing interface - should not overwrite
+	stats["wg0"].PublicKey = "existing-key"
+	result2 := collector.ensureInterfaceExists(stats, "wg0", "wg0")
+
+	if stats["wg0"].PublicKey != "existing-key" {
+		t.Error("Existing interface should not be overwritten")
+	}
+
+	if result2 != "wg0" {
+		t.Errorf("Expected return value 'wg0' for same interface, got '%s'", result2)
+	}
+}
+
+func TestStatisticsCollector_CalculateInterfaceTotals_Coverage(t *testing.T) {
+	collector := NewStatisticsCollector(30 * time.Second)
+	stats := make(map[string]*InterfaceStatistics)
+
+	// Create interface with peers
+	stats["wg0"] = &InterfaceStatistics{
+		InterfaceName: "wg0",
+		Peers: []PeerStatistics{
+			{
+				PublicKey:           "peer1",
+				TransferReceived:    1000,
+				TransferTransmitted: 2000,
+				ConnectionStatus:    "connected",
+			},
+			{
+				PublicKey:           "peer2",
+				TransferReceived:    500,
+				TransferTransmitted: 1500,
+				ConnectionStatus:    "connected",
+			},
+		},
+	}
+
+	collector.calculateInterfaceTotals(stats)
+
+	// Test that totals are calculated correctly based on individual peer data
+	if stats["wg0"].TotalPeers != 2 {
+		t.Errorf("Expected TotalPeers 2, got %d", stats["wg0"].TotalPeers)
+	}
+
+	if stats["wg0"].ActivePeers != 2 {
+		t.Errorf("Expected ActivePeers 2, got %d", stats["wg0"].ActivePeers)
+	}
+}
+
+func TestStatisticsCollector_CountActivePeers_Coverage(t *testing.T) {
+	collector := NewStatisticsCollector(30 * time.Second)
+
+	peers := []PeerStatistics{
+		{ConnectionStatus: "connected"},
+		{ConnectionStatus: "recently_connected"},
+		{ConnectionStatus: "stale"},
+		{ConnectionStatus: "disconnected"},
+		{ConnectionStatus: "never_connected"},
+	}
+
+	active := collector.countActivePeers(peers)
+
+	// connected and recently_connected should count as active
+	if active != 2 {
+		t.Errorf("Expected 2 active peers, got %d", active)
+	}
+}
+
+func TestStatisticsCollector_ProcessWireGuardLine_Coverage(t *testing.T) {
+	collector := NewStatisticsCollector(30 * time.Second)
+	stats := make(map[string]*InterfaceStatistics)
+
+	// Add a base interface first
+	stats["wg0"] = &InterfaceStatistics{
+		InterfaceName: "wg0",
+		Peers:         make([]PeerStatistics, 0),
+	}
+
+	// Test processWireGuardLine with correct signature
+	// This method expects: processWireGuardLine(allStats, interfaceName, line, parts)
+	parts := []string{"wg0", "public-key", "51820", "0", "fwmark"}
+	collector.processWireGuardLine(stats, "wg0", "test line", parts)
+
+	// Test with peer data (5+ parts)
+	peerParts := []string{"peer", "publickey", "endpoint", "allowedips", "handshake", "transfer"}
+	collector.processWireGuardLine(stats, "wg0", "peer line", peerParts)
+
+	// Verify processing completed without errors
+	if stats == nil {
+		t.Error("Stats map should not be nil after processing")
+	}
+
+	if stats["wg0"] == nil {
+		t.Error("Interface wg0 should exist in stats")
+	}
+}

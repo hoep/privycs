@@ -14,28 +14,28 @@ type DatabaseManager struct {
 // NewDatabaseManager creates a new database manager
 func NewDatabaseManager(connectionString string) (*DatabaseManager, error) {
 	fmt.Printf("DEBUG: Attempting database connection with: %s\n", connectionString)
-	
+
 	db, err := sql.Open("postgres", connectionString)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database connection: %w", err)
 	}
 
 	// Set connection pool settings BEFORE ping
-	db.SetMaxOpenConns(1)  // Reduce to 1 for testing
-	db.SetMaxIdleConns(1)  // Reduce to 1 for testing
-	db.SetConnMaxLifetime(30 * time.Second)  // Shorter lifetime for testing
-	
+	db.SetMaxOpenConns(1)                   // Reduce to 1 for testing
+	db.SetMaxIdleConns(1)                   // Reduce to 1 for testing
+	db.SetConnMaxLifetime(30 * time.Second) // Shorter lifetime for testing
+
 	fmt.Printf("DEBUG: Testing database connection...\n")
-	
+
 	// Test connection with timeout
 	if err := db.Ping(); err != nil {
-		db.Close()  // Close connection on ping failure
+		db.Close() // Close connection on ping failure
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
-	
+
 	fmt.Printf("DEBUG: Database connection successful!\n")
 
-// log.Println("Connected to PostgreSQL database")
+	// log.Println("Connected to PostgreSQL database")
 	return &DatabaseManager{db: db}, nil
 }
 
@@ -56,8 +56,8 @@ func (dm *DatabaseManager) WriteNetworkMetrics(agentID string, metrics []Gateway
 				rx_packets, tx_packets, interface_status, 
 				interface_speed_mbps, system_uptime_seconds
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		`, 
-			metric.Timestamp, agentID, 
+		`,
+			metric.Timestamp, agentID,
 			getStringValue(metric.Data, "interface_name", "unknown"),
 			getInt64Value(metric.Data, "bytes_received", 0),
 			getInt64Value(metric.Data, "bytes_sent", 0),
@@ -66,7 +66,7 @@ func (dm *DatabaseManager) WriteNetworkMetrics(agentID string, metrics []Gateway
 			getStringValue(metric.Data, "interface_status", "unknown"),
 			getIntValue(metric.Data, "interface_speed_mbps", 0),
 			getIntValue(metric.Data, "system_uptime_seconds", 0))
-		
+
 		if err != nil {
 			return fmt.Errorf("failed to write network metric: %w", err)
 		}
@@ -94,8 +94,8 @@ func (dm *DatabaseManager) WriteSystemMetrics(agentID string, metrics []GatewayM
 				vpn_active_connections, vpn_total_peers, vpn_interfaces_count,
 				system_uptime_seconds, system_load_avg_1m, system_load_avg_5m, system_load_avg_15m, system_processes
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
-		`, 
-			metric.Timestamp, agentID, 
+		`,
+			metric.Timestamp, agentID,
 			getFloat64Value(metric.Data, "cpu_usage", 0.0),
 			getIntValue(metric.Data, "cpu_cores", 0),
 			getInt64Value(metric.Data, "memory_total", 0),
@@ -114,7 +114,7 @@ func (dm *DatabaseManager) WriteSystemMetrics(agentID string, metrics []GatewayM
 			getFloat64Value(metric.Data, "load_average_5m", 0.0),
 			getFloat64Value(metric.Data, "load_average_15m", 0.0),
 			getIntValue(metric.Data, "process_count", 0))
-		
+
 		if err != nil {
 			return fmt.Errorf("failed to write system metric: %w", err)
 		}
@@ -140,8 +140,8 @@ func (dm *DatabaseManager) WriteVPNMetrics(agentID string, metrics []GatewayMess
 				rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
 				latency_ms, last_handshake_seconds_ago, connected_peers, total_peers
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-		`, 
-			metric.Timestamp, agentID, 
+		`,
+			metric.Timestamp, agentID,
 			getStringValue(metric.Data, "interface_name", "wg0"),
 			nilIfEmpty(getStringValue(metric.Data, "peer_public_key", "")),
 			getInt64Value(metric.Data, "total_rx", 0),
@@ -152,7 +152,7 @@ func (dm *DatabaseManager) WriteVPNMetrics(agentID string, metrics []GatewayMess
 			getIntValue(metric.Data, "last_handshake_seconds_ago", 0),
 			getIntValue(metric.Data, "connected_peers", 0),
 			getIntValue(metric.Data, "total_peers", 0))
-		
+
 		if err != nil {
 			return fmt.Errorf("failed to write VPN metric: %w", err)
 		}
@@ -219,7 +219,6 @@ func nilIfEmpty(s string) interface{} {
 	}
 	return s
 }
-
 
 // GetLatestMetrics retrieves latest metrics from database
 func (dm *DatabaseManager) GetLatestMetrics(agentID string, limit int) ([]map[string]interface{}, error) {
@@ -290,5 +289,8 @@ func (dm *DatabaseManager) Close() error {
 
 // HealthCheck performs a database health check
 func (dm *DatabaseManager) HealthCheck() bool {
+	if dm.db == nil {
+		return false
+	}
 	return dm.db.Ping() == nil
 }

@@ -219,6 +219,9 @@ func TestGetVPNTrafficMetrics(t *testing.T) {
 }
 
 func TestFormatThroughputValue(t *testing.T) {
+	// Reset global state for clean test
+	resetThroughputState()
+
 	ws := &MetricsWebSocketService{}
 
 	// formatThroughputValue is stateful, first call always returns B/s:0.0

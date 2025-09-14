@@ -327,3 +327,63 @@ func TestKeyManager_KeyFormats(t *testing.T) {
 		}
 	}
 }
+
+// Test coverage improvement: Add tests for error conditions
+
+func TestKeyManager_GeneratePrivateKey_ErrorHandling(t *testing.T) {
+	km := NewKeyManager()
+
+	// This test primarily exercises the happy path since rand.Read is
+	// very unlikely to fail in normal circumstances. The error path
+	// would require mocking the crypto/rand package.
+	key, err := km.GeneratePrivateKey()
+	if err != nil {
+		t.Fatalf("GeneratePrivateKey should not fail: %v", err)
+	}
+
+	// Validate the generated key is properly formatted
+	if err := km.ValidatePrivateKey(key); err != nil {
+		t.Errorf("Generated private key should be valid: %v", err)
+	}
+}
+
+func TestKeyManager_GeneratePresharedKey_ErrorHandling(t *testing.T) {
+	km := NewKeyManager()
+
+	// Test multiple generations to ensure consistency
+	for i := 0; i < 5; i++ {
+		psk, err := km.GeneratePresharedKey()
+		if err != nil {
+			t.Fatalf("GeneratePresharedKey iteration %d failed: %v", i, err)
+		}
+
+		// Validate each generated key
+		if err := km.ValidatePresharedKey(psk); err != nil {
+			t.Errorf("Generated preshared key %d should be valid: %v", i, err)
+		}
+
+		// Test proper length
+		pskBytes, err := base64.StdEncoding.DecodeString(psk)
+		if err != nil {
+			t.Errorf("Generated preshared key %d should be valid base64: %v", i, err)
+		}
+
+		if len(pskBytes) != 32 {
+			t.Errorf("Preshared key %d should be 32 bytes, got %d", i, len(pskBytes))
+		}
+	}
+}
+
+func TestKeyManager_NewKeyManager(t *testing.T) {
+	km := NewKeyManager()
+
+	if km == nil {
+		t.Fatal("NewKeyManager should not return nil")
+	}
+
+	// Test that the manager works immediately after creation
+	_, err := km.GenerateKeyPair()
+	if err != nil {
+		t.Errorf("Newly created KeyManager should be able to generate keys: %v", err)
+	}
+}

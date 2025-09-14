@@ -254,6 +254,9 @@ func TestExtractAverageLatencyMore(t *testing.T) {
 
 // Test format throughput value edge cases
 func TestFormatThroughputValueEdgeCases(t *testing.T) {
+	// Reset global state for clean test
+	resetThroughputState()
+
 	service := &MetricsWebSocketService{}
 
 	// formatThroughputValue is stateful and returns B/s:0.0 on first call

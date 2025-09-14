@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/metadata"
 )
 
 func TestNewManager(t *testing.T) {
@@ -183,6 +185,58 @@ func (m *mockHealthChecker) Check(ctx context.Context) error {
 	return nil
 }
 
+// Mock gRPC watch server for testing Watch functionality
+type mockHealthWatchServer struct {
+	grpc_health_v1.UnimplementedHealthServer
+	ctx       context.Context
+	cancelFn  context.CancelFunc
+	responses []*grpc_health_v1.HealthCheckResponse
+	sendError error
+}
+
+func (m *mockHealthWatchServer) Send(resp *grpc_health_v1.HealthCheckResponse) error {
+	if m.sendError != nil {
+		return m.sendError
+	}
+	m.responses = append(m.responses, resp)
+	return nil
+}
+
+func (m *mockHealthWatchServer) Context() context.Context {
+	if m.ctx == nil {
+		m.ctx = context.Background()
+	}
+	if m.cancelFn == nil {
+		m.ctx, m.cancelFn = context.WithCancel(m.ctx)
+	}
+	return m.ctx
+}
+
+func (m *mockHealthWatchServer) RecvMsg(msg interface{}) error {
+	return nil
+}
+
+func (m *mockHealthWatchServer) SendMsg(msg interface{}) error {
+	return nil
+}
+
+func (m *mockHealthWatchServer) SetHeader(metadata.MD) error {
+	return nil
+}
+
+func (m *mockHealthWatchServer) SendHeader(metadata.MD) error {
+	return nil
+}
+
+func (m *mockHealthWatchServer) SetTrailer(metadata.MD) {
+}
+
+func (m *mockHealthWatchServer) cancel() {
+	if m.cancelFn != nil {
+		m.cancelFn()
+	}
+}
+
 // Benchmark tests
 func BenchmarkManagerCheck(b *testing.B) {
 	manager := NewManager()
@@ -208,6 +262,151 @@ func BenchmarkBasicHealthCheck(b *testing.B) {
 }
 
 // Integration test
+func TestRedisHealthCheckerWithError(t *testing.T) {
+	expectedErr := errors.New("redis connection failed")
+	pingFunc := func() error { return expectedErr }
+	checker := NewRedisHealthChecker("redis", pingFunc)
+
+	err := checker.Check(context.Background())
+	assert.Equal(t, expectedErr, err)
+}
+
+func TestServiceHealthCheckerTimeout(t *testing.T) {
+	checker := NewServiceHealthChecker("timeout-service", "invalid.address:9999", 10*time.Millisecond)
+
+	start := time.Now()
+	err := checker.Check(context.Background())
+	duration := time.Since(start)
+
+	// Should timeout quickly
+	assert.Error(t, err)
+	assert.True(t, duration < 100*time.Millisecond, "Should timeout quickly")
+}
+
+func TestServiceHealthCheckerSuccess(t *testing.T) {
+	// Test with context cancellation to cover more paths
+	checker := NewServiceHealthChecker("cancel-service", "localhost:9999", 5*time.Second)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // Cancel immediately
+
+	err := checker.Check(ctx)
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "context canceled")
+}
+
+func TestManagerWatch(t *testing.T) {
+	manager := NewManager()
+
+	t.Run("watch unknown service", func(t *testing.T) {
+		mockStream := &mockHealthWatchServer{
+			ctx: context.Background(),
+		}
+
+		// This should send SERVICE_UNKNOWN and then watch for changes
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			mockStream.cancel()
+		}()
+
+		err := manager.Watch("unknown", mockStream)
+		assert.Error(t, err)
+		assert.True(t, len(mockStream.responses) >= 1, "Should have sent initial response")
+		assert.Equal(t, grpc_health_v1.HealthCheckResponse_SERVICE_UNKNOWN, mockStream.responses[0].Status)
+	})
+
+	t.Run("watch healthy service with status change", func(t *testing.T) {
+		checker := &mockHealthChecker{name: "dynamic", healthy: true}
+		manager.RegisterChecker("dynamic", checker)
+
+		mockStream := &mockHealthWatchServer{
+			ctx: context.Background(),
+		}
+
+		go func() {
+			// Let it send initial response
+			time.Sleep(10 * time.Millisecond)
+			// Change health status
+			checker.healthy = false
+			// Wait for next check cycle
+			time.Sleep(100 * time.Millisecond)
+			mockStream.cancel()
+		}()
+
+		err := manager.Watch("dynamic", mockStream)
+		assert.Error(t, err) // Should error due to context cancellation
+		assert.True(t, len(mockStream.responses) >= 1, "Should have sent at least initial response")
+	})
+
+	t.Run("watch with stream send error", func(t *testing.T) {
+		checker := &mockHealthChecker{name: "test", healthy: true}
+		manager.RegisterChecker("test", checker)
+
+		mockStream := &mockHealthWatchServer{
+			ctx:       context.Background(),
+			sendError: errors.New("stream send failed"),
+		}
+
+		err := manager.Watch("test", mockStream)
+		assert.Error(t, err)
+		assert.Equal(t, "stream send failed", err.Error())
+	})
+}
+
+func TestHealthServerWatch(t *testing.T) {
+	manager := NewManager()
+	server := NewHealthServer(manager)
+
+	t.Run("watch empty service name", func(t *testing.T) {
+		req := &grpc_health_v1.HealthCheckRequest{} // Empty service
+		mockStream := &mockHealthWatchServer{
+			ctx: context.Background(),
+		}
+
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			mockStream.cancel()
+		}()
+
+		err := server.Watch(req, mockStream)
+		assert.Error(t, err) // Should error due to context cancellation
+	})
+
+	t.Run("watch specific service", func(t *testing.T) {
+		checker := &mockHealthChecker{name: "watch-test", healthy: true}
+		manager.RegisterChecker("watch-test", checker)
+
+		req := &grpc_health_v1.HealthCheckRequest{Service: "watch-test"}
+		mockStream := &mockHealthWatchServer{
+			ctx: context.Background(),
+		}
+
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			mockStream.cancel()
+		}()
+
+		err := server.Watch(req, mockStream)
+		assert.Error(t, err) // Should error due to context cancellation
+		assert.True(t, len(mockStream.responses) >= 1, "Should have sent initial response")
+	})
+}
+
+func TestRegisterHealthServer(t *testing.T) {
+	manager := NewManager()
+	// Create a real gRPC server for testing
+	grpcServer := grpc.NewServer()
+
+	// This should not panic and should register the health server
+	assert.NotPanics(t, func() {
+		RegisterHealthServer(grpcServer, manager)
+	})
+
+	// The function should complete without errors
+	// We can't easily verify registration without exposing internal state,
+	// but the lack of panic indicates successful registration
+}
+
 func TestHealthCheckIntegration(t *testing.T) {
 	manager := NewManager()
 
