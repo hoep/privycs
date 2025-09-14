@@ -671,12 +671,15 @@ onMounted(() => {
   })
 })
 
-// Update stats based on real metrics
+// Update stats and server list based on real metrics
 watch(currentMetrics, (newMetrics) => {
   if (newMetrics?.system) {
     // Update system health
     const healthScore = calculateHealthScore(newMetrics.system)
     // No need to manually update stats - computed properties handle this automatically
+    
+    // Update server list with real-time data
+    updateServerListFromMetrics(newMetrics)
     
     // Byte formatting function - define at scope accessible to all network metric calculations
     const formatBytes = (bytes) => {
@@ -730,6 +733,33 @@ watch(currentMetrics, (newMetrics) => {
     // Connected users are handled by computed properties in stats array
   }
 }, { deep: true })
+
+// Update server list with real-time metrics
+const updateServerListFromMetrics = (newMetrics: any) => {
+  if (recentServers.value.length === 0 || !newMetrics.system) {
+    return
+  }
+  
+  // Update existing server with real-time data
+  const server = recentServers.value.find(s => s.id === 'privycs-dev')
+  if (server) {
+    server.status = 'online' // If we're getting metrics, server is online
+    server.users = performanceMetrics.value?.vpn?.connections || 0
+    server.load = Math.round(newMetrics.system.cpu_usage || 0)
+    server.lastSeen = new Date().toISOString()
+  } else {
+    // Add server if not exists
+    recentServers.value.push({
+      id: 'privycs-dev',
+      name: 'privycs-dev',
+      location: 'Development Server',
+      status: 'online',
+      users: performanceMetrics.value?.vpn?.connections || 0,
+      load: Math.round(newMetrics.system.cpu_usage || 0),
+      lastSeen: new Date().toISOString()
+    })
+  }
+}
 
 // Calculate system health score
 const calculateHealthScore = (systemMetrics: any) => {
@@ -845,33 +875,47 @@ const loadDashboardStats = async () => {
   }
 }
 
-// Load real servers data - no mock data
+// Load real agent data as servers from Gateway
 const recentServers = ref([])
 
 const loadServersData = async () => {
   try {
-    const response = await fetch('/api/servers')
+    const response = await fetch('http://10.100.10.150:8090/api/agents')
     if (!response.ok) {
-      console.warn('Servers API not available')
+      console.warn('Agents API not available')
       return
     }
     
     const data = await response.json()
     
-    // Take first 5 servers for recent servers display
-    recentServers.value = data.slice(0, 5).map((server: any) => ({
-      id: server.id,
-      name: server.name,
-      location: server.location,
-      status: server.status === 'running' ? 'online' : 'offline',
-      users: server.connectedUsers || 0,
-      load: Math.round(server.cpuUsage || 0)
-    }))
-    
-    // Server count handled by computed properties in stats array
+    // Transform agent data to server format
+    if (data.agents && Array.isArray(data.agents)) {
+      recentServers.value = data.agents.map((agent: any) => ({
+        id: agent.agent_id || agent.id,
+        name: agent.agent_id || agent.id,
+        location: agent.location || 'Unknown Location',
+        status: agent.authenticated ? 'online' : 'offline',
+        users: agent.latest_metrics?.vpn?.active_connections || 0,
+        load: Math.round(agent.latest_metrics?.system?.cpu_usage || 0),
+        lastSeen: agent.last_heartbeat,
+        connectedAt: agent.connected_at
+      }))
+    }
     
   } catch (error) {
-    console.warn('Failed to load servers data from API:', error)
+    console.warn('Failed to load agents data from API:', error)
+    // Fallback: create server entry from real-time metrics if agent is connected
+    if (currentMetrics.value?.system) {
+      recentServers.value = [{
+        id: 'privycs-dev',
+        name: 'privycs-dev',  
+        location: 'Development Server',
+        status: 'online',
+        users: performanceMetrics.value?.vpn?.connections || 0,
+        load: Math.round(currentMetrics.value.system.cpu_usage || 0),
+        lastSeen: new Date().toISOString()
+      }]
+    }
   }
 }
 
@@ -884,6 +928,13 @@ onMounted(() => {
   // Load real data from API Gateway
   loadDashboardStats()
   loadServersData()
+  
+  // Update server list every 30 seconds with real-time data
+  setInterval(() => {
+    if (currentMetrics.value?.system) {
+      updateServerListFromMetrics(currentMetrics.value)
+    }
+  }, 30000)
   
   // Note: VPN fallback data is set as static value until WebSocket is fixed
   
