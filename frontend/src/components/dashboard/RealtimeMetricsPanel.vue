@@ -78,14 +78,20 @@
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
-            <div class="w-full bg-white/60 dark:bg-slate-700/80 rounded-full h-4 overflow-hidden shadow-inner">
-              <div
-                class="h-4 rounded-full transition-all duration-1000 bg-gradient-to-r from-blue-500 via-blue-600 to-blue-700 shadow-md"
-                :style="{ width: `${Math.min(performanceMetrics?.cpu?.current || 0, 100)}%` }"
-              ></div>
-            </div>
-            <div class="text-xs text-gray-600 dark:text-slate-400 mt-2 font-medium">
-              Current CPU Load
+            <div class="mt-2">
+              <MetricTrendChart
+                :data="cpuHistory"
+                title="CPU Usage"
+                unit="%"
+                height="120px"
+                color="#3B82F6"
+                background-color="rgba(255, 255, 255, 0.6)"
+                background-color-dark="rgba(51, 65, 85, 0.8)"
+                :warning-threshold="75"
+                :critical-threshold="90"
+                :smooth="true"
+                :show-area="true"
+              />
             </div>
           </div>
         </div>
@@ -107,14 +113,20 @@
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
-            <div class="w-full bg-white/60 dark:bg-slate-700/80 rounded-full h-4 overflow-hidden shadow-inner">
-              <div
-                class="h-4 rounded-full transition-all duration-1000 bg-gradient-to-r from-emerald-500 via-emerald-600 to-emerald-700 shadow-md"
-                :style="{ width: `${Math.min(performanceMetrics?.memory?.current || 0, 100)}%` }"
-              ></div>
-            </div>
-            <div class="text-xs text-gray-600 dark:text-slate-400 mt-2 font-medium">
-              RAM Utilization
+            <div class="mt-2">
+              <MetricTrendChart
+                :data="memoryHistory"
+                title="Memory Usage"
+                unit="%"
+                height="120px"
+                color="#10B981"
+                background-color="rgba(255, 255, 255, 0.6)"
+                background-color-dark="rgba(51, 65, 85, 0.8)"
+                :warning-threshold="80"
+                :critical-threshold="95"
+                :smooth="true"
+                :show-area="true"
+              />
             </div>
           </div>
         </div>
@@ -218,6 +230,19 @@
                   <component :is="performanceMetrics?.vpn?.latencyTrend?.type === 'decrease' ? ArrowDownIcon : ArrowUpIcon" class="h-4 w-4" />
                 </div>
               </div>
+            </div>
+            <div class="mt-3">
+              <DualMetricChart
+                :throughput-data="throughputHistory"
+                :latency-data="latencyHistory"
+                height="60px"
+                throughput-color="#8B5CF6"
+                latency-color="#F59E0B"
+                background-color="rgba(255, 255, 255, 0.6)"
+                background-color-dark="rgba(51, 65, 85, 0.8)"
+                :throughput-unit="currentThroughputUnit"
+                :latency-unit="currentLatencyUnit"
+              />
             </div>
           </div>
         </div>
@@ -323,6 +348,8 @@ import {
 
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 import { useToast } from '@/composables/useToast'
+import MetricTrendChart from '@/components/charts/MetricTrendChart.vue'
+import DualMetricChart from '@/components/charts/DualMetricChart.vue'
 
 // Composables
 const { showToast } = useToast()
@@ -339,6 +366,63 @@ const {
   disconnect,
   getMetricColorClass
 } = useRealtimeMetrics()
+
+// History data for trend charts
+const cpuHistory = ref<number[]>([])
+const memoryHistory = ref<number[]>([])
+const throughputHistory = ref<number[]>([])
+const latencyHistory = ref<number[]>([])
+const currentThroughputUnit = ref('B/s')
+const currentLatencyUnit = ref('ms')
+const maxHistoryPoints = 60 // 60 data points (5 minutes at 5-second intervals)
+
+// Update history arrays when new metrics arrive
+watch(performanceMetrics, (newMetrics) => {
+  if (newMetrics?.cpu?.current !== undefined) {
+    addToHistory(cpuHistory, newMetrics.cpu.current)
+  }
+  if (newMetrics?.memory?.current !== undefined) {
+    addToHistory(memoryHistory, newMetrics.memory.current)
+  }
+  if (newMetrics?.vpn?.throughput !== undefined) {
+    // Parse throughput with unit (e.g., "1.2 MB/s" -> {value: 1.2, unit: "MB/s"})
+    const throughputStr = newMetrics.vpn.throughput.toString()
+    const throughputMatch = throughputStr.match(/([\d.]+)\s*([A-Za-z\/]+)/)
+    if (throughputMatch) {
+      const throughputValue = parseFloat(throughputMatch[1]) || 0
+      currentThroughputUnit.value = throughputMatch[2]
+      addToHistory(throughputHistory, throughputValue)
+    }
+  }
+  if (newMetrics?.vpn?.latency !== undefined) {
+    // Parse latency with unit (e.g., "45.2 ms" -> {value: 45.2, unit: "ms"})
+    const latencyStr = newMetrics.vpn.latency.toString()
+    const latencyMatch = latencyStr.match(/([\d.]+)\s*([A-Za-z]+)/)
+    if (latencyMatch) {
+      const latencyValue = parseFloat(latencyMatch[1]) || 0
+      currentLatencyUnit.value = latencyMatch[2]
+      addToHistory(latencyHistory, latencyValue)
+    } else {
+      // FALLBACK: If no regex match, try to parse directly
+      const directValue = parseFloat(latencyStr.replace(/[^\d.]/g, '')) || 0
+      if (directValue > 0) {
+        currentLatencyUnit.value = 'ms'
+        addToHistory(latencyHistory, directValue)
+      }
+    }
+  }
+}, { deep: true })
+
+// Helper function to add data points to history
+function addToHistory(historyRef: any, value: number) {
+  const history = historyRef.value
+  history.push(value)
+  
+  // Keep only last maxHistoryPoints
+  if (history.length > maxHistoryPoints) {
+    history.splice(0, history.length - maxHistoryPoints)
+  }
+}
 
 // Format latency with one decimal place and ms suffix
 const formatLatency = (latency) => {

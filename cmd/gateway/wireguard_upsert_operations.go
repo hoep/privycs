@@ -142,7 +142,7 @@ func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardP
 
 // SyncWireGuardConfiguration performs a complete configuration sync
 // This ensures the database reflects the current state without duplicates
-func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces []WireGuardInterface) error {
+func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces []WireGuardInterfaceWithPeers) error {
 	// Begin transaction for atomic operation
 	tx, err := dm.db.Begin()
 	if err != nil {
@@ -160,7 +160,7 @@ func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces
 
 	for _, iface := range interfaces {
 		// Upsert interface
-		result, err := dm.UpsertWireGuardInterface(&iface)
+		result, err := dm.UpsertWireGuardInterface(&iface.WireGuardInterface)
 		if err != nil {
 			return fmt.Errorf("failed to sync interface %s: %w", iface.InterfaceName, err)
 		}
