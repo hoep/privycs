@@ -258,10 +258,16 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	systemData.ExternalLatency = smc.latencyProviders
 
 	// Store server metrics in database
+	fmt.Printf("DEBUG: SystemMetricsChecker - gateway=%v, dbManager=%v\n", smc.gateway != nil, smc.gateway != nil && smc.gateway.dbManager != nil)
 	if smc.gateway != nil && smc.gateway.dbManager != nil {
+		fmt.Printf("DEBUG: Writing server metrics to database - server_id=%s, hostname=%s\n", serverMetric.ServerID, serverMetric.Hostname)
 		if err := smc.gateway.dbManager.WriteServerMetrics([]*ServerMetric{serverMetric}); err != nil {
 			fmt.Printf("DEBUG: Failed to write server metrics to database: %v\n", err)
+		} else {
+			fmt.Printf("DEBUG: Successfully wrote server metrics to database\n")
 		}
+	} else {
+		fmt.Printf("DEBUG: Skipping database write - gateway or dbManager is nil\n")
 	}
 
 	// Send metrics to all connected frontend clients

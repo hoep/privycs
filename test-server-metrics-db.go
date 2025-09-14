@@ -17,7 +17,7 @@ func main() {
 	// Database connection
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://privycs:changeme@localhost:5432/privycs?sslmode=disable"
+		dbURL = "postgres://privycs:privycs_dev_pass@localhost:5432/privycs?sslmode=disable"
 	}
 
 	db, err := sql.Open("postgres", dbURL)

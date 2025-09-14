@@ -3,7 +3,6 @@ package persistence
 import (
 	"database/sql"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/monitoring-service/domain/entities"
