@@ -160,17 +160,17 @@
             <div class="grid grid-cols-2 gap-2">
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
                 <div class="flex items-center justify-center space-x-1 mb-1">
-                  <ArrowUpIcon class="w-3 h-3 text-emerald-500" />
-                  <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">TX</span>
-                </div>
-                <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkTxValue }}</div>
-              </div>
-              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
-                <div class="flex items-center justify-center space-x-1 mb-1">
                   <ArrowDownIcon class="w-3 h-3 text-blue-500" />
                   <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">RX</span>
                 </div>
                 <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkRxValue }}</div>
+              </div>
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-3">
+                <div class="flex items-center justify-center space-x-1 mb-1">
+                  <ArrowUpIcon class="w-3 h-3 text-emerald-500" />
+                  <span class="text-xs text-gray-600 dark:text-slate-400 font-medium">TX</span>
+                </div>
+                <div class="text-center text-sm font-bold text-gray-900 dark:text-slate-100">{{ networkTxValue }}</div>
               </div>
             </div>
             <div class="mt-2">
@@ -231,15 +231,15 @@
                 </div>
               </div>
             </div>
-            <div class="mt-3">
+            <div class="mt-3 bg-white/60 dark:bg-slate-700/80 rounded-lg p-2">
               <DualMetricChart
                 :throughput-data="throughputHistory"
                 :latency-data="latencyHistory"
                 height="60px"
                 throughput-color="#8B5CF6"
                 latency-color="#F59E0B"
-                background-color="rgba(255, 255, 255, 0.6)"
-                background-color-dark="rgba(51, 65, 85, 0.8)"
+                background-color="transparent"
+                background-color-dark="transparent"
                 :throughput-unit="currentThroughputUnit"
                 :latency-unit="currentLatencyUnit"
               />

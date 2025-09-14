@@ -92,24 +92,24 @@
 
           <!-- Value display with more space -->
           <div class="mb-4">
-            <div v-if="stat.splitData" class="grid grid-cols-2 gap-4">
-              <!-- RX (Down) -->
-              <div class="text-center">
-                <div class="flex items-center justify-center space-x-1 mb-2">
-                  <ArrowDownIcon class="w-4 h-4 text-blue-500" />
-                  <span class="text-sm text-gray-600 dark:text-gray-400 font-medium">RX</span>
+            <div v-if="stat.splitData" class="grid grid-cols-2 gap-3">
+              <!-- RX (Down) - Mini Card with Border -->
+              <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg border border-gray-200 dark:border-gray-600">
+                <div class="flex items-center justify-center space-x-1 mb-1">
+                  <ArrowDownIcon class="w-3.5 h-3.5 text-blue-500" />
+                  <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">RX</span>
                 </div>
-                <p class="text-xl font-bold text-gray-900 dark:text-white">
+                <p class="text-lg font-bold text-gray-900 dark:text-white text-center">
                   {{ stat.splitData.rx }}
                 </p>
               </div>
-              <!-- TX (Up) -->
-              <div class="text-center">
-                <div class="flex items-center justify-center space-x-1 mb-2">
-                  <ArrowUpIcon class="w-4 h-4 text-emerald-500" />
-                  <span class="text-sm text-gray-600 dark:text-gray-400 font-medium">TX</span>
+              <!-- TX (Up) - Mini Card with Border -->
+              <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg border border-gray-200 dark:border-gray-600">
+                <div class="flex items-center justify-center space-x-1 mb-1">
+                  <ArrowUpIcon class="w-3.5 h-3.5 text-emerald-500" />
+                  <span class="text-xs text-gray-600 dark:text-gray-400 font-medium">TX</span>
                 </div>
-                <p class="text-xl font-bold text-gray-900 dark:text-white">
+                <p class="text-lg font-bold text-gray-900 dark:text-white text-center">
                   {{ stat.splitData.tx }}
                 </p>
               </div>
