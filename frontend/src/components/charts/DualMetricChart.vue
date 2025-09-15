@@ -35,6 +35,7 @@ use([
 interface Props {
   throughputData: number[]
   latencyData: number[]
+  throughputOriginal?: string[]  // Original throughput values with units
   height?: string
   throughputColor?: string
   latencyColor?: string
@@ -116,10 +117,35 @@ const chartOption = computed(() => {
       formatter: function (params: any) {
         if (!params || params.length === 0) return ''
         let result = ''
+        const dataIndex = params[0]?.dataIndex
+        
         params.forEach((param: any, index: number) => {
           if (param && param.value !== null && param.value !== undefined) {
-            const unit = param.seriesName === 'Throughput' ? props.throughputUnit : props.latencyUnit
-            result += `${param.seriesName}: ${param.value} ${unit}`
+            if (param.seriesName === 'Throughput') {
+              // Use original value if available, otherwise format from bytes
+              if (props.throughputOriginal && props.throughputOriginal[dataIndex]) {
+                result += `${param.seriesName}: ${props.throughputOriginal[dataIndex]}`
+              } else {
+                // Fallback: format from bytes/second
+                const bytes = param.value
+                let formattedValue = ''
+                if (bytes >= 1024 * 1024 * 1024) {
+                  formattedValue = `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB/s`
+                } else if (bytes >= 1024 * 1024) {
+                  formattedValue = `${(bytes / (1024 * 1024)).toFixed(1)} MB/s`
+                } else if (bytes >= 1024) {
+                  formattedValue = `${(bytes / 1024).toFixed(1)} KB/s`
+                } else {
+                  formattedValue = `${bytes.toFixed(0)} B/s`
+                }
+                result += `${param.seriesName}: ${formattedValue}`
+              }
+            } else if (param.seriesName === 'Latency') {
+              // Round latency to 1 decimal place
+              result += `${param.seriesName}: ${param.value.toFixed(1)} ${props.latencyUnit}`
+            } else {
+              result += `${param.seriesName}: ${param.value}`
+            }
             if (index < params.length - 1) result += '<br/>'
           }
         })

@@ -235,6 +235,7 @@
               <DualMetricChart
                 :throughput-data="throughputHistory"
                 :latency-data="latencyHistory"
+                :throughput-original="throughputOriginalValues"
                 height="60px"
                 throughput-color="#8B5CF6"
                 latency-color="#F59E0B"
@@ -372,6 +373,7 @@ const cpuHistory = ref<number[]>([])
 const memoryHistory = ref<number[]>([])
 const throughputHistory = ref<number[]>([])
 const latencyHistory = ref<number[]>([])
+const throughputOriginalValues = ref<string[]>([]) // Store original strings for display
 const currentThroughputUnit = ref('B/s')
 const currentLatencyUnit = ref('ms')
 const maxHistoryPoints = 60 // 60 data points (5 minutes at 5-second intervals)
@@ -385,13 +387,40 @@ watch(performanceMetrics, (newMetrics) => {
     addToHistory(memoryHistory, newMetrics.memory.current)
   }
   if (newMetrics?.vpn?.throughput !== undefined) {
-    // Parse throughput with unit (e.g., "1.2 MB/s" -> {value: 1.2, unit: "MB/s"})
+    // Parse throughput with unit and convert to bytes/second for consistent charting
     const throughputStr = newMetrics.vpn.throughput.toString()
-    const throughputMatch = throughputStr.match(/([\d.]+)\s*([A-Za-z\/]+)/)
+    
+    // Store original string for display
+    if (throughputOriginalValues.value.length >= maxHistoryPoints) {
+      throughputOriginalValues.value.shift()
+    }
+    throughputOriginalValues.value.push(throughputStr)
+    
+    // More flexible regex to handle various formats: "7 MB/s", "400KB/s", "321 B/s"
+    const throughputMatch = throughputStr.match(/([\d.]+)\s*([KMGT]?B)(\/s)?/i)
     if (throughputMatch) {
-      const throughputValue = parseFloat(throughputMatch[1]) || 0
-      currentThroughputUnit.value = throughputMatch[2]
-      addToHistory(throughputHistory, throughputValue)
+      const value = parseFloat(throughputMatch[1]) || 0
+      const unit = throughputMatch[2] // e.g., "B", "KB", "MB", "GB"
+      
+      // Convert all values to bytes/second for consistent chart scaling
+      let bytesPerSecond = value
+      
+      // Check unit (case insensitive) and convert to bytes
+      const unitUpper = unit.toUpperCase()
+      if (unitUpper === 'KB') {
+        bytesPerSecond = value * 1024
+      } else if (unitUpper === 'MB') {
+        bytesPerSecond = value * 1024 * 1024
+      } else if (unitUpper === 'GB') {
+        bytesPerSecond = value * 1024 * 1024 * 1024
+      } else if (unitUpper === 'TB') {
+        bytesPerSecond = value * 1024 * 1024 * 1024 * 1024
+      }
+      // If unit is just 'B', value is already in bytes
+      
+      // Store in bytes/second for chart
+      addToHistory(throughputHistory, bytesPerSecond)
+      currentThroughputUnit.value = 'B/s' // Chart always uses bytes/second internally
     }
   }
   if (newMetrics?.vpn?.latency !== undefined) {
