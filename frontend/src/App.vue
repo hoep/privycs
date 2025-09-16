@@ -11,16 +11,27 @@
         </Transition>
       </RouterView>
     </component>
+    
+    <!-- Global Toast Container -->
+    <ToastContainer />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import AuthLayout from '@/layouts/AuthLayout.vue'
+import ToastContainer from '@/components/ui/ToastContainer.vue'
+import { useTheme } from '@/composables/useTheme'
 
 const route = useRoute()
+const { initializeTheme } = useTheme()
+
+// Initialize theme on app mount
+onMounted(() => {
+  initializeTheme()
+})
 
 // Determine which layout to use based on route meta
 const layoutComponent = computed(() => {

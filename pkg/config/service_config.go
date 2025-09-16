@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -231,10 +232,53 @@ func validateHost(host string) (string, error) {
 	return host, nil
 }
 
-// GetDefaultServicePorts returns default port mappings for all services
+// GetDefaultServicePorts returns port mappings from config file with fallbacks
 func GetDefaultServicePorts() map[string]int {
+	// Try to load from config file first
+	configData, err := os.ReadFile("config/privycs.json")
+	if err == nil {
+		var jsonConfig map[string]interface{}
+		if err := json.Unmarshal(configData, &jsonConfig); err == nil {
+			ports := make(map[string]int)
+			
+			// Read gateway port from config
+			if gwConfig, ok := jsonConfig["gateway"].(map[string]interface{}); ok {
+				if port, ok := gwConfig["port"].(float64); ok {
+					ports["api-gateway"] = int(port)
+				}
+			}
+			
+			// Read agent port from config
+			if agentConfig, ok := jsonConfig["agent"].(map[string]interface{}); ok {
+				if port, ok := agentConfig["api_port"].(float64); ok {
+					ports["agent-registry"] = int(port)
+				}
+			}
+			
+			// Set defaults for other services if not configured
+			if _, exists := ports["api-gateway"]; !exists {
+				ports["api-gateway"] = 8090
+			}
+			if _, exists := ports["agent-registry"]; !exists {
+				ports["agent-registry"] = 8080
+			}
+			
+			// Set other service defaults
+			ports["user-service"] = 8081
+			ports["security-service"] = 8082
+			ports["orchestrator-service"] = 8083
+			ports["monitoring-service"] = 8084
+			ports["analytics-service"] = 8085
+			ports["notification-service"] = 8086
+			ports["worker-service"] = 8087
+			
+			return ports
+		}
+	}
+	
+	// Fallback to hardcoded defaults only if config loading fails
 	return map[string]int{
-		"api-gateway":          8080,
+		"api-gateway":          8090,
 		"user-service":         8081,
 		"security-service":     8082,
 		"orchestrator-service": 8083,
@@ -242,7 +286,7 @@ func GetDefaultServicePorts() map[string]int {
 		"analytics-service":    8085,
 		"notification-service": 8086,
 		"worker-service":       8087,
-		"agent-registry":       8088,
+		"agent-registry":       8080,
 	}
 }
 

@@ -90,6 +90,7 @@
             isActive ? 'active' : '',
             collapsed ? 'justify-center' : ''
           ]"
+          @click="handleNavClick('/settings')"
         >
           <Cog6ToothIcon
             :class="[

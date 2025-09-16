@@ -3,16 +3,27 @@
  * Manages API endpoints and base URLs for Gateway communication
  */
 
-// Get the current environment and host information
-const hostname = window.location.hostname || '10.100.10.150'
+// Load configuration from privycs.json
+let config = null
+try {
+  const response = await fetch('/config/privycs.json')
+  if (response.ok) {
+    config = await response.json()
+  }
+} catch (error) {
+  console.warn('Could not load privycs.json config, using defaults')
+}
+
+// Get the current environment and host information dynamically
+const hostname = window.location.hostname
 const isDevelopment = import.meta.env.MODE === 'development'
 
-// Gateway API Configuration
-const GATEWAY_PORT = 8090
-const API_BASE_URL = `http://${hostname}:${GATEWAY_PORT}`
+// Gateway API Configuration - from config.json or fallback
+const GATEWAY_PORT = config?.gateway?.port || import.meta.env.VITE_GATEWAY_PORT || 8090
+const API_BASE_URL = config?.frontend?.api_base_url || `http://${hostname}:${GATEWAY_PORT}`
 
 // WebSocket Configuration
-const WS_BASE_URL = `ws://${hostname}:${GATEWAY_PORT}`
+const WS_BASE_URL = config?.frontend?.websocket_url || `ws://${hostname}:${GATEWAY_PORT}`
 
 // API Endpoints
 export const API_ENDPOINTS = {
@@ -29,6 +40,12 @@ export const API_ENDPOINTS = {
   // System
   STATUS: `${API_BASE_URL}/api/status`,
   HEALTH: `${API_BASE_URL}/health`,
+  
+  // SSL Configuration
+  SSL_CONFIG: `${API_BASE_URL}/api/v1/ssl/config`,
+  SSL_TEST: `${API_BASE_URL}/api/v1/ssl/config/test`,
+  SSL_CERTIFICATE_STATUS: (domain) => `${API_BASE_URL}/api/v1/ssl/certificate/${domain}/status`,
+  SSL_CERTIFICATE_GENERATE: (domain) => `${API_BASE_URL}/api/v1/ssl/certificate/${domain}/generate`,
   
   // WebSocket Endpoints
   WS_METRICS: `${WS_BASE_URL}/ws/metrics`,

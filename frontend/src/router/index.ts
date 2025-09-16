@@ -103,14 +103,24 @@ const routes: RouteRecordRaw[] = [
       title: 'Security'
     }
   },
-  // Settings
+  // Settings (Server Settings)
   {
     path: '/settings',
     name: 'Settings',
+    component: () => import('@/views/ServerSettingsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Server Settings'
+    }
+  },
+  // User Settings (for user dropdown)
+  {
+    path: '/user-settings',
+    name: 'UserSettings',
     component: () => import('@/views/SettingsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Settings'
+      title: 'User Settings'
     }
   },
   

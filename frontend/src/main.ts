@@ -5,7 +5,6 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
-import { useTheme } from './composables/useTheme'
 
 // Import styles
 import './styles/main.css'
@@ -20,14 +19,8 @@ app.use(pinia)
 // Initialize router
 app.use(router)
 
-// Initialize theme system
-const { initTheme } = useTheme()
-
 // Mount application
 app.mount('#app')
-
-// Initialize theme after mount
-initTheme()
 
 // Development helpers
 if (import.meta.env.DEV) {

@@ -319,9 +319,14 @@ func (g *Gateway) Start() error {
 		log.Println("Alert system endpoints registered")
 
 		// SSL configuration API endpoints
-		sslHandler := NewSSLAPIHandler(g.dbManager.db)
+		sslHandler := NewSSLAPIHandler(g)
 		sslHandler.RegisterSSLRoutes(router)
 		log.Println("SSL configuration endpoints registered")
+
+		// Server settings API endpoints
+		serverSettingsHandler := NewServerSettingsAPIHandler(g)
+		serverSettingsHandler.RegisterServerSettingsRoutes(router)
+		log.Println("Server settings endpoints registered")
 
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)
@@ -331,7 +336,7 @@ func (g *Gateway) Start() error {
 
 	// Configure CORS
 	c := cors.New(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000", "http://10.100.10.150:3000", "https://localhost:3000"},
+		AllowedOrigins:   []string{"http://localhost:3000", "http://localhost:3002", "http://10.100.10.150:3000", "http://10.100.10.150:3002", "https://localhost:3000"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"*"},
 		AllowCredentials: true,

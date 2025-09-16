@@ -1,17 +1,16 @@
 package main
 
 import (
-	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -35,6 +34,7 @@ func NewSSLAPIHandler(gateway *Gateway) *SSLAPIHandler {
 func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router) {
 	// Configuration endpoints
 	router.HandleFunc("/api/v1/ssl/config/{domain}", h.GetConfiguration).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/config", h.GetDefaultConfiguration).Methods("GET")
 	router.HandleFunc("/api/v1/ssl/config", h.SaveConfiguration).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/config/{domain}", h.UpdateConfiguration).Methods("PUT")
 	router.HandleFunc("/api/v1/ssl/config/test", h.TestConfiguration).Methods("POST")
@@ -115,22 +115,91 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 	json.NewEncoder(w).Encode(config)
 }
 
+// GetDefaultConfiguration returns the most recent SSL configuration or default values
+func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.Request) {
+	// Simple config structure matching frontend expectations
+	var config struct {
+		Domain       string `json:"domain"`
+		Email        string `json:"email"`
+		DNSProvider  string `json:"dnsProvider"`
+		APIToken     string `json:"apiToken"`
+		AccountID    string `json:"accountId"`
+		AutoRenewal  bool   `json:"autoRenewal"`
+		Wildcard     bool   `json:"wildcard"`
+		CertificateType string `json:"certificateType"`
+		KeySize      int    `json:"keySize"`
+	}
+
+	// Try to get the most recent configuration
+	query := `
+		SELECT domain, email, dns_provider, 
+		       COALESCE(dns_credentials->>'apiToken', '') as api_token,
+		       COALESCE(dns_credentials->>'accountId', '') as account_id,
+		       auto_renewal, wildcard, certificate_type, key_size
+		FROM ssl_configurations 
+		WHERE is_active = true 
+		ORDER BY updated_at DESC 
+		LIMIT 1
+	`
+
+	err := h.db.QueryRow(query).Scan(
+		&config.Domain, &config.Email, &config.DNSProvider,
+		&config.APIToken, &config.AccountID, &config.AutoRenewal,
+		&config.Wildcard, &config.CertificateType, &config.KeySize,
+	)
+
+	if err == sql.ErrNoRows {
+		// Return default values if no configuration exists
+		config = struct {
+			Domain       string `json:"domain"`
+			Email        string `json:"email"`
+			DNSProvider  string `json:"dnsProvider"`
+			APIToken     string `json:"apiToken"`
+			AccountID    string `json:"accountId"`
+			AutoRenewal  bool   `json:"autoRenewal"`
+			Wildcard     bool   `json:"wildcard"`
+			CertificateType string `json:"certificateType"`
+			KeySize      int    `json:"keySize"`
+		}{
+			Domain:       "",
+			Email:        "",
+			DNSProvider:  "cloudflare",
+			APIToken:     "",
+			AccountID:    "",
+			AutoRenewal:  true,
+			Wildcard:     false,
+			CertificateType: "rsa",
+			KeySize:      2048,
+		}
+	} else if err != nil {
+		log.Printf("Error fetching SSL configuration: %v", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"config":  config,
+	}); err != nil {
+		log.Printf("Error encoding SSL configuration: %v", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+	}
+}
+
 // SaveConfiguration saves a new SSL configuration
 func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request) {
+	// Simple config structure matching frontend expectations
 	var config struct {
-		Domain            string          `json:"domain"`
-		Email             string          `json:"email"`
-		CertificateType   string          `json:"certificateType"`
-		DNSProvider       string          `json:"dnsProvider"`
-		DNSCredentials    json.RawMessage `json:"dnsCredentials"`
-		AutoRenewal       bool            `json:"autoRenewal"`
-		RenewalFrequency  string          `json:"renewalFrequency"`
-		RenewalThreshold  int             `json:"renewalThreshold"`
-		AutoDeployment    bool            `json:"autoDeployment"`
-		DeploymentTargets []string        `json:"deploymentTargets"`
-		HotReload         bool            `json:"hotReload"`
-		WebhookURL        *string         `json:"webhookUrl"`
-		NotificationLevel string          `json:"notificationLevel"`
+		Domain       string `json:"domain"`
+		Email        string `json:"email"`
+		DNSProvider  string `json:"dnsProvider"`
+		APIToken     string `json:"apiToken"`
+		AccountID    string `json:"accountId"`
+		AutoRenewal  bool   `json:"autoRenewal"`
+		Wildcard     bool   `json:"wildcard"`
+		CertificateType string `json:"certificateType"`
+		KeySize      int    `json:"keySize"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
@@ -138,25 +207,22 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Create DNS credentials JSON
+	dnsCredentials := fmt.Sprintf(`{"apiToken": "%s", "accountId": "%s"}`, config.APIToken, config.AccountID)
+
 	query := `
 		INSERT INTO ssl_configurations (
 			domain, email, certificate_type, dns_provider, dns_credentials,
-			auto_renewal, renewal_frequency, renewal_threshold, auto_deployment,
-			deployment_targets, hot_reload, webhook_url, notification_level
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			auto_renewal, wildcard, key_size
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (domain) DO UPDATE SET
 			email = EXCLUDED.email,
 			certificate_type = EXCLUDED.certificate_type,
 			dns_provider = EXCLUDED.dns_provider,
 			dns_credentials = EXCLUDED.dns_credentials,
 			auto_renewal = EXCLUDED.auto_renewal,
-			renewal_frequency = EXCLUDED.renewal_frequency,
-			renewal_threshold = EXCLUDED.renewal_threshold,
-			auto_deployment = EXCLUDED.auto_deployment,
-			deployment_targets = EXCLUDED.deployment_targets,
-			hot_reload = EXCLUDED.hot_reload,
-			webhook_url = EXCLUDED.webhook_url,
-			notification_level = EXCLUDED.notification_level,
+			wildcard = EXCLUDED.wildcard,
+			key_size = EXCLUDED.key_size,
 			updated_at = CURRENT_TIMESTAMP
 		RETURNING id
 	`
@@ -164,9 +230,7 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 	var id int
 	err := h.db.QueryRow(query,
 		config.Domain, config.Email, config.CertificateType, config.DNSProvider,
-		config.DNSCredentials, config.AutoRenewal, config.RenewalFrequency,
-		config.RenewalThreshold, config.AutoDeployment, config.DeploymentTargets,
-		config.HotReload, config.WebhookURL, config.NotificationLevel,
+		dnsCredentials, config.AutoRenewal, config.Wildcard, config.KeySize,
 	).Scan(&id)
 
 	if err != nil {
@@ -188,9 +252,6 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 
 // UpdateConfiguration updates existing SSL configuration
 func (h *SSLAPIHandler) UpdateConfiguration(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	domain := vars["domain"]
-
 	h.SaveConfiguration(w, r) // Reuse save logic with ON CONFLICT
 }
 
@@ -207,7 +268,7 @@ func (h *SSLAPIHandler) TestConfiguration(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Log test operation
+	// Log test operation  
 	h.logDeployment(config.Domain, "test", "in_progress", "info", "Testing DNS configuration", 0)
 
 	// Run DNS test based on provider
@@ -288,44 +349,132 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	domain := vars["domain"]
 
-	var options struct {
-		Force  bool `json:"force"`
-		DryRun bool `json:"dryRun"`
+	var request struct {
+		Email       string `json:"email"`
+		DNSProvider string `json:"dns_provider"`
+		APIToken    string `json:"api_token"`
+		Force       bool   `json:"force"`
+		DryRun      bool   `json:"dryRun"`
 	}
-	json.NewDecoder(r.Body).Decode(&options)
+	
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, fmt.Sprintf("Invalid request body: %s", err), http.StatusBadRequest)
+		return
+	}
+
+	// Validate required fields
+	if request.Email == "" || request.DNSProvider == "" || request.APIToken == "" {
+		http.Error(w, "Missing required fields: email, dns_provider, api_token", http.StatusBadRequest)
+		return
+	}
 
 	// Log operation start
 	h.logDeployment(domain, "generation", "in_progress", "info", "Starting certificate generation", 10)
 
-	// Execute certificate generation script
-	scriptPath := "/home/privycs/projects/privycs/scripts/ssl/setup-dns-challenge.sh"
-
-	cmd := exec.Command("bash", scriptPath)
-	cmd.Env = append(os.Environ(),
-		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
-	)
-
-	if options.DryRun {
-		cmd.Env = append(cmd.Env, "DRY_RUN=true")
-	}
-
-	output, err := cmd.CombinedOutput()
-
-	if err != nil {
-		h.logDeployment(domain, "generation", "failed", "error", string(output), 100)
-		http.Error(w, fmt.Sprintf("Certificate generation failed: %s", output), http.StatusInternalServerError)
+	// Create cloudflare.ini with the provided API token
+	configDir := "/home/privycs/projects/privycs/scripts/ssl/config"
+	cloudflareIniPath := filepath.Join(configDir, "cloudflare.ini")
+	
+	// Ensure config directory exists
+	if err := os.MkdirAll(configDir, 0700); err != nil {
+		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Failed to create config directory: %s", err), 100)
+		http.Error(w, fmt.Sprintf("Could not create config directory: %s", err), http.StatusInternalServerError)
 		return
 	}
 
-	h.logDeployment(domain, "generation", "completed", "success", "Certificate generated successfully", 100)
-	h.logEvent(domain, "certificate_generated", "info", "New certificate generated", nil)
+	// Write cloudflare configuration
+	cloudflareConfig := fmt.Sprintf("# Cloudflare API credentials for DNS challenge\n# Get your API token from: https://dash.cloudflare.com/profile/api-tokens\n# Required permissions: Zone:Read, DNS:Edit for all zones\n\ndns_cloudflare_api_token = %s\n", request.APIToken)
+	if err := os.WriteFile(cloudflareIniPath, []byte(cloudflareConfig), 0600); err != nil {
+		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Failed to write cloudflare config: %s", err), 100)
+		http.Error(w, fmt.Sprintf("Could not write cloudflare config: %s", err), http.StatusInternalServerError)
+		return
+	}
 
+	h.logDeployment(domain, "generation", "in_progress", "info", "Cloudflare configuration created", 25)
+
+	// Create working directories for certbot (to avoid permission issues)
+	certbotWorkDir := "/home/privycs/projects/privycs/scripts/ssl/certbot"
+	certbotConfigDir := filepath.Join(certbotWorkDir, "config")
+	certbotLogsDir := filepath.Join(certbotWorkDir, "logs")
+	
+	// Ensure working directories exist
+	for _, dir := range []string{certbotWorkDir, certbotConfigDir, certbotLogsDir} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Failed to create directory %s: %s", dir, err), 100)
+			http.Error(w, fmt.Sprintf("Could not create working directory: %s", err), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Execute certificate generation with real-time output using sudo
+	cmd := exec.Command("sudo", "certbot", "certonly", 
+		"--dns-cloudflare",
+		"--dns-cloudflare-credentials", cloudflareIniPath,
+		"--email", request.Email,
+		"--agree-tos",
+		"--non-interactive",
+		"--config-dir", certbotConfigDir,
+		"--work-dir", certbotWorkDir,
+		"--logs-dir", certbotLogsDir,
+		"-d", domain)
+
+	if request.DryRun {
+		cmd.Args = append(cmd.Args, "--dry-run")
+	}
+
+	h.logDeployment(domain, "generation", "in_progress", "info", "Executing certbot command", 50)
+
+	// Set up real-time output streaming
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success": true,
-		"message": "Certificate generated successfully",
-		"output":  string(output),
-	})
+	w.Header().Set("Transfer-Encoding", "chunked")
+	
+	// Create a channel for progress updates
+	progressChan := make(chan string, 100)
+	doneChan := make(chan bool)
+	
+	// Start goroutine to stream progress
+	go func() {
+		for {
+			select {
+			case msg := <-progressChan:
+				w.Write([]byte(fmt.Sprintf(`{"type":"progress","message":"%s"}`+"\n", msg)))
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+			case <-doneChan:
+				return
+			}
+		}
+	}()
+
+	progressChan <- "Starting certificate generation..."
+	progressChan <- "Validating domain ownership via DNS challenge..."
+
+	output, err := cmd.CombinedOutput()
+	outputStr := string(output)
+
+	// Send final result
+	doneChan <- true
+	
+	if err != nil {
+		h.logDeployment(domain, "generation", "failed", "error", outputStr, 100)
+		progressChan <- fmt.Sprintf("Certificate generation failed: %s", err.Error())
+		
+		w.Write([]byte(fmt.Sprintf(`{"type":"error","success":false,"message":"Certificate generation failed: %s","output":"%s"}`+"\n", 
+			err.Error(), outputStr)))
+	} else {
+		h.logDeployment(domain, "generation", "completed", "success", "Certificate generated successfully", 100)
+		h.logEvent(domain, "certificate_generated", "info", "New certificate generated", nil)
+		
+		progressChan <- "Certificate generated successfully!"
+		
+		w.Write([]byte(fmt.Sprintf(`{"type":"success","success":true,"message":"Certificate generated successfully","output":"%s"}`+"\n", 
+			outputStr)))
+	}
+	
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
 }
 
 // RenewCertificate renews an existing certificate
@@ -1115,8 +1264,182 @@ func (h *SSLAPIHandler) storeHealthMetric(domain, metricName string, metricValue
 
 // Placeholder test functions (implement with actual API calls)
 func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool, string) {
-	// TODO: Implement actual Cloudflare API test
-	return true, "Cloudflare configuration test successful"
+	// Parse Cloudflare credentials
+	var cfCreds struct {
+		APIToken  string `json:"apiToken"`
+		AccountID string `json:"accountId"`
+	}
+	
+	if err := json.Unmarshal(credentials, &cfCreds); err != nil {
+		return false, "Invalid credentials format"
+	}
+	
+	if cfCreds.APIToken == "" {
+		return false, "API Token is required"
+	}
+	
+	// HTTP client with timeout
+	client := &http.Client{Timeout: 10 * time.Second}
+	
+	// Initialize warnings slice
+	warnings := []string{}
+	
+	// Step 1: Verify token is valid and active (like user's curl test)
+	verifyReq, err := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/user/tokens/verify", nil)
+	if err != nil {
+		return false, "Failed to create token verification request"
+	}
+	
+	verifyReq.Header.Set("Authorization", "Bearer "+cfCreds.APIToken)
+	verifyReq.Header.Set("Content-Type", "application/json")
+	
+	verifyResp, err := client.Do(verifyReq)
+	if err != nil {
+		return false, "Failed to connect to Cloudflare API: " + err.Error()
+	}
+	defer verifyResp.Body.Close()
+	
+	var verifyResult struct {
+		Success bool `json:"success"`
+		Errors  []struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"errors"`
+		Result struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		} `json:"result"`
+	}
+	
+	if err := json.NewDecoder(verifyResp.Body).Decode(&verifyResult); err != nil {
+		return false, "Failed to parse token verification response"
+	}
+	
+	if !verifyResult.Success {
+		if len(verifyResult.Errors) > 0 {
+			return false, fmt.Sprintf("Token verification failed: %s (Code: %d)", verifyResult.Errors[0].Message, verifyResult.Errors[0].Code)
+		}
+		return false, "Token verification failed"
+	}
+	
+	if verifyResult.Result.Status != "active" {
+		return false, "Token is not active"
+	}
+	
+	// Step 2: Test basic API access - try user info but handle limited permissions gracefully
+	userEmail := "Unknown"
+	userReq, err := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/user", nil)
+	if err != nil {
+		warnings = append(warnings, "Could not create user info request")
+	} else {
+		userReq.Header.Set("Authorization", "Bearer "+cfCreds.APIToken)
+		userReq.Header.Set("Content-Type", "application/json")
+		
+		userResp, err := client.Do(userReq)
+		if err != nil {
+			warnings = append(warnings, "Could not get user information")
+		} else {
+			defer userResp.Body.Close()
+			
+			var userResult struct {
+				Success bool `json:"success"`
+				Errors  []struct {
+					Code    int    `json:"code"`
+					Message string `json:"message"`
+				} `json:"errors"`
+				Result struct {
+					Email     string `json:"email"`
+					FirstName string `json:"first_name"`
+					LastName  string `json:"last_name"`
+				} `json:"result"`
+			}
+			
+			if err := json.NewDecoder(userResp.Body).Decode(&userResult); err != nil {
+				warnings = append(warnings, "Could not parse user information")
+			} else if !userResult.Success {
+				if len(userResult.Errors) > 0 {
+					warnings = append(warnings, fmt.Sprintf("Limited user permissions: %s", userResult.Errors[0].Message))
+				}
+			} else {
+				userEmail = userResult.Result.Email
+			}
+		}
+	}
+	
+	// Step 3: Test zone permissions (non-blocking for new domains)
+	
+	zoneReq, err := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/zones?per_page=1", nil)
+	if err != nil {
+		warnings = append(warnings, "Could not test zone permissions")
+	} else {
+		zoneReq.Header.Set("Authorization", "Bearer "+cfCreds.APIToken)
+		zoneReq.Header.Set("Content-Type", "application/json")
+		
+		zoneResp, err := client.Do(zoneReq)
+		if err != nil {
+			warnings = append(warnings, "Zone permission test failed")
+		} else {
+			defer zoneResp.Body.Close()
+			
+			var zoneResult struct {
+				Success bool `json:"success"`
+				Errors  []struct {
+					Code    int    `json:"code"`
+					Message string `json:"message"`
+				} `json:"errors"`
+			}
+			
+			if err := json.NewDecoder(zoneResp.Body).Decode(&zoneResult); err != nil {
+				warnings = append(warnings, "Could not parse zone test response")
+			} else if !zoneResult.Success {
+				if len(zoneResult.Errors) > 0 {
+					warnings = append(warnings, fmt.Sprintf("Zone permissions may be limited: %s", zoneResult.Errors[0].Message))
+				}
+			}
+		}
+	}
+	
+	// Step 4: Account ID validation (optional for new domains)
+	if cfCreds.AccountID != "" {
+		accountReq, err := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/accounts/"+cfCreds.AccountID, nil)
+		if err != nil {
+			warnings = append(warnings, "Could not verify Account ID")
+		} else {
+			accountReq.Header.Set("Authorization", "Bearer "+cfCreds.APIToken)
+			accountReq.Header.Set("Content-Type", "application/json")
+			
+			accountResp, err := client.Do(accountReq)
+			if err != nil {
+				warnings = append(warnings, "Account ID verification failed")
+			} else {
+				defer accountResp.Body.Close()
+				
+				var accountResult struct {
+					Success bool `json:"success"`
+					Errors  []struct {
+						Code    int    `json:"code"`
+						Message string `json:"message"`
+					} `json:"errors"`
+				}
+				
+				if err := json.NewDecoder(accountResp.Body).Decode(&accountResult); err != nil {
+					warnings = append(warnings, "Could not parse account verification")
+				} else if !accountResult.Success {
+					if len(accountResult.Errors) > 0 {
+						warnings = append(warnings, fmt.Sprintf("Account ID issue: %s", accountResult.Errors[0].Message))
+					}
+				}
+			}
+		}
+	}
+	
+	// Build success message
+	message := fmt.Sprintf("Cloudflare token verified successfully - User: %s", userEmail)
+	if len(warnings) > 0 {
+		message += fmt.Sprintf(" (Warnings: %s)", warnings[0])
+	}
+	
+	return true, message
 }
 
 func (h *SSLAPIHandler) testRoute53Config(credentials json.RawMessage) (bool, string) {
