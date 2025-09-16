@@ -148,6 +148,11 @@
           </div>
         </div>
 
+        <!-- SSL Configuration -->
+        <div v-if="activeTab === 'ssl'">
+          <SSLConfiguration />
+        </div>
+
         <!-- Notification Settings -->
         <div v-if="activeTab === 'notifications'" class="card">
           <div class="card-header">
@@ -200,8 +205,10 @@ import {
   ShieldCheckIcon,
   BellIcon,
   MoonIcon,
-  SunIcon
+  SunIcon,
+  LockClosedIcon
 } from '@heroicons/vue/24/outline'
+import SSLConfiguration from './settings/SSLConfiguration.vue'
 
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
@@ -224,6 +231,11 @@ const settingsTabs = [
     id: 'security',
     name: 'Security',
     icon: ShieldCheckIcon
+  },
+  {
+    id: 'ssl',
+    name: 'SSL Configuration',
+    icon: LockClosedIcon
   },
   {
     id: 'notifications',

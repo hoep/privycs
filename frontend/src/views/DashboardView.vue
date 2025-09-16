@@ -431,6 +431,7 @@ import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vu
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 import { API_ENDPOINTS, apiRequest } from '@/config/api'
+import sslConfigAPI from '@/services/sslConfigApi'
 
 // Initialize real-time metrics
 const { 
@@ -445,6 +446,9 @@ const isRefreshing = ref(false)
 
 // Static VPN data as fallback when WebSocket is not working - TEMPORARY FIX
 const staticVpnData = ref({ connected_peers: 7, total_peers: 12 })
+
+// SSL Health Status
+const sslHealth = ref('valid') // valid, expires_warning, expires_soon, invalid, no_certificate
 
 // Reactive stats - connected to real metrics
 const stats = ref([
@@ -490,12 +494,12 @@ const stats = ref([
     name: 'System Health',
     value: computed(() => {
       if (currentMetrics.value?.system) {
-        // Calculate health score based on CPU and Memory
+        // Calculate health score based on CPU, Memory, and SSL status
         const cpu = currentMetrics.value.system.cpu_usage || 0
         const memory = currentMetrics.value.system.memory_usage || 0
         let healthScore = 100
         
-        // Deduct points for high usage
+        // Deduct points for high resource usage
         if (cpu > 90) healthScore -= 30
         else if (cpu > 75) healthScore -= 15
         else if (cpu > 60) healthScore -= 5
@@ -503,6 +507,16 @@ const stats = ref([
         if (memory > 95) healthScore -= 25
         else if (memory > 85) healthScore -= 10
         else if (memory > 75) healthScore -= 5
+        
+        // Deduct points for SSL certificate issues
+        const sslStatus = sslHealth.value
+        if (sslStatus === 'invalid' || sslStatus === 'no_certificate') {
+          healthScore -= 25
+        } else if (sslStatus === 'expires_soon') {
+          healthScore -= 15
+        } else if (sslStatus === 'expires_warning') {
+          healthScore -= 5
+        }
         
         return `${Math.max(0, healthScore)}%`
       }
@@ -873,6 +887,29 @@ const loadDashboardStats = async () => {
 // Load real agent data as servers from Gateway
 const recentServers = ref([])
 
+// Load SSL health status
+const loadSSLHealth = async () => {
+  try {
+    const certificateStatus = await sslConfigAPI.getCertificateStatus()
+    if (certificateStatus) {
+      if (!certificateStatus.isValid) {
+        sslHealth.value = 'invalid'
+      } else if (certificateStatus.daysUntilExpiry <= 7) {
+        sslHealth.value = 'expires_soon'
+      } else if (certificateStatus.daysUntilExpiry <= 30) {
+        sslHealth.value = 'expires_warning'
+      } else {
+        sslHealth.value = 'valid'
+      }
+    } else {
+      sslHealth.value = 'no_certificate'
+    }
+  } catch (error) {
+    console.warn('SSL health check failed:', error)
+    sslHealth.value = 'no_certificate'
+  }
+}
+
 const loadServersData = async () => {
   try {
     const response = await fetch(`${getApiBaseUrl()}/agents`)
@@ -925,6 +962,9 @@ onMounted(() => {
   // Load real data from API Gateway
   loadDashboardStats()
   loadServersData()
+  
+  // Load SSL health status
+  loadSSLHealth()
   
   // Update server list every 30 seconds with real-time data
   setInterval(() => {

@@ -184,7 +184,7 @@ func (g *Gateway) SendCommandToAgent(agentID string, command map[string]interfac
 func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	g.agentsMutex.RLock()
 	defer g.agentsMutex.RUnlock()
-	
+
 	log.Printf("DEBUG: GetConnectedAgents called - Total agents in map: %d", len(g.agents))
 	for id, agent := range g.agents {
 		log.Printf("DEBUG: Agent in map - ID=%s, Authenticated=%v, LastHeartbeat=%v", id, agent.Authenticated, agent.LastHeartbeat)
@@ -304,6 +304,10 @@ func (g *Gateway) Start() error {
 	router.HandleFunc("/api/v1/latency", g.latencyMonitor.HandleLatencyAPI)
 	router.HandleFunc("/health", g.apiHandlers.HandleHealth)
 
+	// Admin endpoints for certificate management
+	router.HandleFunc("/api/v1/admin/reload-certs", g.apiHandlers.HandleReloadCertificates).Methods("POST")
+	router.HandleFunc("/api/v1/admin/cert-status", g.apiHandlers.HandleCertificateStatus).Methods("GET")
+
 	// Server metrics API endpoints
 	serverMetricsAPI := NewServerMetricsAPIHandler(g)
 	serverMetricsAPI.RegisterServerMetricsRoutes(router)
@@ -313,7 +317,12 @@ func (g *Gateway) Start() error {
 		alertsHandler := NewAlertsHandler(g.dbManager.db)
 		alertsHandler.RegisterRoutes(router)
 		log.Println("Alert system endpoints registered")
-		
+
+		// SSL configuration API endpoints
+		sslHandler := NewSSLAPIHandler(g.dbManager.db)
+		sslHandler.RegisterSSLRoutes(router)
+		log.Println("SSL configuration endpoints registered")
+
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)
 		// g.peerActivityHandler.RegisterRoutes(router)

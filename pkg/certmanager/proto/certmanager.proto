@@ -1,0 +1,298 @@
+syntax = "proto3";
+
+package certmanager;
+
+option go_package = "github.com/hoep/privycs/pkg/certmanager/proto";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+
+// Certificate Management Service
+service CertificateManager {
+  // Certificate operations
+  rpc GetCertificateStatus(GetCertificateStatusRequest) returns (CertificateStatus);
+  rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse);
+  rpc DeployCertificate(DeployCertificateRequest) returns (DeployCertificateResponse);
+  rpc ReloadCertificate(ReloadCertificateRequest) returns (ReloadCertificateResponse);
+  
+  // Health and monitoring
+  rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
+  rpc GetMetrics(google.protobuf.Empty) returns (MetricsResponse);
+  
+  // Service management
+  rpc RegisterService(RegisterServiceRequest) returns (RegisterServiceResponse);
+  rpc UnregisterService(UnregisterServiceRequest) returns (google.protobuf.Empty);
+  rpc ListServices(google.protobuf.Empty) returns (ListServicesResponse);
+  
+  // Configuration management
+  rpc GetConfig(google.protobuf.Empty) returns (ConfigResponse);
+  rpc UpdateConfig(UpdateConfigRequest) returns (google.protobuf.Empty);
+  
+  // Event streaming
+  rpc WatchCertificateEvents(WatchEventsRequest) returns (stream CertificateEvent);
+}
+
+// Certificate status information
+message CertificateStatus {
+  string domain = 1;
+  bool is_valid = 2;
+  google.protobuf.Timestamp not_before = 3;
+  google.protobuf.Timestamp not_after = 4;
+  int32 days_until_expiry = 5;
+  repeated string dns_names = 6;
+  string issuer = 7;
+  string subject = 8;
+  string serial_number = 9;
+  string fingerprint = 10;
+  CertificateType type = 11;
+  repeated CertificateFile files = 12;
+}
+
+// Certificate file information
+message CertificateFile {
+  string path = 1;
+  string hash = 2;
+  google.protobuf.Timestamp last_modified = 3;
+  int64 size = 4;
+  string permissions = 5;
+}
+
+// Certificate types
+enum CertificateType {
+  UNKNOWN = 0;
+  LETS_ENCRYPT = 1;
+  SELF_SIGNED = 2;
+  CA_SIGNED = 3;
+  WILDCARD = 4;
+}
+
+// Certificate renewal request
+message RenewCertificateRequest {
+  string domain = 1;
+  bool force_renewal = 2;
+  bool dry_run = 3;
+  DNSProvider dns_provider = 4;
+  map<string, string> dns_credentials = 5;
+}
+
+// Certificate renewal response
+message RenewCertificateResponse {
+  bool success = 1;
+  string message = 2;
+  CertificateStatus new_certificate = 3;
+  google.protobuf.Timestamp renewed_at = 4;
+  repeated string warnings = 5;
+}
+
+// DNS provider configuration
+enum DNSProvider {
+  DNS_UNKNOWN = 0;
+  DNS_CLOUDFLARE = 1;
+  DNS_ROUTE53 = 2;
+  DNS_DIGITALOCEAN = 3;
+  DNS_MANUAL = 4;
+}
+
+// Certificate deployment request
+message DeployCertificateRequest {
+  string domain = 1;
+  repeated string target_services = 2;
+  bool hot_reload = 3;
+  bool create_backup = 4;
+}
+
+// Certificate deployment response
+message DeployCertificateResponse {
+  bool success = 1;
+  string message = 2;
+  repeated ServiceDeploymentResult results = 3;
+  google.protobuf.Timestamp deployed_at = 4;
+}
+
+// Service deployment result
+message ServiceDeploymentResult {
+  string service_name = 1;
+  bool success = 2;
+  string message = 3;
+  bool reloaded = 4;
+  google.protobuf.Timestamp deployment_time = 5;
+}
+
+// Certificate reload request
+message ReloadCertificateRequest {
+  repeated string service_names = 1;
+  bool force_restart = 2;
+}
+
+// Certificate reload response
+message ReloadCertificateResponse {
+  bool success = 1;
+  string message = 2;
+  repeated ServiceReloadResult results = 3;
+}
+
+// Service reload result
+message ServiceReloadResult {
+  string service_name = 1;
+  bool success = 2;
+  string message = 3;
+  ReloadMethod method = 4;
+  google.protobuf.Timestamp reload_time = 5;
+}
+
+// Reload methods
+enum ReloadMethod {
+  RELOAD_UNKNOWN = 0;
+  HOT_RELOAD = 1;
+  GRACEFUL_RESTART = 2;
+  FORCE_RESTART = 3;
+  API_CALL = 4;
+}
+
+// Get certificate status request
+message GetCertificateStatusRequest {
+  string domain = 1;
+  bool include_files = 2;
+  bool validate_chain = 3;
+}
+
+// Health check response
+message HealthResponse {
+  HealthStatus status = 1;
+  string message = 2;
+  repeated HealthCheck checks = 3;
+  google.protobuf.Timestamp timestamp = 4;
+}
+
+// Health status
+enum HealthStatus {
+  HEALTH_UNKNOWN = 0;
+  HEALTHY = 1;
+  WARNING = 2;
+  CRITICAL = 3;
+  ERROR = 4;
+}
+
+// Individual health check
+message HealthCheck {
+  string component = 1;
+  HealthStatus status = 2;
+  string message = 3;
+  google.protobuf.Timestamp last_check = 4;
+}
+
+// Metrics response
+message MetricsResponse {
+  int32 certificates_managed = 1;
+  int32 services_registered = 2;
+  int32 renewals_last_24h = 3;
+  int32 deployments_last_24h = 4;
+  int32 failed_operations = 5;
+  double average_renewal_time_seconds = 6;
+  google.protobuf.Timestamp uptime_since = 7;
+  repeated CertificateMetric certificate_metrics = 8;
+}
+
+// Certificate metrics
+message CertificateMetric {
+  string domain = 1;
+  int32 days_until_expiry = 2;
+  int32 renewal_count = 3;
+  google.protobuf.Timestamp last_renewal = 4;
+  google.protobuf.Timestamp last_deployment = 5;
+  int32 deployment_count = 6;
+}
+
+// Service registration request
+message RegisterServiceRequest {
+  string service_name = 1;
+  string service_type = 2;
+  string endpoint = 3;
+  ReloadMethod preferred_reload_method = 4;
+  map<string, string> configuration = 5;
+  repeated string certificate_paths = 6;
+}
+
+// Service registration response
+message RegisterServiceResponse {
+  bool success = 1;
+  string message = 2;
+  string service_id = 3;
+}
+
+// Service unregistration request
+message UnregisterServiceRequest {
+  string service_id = 1;
+  string service_name = 2;
+}
+
+// List services response
+message ListServicesResponse {
+  repeated RegisteredService services = 1;
+}
+
+// Registered service information
+message RegisteredService {
+  string service_id = 1;
+  string service_name = 2;
+  string service_type = 3;
+  string endpoint = 4;
+  ReloadMethod preferred_reload_method = 5;
+  HealthStatus health_status = 6;
+  google.protobuf.Timestamp registered_at = 7;
+  google.protobuf.Timestamp last_reload = 8;
+  map<string, string> configuration = 9;
+  repeated string certificate_paths = 10;
+}
+
+// Configuration response
+message ConfigResponse {
+  string domain = 1;
+  string email = 2;
+  DNSProvider dns_provider = 3;
+  int32 renewal_warning_days = 4;
+  int32 renewal_critical_days = 5;
+  bool auto_renewal_enabled = 6;
+  bool auto_deployment_enabled = 7;
+  string ssl_directory = 8;
+  string backup_directory = 9;
+  repeated string notification_webhooks = 10;
+  map<string, string> dns_configuration = 11;
+}
+
+// Update configuration request
+message UpdateConfigRequest {
+  ConfigResponse config = 1;
+  repeated string update_fields = 2;
+}
+
+// Watch events request
+message WatchEventsRequest {
+  repeated CertificateEventType event_types = 1;
+  string domain_filter = 2;
+}
+
+// Certificate event
+message CertificateEvent {
+  CertificateEventType type = 1;
+  string domain = 2;
+  string message = 3;
+  google.protobuf.Timestamp timestamp = 4;
+  map<string, string> metadata = 5;
+}
+
+// Certificate event types
+enum CertificateEventType {
+  EVENT_UNKNOWN = 0;
+  CERTIFICATE_RENEWED = 1;
+  CERTIFICATE_DEPLOYED = 2;
+  CERTIFICATE_EXPIRED = 3;
+  CERTIFICATE_EXPIRING_SOON = 4;
+  SERVICE_RELOADED = 5;
+  RENEWAL_FAILED = 6;
+  DEPLOYMENT_FAILED = 7;
+  HEALTH_CHECK_FAILED = 8;
+  CONFIG_UPDATED = 9;
+  SERVICE_REGISTERED = 10;
+  SERVICE_UNREGISTERED = 11;
+}
