@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -12,11 +13,18 @@ import (
 func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	log.Printf("Starting automatic Nginx configuration for domain: %s", domain)
 
-	// Step 1: Generate the enhanced Nginx configuration template
-	nginxConfig := h.generateNginxConfig(domain)
+	// Load dynamic configuration
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		log.Printf("Failed to load configuration: %v", err)
+		return false
+	}
 
-	// Step 2: Write the configuration to sites-available
-	configPath := fmt.Sprintf("/etc/nginx/sites-available/%s", domain)
+	// Step 1: Generate the enhanced Nginx configuration template
+	nginxConfig := h.generateNginxConfig(domain, config)
+
+	// Step 2: Write the configuration to sites-available using dynamic path
+	configPath := filepath.Join(config.SSL.Nginx.SitesAvailable, domain)
 	if err := os.WriteFile(configPath, []byte(nginxConfig), 0644); err != nil {
 		log.Printf("Failed to write Nginx config to %s: %v", configPath, err)
 		// Try with sudo
@@ -28,8 +36,8 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 		}
 	}
 
-	// Step 3: Enable the site (create symlink in sites-enabled)
-	enabledPath := fmt.Sprintf("/etc/nginx/sites-enabled/%s", domain)
+	// Step 3: Enable the site (create symlink in sites-enabled) using dynamic path
+	enabledPath := filepath.Join(config.SSL.Nginx.SitesEnabled, domain)
 	cmd := exec.Command("sudo", "ln", "-sf", configPath, enabledPath)
 	if err := cmd.Run(); err != nil {
 		log.Printf("Failed to enable Nginx site: %v", err)
@@ -55,14 +63,12 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 }
 
 // generateNginxConfig creates the enhanced Nginx configuration with subdomain support
-func (h *SSLAPIHandler) generateNginxConfig(domain string) string {
-	// Load dynamic configuration
-	config, _ := loadPrivycsConfig()
+func (h *SSLAPIHandler) generateNginxConfig(domain string, config *PrivycsConfig) string {
 	appSubdomain := config.SystemConfig.Subdomains.App
 	gatewaySubdomain := config.SystemConfig.Subdomains.Gateway
 
-	certPath := fmt.Sprintf("/home/privycs/projects/privycs/scripts/ssl/certbot/config/live/%s/fullchain.pem", domain)
-	keyPath := fmt.Sprintf("/home/privycs/projects/privycs/scripts/ssl/certbot/config/live/%s/privkey.pem", domain)
+	certPath := filepath.Join(config.SSL.Certbot.LiveDir, domain, "fullchain.pem")
+	keyPath := filepath.Join(config.SSL.Certbot.LiveDir, domain, "privkey.pem")
 
 	return fmt.Sprintf(`# %s SSL Termination and Reverse Proxy Configuration
 # HTTP to HTTPS redirect
@@ -100,7 +106,7 @@ server {
     
     # Frontend Static Files (Vue.js application)
     location / {
-        root /home/privycs/projects/privycs/frontend/dist;
+        root %s;
         try_files $uri $uri/ /index.html;
         
         # Cache static assets
@@ -112,7 +118,7 @@ server {
     
     # API Reverse Proxy to Gateway
     location /api/ {
-        proxy_pass http://localhost:8090;
+        proxy_pass http://%s:%d;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -126,7 +132,7 @@ server {
     
     # WebSocket support for real-time features
     location /ws/ {
-        proxy_pass http://localhost:8090;
+        proxy_pass http://%s:%d;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -180,7 +186,7 @@ server {
         }
         
         # Direct API proxy to Gateway
-        proxy_pass http://localhost:8090;
+        proxy_pass http://%s:%d;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -194,7 +200,7 @@ server {
     
     # WebSocket support for Gateway API
     location /ws/ {
-        proxy_pass http://localhost:8090;
+        proxy_pass http://%s:%d;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
@@ -265,11 +271,16 @@ server {
 		appSubdomain, domain, // app server comment
 		appSubdomain, domain, // app server_name
 		certPath, keyPath, // app SSL certs
+		config.SSL.Frontend.DistPath,                                         // frontend static files path
+		config.Services.Proxy.BackendHost, config.Services.Proxy.BackendPort, // API proxy backend
+		config.Services.Proxy.BackendHost, config.Services.Proxy.BackendPort, // WebSocket proxy backend
 		gatewaySubdomain, domain, // gateway server comment
 		gatewaySubdomain, domain, // gateway server_name
 		certPath, keyPath, // gateway SSL certs
 		appSubdomain, domain, // CORS origin
 		appSubdomain, domain, // preflight CORS origin
+		config.Services.Proxy.BackendHost, config.Services.Proxy.BackendPort, // gateway API proxy backend
+		config.Services.Proxy.BackendHost, config.Services.Proxy.BackendPort, // gateway WebSocket proxy backend
 		gatewaySubdomain, domain, // gateway docs redirect
 		domain,         // gateway docs domain
 		domain, domain, // main domain server

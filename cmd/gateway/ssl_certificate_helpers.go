@@ -1,0 +1,175 @@
+package main
+
+import (
+	"crypto/x509"
+	"encoding/pem"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// SSLCertificateHelper provides utility functions for SSL certificate operations
+type SSLCertificateHelper struct{}
+
+// parseCertificateFile parses a certificate file and returns the x509 certificate
+func (h *SSLCertificateHelper) parseCertificateFile(certPath string) (*x509.Certificate, error) {
+	// Read the certificate file
+	certData, err := os.ReadFile(certPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read certificate file: %w", err)
+	}
+
+	// Decode PEM block
+	block, _ := pem.Decode(certData)
+	if block == nil {
+		return nil, fmt.Errorf("failed to decode PEM block")
+	}
+
+	// Parse the certificate
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse certificate: %w", err)
+	}
+
+	return cert, nil
+}
+
+// determineCertificateType determines the type of certificate based on DNS names
+func (h *SSLCertificateHelper) determineCertificateType(cert *x509.Certificate) string {
+	// Check if any DNS name is a wildcard
+	for _, name := range cert.DNSNames {
+		if strings.HasPrefix(name, "*.") {
+			return "wildcard"
+		}
+	}
+
+	// Check if it's a multi-domain certificate
+	if len(cert.DNSNames) > 1 {
+		return "multi-domain"
+	}
+
+	// Single domain certificate
+	return "single-domain"
+}
+
+// createWorkingDirectories creates necessary working directories for certbot
+func (h *SSLCertificateHelper) createWorkingDirectories() (string, string, string, error) {
+	// Load configuration to get dynamic paths
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		return "", "", "", fmt.Errorf("failed to load config: %w", err)
+	}
+
+	certbotWorkDir := config.SSL.Certbot.WorkDir
+	certbotConfigDir := config.SSL.Certbot.ConfigDir
+	certbotLogsDir := config.SSL.Certbot.LogsDir
+
+	// Ensure working directories exist
+	for _, dir := range []string{certbotWorkDir, certbotConfigDir, certbotLogsDir} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return "", "", "", fmt.Errorf("failed to create directory %s: %w", dir, err)
+		}
+	}
+
+	return certbotWorkDir, certbotConfigDir, certbotLogsDir, nil
+}
+
+// createCloudflareConfig creates cloudflare.ini configuration file
+func (h *SSLCertificateHelper) createCloudflareConfig(apiToken string) (string, error) {
+	// Load configuration to get dynamic paths
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		return "", fmt.Errorf("failed to load config: %w", err)
+	}
+
+	configDir := config.SSL.ConfigPath
+	cloudflareIniPath := filepath.Join(configDir, "cloudflare.ini")
+
+	// Ensure config directory exists
+	if err := os.MkdirAll(configDir, 0700); err != nil {
+		return "", fmt.Errorf("failed to create config directory: %w", err)
+	}
+
+	// Write cloudflare configuration
+	cloudflareConfig := fmt.Sprintf("# Cloudflare API credentials for DNS challenge\n# Get your API token from: https://dash.cloudflare.com/profile/api-tokens\n# Required permissions: Zone:Read, DNS:Edit for all zones\n\ndns_cloudflare_api_token = %s\n", apiToken)
+	if err := os.WriteFile(cloudflareIniPath, []byte(cloudflareConfig), 0600); err != nil {
+		return "", fmt.Errorf("failed to write cloudflare config: %w", err)
+	}
+
+	return cloudflareIniPath, nil
+}
+
+// buildCertbotCommand builds the certbot command arguments
+func (h *SSLCertificateHelper) buildCertbotCommand(domain, email, cloudflareIniPath, certbotConfigDir, certbotWorkDir, certbotLogsDir string, force, dryRun bool) []string {
+	// Execute certificate generation with real-time output using sudo
+	// Always generate wildcard certificate for maximum flexibility
+	certDomains := []string{"-d", domain, "-d", fmt.Sprintf("*.%s", domain)}
+
+	cmdArgs := []string{"certbot", "certonly",
+		"--dns-cloudflare",
+		"--dns-cloudflare-credentials", cloudflareIniPath,
+		"--email", email,
+		"--agree-tos",
+		"--non-interactive",
+		"--config-dir", certbotConfigDir,
+		"--work-dir", certbotWorkDir,
+		"--logs-dir", certbotLogsDir}
+
+	if force {
+		cmdArgs = append(cmdArgs, "--force-renewal")
+	}
+
+	// Add domain and wildcard
+	cmdArgs = append(cmdArgs, certDomains...)
+
+	if dryRun {
+		cmdArgs = append(cmdArgs, "--dry-run")
+	}
+
+	return cmdArgs
+}
+
+// calculateCertificateInfo calculates certificate information for status response
+func (h *SSLCertificateHelper) calculateCertificateInfo(certInfo *x509.Certificate, domain string) map[string]interface{} {
+	// Calculate days until expiry
+	daysUntilExpiry := int(time.Until(certInfo.NotAfter).Hours() / 24)
+	isValid := time.Now().After(certInfo.NotBefore) && time.Now().Before(certInfo.NotAfter)
+
+	// Check if it's a wildcard certificate
+	isWildcard := false
+	for _, name := range certInfo.DNSNames {
+		if strings.HasPrefix(name, "*.") {
+			isWildcard = true
+			break
+		}
+	}
+
+	return map[string]interface{}{
+		"domain":          domain,
+		"exists":          true,
+		"isValid":         isValid,
+		"issuer":          certInfo.Issuer.CommonName,
+		"subject":         certInfo.Subject.CommonName,
+		"notBefore":       certInfo.NotBefore.Format("2006-01-02 15:04:05"),
+		"notAfter":        certInfo.NotAfter.Format("2006-01-02 15:04:05"),
+		"daysUntilExpiry": daysUntilExpiry,
+		"daysLeft":        daysUntilExpiry, // For frontend compatibility
+		"dnsNames":        certInfo.DNSNames,
+		"wildcard":        isWildcard,
+		"type":            h.determineCertificateType(certInfo),
+	}
+}
+
+// getCertificatePath returns the path to the certificate file for a domain
+func (h *SSLCertificateHelper) getCertificatePath(domain string) string {
+	// Load configuration to get dynamic paths
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		// Fallback to default path if config loading fails
+		return fmt.Sprintf("/home/privycs/projects/privycs/scripts/ssl/certbot/config/live/%s/cert.pem", domain)
+	}
+
+	return filepath.Join(config.SSL.Certbot.LiveDir, domain, "cert.pem")
+}

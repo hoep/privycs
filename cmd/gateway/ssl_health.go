@@ -149,8 +149,9 @@ func (h *SSLAPIHandler) RunHealthCheck(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
 
-	// Run health check script
-	scriptPath := "/home/privycs/projects/privycs/scripts/ssl/health-monitor.sh"
+	// Run health check script using dynamic path
+	config, _ := loadPrivycsConfig()
+	scriptPath := config.SSL.Scripts.HealthMonitor
 
 	cmd := exec.Command("bash", scriptPath)
 	cmd.Env = append(os.Environ(),

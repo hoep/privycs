@@ -313,7 +313,12 @@ func (g *Gateway) Start() error {
 	serverMetricsAPI.RegisterServerMetricsRoutes(router)
 
 	// Alert system API endpoints
+	log.Printf("DEBUG: Checking dbManager for route registration - dbManager=%v, db=%v",
+		g.dbManager != nil, g.dbManager != nil && g.dbManager.db != nil)
+
 	if g.dbManager != nil && g.dbManager.db != nil {
+		log.Println("DEBUG: Database is available, registering API endpoints")
+
 		alertsHandler := NewAlertsHandler(g.dbManager.db)
 		alertsHandler.RegisterRoutes(router)
 		log.Println("Alert system endpoints registered")
@@ -332,6 +337,8 @@ func (g *Gateway) Start() error {
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)
 		// g.peerActivityHandler.RegisterRoutes(router)
 		// log.Println("Peer activity endpoints registered")
+	} else {
+		log.Println("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
 	}
 
 	// Configure CORS
@@ -355,18 +362,31 @@ func (g *Gateway) Start() error {
 	}
 
 	// Start SystemMetricsChecker for local Privycs server metrics
+	log.Printf("DEBUG: Starting SystemMetricsChecker...")
 	if err := g.systemMetricsChecker.Start(); err != nil {
 		log.Printf("Warning: Failed to start SystemMetricsChecker: %v", err)
+	} else {
+		log.Printf("DEBUG: SystemMetricsChecker started successfully")
 	}
 
 	// Start LatencyMonitor for network latency monitoring
+	log.Printf("DEBUG: Starting LatencyMonitor...")
 	if err := g.latencyMonitor.Start(); err != nil {
 		log.Printf("Warning: Failed to start LatencyMonitor: %v", err)
+	} else {
+		log.Printf("DEBUG: LatencyMonitor started successfully")
 	}
 
+	log.Printf("DEBUG: About to configure and start HTTP server...")
+
+	// Start HTTP server
+	log.Printf("Starting HTTP server on %s:%d (TLS: %v)", g.config.Host, g.config.Port, g.config.TLSEnabled)
+
 	if g.config.TLSEnabled {
+		log.Printf("Starting HTTPS server with cert: %s, key: %s", g.config.CertFile, g.config.KeyFile)
 		return g.httpServer.ListenAndServeTLS(g.config.CertFile, g.config.KeyFile)
 	} else {
+		log.Printf("Starting HTTP server on http://%s:%d", g.config.Host, g.config.Port)
 		return g.httpServer.ListenAndServe()
 	}
 }

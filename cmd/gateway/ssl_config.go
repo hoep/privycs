@@ -7,6 +7,10 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/gorilla/mux"
 )
@@ -25,40 +29,201 @@ type SystemConfig struct {
 	Subdomains       SubdomainConfig `json:"subdomains"`
 }
 
-// PrivycsConfig represents the main configuration structure
-type PrivycsConfig struct {
-	Environment  string       `json:"environment"`
-	SystemConfig SystemConfig `json:"system_config"`
+// SSLCertbotConfig represents Certbot configuration
+type SSLCertbotConfig struct {
+	WorkDir   string `json:"work_dir"`
+	ConfigDir string `json:"config_dir"`
+	LogsDir   string `json:"logs_dir"`
+	LiveDir   string `json:"live_dir"`
 }
 
-// loadPrivycsConfig loads configuration from privycs.json
-func loadPrivycsConfig() (*PrivycsConfig, error) {
-	configPath := "/home/privycs/projects/privycs/config/privycs.json"
+// SSLNginxConfig represents Nginx configuration
+type SSLNginxConfig struct {
+	SitesAvailable string `json:"sites_available"`
+	SitesEnabled   string `json:"sites_enabled"`
+	ConfigDir      string `json:"config_dir"`
+}
 
+// SSLFrontendConfig represents frontend configuration
+type SSLFrontendConfig struct {
+	DistPath string `json:"dist_path"`
+}
+
+// SSLScriptsConfig represents scripts configuration
+type SSLScriptsConfig struct {
+	HealthMonitor      string `json:"health_monitor"`
+	RenewCertificates  string `json:"renew_certificates"`
+	DeployCertificates string `json:"deploy_certificates"`
+}
+
+// SSLConfig represents SSL configuration
+type SSLConfig struct {
+	BasePath    string            `json:"base_path"`
+	ScriptsPath string            `json:"scripts_path"`
+	ConfigPath  string            `json:"config_path"`
+	Certbot     SSLCertbotConfig  `json:"certbot"`
+	Nginx       SSLNginxConfig    `json:"nginx"`
+	Frontend    SSLFrontendConfig `json:"frontend"`
+	Scripts     SSLScriptsConfig  `json:"scripts"`
+}
+
+// ServicesConfig represents services configuration
+type ServicesConfig struct {
+	Proxy struct {
+		BackendHost string `json:"backend_host"`
+		BackendPort int    `json:"backend_port"`
+	} `json:"proxy"`
+}
+
+// PrivycsConfig represents the main configuration structure
+type PrivycsConfig struct {
+	Environment  string         `json:"environment"`
+	SystemConfig SystemConfig   `json:"system_config"`
+	SSL          SSLConfig      `json:"ssl"`
+	Services     ServicesConfig `json:"services"`
+}
+
+// getHostname detects the system hostname dynamically
+func getHostname() string {
+	// Try environment variable first
+	if hostname := os.Getenv("PRIVYCS_HOSTNAME"); hostname != "" {
+		return hostname
+	}
+
+	// Try hostname command
+	if cmd := exec.Command("hostname"); cmd != nil {
+		if output, err := cmd.Output(); err == nil {
+			if hostname := strings.TrimSpace(string(output)); hostname != "" {
+				return hostname
+			}
+		}
+	}
+
+	// Fallback to localhost
+	return "localhost"
+}
+
+// getEnvOrDefault returns environment variable value or default
+func getEnvOrDefault(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
+}
+
+// getEnvOrDefaultPath returns environment variable path or constructs from base path
+func getEnvOrDefaultPath(key, basePath, relativePath string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return filepath.Join(basePath, relativePath)
+}
+
+// getDefaultSSLConfig returns default SSL configuration with environment variable support
+func getDefaultSSLConfig() SSLConfig {
+	basePath := getEnvOrDefault("PRIVYCS_BASE_PATH", "/home/privycs/projects/privycs")
+	scriptsPath := getEnvOrDefaultPath("PRIVYCS_SSL_SCRIPTS_PATH", basePath, "scripts/ssl")
+
+	return SSLConfig{
+		BasePath:    basePath,
+		ScriptsPath: scriptsPath,
+		ConfigPath:  getEnvOrDefaultPath("PRIVYCS_SSL_CONFIG_PATH", scriptsPath, "config"),
+		Certbot: SSLCertbotConfig{
+			WorkDir:   getEnvOrDefaultPath("PRIVYCS_CERTBOT_WORK_DIR", scriptsPath, "certbot"),
+			ConfigDir: getEnvOrDefaultPath("PRIVYCS_CERTBOT_CONFIG_DIR", scriptsPath, "certbot/config"),
+			LogsDir:   getEnvOrDefaultPath("PRIVYCS_CERTBOT_LOGS_DIR", scriptsPath, "certbot/logs"),
+			LiveDir:   getEnvOrDefaultPath("PRIVYCS_CERTBOT_LIVE_DIR", scriptsPath, "certbot/config/live"),
+		},
+		Nginx: SSLNginxConfig{
+			SitesAvailable: getEnvOrDefault("PRIVYCS_NGINX_SITES_AVAILABLE", "/etc/nginx/sites-available"),
+			SitesEnabled:   getEnvOrDefault("PRIVYCS_NGINX_SITES_ENABLED", "/etc/nginx/sites-enabled"),
+			ConfigDir:      getEnvOrDefault("PRIVYCS_NGINX_CONFIG_DIR", "/etc/nginx"),
+		},
+		Frontend: SSLFrontendConfig{
+			DistPath: getEnvOrDefaultPath("PRIVYCS_FRONTEND_DIST_PATH", basePath, "frontend/dist"),
+		},
+		Scripts: SSLScriptsConfig{
+			HealthMonitor:      getEnvOrDefaultPath("PRIVYCS_HEALTH_MONITOR_SCRIPT", scriptsPath, "health-monitor.sh"),
+			RenewCertificates:  getEnvOrDefaultPath("PRIVYCS_RENEW_CERTIFICATES_SCRIPT", scriptsPath, "renew-certificates.sh"),
+			DeployCertificates: getEnvOrDefaultPath("PRIVYCS_DEPLOY_CERTIFICATES_SCRIPT", scriptsPath, "deploy-certificates.sh"),
+		},
+	}
+}
+
+// getDefaultServicesConfig returns default services configuration with environment variable support
+func getDefaultServicesConfig() ServicesConfig {
+	var config ServicesConfig
+	config.Proxy.BackendHost = getEnvOrDefault("PRIVYCS_BACKEND_HOST", "localhost")
+
+	// Parse backend port
+	if portStr := os.Getenv("PRIVYCS_BACKEND_PORT"); portStr != "" {
+		if port, err := strconv.Atoi(portStr); err == nil && port > 0 {
+			config.Proxy.BackendPort = port
+		} else {
+			config.Proxy.BackendPort = 8090 // fallback on parse error
+		}
+	} else {
+		config.Proxy.BackendPort = 8090
+	}
+
+	return config
+}
+
+// loadPrivycsConfig loads configuration from privycs.json with environment variable override support
+func loadPrivycsConfig() (*PrivycsConfig, error) {
+	// Try custom config path from environment variable
+	configPath := getEnvOrDefault("PRIVYCS_CONFIG_PATH", "/home/privycs/projects/privycs/config/privycs.json")
+
+	// Create default config with dynamic values
+	defaultConfig := &PrivycsConfig{
+		Environment: getEnvOrDefault("PRIVYCS_ENVIRONMENT", "development"),
+		SystemConfig: SystemConfig{
+			Hostname:         getHostname(),
+			Domain:           getEnvOrDefault("PRIVYCS_DOMAIN", "privycs.local"),
+			ProductionDomain: getEnvOrDefault("PRIVYCS_PRODUCTION_DOMAIN", "privycs.com"),
+			Subdomains: SubdomainConfig{
+				App:     getEnvOrDefault("PRIVYCS_SUBDOMAIN_APP", "app"),
+				Gateway: getEnvOrDefault("PRIVYCS_SUBDOMAIN_GATEWAY", "gateway"),
+			},
+		},
+		SSL:      getDefaultSSLConfig(),
+		Services: getDefaultServicesConfig(),
+	}
+
+	// Try to load from file
 	data, err := os.ReadFile(configPath)
 	if err != nil {
-		return &PrivycsConfig{
-			SystemConfig: SystemConfig{
-				ProductionDomain: "privycs.com",
-				Subdomains: SubdomainConfig{
-					App:     "app",
-					Gateway: "gateway",
-				},
-			},
-		}, nil // Return defaults instead of error
+		log.Printf("Config file not found at %s, using defaults with environment variables", configPath)
+		return defaultConfig, nil
 	}
 
 	var config PrivycsConfig
 	if err := json.Unmarshal(data, &config); err != nil {
-		return &PrivycsConfig{
-			SystemConfig: SystemConfig{
-				ProductionDomain: "privycs.com",
-				Subdomains: SubdomainConfig{
-					App:     "app",
-					Gateway: "gateway",
-				},
-			},
-		}, nil // Return defaults instead of error
+		log.Printf("Failed to parse config file, using defaults: %v", err)
+		return defaultConfig, nil
+	}
+
+	// Override with environment variables if they exist
+	if hostname := getHostname(); hostname != "localhost" || os.Getenv("PRIVYCS_HOSTNAME") != "" {
+		config.SystemConfig.Hostname = hostname
+	}
+
+	if domain := os.Getenv("PRIVYCS_DOMAIN"); domain != "" {
+		config.SystemConfig.Domain = domain
+	}
+
+	if prodDomain := os.Getenv("PRIVYCS_PRODUCTION_DOMAIN"); prodDomain != "" {
+		config.SystemConfig.ProductionDomain = prodDomain
+	}
+
+	// Ensure SSL config exists, use defaults if missing
+	if config.SSL.BasePath == "" {
+		config.SSL = getDefaultSSLConfig()
+	}
+
+	// Ensure Services config exists, use defaults if missing
+	if config.Services.Proxy.BackendHost == "" {
+		config.Services = getDefaultServicesConfig()
 	}
 
 	return &config, nil
