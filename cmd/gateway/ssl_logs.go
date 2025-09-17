@@ -1,0 +1,203 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/gorilla/mux"
+)
+
+// GetDeploymentLogs returns deployment logs
+func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	domain := vars["domain"]
+
+	limit := 100
+	offset := 0
+	level := r.URL.Query().Get("level")
+	operation := r.URL.Query().Get("operation")
+
+	query := `
+		SELECT id, operation_type, operation_status, log_level, message,
+		       progress_percentage, started_at, completed_at, created_at
+		FROM ssl_deployment_logs
+		WHERE configuration_id = (SELECT id FROM ssl_configurations WHERE domain = $1)
+	`
+
+	args := []interface{}{domain}
+	argCount := 1
+
+	if level != "" {
+		argCount++
+		query += fmt.Sprintf(" AND log_level = $%d", argCount)
+		args = append(args, level)
+	}
+
+	if operation != "" {
+		argCount++
+		query += fmt.Sprintf(" AND operation_type = $%d", argCount)
+		args = append(args, operation)
+	}
+
+	query += " ORDER BY created_at DESC LIMIT $%d OFFSET $%d"
+	argCount++
+	args = append(args, limit)
+	argCount++
+	args = append(args, offset)
+
+	rows, err := h.db.Query(query, args...)
+	if err != nil {
+		log.Printf("Error fetching deployment logs: %v", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	logs := []map[string]interface{}{}
+	for rows.Next() {
+		var log struct {
+			ID                 int        `json:"id"`
+			OperationType      string     `json:"operationType"`
+			OperationStatus    string     `json:"operationStatus"`
+			LogLevel           string     `json:"level"`
+			Message            string     `json:"message"`
+			ProgressPercentage int        `json:"progress"`
+			StartedAt          time.Time  `json:"startedAt"`
+			CompletedAt        *time.Time `json:"completedAt"`
+			CreatedAt          time.Time  `json:"timestamp"`
+		}
+
+		err := rows.Scan(&log.ID, &log.OperationType, &log.OperationStatus,
+			&log.LogLevel, &log.Message, &log.ProgressPercentage,
+			&log.StartedAt, &log.CompletedAt, &log.CreatedAt)
+		if err != nil {
+			continue
+		}
+
+		logs = append(logs, map[string]interface{}{
+			"id":        log.ID,
+			"operation": log.OperationType,
+			"status":    log.OperationStatus,
+			"level":     log.LogLevel,
+			"message":   log.Message,
+			"progress":  log.ProgressPercentage,
+			"timestamp": log.CreatedAt,
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(logs)
+}
+
+// ClearDeploymentLogs clears deployment logs
+func (h *SSLAPIHandler) ClearDeploymentLogs(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	domain := vars["domain"]
+
+	var request struct {
+		OlderThan *time.Time `json:"olderThan"`
+	}
+	json.NewDecoder(r.Body).Decode(&request)
+
+	query := `
+		DELETE FROM ssl_deployment_logs
+		WHERE configuration_id = (SELECT id FROM ssl_configurations WHERE domain = $1)
+	`
+	args := []interface{}{domain}
+
+	if request.OlderThan != nil {
+		query += " AND created_at < $2"
+		args = append(args, request.OlderThan)
+	}
+
+	result, err := h.db.Exec(query, args...)
+	if err != nil {
+		log.Printf("Error clearing deployment logs: %v", err)
+		http.Error(w, "Failed to clear logs", http.StatusInternalServerError)
+		return
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":     true,
+		"rowsDeleted": rowsAffected,
+		"message":     fmt.Sprintf("Cleared %d log entries", rowsAffected),
+	})
+}
+
+// StreamDeploymentLogs streams deployment logs in real-time
+func (h *SSLAPIHandler) StreamDeploymentLogs(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	domain := vars["domain"]
+
+	// Set headers for SSE
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
+		return
+	}
+
+	// Send logs as they arrive
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+
+	lastID := 0
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+
+		case <-ticker.C:
+			// Fetch new logs
+			query := `
+				SELECT id, operation_type, operation_status, log_level, message,
+				       progress_percentage, created_at
+				FROM ssl_deployment_logs
+				WHERE configuration_id = (SELECT id FROM ssl_configurations WHERE domain = $1)
+				  AND id > $2
+				ORDER BY id ASC
+				LIMIT 10
+			`
+
+			rows, err := h.db.Query(query, domain, lastID)
+			if err != nil {
+				continue
+			}
+
+			for rows.Next() {
+				var log struct {
+					ID                 int       `json:"id"`
+					OperationType      string    `json:"operation"`
+					OperationStatus    string    `json:"status"`
+					LogLevel           string    `json:"level"`
+					Message            string    `json:"message"`
+					ProgressPercentage int       `json:"progress"`
+					CreatedAt          time.Time `json:"timestamp"`
+				}
+
+				err := rows.Scan(&log.ID, &log.OperationType, &log.OperationStatus,
+					&log.LogLevel, &log.Message, &log.ProgressPercentage, &log.CreatedAt)
+				if err != nil {
+					continue
+				}
+
+				lastID = log.ID
+
+				data, _ := json.Marshal(log)
+				fmt.Fprintf(w, "data: %s\n\n", data)
+				flusher.Flush()
+			}
+			rows.Close()
+		}
+	}
+}

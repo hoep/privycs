@@ -1,0 +1,137 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/gorilla/mux"
+)
+
+// GetEvents returns SSL events
+func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	domain := vars["domain"]
+
+	limit := 50
+	offset := 0
+	eventType := r.URL.Query().Get("eventType")
+	eventLevel := r.URL.Query().Get("eventLevel")
+
+	query := `
+		SELECT e.id, e.event_type, e.event_level, e.event_message, e.event_data,
+		       e.source, e.notification_sent, e.created_at
+		FROM ssl_events e
+		JOIN ssl_configurations c ON c.id = e.configuration_id
+		WHERE c.domain = $1
+	`
+
+	args := []interface{}{domain}
+	argCount := 1
+
+	if eventType != "" {
+		argCount++
+		query += fmt.Sprintf(" AND e.event_type = $%d", argCount)
+		args = append(args, eventType)
+	}
+
+	if eventLevel != "" {
+		argCount++
+		query += fmt.Sprintf(" AND e.event_level = $%d", argCount)
+		args = append(args, eventLevel)
+	}
+
+	query += " ORDER BY e.created_at DESC LIMIT $%d OFFSET $%d"
+	argCount++
+	args = append(args, limit)
+	argCount++
+	args = append(args, offset)
+
+	rows, err := h.db.Query(query, args...)
+	if err != nil {
+		log.Printf("Error fetching events: %v", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	events := []map[string]interface{}{}
+	for rows.Next() {
+		var event struct {
+			ID               int             `json:"id"`
+			EventType        string          `json:"type"`
+			EventLevel       string          `json:"level"`
+			EventMessage     string          `json:"message"`
+			EventData        json.RawMessage `json:"data"`
+			Source           string          `json:"source"`
+			NotificationSent bool            `json:"notificationSent"`
+			CreatedAt        time.Time       `json:"timestamp"`
+		}
+
+		err := rows.Scan(&event.ID, &event.EventType, &event.EventLevel,
+			&event.EventMessage, &event.EventData, &event.Source,
+			&event.NotificationSent, &event.CreatedAt)
+		if err != nil {
+			continue
+		}
+
+		events = append(events, map[string]interface{}{
+			"id":               event.ID,
+			"type":             event.EventType,
+			"level":            event.EventLevel,
+			"message":          event.EventMessage,
+			"data":             event.EventData,
+			"source":           event.Source,
+			"notificationSent": event.NotificationSent,
+			"timestamp":        event.CreatedAt,
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(events)
+}
+
+// Helper method for logging events
+func (h *SSLAPIHandler) logEvent(domain, eventType, eventLevel, eventMessage string, eventData interface{}) {
+	configID := h.getConfigID(domain)
+	if configID == 0 && domain != "" {
+		return
+	}
+
+	data, _ := json.Marshal(eventData)
+
+	query := `
+		INSERT INTO ssl_events (
+			configuration_id, event_type, event_level, event_message, event_data, source
+		) VALUES ($1, $2, $3, $4, $5, $6)
+	`
+
+	h.db.Exec(query, configID, eventType, eventLevel, eventMessage, data, "api")
+}
+
+// Helper method for logging deployment operations
+func (h *SSLAPIHandler) logDeployment(domain, operationType, operationStatus, logLevel, message string, progress int) {
+	configID := h.getConfigID(domain)
+	if configID == 0 {
+		return
+	}
+
+	query := `
+		INSERT INTO ssl_deployment_logs (
+			configuration_id, operation_type, operation_status, log_level,
+			message, progress_percentage
+		) VALUES ($1, $2, $3, $4, $5, $6)
+	`
+
+	h.db.Exec(query, configID, operationType, operationStatus, logLevel, message, progress)
+}
+
+// Helper method to get configuration ID by domain
+func (h *SSLAPIHandler) getConfigID(domain string) int {
+	var id int
+	query := "SELECT id FROM ssl_configurations WHERE domain = $1"
+	h.db.QueryRow(query, domain).Scan(&id)
+	return id
+}
