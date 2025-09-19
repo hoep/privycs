@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -225,9 +226,81 @@ func (g *Gateway) GetDashboardStats() map[string]interface{} {
 	}
 }
 
-// GetServerList returns list of servers
+// GetServerList returns list of production servers (excludes test agents)
 func (g *Gateway) GetServerList() []map[string]interface{} {
-	return g.GetConnectedAgents()
+	allAgents := g.GetConnectedAgents()
+	
+	// Filter out test agents from production server list
+	productionAgents := make([]map[string]interface{}, 0)
+	for _, agent := range allAgents {
+		if g.isProductionAgent(agent) {
+			productionAgents = append(productionAgents, agent)
+		}
+	}
+	
+	log.Printf("DEBUG: Filtered %d production agents from %d total agents", len(productionAgents), len(allAgents))
+	return productionAgents
+}
+
+// isProductionAgent determines if an agent is a production agent (not a test agent)
+func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
+	id, ok := agent["id"].(string)
+	if !ok {
+		return false
+	}
+	
+	location, ok := agent["location"].(string)
+	if !ok {
+		return false
+	}
+	
+	// Filter out test agents by ID patterns
+	testIDPatterns := []string{
+		"test-", "lifecycle-", "agent-00", "location-", "error-", 
+		"enterprise-location", "custom-location", "privycs-frontend-server",
+	}
+	
+	for _, pattern := range testIDPatterns {
+		if strings.Contains(id, pattern) {
+			log.Printf("DEBUG: Filtered out test agent by ID pattern '%s': %s", pattern, id)
+			return false
+		}
+	}
+	
+	// Filter out test agents by location patterns
+	testLocationPatterns := []string{
+		"test-location", "location-1", "location-2", "custom-location",
+		"privycs-frontend-server", "test-", "lifecycle-",
+	}
+	
+	for _, pattern := range testLocationPatterns {
+		if strings.Contains(location, pattern) {
+			log.Printf("DEBUG: Filtered out test agent by location pattern '%s': %s", pattern, location)
+			return false
+		}
+	}
+	
+	// Only allow agents with realistic production patterns
+	// Allow: agent-<hostname>, <hostname>-agent, or direct hostname
+	productionPatterns := []string{
+		"agent-privycs", "privycs-", "-dev", "-prod", "-staging",
+	}
+	
+	isProduction := false
+	for _, pattern := range productionPatterns {
+		if strings.Contains(id, pattern) || strings.Contains(location, pattern) {
+			isProduction = true
+			break
+		}
+	}
+	
+	if isProduction {
+		log.Printf("DEBUG: Accepted production agent: ID=%s, Location=%s", id, location)
+		return true
+	}
+	
+	log.Printf("DEBUG: Filtered out non-production agent: ID=%s, Location=%s", id, location)
+	return false
 }
 
 // GetNetworkInterfaces returns network interfaces

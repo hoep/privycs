@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"time"
 
@@ -13,32 +12,13 @@ import (
 func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 	config, err := loadPrivycsConfig()
 	if err != nil {
-		log.Printf("Warning: Failed to load config for WebSocket agent: %v", err)
-		log.Printf("Using default WebSocket configuration")
-
-		// Default configuration - use localhost as fallback
-		wsConfig := &GatewayClientConfig{
-			GatewayURL:        "ws://localhost:8090/ws/agent",
-			AgentID:           serverID,
-			Location:          location,
-			Token:             "default-token", // TODO: Implement proper JWT
-			SkipTLSVerify:     true,
-			ReconnectInterval: 5 * time.Second,
-			HeartbeatInterval: 30 * time.Second,
-		}
-
-		return NewWebSocketAgent(wsConfig)
+		log.Fatalf("Cannot create WebSocket agent: failed to load config: %v", err)
 	}
 
-	// Use gateway URL from config if available, otherwise build from gateway config
+	// Use gateway URL from config - must be configured
 	gatewayURL := config.Agent.GatewayURL
 	if gatewayURL == "" {
-		// Fallback: build URL from gateway configuration
-		gatewayHost := "localhost"
-		if config.Gateway.Host != "" && config.Gateway.Host != "0.0.0.0" {
-			gatewayHost = config.Gateway.Host
-		}
-		gatewayURL = fmt.Sprintf("ws://%s:%d/ws/agent", gatewayHost, config.Gateway.Port)
+		log.Fatalf("Gateway URL not configured in privycs.json - agent.gateway_url is required")
 	}
 
 	wsConfig := &GatewayClientConfig{

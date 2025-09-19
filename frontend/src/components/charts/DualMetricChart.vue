@@ -71,11 +71,18 @@ const processedLatencyData = computed(() => {
   return [...props.latencyData]
 })
 
-// Generate time labels for X-axis
+// Generate time labels for X-axis (like Memory Usage chart)
 const generateTimeLabels = (count: number) => {
   const labels = []
+  const now = new Date()
   for (let i = count - 1; i >= 0; i--) {
-    labels.push(`-${i * 5}s`)
+    const time = new Date(now.getTime() - i * 5000) // 5 second intervals
+    labels.push(time.toLocaleTimeString('en-US', { 
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    }))
   }
   return labels
 }
@@ -95,28 +102,46 @@ const chartOption = computed(() => {
     },
     tooltip: {
       trigger: 'axis',
-      backgroundColor: isDark.value ? 'rgba(15, 23, 42, 0.9)' : 'rgba(255, 255, 255, 0.9)',
-      borderColor: isDark.value ? 'rgba(51, 65, 85, 0.8)' : 'rgba(229, 231, 235, 0.8)',
+      backgroundColor: isDark.value ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+      borderColor: isDark.value ? '#475569' : '#e5e7eb',
+      borderWidth: 1,
+      textStyle: {
+        color: isDark.value ? '#f1f5f9' : '#1f2937',
+        fontSize: 12
+      },
+      padding: [6, 10],
       appendToBody: true,
       extraCssText: 'z-index: 9999 !important; pointer-events: none;',
-      textStyle: {
-        color: isDark.value ? '#f1f5f9' : '#1f2937'
-      },
-      formatter: function (params: any) {
+      formatter: (params: any) => {
         if (!params || params.length === 0) return ''
-        let result = ''
+        
+        // Get time from first parameter
+        const timeLabel = params[0]?.name || ''
         const dataIndex = params[0]?.dataIndex
         
+        let tooltipContent = ''
+        
+        // Time display at top (like Memory Usage chart)
+        if (timeLabel) {
+          tooltipContent += `<div style="font-size: 11px; opacity: 0.7; margin-bottom: 4px;">${timeLabel}</div>`
+        }
+        
+        // Metrics with color indicators and same styling as Memory Usage
         params.forEach((param: any, index: number) => {
           if (param && param.value !== null && param.value !== undefined) {
+            // Color circle indicator based on series
+            let colorCircle = ''
+            let formattedValue = ''
+            
             if (param.seriesName === 'Throughput') {
+              colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.throughputColor}; margin-right: 6px;"></span>`
+              
               // Use original value if available, otherwise format from bytes
               if (props.throughputOriginal && props.throughputOriginal[dataIndex]) {
-                result += `${param.seriesName}: ${props.throughputOriginal[dataIndex]}`
+                formattedValue = props.throughputOriginal[dataIndex]
               } else {
                 // Fallback: format from bytes/second
                 const bytes = param.value
-                let formattedValue = ''
                 if (bytes >= 1024 * 1024 * 1024) {
                   formattedValue = `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB/s`
                 } else if (bytes >= 1024 * 1024) {
@@ -126,18 +151,22 @@ const chartOption = computed(() => {
                 } else {
                   formattedValue = `${bytes.toFixed(0)} B/s`
                 }
-                result += `${param.seriesName}: ${formattedValue}`
               }
             } else if (param.seriesName === 'Latency') {
-              // Round latency to 1 decimal place
-              result += `${param.seriesName}: ${param.value.toFixed(1)} ${props.latencyUnit}`
-            } else {
-              result += `${param.seriesName}: ${param.value}`
+              colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.latencyColor}; margin-right: 6px;"></span>`
+              formattedValue = `${param.value.toFixed(1)} ${props.latencyUnit}`
             }
-            if (index < params.length - 1) result += '<br/>'
+            
+            // Add metric line with same styling as Memory Usage chart
+            tooltipContent += `
+              <div style="font-weight: 600; margin-top: 2px;">
+                ${colorCircle}${param.seriesName}: ${formattedValue}
+              </div>
+            `
           }
         })
-        return result
+        
+        return tooltipContent
       }
     },
     xAxis: {
