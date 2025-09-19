@@ -20,11 +20,12 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: `http://${process.env.HOST_IP || 'localhost'}:8090`,
-        changeOrigin: true
+        target: `https://${process.env.HOST_IP || process.env.GATEWAY_HOST || 'localhost'}:${process.env.GATEWAY_PORT || '8090'}`,
+        changeOrigin: true,
+        secure: false // Accept self-signed certificates for local development
       },
       '/grpc': {
-        target: 'http://localhost:50051',
+        target: `http://${process.env.GRPC_HOST || 'localhost'}:${process.env.GRPC_PORT || '50051'}`,
         changeOrigin: true
       }
     }

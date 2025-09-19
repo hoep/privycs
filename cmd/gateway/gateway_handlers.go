@@ -21,6 +21,36 @@ func NewAPIHandlers(gateway *Gateway) *APIHandlers {
 	return &APIHandlers{gateway: gateway}
 }
 
+// HandleConfig returns the runtime configuration for frontend
+func (h *APIHandlers) HandleConfig(w http.ResponseWriter, r *http.Request) {
+	// CORS headers are handled by nginx reverse proxy
+	// Only set Vary header to indicate that response varies by origin
+	w.Header().Set("Vary", "Origin")
+
+	// Handle preflight requests
+	if r.Method == "OPTIONS" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	// Load and return the privycs.json configuration
+	configData, err := os.ReadFile("config/privycs.json")
+	if err != nil {
+		http.Error(w, "Configuration not found", http.StatusNotFound)
+		return
+	}
+
+	var config map[string]interface{}
+	if err := json.Unmarshal(configData, &config); err != nil {
+		http.Error(w, "Invalid configuration", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(config)
+}
+
 // HandleStatus returns gateway and agents status
 func (h *APIHandlers) HandleStatus(w http.ResponseWriter, r *http.Request) {
 	agents := h.gateway.GetConnectedAgents()

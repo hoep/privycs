@@ -15,9 +15,10 @@
               {{ certificateStatus }}
             </span>
             <button @click="refreshStatus" 
+                    :disabled="isLoading"
                     class="btn btn-secondary btn-sm">
               <ArrowPathIcon class="w-4 h-4 mr-1.5" />
-              Refresh
+              {{ isLoading ? 'Loading...' : 'Refresh' }}
             </button>
           </div>
         </div>
@@ -41,7 +42,7 @@
       </div>
     </div>
 
-    <!-- Configuration Grid -->
+    <!-- Configuration Form -->
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
       <!-- Domain & Provider Settings -->
       <div class="bg-surface rounded-lg shadow border border-border">
@@ -52,33 +53,22 @@
         <div class="px-6 py-4 space-y-6">
           <div>
             <label class="block text-sm font-medium text-text mb-2">Domain Name</label>
-            <div class="relative">
-              <input 
-                type="text" 
-                v-model="config.domain"
-                class="input pr-10"
-                placeholder="privycs.com" 
-              />
-              <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                <GlobeAltIcon class="h-5 w-5 text-text-tertiary" />
-              </div>
-            </div>
-            <p class="mt-1 text-xs text-text-tertiary">The primary domain for SSL certificate generation</p>
+            <input 
+              type="text" 
+              v-model="config.domain"
+              class="input"
+              placeholder="privycs.com" 
+            />
           </div>
 
           <div>
             <label class="block text-sm font-medium text-text mb-2">Contact Email</label>
-            <div class="relative">
-              <input 
-                type="email" 
-                v-model="config.email"
-                class="input pr-10"
-                placeholder="admin@privycs.com" 
-              />
-              <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                <EnvelopeIcon class="h-5 w-5 text-text-tertiary" />
-              </div>
-            </div>
+            <input 
+              type="email" 
+              v-model="config.email"
+              class="input"
+              placeholder="admin@privycs.com" 
+            />
           </div>
 
           <div>
@@ -104,13 +94,12 @@
                 <button
                   type="button"
                   @click="toggleApiTokenVisibility"
-                  class="absolute inset-y-0 right-0 pr-3 flex items-center hover:text-text-secondary transition-colors"
+                  class="absolute inset-y-0 right-0 pr-3 flex items-center"
                 >
                   <EyeIcon v-if="!showApiToken" class="h-5 w-5 text-text-tertiary" />
                   <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary" />
                 </button>
               </div>
-              <p class="mt-1 text-xs text-text-tertiary">API Token with Zone:Edit permissions</p>
             </div>
             
             <div v-if="config.dnsProvider === 'cloudflare'">
@@ -121,7 +110,6 @@
                 class="input"
                 placeholder="Enter Cloudflare Account ID" 
               />
-              <p class="mt-1 text-xs text-text-tertiary">Found in Cloudflare Dashboard sidebar</p>
             </div>
           </div>
         </div>
@@ -131,16 +119,14 @@
             :disabled="isSaving"
             class="btn btn-primary mr-3"
           >
-            <span v-if="isSaving">Saving...</span>
-            <span v-else>Save Configuration</span>
+            {{ isSaving ? 'Saving...' : 'Save Configuration' }}
           </button>
           <button 
             @click="testConfiguration" 
             :disabled="isTesting"
             class="btn btn-secondary"
           >
-            <span v-if="isTesting">Testing...</span>
-            <span v-else>Test Configuration</span>
+            {{ isTesting ? 'Testing...' : 'Test Configuration' }}
           </button>
         </div>
       </div>
@@ -149,7 +135,7 @@
       <div class="bg-surface rounded-lg shadow border border-border">
         <div class="px-6 py-4 border-b border-border">
           <h3 class="text-lg font-medium text-text">Certificate Settings</h3>
-          <p class="mt-1 text-sm text-text-secondary">Configure certificate generation and renewal options</p>
+          <p class="mt-1 text-sm text-text-secondary">Configure certificate generation options</p>
         </div>
         <div class="px-6 py-4 space-y-6">
           <div class="flex items-center justify-between">
@@ -160,7 +146,7 @@
             <input 
               type="checkbox" 
               v-model="config.autoRenewal"
-              class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
+              class="h-4 w-4 text-primary border-border rounded"
             />
           </div>
 
@@ -172,16 +158,8 @@
             <input 
               type="checkbox" 
               v-model="config.wildcard"
-              class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
+              class="h-4 w-4 text-primary border-border rounded"
             />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium text-text mb-2">Certificate Type</label>
-            <select v-model="config.certificateType" class="input">
-              <option value="standard">Standard (90 days)</option>
-              <option value="extended">Extended Validation</option>
-            </select>
           </div>
 
           <div>
@@ -192,49 +170,120 @@
             </select>
           </div>
         </div>
-        <div class="px-6 py-4 border-t border-border bg-surface-secondary">
-          <button 
-            @click="saveCertificateSettings" 
-            :disabled="isSaving"
-            class="btn btn-primary mr-3"
-          >
-            <span v-if="isSaving">Saving...</span>
-            <span v-else>Save Certificate Settings</span>
-          </button>
-        </div>
       </div>
     </div>
 
-    <!-- Actions -->
+    <!-- Actions Section -->
     <div class="space-y-4">
-      <!-- Dry Run Option -->
-      <div class="flex items-center justify-end">
-        <div class="flex items-center space-x-2">
-          <input 
-            id="dryRun" 
-            v-model="dryRun" 
-            type="checkbox" 
-            class="h-4 w-4 text-primary border-border rounded focus:ring-primary focus:ring-offset-0"
-          />
-          <label for="dryRun" class="text-sm font-medium text-text-secondary">
-            Dry Run (Test Mode)
-          </label>
-          <div class="group relative">
-            <QuestionMarkCircleIcon class="w-4 h-4 text-text-secondary cursor-help" />
-            <div class="opacity-0 group-hover:opacity-100 absolute z-10 p-2 bg-background border border-border rounded shadow-lg text-xs text-text w-64 bottom-6 right-0 transition-opacity">
-              Validates configuration without creating actual certificates. Recommended for testing to avoid Let's Encrypt rate limits.
+      <!-- Certificate Options -->
+      <div class="space-y-3">
+        <!-- Dry Run Option -->
+        <div class="flex items-center justify-end">
+          <div class="flex items-center space-x-2">
+            <input 
+              id="dryRun" 
+              v-model="dryRun" 
+              type="checkbox" 
+              class="h-4 w-4 text-primary border-border rounded"
+            />
+            <label for="dryRun" class="text-sm font-medium text-text-secondary cursor-pointer">
+              Dry Run (Test Mode)
+            </label>
+            <div class="group relative ml-1">
+              <QuestionMarkCircleIcon class="w-4 h-4 text-text-secondary cursor-help" />
+              <div class="opacity-0 group-hover:opacity-100 absolute z-50 p-3 bg-surface border border-border rounded-lg shadow-lg text-xs text-text w-72 -top-20 -left-64 transition-opacity pointer-events-none">
+                Validates configuration without creating actual certificates. Recommended for testing DNS and API connectivity.
+              </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Force Creation Option -->
+        <div class="flex items-center justify-end">
+          <div class="flex items-center space-x-2">
+            <input 
+              id="forceCreation" 
+              v-model="forceCreation" 
+              type="checkbox" 
+              class="h-4 w-4 text-warning-500 border-border rounded"
+              :disabled="dryRun"
+            />
+            <label for="forceCreation" class="text-sm font-medium cursor-pointer" :class="dryRun ? 'text-text-tertiary' : 'text-text-secondary'">
+              Force Creation
+            </label>
+            <div class="group relative ml-1">
+              <QuestionMarkCircleIcon class="w-4 h-4 text-text-secondary cursor-help" />
+              <div class="opacity-0 group-hover:opacity-100 absolute z-50 p-3 bg-surface border border-border rounded-lg shadow-lg text-xs text-text w-72 -top-20 -left-64 transition-opacity pointer-events-none">
+                <span class="text-warning-600 font-medium">⚠️ Use with caution:</span> Forces new certificate creation even if the existing certificate is not yet due for renewal.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto-Renewal Option -->
+        <div class="flex items-center justify-end">
+          <div class="flex items-center space-x-2">
+            <input 
+              id="autoRenewal" 
+              v-model="config.autoRenewal" 
+              type="checkbox" 
+              class="h-4 w-4 text-success-500 border-border rounded"
+              @change="updateAutoRenewal"
+            />
+            <label for="autoRenewal" class="text-sm font-medium text-text-secondary cursor-pointer">
+              Auto-Renewal
+            </label>
+            <div class="group relative ml-1">
+              <QuestionMarkCircleIcon class="w-4 h-4 text-text-secondary cursor-help" />
+              <div class="opacity-0 group-hover:opacity-100 absolute z-50 p-3 bg-surface border border-border rounded-lg shadow-lg text-xs text-text w-72 -top-20 -left-64 transition-opacity pointer-events-none">
+                Automatically renew SSL certificates when they are within 30 days of expiration. Runs daily at 2 AM.
+              </div>
+            </div>
+            <span v-if="autoRenewalStatus.enabled" class="text-xs text-success-600 font-medium">
+              ✓ Scheduled: {{ autoRenewalStatus.schedule || '0 2 * * *' }}
+            </span>
           </div>
         </div>
       </div>
       
-      <!-- Generate Buttons -->
+      <!-- Action Buttons -->
       <div class="flex justify-end space-x-3">
-        <button @click="generateCertificate" :disabled="isGenerating" class="btn btn-primary">
+        <button 
+          @click="generateCertificate" 
+          :disabled="isGenerating || !config.domain || !config.dnsProvider" 
+          class="btn btn-primary"
+        >
           <LockClosedIcon class="w-4 h-4 mr-2" />
-          <span v-if="isGenerating">{{ dryRun ? 'Testing...' : 'Generating...' }}</span>
-          <span v-else>{{ dryRun ? 'Test Certificate' : 'Generate Certificate' }}</span>
+          {{ isGenerating ? (dryRun ? 'Testing...' : 'Generating...') : (dryRun ? 'Test Certificate' : 'Generate Certificate') }}
         </button>
+        
+        <button 
+          @click="deployCertificate" 
+          :disabled="isDeploying || certificateStatus !== 'Valid'" 
+          class="btn btn-success"
+        >
+          <ArrowPathIcon class="w-4 h-4 mr-2" />
+          {{ isDeploying ? 'Deploying...' : 'Deploy Certificate' }}
+        </button>
+      </div>
+      
+      <!-- Live Output Terminal -->
+      <div v-if="showLiveOutput" class="mt-6">
+        <div class="bg-gray-900 rounded-lg p-4 font-mono text-sm text-green-400 max-h-64 overflow-y-auto" ref="outputContainer">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-white font-semibold">SSL Operation Output</span>
+            <button @click="clearOutput" class="text-gray-400 hover:text-white">
+              <XMarkIcon class="w-4 h-4" />
+            </button>
+          </div>
+          <div v-for="(line, index) in liveOutput" :key="index" class="leading-relaxed">
+            {{ line }}
+          </div>
+          <div v-if="isGenerating || isDeploying" class="flex items-center mt-2">
+            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-green-400 mr-2"></div>
+            <span>Processing...</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -242,14 +291,14 @@
     <div class="bg-surface rounded-lg shadow border border-border">
       <div class="px-6 py-4 border-b border-border">
         <h3 class="text-lg font-medium text-text">Recent Activity</h3>
-        <p class="mt-1 text-sm text-text-secondary">SSL certificate generation and renewal history</p>
+        <p class="mt-1 text-sm text-text-secondary">SSL certificate operations history</p>
       </div>
       <div class="px-6 py-4">
         <div class="flow-root">
           <ul class="-mb-8">
             <li v-for="(activity, index) in recentActivity" :key="index">
               <div class="relative pb-8" v-if="index !== recentActivity.length - 1">
-                <span class="absolute top-4 left-4 -ml-px h-full w-0.5 bg-border" aria-hidden="true"></span>
+                <span class="absolute top-4 left-4 -ml-px h-full w-0.5 bg-border"></span>
                 <div class="relative flex space-x-3">
                   <div>
                     <span :class="[
@@ -270,7 +319,7 @@
                   </div>
                 </div>
               </div>
-              <div v-else class="relative flex space-x-3">
+              <div v-else class="relative flex space-x-3 pb-6">
                 <div>
                   <span :class="[
                     'h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-background',
@@ -298,39 +347,54 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import {
   ArrowPathIcon,
-  GlobeAltIcon,
-  EnvelopeIcon,
   CheckCircleIcon,
   LockClosedIcon,
   ExclamationTriangleIcon,
   InformationCircleIcon,
   EyeIcon,
   EyeSlashIcon,
-  QuestionMarkCircleIcon
+  QuestionMarkCircleIcon,
+  XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
-import { API_ENDPOINTS } from '@/config/api'
+import { API_ENDPOINTS, buildApiUrl } from '@/config/api'
 import axios from 'axios'
 
-const { showToast } = useToast()
+const { addToast } = useToast()
 
 // Loading states
 const isLoading = ref(false)
 const isSaving = ref(false)
 const isTesting = ref(false)
 const isGenerating = ref(false)
+const isDeploying = ref(false)
 
-// Show/hide states
+// UI states
 const showApiToken = ref(false)
-const dryRun = ref(true) // Default to dry run for safety
+const dryRun = ref(true)
+const forceCreation = ref(false)
+const showLiveOutput = ref(false)
 
-// Toggle API token visibility
-const toggleApiTokenVisibility = () => {
-  showApiToken.value = !showApiToken.value
-}
+// Auto-renewal state
+const autoRenewalStatus = ref({
+  enabled: false,
+  schedule: '0 2 * * *'
+})
+
+// Watch dryRun to disable forceCreation when in test mode
+watch(dryRun, (newVal) => {
+  if (newVal) {
+    forceCreation.value = false
+  }
+})
+
+// Live output
+const liveOutput = ref([])
+const outputContainer = ref(null)
+let websocket = null
 
 // Configuration data
 const config = ref({
@@ -341,7 +405,6 @@ const config = ref({
   accountId: '',
   autoRenewal: true,
   wildcard: false,
-  certificateType: 'standard',
   keySize: '2048'
 })
 
@@ -353,8 +416,8 @@ const expiryDate = ref(null)
 const recentActivity = ref([
   {
     type: 'info',
-    message: 'SSL configuration initialized',
-    timestamp: '2 minutes ago'
+    message: 'SSL configuration page loaded',
+    timestamp: 'Just now'
   }
 ])
 
@@ -386,90 +449,131 @@ const certificateStatusDot = computed(() => {
 })
 
 // Methods
-const refreshStatus = async () => {
-  try {
-    showToast('Refreshing status', 'Checking certificate status...', 'info')
-    const response = await axios.get(API_ENDPOINTS.SSL_CERTIFICATE_STATUS(config.value.domain))
-    
-    if (response.data.success) {
-      certificateStatus.value = response.data.status || 'Valid'
-      expiryDate.value = response.data.expiryDate || 'Unknown'
-      showToast('Status refreshed', 'Certificate status has been updated', 'success')
-      
-      // Update recent activity
-      recentActivity.value.unshift({
-        type: 'success',
-        message: 'Certificate status refreshed successfully',
-        timestamp: 'Just now'
-      })
-    } else {
-      showToast('Refresh failed', response.data.message || 'Could not refresh certificate status', 'error')
-    }
-  } catch (error) {
-    console.error('Status refresh error:', error)
-    showToast('Refresh failed', 'Could not connect to SSL service', 'error')
+const toggleApiTokenVisibility = () => {
+  showApiToken.value = !showApiToken.value
+}
+
+const addActivity = (type, message) => {
+  recentActivity.value.unshift({
+    type,
+    message,
+    timestamp: 'Just now'
+  })
+  
+  // Keep only last 10 activities
+  if (recentActivity.value.length > 10) {
+    recentActivity.value = recentActivity.value.slice(0, 10)
   }
 }
 
-// Load SSL configuration from database
-const loadConfiguration = async () => {
-  isLoading.value = true
+const addOutputLine = (line) => {
+  liveOutput.value.push(line)
+  nextTick(() => {
+    if (outputContainer.value) {
+      outputContainer.value.scrollTop = outputContainer.value.scrollHeight
+    }
+  })
+}
+
+const clearOutput = () => {
+  liveOutput.value = []
+}
+
+const connectWebSocket = () => {
   try {
-    const response = await axios.get(API_ENDPOINTS.SSL_CONFIG)
-    if (response.data.success && response.data.config) {
-      const loadedConfig = response.data.config
-      Object.assign(config.value, loadedConfig)
-      showToast('Configuration loaded', 'SSL configuration has been loaded from database', 'success')
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    // Use nginx routing for WebSocket - ALWAYS use app domain
+    const hostname = window.location.hostname
+    const wsUrl = hostname.includes('privycs.com') 
+      ? `${wsProtocol}//${hostname}/ws/ssl-output`  // nginx routing
+      : `${wsProtocol}//${hostname}:8090/ws/ssl-output`  // local dev
+    
+    websocket = new WebSocket(wsUrl)
+    
+    websocket.onopen = () => {
+      addOutputLine('Connected to SSL output stream...')
+    }
+    
+    websocket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        if (data.type === 'output' && data.message) {
+          addOutputLine(data.message)
+        }
+      } catch (error) {
+        addOutputLine(event.data)
+      }
+    }
+    
+    websocket.onclose = () => {
+      addOutputLine('SSL operation completed.')
+    }
+    
+    websocket.onerror = () => {
+      addOutputLine('Note: Live output streaming requires backend WebSocket support.')
     }
   } catch (error) {
-    console.warn('Could not load SSL configuration:', error)
-    // Fail silently - use defaults
+    addOutputLine('Note: Live output streaming requires backend WebSocket support.')
+  }
+}
+
+const disconnectWebSocket = () => {
+  if (websocket) {
+    websocket.close()
+    websocket = null
+  }
+}
+
+const refreshStatus = async () => {
+  if (!config.value.domain) {
+    addToast('Domain required', 'Please configure a domain first', 'warning')
+    return
+  }
+  
+  isLoading.value = true
+  try {
+    const response = await axios.get(buildApiUrl(API_ENDPOINTS.SSL_CERTIFICATE_STATUS(config.value.domain)))
+    
+    // Das Backend liefert direkt die Certificate-Daten
+    if (response.data.exists && response.data.isValid) {
+      certificateStatus.value = response.data.daysLeft > 30 ? 'Valid' : 'Expiring'
+      expiryDate.value = response.data.notAfter || null
+      addToast('Status refreshed', 'Certificate status updated', 'success')
+      addActivity('success', 'Certificate status refreshed')
+    } else {
+      certificateStatus.value = 'Not configured'
+      expiryDate.value = null
+      addToast('Status refreshed', 'No valid certificate found', 'warning')
+      addActivity('warning', 'No valid certificate found')
+    }
+  } catch (error) {
+    console.error('Status refresh error:', error)
+    addToast('Refresh failed', 'Could not connect to SSL service', 'error')
+    addActivity('error', 'Could not connect to SSL service')
   } finally {
     isLoading.value = false
   }
 }
 
-// Save SSL configuration to database
-const saveConfiguration = async () => {
-  isSaving.value = true
+const loadConfiguration = async () => {
   try {
-    const response = await axios.post(API_ENDPOINTS.SSL_CONFIG, {
-      domain: config.value.domain,
-      email: config.value.email,
-      dnsProvider: config.value.dnsProvider,
-      apiToken: config.value.apiToken,
-      accountId: config.value.accountId,
-      autoRenewal: config.value.autoRenewal,
-      wildcard: config.value.wildcard,
-      certificateType: config.value.certificateType,
-      keySize: parseInt(config.value.keySize)
-    })
-    
-    if (response.data.success) {
-      showToast('Configuration saved', 'SSL configuration has been saved successfully', 'success')
-      
-      // Update recent activity
-      recentActivity.value.unshift({
-        type: 'success',
-        message: 'SSL configuration saved successfully',
-        timestamp: 'Just now'
-      })
-    } else {
-      showToast('Save failed', response.data.message || 'Failed to save SSL configuration', 'error')
+    const response = await axios.get(buildApiUrl(API_ENDPOINTS.SSL_CONFIG))
+    if (response.data.success && response.data.config) {
+      Object.assign(config.value, response.data.config)
+      // Automatisch Status laden wenn Domain konfiguriert ist
+      if (config.value.domain) {
+        await refreshStatus()
+      }
     }
   } catch (error) {
-    console.error('SSL configuration save error:', error)
-    showToast('Save failed', 'Could not save SSL configuration', 'error')
-  } finally {
-    isSaving.value = false
+    console.warn('Could not load SSL configuration:', error)
   }
 }
 
-// Save certificate settings only
-const saveCertificateSettings = async () => {
+const saveConfiguration = async () => {
   isSaving.value = true
   try {
-    const response = await axios.post(API_ENDPOINTS.SSL_CONFIG, {
+    const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_CONFIG), {
       domain: config.value.domain,
       email: config.value.email,
       dnsProvider: config.value.dnsProvider,
@@ -477,25 +581,20 @@ const saveCertificateSettings = async () => {
       accountId: config.value.accountId,
       autoRenewal: config.value.autoRenewal,
       wildcard: config.value.wildcard,
-      certificateType: config.value.certificateType,
       keySize: parseInt(config.value.keySize)
     })
     
     if (response.data.success) {
-      showToast('Certificate settings saved', 'Certificate settings have been saved successfully', 'success')
-      
-      // Update recent activity
-      recentActivity.value.unshift({
-        type: 'success',
-        message: 'Certificate settings saved successfully',
-        timestamp: 'Just now'
-      })
+      addToast('Configuration saved', 'SSL configuration saved successfully', 'success')
+      addActivity('success', 'SSL configuration saved')
     } else {
-      showToast('Save failed', response.data.message || 'Failed to save certificate settings', 'error')
+      addToast('Save failed', response.data.message || 'Failed to save configuration', 'error')
+      addActivity('error', `Configuration save failed: ${response.data.message}`)
     }
   } catch (error) {
-    console.error('Certificate settings save error:', error)
-    showToast('Save failed', 'Could not save certificate settings', 'error')
+    console.error('SSL configuration save error:', error)
+    addToast('Save failed', 'Could not save SSL configuration', 'error')
+    addActivity('error', 'Could not save SSL configuration')
   } finally {
     isSaving.value = false
   }
@@ -503,20 +602,12 @@ const saveCertificateSettings = async () => {
 
 const testConfiguration = async () => {
   if (!config.value.domain || !config.value.dnsProvider || !config.value.apiToken) {
-    showToast('Configuration incomplete', 'Please fill in domain, DNS provider, and API token', 'warning')
-    return
-  }
-  
-  if (config.value.dnsProvider === 'cloudflare' && !config.value.accountId) {
-    showToast('Account ID required', 'Cloudflare Account ID is required for DNS challenge', 'warning')
+    addToast('Configuration incomplete', 'Please fill in domain, DNS provider, and API token', 'warning')
     return
   }
   
   isTesting.value = true
   try {
-    showToast('Testing configuration', 'Validating DNS settings and API credentials...', 'info')
-    
-    // Create proper credentials object based on provider
     let dnsCredentials = {}
     if (config.value.dnsProvider === 'cloudflare') {
       dnsCredentials = {
@@ -534,45 +625,25 @@ const testConfiguration = async () => {
       }
     }
     
-    const testData = {
+    const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_TEST), {
       domain: config.value.domain,
       dnsProvider: config.value.dnsProvider,
       dnsCredentials: dnsCredentials,
       email: config.value.email
-    }
-    
-    const response = await axios.post(API_ENDPOINTS.SSL_TEST, testData)
+    })
     
     if (response.data.success) {
-      showToast('Configuration valid', response.data.message || 'DNS provider configuration is working correctly', 'success')
-      
-      // Update recent activity
-      recentActivity.value.unshift({
-        type: 'success',
-        message: `Configuration test successful for ${config.value.dnsProvider}`,
-        timestamp: 'Just now'
-      })
+      addToast('Configuration valid', 'DNS provider configuration is working', 'success')
+      addActivity('success', `Configuration test successful for ${config.value.dnsProvider}`)
     } else {
-      showToast('Configuration failed', response.data.message || 'Configuration test failed', 'error')
-      
-      // Update recent activity
-      recentActivity.value.unshift({
-        type: 'error',
-        message: `Configuration test failed: ${response.data.message}`,
-        timestamp: 'Just now'
-      })
+      addToast('Configuration failed', response.data.message || 'Configuration test failed', 'error')
+      addActivity('error', `Configuration test failed: ${response.data.message}`)
     }
   } catch (error) {
     console.error('Configuration test error:', error)
     const errorMessage = error.response?.data?.message || 'Could not connect to SSL service'
-    showToast('Test failed', errorMessage, 'error')
-    
-    // Update recent activity
-    recentActivity.value.unshift({
-      type: 'error',
-      message: `Configuration test failed: ${errorMessage}`,
-      timestamp: 'Just now'
-    })
+    addToast('Test failed', errorMessage, 'error')
+    addActivity('error', `Configuration test failed: ${errorMessage}`)
   } finally {
     isTesting.value = false
   }
@@ -580,20 +651,24 @@ const testConfiguration = async () => {
 
 const generateCertificate = async () => {
   if (!config.value.domain || !config.value.dnsProvider || !config.value.apiToken) {
-    showToast('Configuration incomplete', 'Please complete the configuration and test it first', 'warning')
-    return
-  }
-  
-  if (config.value.dnsProvider === 'cloudflare' && !config.value.accountId) {
-    showToast('Account ID required', 'Cloudflare Account ID is required for certificate generation', 'warning')
+    addToast('Configuration incomplete', 'Please complete the configuration and test it first', 'warning')
     return
   }
   
   isGenerating.value = true
+  showLiveOutput.value = true
+  liveOutput.value = []
+  
+  // Note: WebSocket SSL output not yet implemented in backend
+  // connectWebSocket()
+  
   try {
-    showToast('Certificate generation started', 'Please wait while we generate your SSL certificate...', 'info')
+    const action = dryRun.value ? 'Testing certificate configuration' : 'Generating SSL certificate'
+    addToast('Operation started', action, 'info')
+    addOutputLine(`Starting ${action.toLowerCase()}...`)
+    addActivity('info', action)
     
-    // Create proper credentials object based on provider
+    // Prepare DNS credentials based on provider
     let dnsCredentials = {}
     if (config.value.dnsProvider === 'cloudflare') {
       dnsCredentials = {
@@ -610,62 +685,228 @@ const generateCertificate = async () => {
         token: config.value.apiToken
       }
     }
-    
-    const certData = {
+
+    const certData = dryRun.value ? {
+      // Test endpoint expects this format
       domain: config.value.domain,
       dnsProvider: config.value.dnsProvider,
-      dnsCredentials: dnsCredentials,
+      dnsCredentials: dnsCredentials
+    } : {
+      // Generate endpoint expects this format  
+      domain: config.value.domain,
       email: config.value.email,
+      dns_provider: config.value.dnsProvider,
+      api_token: config.value.apiToken,
       wildcard: config.value.wildcard,
       autoRenewal: config.value.autoRenewal,
-      certificateType: config.value.certificateType,
-      keySize: parseInt(config.value.keySize)
+      keySize: parseInt(config.value.keySize),
+      dryRun: false,
+      force: forceCreation.value
     }
     
-    const response = await axios.post(API_ENDPOINTS.SSL_CERTIFICATE_GENERATE(config.value.domain), certData)
+    const endpoint = dryRun.value 
+      ? API_ENDPOINTS.SSL_TEST
+      : API_ENDPOINTS.SSL_CERTIFICATE_GENERATE(config.value.domain)
     
-    if (response.data.success) {
-      showToast('Certificate generated', response.data.message || 'SSL certificate has been generated successfully', 'success')
-      certificateStatus.value = 'Valid'
-      expiryDate.value = response.data.expiryDate || '90 days from now'
+    addOutputLine('Contacting certificate authority...')
+    addOutputLine('Validating domain ownership...')
+    
+    const response = await axios.post(buildApiUrl(endpoint), certData)
+    
+    // Handle streaming response - parse all lines and show output
+    let finalResult = response.data
+    if (typeof response.data === 'string') {
+      // Parse streaming response - show all output and get final result
+      const lines = response.data.trim().split('\n')
+      for (const line of lines) {
+        try {
+          const parsed = JSON.parse(line)
+          if (parsed.type === 'output' && parsed.message) {
+            // Show raw Certbot output
+            addOutputLine(parsed.message)
+          } else if (parsed.type === 'progress' && parsed.message) {
+            // Show progress messages
+            addOutputLine(parsed.message)
+          } else if (parsed.type === 'success' || parsed.type === 'error' || parsed.type === 'info' || parsed.success !== undefined) {
+            // This is the final result
+            finalResult = parsed
+          }
+        } catch (e) {
+          // Skip invalid JSON lines or show as raw text
+          if (line.trim()) {
+            addOutputLine(line)
+          }
+        }
+      }
+    }
+    
+    if (finalResult.success || finalResult.type === 'success' || finalResult.type === 'info') {
+      let message, toastType, operation, outputIcon
       
-      // Update recent activity
-      recentActivity.value.unshift({
-        type: 'success',
-        message: `SSL certificate generated for ${config.value.domain}`,
-        timestamp: 'Just now'
-      })
+      if (dryRun.value) {
+        // For dry run, show the actual API message
+        message = finalResult.message || 'Certificate test completed successfully'
+        toastType = 'success'
+        operation = 'Configuration test'
+        outputIcon = '✓'
+      } else if (finalResult.type === 'info') {
+        // Certificate exists but is not due for renewal (info type from backend)
+        message = finalResult.message || 'Certificate not yet due for renewal'
+        toastType = 'info'
+        operation = 'Certificate status'
+        outputIcon = 'ℹ'
+      } else {
+        // New certificate generated or existing certificate check by message content
+        const isNotDueForRenewal = finalResult.message && finalResult.message.includes('not yet due for renewal')
+        if (isNotDueForRenewal) {
+          message = 'Certificate not yet due for renewal - existing certificate is still valid'
+          toastType = 'info'
+          operation = 'Certificate check'
+          outputIcon = 'ℹ'
+        } else {
+          message = finalResult.message || 'SSL certificate generated successfully'
+          toastType = 'success'
+          operation = 'Operation completed'
+          outputIcon = '✓'
+        }
+      }
       
-      // Refresh status after generation
-      setTimeout(() => refreshStatus(), 2000)
+      addToast(operation, message, toastType)
+      addOutputLine(`${outputIcon} ${message}`)
+      addActivity(toastType, message)
+      
+      if (!dryRun.value && finalResult.type !== 'info' && !message.includes('not yet due for renewal')) {
+        // Only update status if certificate was actually generated
+        certificateStatus.value = 'Valid'
+        expiryDate.value = response.data.expiryDate || '90 days from now'
+        setTimeout(() => refreshStatus(), 2000)
+      }
     } else {
-      showToast('Generation failed', response.data.message || 'Certificate generation failed', 'error')
-      
-      // Update recent activity
-      recentActivity.value.unshift({
-        type: 'error',
-        message: `Certificate generation failed: ${response.data.message}`,
-        timestamp: 'Just now'
-      })
+      const operation = dryRun.value ? 'Test' : 'Generation'
+      const message = finalResult.message || `Certificate ${operation.toLowerCase()} failed`
+      addToast(`${operation} failed`, message, 'error')
+      addOutputLine(`✗ ${message}`)
+      addActivity('error', message)
     }
   } catch (error) {
-    console.error('Certificate generation error:', error)
+    console.error('Certificate operation error:', error)
     const errorMessage = error.response?.data?.message || 'Could not connect to SSL service'
-    showToast('Generation failed', errorMessage, 'error')
-    
-    // Update recent activity
-    recentActivity.value.unshift({
-      type: 'error',
-      message: `Certificate generation failed: ${errorMessage}`,
-      timestamp: 'Just now'
-    })
+    const operation = dryRun.value ? 'Test' : 'Generation'
+    addToast(`${operation} failed`, errorMessage, 'error')
+    addOutputLine(`✗ ${errorMessage}`)
+    addActivity('error', errorMessage)
   } finally {
     isGenerating.value = false
+    setTimeout(() => {
+      disconnectWebSocket()
+    }, 3000)
+  }
+}
+
+const deployCertificate = async () => {
+  if (certificateStatus.value !== 'Valid') {
+    addToast('No valid certificate', 'Please generate a valid certificate first', 'warning')
+    return
+  }
+  
+  isDeploying.value = true
+  showLiveOutput.value = true
+  liveOutput.value = []
+  
+  // Note: WebSocket SSL output not yet implemented in backend
+  // connectWebSocket()
+  
+  try {
+    addToast('Deploying certificate', 'Deploying SSL certificate to server', 'info')
+    addOutputLine('Starting certificate deployment...')
+    addActivity('info', 'Certificate deployment started')
+    
+    const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_CERTIFICATE_DEPLOY(config.value.domain)), {
+      domain: config.value.domain,
+      reloadServices: true
+    })
+    
+    addOutputLine('Installing certificate files...')
+    addOutputLine('Reloading web server...')
+    
+    if (response.data.success) {
+      addToast('Certificate deployed', 'SSL certificate deployed successfully', 'success')
+      addOutputLine('✓ Certificate deployed successfully')
+      addActivity('success', 'Certificate deployed successfully')
+      setTimeout(() => refreshStatus(), 2000)
+    } else {
+      const message = response.data.message || 'Certificate deployment failed'
+      addToast('Deployment failed', message, 'error')
+      addOutputLine(`✗ ${message}`)
+      addActivity('error', message)
+    }
+  } catch (error) {
+    console.error('Certificate deployment error:', error)
+    const errorMessage = error.response?.data?.message || 'Could not connect to SSL service'
+    addToast('Deployment failed', errorMessage, 'error')
+    addOutputLine(`✗ ${errorMessage}`)
+    addActivity('error', errorMessage)
+  } finally {
+    isDeploying.value = false
+    setTimeout(() => {
+      disconnectWebSocket()
+    }, 3000)
+  }
+}
+
+// Auto-renewal functions
+const loadAutoRenewalStatus = async () => {
+  if (!config.value.domain) return
+  
+  try {
+    const response = await axios.get(buildApiUrl(API_ENDPOINTS.SSL_AUTO_RENEWAL_STATUS(config.value.domain)))
+    if (response.data.success) {
+      autoRenewalStatus.value.enabled = response.data.enabled
+      autoRenewalStatus.value.schedule = response.data.schedule || '0 2 * * *'
+      config.value.autoRenewal = response.data.enabled
+    }
+  } catch (error) {
+    console.warn('Could not load auto-renewal status:', error)
+    // Don't show error to user - auto-renewal status is optional
+  }
+}
+
+const updateAutoRenewal = async () => {
+  if (!config.value.domain) {
+    addToast('Domain required', 'Please configure a domain first', 'warning')
+    config.value.autoRenewal = false
+    return
+  }
+  
+  try {
+    const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_AUTO_RENEWAL_CONFIGURE), {
+      domain: config.value.domain,
+      enabled: config.value.autoRenewal,
+      schedule: autoRenewalStatus.value.schedule
+    })
+    
+    if (response.data.success) {
+      autoRenewalStatus.value.enabled = config.value.autoRenewal
+      const action = config.value.autoRenewal ? 'enabled' : 'disabled'
+      addToast(`Auto-renewal ${action}`, response.data.message, 'success')
+      addActivity('success', `Auto-renewal ${action} for ${config.value.domain}`)
+    } else {
+      config.value.autoRenewal = !config.value.autoRenewal // Revert on failure
+      addToast('Configuration failed', response.data.message || 'Failed to update auto-renewal', 'error')
+    }
+  } catch (error) {
+    console.error('Auto-renewal configuration error:', error)
+    config.value.autoRenewal = !config.value.autoRenewal // Revert on failure
+    const errorMessage = error.response?.data?.message || 'Could not update auto-renewal configuration'
+    addToast('Update failed', errorMessage, 'error')
   }
 }
 
 // Load configuration on component mount
 onMounted(() => {
   loadConfiguration()
+  setTimeout(() => {
+    loadAutoRenewalStatus()
+  }, 500) // Load after main config
 })
 </script>

@@ -4,13 +4,13 @@
  */
 
 import axios from 'axios'
+import { buildApiUrl } from '@/config/api.js'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
-
+// Use dynamic HTTPS gateway URL from config
 class SSLConfigAPI {
   constructor() {
     this.client = axios.create({
-      baseURL: `${API_BASE_URL}/api/v1/ssl`,
+      baseURL: buildApiUrl('/api/v1/ssl'),
       timeout: 30000,
       headers: {
         'Content-Type': 'application/json'
@@ -264,7 +264,7 @@ class SSLConfigAPI {
    * Stream deployment logs in real-time
    */
   streamDeploymentLogs(domain = 'privycs.com', onMessage, onError) {
-    const eventSource = new EventSource(`${API_BASE_URL}/api/v1/ssl/logs/${domain}/stream`)
+    const eventSource = new EventSource(buildApiUrl(`/api/v1/ssl/logs/${domain}/stream`))
     
     eventSource.onmessage = function(event) {
       try {

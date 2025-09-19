@@ -27,6 +27,11 @@
     <meta http-equiv="X-XSS-Protection" content="1; mode=block">
     <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
     
+    <!-- Cache busting for debugging -->
+    <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="pragma" content="no-cache">
+    <meta http-equiv="expires" content="0">
+    
     <!-- Theme color -->
     <meta name="theme-color" content="#00cdab">
     
@@ -99,6 +104,10 @@
       </div>
     </div>
     
+    <!-- Load runtime configuration before app -->
+    <script src="/config/runtime-config.js?v=4.0-FINAL-CORS-NGINX-FIX&t=1758260000"></script>
+    
+    <!-- CHART FIXES CACHE BUST v3.0 -->
     <script type="module" src="/src/main.ts"></script>
     
     <script>

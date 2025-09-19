@@ -13,13 +13,38 @@ import (
 	"net/http"
 )
 
-// LoadConfig loads gateway configuration
+// detectEnvironment determines if we're running in production or development
+func detectEnvironment(jsonConfig map[string]interface{}) string {
+	// Check if environment is explicitly set
+	if env, ok := jsonConfig["environment"].(string); ok && env != "auto-detect" {
+		return env
+	}
+	
+	// Auto-detect based on file existence and hostname
+	if _, err := os.Stat("/etc/nginx/sites-available/privycs.com"); err == nil {
+		return "production"
+	}
+	
+	// Check hostname
+	hostname, _ := os.Hostname()
+	if hostname == "privycs-dev" {
+		return "production"
+	}
+	
+	return "development"
+}
+
+// LoadConfig loads gateway configuration with environment detection
 func LoadConfig() (*GatewayConfig, error) {
 	// First try to load from config file
 	configData, err := os.ReadFile("config/privycs.json")
 	if err == nil {
 		var jsonConfig map[string]interface{}
 		if err := json.Unmarshal(configData, &jsonConfig); err == nil {
+			// Detect environment
+			environment := detectEnvironment(jsonConfig)
+			_ = environment // Mark as intentionally unused for now
+			
 			// Parse gateway section
 			if gwConfig, ok := jsonConfig["gateway"].(map[string]interface{}); ok {
 				config := &GatewayConfig{

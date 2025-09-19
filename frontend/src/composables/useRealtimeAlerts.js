@@ -187,23 +187,10 @@ export function useRealtimeAlerts(options = {}) {
 
   // VPN monitoring
   function monitorVPN(vpn, timestamp) {
-    // Monitor VPN connections
+    // Monitor VPN connections - disabled to prevent spam
+    // VPN with 0 connections is normal state, not an error
     if (vpn.active_connections === 0) {
-      createAlert({
-        type: 'vpn_no_connections',
-        severity: 'warning',
-        title: 'No VPN Connections',
-        message: 'No active VPN connections detected',
-        value: 0,
-        timestamp,
-        category: 'vpn',
-        icon: 'vpn',
-        actions: [
-          { label: 'Check VPN Config', action: 'check_vpn_config' },
-          { label: 'Restart VPN', action: 'restart_vpn' }
-        ]
-      })
-    } else {
+      // Silently resolve any existing alerts for no connections
       resolveAlert('vpn_no_connections')
     }
 

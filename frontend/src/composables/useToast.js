@@ -9,8 +9,25 @@ const toasts = ref([])
 let toastId = 0
 
 export function useToast() {
-  const addToast = (options) => {
+  const addToast = (...args) => {
     const id = ++toastId
+    let options = {}
+    
+    // Support both API styles:
+    // addToast(title, message, type) - shorthand
+    // addToast(options) - full object
+    if (args.length === 1 && typeof args[0] === 'object') {
+      options = args[0]
+    } else if (args.length >= 2) {
+      options = {
+        title: args[0],
+        message: args[1],
+        type: args[2] || 'info'
+      }
+    } else {
+      options = { message: args[0] || '', type: 'info' }
+    }
+    
     const toast = {
       id,
       type: options.type || 'info',

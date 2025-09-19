@@ -281,6 +281,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import { useToast } from '@/composables/useToast'
+import { getAPIConfigAsync } from '@/config/api'
 import axios from 'axios'
 
 const { showToast } = useToast()
@@ -347,7 +348,8 @@ const serverSettingsTabs = [
 const loadSettings = async () => {
   isLoading.value = true
   try {
-    const response = await axios.get('http://localhost:8090/api/v1/server/settings')
+    const { API_BASE_URL } = await getAPIConfigAsync()
+    const response = await axios.get(`${API_BASE_URL}/api/v1/server/settings`)
     if (response.data.success) {
       // Merge loaded settings with defaults
       if (response.data.settings.system) {
@@ -375,7 +377,8 @@ const loadSettings = async () => {
 const saveSystemSettings = async () => {
   isSaving.value = true
   try {
-    const response = await axios.post('http://localhost:8090/api/v1/server/settings/system', {
+    const { API_BASE_URL } = await getAPIConfigAsync()
+    const response = await axios.post(`${API_BASE_URL}/api/v1/server/settings/system`, {
       settings: serverSettings.value.system
     })
     
@@ -395,7 +398,8 @@ const saveSystemSettings = async () => {
 const saveNetworkSettings = async () => {
   isSaving.value = true
   try {
-    const response = await axios.post('http://localhost:8090/api/v1/server/settings/network', {
+    const { API_BASE_URL } = await getAPIConfigAsync()
+    const response = await axios.post(`${API_BASE_URL}/api/v1/server/settings/network`, {
       settings: serverSettings.value.network
     })
     
@@ -415,7 +419,8 @@ const saveNetworkSettings = async () => {
 const saveSecuritySettings = async () => {
   isSaving.value = true
   try {
-    const response = await axios.post('http://localhost:8090/api/v1/server/settings/security', {
+    const { API_BASE_URL } = await getAPIConfigAsync()
+    const response = await axios.post(`${API_BASE_URL}/api/v1/server/settings/security`, {
       settings: serverSettings.value.security
     })
     
@@ -435,7 +440,8 @@ const saveSecuritySettings = async () => {
 const saveBackupSettings = async () => {
   isSaving.value = true
   try {
-    const response = await axios.post('http://localhost:8090/api/v1/server/settings/backup', {
+    const { API_BASE_URL } = await getAPIConfigAsync()
+    const response = await axios.post(`${API_BASE_URL}/api/v1/server/settings/backup`, {
       settings: serverSettings.value.backup
     })
     

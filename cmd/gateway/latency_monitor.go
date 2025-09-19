@@ -237,11 +237,9 @@ func (lm *LatencyMonitor) GetLatestResults() []LatencyResult {
 
 // HandleLatencyAPI handles HTTP requests for latency data
 func (lm *LatencyMonitor) HandleLatencyAPI(w http.ResponseWriter, r *http.Request) {
-	// Set CORS headers
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+	// CORS headers are handled by nginx reverse proxy
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Vary", "Origin")
 	
 	// Handle preflight OPTIONS request
 	if r.Method == "OPTIONS" {
@@ -275,4 +273,38 @@ func (lm *LatencyMonitor) HandleLatencyAPI(w http.ResponseWriter, r *http.Reques
 	}
 	
 	log.Printf("Served latency data: %d results", len(results))
+}
+
+// GetLatencyData returns latency data in format expected by browser client
+func (lm *LatencyMonitor) GetLatencyData() []map[string]interface{} {
+	lm.mutex.RLock()
+	defer lm.mutex.RUnlock()
+	
+	// Convert LatencyResult format to map format for compatibility
+	providers := make([]map[string]interface{}, 0, len(lm.lastResults))
+	
+	// Map provider names to their configured hosts and icons
+	providerIcons := map[string]string{
+		"microsoft":  "microsoft",
+		"google":     "google",
+		"cloudflare": "cloudflare",
+	}
+	
+	for providerName, result := range lm.lastResults {
+		icon := providerIcons[providerName]
+		if icon == "" {
+			icon = "server" // Default icon
+		}
+		
+		provider := map[string]interface{}{
+			"name":    result.Provider,
+			"host":    result.Host,
+			"icon":    icon,
+			"latency": result.LatencyMs,
+		}
+		
+		providers = append(providers, provider)
+	}
+	
+	return providers
 }

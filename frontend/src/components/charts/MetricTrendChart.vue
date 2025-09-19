@@ -88,15 +88,8 @@ const generateTimeLabels = (points: number) => {
 
 // Compute chart data
 const chartData = computed(() => {
-  // Return data as-is, but ensure we don't exceed maxPoints
-  let dataPoints = [...props.data]
-  
-  // Trim if more than maxPoints
-  if (dataPoints.length > props.maxPoints) {
-    dataPoints = dataPoints.slice(-props.maxPoints)
-  }
-  
-  return dataPoints
+  // Return raw data - let parent component manage trimming
+  return [...props.data]
 })
 
 // Dynamic color based on value

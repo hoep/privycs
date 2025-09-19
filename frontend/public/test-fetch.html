@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Fetch Test</title>
+</head>
+<body>
+    <h1>Testing Basic Fetch</h1>
+    <div id="output"></div>
+    
+    <script>
+        const output = document.getElementById('output');
+        
+        function log(msg) {
+            console.log(msg);
+            output.innerHTML += '<p>' + msg + '</p>';
+        }
+        
+        async function testFetch() {
+            // Test 1: Try privycs.json
+            try {
+                log('Testing fetch to /config/privycs.json...');
+                const response = await fetch('/config/privycs.json');
+                log('Response status: ' + response.status);
+                log('Response ok: ' + response.ok);
+                
+                if (response.ok) {
+                    const config = await response.json();
+                    log('Config loaded: domain = ' + config.system_config?.domain);
+                    log('Gateway subdomain = ' + config.system_config?.subdomains?.gateway);
+                    
+                    // Test 2: Try gateway API
+                    const gatewayUrl = 'https://gateway.privycs.com';
+                    log('Testing fetch to ' + gatewayUrl + '/api/v1/config...');
+                    
+                    try {
+                        const apiResponse = await fetch(gatewayUrl + '/api/v1/config');
+                        log('Gateway API status: ' + apiResponse.status);
+                        log('Gateway API ok: ' + apiResponse.ok);
+                        
+                        if (apiResponse.ok) {
+                            const apiConfig = await apiResponse.json();
+                            log('Gateway API success! Environment: ' + apiConfig.environment);
+                        } else {
+                            log('Gateway API failed with status: ' + apiResponse.status);
+                        }
+                    } catch (apiError) {
+                        log('Gateway API fetch error: ' + apiError.message);
+                    }
+                } else {
+                    log('Failed to load privycs.json: ' + response.status);
+                }
+            } catch (error) {
+                log('Fetch error: ' + error.message);
+            }
+        }
+        
+        testFetch();
+    </script>
+</body>
+</html>

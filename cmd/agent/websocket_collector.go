@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"runtime"
@@ -155,9 +156,7 @@ func (c *WSMetricsCollector) collectAndSend() {
 			"interfaces": vpnInterfaces,
 		}
 
-		// log.Printf("DEBUG: WebSocket collector sending consolidated metrics - VPN: %d/%d, Latency: %.1fms, Throughput: %s, Loss: %s",
-		//	totalConnected, totalPeers, avgLatency, throughput, packetLoss)
-	}
+		}
 
 	// Add network metrics
 	if len(networkMetrics) > 0 {
@@ -184,7 +183,7 @@ func (c *WSMetricsCollector) collectAndSend() {
 	}
 
 	// Send single consolidated metrics message
-	// log.Printf("DEBUG: WebSocket collector sending consolidated agent metrics")
+	log.Printf("🚀 SENDING AGENT METRICS: agent_metrics with VPN data")
 	c.wsAgent.SendMetrics(consolidatedMetrics)
 
 	// WebSocket collector only handles system metrics - VPN metrics are handled by VPN metrics collector exclusively
@@ -809,7 +808,7 @@ func (c *WSMetricsCollector) collectVPNInterfaceMetrics(ctx context.Context) []*
 	cmd := exec.Command("sudo", "wg", "show", "all")
 	output, err := cmd.Output()
 	if err != nil {
-		// log.Printf("DEBUG: wg show all failed: %v", err)
+		log.Printf("ERROR: wg show all failed: %v", err)
 		return nil
 	}
 

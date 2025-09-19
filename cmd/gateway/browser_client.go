@@ -44,8 +44,8 @@ func (c *BrowserClient) handleConnection() {
 	// Send initial status
 	c.sendStatus()
 
-	// Start periodic updates
-	ticker := time.NewTicker(5 * time.Second)
+	// Start periodic updates - more frequent to avoid UI fallback
+	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 
 	done := make(chan bool)
@@ -113,7 +113,13 @@ func (c *BrowserClient) sendAgentList() {
 
 // sendMetricsUpdate sends latest metrics to browser
 func (c *BrowserClient) sendMetricsUpdate() {
-	// Get connected agents and their latest metrics
+	// FIRST: Send Gateway's own system metrics (from SystemMetricsChecker)
+	c.sendGatewaySystemMetrics()
+	
+	// SECOND: Send Gateway's own latency metrics (from LatencyMonitor)
+	c.sendGatewayLatencyMetrics()
+	
+	// THIRD: Get connected agents and their latest metrics
 	c.gateway.agentsMutex.RLock()
 	defer c.gateway.agentsMutex.RUnlock()
 
@@ -152,6 +158,56 @@ func (c *BrowserClient) sendMetricsUpdate() {
 func (c *BrowserClient) subscribeToMetrics(agentID string) {
 	// TODO: Implement real-time metrics subscription
 	// log.Printf("Browser subscribed to metrics for agent: %s", agentID)
+}
+
+// sendGatewaySystemMetrics sends Gateway's own system metrics
+func (c *BrowserClient) sendGatewaySystemMetrics() {
+	if c.gateway.systemMetricsChecker == nil {
+		return
+	}
+	
+	// Get Gateway's current system metrics
+	systemMetrics := c.gateway.systemMetricsChecker.GetCurrentMetrics()
+	if systemMetrics != nil {
+		metricsMsg := map[string]interface{}{
+			"agent_id":      "privycs-server",
+			"location":      "privycs-dev", 
+			"timestamp":     time.Now(),
+			"metric_type":   "system",
+			"metric_category": "system_metrics",
+			"data":          systemMetrics,
+		}
+		log.Printf("DEBUG: Sending Gateway system metrics to browser: %+v", systemMetrics)
+		c.sendMessage("metrics", metricsMsg)
+	}
+}
+
+// sendGatewayLatencyMetrics sends Gateway's own latency metrics
+func (c *BrowserClient) sendGatewayLatencyMetrics() {
+	if c.gateway.latencyMonitor == nil {
+		return
+	}
+	
+	// Get Gateway's latency data  
+	latencyData := c.gateway.latencyMonitor.GetLatencyData()
+	if latencyData != nil && len(latencyData) > 0 {
+		
+		// Format as system metrics with external_latency
+		latencyMetrics := map[string]interface{}{
+			"external_latency": latencyData,
+		}
+		
+		metricsMsg := map[string]interface{}{
+			"agent_id":      "privycs-server",
+			"location":      "privycs-dev",
+			"timestamp":     time.Now(),
+			"metric_type":   "system", 
+			"metric_category": "system_metrics",
+			"data":          latencyMetrics,
+		}
+		log.Printf("DEBUG: Sending Gateway latency metrics to browser: %d providers", len(latencyData))
+		c.sendMessage("metrics", metricsMsg)
+	}
 }
 
 // sendMessage sends a message to browser

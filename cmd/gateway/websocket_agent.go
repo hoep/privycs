@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 
 // HandleWebSocket handles incoming WebSocket connections from agents
 func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
-	log.Printf("DEBUG: WebSocket connection attempt from %s", r.RemoteAddr)
 
 	conn, err := g.upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -20,7 +20,6 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-	log.Printf("DEBUG: WebSocket connection established from %s", r.RemoteAddr)
 
 	agent := NewAgentConnection(conn, r.RemoteAddr)
 
@@ -46,28 +45,54 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 	go g.monitorAgentHeartbeat(agent)
 
 	defer func() {
-		g.UnregisterAgent(agent.ID)
+		// Only unregister agent if it hasn't been active recently
+		// This prevents removing agents that are reconnecting frequently
+		
+		// Check if agent was active in the last 30 seconds
+		if time.Since(agent.LastHeartbeat) > 30*time.Second {
+			g.UnregisterAgent(agent.ID)
+		} else {
+		}
 		agent.Close()
 	}()
 
+	
+	// Set read deadline to prevent hanging connections
+	agent.Conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	
 	for {
 		var msg GatewayMessage
+		
+		// Reset read deadline for each message
+		agent.Conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		
 		err := agent.Conn.ReadJSON(&msg)
 		if err != nil {
-			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				log.Printf("WebSocket error from agent %s: %v", agent.ID, err)
+			
+			// Check if it's a timeout error
+			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+				continue
+			}
+			
+			// Check for expected close errors
+			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNormalClosure) {
+				log.Printf("WebSocket unexpected close from agent %s: %v", agent.ID, err)
+			} else {
+				log.Printf("WebSocket normal close from agent %s: %v", agent.ID, err)
 			}
 			break
 		}
 
 		// Process message based on type
 		g.processAgentMessage(agent, msg)
+		
+		// Update last heartbeat time
+		agent.LastHeartbeat = time.Now()
 	}
 }
 
 // processAgentMessage routes messages to appropriate handlers
 func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
-	log.Printf("DEBUG: Received message type '%s' from agent %s", msg.Type, agent.ID)
 	switch msg.Type {
 	case MessageTypeAuth:
 		g.handleAgentAuth(agent, msg)
@@ -161,8 +186,6 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 		msg.Data["metric_type"] = "vpn"
 	}
 
-	log.Printf("DEBUG: Processing legacy VPN metrics for agent %s, type: %s", agent.ID, metricType)
-	log.Printf("DEBUG: VPN metrics data: %+v", msg.Data)
 
 	// Mark as VPN metric from agent
 	msg.AgentID = agent.ID
@@ -175,7 +198,6 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 	agent.AddMetric(msg)
 
 	// Store latest VPN metrics for real-time forwarding to browser clients
-	log.Printf("DEBUG: Updating latest legacy VPN metrics for agent %s", agent.ID)
 	agent.UpdateLatestMetrics(msg.Data)
 
 	// Forward ONLY actual VPN metrics to Frontend - check for VPN peer data
@@ -192,8 +214,6 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 // handleConsolidatedAgentMetrics processes the new consolidated metrics structure from agents
 func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg GatewayMessage) {
-	log.Printf("DEBUG: Processing consolidated agent metrics from %s", agent.ID)
-	log.Printf("DEBUG: Full consolidated metrics data: %+v", msg.Data)
 	// Mark message as from agent
 	msg.AgentID = agent.ID
 	if msg.Data == nil {
@@ -202,7 +222,8 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 	msg.Data["source"] = "agent"
 
 	// Extract VPN metrics from consolidated structure
-	if vpnData, exists := msg.Data["vpn"].(map[string]interface{}); exists {
+	if vpnRaw, hasVpnKey := msg.Data["vpn"]; hasVpnKey {
+		if vpnData, exists := vpnRaw.(map[string]interface{}); exists {
 		// Extract summary data for Frontend
 		if summary, summaryExists := vpnData["summary"].(map[string]interface{}); summaryExists {
 
@@ -220,15 +241,26 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 			}
 
 			// Also include interfaces data
-			if interfaces, interfacesExist := vpnData["interfaces"].([]interface{}); interfacesExist {
-				frontendMessage["vpn_interfaces"] = interfaces
+			if interfacesRaw, interfacesKeyExist := vpnData["interfaces"]; interfacesKeyExist {
+				if interfaces, interfacesExist := interfacesRaw.([]interface{}); interfacesExist {
+					frontendMessage["vpn_interfaces"] = interfaces
+				} else {
+				}
+			} else {
 			}
+			
 
 
 			// Forward to all browser clients
 			g.forwardConsolidatedMetricsToFrontend(agent.ID, frontendMessage)
 		}
+		} else {
+		}
+	} else {
 	}
+
+	// REMOVED: Redundant second VPN metrics forwarding that was causing duplicate agent_metrics messages
+	// First message (frontendMessage) already contains complete VPN data with vpn_interfaces
 
 	// Store metrics in agent buffer
 	agent.AddMetric(msg)
@@ -246,6 +278,7 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 	g.browserClientsMutex.RLock()
 	defer g.browserClientsMutex.RUnlock()
 
+
 	for client := range g.browserClients {
 		// Send message to browser client via WebSocket
 		message := map[string]interface{}{
@@ -254,6 +287,7 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 		}
 		if err := client.conn.WriteJSON(message); err != nil {
 			log.Printf("Failed to send consolidated metrics to browser client: %v", err)
+		} else {
 		}
 	}
 }
@@ -360,13 +394,11 @@ func (g *Gateway) shouldForwardVPNMetrics(vpnData map[string]interface{}) bool {
 		}
 	}
 
-	log.Printf("DEBUG: Skipping VPN metrics forward - missing connected_peers or vpn_interfaces data")
 	return false
 }
 
 // getMetricValue returns Agent's formatted value if available, otherwise returns fallback
 func getMetricValue(vpnData map[string]interface{}, key string, fallback interface{}) interface{} {
-	log.Printf("getMetricValue searching for '%s' in: %v", key, vpnData)
 
 	// First check root level
 	if value, exists := vpnData[key]; exists && value != nil {
@@ -467,11 +499,9 @@ func (g *Gateway) forwardVPNMetricsToFrontend(agentID string, vpnData map[string
 
 	if !hasTrafficData && !hasConnectedPeersData && !hasVPNPerformanceData {
 		// Skip this metric update - it's system-only data without VPN metrics
-		log.Printf("DEBUG: Skipping VPN forwarding - no VPN data found (traffic:%v, peers:%v, perf:%v)", hasTrafficData, hasConnectedPeersData, hasVPNPerformanceData)
 		return
 	}
 
-	log.Printf("DEBUG: Forwarding VPN metrics - traffic:%v, peers:%v, perf:%v", hasTrafficData, hasConnectedPeersData, hasVPNPerformanceData)
 
 	// Prepare VPN metrics message for Frontend
 	message := map[string]interface{}{
@@ -494,18 +524,6 @@ func (g *Gateway) forwardVPNMetricsToFrontend(agentID string, vpnData map[string
 		},
 	}
 
-	// Get the actual values being sent to frontend
-	actualThroughput := getMetricValue(vpnData, "throughput", calculatedMetrics["throughput"])
-	actualPacketLoss := getMetricValue(vpnData, "packet_loss", calculatedMetrics["packet_loss"])
-	actualLatency := getMetricValue(vpnData, "latency", calculatedMetrics["latency"])
-
-	log.Printf("CRITICAL DEBUG - Gateway getMetricValue results:")
-	log.Printf("  - throughput: agent=%v, calculated=%v, final=%v", vpnData["throughput"], calculatedMetrics["throughput"], actualThroughput)
-	log.Printf("  - packet_loss: agent=%v, calculated=%v, final=%v", vpnData["packet_loss"], calculatedMetrics["packet_loss"], actualPacketLoss)
-	log.Printf("  - latency: agent=%v, calculated=%v, final=%v", vpnData["latency"], calculatedMetrics["latency"], actualLatency)
-
-	log.Printf("DEBUG: Forwarding VPN metrics from agent %s to Frontend - connected_peers: %v, throughput: %v, packet_loss: %v, latency: %v",
-		agentID, connectedPeers, actualThroughput, actualPacketLoss, actualLatency)
 
 	// Broadcast to all Frontend clients
 	g.BroadcastToFrontendClients(message)
@@ -751,5 +769,14 @@ func (g *Gateway) calculateThroughputRate(currentRxBytes, currentTxBytes uint64)
 func (g *Gateway) validateJWTToken(token string) bool {
 	// TODO: Implement proper JWT validation
 	return token != "" // For now, accept any non-empty token
+}
+
+// Helper function to get keys from a map for debugging
+func getKeys(m map[string]interface{}) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
 }
 

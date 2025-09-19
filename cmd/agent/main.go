@@ -43,7 +43,8 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 	// All communication via Gateway WebSocket - no need for HTTP services
 	wsAgent := initWebSocketAgent(serverID, location)
 	metricsCollector := initWSMetricsCollector(serverID, location, wsAgent, vpnManager)
-	wireguardMonitor := initWireGuardMonitor("", serverID) // No DB connection needed
+	// WireGuard monitoring is handled by WSMetricsCollector - no separate monitor needed
+	var wireguardMonitor *wireguard.WireGuardMonitor = nil
 
 	return &Agent{
 		serverID:          serverID,
@@ -111,13 +112,8 @@ func (a *Agent) Start(ctx context.Context) error {
 		log.Printf("WebSocket metrics collector started (5s interval)")
 	}
 
-	// Start WireGuard monitor
-	if a.wireguardMonitor != nil {
-		go func() {
-			a.wireguardMonitor.Start()
-		}()
-		log.Printf("WireGuard monitor started (10s interval)")
-	}
+	// WireGuard monitoring is handled by WSMetricsCollector
+	log.Printf("WireGuard monitoring handled by WebSocket metrics collector")
 
 	// Setup health monitoring
 	if a.monitoringEnabled {
@@ -148,11 +144,8 @@ func (a *Agent) Stop(ctx context.Context) error {
 		log.Println("WebSocket metrics collector stopped")
 	}
 
-	// Stop WireGuard monitor
-	if a.wireguardMonitor != nil {
-		a.wireguardMonitor.Stop()
-		log.Println("WireGuard monitor stopped")
-	}
+	// WireGuard monitoring handled by WSMetricsCollector
+	log.Println("WireGuard monitoring handled by WebSocket metrics collector")
 
 	// Stop VPN manager
 	if err := a.vpnManager.Stop(ctx); err != nil {

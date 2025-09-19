@@ -181,7 +181,6 @@ func (ws *MetricsWebSocketService) collectMetrics() {
 			// DEBUG: Log VPN interface data being sent
 			if len(metrics.VPN.Interfaces) > 0 {
 				for _ = range metrics.VPN.Interfaces {
-					// log.Printf("DEBUG: Sending VPN Interface %s - Connected: %d, Total: %d",
 					//	iface.Name, iface.ConnectedPeers, iface.TotalPeers)
 				}
 			}

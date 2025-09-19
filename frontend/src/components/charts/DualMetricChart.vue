@@ -62,25 +62,13 @@ const { isDark } = useTheme()
 
 // Processed data with history management
 const processedThroughputData = computed(() => {
-  let dataPoints = [...props.throughputData]
-  
-  // Trim if more than maxPoints
-  if (dataPoints.length > props.maxPoints) {
-    dataPoints = dataPoints.slice(-props.maxPoints)
-  }
-  
-  return dataPoints
+  // Return raw data - let parent component manage trimming
+  return [...props.throughputData]
 })
 
 const processedLatencyData = computed(() => {
-  let dataPoints = [...props.latencyData]
-  
-  // Trim if more than maxPoints
-  if (dataPoints.length > props.maxPoints) {
-    dataPoints = dataPoints.slice(-props.maxPoints)
-  }
-  
-  return dataPoints
+  // Return raw data - let parent component manage trimming  
+  return [...props.latencyData]
 })
 
 // Generate time labels for X-axis

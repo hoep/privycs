@@ -391,10 +391,12 @@ watch(performanceMetrics, (newMetrics) => {
     const throughputStr = newMetrics.vpn.throughput.toString()
     
     // Store original string for display
-    if (throughputOriginalValues.value.length >= maxHistoryPoints) {
-      throughputOriginalValues.value.shift()
-    }
     throughputOriginalValues.value.push(throughputStr)
+    
+    // Ensure we never exceed maxHistoryPoints
+    while (throughputOriginalValues.value.length > maxHistoryPoints) {
+      throughputOriginalValues.value.shift() // Remove first (oldest) element
+    }
     
     // More flexible regex to handle various formats: "7 MB/s", "400KB/s", "321 B/s"
     const throughputMatch = throughputStr.match(/([\d.]+)\s*([KMGT]?B)(\/s)?/i)
@@ -442,14 +444,16 @@ watch(performanceMetrics, (newMetrics) => {
   }
 }, { deep: true })
 
-// Helper function to add data points to history
+// Helper function to add data points to history  
 function addToHistory(historyRef: any, value: number) {
   const history = historyRef.value
+  
+  // Add new point
   history.push(value)
   
-  // Keep only last maxHistoryPoints
-  if (history.length > maxHistoryPoints) {
-    history.splice(0, history.length - maxHistoryPoints)
+  // Ensure we never exceed maxHistoryPoints by removing from the beginning
+  while (history.length > maxHistoryPoints) {
+    history.shift() // Remove first (oldest) element
   }
 }
 

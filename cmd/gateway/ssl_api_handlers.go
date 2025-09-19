@@ -24,10 +24,10 @@ func NewSSLAPIHandler(gateway *Gateway) *SSLAPIHandler {
 
 // RegisterSSLRoutes registers all SSL API routes
 func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router) {
-	// Configuration endpoints
-	router.HandleFunc("/api/v1/ssl/config/{domain}", h.GetConfiguration).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/config", h.GetDefaultConfiguration).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/config", h.SaveConfiguration).Methods("POST")
+	// Configuration endpoints with CORS support
+	router.HandleFunc("/api/v1/ssl/config/{domain}", h.GetConfiguration).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/ssl/config", h.GetDefaultConfiguration).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/ssl/config", h.SaveConfiguration).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/ssl/config/{domain}", h.UpdateConfiguration).Methods("PUT")
 	router.HandleFunc("/api/v1/ssl/config/test", h.TestConfiguration).Methods("POST")
 
@@ -37,6 +37,10 @@ func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/renew", h.RenewCertificate).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/deploy", h.DeployCertificate).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/export", h.ExportCertificate).Methods("GET")
+	
+	// Auto-renewal endpoints
+	router.HandleFunc("/api/v1/ssl/auto-renewal/{domain}/status", h.GetAutoRenewalStatus).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/auto-renewal/configure", h.ConfigureAutoRenewal).Methods("POST")
 
 	// Service management endpoints
 	router.HandleFunc("/api/v1/ssl/services/{domain}/status", h.GetServiceStatus).Methods("GET")

@@ -335,6 +335,5 @@ func (ws *MetricsWebSocketService) getActiveNetworkConnections() int {
 		connections += udpCount
 	}
 
-// log.Printf("DEBUG: Active connections - TCP: %d, TCP6: %d, UDP: %d, Total: %d", tcpCount, tcp6Count, udpCount, connections)
 	return connections
 }

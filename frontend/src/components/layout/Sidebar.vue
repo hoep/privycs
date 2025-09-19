@@ -78,7 +78,7 @@
     
     <!-- Bottom User Section (Sticky) -->
     <div class="border-t border-border p-2">
-      <!-- Settings -->
+      <!-- Server Settings -->
       <router-link
         to="/settings"
         v-slot="{ isActive }"

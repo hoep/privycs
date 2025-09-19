@@ -416,6 +416,97 @@ func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {
 	return 0
 }
 
+// GetCurrentMetrics returns the current system metrics data
+func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
+	ctx := context.Background()
+	
+	metrics := make(map[string]interface{})
+	
+	// Get dynamic hostname
+	if hostname, err := os.Hostname(); err == nil {
+		metrics["hostname"] = hostname
+	} else {
+		metrics["hostname"] = "unknown"
+	}
+	
+	// CPU Metrics
+	if cpuPercent, err := cpu.PercentWithContext(ctx, time.Second, false); err == nil && len(cpuPercent) > 0 {
+		metrics["cpu_usage"] = cpuPercent[0]
+	}
+	
+	// Memory Metrics  
+	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
+		metrics["memory_usage"] = memInfo.UsedPercent
+		metrics["memory_total"] = int64(memInfo.Total)
+		metrics["memory_used"] = int64(memInfo.Used)
+		metrics["memory_available"] = int64(memInfo.Available)
+	}
+	
+	// Disk Metrics
+	if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil {
+		metrics["disk_usage"] = diskInfo.UsedPercent
+		metrics["disk_total"] = int64(diskInfo.Total)
+		metrics["disk_used"] = int64(diskInfo.Used)
+		metrics["disk_available"] = int64(diskInfo.Free)
+	}
+	
+	// Load Average
+	if loadInfo, err := load.AvgWithContext(ctx); err == nil {
+		metrics["load_average"] = loadInfo.Load1
+		metrics["load_avg_5m"] = loadInfo.Load5
+		metrics["load_avg_15m"] = loadInfo.Load15
+	}
+	
+	// Process Count
+	metrics["process_count"] = runtime.NumGoroutine()
+	metrics["cpu_cores"] = runtime.NumCPU()
+	
+	// Connected Agents Count
+	smc.connectedAgentsMu.RLock()
+	metrics["connected_agents"] = smc.connectedAgents
+	smc.connectedAgentsMu.RUnlock()
+	
+	// Active Network Connections
+	metrics["active_connections"] = smc.getActiveNetworkConnections()
+	
+	// Network Metrics - ONLY eth0, exclude loopback
+	if netStats, err := net.IOCountersWithContext(ctx, true); err == nil && len(netStats) > 0 {
+		// Find eth0 interface (exclude loopback which has massive internal traffic)
+		var eth0Stats *net.IOCountersStat
+		for i, stat := range netStats {
+			if stat.Name == "eth0" {
+				eth0Stats = &netStats[i]
+				break
+			}
+		}
+
+		if eth0Stats != nil {
+			metrics["network_bytes_received"] = eth0Stats.BytesRecv
+			metrics["network_bytes_sent"] = eth0Stats.BytesSent
+			metrics["network_packets_recv"] = eth0Stats.PacketsRecv
+			metrics["network_packets_sent"] = eth0Stats.PacketsSent
+		} else {
+			// Fallback: exclude loopback, sum other interfaces
+			var totalRX, totalTX, totalPktsRX, totalPktsTX uint64
+			for _, stat := range netStats {
+				if stat.Name != "lo" && stat.Name != "loopback" {
+					totalRX += stat.BytesRecv
+					totalTX += stat.BytesSent
+					totalPktsRX += stat.PacketsRecv
+					totalPktsTX += stat.PacketsSent
+				}
+			}
+			metrics["network_bytes_received"] = totalRX
+			metrics["network_bytes_sent"] = totalTX
+			metrics["network_packets_recv"] = totalPktsRX
+			metrics["network_packets_sent"] = totalPktsTX
+		}
+	}
+	
+	metrics["timestamp"] = time.Now()
+	return metrics
+}
+
 // ORIGINAL FUNCTION COMMENTED OUT FOR REFERENCE
 /*
 func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {

@@ -13,7 +13,6 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 	_ "github.com/lib/pq"
-	"github.com/rs/cors"
 )
 
 var (
@@ -302,7 +301,9 @@ func (g *Gateway) Start() error {
 	router.HandleFunc("/api/servers", g.apiHandlers.HandleServers)
 	router.HandleFunc("/api/interfaces", g.apiHandlers.HandleInterfaces)
 	router.HandleFunc("/api/v1/latency", g.latencyMonitor.HandleLatencyAPI)
+	router.HandleFunc("/api/v1/config", g.apiHandlers.HandleConfig).Methods("GET", "OPTIONS")
 	router.HandleFunc("/health", g.apiHandlers.HandleHealth)
+	router.HandleFunc("/api/health", g.apiHandlers.HandleHealth)
 
 	// Admin endpoints for certificate management
 	router.HandleFunc("/api/v1/admin/reload-certs", g.apiHandlers.HandleReloadCertificates).Methods("POST")
@@ -341,15 +342,9 @@ func (g *Gateway) Start() error {
 		log.Println("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
 	}
 
-	// Configure CORS
-	c := cors.New(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:3000", "http://localhost:3002", "http://10.100.10.150:3000", "http://10.100.10.150:3002", "https://localhost:3000"},
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"*"},
-		AllowCredentials: true,
-	})
-
-	handler := c.Handler(router)
+	// CORS is handled by nginx reverse proxy
+	// No need for CORS middleware in the gateway
+	handler := router
 
 	// Configure HTTPS server
 	g.httpServer = &http.Server{

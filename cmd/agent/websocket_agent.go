@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/tls"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"os/exec"
@@ -169,6 +170,12 @@ func (w *WebSocketAgent) messageHandler() {
 	conn := w.conn
 	w.mutex.RUnlock()
 
+	// Check for nil connection to prevent panic
+	if conn == nil {
+		log.Printf("WebSocket connection is nil, returning from messageHandler")
+		return
+	}
+
 	for {
 		var msg GatewayMessage
 		err := conn.ReadJSON(&msg)
@@ -235,7 +242,6 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 func (w *WebSocketAgent) handleHeartbeat(msg GatewayMessage) {
 	// FIXED: Don't respond to heartbeats to avoid ping-pong loop
 	// Just acknowledge receipt - no response needed
-// log.Printf("DEBUG: Received heartbeat from gateway at %v", msg.Timestamp)
 }
 
 // handleConfig handles configuration updates
@@ -465,17 +471,13 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 // SendMetrics sends metrics to gateway
 func (w *WebSocketAgent) SendMetrics(metrics interface{}) error {
 	if !w.authenticated {
-// log.Printf("DEBUG: SendMetrics failed - not authenticated with gateway")
 		return fmt.Errorf("not authenticated with gateway")
 	}
 
-// log.Printf("DEBUG: SendMetrics called - sending to metricsCh")
 	select {
 	case w.metricsCh <- metrics:
-// log.Printf("DEBUG: Metrics sent to channel successfully")
 		return nil
 	default:
-// log.Printf("DEBUG: SendMetrics failed - metrics channel full")
 		return fmt.Errorf("metrics channel full")
 	}
 }
@@ -517,7 +519,6 @@ func (w *WebSocketAgent) metricsSender() {
 		select {
 		case metrics := <-w.metricsCh:
 			if w.authenticated {
-// log.Printf("DEBUG: metricsSender - sending metrics message to gateway (auth: %v)", w.authenticated)
 				// Convert metrics to map[string]interface{} safely
 				var metricsData map[string]interface{}
 				if data, ok := metrics.(map[string]interface{}); ok {
@@ -536,13 +537,10 @@ func (w *WebSocketAgent) metricsSender() {
 
 				if err := w.sendMessage(msg); err != nil {
 // log.Printf("Failed to send metrics: %v", err)
-// log.Printf("DEBUG: Setting authenticated = false due to send error")
 					w.authenticated = false // Reset auth on send failure
 				} else {
-// log.Printf("DEBUG: Metrics message sent to gateway successfully")
 				}
 			} else {
-// log.Printf("DEBUG: metricsSender - skipping metrics (not authenticated - auth: %v)", w.authenticated)
 			}
 		case status := <-w.statusCh:
 			if w.authenticated {

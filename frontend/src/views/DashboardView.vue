@@ -60,10 +60,11 @@
               <div 
                 :class="[
                   'p-3 rounded-xl transition-all duration-300 group-hover:scale-110',
-                  index === 0 ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white' : '',
-                  index === 1 ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white' : '',
-                  index === 2 ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-white' : '',
-                  index === 3 ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white' : ''
+                  index === 0 ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white' : 
+                  index === 1 ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white' : 
+                  index === 2 ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-white' : 
+                  index === 3 ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white' : 
+                  'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
                 ]"
               >
                 <component :is="stat.icon" class="h-6 w-6" />
@@ -92,7 +93,55 @@
 
           <!-- Value display with more space -->
           <div class="mb-4">
-            <div v-if="stat.splitData" class="grid grid-cols-2 gap-3">
+            <!-- System Health Detailed View -->
+            <div v-if="index === 2 && stat.healthDetails">
+              <div class="space-y-2">
+                <div 
+                  v-for="detail in stat.healthDetails" 
+                  :key="detail.name"
+                  class="flex items-center justify-between py-1"
+                >
+                  <div class="flex items-center space-x-2">
+                    <!-- Status Icon -->
+                    <div 
+                      :class="[
+                        'w-4 h-4 rounded-full flex items-center justify-center text-white text-xs font-bold',
+                        detail.status === 'good' ? 'bg-emerald-500' : '',
+                        detail.status === 'warning' ? 'bg-amber-500' : '',
+                        detail.status === 'critical' ? 'bg-orange-500' : '',
+                        detail.status === 'error' ? 'bg-red-500' : '',
+                        detail.status === 'unknown' ? 'bg-gray-400' : ''
+                      ]"
+                    >
+                      <span v-if="detail.status === 'good'">✓</span>
+                      <span v-else-if="detail.status === 'warning'">!</span>
+                      <span v-else-if="detail.status === 'critical'">!</span>
+                      <span v-else-if="detail.status === 'error'">✗</span>
+                      <span v-else>?</span>
+                    </div>
+                    <!-- Criterion Name -->
+                    <span class="text-xs font-medium text-gray-600 dark:text-gray-400">
+                      {{ detail.name }}
+                    </span>
+                  </div>
+                  <!-- Status Value -->
+                  <span 
+                    :class="[
+                      'text-xs font-medium',
+                      detail.status === 'good' ? 'text-emerald-600 dark:text-emerald-400' : '',
+                      detail.status === 'warning' ? 'text-amber-600 dark:text-amber-400' : '',
+                      detail.status === 'critical' ? 'text-orange-600 dark:text-orange-400' : '',
+                      detail.status === 'error' ? 'text-red-600 dark:text-red-400' : '',
+                      detail.status === 'unknown' ? 'text-gray-500 dark:text-gray-400' : ''
+                    ]"
+                  >
+                    {{ detail.value }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <!-- Split Data (RX/TX) -->
+            <div v-else-if="stat.splitData" class="grid grid-cols-2 gap-3">
               <!-- RX (Down) - Mini Card -->
               <div class="p-3 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg">
                 <div class="flex items-center justify-center space-x-1 mb-1">
@@ -114,6 +163,48 @@
                 </p>
               </div>
             </div>
+            <!-- VPN Status Card - Combined VPN Endpoints and Connected Users -->
+            <div v-else-if="stat.name === 'VPN Status'" class="space-y-4">
+              <!-- VPN Endpoints Row -->
+              <div class="flex items-center space-x-3">
+                <SignalIcon class="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                <span class="text-sm font-medium text-gray-600 dark:text-gray-300">VPN Endpoints</span>
+                <p class="text-2xl font-bold text-gray-900 dark:text-white ml-auto">
+                  {{ stat.vpnEndpoints }}
+                </p>
+              </div>
+              
+              <!-- WireGuard/OpenVPN Mini Cards directly under VPN Endpoints -->
+              <div v-if="stat.vpnBreakdown && stat.vpnBreakdown.total > 0" class="grid grid-cols-2 gap-3">
+                <!-- WireGuard -->
+                <div class="flex items-center space-x-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                  <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-medium text-blue-700 dark:text-blue-300">WireGuard</p>
+                    <p class="text-sm font-bold text-blue-900 dark:text-blue-100">{{ stat.vpnBreakdown.wireguard }}</p>
+                  </div>
+                </div>
+                
+                <!-- OpenVPN -->
+                <div class="flex items-center space-x-2 p-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
+                  <div class="w-2 h-2 bg-emerald-500 rounded-full"></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">OpenVPN</p>
+                    <p class="text-sm font-bold text-emerald-900 dark:text-emerald-100">{{ stat.vpnBreakdown.openvpn }}</p>
+                  </div>
+                </div>
+              </div>
+              
+              <!-- Connected Users Row - now at the bottom -->
+              <div class="flex items-center space-x-3">
+                <UsersIcon class="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+                <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Connected Users</span>
+                <p class="text-2xl font-bold text-gray-900 dark:text-white ml-auto">
+                  {{ stat.connectedUsers }}
+                </p>
+              </div>
+            </div>
+            <!-- Regular Value Display -->
             <p v-else class="text-3xl font-bold text-gray-900 dark:text-white">
               {{ stat.value }}
             </p>
@@ -159,14 +250,13 @@
             </div>
           </div>
           
-          <!-- Progress bar at bottom spanning full width -->
-          <div v-if="stat.progress !== undefined">
+          <!-- Progress bar at bottom spanning full width (skip VPN Status card) -->
+          <div v-if="stat.progress !== undefined && stat.name !== 'VPN Status'">
             <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
               <div
                 :class="[
                   'h-2 rounded-full transition-all duration-700',
                   index === 0 ? 'bg-gradient-to-r from-blue-500 to-blue-600' : '',
-                  index === 1 ? 'bg-gradient-to-r from-emerald-500 to-emerald-600' : '',
                   index === 2 ? 'bg-gradient-to-r from-amber-500 to-amber-600' : '',
                   index === 3 ? 'bg-gradient-to-r from-purple-500 to-purple-600' : ''
                 ]"
@@ -425,18 +515,22 @@ import {
   PlusIcon,
   UserPlusIcon,
   ShieldCheckIcon,
+  SignalIcon,
+  ComputerDesktopIcon,
+  UsersIcon,
 } from '@heroicons/vue/24/outline'
 
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
-import { API_ENDPOINTS, apiRequest } from '@/config/api'
+import { API_ENDPOINTS, apiRequest, buildApiUrl, getAPIBaseURL } from '@/config/api'
 import sslConfigAPI from '@/services/sslConfigApi'
 
-// Initialize real-time metrics
+// Initialize real-time metrics via gateway
 const { 
   metrics: currentMetrics, 
   performanceMetrics,
+  vpnMetrics, // Import vpnMetrics for direct agent VPN data access
   isConnected,
   connect
 } = useRealtimeMetrics()
@@ -470,22 +564,30 @@ const stats = ref([
     icon: ServerIcon
   },
   {
-    name: 'Connected Users', 
-    value: computed(() => {
-      // ONLY USE REAL VPN PEER DATA from WebSocket - no fallback
-      // Use 'connections' field (not 'connected_peers') from performanceMetrics
-      const connected = performanceMetrics.value?.vpn?.connections || 0;
-      
-      // Debug: Connected Users field mapping
-      
-      return connected.toString();
+    name: 'VPN Status', 
+    // Show both VPN Endpoints and Connected Users
+    vpnEndpoints: computed(() => {
+      const agentVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+      return agentVpnInterfaces.length
     }),
-    progress: computed(() => {
-      const connected = currentMetrics.value?.system?.connected_agents || 0
-      // Progress based on connected users (max 20 for scale)
-      return Math.min(100, (connected / 20) * 100)
+    connectedUsers: computed(() => {
+      const connected = performanceMetrics.value?.vpn?.connections || vpnMetrics.value?.connected_peers || 0
+      return connected
     }),
-    progressLabel: 'Active Connections',
+    // VPN breakdown for mini cards
+    vpnBreakdown: computed(() => {
+      const agentVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+      
+      if (agentVpnInterfaces && Array.isArray(agentVpnInterfaces) && agentVpnInterfaces.length > 0) {
+        return {
+          total: agentVpnInterfaces.length,
+          wireguard: agentVpnInterfaces.filter(i => i.name?.startsWith('wg')).length,
+          openvpn: agentVpnInterfaces.filter(i => i.name?.startsWith('tun')).length
+        }
+      }
+      
+      return { total: 0, wireguard: 0, openvpn: 0 }
+    }),
     change: null,
     changeType: 'increase',
     icon: UserGroupIcon
@@ -541,6 +643,66 @@ const stats = ref([
       return 0
     }),
     progressLabel: 'System Status',
+    healthDetails: computed(() => {
+      if (!currentMetrics.value?.system) {
+        return [
+          { name: 'CPU Usage', status: 'unknown', value: 'N/A' },
+          { name: 'Memory Usage', status: 'unknown', value: 'N/A' },
+          { name: 'SSL Certificate', status: 'unknown', value: 'N/A' },
+          { name: 'VPN Service', status: 'unknown', value: 'N/A' }
+        ]
+      }
+      
+      const cpu = currentMetrics.value.system.cpu_usage || 0
+      const memory = currentMetrics.value.system.memory_usage || 0
+      const sslStatus = sslHealth.value
+      
+      const details = []
+      
+      // CPU Health
+      details.push({
+        name: 'CPU Usage',
+        status: cpu <= 60 ? 'good' : cpu <= 75 ? 'warning' : cpu <= 90 ? 'critical' : 'error',
+        value: `${cpu.toFixed(1)}%`
+      })
+      
+      // Memory Health  
+      details.push({
+        name: 'Memory Usage',
+        status: memory <= 75 ? 'good' : memory <= 85 ? 'warning' : memory <= 95 ? 'critical' : 'error',
+        value: `${memory.toFixed(1)}%`
+      })
+      
+      // SSL Health
+      let sslStatusText = 'Valid'
+      let sslHealthStatus = 'good'
+      if (sslStatus === 'invalid' || sslStatus === 'no_certificate') {
+        sslStatusText = 'Invalid'
+        sslHealthStatus = 'error'
+      } else if (sslStatus === 'expires_soon') {
+        sslStatusText = 'Expires Soon'
+        sslHealthStatus = 'critical'
+      } else if (sslStatus === 'expires_warning') {
+        sslStatusText = 'Expires Warning'
+        sslHealthStatus = 'warning'
+      }
+      
+      details.push({
+        name: 'SSL Certificate',
+        status: sslHealthStatus,
+        value: sslStatusText
+      })
+      
+      // VPN Service Health (based on connected agents)
+      const connectedAgents = currentMetrics.value.system.connected_agents || 0
+      details.push({
+        name: 'VPN Service',
+        status: connectedAgents > 0 ? 'good' : 'warning',
+        value: connectedAgents > 0 ? 'Active' : 'No Agents'
+      })
+      
+      return details
+    }),
     change: null,
     changeType: 'increase',
     icon: GlobeAltIcon
@@ -574,16 +736,9 @@ const stats = ref([
   }
 ])
 
-// API Configuration
-const getApiBaseUrl = () => {
-  const apiHost = import.meta.env.VITE_API_HOST || window.location.hostname
-  const apiPort = import.meta.env.VITE_API_PORT || '8090'
-  return `http://${apiHost}:${apiPort}/api`
-}
-
-// Latency monitoring
+// Latency monitoring - use same-origin for iOS CORS fix (v5.0)
 const getLatencyApiUrl = () => {
-  return `${getApiBaseUrl()}/v1/latency`
+  return '/api/v1/latency'
 }
 
 const updateLatencyData = async () => {
@@ -770,24 +925,24 @@ const updateServerListFromMetrics = (newMetrics: any) => {
 }
 
 // Calculate system health score
-const calculateHealthScore = (systemMetrics: any) => {
+const calculateHealthScore = (systemData: any) => {
   
   let score = 100
   
   // CPU impact
-  if (systemMetrics.cpu?.usage > 90) score -= 30
-  else if (systemMetrics.cpu?.usage > 75) score -= 15
-  else if (systemMetrics.cpu?.usage > 60) score -= 5
+  if (systemData.cpu?.usage > 90) score -= 30
+  else if (systemData.cpu?.usage > 75) score -= 15
+  else if (systemData.cpu?.usage > 60) score -= 5
   
   // Memory impact
-  if (systemMetrics.memory?.used_percent > 95) score -= 25
-  else if (systemMetrics.memory?.used_percent > 85) score -= 10
-  else if (systemMetrics.memory?.used_percent > 75) score -= 5
+  if (systemData.memory?.used_percent > 95) score -= 25
+  else if (systemData.memory?.used_percent > 85) score -= 10
+  else if (systemData.memory?.used_percent > 75) score -= 5
   
   // VPN impact
-  if (systemMetrics.vpn?.active_connections === 0) score -= 10
-  else if (systemMetrics.vpn?.performance?.packet_loss_percent > 5) score -= 15
-  else if (systemMetrics.vpn?.performance?.latency_ms > 100) score -= 10
+  if (systemData.vpn?.active_connections === 0) score -= 10
+  else if (systemData.vpn?.performance?.packet_loss_percent > 5) score -= 15
+  else if (systemData.vpn?.performance?.latency_ms > 100) score -= 10
   
   return Math.max(0, Math.min(100, Math.round(score)))
 }
@@ -837,7 +992,7 @@ const updateNetworkActivityFallback = () => {
 // Load VPN data from Gateway API as fallback
 const loadVpnDataFallback = async () => {
   try {
-    const response = await fetch(`${getApiBaseUrl()}/metrics/current`)
+    const response = await fetch(`${getAPIBaseURL()}/metrics/current`)
     if (response.ok) {
       const data = await response.json()
       if (data.vpn && data.vpn.summary) {
@@ -912,7 +1067,7 @@ const loadSSLHealth = async () => {
 
 const loadServersData = async () => {
   try {
-    const response = await fetch(`${getApiBaseUrl()}/agents`)
+    const response = await fetch('/api/agents')
     if (!response.ok) {
       console.warn('Agents API not available')
       return

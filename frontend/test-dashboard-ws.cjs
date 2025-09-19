@@ -1,0 +1,1 @@
+const WebSocket = require("ws"); const ws = new WebSocket("wss://gateway.privycs.com/ws/metrics"); ws.on("open", () => { console.log("✅ Dashboard WebSocket Connected"); ws.close(); }); ws.on("error", (err) => console.log("❌ Dashboard WebSocket Error:", err.message)); ws.on("close", () => process.exit(0)); setTimeout(() => process.exit(1), 5000);
