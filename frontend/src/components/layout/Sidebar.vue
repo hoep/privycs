@@ -136,7 +136,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   HomeIcon,
@@ -170,7 +170,23 @@ const emit = defineEmits<{
 const router = useRouter()
 
 // Navigation items
-const navigationItems = [
+// Real server count from API
+const serverCount = ref(0)
+
+// Load server count from API
+const loadServerCount = async () => {
+  try {
+    const response = await fetch('/api/servers')
+    if (response.ok) {
+      const data = await response.json()
+      serverCount.value = data.length
+    }
+  } catch (error) {
+    console.error('Failed to load server count:', error)
+  }
+}
+
+const navigationItems = computed(() => [
   {
     name: 'Home',
     to: '/dashboard',
@@ -180,7 +196,7 @@ const navigationItems = [
     name: 'Servers',
     to: '/servers',
     icon: ServerIcon,
-    badge: '3', // Example badge
+    badge: serverCount.value > 0 ? serverCount.value.toString() : null,
   },
   {
     name: 'Interfaces',
@@ -218,7 +234,7 @@ const navigationItems = [
     to: '/docs',
     icon: DocumentTextIcon,
   },
-]
+])
 
 // User info (will come from store in production)
 const userName = computed(() => 'Privycs Maintainer')
@@ -232,6 +248,11 @@ const userInitials = computed(() => {
 const handleNavClick = (to: string) => {
   router.push(to)
 }
+
+// Load server count on mount
+onMounted(() => {
+  loadServerCount()
+})
 </script>
 
 <style scoped>

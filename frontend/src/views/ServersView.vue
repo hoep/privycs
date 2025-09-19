@@ -7,7 +7,7 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <!-- Server Stats -->
-      <div class="lg:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="lg:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div class="stat-card">
           <div class="stat-icon bg-primary-100 text-primary-600">
             <ServerIcon class="h-6 w-6" />
@@ -15,6 +15,27 @@
           <div>
             <div class="stat-value">{{ servers.length }}</div>
             <div class="stat-label">Active Servers</div>
+          </div>
+        </div>
+        <!-- VPN Endpoints Card (2nd position) -->
+        <div class="stat-card">
+          <div class="stat-icon bg-purple-100 text-purple-600">
+            <SignalIcon class="h-6 w-6" />
+          </div>
+          <div>
+            <div class="stat-value">{{ vpnEndpoints }}</div>
+            <div class="stat-label">VPN Endpoints</div>
+            <!-- WireGuard/OpenVPN breakdown -->
+            <div v-if="vpnBreakdown.total > 0" class="flex items-center space-x-3 mt-2">
+              <div class="flex items-center space-x-1">
+                <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
+                <span class="text-xs text-text-secondary">WG: {{ vpnBreakdown.wireguard }}</span>
+              </div>
+              <div class="flex items-center space-x-1">
+                <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                <span class="text-xs text-text-secondary">OpenVPN: {{ vpnBreakdown.openvpn }}</span>
+              </div>
+            </div>
           </div>
         </div>
         <div class="stat-card">
@@ -106,19 +127,28 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import {
   ServerIcon,
   GlobeAltIcon,
   ChartBarIcon,
   PlusIcon,
   Cog6ToothIcon,
-  DocumentIcon
+  DocumentIcon,
+  SignalIcon
 } from '@heroicons/vue/24/outline'
+import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
+
+// Initialize real-time metrics via WebSocket (same as Dashboard)
+const { 
+  performanceMetrics,
+  vpnMetrics, // VPN data from WebSocket
+  isConnected,
+  connect
+} = useRealtimeMetrics()
 
 // Real server data from API
 const servers = ref([])
-const connectedClients = ref(0)
 const totalBandwidth = ref('0 B')
 
 // Load real server data from API
@@ -132,16 +162,12 @@ const loadServersData = async () => {
     const data = await response.json()
     servers.value = data.map((server: any) => ({
       id: server.id,
-      name: server.name,
+      name: server.id, // Use id as name since name field doesn't exist
       location: server.location,
-      status: server.status === 'running' ? 'online' : 'offline',
-      clients: server.connectedUsers
+      status: server.authenticated ? 'online' : 'offline',
+      clients: 0 // Will be loaded from VPN metrics
     }))
     
-    // Calculate totals from real data
-    connectedClients.value = servers.value.reduce((total: number, server: any) => total + server.clients, 0)
-    totalBandwidth.value = servers.value.length > 0 ? 
-      servers.value.reduce((total: string, server: any) => server.traffic || '0 B', '0 B') : '0 B'
     
   } catch (error) {
     console.error('Failed to load servers data:', error)
@@ -149,8 +175,70 @@ const loadServersData = async () => {
   }
 }
 
+// VPN Endpoints computed properties (from Dashboard logic)
+const vpnEndpoints = computed(() => {
+  const agentVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+  return agentVpnInterfaces.length
+})
+
+const connectedClients = computed(() => {
+  // Use Dashboard logic: try performance metrics first, then VPN metrics
+  const connected = performanceMetrics.value?.vpn?.connections || vpnMetrics.value?.connected_peers || 0
+  return connected
+})
+
+const vpnBreakdown = computed(() => {
+  const agentVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+  
+  if (agentVpnInterfaces && Array.isArray(agentVpnInterfaces) && agentVpnInterfaces.length > 0) {
+    return {
+      total: agentVpnInterfaces.length,
+      wireguard: agentVpnInterfaces.filter(i => i.name?.startsWith('wg')).length,
+      openvpn: agentVpnInterfaces.filter(i => i.name?.startsWith('tun')).length
+    }
+  }
+  
+  return { total: 0, wireguard: 0, openvpn: 0 }
+})
+
+// Auto-refresh when VPN metrics change (reactive updates)
+watch(vpnMetrics, (newMetrics) => {
+  if (newMetrics) {
+    // Auto-update total bandwidth when VPN metrics change
+    const interfaces = newMetrics?.vpn_interfaces || newMetrics?.interfaces || []
+    if (interfaces.length > 0) {
+      // Calculate total bandwidth from active interfaces
+      const totalThroughput = interfaces.reduce((total, iface) => {
+        const rx = iface.throughput?.rx || 0
+        const tx = iface.throughput?.tx || 0
+        return total + rx + tx
+      }, 0)
+      
+      // Format bandwidth display
+      if (totalThroughput > 0) {
+        totalBandwidth.value = formatBandwidth(totalThroughput)
+      }
+    }
+  }
+}, { deep: true })
+
+// Format bandwidth helper
+const formatBandwidth = (bytesPerSecond) => {
+  if (bytesPerSecond >= 1024 * 1024 * 1024) {
+    return `${(bytesPerSecond / (1024 * 1024 * 1024)).toFixed(1)} GB/s`
+  } else if (bytesPerSecond >= 1024 * 1024) {
+    return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`
+  } else if (bytesPerSecond >= 1024) {
+    return `${(bytesPerSecond / 1024).toFixed(1)} KB/s`
+  } else {
+    return `${bytesPerSecond.toFixed(0)} B/s`
+  }
+}
+
 onMounted(() => {
   loadServersData()
+  // Connect to WebSocket for real-time VPN metrics (same as Dashboard)
+  connect()
 })
 </script>
 
