@@ -49,10 +49,10 @@ func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 		return stats
 	}
 
-	// Parse wg show output to count active/total peers per interface
+	// Parse wg show output to count active/total peers and aggregate traffic per interface
 	lines := strings.Split(string(output), "\n")
 	var currentInterface string
-	interfaceStats := make(map[string]map[string]int)
+	interfaceStats := make(map[string]map[string]interface{})
 
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -62,9 +62,13 @@ func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 			parts := strings.Fields(line)
 			if len(parts) >= 2 {
 				currentInterface = parts[1]
-				interfaceStats[currentInterface] = map[string]int{
-					"connected": 0,
-					"total":     0,
+				interfaceStats[currentInterface] = map[string]interface{}{
+					"connected":       0,
+					"total":          0,
+					"bytes_received": int64(0),
+					"bytes_sent":     int64(0),
+					"throughput_mbps": 0.0,
+					"latency_ms":     0.0,
 				}
 			}
 			continue
@@ -72,7 +76,9 @@ func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 
 		// Peer line: "peer: ABC123..."
 		if strings.HasPrefix(line, "peer:") && currentInterface != "" {
-			interfaceStats[currentInterface]["total"]++
+			if iface, exists := interfaceStats[currentInterface]; exists {
+				iface["total"] = iface["total"].(int) + 1
+			}
 			continue
 		}
 
@@ -83,18 +89,39 @@ func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 
 			// Consider peer active if handshake is recent (< 5 minutes)
 			if avm.isHandshakeActive(handshakeText) {
-				interfaceStats[currentInterface]["connected"]++
+				if iface, exists := interfaceStats[currentInterface]; exists {
+					iface["connected"] = iface["connected"].(int) + 1
+				}
+			}
+		}
+
+		// Transfer line: "transfer: 1.47 MiB received, 1.34 MiB sent"
+		if strings.Contains(line, "transfer:") && currentInterface != "" {
+			transferText := strings.Split(line, "transfer:")[1]
+			transferText = strings.TrimSpace(transferText)
+			
+			if iface, exists := interfaceStats[currentInterface]; exists {
+				rxBytes, txBytes := avm.parseTransferLine(transferText)
+				iface["bytes_received"] = iface["bytes_received"].(int64) + rxBytes
+				iface["bytes_sent"] = iface["bytes_sent"].(int64) + txBytes
 			}
 		}
 	}
 
 	// Convert to expected format
-	for ifaceName, counts := range interfaceStats {
+	for ifaceName, ifaceData := range interfaceStats {
 		stats = append(stats, map[string]interface{}{
 			"name":            ifaceName,
 			"type":            "wireguard",
-			"connected_peers": counts["connected"],
-			"total_peers":     counts["total"],
+			"connected_peers": ifaceData["connected"],
+			"total_peers":     ifaceData["total"],
+			"bytes_received":  ifaceData["bytes_received"],
+			"bytes_sent":      ifaceData["bytes_sent"],
+			"throughput_mbps": ifaceData["throughput_mbps"],
+			"latency_ms":      ifaceData["latency_ms"],
+			"status":          "active",
+			"last_handshake":  time.Now(),
+			"packet_loss_percent": 0,
 		})
 	}
 
@@ -131,6 +158,66 @@ func (avm *AgentVPNManager) isHandshakeActive(handshakeText string) bool {
 
 	// Everything else (hours, days) is inactive
 	return false
+}
+
+// parseTransferLine parses WireGuard transfer line like "1.47 MiB received, 1.34 MiB sent"
+func (avm *AgentVPNManager) parseTransferLine(transferText string) (rxBytes int64, txBytes int64) {
+	// Split by comma to get received and sent parts
+	parts := strings.Split(transferText, ",")
+	
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		
+		if strings.Contains(part, "received") {
+			rxBytes = avm.parseDataSize(part)
+		} else if strings.Contains(part, "sent") {
+			txBytes = avm.parseDataSize(part)
+		}
+	}
+	
+	return rxBytes, txBytes
+}
+
+// parseDataSize converts data size strings like "1.47 MiB received" to bytes
+func (avm *AgentVPNManager) parseDataSize(sizeText string) int64 {
+	// Remove "received" or "sent" suffix
+	sizeText = strings.ReplaceAll(sizeText, "received", "")
+	sizeText = strings.ReplaceAll(sizeText, "sent", "")
+	sizeText = strings.TrimSpace(sizeText)
+	
+	// Split into number and unit
+	parts := strings.Fields(sizeText)
+	if len(parts) != 2 {
+		return 0
+	}
+	
+	// Parse the number
+	value, err := strconv.ParseFloat(parts[0], 64)
+	if err != nil {
+		return 0
+	}
+	
+	unit := strings.ToLower(parts[1])
+	
+	// Convert to bytes based on unit
+	switch unit {
+	case "b":
+		return int64(value)
+	case "kib":
+		return int64(value * 1024)
+	case "mib":
+		return int64(value * 1024 * 1024)
+	case "gib":
+		return int64(value * 1024 * 1024 * 1024)
+	case "kb":
+		return int64(value * 1000)
+	case "mb":
+		return int64(value * 1000 * 1000)
+	case "gb":
+		return int64(value * 1000 * 1000 * 1000)
+	default:
+		return 0
+	}
 }
 
 // DeploymentStatus represents the deployment status of VPN services

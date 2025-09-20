@@ -52,7 +52,7 @@ func LoadConfig() (*GatewayConfig, error) {
 					Port:               8090,      // Default to development port
 					TLSEnabled:         false,     // Default to TLS disabled for development
 					HeartbeatInterval:  60 * time.Second,
-					MetricsWriteBuffer: 10,
+					MetricsWriteBuffer: 1,
 				}
 
 				if port, ok := gwConfig["port"].(float64); ok {
@@ -109,7 +109,7 @@ func LoadConfig() (*GatewayConfig, error) {
 		TLSEnabled:         true,
 		EnableMTLS:         true,
 		HeartbeatInterval:  60 * time.Second,
-		MetricsWriteBuffer: 10,
+		MetricsWriteBuffer: 1,
 		EnableDebug:        os.Getenv("DEBUG") == "true",
 	}
 

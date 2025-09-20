@@ -73,7 +73,7 @@ async function loadGatewayUrl() {
   
   // Development/localhost - map to localhost with port
   if (hostname === 'localhost' || hostname.startsWith('10.') || hostname.startsWith('192.') || hostname.startsWith('127.')) {
-    return `https://${hostname}:8090`;
+    return `http://${hostname}:8090`;
   }
   
   // Fallback - ALWAYS use nginx routing for privycs domains (including privycs-dev)

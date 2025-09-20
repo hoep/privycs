@@ -229,7 +229,7 @@ func (g *Gateway) GetDashboardStats() map[string]interface{} {
 // GetServerList returns list of production servers (excludes test agents)
 func (g *Gateway) GetServerList() []map[string]interface{} {
 	allAgents := g.GetConnectedAgents()
-	
+
 	// Filter out test agents from production server list
 	productionAgents := make([]map[string]interface{}, 0)
 	for _, agent := range allAgents {
@@ -237,7 +237,7 @@ func (g *Gateway) GetServerList() []map[string]interface{} {
 			productionAgents = append(productionAgents, agent)
 		}
 	}
-	
+
 	log.Printf("DEBUG: Filtered %d production agents from %d total agents", len(productionAgents), len(allAgents))
 	return productionAgents
 }
@@ -248,44 +248,44 @@ func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
 	if !ok {
 		return false
 	}
-	
+
 	location, ok := agent["location"].(string)
 	if !ok {
 		return false
 	}
-	
+
 	// Filter out test agents by ID patterns
 	testIDPatterns := []string{
-		"test-", "lifecycle-", "agent-00", "location-", "error-", 
+		"test-", "lifecycle-", "agent-00", "location-", "error-",
 		"enterprise-location", "custom-location", "privycs-frontend-server",
 	}
-	
+
 	for _, pattern := range testIDPatterns {
 		if strings.Contains(id, pattern) {
 			log.Printf("DEBUG: Filtered out test agent by ID pattern '%s': %s", pattern, id)
 			return false
 		}
 	}
-	
+
 	// Filter out test agents by location patterns
 	testLocationPatterns := []string{
 		"test-location", "location-1", "location-2", "custom-location",
 		"privycs-frontend-server", "test-", "lifecycle-",
 	}
-	
+
 	for _, pattern := range testLocationPatterns {
 		if strings.Contains(location, pattern) {
 			log.Printf("DEBUG: Filtered out test agent by location pattern '%s': %s", pattern, location)
 			return false
 		}
 	}
-	
+
 	// Only allow agents with realistic production patterns
 	// Allow: agent-<hostname>, <hostname>-agent, or direct hostname
 	productionPatterns := []string{
 		"agent-privycs", "privycs-", "-dev", "-prod", "-staging",
 	}
-	
+
 	isProduction := false
 	for _, pattern := range productionPatterns {
 		if strings.Contains(id, pattern) || strings.Contains(location, pattern) {
@@ -293,12 +293,12 @@ func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
 			break
 		}
 	}
-	
+
 	if isProduction {
 		log.Printf("DEBUG: Accepted production agent: ID=%s, Location=%s", id, location)
 		return true
 	}
-	
+
 	log.Printf("DEBUG: Filtered out non-production agent: ID=%s, Location=%s", id, location)
 	return false
 }
@@ -386,6 +386,10 @@ func (g *Gateway) Start() error {
 	serverMetricsAPI := NewServerMetricsAPIHandler(g)
 	serverMetricsAPI.RegisterServerMetricsRoutes(router)
 
+	// Agent metrics API endpoints
+	agentMetricsAPI := NewAgentMetricsAPIHandler(g)
+	agentMetricsAPI.RegisterAgentMetricsRoutes(router)
+
 	// Alert system API endpoints
 	log.Printf("DEBUG: Checking dbManager for route registration - dbManager=%v, db=%v",
 		g.dbManager != nil, g.dbManager != nil && g.dbManager.db != nil)
@@ -406,6 +410,11 @@ func (g *Gateway) Start() error {
 		serverSettingsHandler := NewServerSettingsAPIHandler(g)
 		serverSettingsHandler.RegisterServerSettingsRoutes(router)
 		log.Println("Server settings endpoints registered")
+
+		// Agent metrics API endpoints
+		agentMetricsAPI := NewAgentMetricsAPIHandler(g)
+		agentMetricsAPI.RegisterAgentMetricsRoutes(router)
+		log.Println("Agent metrics endpoints registered")
 
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)

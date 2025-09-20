@@ -54,7 +54,8 @@ func NewWSMetricsCollector(agentID, location string, wsAgent *WebSocketAgent, vp
 func (c *WSMetricsCollector) Start() {
 	// log.Printf("Starting WebSocket metrics collector for agent %s", c.agentID)
 
-	c.collectTicker = time.NewTicker(5 * time.Second)
+	interval := getMetricsCollectionInterval()
+	c.collectTicker = time.NewTicker(interval)
 
 	go func() {
 		for {
@@ -112,7 +113,7 @@ func (c *WSMetricsCollector) collectAndSend() {
 
 	// Add VPN metrics
 	if len(vpnMetrics) > 0 {
-		// Calculate totals
+		// Calculate totals from VPN interface metrics (consistent source)
 		totalConnected := 0
 		totalPeers := 0
 		vpnInterfaces := make([]map[string]interface{}, 0, len(vpnMetrics))
@@ -120,6 +121,24 @@ func (c *WSMetricsCollector) collectAndSend() {
 		for _, metric := range vpnMetrics {
 			totalConnected += metric.ConnectedPeers
 			totalPeers += metric.TotalPeers
+
+			// Convert peer data to interface{} format for JSON
+			peersData := make([]map[string]interface{}, len(metric.Peers))
+			for i, peer := range metric.Peers {
+				peersData[i] = map[string]interface{}{
+					"interface_name":     peer.InterfaceName,
+					"peer_public_key":    peer.PeerPublicKey,
+					"peer_endpoint":      peer.PeerEndpoint,
+					"allowed_ips":        peer.AllowedIPs,
+					"status":             peer.Status,
+					"bytes_received":     peer.BytesReceived,
+					"bytes_sent":         peer.BytesSent,
+					"last_handshake":     peer.LastHandshake,
+					"handshake_ago":      peer.HandshakeAgo,
+					"latency_ms":         peer.LatencyMs,
+					"is_active":          peer.IsActive,
+				}
+			}
 
 			vpnInterface := map[string]interface{}{
 				"name":                metric.InterfaceName,
@@ -133,23 +152,34 @@ func (c *WSMetricsCollector) collectAndSend() {
 				"throughput_mbps":     metric.ThroughputMbps,
 				"latency_ms":          metric.LatencyMs,
 				"packet_loss_percent": metric.PacketLossPercent,
+				"peers":               peersData,
 			}
 			vpnInterfaces = append(vpnInterfaces, vpnInterface)
 		}
 
-		// Get performance metrics from system
-		// Use enterprise-grade parallel latency collection for active peers
-		latencyData := c.collectPeerLatencies()
-		avgLatency := latencyData["average_latency"].(float64)
-		activePeerCount := int(latencyData["active_peers"].(int)) // This should be peer count, not IP count
+		// Calculate average latency from interface metrics (consistent source)
+		totalLatency := 0.0
+		latencyCount := 0
+		for _, metric := range vpnMetrics {
+			if metric.LatencyMs > 0 {
+				totalLatency += metric.LatencyMs
+				latencyCount++
+			}
+		}
+		avgLatency := 0.0
+		if latencyCount > 0 {
+			avgLatency = totalLatency / float64(latencyCount)
+		}
+
+		// Get system performance metrics
 		throughput := c.calculateRealThroughput()
 		packetLoss := c.calculateRealPacketLoss()
 
 		consolidatedMetrics["vpn"] = map[string]interface{}{
 			"summary": map[string]interface{}{
-				"connected_peers": activePeerCount,
-				"total_peers":     totalPeers,
-				"latency":         avgLatency,
+				"connected_peers": totalConnected,  // Use consistent source from interface metrics
+				"total_peers":     totalPeers,      // Use consistent source from interface metrics
+				"latency":         avgLatency,      // Use consistent source from interface metrics
 				"throughput":      throughput,
 				"packet_loss":     packetLoss,
 			},
@@ -789,21 +819,36 @@ func (c *WSMetricsCollector) calculateRealPacketLoss() string {
 }
 
 // VPNInterfaceMetric represents VPN interface metrics with peer counts
-type VPNInterfaceMetric struct {
+type VPNPeerMetric struct {
 	InterfaceName     string    `json:"interface_name"`
-	InterfaceType     string    `json:"interface_type"`
+	PeerPublicKey     string    `json:"peer_public_key"`
+	PeerEndpoint      string    `json:"peer_endpoint"`
+	AllowedIPs        string    `json:"allowed_ips"`
 	Status            string    `json:"status"`
-	ConnectedPeers    int       `json:"connected_peers"`
-	TotalPeers        int       `json:"total_peers"`
 	BytesReceived     uint64    `json:"bytes_received"`
 	BytesSent         uint64    `json:"bytes_sent"`
 	LastHandshake     time.Time `json:"last_handshake"`
-	ThroughputMbps    float64   `json:"throughput_mbps"`
+	HandshakeAgo      string    `json:"handshake_ago"`
 	LatencyMs         float64   `json:"latency_ms"`
-	PacketLossPercent float64   `json:"packet_loss_percent"`
+	IsActive          bool      `json:"is_active"`
 }
 
-// collectVPNInterfaceMetrics collects VPN interface metrics with peer counts using wg show all
+type VPNInterfaceMetric struct {
+	InterfaceName     string           `json:"interface_name"`
+	InterfaceType     string           `json:"interface_type"`
+	Status            string           `json:"status"`
+	ConnectedPeers    int              `json:"connected_peers"`
+	TotalPeers        int              `json:"total_peers"`
+	BytesReceived     uint64           `json:"bytes_received"`
+	BytesSent         uint64           `json:"bytes_sent"`
+	LastHandshake     time.Time        `json:"last_handshake"`
+	ThroughputMbps    float64          `json:"throughput_mbps"`
+	LatencyMs         float64          `json:"latency_ms"`
+	PacketLossPercent float64          `json:"packet_loss_percent"`
+	Peers             []VPNPeerMetric  `json:"peers"`
+}
+
+// collectVPNInterfaceMetrics collects VPN interface metrics with individual peer data using wg show all
 func (c *WSMetricsCollector) collectVPNInterfaceMetrics(ctx context.Context) []*VPNInterfaceMetric {
 	cmd := exec.Command("sudo", "wg", "show", "all")
 	output, err := cmd.Output()
@@ -816,10 +861,8 @@ func (c *WSMetricsCollector) collectVPNInterfaceMetrics(ctx context.Context) []*
 	lines := strings.Split(string(output), "\n")
 
 	var currentInterface string
-	var totalPeers int
-	var activePeers int
-	var lastHandshake time.Time
-	var rxBytes, txBytes uint64
+	var interfacePeers []VPNPeerMetric
+	var currentPeer *VPNPeerMetric
 
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -828,67 +871,270 @@ func (c *WSMetricsCollector) collectVPNInterfaceMetrics(ctx context.Context) []*
 		}
 
 		if strings.HasPrefix(line, "interface: ") {
-			// Process previous interface
+			// Process previous interface if exists
 			if currentInterface != "" {
-				metric := &VPNInterfaceMetric{
-					InterfaceName:     currentInterface,
-					InterfaceType:     "wireguard",
-					Status:            "active",
-					ConnectedPeers:    activePeers,
-					TotalPeers:        totalPeers,
-					BytesReceived:     rxBytes,
-					BytesSent:         txBytes,
-					LastHandshake:     lastHandshake,
-					ThroughputMbps:    0.0, // Calculated elsewhere
-					LatencyMs:         0.0, // Calculated elsewhere
-					PacketLossPercent: 0.0, // Calculated elsewhere
+				// Add the current peer before switching interfaces
+				if currentPeer != nil {
+					log.Printf("DEBUG: Adding peer to interface %s before switching: %s..., IsActive: %v", 
+						currentInterface, currentPeer.PeerPublicKey[:8]+"...", currentPeer.IsActive)
+					interfacePeers = append(interfacePeers, *currentPeer)
 				}
-				metrics = append(metrics, metric)
+				log.Printf("DEBUG: Creating interface metric for %s with %d peers", currentInterface, len(interfacePeers))
+				interfaceMetric := c.createInterfaceMetric(currentInterface, interfacePeers)
+				metrics = append(metrics, interfaceMetric)
 			}
 
 			// Start new interface
 			currentInterface = strings.TrimPrefix(line, "interface: ")
-			totalPeers = 0
-			activePeers = 0
-			lastHandshake = time.Time{}
-			rxBytes = 0
-			txBytes = 0
+			log.Printf("DEBUG: Starting new interface: %s", currentInterface)
+			interfacePeers = []VPNPeerMetric{}
+			currentPeer = nil
 
 		} else if strings.HasPrefix(line, "peer: ") {
-			totalPeers++
-		} else if strings.HasPrefix(line, "latest handshake: ") {
-			handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
-			if c.isRecentHandshake(handshakeStr) {
-				activePeers++
+			// Save previous peer if exists
+			if currentPeer != nil {
+				log.Printf("DEBUG: Adding peer to interface %s: %s..., IsActive: %v", 
+					currentInterface, currentPeer.PeerPublicKey[:8]+"...", currentPeer.IsActive)
+				interfacePeers = append(interfacePeers, *currentPeer)
 			}
-			peerHandshake := c.parseHandshakeTime(line)
-			if peerHandshake.After(lastHandshake) {
-				lastHandshake = peerHandshake
+
+			// Start new peer
+			publicKey := strings.TrimPrefix(line, "peer: ")
+			log.Printf("DEBUG: Starting new peer: %s...", publicKey[:8]+"...")
+			currentPeer = &VPNPeerMetric{
+				InterfaceName: currentInterface,
+				PeerPublicKey: publicKey,
+				Status:        "inactive",
+				IsActive:      false,
 			}
-		} else if strings.HasPrefix(line, "transfer: ") {
-			rxBytes, txBytes = c.parseTransferBytes(line)
+
+		} else if currentPeer != nil {
+			// Parse peer-specific data
+			if strings.HasPrefix(line, "endpoint: ") {
+				currentPeer.PeerEndpoint = strings.TrimPrefix(line, "endpoint: ")
+			} else if strings.HasPrefix(line, "allowed ips: ") {
+				currentPeer.AllowedIPs = strings.TrimPrefix(line, "allowed ips: ")
+			} else if strings.HasPrefix(line, "latest handshake: ") {
+				handshakeStr := strings.TrimPrefix(line, "latest handshake: ")
+				currentPeer.HandshakeAgo = handshakeStr
+				currentPeer.LastHandshake = c.parseHandshakeTime(line)
+				currentPeer.IsActive = c.isRecentHandshake(handshakeStr)
+				
+				// DEBUG: Log handshake parsing
+				log.Printf("DEBUG: Handshake parsing - Interface: %s, Peer: %s, Handshake: '%s', IsActive: %v", 
+					currentInterface, currentPeer.PeerPublicKey[:8]+"...", handshakeStr, currentPeer.IsActive)
+				
+				if currentPeer.IsActive {
+					currentPeer.Status = "active"
+				}
+			} else if strings.HasPrefix(line, "transfer: ") {
+				rxBytes, txBytes := c.parseTransferBytes(line)
+				currentPeer.BytesReceived = rxBytes
+				currentPeer.BytesSent = txBytes
+			}
 		}
 	}
 
-	// Process last interface
+	// Process last peer and interface
+	if currentPeer != nil {
+		log.Printf("DEBUG: Adding final peer to interface %s: %s..., IsActive: %v", 
+			currentInterface, currentPeer.PeerPublicKey[:8]+"...", currentPeer.IsActive)
+		interfacePeers = append(interfacePeers, *currentPeer)
+	}
 	if currentInterface != "" {
-		metric := &VPNInterfaceMetric{
-			InterfaceName:     currentInterface,
-			InterfaceType:     "wireguard",
-			Status:            "active",
-			ConnectedPeers:    activePeers,
-			TotalPeers:        totalPeers,
-			BytesReceived:     rxBytes,
-			BytesSent:         txBytes,
-			LastHandshake:     lastHandshake,
-			ThroughputMbps:    0.0,
-			LatencyMs:         0.0,
-			PacketLossPercent: 0.0,
-		}
-		metrics = append(metrics, metric)
+		log.Printf("DEBUG: Creating interface metric for %s with %d peers", currentInterface, len(interfacePeers))
+		interfaceMetric := c.createInterfaceMetric(currentInterface, interfacePeers)
+		metrics = append(metrics, interfaceMetric)
 	}
 
 	return metrics
+}
+
+// createInterfaceMetric creates interface metrics from peer data - sums traffic, averages latency
+func (c *WSMetricsCollector) createInterfaceMetric(interfaceName string, peers []VPNPeerMetric) *VPNInterfaceMetric {
+	totalPeers := len(peers)
+	activePeers := 0
+	var totalRxBytes, totalTxBytes uint64
+	var lastHandshake time.Time
+	var totalLatency float64
+	var latencyCount int
+
+	// Calculate peer latencies for active peers and collect statistics
+	for i := range peers {
+		peer := &peers[i]
+		
+		// Collect latency for active peers
+		if peer.IsActive && peer.AllowedIPs != "" {
+			latency := c.collectPeerLatency(peer.AllowedIPs)
+			peer.LatencyMs = latency
+			if latency > 0 {
+				totalLatency += latency
+				latencyCount++
+			}
+		}
+		
+		if peer.IsActive {
+			activePeers++
+		}
+		totalRxBytes += peer.BytesReceived
+		totalTxBytes += peer.BytesSent
+		if peer.LastHandshake.After(lastHandshake) {
+			lastHandshake = peer.LastHandshake
+		}
+	}
+
+	// Get real traffic data from /proc/net/dev for this WireGuard interface
+	interfaceTrafficRx, interfaceTrafficTx := c.getInterfaceTrafficBytes(interfaceName)
+	
+	// DEBUG: Log traffic data collection
+	log.Printf("DEBUG: Traffic data for %s - Peer total: RX=%d TX=%d, Interface: RX=%d TX=%d", 
+		interfaceName, totalRxBytes, totalTxBytes, interfaceTrafficRx, interfaceTrafficTx)
+	
+	// Use interface traffic if peer traffic is 0 (which it usually is for WireGuard)
+	if totalRxBytes == 0 && totalTxBytes == 0 && (interfaceTrafficRx > 0 || interfaceTrafficTx > 0) {
+		log.Printf("DEBUG: Using interface traffic data for %s - RX=%d TX=%d", 
+			interfaceName, interfaceTrafficRx, interfaceTrafficTx)
+		totalRxBytes = interfaceTrafficRx
+		totalTxBytes = interfaceTrafficTx
+	}
+
+	// Calculate average latency
+	avgLatency := 0.0
+	if latencyCount > 0 {
+		avgLatency = totalLatency / float64(latencyCount)
+	}
+
+	// Calculate packet loss for this specific interface
+	interfacePacketLoss := c.getInterfacePacketLoss(interfaceName)
+
+	return &VPNInterfaceMetric{
+		InterfaceName:     interfaceName,
+		InterfaceType:     "wireguard",
+		Status:            "active",
+		ConnectedPeers:    activePeers,
+		TotalPeers:        totalPeers,
+		BytesReceived:     totalRxBytes,
+		BytesSent:         totalTxBytes,
+		LastHandshake:     lastHandshake,
+		ThroughputMbps:    0.0, // Calculated elsewhere  
+		LatencyMs:         avgLatency, // Average of peer latencies
+		PacketLossPercent: interfacePacketLoss,
+		Peers:             peers,
+	}
+}
+
+// getInterfaceTrafficBytes reads actual traffic bytes from /proc/net/dev for a specific interface
+func (c *WSMetricsCollector) getInterfaceTrafficBytes(interfaceName string) (uint64, uint64) {
+	file, err := os.Open("/proc/net/dev")
+	if err != nil {
+		return 0, 0
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, interfaceName+":") {
+			fields := strings.Fields(line)
+			if len(fields) >= 10 {
+				rxBytes, _ := strconv.ParseUint(fields[1], 10, 64)
+				txBytes, _ := strconv.ParseUint(fields[9], 10, 64)
+				return rxBytes, txBytes
+			}
+		}
+	}
+	return 0, 0
+}
+
+// getInterfacePacketLoss calculates packet loss percentage for a specific interface
+func (c *WSMetricsCollector) getInterfacePacketLoss(interfaceName string) float64 {
+	file, err := os.Open("/proc/net/dev")
+	if err != nil {
+		return 0.0
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, interfaceName+":") {
+			fields := strings.Fields(line)
+			if len(fields) >= 12 {
+				rxPackets, _ := strconv.ParseUint(fields[2], 10, 64)
+				txPackets, _ := strconv.ParseUint(fields[10], 10, 64)
+				rxErrors, _ := strconv.ParseUint(fields[3], 10, 64)
+				txErrors, _ := strconv.ParseUint(fields[11], 10, 64)
+
+				totalPackets := rxPackets + txPackets
+				totalErrors := rxErrors + txErrors
+
+				if totalPackets > 0 {
+					loss := (float64(totalErrors) / float64(totalPackets)) * 100.0
+					return loss
+				}
+			}
+		}
+	}
+	return 0.0
+}
+
+// collectPeerLatency pings a peer's IP to measure latency
+func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
+	if allowedIPs == "" || allowedIPs == "(none)" {
+		return 0.0
+	}
+
+	// Extract first IP from allowed IPs
+	ips := strings.Split(allowedIPs, ",")
+	for _, ip := range ips {
+		ip = strings.TrimSpace(ip)
+		var targetIP string
+		
+		if strings.Contains(ip, "/32") {
+			// Single host IP - use directly
+			targetIP = strings.Split(ip, "/")[0]
+		} else if strings.Contains(ip, "/24") {
+			// Network range - ping gateway (.1)
+			networkIP := strings.Split(ip, "/")[0]
+			if strings.HasSuffix(networkIP, ".0") {
+				targetIP = strings.TrimSuffix(networkIP, ".0") + ".1"
+			}
+		}
+		
+		if targetIP != "" {
+			return c.pingIP(targetIP)
+		}
+	}
+	
+	return 0.0
+}
+
+// pingIP pings an IP address and returns latency in milliseconds
+func (c *WSMetricsCollector) pingIP(ip string) float64 {
+	cmd := exec.Command("ping", "-c", "1", "-W", "2", ip)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0.0
+	}
+
+	// Parse ping output for latency
+	// Look for "time=X.Xms" pattern
+	outputStr := string(output)
+	lines := strings.Split(outputStr, "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				timeStr = strings.TrimSuffix(timeStr, "ms")
+				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
+					return latency
+				}
+			}
+		}
+	}
+	
+	return 0.0
 }
 
 // isRecentHandshake determines if a handshake time indicates an active connection
@@ -898,30 +1144,54 @@ func (c *WSMetricsCollector) isRecentHandshake(handshakeStr string) bool {
 	}
 
 	// Parse the handshake time string to determine if peer is active
-	// WireGuard shows: "X seconds ago", "X minutes ago", "X hours ago", "X days ago"
-	parts := strings.Fields(handshakeStr)
-	if len(parts) < 2 {
-		return false
+	// WireGuard formats: "X seconds ago", "X minutes ago", "X minute, Y seconds ago", "X hours ago", "X days ago"
+	
+	// Use 3 minutes (180 seconds) threshold for consistency with collectActiveLatencies()
+	totalSeconds := c.parseHandshakeToSeconds(handshakeStr)
+	return totalSeconds >= 0 && totalSeconds <= 180
+}
+
+// parseHandshakeToSeconds parses handshake strings and returns total seconds elapsed
+func (c *WSMetricsCollector) parseHandshakeToSeconds(handshakeStr string) int {
+	if handshakeStr == "" || handshakeStr == "never" {
+		return -1
 	}
 
-	// Get the numeric value
-	value, err := strconv.Atoi(parts[0])
-	if err != nil {
-		return false
+	// Remove "ago" suffix and split by commas
+	handshakeStr = strings.TrimSuffix(handshakeStr, " ago")
+	parts := strings.Split(handshakeStr, ",")
+	
+	totalSeconds := 0
+	
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		fields := strings.Fields(part)
+		
+		if len(fields) < 2 {
+			continue
+		}
+		
+		// Get the numeric value
+		value, err := strconv.Atoi(fields[0])
+		if err != nil {
+			continue
+		}
+		
+		// Check the time unit and convert to seconds
+		unit := fields[1]
+		switch {
+		case strings.Contains(unit, "second"):
+			totalSeconds += value
+		case strings.Contains(unit, "minute"):
+			totalSeconds += value * 60
+		case strings.Contains(unit, "hour"):
+			totalSeconds += value * 3600
+		case strings.Contains(unit, "day"):
+			totalSeconds += value * 86400
+		}
 	}
-
-	// Check the time unit and determine if active
-	// Consider peers active if handshake was within last 3 hours
-	switch {
-	case strings.Contains(parts[1], "second"):
-		return true
-	case strings.Contains(parts[1], "minute"):
-		return true
-	case strings.Contains(parts[1], "hour"):
-		return value <= 3 // Active if less than 3 hours
-	default:
-		return false // Days or anything else is considered inactive
-	}
+	
+	return totalSeconds
 }
 
 // parseHandshakeTime parses handshake timestamp from line

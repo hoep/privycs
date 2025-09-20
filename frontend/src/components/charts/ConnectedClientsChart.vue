@@ -1,0 +1,226 @@
+<template>
+  <div class="space-y-4">
+    <!-- Time Range Selector -->
+    <div class="flex items-center justify-between">
+      <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">Connected Clients</h4>
+      <div class="flex space-x-1">
+        <button
+          v-for="range in timeRanges"
+          :key="range.value"
+          @click="selectedRange = range.value"
+          :class="[
+            'px-2 py-1 text-xs font-medium rounded transition-colors',
+            selectedRange === range.value
+              ? 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+              : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+          ]"
+        >
+          {{ range.label }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Mini Chart Container -->
+    <div class="h-16 w-full">
+      <div v-if="isLoading" class="h-full flex items-center justify-center">
+        <div class="text-gray-400 dark:text-gray-500 text-sm">Loading...</div>
+      </div>
+      <div v-else-if="error" class="h-full flex items-center justify-center">
+        <div class="text-red-400 text-sm">{{ error }}</div>
+      </div>
+      <v-chart 
+        v-else
+        :option="chartOption" 
+        :autoresize="true" 
+        class="w-full h-full"
+      />
+    </div>
+
+    <!-- Current Value Display -->
+    <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+      <span>{{ timeRanges.find(r => r.value === selectedRange)?.description }}</span>
+      <span v-if="chartData.length > 0">{{ chartData[chartData.length - 1].connected_clients }} clients</span>
+      <span v-else>{{ props.currentValue }} clients (current)</span>
+    </div>
+    
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { BarChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent } from 'echarts/components'
+import VChart from 'vue-echarts'
+import { buildApiUrl } from '@/config/api.js'
+
+// Register ECharts components
+use([CanvasRenderer, BarChart, GridComponent, TooltipComponent])
+
+// Props
+interface Props {
+  currentValue?: number
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  currentValue: 0
+})
+
+// Time range configuration
+const timeRanges = [
+  { value: '1h', label: '1H', description: 'Last hour (hourly)', interval: 2, count: 30 },
+  { value: '1d', label: '1D', description: 'Last day (hourly)', interval: 60, count: 24 },
+  { value: '1w', label: '1W', description: 'Last week (daily)', interval: 720, count: 14 },
+  { value: '1mo', label: '1M', description: 'Last month (daily)', interval: 1440, count: 30 }
+]
+
+const selectedRange = ref('1h')
+
+// State
+const isLoading = ref(false)
+const error = ref<string | null>(null)
+const chartData = ref<any[]>([])
+
+// Fetch historical data from API
+const fetchHistoricalData = async (range: string) => {
+  isLoading.value = true
+  error.value = null
+  
+  try {
+    const url = buildApiUrl(`/api/v1/agents/connected-clients/history/${range}`)
+    const response = await fetch(url)
+    
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+    }
+    
+    const data = await response.json()
+    chartData.value = data.data_points || []
+    
+  } catch (err) {
+    console.error('Error fetching connected clients history:', err)
+    error.value = 'Failed to load historical data'
+    chartData.value = []
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Chart configuration
+const chartOption = computed(() => ({
+  grid: {
+    left: 2,
+    right: 2,
+    top: 5,
+    bottom: 5,
+    containLabel: false
+  },
+  xAxis: {
+    type: 'category',
+    show: false,
+    data: chartData.value.map((_, index) => index)
+  },
+  yAxis: {
+    type: 'value',
+    show: false
+  },
+  series: [
+    {
+      type: 'bar',
+      data: chartData.value.map(point => point.connected_clients),
+      barWidth: '80%',
+      itemStyle: {
+        color: {
+          type: 'linear',
+          x: 0,
+          y: 0,
+          x2: 0,
+          y2: 1,
+          colorStops: [
+            { offset: 0, color: '#3b82f6' }, // Blue-500
+            { offset: 1, color: '#1d4ed8' }  // Blue-700
+          ]
+        },
+        borderRadius: [1, 1, 0, 0]
+      },
+      emphasis: {
+        itemStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: '#60a5fa' }, // Blue-400
+              { offset: 1, color: '#2563eb' }  // Blue-600
+            ]
+          }
+        }
+      }
+    }
+  ],
+  tooltip: {
+    trigger: 'axis',
+    axisPointer: {
+      type: 'shadow'
+    },
+    formatter: (params: any) => {
+      const dataIndex = params[0]?.dataIndex
+      if (dataIndex !== undefined && chartData.value[dataIndex]) {
+        const point = chartData.value[dataIndex]
+        const date = new Date(point.timestamp).toLocaleString()
+        return `${point.connected_clients} clients<br/>${date}`
+      }
+      return 'No data'
+    },
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    borderColor: 'transparent',
+    textStyle: {
+      color: '#ffffff',
+      fontSize: 12
+    }
+  }
+}))
+
+// Initialize chart data with guaranteed loading
+const initializeChart = async () => {
+  await nextTick()
+  await fetchHistoricalData(selectedRange.value)
+}
+
+// Update chart data when range changes
+watch(selectedRange, async (newRange) => {
+  await nextTick()
+  fetchHistoricalData(newRange)
+})
+
+// Robust mount initialization with multiple retry attempts
+onMounted(async () => {
+  await nextTick()
+  
+  // First attempt
+  await initializeChart()
+  
+  // Backup retry mechanism with longer timeout
+  setTimeout(async () => {
+    if (chartData.value.length === 0 && !isLoading.value) {
+      console.log('Chart retry attempt 1')
+      await initializeChart()
+    }
+  }, 200)
+  
+  // Final retry with even longer timeout
+  setTimeout(async () => {
+    if (chartData.value.length === 0 && !isLoading.value) {
+      console.log('Chart retry attempt 2')
+      await initializeChart()
+    }
+  }, 500)
+})
+</script>
+
+<style scoped>
+/* Custom scrollbar for time range selector if needed */
+</style>

@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-gray-900 dark:via-slate-900 dark:to-indigo-950">
+  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
     <!-- Modern Clean Header -->
     <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
       <div class="max-w-7xl mx-auto px-6 py-6">
@@ -95,17 +95,17 @@
           <div class="mb-4">
             <!-- System Health Detailed View -->
             <div v-if="index === 2 && stat.healthDetails">
-              <div class="space-y-2">
+              <div class="space-y-1">
                 <div 
                   v-for="detail in stat.healthDetails" 
                   :key="detail.name"
-                  class="flex items-center justify-between py-1"
+                  class="flex items-center justify-between py-0.5"
                 >
-                  <div class="flex items-center space-x-2">
+                  <div class="flex items-center space-x-1.5">
                     <!-- Status Icon -->
                     <div 
                       :class="[
-                        'w-4 h-4 rounded-full flex items-center justify-center text-white text-xs font-bold',
+                        'w-3 h-3 rounded-full flex items-center justify-center text-white text-xs font-bold',
                         detail.status === 'good' ? 'bg-emerald-500' : '',
                         detail.status === 'warning' ? 'bg-amber-500' : '',
                         detail.status === 'critical' ? 'bg-orange-500' : '',
@@ -522,24 +522,31 @@ import {
 
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
-import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
+import { useHybridMetrics } from '@/composables/useHybridMetrics'
 import { API_ENDPOINTS, apiRequest, buildApiUrl, getAPIBaseURL } from '@/config/api'
 import sslConfigAPI from '@/services/sslConfigApi'
 
-// Initialize real-time metrics via gateway
+// Initialize hybrid metrics (Gateway WebSocket + Agent Database)
+// This provides the best of both data sources:
+// - Gateway WebSocket: Real-time system metrics (CPU, Memory, Network) 
+// - Agent Database: Aggregated VPN metrics (endpoints, clients, bandwidth)
+// - Seamless fallback and intelligent data prioritization
 const { 
   metrics: currentMetrics, 
   performanceMetrics,
-  vpnMetrics, // Import vpnMetrics for direct agent VPN data access
+  vpnMetrics, // Gateway VPN data (for interface info)
   isConnected,
-  connect
-} = useRealtimeMetrics()
+  connect,
+  dataSourceInfo, // Hybrid-specific: track data sources
+  systemHealth,   // Combined health from both sources
+  agentMetrics    // Direct access to agent metrics
+} = useHybridMetrics()
 
 // Refresh functionality
 const isRefreshing = ref(false)
 
-// Static VPN data as fallback when WebSocket is not working - TEMPORARY FIX
-const staticVpnData = ref({ connected_peers: 7, total_peers: 12 })
+// Legacy fallback data - now using hybrid metrics for accurate VPN data
+const staticVpnData = ref({ connected_peers: 0, total_peers: 0 })
 
 // SSL Health Status
 const sslHealth = ref('valid') // valid, expires_warning, expires_soon, invalid, no_certificate
@@ -565,24 +572,53 @@ const stats = ref([
   },
   {
     name: 'VPN Status', 
-    // Show both VPN Endpoints and Connected Users
+    // Show both VPN Endpoints and Connected Users (using hybrid metrics)
     vpnEndpoints: computed(() => {
-      const agentVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
-      return agentVpnInterfaces.length
+      // Prioritize Agent database data for accurate endpoint count
+      const agentSummary = agentMetrics.value?.summary?.value
+      if (agentSummary?.total_interfaces !== undefined) {
+        return agentSummary.total_interfaces
+      }
+      
+      // Fallback to Gateway WebSocket data
+      const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+      return gatewayVpnInterfaces.length
     }),
     connectedUsers: computed(() => {
-      const connected = performanceMetrics.value?.vpn?.connections || vpnMetrics.value?.connected_peers || 0
-      return connected
-    }),
-    // VPN breakdown for mini cards
-    vpnBreakdown: computed(() => {
-      const agentVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+      // Prioritize Agent database data for accurate peer count
+      const agentSummary = agentMetrics.value?.summary?.value
+      if (agentSummary?.connected_peers !== undefined) {
+        return agentSummary.connected_peers
+      }
       
-      if (agentVpnInterfaces && Array.isArray(agentVpnInterfaces) && agentVpnInterfaces.length > 0) {
+      // Fallback to Gateway/performance metrics
+      return performanceMetrics.value?.vpn?.connections || vpnMetrics.value?.connected_peers || 0
+    }),
+    // VPN breakdown for mini cards (using database API data)
+    vpnBreakdown: computed(() => {
+      // Use Agent database data first - it has the proper protocol breakdown
+      const agentSummary = agentMetrics.value?.summary?.value
+      if (agentSummary) {
+        const wireguardCount = agentSummary.wireguard_endpoints || 0
+        const openvpnCount = agentSummary.openvpn_endpoints || 0
+        const total = wireguardCount + openvpnCount
+        
+        if (total > 0) {
+          return {
+            total: total,
+            wireguard: wireguardCount,
+            openvpn: openvpnCount
+          }
+        }
+      }
+      
+      // Fallback to Gateway data only
+      const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
+      if (gatewayVpnInterfaces && Array.isArray(gatewayVpnInterfaces) && gatewayVpnInterfaces.length > 0) {
         return {
-          total: agentVpnInterfaces.length,
-          wireguard: agentVpnInterfaces.filter(i => i.name?.startsWith('wg')).length,
-          openvpn: agentVpnInterfaces.filter(i => i.name?.startsWith('tun')).length
+          total: gatewayVpnInterfaces.length,
+          wireguard: gatewayVpnInterfaces.filter(i => i.name?.startsWith('wg')).length,
+          openvpn: gatewayVpnInterfaces.filter(i => i.name?.startsWith('tun')).length
         }
       }
       
@@ -595,6 +631,12 @@ const stats = ref([
   {
     name: 'System Health',
     value: computed(() => {
+      // Use hybrid system health that combines Gateway + Agent data
+      if (systemHealth.value?.score !== undefined) {
+        return `${systemHealth.value.score}%`
+      }
+      
+      // Fallback to basic Gateway metrics if hybrid unavailable
       if (currentMetrics.value?.system) {
         // Calculate health score based on CPU, Memory, and SSL status
         const cpu = currentMetrics.value.system.cpu_usage || 0
@@ -625,6 +667,12 @@ const stats = ref([
       return '0%'
     }),
     progress: computed(() => {
+      // Use hybrid system health progress
+      if (systemHealth.value?.score !== undefined) {
+        return systemHealth.value.score
+      }
+      
+      // Fallback to basic Gateway metrics calculation
       if (currentMetrics.value?.system) {
         const cpu = currentMetrics.value.system.cpu_usage || 0
         const memory = currentMetrics.value.system.memory_usage || 0
@@ -649,7 +697,8 @@ const stats = ref([
           { name: 'CPU Usage', status: 'unknown', value: 'N/A' },
           { name: 'Memory Usage', status: 'unknown', value: 'N/A' },
           { name: 'SSL Certificate', status: 'unknown', value: 'N/A' },
-          { name: 'VPN Service', status: 'unknown', value: 'N/A' }
+          { name: 'VPN Service', status: 'unknown', value: 'N/A' },
+          { name: 'Metrics Flow', status: 'unknown', value: 'N/A' }
         ]
       }
       
@@ -693,12 +742,53 @@ const stats = ref([
         value: sslStatusText
       })
       
-      // VPN Service Health (based on connected agents)
+      // VPN Service Health (based on active interfaces)
+      const agentSummary = agentMetrics.value?.summary?.value
       const connectedAgents = currentMetrics.value.system.connected_agents || 0
+      const totalInterfaces = agentSummary?.total_interfaces || 0
+      
+      let vpnStatus = 'good'
+      let vpnValue = 'Active'
+      
+      if (connectedAgents === 0) {
+        vpnStatus = 'critical'
+        vpnValue = 'Inactive'
+      } else if (totalInterfaces === 0) {
+        vpnStatus = 'warning'
+        vpnValue = 'Inactive'
+      } else {
+        vpnStatus = 'good'
+        vpnValue = 'Active'
+      }
+      
       details.push({
         name: 'VPN Service',
-        status: connectedAgents > 0 ? 'good' : 'warning',
-        value: connectedAgents > 0 ? 'Active' : 'No Agents'
+        status: vpnStatus,
+        value: vpnValue
+      })
+      
+      // Metrics Flow Health
+      const vpnAggregated = agentMetrics.value?.aggregatedVpn?.value
+      let metricsFlowStatus = 'unknown'
+      let metricsFlowValue = 'N/A'
+      
+      if (vpnAggregated?.metrics_flow) {
+        const secondsSince = vpnAggregated.metrics_flow.seconds_since_update
+        const isHealthy = vpnAggregated.metrics_flow.healthy
+        
+        if (isHealthy && secondsSince <= 30) {
+          metricsFlowStatus = 'good'
+          metricsFlowValue = `${secondsSince}s ago`
+        } else {
+          metricsFlowStatus = 'error'
+          metricsFlowValue = 'Disconnected'
+        }
+      }
+      
+      details.push({
+        name: 'Metrics Flow',
+        status: metricsFlowStatus,
+        value: metricsFlowValue
       })
       
       return details
@@ -907,21 +997,25 @@ watch(currentMetrics, (newMetrics) => {
   }
 }, { deep: true })
 
-// Update server list with real-time metrics
+// Update server list with hybrid metrics (Agent + Gateway data)
 const updateServerListFromMetrics = (newMetrics: any) => {
   if (recentServers.value.length === 0 || !newMetrics.system) {
     return
   }
   
-  // Update existing server with real-time data (match any server, typically the first one from API)
+  // Update existing server with hybrid data (Agent VPN data + Gateway system data)
   const server = recentServers.value.find(s => s.id.includes('privycs-dev') || s.name.includes('privycs-dev'))
   if (server) {
     server.status = 'online' // If we're getting metrics, server is online
-    server.users = performanceMetrics.value?.vpn?.connections || 0
+    
+    // Use Agent data for VPN connections (more accurate)
+    const agentSummary = agentMetrics.value?.summary?.value
+    server.users = agentSummary?.connected_peers || performanceMetrics.value?.vpn?.connections || 0
+    
+    // Use Gateway data for system load (real-time)
     server.load = Math.round(newMetrics.system.cpu_usage || 0)
     server.lastSeen = new Date().toISOString()
   }
-  // Remove the else block to prevent duplicate entries
 }
 
 // Calculate system health score
@@ -989,23 +1083,8 @@ const updateNetworkActivityFallback = () => {
   }
 }
 
-// Load VPN data from Gateway API as fallback
-const loadVpnDataFallback = async () => {
-  try {
-    const response = await fetch(`${getAPIBaseURL()}/metrics/current`)
-    if (response.ok) {
-      const data = await response.json()
-      if (data.vpn && data.vpn.summary) {
-        staticVpnData.value = {
-          connected_peers: data.vpn.summary.connected_peers || 0,
-          total_peers: data.vpn.summary.total_peers || 0
-        }
-      }
-    }
-  } catch (error) {
-    console.warn('Failed to load VPN fallback data:', error)
-  }
-}
+// VPN data is now handled by hybrid metrics (Agent DB + Gateway WebSocket)
+// No need for separate fallback loading
 
 // Load real dashboard stats
 const loadDashboardStats = async () => {
@@ -1075,18 +1154,25 @@ const loadServersData = async () => {
     
     const data = await response.json()
     
-    // Transform agent data to server format  
+    // Transform agent data to server format using hybrid metrics
     if (Array.isArray(data) && data.length > 0) {
-      recentServers.value = data.map((agent: any) => ({
-        id: agent.id,
-        name: agent.location || agent.id,
-        location: agent.location || 'Unknown Location',
-        status: agent.authenticated ? 'online' : 'offline',
-        users: currentMetrics.value?.vpn?.active_connections || 0,
-        load: Math.round(currentMetrics.value?.system?.cpu_usage || 0),
-        lastSeen: agent.last_heartbeat,
-        connectedAt: agent.connected_at
-      }))
+      recentServers.value = data.map((agent: any) => {
+        // Use Agent database data for VPN connections when available
+        const agentSummary = agentMetrics.value?.summary?.value
+        const vpnConnections = agentSummary?.connected_peers || 
+                             currentMetrics.value?.vpn?.active_connections || 0
+        
+        return {
+          id: agent.id,
+          name: agent.location || agent.id,
+          location: agent.location || 'Unknown Location',
+          status: agent.authenticated ? 'online' : 'offline',
+          users: vpnConnections,
+          load: Math.round(currentMetrics.value?.system?.cpu_usage || 0),
+          lastSeen: agent.last_heartbeat,
+          connectedAt: agent.connected_at
+        }
+      })
     } else {
       console.warn('No agents returned from Gateway API')
     }
@@ -1095,12 +1181,17 @@ const loadServersData = async () => {
     console.warn('Failed to load agents data from API:', error)
     // Only fallback if no servers were already loaded from API
     if (recentServers.value.length === 0 && currentMetrics.value?.system) {
+      // Use hybrid metrics for fallback server data
+      const agentSummary = agentMetrics.value?.summary?.value
+      const vpnConnections = agentSummary?.connected_peers || 
+                           performanceMetrics.value?.vpn?.connections || 0
+      
       recentServers.value = [{
         id: 'privycs-dev',
         name: 'privycs-dev',  
         location: 'Development Server',
         status: 'online',
-        users: performanceMetrics.value?.vpn?.connections || 0,
+        users: vpnConnections,
         load: Math.round(currentMetrics.value.system.cpu_usage || 0),
         lastSeen: new Date().toISOString()
       }]
@@ -1109,7 +1200,7 @@ const loadServersData = async () => {
 }
 
 onMounted(() => {
-  // Auto-connect to WebSocket for real-time metrics
+  // Auto-connect to hybrid metrics (Gateway WebSocket + Agent Database)
   if (!isConnected.value) {
     connect()
   }
@@ -1121,14 +1212,12 @@ onMounted(() => {
   // Load SSL health status
   loadSSLHealth()
   
-  // Update server list every 30 seconds with real-time data
+  // Update server list every 30 seconds with hybrid data
   setInterval(() => {
     if (currentMetrics.value?.system) {
       updateServerListFromMetrics(currentMetrics.value)
     }
   }, 30000)
-  
-  // Note: VPN fallback data is set as static value until WebSocket is fixed
   
   // Initialize network activity with system data
   updateNetworkActivityFallback()

@@ -6,6 +6,7 @@ import (
 	"io/ioutil"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // PrivycsConfig represents the main configuration structure
@@ -196,4 +197,26 @@ func loadNetworkConstants() ([]string, error) {
 	}
 
 	return networkConstants.LatencyGateways, nil
+}
+
+// getMetricsCollectionInterval returns the configured metrics collection interval
+func getMetricsCollectionInterval() time.Duration {
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		// Fallback to 5 seconds if config cannot be loaded
+		return 5 * time.Second
+	}
+
+	if config.Agent.MetricsCollectionInterval == "" {
+		// Fallback to 5 seconds if not configured
+		return 5 * time.Second
+	}
+
+	interval, err := time.ParseDuration(config.Agent.MetricsCollectionInterval)
+	if err != nil {
+		// Fallback to 5 seconds if parsing fails
+		return 5 * time.Second
+	}
+
+	return interval
 }

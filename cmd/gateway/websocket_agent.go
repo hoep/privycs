@@ -20,7 +20,6 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-
 	agent := NewAgentConnection(conn, r.RemoteAddr)
 
 	// Extract client certificate if mTLS is enabled
@@ -47,7 +46,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 	defer func() {
 		// Only unregister agent if it hasn't been active recently
 		// This prevents removing agents that are reconnecting frequently
-		
+
 		// Check if agent was active in the last 30 seconds
 		if time.Since(agent.LastHeartbeat) > 30*time.Second {
 			g.UnregisterAgent(agent.ID)
@@ -56,24 +55,23 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 		agent.Close()
 	}()
 
-	
-	// Set read deadline to prevent hanging connections
-	agent.Conn.SetReadDeadline(time.Now().Add(60 * time.Second))
-	
+	// Set read deadline to prevent hanging connections (24 hours to match nginx proxy timeout)
+	agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour))
+
 	for {
 		var msg GatewayMessage
-		
-		// Reset read deadline for each message
-		agent.Conn.SetReadDeadline(time.Now().Add(60 * time.Second))
-		
+
+		// Reset read deadline for each message (24 hours to match nginx proxy timeout)
+		agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour))
+
 		err := agent.Conn.ReadJSON(&msg)
 		if err != nil {
-			
+
 			// Check if it's a timeout error
 			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
 				continue
 			}
-			
+
 			// Check for expected close errors
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNormalClosure) {
 				log.Printf("WebSocket unexpected close from agent %s: %v", agent.ID, err)
@@ -83,22 +81,41 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 			break
 		}
 
+		// DEBUG: Log received message details
+		log.Printf("DEBUG: Received message from agent %s - Type: %s, AgentID: %s, Data keys: %v", 
+			agent.ID, msg.Type, msg.AgentID, getMapKeys(msg.Data))
+
 		// Process message based on type
 		g.processAgentMessage(agent, msg)
-		
+
 		// Update last heartbeat time
 		agent.LastHeartbeat = time.Now()
 	}
+}
+
+// getMapKeys returns the keys of a map[string]interface{} for debugging
+func getMapKeys(m map[string]interface{}) []string {
+	if m == nil {
+		return []string{}
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
 }
 
 // processAgentMessage routes messages to appropriate handlers
 func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
 	switch msg.Type {
 	case MessageTypeAuth:
+		log.Printf("DEBUG: Processing auth message from agent %s", agent.ID)
 		g.handleAgentAuth(agent, msg)
 	case MessageTypeMetrics:
+		log.Printf("DEBUG: Processing metrics message from agent %s with data keys: %v", agent.ID, getMapKeys(msg.Data))
 		g.handleAgentMetrics(agent, msg)
 	case MessageTypeHeartbeat:
+		log.Printf("DEBUG: Processing heartbeat message from agent %s", agent.ID)
 		g.handleAgentHeartbeat(agent, msg)
 	case MessageTypeResponse:
 		g.handleAgentCommandResponse(agent, msg)
@@ -166,10 +183,11 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 	// Check message type
 	metricType, _ := msg.Data["metric_type"].(string)
-
+	log.Printf("DEBUG: Agent %s metrics - metric_type: '%s', all data keys: %v", agent.ID, metricType, getMapKeys(msg.Data))
 
 	// Handle new consolidated agent_metrics structure
 	if metricType == "agent_metrics" {
+		log.Printf("DEBUG: Agent %s sending consolidated agent_metrics - processing with handleConsolidatedAgentMetrics", agent.ID)
 		g.handleConsolidatedAgentMetrics(agent, msg)
 		return
 	}
@@ -185,7 +203,6 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 		metricType = "vpn"
 		msg.Data["metric_type"] = "vpn"
 	}
-
 
 	// Mark as VPN metric from agent
 	msg.AgentID = agent.ID
@@ -224,36 +241,34 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 	// Extract VPN metrics from consolidated structure
 	if vpnRaw, hasVpnKey := msg.Data["vpn"]; hasVpnKey {
 		if vpnData, exists := vpnRaw.(map[string]interface{}); exists {
-		// Extract summary data for Frontend
-		if summary, summaryExists := vpnData["summary"].(map[string]interface{}); summaryExists {
+			// Extract summary data for Frontend
+			if summary, summaryExists := vpnData["summary"].(map[string]interface{}); summaryExists {
 
-			// Create clean message for frontend forwarding
-			frontendMessage := map[string]interface{}{
-				"metric_type":     "agent_metrics",
-				"timestamp":       msg.Timestamp,
-				"agent_id":        agent.ID,
-				"location":        msg.Data["location"],
-				"connected_peers": summary["connected_peers"],
-				"total_peers":     summary["total_peers"],
-				"latency":         summary["latency"],
-				"throughput":      summary["throughput"],
-				"packet_loss":     summary["packet_loss"],
-			}
+				// Create clean message for frontend forwarding
+				frontendMessage := map[string]interface{}{
+					"metric_type":     "agent_metrics",
+					"timestamp":       msg.Timestamp,
+					"agent_id":        agent.ID,
+					"location":        msg.Data["location"],
+					"connected_peers": summary["connected_peers"],
+					"total_peers":     summary["total_peers"],
+					"latency":         summary["latency"],
+					"throughput":      summary["throughput"],
+					"packet_loss":     summary["packet_loss"],
+				}
 
-			// Also include interfaces data
-			if interfacesRaw, interfacesKeyExist := vpnData["interfaces"]; interfacesKeyExist {
-				if interfaces, interfacesExist := interfacesRaw.([]interface{}); interfacesExist {
-					frontendMessage["vpn_interfaces"] = interfaces
+				// Also include interfaces data
+				if interfacesRaw, interfacesKeyExist := vpnData["interfaces"]; interfacesKeyExist {
+					if interfaces, interfacesExist := interfacesRaw.([]interface{}); interfacesExist {
+						frontendMessage["vpn_interfaces"] = interfaces
+					} else {
+					}
 				} else {
 				}
-			} else {
+
+				// Forward to all browser clients
+				g.forwardConsolidatedMetricsToFrontend(agent.ID, frontendMessage)
 			}
-			
-
-
-			// Forward to all browser clients
-			g.forwardConsolidatedMetricsToFrontend(agent.ID, frontendMessage)
-		}
 		} else {
 		}
 	} else {
@@ -277,7 +292,6 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 	// Forward to all connected browser clients
 	g.browserClientsMutex.RLock()
 	defer g.browserClientsMutex.RUnlock()
-
 
 	for client := range g.browserClients {
 		// Send message to browser client via WebSocket
@@ -502,7 +516,6 @@ func (g *Gateway) forwardVPNMetricsToFrontend(agentID string, vpnData map[string
 		return
 	}
 
-
 	// Prepare VPN metrics message for Frontend
 	message := map[string]interface{}{
 		"type":      "metrics",
@@ -523,7 +536,6 @@ func (g *Gateway) forwardVPNMetricsToFrontend(agentID string, vpnData map[string
 			"latency":     getMetricValue(vpnData, "latency", calculatedMetrics["latency"]),
 		},
 	}
-
 
 	// Broadcast to all Frontend clients
 	g.BroadcastToFrontendClients(message)
@@ -779,4 +791,3 @@ func getKeys(m map[string]interface{}) []string {
 	}
 	return keys
 }
-

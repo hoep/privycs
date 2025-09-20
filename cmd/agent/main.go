@@ -72,7 +72,8 @@ func createMetricsService(vpnManager *vpn.AgentVPNManager, serverID string, port
 
 // initMetricsCollector initializes the metrics collector
 func initMetricsCollector(dbConnString, serverID string) *timeseries.MetricsCollector {
-	collector, err := timeseries.NewMetricsCollector(dbConnString, serverID, 5*time.Second)
+	interval := getMetricsCollectionInterval()
+	collector, err := timeseries.NewMetricsCollector(dbConnString, serverID, interval)
 	if err != nil {
 		log.Printf("Warning: Failed to initialize metrics collector: %v", err)
 		log.Printf("Time-series metrics will not be stored in database")
@@ -109,7 +110,8 @@ func (a *Agent) Start(ctx context.Context) error {
 		go func() {
 			a.metricsCollector.Start()
 		}()
-		log.Printf("WebSocket metrics collector started (5s interval)")
+		interval := getMetricsCollectionInterval()
+		log.Printf("WebSocket metrics collector started (%v interval)", interval)
 	}
 
 	// WireGuard monitoring is handled by WSMetricsCollector

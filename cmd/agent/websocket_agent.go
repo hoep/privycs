@@ -597,7 +597,7 @@ func (w *WebSocketAgent) connectionManager() {
 	for {
 		select {
 		case <-w.reconnectCh:
-// log.Println("Connection lost, attempting to reconnect...")
+			log.Println("DEBUG: Connection lost, attempting to reconnect...")
 
 			w.mutex.Lock()
 			w.authenticated = false
@@ -612,8 +612,10 @@ func (w *WebSocketAgent) connectionManager() {
 
 			// Attempt to reconnect
 			if err := w.connect(); err != nil {
-// log.Printf("Reconnection failed: %v", err)
+				log.Printf("DEBUG: Reconnection failed: %v", err)
 				// Don't send to channel - ticker will handle periodic retries
+			} else {
+				log.Println("DEBUG: Reconnection successful!")
 			}
 
 		case <-ticker.C:
@@ -623,7 +625,7 @@ func (w *WebSocketAgent) connectionManager() {
 			w.mutex.RUnlock()
 
 			if !isConnected {
-// log.Println("Connection check: not connected, attempting to reconnect...")
+				log.Println("DEBUG: Connection check: not connected, attempting to reconnect...")
 
 				w.mutex.Lock()
 				w.authenticated = false
@@ -635,7 +637,9 @@ func (w *WebSocketAgent) connectionManager() {
 
 				// Attempt to reconnect
 				if err := w.connect(); err != nil {
-// log.Printf("Periodic reconnection failed: %v", err)
+					log.Printf("DEBUG: Periodic reconnection failed: %v", err)
+				} else {
+					log.Println("DEBUG: Periodic reconnection successful!")
 				}
 			}
 

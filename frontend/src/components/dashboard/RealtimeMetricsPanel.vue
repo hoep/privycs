@@ -39,25 +39,6 @@
 
     <!-- Metrics Content -->
     <div v-if="hasMetrics" class="p-6 space-y-8">
-      <!-- System Status Summary - Simplified -->
-      <div class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-slate-800/50 dark:via-slate-700/50 dark:to-slate-800/50 rounded-2xl p-6 border border-blue-100 dark:border-slate-600">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl">
-              <component :is="healthIcon" class="w-8 h-8 text-white" />
-            </div>
-            <div>
-              <h4 class="text-lg font-semibold text-gray-900 dark:text-slate-100 mb-1">System Status</h4>
-              <p class="text-sm text-gray-600 dark:text-slate-300">Real-time monitoring active</p>
-            </div>
-          </div>
-          <div class="text-right">
-            <div :class="connectionStatusClass" class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium">
-              {{ isConnected ? 'Connected' : 'Disconnected' }}
-            </div>
-          </div>
-        </div>
-      </div>
 
       <!-- Enhanced Key Metrics Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
@@ -191,7 +172,7 @@
               </div>
               <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">VPN Status</span>
             </div>
-            <div v-if="performanceMetrics?.vpn?.connections > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200">
+            <div v-if="agentSummary?.connected_peers > 0" class="text-xs px-3 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-800/80 dark:text-emerald-200">
               ACTIVE
             </div>
             <div v-else class="text-xs px-3 py-1 rounded-full font-semibold bg-yellow-100 text-yellow-800 dark:bg-yellow-800/80 dark:text-yellow-200">
@@ -202,51 +183,46 @@
             <div class="grid grid-cols-2 gap-3">
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Connections</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', performanceMetrics?.vpn?.connections || 0) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics?.vpn?.connections || 0 }}/{{ performanceMetrics?.vpn?.peers || 0 }}</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('vpn_connections', agentSummary?.connected_peers || 0) || 'text-gray-900 dark:text-slate-100']">{{ agentSummary?.connected_peers || 0 }}/{{ agentSummary?.total_peers || 0 }}</div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Packet Loss</div>
-                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', parseFloat(performanceMetrics?.vpn?.packetLoss || '0')) || 'text-gray-900 dark:text-slate-100']">{{ performanceMetrics?.vpn?.packetLoss || '0.0' }}%</div>
+                <div :class="['text-lg font-bold', getMetricColorClass('packet_loss', vpnAggregated?.avg_packet_loss || 0) || 'text-gray-900 dark:text-slate-100']">{{ vpnAggregated?.formatted?.packet_loss || '0.0%' }}</div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Throughput</div>
-                <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ performanceMetrics?.vpn?.throughput || '0 B/s' }}</div>
-                <div v-if="performanceMetrics?.vpn?.throughputTrend && performanceMetrics?.vpn?.throughputTrend?.type !== 'stable'" 
-                  :class="[
-                    'absolute top-1 right-1',
-                    performanceMetrics?.vpn?.throughputTrend?.type === 'increase' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-                  ]">
-                  <component :is="performanceMetrics?.vpn?.throughputTrend?.type === 'increase' ? ArrowUpIcon : ArrowDownIcon" class="h-4 w-4" />
+                <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
+                <div v-if="vpnAggregated?.total_bandwidth_mbps && vpnAggregated.total_bandwidth_mbps > 0" 
+                  class="absolute top-1 right-1 text-emerald-600 dark:text-emerald-400">
+                  <ArrowUpIcon class="h-4 w-4" />
                 </div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Latency</div>
-                <div :class="['text-sm font-bold', getMetricColorClass('latency', parseFloat(performanceMetrics?.vpn?.latency || '0')) || 'text-gray-900 dark:text-slate-100']">{{ formatLatency(performanceMetrics?.vpn?.latency || '0.0 ms') }}</div>
-                <div v-if="performanceMetrics?.vpn?.latencyTrend && performanceMetrics?.vpn?.latencyTrend?.type !== 'stable'" 
-                  :class="[
-                    'absolute top-1 right-1',
-                    performanceMetrics?.vpn?.latencyTrend?.type === 'decrease' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-                  ]">
-                  <component :is="performanceMetrics?.vpn?.latencyTrend?.type === 'decrease' ? ArrowDownIcon : ArrowUpIcon" class="h-4 w-4" />
+                <div :class="['text-sm font-bold', getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || 'text-gray-900 dark:text-slate-100']">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</div>
+                <div v-if="vpnAggregated?.average_latency && vpnAggregated.average_latency < 50" 
+                  class="absolute top-1 right-1 text-emerald-600 dark:text-emerald-400">
+                  <ArrowDownIcon class="h-4 w-4" />
                 </div>
               </div>
             </div>
             <div class="mt-3 bg-white/60 dark:bg-slate-700/80 rounded-lg p-2">
               <DualMetricChart
-                :throughput-data="throughputHistory"
-                :latency-data="latencyHistory"
-                :throughput-original="throughputOriginalValues"
+                :throughput-data="vpnThroughputHistory"
+                :latency-data="vpnLatencyHistory"
+                :throughput-original="vpnThroughputOriginalValues"
                 height="60px"
                 throughput-color="#8B5CF6"
                 latency-color="#F59E0B"
                 background-color="transparent"
                 background-color-dark="transparent"
-                :throughput-unit="currentThroughputUnit"
-                :latency-unit="currentLatencyUnit"
+                :throughput-unit="vpnThroughputUnit"
+                :latency-unit="vpnLatencyUnit"
               />
             </div>
           </div>
         </div>
+
       </div>
 
       <!-- Network Interfaces - Only show if available -->
@@ -348,6 +324,7 @@ import {
 } from '@heroicons/vue/24/outline'
 
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
+import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useToast } from '@/composables/useToast'
 import MetricTrendChart from '@/components/charts/MetricTrendChart.vue'
 import DualMetricChart from '@/components/charts/DualMetricChart.vue'
@@ -368,6 +345,18 @@ const {
   getMetricColorClass
 } = useRealtimeMetrics()
 
+// Database-based agent metrics (for VPN Status card)
+const {
+  summary: agentSummary,
+  aggregatedVpn: vpnAggregated,
+  status: agentStatus,
+  isLoading: agentLoading,
+  hasData: hasAgentData
+} = useAgentMetrics({
+  refreshInterval: 5000, // 5 seconds
+  autoRefresh: true
+})
+
 // History data for trend charts
 const cpuHistory = ref<number[]>([])
 const memoryHistory = ref<number[]>([])
@@ -376,6 +365,14 @@ const latencyHistory = ref<number[]>([])
 const throughputOriginalValues = ref<string[]>([]) // Store original strings for display
 const currentThroughputUnit = ref('B/s')
 const currentLatencyUnit = ref('ms')
+
+// VPN-specific history data for database-based metrics
+const vpnThroughputHistory = ref<number[]>([])
+const vpnLatencyHistory = ref<number[]>([])
+const vpnThroughputOriginalValues = ref<string[]>([])
+const vpnThroughputUnit = ref('B/s')
+const vpnLatencyUnit = ref('ms')
+
 const maxHistoryPoints = 60 // 60 data points (5 minutes at 5-second intervals)
 
 // Update history arrays when new metrics arrive
@@ -444,6 +441,39 @@ watch(performanceMetrics, (newMetrics) => {
   }
 }, { deep: true })
 
+// Watch for VPN metrics updates from database-based API
+watch(vpnAggregated, (newVpnData) => {
+  if (newVpnData?.total_bandwidth_mbps !== undefined) {
+    // Convert Mbps to bytes/second for consistent charting
+    const bytesPerSecond = newVpnData.total_bandwidth_mbps * 1024 * 1024 / 8
+    
+    // Store original throughput string for display
+    const throughputStr = newVpnData.formatted?.total_throughput || `${(bytesPerSecond / 1024).toFixed(1)} KB/s`
+    vpnThroughputOriginalValues.value.push(throughputStr)
+    
+    // Ensure we never exceed maxHistoryPoints
+    while (vpnThroughputOriginalValues.value.length > maxHistoryPoints) {
+      vpnThroughputOriginalValues.value.shift()
+    }
+    
+    // Update unit for display
+    if (bytesPerSecond >= 1024 * 1024) {
+      vpnThroughputUnit.value = 'MB/s'
+    } else if (bytesPerSecond >= 1024) {
+      vpnThroughputUnit.value = 'KB/s'
+    } else {
+      vpnThroughputUnit.value = 'B/s'
+    }
+    
+    addToHistory(vpnThroughputHistory, bytesPerSecond)
+  }
+  
+  if (newVpnData?.average_latency !== undefined) {
+    vpnLatencyUnit.value = 'ms'
+    addToHistory(vpnLatencyHistory, newVpnData.average_latency)
+  }
+}, { deep: true })
+
 // Helper function to add data points to history  
 function addToHistory(historyRef: any, value: number) {
   const history = historyRef.value
@@ -464,6 +494,7 @@ const formatLatency = (latency) => {
   if (isNaN(num)) return '0.0 ms'
   return `${num.toFixed(1)} ms`
 }
+
 
 // Auto-connect on mount
 onMounted(() => {
