@@ -1,8 +1,7 @@
 <template>
-  <div class="space-y-4">
+  <div class="">
     <!-- Time Range Selector -->
-    <div class="flex items-center justify-between">
-      <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">Connected Clients</h4>
+    <div class="flex justify-end mb-1">
       <div class="flex space-x-1">
         <button
           v-for="range in timeRanges"
@@ -19,9 +18,16 @@
         </button>
       </div>
     </div>
+    
+    <!-- Subtitle on top -->
+    <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
+      <span>{{ timeRanges.find(r => r.value === selectedRange)?.description }}</span>
+      <span v-if="chartData.length > 0">{{ chartData[chartData.length - 1].connected_clients }} clients</span>
+      <span v-else>{{ props.currentValue }} clients (current)</span>
+    </div>
 
-    <!-- Mini Chart Container -->
-    <div class="h-16 w-full">
+    <!-- Chart Container -->
+    <div class="h-24 w-full">
       <div v-if="isLoading" class="h-full flex items-center justify-center">
         <div class="text-gray-400 dark:text-gray-500 text-sm">Loading...</div>
       </div>
@@ -35,19 +41,12 @@
         class="w-full h-full"
       />
     </div>
-
-    <!-- Current Value Display -->
-    <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-      <span>{{ timeRanges.find(r => r.value === selectedRange)?.description }}</span>
-      <span v-if="chartData.length > 0">{{ chartData[chartData.length - 1].connected_clients }} clients</span>
-      <span v-else>{{ props.currentValue }} clients (current)</span>
-    </div>
     
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { BarChart } from 'echarts/charts'
@@ -61,15 +60,19 @@ use([CanvasRenderer, BarChart, GridComponent, TooltipComponent])
 // Props
 interface Props {
   currentValue?: number
+  autoRefresh?: boolean
+  refreshInterval?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  currentValue: 0
+  currentValue: 0,
+  autoRefresh: true,
+  refreshInterval: 10000 // 10 seconds default
 })
 
 // Time range configuration
 const timeRanges = [
-  { value: '1h', label: '1H', description: 'Last hour (hourly)', interval: 2, count: 30 },
+  { value: '1h', label: '1H', description: 'Last hour (3 min)', interval: 2, count: 30 },
   { value: '1d', label: '1D', description: 'Last day (hourly)', interval: 60, count: 24 },
   { value: '1w', label: '1W', description: 'Last week (daily)', interval: 720, count: 14 },
   { value: '1mo', label: '1M', description: 'Last month (daily)', interval: 1440, count: 30 }
@@ -81,10 +84,14 @@ const selectedRange = ref('1h')
 const isLoading = ref(false)
 const error = ref<string | null>(null)
 const chartData = ref<any[]>([])
+const refreshTimer = ref<number | null>(null)
 
 // Fetch historical data from API
 const fetchHistoricalData = async (range: string) => {
-  isLoading.value = true
+  // Only show loading on first load or range change
+  if (chartData.value.length === 0 || range !== selectedRange.value) {
+    isLoading.value = true
+  }
   error.value = null
   
   try {
@@ -110,12 +117,15 @@ const fetchHistoricalData = async (range: string) => {
 // Chart configuration
 const chartOption = computed(() => ({
   grid: {
-    left: 2,
-    right: 2,
-    top: 5,
-    bottom: 5,
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
     containLabel: false
   },
+  silent: true,
+  animation: true,
+  animationDuration: 200,
   xAxis: {
     type: 'category',
     show: false,
@@ -196,17 +206,49 @@ watch(selectedRange, async (newRange) => {
   fetchHistoricalData(newRange)
 })
 
-// Robust mount initialization with multiple retry attempts
+// Watch for prop changes to restart auto-refresh
+watch([() => props.autoRefresh, () => props.refreshInterval], ([autoRefresh, refreshInterval]) => {
+  stopAutoRefresh()
+  if (autoRefresh) {
+    startAutoRefresh()
+  }
+})
+
+// Auto-refresh functionality
+const startAutoRefresh = () => {
+  if (!props.autoRefresh) return
+  
+  refreshTimer.value = setInterval(async () => {
+    // Only refresh if not currently loading
+    if (!isLoading.value) {
+      await fetchHistoricalData(selectedRange.value)
+    }
+  }, props.refreshInterval)
+}
+
+const stopAutoRefresh = () => {
+  if (refreshTimer.value) {
+    clearInterval(refreshTimer.value)
+    refreshTimer.value = null
+  }
+}
+
+// Robust mount initialization with auto-refresh
 onMounted(async () => {
   await nextTick()
   
   // First attempt
   await initializeChart()
   
+  // Start auto-refresh after initial load
+  if (props.autoRefresh) {
+    startAutoRefresh()
+  }
+  
   // Backup retry mechanism with longer timeout
   setTimeout(async () => {
     if (chartData.value.length === 0 && !isLoading.value) {
-      console.log('Chart retry attempt 1')
+      // Chart retry attempt 1
       await initializeChart()
     }
   }, 200)
@@ -214,10 +256,15 @@ onMounted(async () => {
   // Final retry with even longer timeout
   setTimeout(async () => {
     if (chartData.value.length === 0 && !isLoading.value) {
-      console.log('Chart retry attempt 2')
+      // Chart retry attempt 2
       await initializeChart()
     }
   }, 500)
+})
+
+// Cleanup on unmount
+onUnmounted(() => {
+  stopAutoRefresh()
 })
 </script>
 

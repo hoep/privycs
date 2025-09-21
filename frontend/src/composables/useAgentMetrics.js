@@ -133,7 +133,10 @@ export function useAgentMetrics(options = {}) {
   const fetchAllMetrics = async () => {
     if (isDestroyed.value) return
 
-    isLoading.value = true
+    // Only show loading on initial load, not on refreshes
+    if (isInitialLoad.value) {
+      isLoading.value = true
+    }
     error.value = null
 
     try {

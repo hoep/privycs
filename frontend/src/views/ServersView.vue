@@ -31,121 +31,139 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Enhanced Stats Overview Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-          <div class="flex items-start justify-between mb-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-1">
+        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-3 rounded-xl transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
-                <ServerIcon class="h-6 w-6" />
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                <ServerIcon class="h-5 w-5" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                  Active Servers
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Active
+                </p>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Servers
                 </p>
               </div>
             </div>
-          </div>
-          <div class="mb-4">
-            <p class="text-3xl font-bold text-gray-900 dark:text-white">
-              {{ servers.length }}
-            </p>
+            <div class="text-right">
+              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                {{ servers.length }}
+              </p>
+            </div>
           </div>
         </div>
         <!-- VPN Endpoints Card -->
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-          <div class="flex items-start justify-between mb-4">
+        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-3 rounded-xl transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-purple-500 to-purple-600 text-white">
-                <SignalIcon class="h-6 w-6" />
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+                <SignalIcon class="h-5 w-5" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                  VPN Endpoints
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  VPN
+                </p>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Endpoints
                 </p>
               </div>
             </div>
+            <div class="text-right">
+              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                <span v-if="agentLoading && !hasAgentData" class="text-gray-400">...</span>
+                <span v-else-if="agentError" class="text-red-500">!</span>
+                <span v-else>{{ vpnEndpoints }}</span>
+              </p>
+            </div>
           </div>
-          <div class="mb-4">
-            <p class="text-3xl font-bold text-gray-900 dark:text-white">
-              <span v-if="agentLoading && !hasAgentData" class="text-gray-400">Loading...</span>
-              <span v-else-if="agentError" class="text-red-500">Error</span>
-              <span v-else>{{ vpnEndpoints }}</span>
-            </p>
-            <!-- WireGuard/OpenVPN breakdown -->
-            <div v-if="vpnBreakdown.total > 0 && !agentLoading" class="grid grid-cols-2 gap-3 mt-4">
-              <!-- WireGuard -->
-              <div class="flex items-center space-x-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-                <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-medium text-blue-700 dark:text-blue-300">WireGuard</p>
-                  <p class="text-sm font-bold text-blue-900 dark:text-blue-100">{{ vpnBreakdown.wireguard }}</p>
-                </div>
+          <!-- WireGuard/OpenVPN breakdown -->
+          <div v-if="vpnBreakdown.total > 0 && !agentLoading" class="grid grid-cols-2 gap-1 mt-1">
+            <!-- WireGuard -->
+            <div class="flex items-center space-x-2 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-medium text-blue-700 dark:text-blue-300">WireGuard</p>
+                <p class="text-sm font-bold text-blue-900 dark:text-blue-100">{{ vpnBreakdown.wireguard }}</p>
               </div>
-              <!-- OpenVPN -->
-              <div class="flex items-center space-x-2 p-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
-                <div class="w-2 h-2 bg-emerald-500 rounded-full"></div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">OpenVPN</p>
-                  <p class="text-sm font-bold text-emerald-900 dark:text-emerald-100">{{ vpnBreakdown.openvpn }}</p>
-                </div>
+            </div>
+            <!-- OpenVPN -->
+            <div class="flex items-center space-x-2 p-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-emerald-500 rounded-full"></div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-medium text-emerald-700 dark:text-emerald-300">OpenVPN</p>
+                <p class="text-sm font-bold text-emerald-900 dark:text-emerald-100">{{ vpnBreakdown.openvpn }}</p>
               </div>
             </div>
           </div>
         </div>
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-          <div class="flex items-start justify-between mb-4">
+        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-3 rounded-xl transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-emerald-500 to-emerald-600 text-white">
-                <GlobeAltIcon class="h-6 w-6" />
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-emerald-500 to-emerald-600 text-white">
+                <GlobeAltIcon class="h-5 w-5" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                  Connected Clients
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Connected
+                </p>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Clients
                 </p>
               </div>
             </div>
-          </div>
-          <div class="space-y-4">
-            <!-- Current Value -->
-            <div>
-              <p class="text-3xl font-bold text-gray-900 dark:text-white">
-                <span v-if="agentLoading && !hasAgentData" class="text-gray-400">Loading...</span>
-                <span v-else-if="agentError" class="text-red-500">Error</span>
+            <div class="text-right">
+              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                <span v-if="agentLoading && !hasAgentData" class="text-gray-400">...</span>
+                <span v-else-if="agentError" class="text-red-500">!</span>
                 <span v-else>{{ connectedClients }}</span>
               </p>
             </div>
-            
-            <!-- Mini Chart Subcard -->
-            <div class="p-4 bg-gray-50/50 dark:bg-gray-700/30 rounded-lg border border-gray-200/50 dark:border-gray-600/30">
-              <ConnectedClientsChart :current-value="connectedClients" />
-            </div>
+          </div>
+          <!-- Chart -->
+          <div class="mt-1">
+            <ConnectedClientsChart :current-value="connectedClients" />
           </div>
         </div>
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-          <div class="flex items-start justify-between mb-4">
+        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <div class="flex items-start justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-3 rounded-xl transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-amber-500 to-amber-600 text-white">
-                <ChartBarIcon class="h-6 w-6" />
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-amber-500 to-amber-600 text-white">
+                <ChartBarIcon class="h-5 w-5" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                  Total Bandwidth
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Bandwidth
+                </p>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Usage
                 </p>
               </div>
             </div>
+            <div class="text-right">
+              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                {{ combinedBandwidth }}
+              </p>
+            </div>
           </div>
-          <div class="mb-4">
-            <p class="text-3xl font-bold text-gray-900 dark:text-white">
-              <span v-if="agentLoading && !hasAgentData" class="text-gray-400">Loading...</span>
-              <span v-else-if="agentError" class="text-red-500">Error</span>
-              <span v-else>{{ totalBandwidth }}</span>
-            </p>
+          <!-- Chart -->
+          <div class="mt-1">
+            <AreaLineChart
+            :upload-bytes="bandwidthData.uploadBytes"
+            :download-bytes="bandwidthData.downloadBytes"
+            :max-bandwidth="bandwidthData.maxBandwidth"
+            :is-dark="isDarkMode"
+            :auto-refresh="true"
+            :refresh-interval="5000"
+            :data-limit="60"
+          />
           </div>
         </div>
       </div>
 
       <!-- Enhanced Quick Actions -->
-      <div class="mb-8">
+      <div class="mb-1">
         <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Quick Actions</h3>
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
           <router-link
@@ -235,7 +253,7 @@
       </div>
 
       <!-- Active Agents/Servers List -->
-      <div class="mb-8">
+      <div class="mb-1">
         <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Active Agents</h3>
         <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6">
           <div v-if="servers.length === 0" class="text-center py-12">
@@ -348,7 +366,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import {
   ServerIcon,
   GlobeAltIcon,
@@ -361,6 +379,7 @@ import {
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue'
+import AreaLineChart from '@/components/charts/AreaLineChart.vue'
 
 // Initialize agent metrics from database for VPN data
 const { 
@@ -413,17 +432,20 @@ const loadServersData = async () => {
 
 // VPN Endpoints computed properties (using agent database data)
 const vpnEndpoints = computed(() => {
-  if (agentLoading.value || !hasAgentData.value) return 0
+  // Keep previous value during loading to prevent flickering
+  if (!hasAgentData.value && !agentSummary.value) return 0
   return agentSummary.value?.total_interfaces || 0
 })
 
 const connectedClients = computed(() => {
-  if (agentLoading.value || !hasAgentData.value) return 0
+  // Keep previous value during loading to prevent flickering
+  if (!hasAgentData.value && !agentSummary.value) return 0
   return agentSummary.value?.connected_peers || 0
 })
 
 const vpnBreakdown = computed(() => {
-  if (agentLoading.value || !hasAgentData.value) {
+  // Keep previous value during loading to prevent flickering
+  if (!hasAgentData.value && !agentSummary.value) {
     return { total: 0, wireguard: 0, openvpn: 0 }
   }
   
@@ -440,18 +462,123 @@ const vpnBreakdown = computed(() => {
 
 // Total bandwidth computed from agent aggregated data
 const totalBandwidth = computed(() => {
-  if (agentLoading.value || !hasAgentData.value || !aggregatedVpn.value) {
+  // Keep previous value during loading to prevent flickering
+  if (!hasAgentData.value && !aggregatedVpn.value) {
     return '0 B/s'
   }
   
   return aggregatedVpn.value.formatted?.total_throughput || '0 B/s'
 })
 
+// Combined RX+TX bandwidth for bandwidth card
+const combinedBandwidth = computed(() => {
+  if (!hasAgentData.value && !aggregatedVpn.value) {
+    return '0 B/s'
+  }
+  
+  const data = aggregatedVpn.value
+  if (!data) {
+    return '0 B/s'
+  }
+  
+  // Use total_bandwidth_mbps field directly (convert to proper units)
+  const bandwidthMbps = data.total_bandwidth_mbps || 0
+  const bandwidthBps = bandwidthMbps * 1048576 // Convert Mbps to bytes/s
+  
+  // Format the value
+  if (bandwidthBps >= 1073741824) {
+    return (bandwidthBps / 1073741824).toFixed(1) + ' GB/s'
+  } else if (bandwidthBps >= 1048576) {
+    return (bandwidthBps / 1048576).toFixed(1) + ' MB/s'
+  } else if (bandwidthBps >= 1024) {
+    return (bandwidthBps / 1024).toFixed(1) + ' KB/s'
+  } else {
+    return bandwidthBps.toFixed(0) + ' B/s'
+  }
+})
+
+// Dark mode detection
+const isDarkMode = computed(() => {
+  return document.documentElement.classList.contains('dark')
+})
+
+// Bandwidth data state
+const bandwidthState = ref({
+  uploadBytes: 0,
+  downloadBytes: 0,
+  lastUpdate: null,
+  isLoading: false,
+  error: null
+})
+
+// Fetch current bandwidth from new API
+const fetchBandwidthData = async () => {
+  try {
+    bandwidthState.value.isLoading = true
+    bandwidthState.value.error = null
+    
+    const response = await fetch('/api/v1/agents/bandwidth/current')
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+    }
+    
+    const result = await response.json()
+    if (result.success && result.data) {
+      bandwidthState.value.uploadBytes = result.data.upload_bytes_per_sec || 0
+      bandwidthState.value.downloadBytes = result.data.download_bytes_per_sec || 0
+      bandwidthState.value.lastUpdate = new Date(result.data.timestamp)
+    }
+  } catch (error) {
+    console.error('Failed to fetch bandwidth data:', error)
+    bandwidthState.value.error = error.message
+    // Keep existing values on error
+  } finally {
+    bandwidthState.value.isLoading = false
+  }
+}
+
+// Bandwidth data for dual-ring chart
+const bandwidthData = computed(() => {
+  const uploadBytes = bandwidthState.value.uploadBytes
+  const downloadBytes = bandwidthState.value.downloadBytes
+  
+  // Dynamic max bandwidth based on actual usage (minimum 10 KB/s)
+  const totalUsage = uploadBytes + downloadBytes
+  const dynamicMax = Math.max(totalUsage * 3, 10 * 1024) // 10 KB/s minimum
+  
+  return {
+    uploadBytes,
+    downloadBytes,
+    maxBandwidth: dynamicMax
+  }
+})
+
+// Auto-refresh bandwidth data
+let bandwidthInterval = null
+const startBandwidthRefresh = () => {
+  // Initial fetch
+  fetchBandwidthData()
+  
+  // Refresh every 5 seconds
+  bandwidthInterval = setInterval(fetchBandwidthData, 5000)
+}
+
+const stopBandwidthRefresh = () => {
+  if (bandwidthInterval) {
+    clearInterval(bandwidthInterval)
+    bandwidthInterval = null
+  }
+}
 
 onMounted(() => {
   loadServersData()
+  startBandwidthRefresh()
   // Note: useAgentMetrics automatically starts fetching data on mount
   // Gateway WebSocket connection available but not required for VPN metrics
+})
+
+onUnmounted(() => {
+  stopBandwidthRefresh()
 })
 </script>
 
