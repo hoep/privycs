@@ -52,7 +52,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { BarChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
-import { buildApiUrl } from '@/config/api.js'
+import { apiRequest } from '@/config/api.js'
 
 // Register ECharts components
 use([CanvasRenderer, BarChart, GridComponent, TooltipComponent])
