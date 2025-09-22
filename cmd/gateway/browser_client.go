@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"net/http"
 	"time"
 
@@ -20,10 +19,10 @@ type BrowserClient struct {
 func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request) {
 	conn, err := g.upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("DEBUG: Failed to upgrade browser WebSocket connection: %v", err)
+
 		return
 	}
-	log.Printf("DEBUG: Browser WebSocket connection established from %s to %s", r.RemoteAddr, r.URL.Path)
+
 	defer conn.Close()
 
 	client := &BrowserClient{
@@ -123,13 +122,13 @@ func (c *BrowserClient) sendMetricsUpdate() {
 	c.gateway.agentsMutex.RLock()
 	defer c.gateway.agentsMutex.RUnlock()
 
-	// log.Printf("DEBUG: sendMetricsUpdate - checking %d agents", len(c.gateway.agents))
+
 
 	for agentID, agent := range c.gateway.agents {
 		// Send system metrics
 		systemMetrics := agent.GetSystemMetrics()
 		if systemMetrics != nil && len(systemMetrics) > 0 {
-			// log.Printf("DEBUG: Sending system metrics for agent %s", agentID)
+
 			metricsMsg := map[string]interface{}{
 				"agent_id":  agentID,
 				"location":  agent.Location,
@@ -142,7 +141,7 @@ func (c *BrowserClient) sendMetricsUpdate() {
 		// Send VPN metrics separately
 		vpnMetrics := agent.GetVPNMetrics()
 		if vpnMetrics != nil && len(vpnMetrics) > 0 {
-			// log.Printf("DEBUG: Sending VPN metrics for agent %s: %+v", agentID, vpnMetrics)
+
 			vpnMsg := map[string]interface{}{
 				"agent_id":  agentID,
 				"location":  agent.Location,
@@ -177,7 +176,7 @@ func (c *BrowserClient) sendGatewaySystemMetrics() {
 			"metric_category": "system_metrics",
 			"data":          systemMetrics,
 		}
-		log.Printf("DEBUG: Sending Gateway system metrics to browser: %+v", systemMetrics)
+		// System metrics sent to browser
 		c.sendMessage("metrics", metricsMsg)
 	}
 }
@@ -205,7 +204,7 @@ func (c *BrowserClient) sendGatewayLatencyMetrics() {
 			"metric_category": "system_metrics",
 			"data":          latencyMetrics,
 		}
-		log.Printf("DEBUG: Sending Gateway latency metrics to browser: %d providers", len(latencyData))
+		// Latency metrics sent to browser
 		c.sendMessage("metrics", metricsMsg)
 	}
 }
@@ -218,11 +217,11 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 		"data":      data,
 	}
 
-	// log.Printf("DEBUG: Attempting to send message to browser - Type: %s, Data: %+v", msgType, data)
+
 
 	if err := c.conn.WriteJSON(msg); err != nil {
 		// log.Printf("Failed to send message to browser: %v", err)
 	} else {
-		// log.Printf("DEBUG: Successfully sent %s message to browser", msgType)
+
 	}
 }

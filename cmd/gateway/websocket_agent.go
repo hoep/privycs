@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // HandleWebSocket handles incoming WebSocket connections from agents
@@ -83,9 +84,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 			break
 		}
 
-		// DEBUG: Log received message details
-		log.Printf("DEBUG: Received message from agent %s - Type: %s, AgentID: %s, Data keys: %v", 
-			agent.ID, msg.Type, msg.AgentID, getMapKeys(msg.Data))
+		// Received message from agent
 
 		// Process message based on type
 		g.processAgentMessage(agent, msg)
@@ -111,13 +110,13 @@ func getMapKeys(m map[string]interface{}) []string {
 func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
 	switch msg.Type {
 	case MessageTypeAuth:
-		log.Printf("DEBUG: Processing auth message from agent %s", agent.ID)
+		logger.Debug("Processing auth message from agent %s", agent.ID)
 		g.handleAgentAuth(agent, msg)
 	case MessageTypeMetrics:
-		log.Printf("DEBUG: Processing metrics message from agent %s with data keys: %v", agent.ID, getMapKeys(msg.Data))
+		logger.Debug("Processing metrics message from agent %s with data keys: %v", agent.ID, getMapKeys(msg.Data))
 		g.handleAgentMetrics(agent, msg)
 	case MessageTypeHeartbeat:
-		log.Printf("DEBUG: Processing heartbeat message from agent %s", agent.ID)
+		logger.Debug("Processing heartbeat message from agent %s", agent.ID)
 		g.handleAgentHeartbeat(agent, msg)
 	case MessageTypeResponse:
 		g.handleAgentCommandResponse(agent, msg)
@@ -126,10 +125,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case MessageTypeLog:
 		g.handleAgentLog(agent, msg)
 	case MessageTypeWireGuardSync:
-		log.Printf("DEBUG: Processing WireGuard interface sync from agent %s", agent.ID)
+
 		g.handleWireGuardSync(agent, msg)
 	case MessageTypePeerTraffic:
-		log.Printf("DEBUG: Processing peer traffic metrics from agent %s", agent.ID)
+
 		g.handlePeerTraffic(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
@@ -165,7 +164,10 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 	// Send auth confirmation
 	g.sendAuthResponse(agent, true, "Authenticated successfully")
-	log.Printf("Agent authenticated: %s from %s", agent.ID, agent.Location)
+	
+	// Enhanced authentication logging
+	logger.Info("Agent authenticated successfully: %s from %s", agent.ID, agent.Location)
+	logger.Debug("Agent %s authentication completed with token validation", agent.ID)
 }
 
 // sendAuthResponse sends authentication response to agent
@@ -180,6 +182,30 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 		},
 	}
 	agent.Conn.WriteJSON(response)
+	
+	// If authentication successful, send log level configuration
+	if success {
+		g.sendLogLevelConfig(agent)
+	}
+}
+
+// sendLogLevelConfig sends current log level configuration to agent
+func (g *Gateway) sendLogLevelConfig(agent *AgentConnection) {
+	configMsg := GatewayMessage{
+		Type:      MessageTypeConfig,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"log_level":    g.config.LogLevel,
+			"enable_debug": g.config.EnableDebug,
+		},
+	}
+	
+	logger.Debug("Sending log level config to agent %s: level=%s, debug=%v", 
+		agent.ID, g.config.LogLevel, g.config.EnableDebug)
+	
+	if err := agent.Conn.WriteJSON(configMsg); err != nil {
+		logger.Error("Failed to send log level config to agent %s: %v", agent.ID, err)
+	}
 }
 
 // handleAgentMetrics processes VPN metrics from agents (NOT system metrics)
@@ -191,11 +217,11 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 	// Check message type
 	metricType, _ := msg.Data["metric_type"].(string)
-	log.Printf("DEBUG: Agent %s metrics - metric_type: '%s', all data keys: %v", agent.ID, metricType, getMapKeys(msg.Data))
+
 
 	// Handle new consolidated agent_metrics structure
 	if metricType == "agent_metrics" {
-		log.Printf("DEBUG: Agent %s sending consolidated agent_metrics - processing with handleConsolidatedAgentMetrics", agent.ID)
+
 		g.handleConsolidatedAgentMetrics(agent, msg)
 		return
 	}
@@ -389,9 +415,35 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 		isConnected,
 		time.Unix(int64(timestamp), 0),
 	); err != nil {
-		log.Printf("Failed to store peer traffic metrics for agent %s: %v", agent.ID, err)
+		logger.Error("Failed to store peer traffic metrics for agent %s: %v", agent.ID, err)
 	} else {
-		log.Printf("DEBUG: Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t", 
+		// State change event logging - only log when connection status changes
+		peerKey := fmt.Sprintf("%s@%s", peerPublicKey, interfaceName)
+		
+		g.peerStatesMutex.Lock()
+		lastState, exists := g.peerConnectionStates[peerKey]
+		
+		// Only log if state changed or first time seeing this peer
+		if !exists || lastState != isConnected {
+			g.peerConnectionStates[peerKey] = isConnected
+			g.peerStatesMutex.Unlock()
+			
+			// Create fake allowedIPs for logging (we don't have this data in traffic metrics)
+			allowedIPs := "unknown"
+			endpoint := connectedIP
+			
+			if isConnected {
+				logger.LogPeerConnected(peerPublicKey, allowedIPs, endpoint, interfaceName)
+			} else {
+				// For disconnected peers, we don't have last seen time from traffic metrics
+				// Use current time as approximate last seen
+				logger.LogPeerDisconnected(peerPublicKey, "handshake timeout", interfaceName, time.Now().Add(-3*time.Minute))
+			}
+		} else {
+			g.peerStatesMutex.Unlock()
+		}
+		
+		logger.Debug("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t", 
 			interfaceName, peerPublicKey[:8], int64(rxBytes), int64(txBytes), connectedIP, isConnected)
 	}
 }

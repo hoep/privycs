@@ -693,10 +693,7 @@ func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceSt
 				peer.RxBytes, _ = strconv.ParseInt(fields[5], 10, 64)
 				peer.TxBytes, _ = strconv.ParseInt(fields[6], 10, 64)
 				
-				// DEBUG: Log traffic parsing
-				if peer.RxBytes > 0 || peer.TxBytes > 0 {
-					log.Printf("DEBUG: Parsed peer %s traffic: RX=%d TX=%d", fields[0][:8], peer.RxBytes, peer.TxBytes)
-				}
+				// Traffic parsing completed
 
 				// Parse keepalive
 				if fields[7] != "off" {
@@ -759,8 +756,6 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 
 				// Send to gateway via WebSocket
 				if m.wsAgent != nil {
-					log.Printf("DEBUG: Sending peer traffic - %s/%s RX=%d TX=%d Connected=%t", 
-						interfaceName, peerPublicKey[:8], peer.RxBytes, peer.TxBytes, isConnected)
 					if err := m.wsAgent.SendMessage(trafficMessage); err != nil {
 						log.Printf("Error sending peer traffic metrics to gateway: %v", err)
 					}

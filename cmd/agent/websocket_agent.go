@@ -7,10 +7,12 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // WebSocketAgent handles WebSocket connection to gateway
@@ -248,9 +250,44 @@ func (w *WebSocketAgent) handleHeartbeat(msg GatewayMessage) {
 	// Just acknowledge receipt - no response needed
 }
 
-// handleConfig handles configuration updates
+// handleConfig handles configuration updates including log level
 func (w *WebSocketAgent) handleConfig(msg GatewayMessage) {
-// log.Printf("Received config update: %v", msg.Data)
+	// Check for explicit log level update (takes priority)
+	if logLevel, ok := msg.Data["log_level"].(string); ok {
+		w.updateLogLevel(logLevel)
+		return // Don't override with enable_debug if explicit level is set
+	}
+	
+	// Only fall back to enable_debug if no explicit log_level was provided
+	if debugEnabled, ok := msg.Data["enable_debug"].(bool); ok {
+		if debugEnabled {
+			w.updateLogLevel("debug")
+		} else {
+			w.updateLogLevel("info")
+		}
+	}
+}
+
+// updateLogLevel updates the agent's log level dynamically
+func (w *WebSocketAgent) updateLogLevel(level string) {
+	// Map string to logger level
+	var newLevel logger.LogLevel
+	switch strings.ToLower(level) {
+	case "debug":
+		newLevel = logger.DEBUG
+	case "info":
+		newLevel = logger.INFO
+	case "warning", "warn":
+		newLevel = logger.WARNING
+	case "error":
+		newLevel = logger.ERROR
+	default:
+		newLevel = logger.INFO
+	}
+	
+	// Update global logger level
+	logger.SetGlobalLevel(newLevel)
+	logger.Info("Log level updated to: %s", level)
 }
 
 // handleEncryptionKey handles encryption key distribution from gateway

@@ -164,11 +164,8 @@ func (dm *DatabaseManager) getRawMaximumConnectedClients(timeWindow time.Duratio
 	var maxClients int
 	err := dm.db.QueryRow(query, timeWindowStr).Scan(&maxClients)
 	if err != nil {
-		fmt.Printf("DEBUG: Failed to get raw maximum: %v\n", err)
 		return 0
 	}
-	
-	fmt.Printf("DEBUG: Raw maximum connected clients in last %v: %d\n", timeWindow, maxClients)
 	return maxClients
 }
 

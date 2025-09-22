@@ -202,6 +202,19 @@ func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 	// Generate unique alert ID
 	alertID := fmt.Sprintf("%s_%d", alertData.AlertType, time.Now().Unix())
 
+	// Serialize metadata to JSON string for PostgreSQL JSONB compatibility
+	var metadataJSON []byte
+	if alertData.Metadata != nil {
+		var err error
+		metadataJSON, err = json.Marshal(alertData.Metadata)
+		if err != nil {
+			log.Printf("Failed to marshal metadata: %v", err)
+			metadataJSON = []byte("{}")
+		}
+	} else {
+		metadataJSON = []byte("{}")
+	}
+
 	// Prepare alert payload
 	payload := map[string]interface{}{
 		"alert_id":   alertID,
@@ -211,7 +224,7 @@ func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 		"title":      alertData.Title,
 		"message":    alertData.Message,
 		"server_id":  alertData.ServerID,
-		"metadata":   alertData.Metadata,
+		"metadata":   json.RawMessage(metadataJSON),
 	}
 
 	// Convert to JSON

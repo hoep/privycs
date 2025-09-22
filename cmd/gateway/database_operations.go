@@ -47,7 +47,7 @@ type AgentStatusInfo struct {
 
 // NewDatabaseManager creates a new database manager
 func NewDatabaseManager(connectionString string) (*DatabaseManager, error) {
-	fmt.Printf("DEBUG: Attempting database connection with: %s\n", connectionString)
+
 
 	db, err := sql.Open("postgres", connectionString)
 	if err != nil {
@@ -59,7 +59,7 @@ func NewDatabaseManager(connectionString string) (*DatabaseManager, error) {
 	db.SetMaxIdleConns(1)                   // Reduce to 1 for testing
 	db.SetConnMaxLifetime(30 * time.Second) // Shorter lifetime for testing
 
-	fmt.Printf("DEBUG: Testing database connection...\n")
+
 
 	// Test connection with timeout
 	if err := db.Ping(); err != nil {
@@ -67,16 +67,16 @@ func NewDatabaseManager(connectionString string) (*DatabaseManager, error) {
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	fmt.Printf("DEBUG: Database connection successful!\n")
+
 
 	// Initialize server metrics repository
 	serverMetricsRepo := NewServerMetricsRepository(db)
 
 	// Ensure server metrics table exists
 	if err := serverMetricsRepo.EnsureTableExists(); err != nil {
-		fmt.Printf("DEBUG: Failed to create server metrics table: %v\n", err)
+
 	} else {
-		fmt.Printf("DEBUG: Server metrics table ready\n")
+
 	}
 
 	// log.Println("Connected to PostgreSQL database")
@@ -182,7 +182,7 @@ func (dm *DatabaseManager) WriteVPNMetrics(agentID string, metrics []GatewayMess
 		}
 		
 		// DEBUG: Log agent VPN metric structure
-		log.Printf("DEBUG: Agent VPN metric: %+v", metric.Data)
+
 
 		// Handle new agent_metrics structure with nested VPN data
 		if metric.Data["metric_type"] == "agent_metrics" {
@@ -201,14 +201,14 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 	// Extract VPN data from nested structure
 	vpnData, ok := metric.Data["vpn"].(map[string]interface{})
 	if !ok {
-		log.Printf("DEBUG: No VPN data found in agent_metrics for agent %s", agentID)
+
 		return nil
 	}
 
 	// Extract interfaces array
 	interfacesRaw, ok := vpnData["interfaces"].([]interface{})
 	if !ok {
-		log.Printf("DEBUG: No VPN interfaces found in agent_metrics for agent %s", agentID)
+
 		return nil
 	}
 
@@ -221,14 +221,14 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 
 		interfaceName := getStringValue(interfaceData, "name", "")
 		if interfaceName == "" {
-			log.Printf("DEBUG: Skipping VPN interface with empty name")
+
 			continue
 		}
 		
 		connectedPeers := getIntValue(interfaceData, "connected_peers", 0)
 		totalPeers := getIntValue(interfaceData, "total_peers", 0)
 		
-		log.Printf("DEBUG: Writing VPN interface %s: connected=%d, total=%d", interfaceName, connectedPeers, totalPeers)
+
 
 		// Write interface-level summary metric
 		_, err := dm.db.Exec(`
@@ -258,7 +258,7 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 		// Process individual peer data if available
 		peersRaw, hasPeers := interfaceData["peers"].([]interface{})
 		if hasPeers {
-			log.Printf("DEBUG: Processing %d peers for interface %s", len(peersRaw), interfaceName)
+
 			
 			for _, peerRaw := range peersRaw {
 				peerData, ok := peerRaw.(map[string]interface{})
@@ -277,11 +277,8 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 					handshakeSecondsAgo = dm.parseHandshakeSecondsAgo(lastHandshakeStr)
 				}
 
-				log.Printf("DEBUG: Writing peer metric: interface=%s, peer=%s, rx=%d, tx=%d, latency=%.1f", 
-					interfaceName, peerPublicKey[:12]+"...", 
-					getInt64Value(peerData, "bytes_received", 0),
-					getInt64Value(peerData, "bytes_sent", 0),
-					getFloat64Value(peerData, "latency_ms", 0.0))
+
+				// Writing peer metric to database
 
 				// Write individual peer metric
 				_, err := dm.db.Exec(`

@@ -14,6 +14,7 @@ import (
 	"github.com/hoep/privycs/cmd/agent/infrastructure/timeseries"
 	"github.com/hoep/privycs/cmd/agent/infrastructure/vpn"
 	"github.com/hoep/privycs/cmd/agent/infrastructure/wireguard"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // Agent represents the Privycs Agent
@@ -206,6 +207,33 @@ func getAgentConfiguration() (string, string, int) {
 // main is the entry point for the agent
 func main() {
 	serverID, location, apiPort := getAgentConfigFromJSON()
+
+	// Initialize logging system with config-based log level
+	logLevel := logger.INFO // Default to INFO level
+	
+	// Try to read log level from config file
+	if configData, err := os.ReadFile("config/privycs.json"); err == nil {
+		var config map[string]interface{}
+		if err := json.Unmarshal(configData, &config); err == nil {
+			if loggingConfig, ok := config["logging"].(map[string]interface{}); ok {
+				if level, ok := loggingConfig["level"].(string); ok {
+					logLevel = logger.ParseLogLevel(level)
+				}
+			}
+		}
+	}
+	
+	// Override with environment variable if set
+	if envLevel := os.Getenv("PRIVYCS_LOG_LEVEL"); envLevel != "" {
+		logLevel = logger.ParseLogLevel(envLevel)
+	}
+	
+	// Initialize global logger
+	logger.InitGlobalLogger("agent", logLevel)
+	logger.InitGlobalEventLogger("agent", logLevel)
+	logger.InitGlobalConfigManager()
+	
+	logger.Info("Agent starting: %s at %s", serverID, location)
 
 	// Create agent
 	agent := NewAgent(serverID, location, apiPort)

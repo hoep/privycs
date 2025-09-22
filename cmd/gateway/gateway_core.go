@@ -14,6 +14,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 	_ "github.com/lib/pq"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 var (
@@ -48,6 +49,9 @@ type Gateway struct {
 	// Throughput tracking for rate calculation
 	throughputHistory map[string]*ThroughputData
 	throughputMutex   sync.RWMutex
+	// Peer connection state tracking
+	peerConnectionStates map[string]bool // peerKey -> last known connected state
+	peerStatesMutex      sync.RWMutex
 }
 
 // GatewayConfig holds gateway configuration
@@ -66,6 +70,7 @@ type GatewayConfig struct {
 	EnableDebug               bool
 	LatencyProviders          map[string]string
 	AgentEncryptionMasterKey  string
+	LogLevel                  string
 }
 
 // NewGateway creates a new gateway instance
@@ -95,10 +100,11 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 			ReadBufferSize:  16384,  // 16KB for large VPN metrics
 			WriteBufferSize: 16384,  // 16KB for large VPN metrics
 		},
-		tlsConfig:         tlsConfig,
-		browserClients:    make(map[*BrowserClient]bool),
-		throughputHistory: make(map[string]*ThroughputData),
-		agentKeyManager:   agentKeyManager,
+		tlsConfig:            tlsConfig,
+		browserClients:       make(map[*BrowserClient]bool),
+		throughputHistory:    make(map[string]*ThroughputData),
+		agentKeyManager:      agentKeyManager,
+		peerConnectionStates: make(map[string]bool), // Track peer connection states
 	}
 
 	gateway.apiHandlers = NewAPIHandlers(gateway)
@@ -144,7 +150,10 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	g.agentsMutex.Lock()
 	defer g.agentsMutex.Unlock()
 	g.agents[agent.ID] = agent
-	log.Printf("DEBUG: Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
+	
+	// Enhanced event logging for agent registration
+	logger.LogAgentConnected(agent.ID, agent.Location, "unknown")
+	logger.Debug("Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
 
 	// Update SystemMetricsChecker with new agent count
 	if g.systemMetricsChecker != nil {
@@ -191,6 +200,13 @@ func (g *Gateway) UnregisterAgent(agentID string) {
 	defer g.agentsMutex.Unlock()
 
 	if agent, exists := g.agents[agentID]; exists {
+		// Calculate connection duration
+		connectedDuration := time.Since(agent.ConnectedAt)
+		
+		// Enhanced event logging for agent disconnection
+		logger.LogAgentDisconnected(agent.ID, "unregistered", connectedDuration)
+		logger.Debug("Agent unregistered - ID=%s, Total agents=%d", agentID, len(g.agents)-1)
+		
 		// Flush any remaining metrics
 		metrics := agent.GetAndClearMetrics()
 		g.flushMetrics(agentID, metrics)
@@ -228,10 +244,7 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	g.agentsMutex.RLock()
 	defer g.agentsMutex.RUnlock()
 
-	log.Printf("DEBUG: GetConnectedAgents called - Total agents in map: %d", len(g.agents))
-	for id, agent := range g.agents {
-		log.Printf("DEBUG: Agent in map - ID=%s, Authenticated=%v, LastHeartbeat=%v", id, agent.Authenticated, agent.LastHeartbeat)
-	}
+	// GetConnectedAgents called
 
 	agents := make([]map[string]interface{}, 0, len(g.agents))
 	for _, agent := range g.agents {
@@ -244,7 +257,7 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 			"remote_addr":    agent.RemoteAddr,
 		})
 	}
-	log.Printf("DEBUG: Returning %d agents from GetConnectedAgents", len(agents))
+	// Returning connected agents
 	return agents
 }
 
@@ -281,7 +294,7 @@ func (g *Gateway) GetServerList() []map[string]interface{} {
 		}
 	}
 
-	log.Printf("DEBUG: Filtered %d production agents from %d total agents", len(productionAgents), len(allAgents))
+
 	return productionAgents
 }
 
@@ -305,7 +318,7 @@ func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
 
 	for _, pattern := range testIDPatterns {
 		if strings.Contains(id, pattern) {
-			log.Printf("DEBUG: Filtered out test agent by ID pattern '%s': %s", pattern, id)
+
 			return false
 		}
 	}
@@ -318,7 +331,7 @@ func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
 
 	for _, pattern := range testLocationPatterns {
 		if strings.Contains(location, pattern) {
-			log.Printf("DEBUG: Filtered out test agent by location pattern '%s': %s", pattern, location)
+
 			return false
 		}
 	}
@@ -338,11 +351,11 @@ func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
 	}
 
 	if isProduction {
-		log.Printf("DEBUG: Accepted production agent: ID=%s, Location=%s", id, location)
+
 		return true
 	}
 
-	log.Printf("DEBUG: Filtered out non-production agent: ID=%s, Location=%s", id, location)
+
 	return false
 }
 
@@ -434,8 +447,6 @@ func (g *Gateway) Start() error {
 	agentMetricsAPI.RegisterAgentMetricsRoutes(router)
 
 	// Alert system API endpoints
-	log.Printf("DEBUG: Checking dbManager for route registration - dbManager=%v, db=%v",
-		g.dbManager != nil, g.dbManager != nil && g.dbManager.db != nil)
 
 	if g.dbManager != nil && g.dbManager.db != nil {
 		log.Println("DEBUG: Database is available, registering API endpoints")
@@ -482,22 +493,14 @@ func (g *Gateway) Start() error {
 	}
 
 	// Start SystemMetricsChecker for local Privycs server metrics
-	log.Printf("DEBUG: Starting SystemMetricsChecker...")
 	if err := g.systemMetricsChecker.Start(); err != nil {
 		log.Printf("Warning: Failed to start SystemMetricsChecker: %v", err)
-	} else {
-		log.Printf("DEBUG: SystemMetricsChecker started successfully")
 	}
 
 	// Start LatencyMonitor for network latency monitoring
-	log.Printf("DEBUG: Starting LatencyMonitor...")
 	if err := g.latencyMonitor.Start(); err != nil {
 		log.Printf("Warning: Failed to start LatencyMonitor: %v", err)
-	} else {
-		log.Printf("DEBUG: LatencyMonitor started successfully")
 	}
-
-	log.Printf("DEBUG: About to configure and start HTTP server...")
 
 	// Start HTTP server
 	log.Printf("Starting HTTP server on %s:%d (TLS: %v)", g.config.Host, g.config.Port, g.config.TLSEnabled)

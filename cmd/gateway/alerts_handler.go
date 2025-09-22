@@ -93,6 +93,14 @@ func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 		alert.CooldownUntil = &cooldownTime
 	}
 
+	// Ensure JSON fields are not nil to avoid PostgreSQL errors
+	if alert.ActionsAvailable == nil {
+		alert.ActionsAvailable = []byte("{}")
+	}
+	if alert.Metadata == nil {
+		alert.Metadata = []byte("{}")
+	}
+
 	// Save to database
 	if err := h.repository.CreateAlert(&alert); err != nil {
 		http.Error(w, fmt.Sprintf("Failed to create alert: %v", err), http.StatusInternalServerError)

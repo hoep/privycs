@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"net/http"
+	
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // detectEnvironment determines if we're running in production or development
@@ -53,6 +55,8 @@ func LoadConfig() (*GatewayConfig, error) {
 					TLSEnabled:         false,     // Default to TLS disabled for development
 					HeartbeatInterval:  60 * time.Second,
 					MetricsWriteBuffer: 1,
+					LogLevel:           "info",    // Default log level
+					EnableDebug:        true,      // Default debug enabled for development
 				}
 
 				if port, ok := gwConfig["port"].(float64); ok {
@@ -93,6 +97,16 @@ func LoadConfig() (*GatewayConfig, error) {
 					}
 				}
 
+				// Logging configuration
+				if loggingConfig, ok := jsonConfig["logging"].(map[string]interface{}); ok {
+					if level, ok := loggingConfig["level"].(string); ok {
+						config.LogLevel = level
+					}
+					if enableDebug, ok := loggingConfig["enable_debug"].(bool); ok {
+						config.EnableDebug = enableDebug
+					}
+				}
+
 				return config, nil
 			}
 		}
@@ -110,6 +124,7 @@ func LoadConfig() (*GatewayConfig, error) {
 		EnableMTLS:         true,
 		HeartbeatInterval:  60 * time.Second,
 		MetricsWriteBuffer: 1,
+		LogLevel:           "info",
 		EnableDebug:        os.Getenv("DEBUG") == "true",
 	}
 
@@ -127,15 +142,32 @@ func LoadConfig() (*GatewayConfig, error) {
 }
 
 func main() {
-	// Load configuration
+	// Load configuration first to get log level
 	config, err := LoadConfig()
 	if err != nil {
 		log.Fatalf("Failed to load configuration: %v", err)
 	}
 
+	// Initialize logging system with config-based log level
+	logLevel := logger.ParseLogLevel(config.LogLevel)
+	// Override with environment variable if set
+	if envLevel := os.Getenv("PRIVYCS_LOG_LEVEL"); envLevel != "" {
+		logLevel = logger.ParseLogLevel(envLevel)
+	}
+	
+	logger.InitGlobalLogger("gateway", logLevel)
+	logger.InitGlobalEventLogger("gateway", logLevel)
+	logger.InitGlobalConfigManager()
+
+	// Log gateway startup
+	hostname, _ := os.Hostname()
+	logger.LogGatewayStartup("privycs-gateway", "0.6.1.47", config.Port)
+	logger.Info("Gateway starting on hostname %s, port %d", hostname, config.Port)
+
 	// Create gateway
 	gateway, err := NewGateway(config)
 	if err != nil {
+		logger.Error("Failed to create gateway: %v", err)
 		log.Fatalf("Failed to create gateway: %v", err)
 	}
 
@@ -152,9 +184,18 @@ func main() {
 
 	// Wait for shutdown signal
 	<-sigChan
+	
+	// Log shutdown start
+	startTime := time.Now()
+	logger.Info("Received shutdown signal, starting graceful shutdown")
 
 	// Graceful shutdown
 	if err := gateway.Stop(); err != nil {
+		logger.Error("Error during shutdown: %v", err)
 		log.Printf("Error during shutdown: %v", err)
+	} else {
+		uptime := time.Since(startTime)
+		logger.LogGatewayShutdown("privycs-gateway", "user_signal", uptime)
+		logger.Info("Gateway shutdown completed successfully")
 	}
 }

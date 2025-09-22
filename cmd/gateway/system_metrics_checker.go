@@ -258,16 +258,12 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	systemData.ExternalLatency = smc.latencyProviders
 
 	// Store server metrics in database
-	fmt.Printf("DEBUG: SystemMetricsChecker - gateway=%v, dbManager=%v\n", smc.gateway != nil, smc.gateway != nil && smc.gateway.dbManager != nil)
+	// SystemMetricsChecker storing metrics
 	if smc.gateway != nil && smc.gateway.dbManager != nil {
-		fmt.Printf("DEBUG: Writing server metrics to database - server_id=%s, hostname=%s\n", serverMetric.ServerID, serverMetric.Hostname)
+		// Writing server metrics to database
 		if err := smc.gateway.dbManager.WriteServerMetrics([]*ServerMetric{serverMetric}); err != nil {
-			fmt.Printf("DEBUG: Failed to write server metrics to database: %v\n", err)
-		} else {
-			fmt.Printf("DEBUG: Successfully wrote server metrics to database\n")
+			fmt.Printf("Failed to write server metrics to database: %v\n", err)
 		}
-	} else {
-		fmt.Printf("DEBUG: Skipping database write - gateway or dbManager is nil\n")
 	}
 
 	// Send metrics to all connected frontend clients
@@ -372,7 +368,7 @@ func (smc *SystemMetricsChecker) getActiveNetworkConnections() int {
 		connections += udpCount
 	}
 
-// log.Printf("DEBUG: Gateway Active connections - TCP: %d, TCP6: %d, UDP: %d, Total: %d", tcpCount, tcp6Count, udpCount, connections)
+
 	return connections
 }
 
@@ -516,7 +512,7 @@ func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {
 	totalActivePeers := 0
 	totalAgents := len(smc.gateway.agents)
 
-// log.Printf("DEBUG: getVPNPeerCountFromAgents - checking %d total agents", totalAgents)
+
 	// Code removed - moved to dedicated VPN metrics processor
 	// See gateway VPN metrics handler for proper implementation
 }
