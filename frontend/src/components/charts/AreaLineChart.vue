@@ -9,9 +9,9 @@
       <!-- Subtitle showing current rates -->
       <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
         <span>Real-time throughput</span>
-        <span v-if="historyData.length > 0">
-          ↑{{ formatBandwidth(historyData[historyData.length - 1]?.tx_bytes_per_sec || 0) }} 
-          ↓{{ formatBandwidth(historyData[historyData.length - 1]?.rx_bytes_per_sec || 0) }}
+        <span>
+          ↑{{ formatBandwidth(props.uploadBytes || 0) }} 
+          ↓{{ formatBandwidth(props.downloadBytes || 0) }}
         </span>
       </div>
       

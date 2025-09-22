@@ -240,6 +240,12 @@ func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router) 
 	
 	// Historical data endpoints
 	router.HandleFunc("/api/v1/agents/connected-clients/history/{range}", h.handleConnectedClientsHistory).Methods("GET")
+	
+	// Current bandwidth endpoint
+	router.HandleFunc("/api/v1/agents/bandwidth/current", h.handleCurrentBandwidth).Methods("GET")
+	
+	// Historical bandwidth endpoint
+	router.HandleFunc("/api/v1/agents/bandwidth/history", h.handleBandwidthHistory).Methods("GET")
 }
 
 // checkMetricsFlow checks the health of VPN metrics data flow

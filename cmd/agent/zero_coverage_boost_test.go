@@ -49,7 +49,7 @@ func TestZeroCoverageFunctions(t *testing.T) {
 
 	t.Run("WebSocket agent 0% functions", func(t *testing.T) {
 		config := &GatewayClientConfig{
-			GatewayURL: "ws://localhost:8090/ws/agent",
+			GatewayURL: "wss://gateway.privycs.com/ws/agent",
 			AgentID:    "test-zero",
 			Location:   "test-location",
 		}
@@ -84,7 +84,7 @@ func TestZeroCoverageFunctions(t *testing.T) {
 
 	t.Run("WebSocket collector 0% functions", func(t *testing.T) {
 		vpnManager := &mockVPNManagerInterface{}
-		agent := NewWebSocketAgent(&GatewayClientConfig{GatewayURL: "ws://localhost:8090/ws/agent", AgentID: "test", Location: "test"})
+		agent := NewWebSocketAgent(&GatewayClientConfig{GatewayURL: "wss://gateway.privycs.com/ws/agent", AgentID: "test", Location: "test"})
 		collector := NewWSMetricsCollector("test", "test-location", agent, vpnManager)
 
 		// Test collectAndSend function (0% coverage)
@@ -187,7 +187,7 @@ func (m *mockVPNManagerInterface) GetInterfaceStats() []map[string]interface{} {
 func TestHighImpactFunctions(t *testing.T) {
 	t.Run("WebSocket lifecycle", func(t *testing.T) {
 		config := &GatewayClientConfig{
-			GatewayURL:        "ws://localhost:8090/ws/agent",
+			GatewayURL:        "wss://gateway.privycs.com/ws/agent",
 			AgentID:           "test-lifecycle",
 			Location:          "test-location",
 			ReconnectInterval: 1 * time.Second,
@@ -206,7 +206,7 @@ func TestHighImpactFunctions(t *testing.T) {
 	})
 
 	t.Run("Message handling", func(t *testing.T) {
-		config := &GatewayClientConfig{GatewayURL: "ws://localhost:8090/ws/agent", AgentID: "test-msg", Location: "test"}
+		config := &GatewayClientConfig{GatewayURL: "wss://gateway.privycs.com/ws/agent", AgentID: "test-msg", Location: "test"}
 		agent := NewWebSocketAgent(config)
 
 		// Test messageHandler function

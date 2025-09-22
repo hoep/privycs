@@ -261,6 +261,11 @@ func (mc *MetricsCollector) collectSystemMetrics(timestamp time.Time) (SystemMet
 
 // storeNetworkMetric stores a network metric in the database
 func (mc *MetricsCollector) storeNetworkMetric(metric NetworkMetric) error {
+	// Skip database operations in WebSocket-only mode
+	if mc.db == nil {
+		return nil
+	}
+
 	query := `
 		INSERT INTO network_metrics_timeseries (
 			time, agent_id, interface_name, rx_bytes, tx_bytes, rx_packets, tx_packets,
@@ -287,6 +292,11 @@ func (mc *MetricsCollector) storeNetworkMetric(metric NetworkMetric) error {
 
 // storeSystemMetric stores a system metric in the database
 func (mc *MetricsCollector) storeSystemMetric(metric SystemMetric) error {
+	// Skip database operations in WebSocket-only mode
+	if mc.db == nil {
+		return nil
+	}
+
 	query := `
 		INSERT INTO system_metrics_timeseries (
 			time, agent_id, cpu_usage_percent, cpu_cores,

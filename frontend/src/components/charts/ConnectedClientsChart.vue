@@ -78,7 +78,7 @@ const timeRanges = [
   { value: '1mo', label: '1M', description: 'Last month (daily)', interval: 1440, count: 30 }
 ]
 
-const selectedRange = ref('1h')
+const selectedRange = ref('1d')
 
 // State
 const isLoading = ref(false)

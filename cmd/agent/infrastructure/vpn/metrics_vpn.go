@@ -142,6 +142,11 @@ func (ws *MetricsWebSocketService) finalizeCurrentInterface(interfaces []VPNInte
 func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromDB() []VPNInterfaceMetrics {
 	interfaces := []VPNInterfaceMetrics{}
 
+	// Skip database operations in WebSocket-only mode
+	if ws.db == nil {
+		return interfaces
+	}
+
 	rows, err := ws.db.Query(`
 		SELECT 
 			i.interface_name,
@@ -279,6 +284,12 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromProc() VPNTrafficMetr
 
 func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromDB() VPNTrafficMetrics {
 	var totalRx, totalTx uint64
+
+	// Skip database operations in WebSocket-only mode
+	if ws.db == nil {
+		return VPNTrafficMetrics{}
+	}
+
 	err := ws.db.QueryRow(`
 		SELECT 
 			COALESCE(SUM(rx_bytes), 0) as total_rx,

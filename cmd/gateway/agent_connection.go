@@ -80,6 +80,18 @@ func (a *AgentConnection) SendCommand(command GatewayMessage) error {
 	}
 }
 
+// SendMessage sends a message directly via WebSocket connection
+func (a *AgentConnection) SendMessage(message GatewayMessage) error {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+	
+	if a.Conn == nil {
+		return ErrAgentNotFound
+	}
+	
+	return a.Conn.WriteJSON(message)
+}
+
 // Close closes the agent connection
 func (a *AgentConnection) Close() {
 	if a.Conn != nil {

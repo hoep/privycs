@@ -213,7 +213,7 @@ func (c *WSMetricsCollector) collectAndSend() {
 	}
 
 	// Send single consolidated metrics message
-	log.Printf("🚀 SENDING AGENT METRICS: agent_metrics with VPN data")
+	log.Printf("SENDING AGENT METRICS: agent_metrics with VPN data")
 	c.wsAgent.SendMetrics(consolidatedMetrics)
 
 	// WebSocket collector only handles system metrics - VPN metrics are handled by VPN metrics collector exclusively

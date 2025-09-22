@@ -24,7 +24,7 @@ func TestCoverageBoost(t *testing.T) {
 
 	t.Run("websocket agent functions", func(t *testing.T) {
 		config := &GatewayClientConfig{
-			GatewayURL: "ws://localhost:8090/ws/agent",
+			GatewayURL: "wss://gateway.privycs.com/ws/agent",
 			AgentID:    "test-agent-boost",
 			Location:   "test-location-boost",
 		}
@@ -98,7 +98,7 @@ func TestCoverageBoost(t *testing.T) {
 // TestAdditionalWebSocketFunctions tests more websocket functions for coverage
 func TestAdditionalWebSocketFunctions(t *testing.T) {
 	config := &GatewayClientConfig{
-		GatewayURL: "ws://localhost:8090/ws/agent",
+		GatewayURL: "wss://gateway.privycs.com/ws/agent",
 		AgentID:    "test-additional",
 		Location:   "test-location-additional",
 	}
@@ -172,7 +172,7 @@ func TestErrorHandlingAndEdgeCases(t *testing.T) {
 // TestNetworkingAndCommands tests network and command functions
 func TestNetworkingAndCommands(t *testing.T) {
 	config := &GatewayClientConfig{
-		GatewayURL: "ws://localhost:8090/ws/agent",
+		GatewayURL: "wss://gateway.privycs.com/ws/agent",
 		AgentID:    "test-commands",
 		Location:   "test-location-commands",
 	}
@@ -201,7 +201,7 @@ func TestNetworkingAndCommands(t *testing.T) {
 // TestAgentLifecycleBoost tests agent lifecycle functions
 func TestAgentLifecycleBoost(t *testing.T) {
 	config := &GatewayClientConfig{
-		GatewayURL:        "ws://localhost:8090/ws/agent",
+		GatewayURL:        "wss://gateway.privycs.com/ws/agent",
 		AgentID:           "test-lifecycle",
 		Location:          "test-location-lifecycle",
 		HeartbeatInterval: 30 * time.Second,

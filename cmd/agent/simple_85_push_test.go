@@ -33,7 +33,7 @@ func TestSimple85Push(t *testing.T) {
 
 	t.Run("core handler functions", func(t *testing.T) {
 		config := &GatewayClientConfig{
-			GatewayURL: "ws://localhost:8090/ws/agent",
+			GatewayURL: "wss://gateway.privycs.com/ws/agent",
 			AgentID:    "test-push-85",
 			Location:   "test-location",
 		}
@@ -99,7 +99,7 @@ func TestSimple85Push(t *testing.T) {
 // TestWebSocketDirectMethods tests WebSocket methods more directly
 func TestWebSocketDirectMethods(t *testing.T) {
 	config := &GatewayClientConfig{
-		GatewayURL: "ws://localhost:8090/ws/agent",
+		GatewayURL: "wss://gateway.privycs.com/ws/agent",
 		AgentID:    "test-direct",
 		Location:   "test-location",
 	}
@@ -167,7 +167,7 @@ func TestVPNCollectorDirect(t *testing.T) {
 // TestWSCollectorDirect tests WebSocket collector methods directly
 func TestWSCollectorDirect(t *testing.T) {
 	config := &GatewayClientConfig{
-		GatewayURL: "ws://localhost:8090/ws/agent",
+		GatewayURL: "wss://gateway.privycs.com/ws/agent",
 		AgentID:    "test-ws-direct",
 		Location:   "test-location",
 	}

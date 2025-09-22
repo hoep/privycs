@@ -17,13 +17,14 @@ import (
 type WebSocketAgent struct {
 	config        *GatewayClientConfig
 	conn          *websocket.Conn
-	authenticated bool
-	reconnectCh   chan bool
-	stopCh        chan bool
-	metricsCh     chan interface{}
-	statusCh      chan interface{}
-	mutex         sync.RWMutex
-	writeMutex    sync.Mutex
+	authenticated   bool
+	encryptionKey   string // Agent-specific encryption key (memory only)
+	reconnectCh     chan bool
+	stopCh          chan bool
+	metricsCh       chan interface{}
+	statusCh        chan interface{}
+	mutex           sync.RWMutex
+	writeMutex      sync.Mutex
 }
 
 // GatewayClientConfig configuration for gateway connection
@@ -166,17 +167,18 @@ func (w *WebSocketAgent) messageHandler() {
 		w.reconnectCh <- true
 	}()
 
-	w.mutex.RLock()
-	conn := w.conn
-	w.mutex.RUnlock()
-
-	// Check for nil connection to prevent panic
-	if conn == nil {
-		log.Printf("WebSocket connection is nil, returning from messageHandler")
-		return
-	}
-
 	for {
+		// Check connection state on EVERY iteration to prevent race conditions
+		w.mutex.RLock()
+		conn := w.conn
+		w.mutex.RUnlock()
+
+		// Check for nil connection to prevent panic
+		if conn == nil {
+			log.Printf("WebSocket connection is nil, returning from messageHandler")
+			return
+		}
+
 		var msg GatewayMessage
 		err := conn.ReadJSON(&msg)
 		if err != nil {
@@ -194,6 +196,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleHeartbeat(msg)
 		case "config":
 			w.handleConfig(msg)
+		case "encryption_key":
+			w.handleEncryptionKey(msg)
 		default:
 // log.Printf("Unknown message type from gateway: %s", msg.Type)
 		}
@@ -247,6 +251,45 @@ func (w *WebSocketAgent) handleHeartbeat(msg GatewayMessage) {
 // handleConfig handles configuration updates
 func (w *WebSocketAgent) handleConfig(msg GatewayMessage) {
 // log.Printf("Received config update: %v", msg.Data)
+}
+
+// handleEncryptionKey handles encryption key distribution from gateway
+func (w *WebSocketAgent) handleEncryptionKey(msg GatewayMessage) {
+	encryptionKey, ok := msg.Data["encryption_key"].(string)
+	if !ok || encryptionKey == "" {
+		log.Printf("ERROR: Invalid encryption key received from gateway")
+		return
+	}
+
+	// Store key in memory only (never write to disk)
+	w.mutex.Lock()
+	w.encryptionKey = encryptionKey
+	w.mutex.Unlock()
+
+	log.Printf("SUCCESS: Received and stored encryption key from gateway")
+
+	// Notify WireGuard monitor that encryption key is available
+	w.notifyEncryptionKeyAvailable()
+}
+
+// GetEncryptionKey returns the current encryption key (thread-safe)
+func (w *WebSocketAgent) GetEncryptionKey() string {
+	w.mutex.RLock()
+	defer w.mutex.RUnlock()
+	return w.encryptionKey
+}
+
+// HasEncryptionKey checks if encryption key is available
+func (w *WebSocketAgent) HasEncryptionKey() bool {
+	w.mutex.RLock()
+	defer w.mutex.RUnlock()
+	return w.encryptionKey != ""
+}
+
+// notifyEncryptionKeyAvailable notifies other components that encryption key is ready
+func (w *WebSocketAgent) notifyEncryptionKeyAvailable() {
+	// This will be called by the main agent to activate WireGuard monitor
+	log.Printf("Encryption key available - WireGuard monitor can be activated")
 }
 
 // executeCommand executes a command received from gateway
@@ -496,6 +539,25 @@ func (w *WebSocketAgent) SendStatus(status interface{}) error {
 	}
 }
 
+// SendMessage sends a custom message to the gateway (for WireGuard sync)
+func (w *WebSocketAgent) SendMessage(msg GatewayMessage) error {
+	if !w.authenticated {
+		return fmt.Errorf("not authenticated with gateway")
+	}
+
+	// Set agent ID if not already set
+	if msg.AgentID == "" {
+		msg.AgentID = w.config.AgentID
+	}
+
+	// Set timestamp if not already set
+	if msg.Timestamp.IsZero() {
+		msg.Timestamp = time.Now()
+	}
+
+	return w.sendMessage(msg)
+}
+
 // sendMessage sends a message to gateway
 func (w *WebSocketAgent) sendMessage(msg GatewayMessage) error {
 	w.mutex.RLock()
@@ -536,8 +598,11 @@ func (w *WebSocketAgent) metricsSender() {
 				}
 
 				if err := w.sendMessage(msg); err != nil {
-// log.Printf("Failed to send metrics: %v", err)
-					w.authenticated = false // Reset auth on send failure
+					log.Printf("DEBUG: Failed to send metrics: %v - triggering reconnect", err)
+					// Trigger reconnect instead of immediately setting authenticated = false
+					go func() {
+						w.reconnectCh <- true
+					}()
 				} else {
 				}
 			} else {
@@ -600,7 +665,7 @@ func (w *WebSocketAgent) connectionManager() {
 			log.Println("DEBUG: Connection lost, attempting to reconnect...")
 
 			w.mutex.Lock()
-			w.authenticated = false
+			// Fixed: Don't aggressively reset authenticated - let auth process handle it
 			if w.conn != nil {
 				w.conn.Close()
 				w.conn = nil
@@ -619,21 +684,14 @@ func (w *WebSocketAgent) connectionManager() {
 			}
 
 		case <-ticker.C:
-			// Periodically check connection status and reconnect if needed
+			// Only check if connection is completely dead (nil), don't check auth status
+			// Auth status gets set asynchronously after connect, so checking it here causes premature disconnects
 			w.mutex.RLock()
-			isConnected := w.conn != nil && w.authenticated
+			connectionExists := w.conn != nil
 			w.mutex.RUnlock()
 
-			if !isConnected {
-				log.Println("DEBUG: Connection check: not connected, attempting to reconnect...")
-
-				w.mutex.Lock()
-				w.authenticated = false
-				if w.conn != nil {
-					w.conn.Close()
-					w.conn = nil
-				}
-				w.mutex.Unlock()
+			if !connectionExists {
+				log.Println("DEBUG: Connection check: no connection object, attempting to reconnect...")
 
 				// Attempt to reconnect
 				if err := w.connect(); err != nil {

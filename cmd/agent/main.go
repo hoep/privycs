@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -43,8 +44,8 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 	// All communication via Gateway WebSocket - no need for HTTP services
 	wsAgent := initWebSocketAgent(serverID, location)
 	metricsCollector := initWSMetricsCollector(serverID, location, wsAgent, vpnManager)
-	// WireGuard monitoring is handled by WSMetricsCollector - no separate monitor needed
-	var wireguardMonitor *wireguard.WireGuardMonitor = nil
+	// WireGuard configuration monitoring with encrypted key sync (event-driven)
+	wireguardMonitor := initWireGuardMonitor("", serverID)
 
 	return &Agent{
 		serverID:          serverID,
@@ -114,8 +115,17 @@ func (a *Agent) Start(ctx context.Context) error {
 		log.Printf("WebSocket metrics collector started (%v interval)", interval)
 	}
 
-	// WireGuard monitoring is handled by WSMetricsCollector
-	log.Printf("WireGuard monitoring handled by WebSocket metrics collector")
+	// Start WireGuard configuration monitor (event-driven)
+	if a.wireguardMonitor != nil {
+		// Create adapter for WebSocket agent interface compatibility
+		wsAdapter := &WebSocketAgentAdapter{wsAgent: a.wsAgent}
+		a.wireguardMonitor.SetWebSocketAgent(wsAdapter)
+		
+		go func() {
+			a.wireguardMonitor.Start()
+		}()
+		log.Printf("WireGuard configuration monitor started (change-detection only)")
+	}
 
 	// Setup health monitoring
 	if a.monitoringEnabled {
@@ -146,7 +156,11 @@ func (a *Agent) Stop(ctx context.Context) error {
 		log.Println("WebSocket metrics collector stopped")
 	}
 
-	// WireGuard monitoring handled by WSMetricsCollector
+	// Stop WireGuard configuration monitor
+	if a.wireguardMonitor != nil {
+		a.wireguardMonitor.Stop()
+		log.Println("WireGuard configuration monitor stopped")
+	}
 	log.Println("WireGuard monitoring handled by WebSocket metrics collector")
 
 	// Stop VPN manager
@@ -221,4 +235,53 @@ func main() {
 	}
 
 	log.Println("Agent shutdown complete")
+}
+
+// WebSocketAgentAdapter adapts WebSocketAgent to wireguard.WebSocketAgentInterface
+type WebSocketAgentAdapter struct {
+	wsAgent *WebSocketAgent
+}
+
+// SendMessage converts between different GatewayMessage types
+func (w *WebSocketAgentAdapter) SendMessage(msg wireguard.GatewayMessage) error {
+	// Convert wireguard.GatewayMessage to main.GatewayMessage
+	adaptedMsg := GatewayMessage{
+		Type:      msg.Type,
+		AgentID:   msg.AgentID,
+		Timestamp: msg.Timestamp,
+		Data:      convertToMapInterface(msg.Data),
+		RequestID: msg.RequestID,
+	}
+	
+	return w.wsAgent.SendMessage(adaptedMsg)
+}
+
+// GetEncryptionKey returns the encryption key from WebSocket agent
+func (w *WebSocketAgentAdapter) GetEncryptionKey() string {
+	return w.wsAgent.GetEncryptionKey()
+}
+
+// HasEncryptionKey checks if encryption key is available
+func (w *WebSocketAgentAdapter) HasEncryptionKey() bool {
+	return w.wsAgent.HasEncryptionKey()
+}
+
+// convertToMapInterface converts interface{} to map[string]interface{}
+func convertToMapInterface(data interface{}) map[string]interface{} {
+	if dataMap, ok := data.(map[string]interface{}); ok {
+		return dataMap
+	}
+	
+	// Convert struct to map via JSON marshaling/unmarshaling
+	if data != nil {
+		jsonData, err := json.Marshal(data)
+		if err == nil {
+			var result map[string]interface{}
+			if json.Unmarshal(jsonData, &result) == nil {
+				return result
+			}
+		}
+	}
+	
+	return map[string]interface{}{"data": data}
 }

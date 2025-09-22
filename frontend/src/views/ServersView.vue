@@ -460,41 +460,41 @@ const vpnBreakdown = computed(() => {
   }
 })
 
-// Total bandwidth computed from agent aggregated data
-const totalBandwidth = computed(() => {
-  // Keep previous value during loading to prevent flickering
-  if (!hasAgentData.value && !aggregatedVpn.value) {
-    return '0 B/s'
+// Format bandwidth using same function as chart
+const formatBandwidth = (bytes) => {
+  if (bytes === 0) return '0 B/s'
+  
+  const units = ['B/s', 'KB/s', 'MB/s', 'GB/s']
+  const factor = 1024
+  let size = Math.abs(bytes)
+  let unitIndex = 0
+  
+  while (size >= factor && unitIndex < units.length - 1) {
+    size /= factor
+    unitIndex++
   }
   
-  return aggregatedVpn.value.formatted?.total_throughput || '0 B/s'
+  const formatted = size.toFixed(size < 10 ? 1 : 0)
+  return `${bytes < 0 ? '-' : ''}${formatted} ${units[unitIndex]}`
+}
+
+// Total bandwidth computed from same real-time data as chart and main bandwidth card
+const totalBandwidth = computed(() => {
+  const uploadBytes = bandwidthState.value.uploadBytes
+  const downloadBytes = bandwidthState.value.downloadBytes
+  const totalBandwidth = uploadBytes + downloadBytes
+  
+  return formatBandwidth(totalBandwidth)
 })
 
-// Combined RX+TX bandwidth for bandwidth card
+// Combined RX+TX bandwidth for bandwidth card (using same real-time data and formatting as chart)
 const combinedBandwidth = computed(() => {
-  if (!hasAgentData.value && !aggregatedVpn.value) {
-    return '0 B/s'
-  }
+  const uploadBytes = bandwidthState.value.uploadBytes
+  const downloadBytes = bandwidthState.value.downloadBytes
+  const totalBandwidth = uploadBytes + downloadBytes
   
-  const data = aggregatedVpn.value
-  if (!data) {
-    return '0 B/s'
-  }
   
-  // Use total_bandwidth_mbps field directly (convert to proper units)
-  const bandwidthMbps = data.total_bandwidth_mbps || 0
-  const bandwidthBps = bandwidthMbps * 1048576 // Convert Mbps to bytes/s
-  
-  // Format the value
-  if (bandwidthBps >= 1073741824) {
-    return (bandwidthBps / 1073741824).toFixed(1) + ' GB/s'
-  } else if (bandwidthBps >= 1048576) {
-    return (bandwidthBps / 1048576).toFixed(1) + ' MB/s'
-  } else if (bandwidthBps >= 1024) {
-    return (bandwidthBps / 1024).toFixed(1) + ' KB/s'
-  } else {
-    return bandwidthBps.toFixed(0) + ' B/s'
-  }
+  return formatBandwidth(totalBandwidth)
 })
 
 // Dark mode detection
@@ -511,27 +511,27 @@ const bandwidthState = ref({
   error: null
 })
 
-// Fetch current bandwidth from new API
-const fetchBandwidthData = async () => {
+// Fetch latest bandwidth data from same API as chart
+const fetchLatestBandwidthData = async () => {
   try {
     bandwidthState.value.isLoading = true
     bandwidthState.value.error = null
     
-    const response = await fetch('/api/v1/agents/bandwidth/current')
+    const response = await fetch('/api/v1/agents/bandwidth/history?limit=1')
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`)
     }
     
     const result = await response.json()
-    if (result.success && result.data) {
-      bandwidthState.value.uploadBytes = result.data.upload_bytes_per_sec || 0
-      bandwidthState.value.downloadBytes = result.data.download_bytes_per_sec || 0
-      bandwidthState.value.lastUpdate = new Date(result.data.timestamp)
+    if (result.success && result.data && result.data.length > 0) {
+      const latestData = result.data[0]
+      bandwidthState.value.uploadBytes = latestData.tx_bytes_per_sec || 0
+      bandwidthState.value.downloadBytes = latestData.rx_bytes_per_sec || 0
+      bandwidthState.value.lastUpdate = new Date(latestData.timestamp)
     }
   } catch (error) {
     console.error('Failed to fetch bandwidth data:', error)
     bandwidthState.value.error = error.message
-    // Keep existing values on error
   } finally {
     bandwidthState.value.isLoading = false
   }
@@ -553,14 +553,11 @@ const bandwidthData = computed(() => {
   }
 })
 
-// Auto-refresh bandwidth data
+// Auto-refresh bandwidth data every 5 seconds
 let bandwidthInterval = null
 const startBandwidthRefresh = () => {
-  // Initial fetch
-  fetchBandwidthData()
-  
-  // Refresh every 5 seconds
-  bandwidthInterval = setInterval(fetchBandwidthData, 5000)
+  fetchLatestBandwidthData() // Initial fetch
+  bandwidthInterval = setInterval(fetchLatestBandwidthData, 5000)
 }
 
 const stopBandwidthRefresh = () => {
@@ -572,9 +569,8 @@ const stopBandwidthRefresh = () => {
 
 onMounted(() => {
   loadServersData()
-  startBandwidthRefresh()
+  startBandwidthRefresh() // Start fetching same API as chart
   // Note: useAgentMetrics automatically starts fetching data on mount
-  // Gateway WebSocket connection available but not required for VPN metrics
 })
 
 onUnmounted(() => {

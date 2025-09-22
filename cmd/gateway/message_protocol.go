@@ -4,15 +4,17 @@ import "time"
 
 // Message types for bidirectional communication
 const (
-	MessageTypeMetrics   = "metrics"
-	MessageTypeCommand   = "command"
-	MessageTypeResponse  = "response"
-	MessageTypeHeartbeat = "heartbeat"
-	MessageTypeAuth      = "auth"
-	MessageTypeStatus    = "status"
-	MessageTypeConfig    = "config"
-	MessageTypeLog       = "log"
-	MessageTypeError     = "error"
+	MessageTypeMetrics          = "metrics"
+	MessageTypeCommand          = "command"
+	MessageTypeResponse         = "response"
+	MessageTypeHeartbeat        = "heartbeat"
+	MessageTypeAuth             = "auth"
+	MessageTypeStatus           = "status"
+	MessageTypeConfig           = "config"
+	MessageTypeLog              = "log"
+	MessageTypeError            = "error"
+	MessageTypeWireGuardSync    = "wireguard_interface_sync"
+	MessageTypePeerTraffic      = "peer_traffic"
 )
 
 // GatewayMessage represents all WebSocket messages
@@ -60,4 +62,16 @@ type StatusMessage struct {
 	DiskUsage   float64 `json:"disk_usage"`
 	Uptime      int64   `json:"uptime_seconds"`
 	Services    map[string]string `json:"services"`
+}
+
+// PeerTrafficMessage represents peer traffic metrics
+type PeerTrafficMessage struct {
+	InterfaceName   string    `json:"interface_name"`
+	PeerPublicKey   string    `json:"peer_public_key"`
+	RxBytes         int64     `json:"rx_bytes"`
+	TxBytes         int64     `json:"tx_bytes"`
+	ConnectedIP     string    `json:"connected_ip,omitempty"`
+	LastHandshake   *time.Time `json:"last_handshake,omitempty"`
+	IsConnected     bool      `json:"is_connected"`
+	Timestamp       int64     `json:"timestamp"`
 }

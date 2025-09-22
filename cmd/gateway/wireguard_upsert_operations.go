@@ -44,7 +44,7 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 	query := `
 		INSERT INTO wireguard_interfaces (
 			agent_id, interface_name, listen_port, address, 
-			private_key, public_key, dns_servers, status, 
+			private_key_encrypted, public_key, dns_servers, status, 
 			created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, 
@@ -54,7 +54,7 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 		DO UPDATE SET 
 			listen_port = EXCLUDED.listen_port,
 			address = EXCLUDED.address,
-			private_key = EXCLUDED.private_key,
+			private_key_encrypted = EXCLUDED.private_key_encrypted,
 			public_key = EXCLUDED.public_key,
 			dns_servers = EXCLUDED.dns_servers,
 			status = EXCLUDED.status,

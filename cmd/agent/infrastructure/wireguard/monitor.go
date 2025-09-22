@@ -2,9 +2,8 @@ package wireguard
 
 import (
 	"bufio"
-	"database/sql"
 	"fmt"
-	"net"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,19 +11,18 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	_ "github.com/lib/pq"
 )
 
-// WireGuardMonitor handles monitoring and syncing WireGuard configurations
+// WireGuardMonitor handles monitoring and syncing WireGuard configurations (WebSocket-only)
 type WireGuardMonitor struct {
-	db               *sql.DB
 	agentID          string
 	configDir        string
 	checkInterval    time.Duration
 	stopChan         chan struct{}
 	configTimestamps map[string]int64 // map[filename]mtime
 	mu               sync.RWMutex
+	encryption       *EncryptionService
+	wsAgent          WebSocketAgentInterface // Interface for WebSocket communication
 }
 
 // Interface represents a WireGuard interface configuration
@@ -33,7 +31,8 @@ type Interface struct {
 	Name            string
 	Type            string // "server", "client", "routing"
 	ListenPort      *int
-	PrivateKey      string
+	PrivateKey             string // Plain text (only in memory)
+	PrivateKeyEncrypted    string // Encrypted for database storage
 	PublicKey       string
 	Address         []string
 	DNS             []string
@@ -54,8 +53,10 @@ type Peer struct {
 	InterfaceID         int
 	PublicKey           string
 	PeerName            string
-	PresharedKey        string
+	PresharedKey              string // Plain text (only in memory)  
+	PresharedKeyEncrypted     string // Encrypted for database storage
 	Endpoint            string
+	ConnectedIP         string // Actual IP address extracted from endpoint
 	AllowedIPs          []string
 	PersistentKeepalive *int
 	PeerType            string // "routing", "client", "server"
@@ -66,24 +67,16 @@ type Peer struct {
 	LatencyMs           *float64
 }
 
-// NewWireGuardMonitor creates a new WireGuard configuration monitor
-func NewWireGuardMonitor(dbConnString, agentID string, checkInterval time.Duration) (*WireGuardMonitor, error) {
-	db, err := sql.Open("postgres", dbConnString)
-	if err != nil {
-		return nil, fmt.Errorf("failed to connect to database: %w", err)
-	}
-
-	if err := db.Ping(); err != nil {
-		return nil, fmt.Errorf("failed to ping database: %w", err)
-	}
-
+// NewWireGuardMonitor creates a new WireGuard configuration monitor (WebSocket-only)
+func NewWireGuardMonitor(agentID string, checkInterval time.Duration) (*WireGuardMonitor, error) {
+	// WebSocket-only mode - no database connection
 	monitor := &WireGuardMonitor{
-		db:               db,
 		agentID:          agentID,
 		configDir:        "/etc/wireguard",
 		checkInterval:    checkInterval,
 		stopChan:         make(chan struct{}),
 		configTimestamps: make(map[string]int64),
+		encryption:       nil, // Will be initialized when encryption key is available
 	}
 
 // log.Printf("WireGuard monitor initialized for agent %s with %v check interval", agentID, checkInterval)
@@ -93,6 +86,72 @@ func NewWireGuardMonitor(dbConnString, agentID string, checkInterval time.Durati
 // Start begins monitoring WireGuard configurations
 func (m *WireGuardMonitor) Start() {
 // log.Printf("Starting WireGuard monitoring for agent %s", m.agentID)
+
+	// Wait for encryption key to be available before starting
+	go m.waitForEncryptionKeyAndStart()
+}
+
+// waitForEncryptionKeyAndStart waits for encryption key availability and then starts monitoring
+func (m *WireGuardMonitor) waitForEncryptionKeyAndStart() {
+	// Poll for encryption key availability
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-m.stopChan:
+			return
+		case <-ticker.C:
+			if m.isEncryptionKeyAvailable() {
+				log.Printf("Encryption key available - starting WireGuard monitoring")
+				m.startMonitoring()
+				return
+			}
+		}
+	}
+}
+
+// isEncryptionKeyAvailable checks if encryption key is available from WebSocket agent
+func (m *WireGuardMonitor) isEncryptionKeyAvailable() bool {
+	wsAgent := m.getWebSocketAgent()
+	if wsAgent == nil {
+		return false
+	}
+	return wsAgent.HasEncryptionKey()
+}
+
+// initializeEncryption initializes encryption service with dynamic key
+func (m *WireGuardMonitor) initializeEncryption() error {
+	wsAgent := m.getWebSocketAgent()
+	if wsAgent == nil {
+		return fmt.Errorf("WebSocket agent not available")
+	}
+
+	encryptionKey := wsAgent.GetEncryptionKey()
+	if encryptionKey == "" {
+		return fmt.Errorf("encryption key not available")
+	}
+
+	encryption, err := NewEncryptionService(encryptionKey)
+	if err != nil {
+		return fmt.Errorf("failed to initialize encryption: %w", err)
+	}
+
+	m.mu.Lock()
+	m.encryption = encryption
+	m.mu.Unlock()
+
+	log.Printf("Encryption service initialized successfully")
+	return nil
+}
+
+// startMonitoring starts the actual monitoring process
+func (m *WireGuardMonitor) startMonitoring() {
+	// Initialize encryption service first
+	if err := m.initializeEncryption(); err != nil {
+		log.Printf("ERROR: Failed to initialize encryption: %v", err)
+		return
+	}
 
 	// Initial sync
 	if err := m.syncConfigurations(); err != nil {
@@ -111,6 +170,9 @@ func (m *WireGuardMonitor) Start() {
 			if err := m.collectMetrics(); err != nil {
 // log.Printf("Error collecting WireGuard metrics: %v", err)
 			}
+			if err := m.collectPeerTrafficMetrics(); err != nil {
+// log.Printf("Error collecting peer traffic metrics: %v", err)
+			}
 		case <-m.stopChan:
 // log.Printf("Stopping WireGuard monitoring for agent %s", m.agentID)
 			return
@@ -121,9 +183,21 @@ func (m *WireGuardMonitor) Start() {
 // Stop stops the monitoring
 func (m *WireGuardMonitor) Stop() {
 	close(m.stopChan)
-	if m.db != nil {
-		m.db.Close()
-	}
+	// No database to close in WebSocket-only mode
+}
+
+// SetWebSocketAgent sets the WebSocket agent for gateway communication
+func (m *WireGuardMonitor) SetWebSocketAgent(wsAgent WebSocketAgentInterface) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.wsAgent = wsAgent
+}
+
+// getWebSocketAgent returns the WebSocket agent instance
+func (m *WireGuardMonitor) getWebSocketAgent() WebSocketAgentInterface {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.wsAgent
 }
 
 // checkAndSync checks for configuration changes and syncs if needed
@@ -193,7 +267,7 @@ func (m *WireGuardMonitor) listConfigFiles() ([]string, error) {
 	return files, nil
 }
 
-// syncConfigurations syncs all WireGuard configurations to the database
+// syncConfigurations syncs all WireGuard configurations via WebSocket (no direct database access)
 func (m *WireGuardMonitor) syncConfigurations() error {
 // log.Printf("Syncing WireGuard configurations for agent %s", m.agentID)
 
@@ -202,13 +276,8 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 		return fmt.Errorf("failed to list config files: %w", err)
 	}
 
-	// Mark all interfaces as inactive first
-	if _, err := m.db.Exec(
-		"UPDATE wireguard_interfaces SET status = 'inactive' WHERE agent_id = $1",
-		m.agentID,
-	); err != nil {
-// log.Printf("Error marking interfaces as inactive: %v", err)
-	}
+	// WebSocket-only mode: No direct database operations
+	// All data is sent to Gateway via WebSocket
 
 	for _, configFile := range configFiles {
 		interfaceName := strings.TrimSuffix(filepath.Base(configFile), ".conf")
@@ -239,16 +308,20 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 		// Determine interface type
 		iface.Type = m.determineInterfaceType(iface)
 
-		// Save to database
-		if err := m.saveInterface(iface); err != nil {
+		// Encrypt sensitive keys before sending to gateway
+		if err := m.encryptInterfaceKeys(iface); err != nil {
+// log.Printf("Error encrypting keys for interface %s: %v", interfaceName, err)
+			continue
+		}
+
+		// Send encrypted data to gateway (not direct database save)
+		if err := m.sendInterfaceToGateway(iface); err != nil {
 // log.Printf("Error saving interface %s: %v", interfaceName, err)
 		}
 	}
 
-	// Delete interfaces that no longer have config files
-	if err := m.cleanupDeletedInterfaces(configFiles); err != nil {
-// log.Printf("Error cleaning up deleted interfaces: %v", err)
-	}
+	// Skip cleanup in WebSocket-only mode (no database operations)
+	// Cleanup is handled by gateway when receiving interface sync data
 
 	return nil
 }
@@ -373,6 +446,7 @@ func (m *WireGuardMonitor) parsePeerKeyValue(peer *Peer, key, value string) {
 		peer.PresharedKey = value
 	case "Endpoint":
 		peer.Endpoint = value
+		peer.ConnectedIP = m.extractIPFromEndpoint(value)
 	case "AllowedIPs":
 		ips := strings.Split(value, ",")
 		for _, ip := range ips {
@@ -383,6 +457,37 @@ func (m *WireGuardMonitor) parsePeerKeyValue(peer *Peer, key, value string) {
 			peer.PersistentKeepalive = &ka
 		}
 	}
+}
+
+// encryptInterfaceKeys encrypts sensitive keys before database storage
+func (m *WireGuardMonitor) encryptInterfaceKeys(iface *Interface) error {
+	// Encrypt interface private key
+	if iface.PrivateKey != "" {
+		encryptedPrivateKey, err := m.encryption.EncryptKey(iface.PrivateKey)
+		if err != nil {
+			return fmt.Errorf("failed to encrypt interface private key: %w", err)
+		}
+		iface.PrivateKeyEncrypted = encryptedPrivateKey
+		
+		// Clear plain text private key from memory for security
+		m.encryption.ClearKey(&iface.PrivateKey)
+	}
+	
+	// Encrypt peer preshared keys
+	for i := range iface.Peers {
+		if iface.Peers[i].PresharedKey != "" {
+			encryptedPresharedKey, err := m.encryption.EncryptKey(iface.Peers[i].PresharedKey)
+			if err != nil {
+				return fmt.Errorf("failed to encrypt peer preshared key: %w", err)
+			}
+			iface.Peers[i].PresharedKeyEncrypted = encryptedPresharedKey
+			
+			// Clear plain text preshared key from memory for security
+			m.encryption.ClearKey(&iface.Peers[i].PresharedKey)
+		}
+	}
+	
+	return nil
 }
 
 // generatePublicKeyFromPrivate generates public key from private key
@@ -463,114 +568,20 @@ func (m *WireGuardMonitor) determinePeerType(peer *Peer) string {
 }
 
 // saveInterface saves an interface and its peers to the database
+// saveInterface - REMOVED: Agent operates in WebSocket-only mode
+// Interface data is sent to gateway via WebSocket (sendInterfaceToGateway)
 func (m *WireGuardMonitor) saveInterface(iface *Interface) error {
-	tx, err := m.db.Begin()
-	if err != nil {
-		return fmt.Errorf("failed to begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-
-	// Upsert interface
-	var interfaceID int
-	err = tx.QueryRow(`
-		INSERT INTO wireguard_interfaces (
-			agent_id, interface_name, interface_type, listen_port, private_key,
-			public_key, address, dns, mtu, pre_up, post_up, pre_down, post_down,
-			config_file_path, config_file_mtime, status
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
-			interface_type = EXCLUDED.interface_type,
-			listen_port = EXCLUDED.listen_port,
-			private_key = EXCLUDED.private_key,
-			public_key = EXCLUDED.public_key,
-			address = EXCLUDED.address,
-			dns = EXCLUDED.dns,
-			mtu = EXCLUDED.mtu,
-			pre_up = EXCLUDED.pre_up,
-			post_up = EXCLUDED.post_up,
-			pre_down = EXCLUDED.pre_down,
-			post_down = EXCLUDED.post_down,
-			config_file_path = EXCLUDED.config_file_path,
-			config_file_mtime = EXCLUDED.config_file_mtime,
-			status = EXCLUDED.status,
-			updated_at = CURRENT_TIMESTAMP
-		RETURNING id`,
-		m.agentID, iface.Name, iface.Type, iface.ListenPort, iface.PrivateKey,
-		iface.PublicKey, strings.Join(iface.Address, ","), strings.Join(iface.DNS, ","),
-		iface.MTU, iface.PreUp, iface.PostUp, iface.PreDown, iface.PostDown,
-		iface.ConfigFilePath, iface.ConfigFileMTime, iface.Status,
-	).Scan(&interfaceID)
-
-	if err != nil {
-		return fmt.Errorf("failed to save interface: %w", err)
-	}
-
-	// Delete existing peers for this interface
-	if _, err := tx.Exec("DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID); err != nil {
-		return fmt.Errorf("failed to delete existing peers: %w", err)
-	}
-
-	// Insert peers
-	for _, peer := range iface.Peers {
-		_, err := tx.Exec(`
-			INSERT INTO wireguard_peers (
-				interface_id, public_key, peer_name, preshared_key, endpoint,
-				allowed_ips, persistent_keepalive, peer_type
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			interfaceID, peer.PublicKey, peer.PeerName, peer.PresharedKey,
-			peer.Endpoint, strings.Join(peer.AllowedIPs, ","),
-			peer.PersistentKeepalive, peer.PeerType,
-		)
-		if err != nil {
-			return fmt.Errorf("failed to save peer: %w", err)
-		}
-	}
-
-	return tx.Commit()
+	// WebSocket-only mode: no database operations
+	// Data is sent to gateway via sendInterfaceToGateway()
+	return nil
 }
 
 // cleanupDeletedInterfaces removes interfaces that no longer have config files
+// cleanupDeletedInterfaces - REMOVED: Agent operates in WebSocket-only mode
+// Gateway handles interface cleanup based on WebSocket sync data
 func (m *WireGuardMonitor) cleanupDeletedInterfaces(currentConfigFiles []string) error {
-	// Get list of current interface names
-	currentInterfaces := make(map[string]bool)
-	for _, file := range currentConfigFiles {
-		name := strings.TrimSuffix(filepath.Base(file), ".conf")
-		currentInterfaces[name] = true
-	}
-
-	// Get all interfaces from database
-	rows, err := m.db.Query(
-		"SELECT interface_name FROM wireguard_interfaces WHERE agent_id = $1",
-		m.agentID,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to query interfaces: %w", err)
-	}
-	defer rows.Close()
-
-	var toDelete []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			continue
-		}
-		if !currentInterfaces[name] {
-			toDelete = append(toDelete, name)
-		}
-	}
-
-	// Delete interfaces that no longer exist
-	for _, name := range toDelete {
-// log.Printf("Deleting interface %s (config file removed)", name)
-		_, err := m.db.Exec(
-			"DELETE FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2",
-			m.agentID, name,
-		)
-		if err != nil {
-// log.Printf("Error deleting interface %s: %v", name, err)
-		}
-	}
-
+	// WebSocket-only mode: no database operations
+	// Interface cleanup is handled by gateway when receiving sync data
 	return nil
 }
 
@@ -589,10 +600,8 @@ func (m *WireGuardMonitor) collectMetrics() error {
 			continue
 		}
 
-		// Update peer status and collect metrics
-		if err := m.updatePeerMetrics(iface, stats); err != nil {
-// log.Printf("Error updating peer metrics for %s: %v", iface, err)
-		}
+		// Skip database peer metrics update in WebSocket-only mode
+		// Metrics are sent via WebSocket to gateway instead
 
 		// Measure latency to connected peers
 		if err := m.measurePeerLatency(iface); err != nil {
@@ -629,6 +638,7 @@ type InterfaceStats struct {
 // PeerStats holds runtime statistics for a peer
 type PeerStats struct {
 	Endpoint            string
+	ConnectedIP         string    // Actual IP address extracted from endpoint
 	LastHandshake       *time.Time
 	RxBytes             int64
 	TxBytes             int64
@@ -661,7 +671,8 @@ func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceSt
 			// Peer line: public-key preshared-key endpoint allowed-ips latest-handshake rx tx keepalive
 			if len(fields) >= 8 {
 				peer := &PeerStats{
-					Endpoint: fields[2],
+					Endpoint:    fields[2],
+					ConnectedIP: m.extractIPFromEndpoint(fields[2]),
 				}
 
 				// Parse allowed IPs
@@ -681,6 +692,11 @@ func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceSt
 				// Parse rx/tx bytes
 				peer.RxBytes, _ = strconv.ParseInt(fields[5], 10, 64)
 				peer.TxBytes, _ = strconv.ParseInt(fields[6], 10, 64)
+				
+				// DEBUG: Log traffic parsing
+				if peer.RxBytes > 0 || peer.TxBytes > 0 {
+					log.Printf("DEBUG: Parsed peer %s traffic: RX=%d TX=%d", fields[0][:8], peer.RxBytes, peer.TxBytes)
+				}
 
 				// Parse keepalive
 				if fields[7] != "off" {
@@ -697,105 +713,80 @@ func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceSt
 	return stats, nil
 }
 
-// updatePeerMetrics updates peer metrics in the database
-func (m *WireGuardMonitor) updatePeerMetrics(interfaceName string, stats *InterfaceStats) error {
-	// Get interface ID
-	var interfaceID int
-	err := m.db.QueryRow(
-		"SELECT id FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2",
-		m.agentID, interfaceName,
-	).Scan(&interfaceID)
+// collectPeerTrafficMetrics collects individual peer traffic statistics
+func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
+	// Get active interfaces first
+	interfaces, err := m.getActiveInterfaces()
 	if err != nil {
-		return fmt.Errorf("failed to get interface ID: %w", err)
+		return fmt.Errorf("failed to get active interfaces: %w", err)
 	}
 
-	// Update each peer
-	for peerPubKey, peerStats := range stats.Peers {
-		// Determine if peer is connected (handshake within last 3 minutes)
-		isConnected := false
-		if peerStats.LastHandshake != nil {
-			timeSinceHandshake := time.Since(*peerStats.LastHandshake)
-			isConnected = timeSinceHandshake < 3*time.Minute
+	// Collect traffic for each interface
+	for _, interfaceName := range interfaces {
+		stats, err := m.getInterfaceStats(interfaceName)
+		if err != nil {
+			log.Printf("Error getting interface stats for %s: %v", interfaceName, err)
+			continue
 		}
 
-		_, err := m.db.Exec(`
-			UPDATE wireguard_peers SET
-				endpoint = $1,
-				last_handshake = $2,
-				rx_bytes = $3,
-				tx_bytes = $4,
-				is_connected = $5,
-				updated_at = CURRENT_TIMESTAMP
-			WHERE interface_id = $6 AND public_key = $7`,
-			peerStats.Endpoint, peerStats.LastHandshake,
-			peerStats.RxBytes, peerStats.TxBytes, isConnected,
-			interfaceID, peerPubKey,
-		)
-		if err != nil {
-// log.Printf("Error updating peer %s: %v", peerPubKey, err)
+		// Send peer traffic metrics to gateway for timestamp-based storage
+		for peerPublicKey, peer := range stats.Peers {
+			// Send all peers (including those with 0 traffic for status tracking)
+			{
+				// Calculate connection status based on last handshake
+				isConnected := false
+				if peer.LastHandshake != nil {
+					// Consider connected if handshake was within last 3 minutes
+					isConnected = time.Since(*peer.LastHandshake) < 3*time.Minute
+				}
+
+				// Create peer traffic message
+				trafficMessage := GatewayMessage{
+					Type:      "peer_traffic",
+					AgentID:   m.agentID,
+					Timestamp: time.Now(),
+					Data: map[string]interface{}{
+						"interface_name":   interfaceName,
+						"peer_public_key":  peerPublicKey,
+						"rx_bytes":         peer.RxBytes,
+						"tx_bytes":         peer.TxBytes,
+						"last_handshake":   peer.LastHandshake,
+						"connected_ip":     peer.ConnectedIP,
+						"is_connected":     isConnected,
+						"timestamp":        time.Now().Unix(),
+					},
+				}
+
+				// Send to gateway via WebSocket
+				if m.wsAgent != nil {
+					log.Printf("DEBUG: Sending peer traffic - %s/%s RX=%d TX=%d Connected=%t", 
+						interfaceName, peerPublicKey[:8], peer.RxBytes, peer.TxBytes, isConnected)
+					if err := m.wsAgent.SendMessage(trafficMessage); err != nil {
+						log.Printf("Error sending peer traffic metrics to gateway: %v", err)
+					}
+				}
+			}
 		}
 	}
 
 	return nil
 }
 
+// updatePeerMetrics updates peer metrics in the database
+// updatePeerMetrics - REMOVED: Agent operates in WebSocket-only mode
+// Peer metrics are sent to gateway via WebSocket (sendInterfaceToGateway)
+func (m *WireGuardMonitor) updatePeerMetrics(interfaceName string, stats *InterfaceStats) error {
+	// WebSocket-only mode: no database operations
+	// Peer metrics are sent to gateway via sendInterfaceToGateway()
+	return nil
+}
+
 // measurePeerLatency measures latency to connected peers
+// measurePeerLatency - REMOVED: Agent operates in WebSocket-only mode
+// Latency measurements are handled by gateway or sent via WebSocket
 func (m *WireGuardMonitor) measurePeerLatency(interfaceName string) error {
-	// Get interface and connected peers
-	rows, err := m.db.Query(`
-		SELECT p.id, p.endpoint, p.allowed_ips
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1 AND i.interface_name = $2 AND p.is_connected = true`,
-		m.agentID, interfaceName,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to get peers: %w", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var peerID int
-		var endpoint, allowedIPs string
-		if err := rows.Scan(&peerID, &endpoint, &allowedIPs); err != nil {
-			continue
-		}
-
-		// Extract IP from endpoint or use first allowed IP
-		var targetIP string
-		if endpoint != "" && endpoint != "(none)" {
-			if host, _, err := net.SplitHostPort(endpoint); err == nil {
-				targetIP = host
-			}
-		}
-
-		if targetIP == "" {
-			// Use first allowed IP (without CIDR)
-			ips := strings.Split(allowedIPs, ",")
-			if len(ips) > 0 {
-				if ip, _, err := net.ParseCIDR(strings.TrimSpace(ips[0])); err == nil {
-					targetIP = ip.String()
-				}
-			}
-		}
-
-		if targetIP == "" {
-			continue
-		}
-
-		// Ping the peer (requires sudo for reliability)
-		latency := m.pingHost(targetIP)
-		if latency > 0 {
-			_, err := m.db.Exec(
-				"UPDATE wireguard_peers SET latency_ms = $1 WHERE id = $2",
-				latency, peerID,
-			)
-			if err != nil {
-// log.Printf("Error updating latency for peer %d: %v", peerID, err)
-			}
-		}
-	}
-
+	// WebSocket-only mode: no database operations
+	// Latency measurements can be included in WebSocket metrics
 	return nil
 }
 
@@ -829,93 +820,66 @@ func (m *WireGuardMonitor) pingHost(host string) float64 {
 	return 0
 }
 
-// storeMetrics stores time series metrics
+// storeMetrics - REMOVED: Agent operates in WebSocket-only mode
+// Time series metrics are sent to gateway via WebSocket for centralized storage
 func (m *WireGuardMonitor) storeMetrics(interfaceName string, stats *InterfaceStats) error {
-	now := time.Now()
-
-	// Calculate aggregate metrics
-	var totalRxBytes, totalTxBytes int64
-	var connectedPeers int
-	var avgLatency float64
-	var latencyCount int
-
-	// Get peer metrics from database
-	rows, err := m.db.Query(`
-		SELECT p.public_key, p.rx_bytes, p.tx_bytes, p.is_connected, p.latency_ms, p.last_handshake
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		WHERE i.agent_id = $1 AND i.interface_name = $2`,
-		m.agentID, interfaceName,
-	)
-	if err != nil {
-		return fmt.Errorf("failed to get peer metrics: %w", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var pubKey string
-		var rxBytes, txBytes int64
-		var isConnected bool
-		var latency sql.NullFloat64
-		var lastHandshake sql.NullTime
-
-		if err := rows.Scan(&pubKey, &rxBytes, &txBytes, &isConnected, &latency, &lastHandshake); err != nil {
-			continue
-		}
-
-		totalRxBytes += rxBytes
-		totalTxBytes += txBytes
-
-		if isConnected {
-			connectedPeers++
-		}
-
-		if latency.Valid {
-			avgLatency += latency.Float64
-			latencyCount++
-		}
-
-		// Store individual peer metrics
-		var handshakeSecondsAgo *int
-		if lastHandshake.Valid {
-			seconds := int(time.Since(lastHandshake.Time).Seconds())
-			handshakeSecondsAgo = &seconds
-		}
-
-		_, err := m.db.Exec(`
-			INSERT INTO wireguard_metrics_timeseries (
-				time, agent_id, interface_name, peer_public_key,
-				rx_bytes, tx_bytes, latency_ms, last_handshake_seconds_ago
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			now, m.agentID, interfaceName, pubKey,
-			rxBytes, txBytes, latency, handshakeSecondsAgo,
-		)
-		if err != nil {
-// log.Printf("Error storing peer metrics: %v", err)
-		}
-	}
-
-	// Calculate average latency
-	if latencyCount > 0 {
-		avgLatency = avgLatency / float64(latencyCount)
-	}
-
-	// Store interface-level metrics
-	totalPeers := len(stats.Peers)
-	_, err = m.db.Exec(`
-		INSERT INTO wireguard_metrics_timeseries (
-			time, agent_id, interface_name, peer_public_key,
-			rx_bytes, tx_bytes, latency_ms,
-			connected_peers, total_peers
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		now, m.agentID, interfaceName, "INTERFACE_SUMMARY",
-		totalRxBytes, totalTxBytes, avgLatency,
-		connectedPeers, totalPeers,
-	)
-
-	if err != nil {
-		return fmt.Errorf("failed to store interface metrics: %w", err)
-	}
-
+	// WebSocket-only mode: no database operations
+	// Metrics are sent to gateway via WebSocket for centralized time series storage
 	return nil
+}
+
+// extractIPFromEndpoint extracts the IP address from a WireGuard endpoint string
+// Supports both IPv4 and IPv6 formats:
+// - IPv4: "192.168.1.1:51820" -> "192.168.1.1"
+// - IPv6: "[2001:db8::1]:51820" -> "2001:db8::1"
+// - Hostnames: "example.com:51820" -> "" (empty, as we need actual IP)
+func (m *WireGuardMonitor) extractIPFromEndpoint(endpoint string) string {
+	if endpoint == "" || endpoint == "(none)" {
+		return ""
+	}
+
+	// Handle IPv6 format: [2001:db8::1]:51820
+	if strings.HasPrefix(endpoint, "[") {
+		closeBracketPos := strings.Index(endpoint, "]")
+		if closeBracketPos > 1 {
+			return endpoint[1:closeBracketPos] // Extract IPv6 without brackets
+		}
+		return ""
+	}
+
+	// Handle IPv4 format: 192.168.1.1:51820
+	colonPos := strings.LastIndex(endpoint, ":")
+	if colonPos > 0 {
+		potentialIP := endpoint[:colonPos]
+		// Basic check if it's an IP (contains only digits, dots, or colons)
+		if m.isValidIPFormat(potentialIP) {
+			return potentialIP
+		}
+	}
+
+	return "" // Hostname or invalid format - return empty
+}
+
+// isValidIPFormat checks if a string looks like an IP address (IPv4 or IPv6)
+func (m *WireGuardMonitor) isValidIPFormat(ip string) bool {
+	// Quick format check - contains only valid IP characters
+	for _, char := range ip {
+		if !((char >= '0' && char <= '9') || 
+			 (char >= 'a' && char <= 'f') || 
+			 (char >= 'A' && char <= 'F') || 
+			 char == '.' || char == ':') {
+			return false // Contains invalid characters for IP
+		}
+	}
+	
+	// Basic format validation
+	if strings.Contains(ip, ".") {
+		// Likely IPv4 - should have 3 dots
+		return strings.Count(ip, ".") == 3
+	} else if strings.Contains(ip, ":") {
+		// Likely IPv6 - should have at least 2 colons
+		return strings.Count(ip, ":") >= 2
+	}
+	
+	return false
 }

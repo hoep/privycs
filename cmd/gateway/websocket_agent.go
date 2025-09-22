@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -123,6 +125,12 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleAgentStatus(agent, msg)
 	case MessageTypeLog:
 		g.handleAgentLog(agent, msg)
+	case MessageTypeWireGuardSync:
+		log.Printf("DEBUG: Processing WireGuard interface sync from agent %s", agent.ID)
+		g.handleWireGuardSync(agent, msg)
+	case MessageTypePeerTraffic:
+		log.Printf("DEBUG: Processing peer traffic metrics from agent %s", agent.ID)
+		g.handlePeerTraffic(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}
@@ -341,6 +349,51 @@ func (g *Gateway) handleAgentLog(agent *AgentConnection, msg GatewayMessage) {
 
 	// Store log in database
 	g.dbManager.StoreAgentLog(agent.ID, level, message)
+}
+
+// handlePeerTraffic processes peer traffic metrics from agents
+func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) {
+	// Extract peer traffic data from message
+	interfaceName, _ := msg.Data["interface_name"].(string)
+	peerPublicKey, _ := msg.Data["peer_public_key"].(string)
+	rxBytes, _ := msg.Data["rx_bytes"].(float64)
+	txBytes, _ := msg.Data["tx_bytes"].(float64)
+	connectedIP, _ := msg.Data["connected_ip"].(string)
+	isConnected, _ := msg.Data["is_connected"].(bool)
+	timestamp, _ := msg.Data["timestamp"].(float64)
+
+	if interfaceName == "" || peerPublicKey == "" {
+		log.Printf("Invalid peer traffic data from agent %s: missing interface or peer key", agent.ID)
+		return
+	}
+
+	// Parse last handshake if present
+	var lastHandshake *time.Time
+	if lastHandshakeData := msg.Data["last_handshake"]; lastHandshakeData != nil {
+		if lhStr, ok := lastHandshakeData.(string); ok {
+			if parsed, err := time.Parse(time.RFC3339, lhStr); err == nil {
+				lastHandshake = &parsed
+			}
+		}
+	}
+
+	// Store peer traffic metrics in database
+	if err := g.dbManager.StorePeerTrafficMetrics(
+		agent.ID,
+		interfaceName,
+		peerPublicKey,
+		int64(rxBytes),
+		int64(txBytes),
+		connectedIP,
+		lastHandshake,
+		isConnected,
+		time.Unix(int64(timestamp), 0),
+	); err != nil {
+		log.Printf("Failed to store peer traffic metrics for agent %s: %v", agent.ID, err)
+	} else {
+		log.Printf("DEBUG: Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t", 
+			interfaceName, peerPublicKey[:8], int64(rxBytes), int64(txBytes), connectedIP, isConnected)
+	}
 }
 
 // sendCommandsToAgent sends queued commands to agent
@@ -775,6 +828,131 @@ func (g *Gateway) calculateThroughputRate(currentRxBytes, currentTxBytes uint64)
 
 	// Format as human readable rate
 	return formatBytesPerSecond(int64(throughputBytesPerSecond))
+}
+
+// handleWireGuardSync processes encrypted WireGuard interface sync from agent
+func (g *Gateway) handleWireGuardSync(agent *AgentConnection, msg GatewayMessage) {
+	// Convert message data to InterfaceSyncPayload
+	payloadData, err := convertToInterfaceSyncPayload(msg.Data)
+	if err != nil {
+		log.Printf("ERROR: Failed to parse WireGuard sync payload from agent %s: %v", agent.ID, err)
+		return
+	}
+
+	// Validate agent ID matches
+	if payloadData.AgentID != agent.ID {
+		log.Printf("ERROR: Agent ID mismatch in WireGuard sync - expected %s, got %s", agent.ID, payloadData.AgentID)
+		return
+	}
+
+	// Store encrypted interface data in database
+	if err := g.storeEncryptedInterface(payloadData); err != nil {
+		log.Printf("ERROR: Failed to store encrypted WireGuard interface from agent %s: %v", agent.ID, err)
+		return
+	}
+
+	log.Printf("SUCCESS: Stored encrypted WireGuard interface %s from agent %s with %d peers", 
+		payloadData.InterfaceName, agent.ID, len(payloadData.Peers))
+}
+
+// convertToInterfaceSyncPayload converts map data to InterfaceSyncPayload struct
+func convertToInterfaceSyncPayload(data map[string]interface{}) (InterfaceSyncPayload, error) {
+	// Use JSON marshaling/unmarshaling for type conversion
+	jsonData, err := json.Marshal(data)
+	if err != nil {
+		return InterfaceSyncPayload{}, fmt.Errorf("failed to marshal data: %w", err)
+	}
+
+	var payload InterfaceSyncPayload
+	if err := json.Unmarshal(jsonData, &payload); err != nil {
+		return InterfaceSyncPayload{}, fmt.Errorf("failed to unmarshal to InterfaceSyncPayload: %w", err)
+	}
+
+	return payload, nil
+}
+
+// storeEncryptedInterface stores interface with encrypted keys in database
+func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
+	if g.dbManager == nil || g.dbManager.db == nil {
+		return fmt.Errorf("database manager not available")
+	}
+
+	db := g.dbManager.db
+
+	// Begin transaction
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Upsert interface with encrypted private key
+	var interfaceID int
+	err = tx.QueryRow(`
+		INSERT INTO wireguard_interfaces (
+			agent_id, interface_name, interface_type, listen_port, private_key_encrypted,
+			public_key, address, dns, mtu, pre_up, post_up, pre_down, post_down,
+			config_file_path, config_file_mtime, status, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
+			interface_type = EXCLUDED.interface_type,
+			listen_port = EXCLUDED.listen_port,
+			private_key_encrypted = EXCLUDED.private_key_encrypted,
+			public_key = EXCLUDED.public_key,
+			address = EXCLUDED.address,
+			dns = EXCLUDED.dns,
+			mtu = EXCLUDED.mtu,
+			pre_up = EXCLUDED.pre_up,
+			post_up = EXCLUDED.post_up,
+			pre_down = EXCLUDED.pre_down,
+			post_down = EXCLUDED.post_down,
+			config_file_path = EXCLUDED.config_file_path,
+			config_file_mtime = EXCLUDED.config_file_mtime,
+			status = EXCLUDED.status,
+			updated_at = EXCLUDED.updated_at
+		RETURNING id`,
+		payload.AgentID, payload.InterfaceName, payload.InterfaceType,
+		payload.ListenPort, payload.PrivateKeyEncrypted, payload.PublicKey,
+		strings.Join(payload.Address, ","), strings.Join(payload.DNS, ","),
+		payload.MTU, payload.PreUp, payload.PostUp, payload.PreDown, payload.PostDown,
+		payload.ConfigFilePath, payload.ConfigFileMTime, payload.Status, time.Now(),
+	).Scan(&interfaceID)
+
+	if err != nil {
+		return fmt.Errorf("failed to save interface: %w", err)
+	}
+
+	// Delete existing peers for this interface
+	_, err = tx.Exec("DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to delete existing peers: %w", err)
+	}
+
+	// Insert peers with encrypted preshared keys
+	for _, peer := range payload.Peers {
+		_, err = tx.Exec(`
+			INSERT INTO wireguard_peers (
+				interface_id, public_key, peer_name, preshared_key_encrypted,
+				endpoint, allowed_ips, persistent_keepalive, peer_type,
+				last_handshake, rx_bytes, tx_bytes, is_connected, latency_ms,
+				created_at, updated_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+			interfaceID, peer.PublicKey, peer.PeerName, peer.PresharedKeyEncrypted,
+			peer.Endpoint, strings.Join(peer.AllowedIPs, ","), peer.PersistentKeepalive,
+			peer.PeerType, peer.LastHandshake, peer.RxBytes, peer.TxBytes,
+			peer.IsConnected, peer.LatencyMs, time.Now(), time.Now(),
+		)
+		if err != nil {
+			return fmt.Errorf("failed to save peer %s: %w", peer.PublicKey, err)
+		}
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	return nil
 }
 
 // validateJWTToken validates JWT token

@@ -1,0 +1,287 @@
+package main
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
+	"log"
+	"time"
+)
+
+// AgentKeyManager handles encryption key generation and distribution for agents
+type AgentKeyManager struct {
+	db        *sql.DB
+	masterKey []byte
+}
+
+// AgentEncryptionKey represents an agent's encryption key record
+type AgentEncryptionKey struct {
+	ID                   int       `json:"id"`
+	AgentID              string    `json:"agent_id"`
+	EncryptionKeyEncrypted string  `json:"encryption_key_encrypted"`
+	KeyVersion           int       `json:"key_version"`
+	CreatedAt            time.Time `json:"created_at"`
+	LastUsed             time.Time `json:"last_used"`
+	LastRotated          time.Time `json:"last_rotated"`
+	IsActive             bool      `json:"is_active"`
+}
+
+// NewAgentKeyManager creates a new agent key manager instance
+func NewAgentKeyManager(db *sql.DB, masterKey string) *AgentKeyManager {
+	// Derive 32-byte key from master key using SHA-256
+	hash := sha256.Sum256([]byte(masterKey))
+	
+	return &AgentKeyManager{
+		db:        db,
+		masterKey: hash[:],
+	}
+}
+
+// GetOrGenerateAgentKey retrieves or generates a unique encryption key for an agent
+func (km *AgentKeyManager) GetOrGenerateAgentKey(agentID string) (string, error) {
+	// Try to get existing active key
+	key, err := km.getActiveKeyForAgent(agentID)
+	if err == nil && key != "" {
+		// Update last used timestamp
+		km.updateKeyLastUsed(agentID)
+		return key, nil
+	}
+	
+	// Generate new key if none exists
+	return km.generateNewKeyForAgent(agentID)
+}
+
+// getActiveKeyForAgent retrieves the active encryption key for an agent
+func (km *AgentKeyManager) getActiveKeyForAgent(agentID string) (string, error) {
+	var encryptedKey string
+	
+	query := `
+		SELECT encryption_key_encrypted 
+		FROM agent_encryption_keys 
+		WHERE agent_id = $1 AND is_active = true
+		ORDER BY key_version DESC 
+		LIMIT 1`
+	
+	err := km.db.QueryRow(query, agentID).Scan(&encryptedKey)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", fmt.Errorf("no active key found for agent %s", agentID)
+		}
+		return "", fmt.Errorf("failed to query agent key: %w", err)
+	}
+	
+	// Decrypt the key
+	decryptedKey, err := km.decryptKey(encryptedKey)
+	if err != nil {
+		return "", fmt.Errorf("failed to decrypt agent key: %w", err)
+	}
+	
+	return decryptedKey, nil
+}
+
+// generateNewKeyForAgent creates a new encryption key for an agent
+func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error) {
+	// Generate 32-byte random key
+	keyBytes := make([]byte, 32)
+	if _, err := rand.Read(keyBytes); err != nil {
+		return "", fmt.Errorf("failed to generate random key: %w", err)
+	}
+	
+	// Convert to hex string for easier handling
+	agentKey := hex.EncodeToString(keyBytes)
+	
+	// Encrypt the key with master key
+	encryptedKey, err := km.encryptKey(agentKey)
+	if err != nil {
+		return "", fmt.Errorf("failed to encrypt agent key: %w", err)
+	}
+	
+	// Deactivate old keys
+	err = km.deactivateOldKeys(agentID)
+	if err != nil {
+		log.Printf("Warning: Failed to deactivate old keys for agent %s: %v", agentID, err)
+	}
+	
+	// Store in database
+	query := `
+		INSERT INTO agent_encryption_keys 
+		(agent_id, encryption_key_encrypted, key_version, created_at, last_used, last_rotated, is_active)
+		VALUES ($1, $2, 
+			COALESCE((SELECT MAX(key_version) FROM agent_encryption_keys WHERE agent_id = $3), 0) + 1,
+			NOW(), NOW(), NOW(), true)`
+	
+	_, err = km.db.Exec(query, agentID, encryptedKey, agentID)
+	if err != nil {
+		return "", fmt.Errorf("failed to store agent key: %w", err)
+	}
+	
+	// Log audit entry
+	km.logKeyAction(agentID, "created", 0, map[string]interface{}{
+		"generated_at": time.Now(),
+		"key_length":   len(agentKey),
+	})
+	
+	log.Printf("Generated new encryption key for agent %s", agentID)
+	return agentKey, nil
+}
+
+// encryptKey encrypts a key using the master key
+func (km *AgentKeyManager) encryptKey(plainKey string) (string, error) {
+	block, err := aes.NewCipher(km.masterKey)
+	if err != nil {
+		return "", fmt.Errorf("failed to create cipher: %w", err)
+	}
+	
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", fmt.Errorf("failed to create GCM: %w", err)
+	}
+	
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return "", fmt.Errorf("failed to generate nonce: %w", err)
+	}
+	
+	ciphertext := gcm.Seal(nonce, nonce, []byte(plainKey), nil)
+	return base64.StdEncoding.EncodeToString(ciphertext), nil
+}
+
+// decryptKey decrypts a key using the master key
+func (km *AgentKeyManager) decryptKey(encryptedKey string) (string, error) {
+	ciphertext, err := base64.StdEncoding.DecodeString(encryptedKey)
+	if err != nil {
+		return "", fmt.Errorf("failed to decode base64: %w", err)
+	}
+	
+	block, err := aes.NewCipher(km.masterKey)
+	if err != nil {
+		return "", fmt.Errorf("failed to create cipher: %w", err)
+	}
+	
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", fmt.Errorf("failed to create GCM: %w", err)
+	}
+	
+	nonceSize := gcm.NonceSize()
+	if len(ciphertext) < nonceSize {
+		return "", fmt.Errorf("ciphertext too short")
+	}
+	
+	nonce, ciphertext := ciphertext[:nonceSize], ciphertext[nonceSize:]
+	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to decrypt: %w", err)
+	}
+	
+	return string(plaintext), nil
+}
+
+// updateKeyLastUsed updates the last used timestamp for an agent's key
+func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
+	query := `
+		UPDATE agent_encryption_keys 
+		SET last_used = NOW() 
+		WHERE agent_id = $1 AND is_active = true`
+	
+	_, err := km.db.Exec(query, agentID)
+	if err != nil {
+		log.Printf("Warning: Failed to update last_used for agent %s: %v", agentID, err)
+	}
+	
+	return err
+}
+
+// deactivateOldKeys deactivates old keys for an agent
+func (km *AgentKeyManager) deactivateOldKeys(agentID string) error {
+	query := `
+		UPDATE agent_encryption_keys 
+		SET is_active = false 
+		WHERE agent_id = $1 AND is_active = true`
+	
+	_, err := km.db.Exec(query, agentID)
+	return err
+}
+
+// logKeyAction logs key management actions for audit trail
+func (km *AgentKeyManager) logKeyAction(agentID, action string, keyVersion int, details map[string]interface{}) {
+	query := `
+		INSERT INTO agent_encryption_key_audit 
+		(agent_id, action, key_version, timestamp, details)
+		VALUES ($1, $2, $3, NOW(), $4)`
+	
+	detailsJSON := ""
+	if len(details) > 0 {
+		// Simple JSON creation for basic types
+		detailsJSON = "{"
+		first := true
+		for k, v := range details {
+			if !first {
+				detailsJSON += ","
+			}
+			detailsJSON += fmt.Sprintf(`"%s":"%v"`, k, v)
+			first = false
+		}
+		detailsJSON += "}"
+	}
+	
+	_, err := km.db.Exec(query, agentID, action, keyVersion, detailsJSON)
+	if err != nil {
+		log.Printf("Warning: Failed to log key action for agent %s: %v", agentID, err)
+	}
+}
+
+// RotateAgentKey rotates the encryption key for an agent
+func (km *AgentKeyManager) RotateAgentKey(agentID string) (string, error) {
+	log.Printf("Rotating encryption key for agent %s", agentID)
+	
+	// Generate new key (this automatically deactivates old ones)
+	newKey, err := km.generateNewKeyForAgent(agentID)
+	if err != nil {
+		return "", fmt.Errorf("failed to rotate key for agent %s: %w", agentID, err)
+	}
+	
+	// Log rotation
+	km.logKeyAction(agentID, "rotated", 0, map[string]interface{}{
+		"rotated_at": time.Now(),
+		"reason":     "manual_rotation",
+	})
+	
+	return newKey, nil
+}
+
+// GetAgentKeyStats returns statistics about agent keys
+func (km *AgentKeyManager) GetAgentKeyStats() (map[string]interface{}, error) {
+	stats := make(map[string]interface{})
+	
+	// Total active keys
+	var totalActive int
+	err := km.db.QueryRow("SELECT COUNT(*) FROM agent_encryption_keys WHERE is_active = true").Scan(&totalActive)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get active key count: %w", err)
+	}
+	stats["total_active_keys"] = totalActive
+	
+	// Total agents with keys
+	var totalAgents int
+	err = km.db.QueryRow("SELECT COUNT(DISTINCT agent_id) FROM agent_encryption_keys WHERE is_active = true").Scan(&totalAgents)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get agent count: %w", err)
+	}
+	stats["total_agents_with_keys"] = totalAgents
+	
+	// Keys created today
+	var keysToday int
+	err = km.db.QueryRow("SELECT COUNT(*) FROM agent_encryption_keys WHERE DATE(created_at) = CURRENT_DATE").Scan(&keysToday)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get today's key count: %w", err)
+	}
+	stats["keys_created_today"] = keysToday
+	
+	return stats, nil
+}

@@ -129,10 +129,10 @@ func getDefaultSSLConfig() SSLConfig {
 		ScriptsPath: scriptsPath,
 		ConfigPath:  getEnvOrDefaultPath("PRIVYCS_SSL_CONFIG_PATH", scriptsPath, "config"),
 		Certbot: SSLCertbotConfig{
-			WorkDir:   getEnvOrDefaultPath("PRIVYCS_CERTBOT_WORK_DIR", scriptsPath, "certbot"),
-			ConfigDir: getEnvOrDefaultPath("PRIVYCS_CERTBOT_CONFIG_DIR", scriptsPath, "certbot/config"),
-			LogsDir:   getEnvOrDefaultPath("PRIVYCS_CERTBOT_LOGS_DIR", scriptsPath, "certbot/logs"),
-			LiveDir:   getEnvOrDefaultPath("PRIVYCS_CERTBOT_LIVE_DIR", scriptsPath, "certbot/config/live"),
+			WorkDir:   getEnvOrDefault("PRIVYCS_CERTBOT_WORK_DIR", "/var/lib/letsencrypt"),
+			ConfigDir: getEnvOrDefault("PRIVYCS_CERTBOT_CONFIG_DIR", "/etc/letsencrypt"),
+			LogsDir:   getEnvOrDefault("PRIVYCS_CERTBOT_LOGS_DIR", "/var/log/letsencrypt"),
+			LiveDir:   getEnvOrDefault("PRIVYCS_CERTBOT_LIVE_DIR", "/etc/letsencrypt/live"),
 		},
 		Nginx: SSLNginxConfig{
 			SitesAvailable: getEnvOrDefault("PRIVYCS_NGINX_SITES_AVAILABLE", "/etc/nginx/sites-available"),

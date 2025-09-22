@@ -44,6 +44,7 @@ type Gateway struct {
 	latencyMonitor       *LatencyMonitor
 	browserClients       map[*BrowserClient]bool
 	browserClientsMutex  sync.RWMutex
+	agentKeyManager      *AgentKeyManager
 	// Throughput tracking for rate calculation
 	throughputHistory map[string]*ThroughputData
 	throughputMutex   sync.RWMutex
@@ -51,19 +52,20 @@ type Gateway struct {
 
 // GatewayConfig holds gateway configuration
 type GatewayConfig struct {
-	Host               string
-	Port               int
-	CertFile           string
-	KeyFile            string
-	CAFile             string
-	DatabaseURL        string
-	TLSEnabled         bool
-	EnableMTLS         bool
-	JWTSecret          string
-	HeartbeatInterval  time.Duration
-	MetricsWriteBuffer int
-	EnableDebug        bool
-	LatencyProviders   map[string]string
+	Host                      string
+	Port                      int
+	CertFile                  string
+	KeyFile                   string
+	CAFile                    string
+	DatabaseURL               string
+	TLSEnabled                bool
+	EnableMTLS                bool
+	JWTSecret                 string
+	HeartbeatInterval         time.Duration
+	MetricsWriteBuffer        int
+	EnableDebug               bool
+	LatencyProviders          map[string]string
+	AgentEncryptionMasterKey  string
 }
 
 // NewGateway creates a new gateway instance
@@ -77,18 +79,26 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Configure TLS
 	tlsConfig := configureTLS(config)
 
+	// Initialize agent key manager with master encryption key
+	masterKey := config.AgentEncryptionMasterKey
+	if masterKey == "" {
+		masterKey = "default-master-key-privycs-2024-production" // TODO: Load from secure config
+	}
+	agentKeyManager := NewAgentKeyManager(dbManager.db, masterKey)
+
 	gateway := &Gateway{
 		agents:    make(map[string]*AgentConnection),
 		dbManager: dbManager,
 		config:    config,
 		upgrader: websocket.Upgrader{
 			CheckOrigin:     checkOrigin,
-			ReadBufferSize:  1024,
-			WriteBufferSize: 1024,
+			ReadBufferSize:  16384,  // 16KB for large VPN metrics
+			WriteBufferSize: 16384,  // 16KB for large VPN metrics
 		},
 		tlsConfig:         tlsConfig,
 		browserClients:    make(map[*BrowserClient]bool),
 		throughputHistory: make(map[string]*ThroughputData),
+		agentKeyManager:   agentKeyManager,
 	}
 
 	gateway.apiHandlers = NewAPIHandlers(gateway)
@@ -140,6 +150,39 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	if g.systemMetricsChecker != nil {
 		g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
 	}
+
+	// Distribute encryption key to newly registered agent
+	go g.distributeEncryptionKeyToAgent(agent)
+}
+
+// distributeEncryptionKeyToAgent sends the agent-specific encryption key via WebSocket
+func (g *Gateway) distributeEncryptionKeyToAgent(agent *AgentConnection) {
+	// Get or generate encryption key for this agent
+	encryptionKey, err := g.agentKeyManager.GetOrGenerateAgentKey(agent.ID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get encryption key for agent %s: %v", agent.ID, err)
+		return
+	}
+
+	// Create encryption key distribution message
+	keyMessage := GatewayMessage{
+		Type:      "encryption_key",
+		AgentID:   agent.ID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"encryption_key": encryptionKey,
+			"distributed_at": time.Now().Unix(),
+		},
+	}
+
+	// Send key to agent via WebSocket
+	err = agent.SendMessage(keyMessage)
+	if err != nil {
+		log.Printf("ERROR: Failed to send encryption key to agent %s: %v", agent.ID, err)
+		return
+	}
+
+	log.Printf("SUCCESS: Distributed encryption key to agent %s", agent.ID)
 }
 
 // UnregisterAgent removes an agent connection

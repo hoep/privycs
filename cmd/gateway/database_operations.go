@@ -493,6 +493,50 @@ func (dm *DatabaseManager) StoreAgentLog(agentID string, level string, message s
 	return err
 }
 
+// StorePeerTrafficMetrics stores peer traffic metrics for timestamp-based analysis
+func (dm *DatabaseManager) StorePeerTrafficMetrics(
+	agentID string,
+	interfaceName string,
+	peerPublicKey string,
+	rxBytes int64,
+	txBytes int64,
+	connectedIP string,
+	lastHandshake *time.Time,
+	isConnected bool,
+	timestamp time.Time,
+) error {
+	query := `
+		INSERT INTO peer_traffic_metrics (
+			agent_id, interface_name, peer_public_key, timestamp, 
+			rx_bytes, tx_bytes, connected_ip, last_handshake, is_connected
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+	`
+	
+	var connectedIPParam interface{}
+	if connectedIP != "" {
+		connectedIPParam = connectedIP
+	}
+	
+	_, err := dm.db.Exec(
+		query,
+		agentID,
+		interfaceName,
+		peerPublicKey,
+		timestamp,
+		rxBytes,
+		txBytes,
+		connectedIPParam,
+		lastHandshake,
+		isConnected,
+	)
+	
+	if err != nil {
+		return fmt.Errorf("failed to store peer traffic metrics: %w", err)
+	}
+	
+	return nil
+}
+
 // Close closes the database connection
 func (dm *DatabaseManager) Close() error {
 	if dm.db != nil {

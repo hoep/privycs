@@ -53,7 +53,7 @@ func TestFinal85PercentCoverage(t *testing.T) {
 
 	t.Run("WebSocket heartbeat and config handling", func(t *testing.T) {
 		config := &GatewayClientConfig{
-			GatewayURL: "ws://localhost:8090/ws/agent",
+			GatewayURL: "wss://gateway.privycs.com/ws/agent",
 			AgentID:    "test-final-coverage",
 			Location:   "test-location",
 		}
@@ -116,7 +116,7 @@ func TestMainFunctionDependencies(t *testing.T) {
 func TestAllZeroCoverageFunctionsFinal(t *testing.T) {
 	// Create all necessary test objects
 	config := &GatewayClientConfig{
-		GatewayURL: "ws://localhost:8090/ws/agent",
+		GatewayURL: "wss://gateway.privycs.com/ws/agent",
 		AgentID:    "test-all-final",
 		Location:   "test-location",
 	}

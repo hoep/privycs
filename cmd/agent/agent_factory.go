@@ -43,14 +43,15 @@ func initWSMetricsCollector(serverID, location string, wsAgent *WebSocketAgent, 
 	return collector
 }
 
-// initWireGuardMonitor initializes the WireGuard monitor
+// initWireGuardMonitor initializes the WireGuard monitor (WebSocket-only, no DB)
 func initWireGuardMonitor(dbConnString, serverID string) *wireguard.WireGuardMonitor {
-	monitor, err := wireguard.NewWireGuardMonitor(dbConnString, serverID, 10*time.Second)
+	// WireGuard monitor uses WebSocket-only communication, no direct DB connection needed
+	monitor, err := wireguard.NewWireGuardMonitor(serverID, 10*time.Second)
 	if err != nil {
 		log.Printf("Warning: Failed to initialize WireGuard monitor: %v", err)
-		log.Printf("WireGuard interfaces will not be monitored")
+		log.Printf("WireGuard configuration sync will not be available")
 		return nil
 	}
-	log.Printf("WireGuard monitor initialized successfully")
+	log.Printf("WireGuard configuration monitor initialized (WebSocket-only)")
 	return monitor
 }

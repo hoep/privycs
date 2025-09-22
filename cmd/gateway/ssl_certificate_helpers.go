@@ -5,6 +5,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -15,10 +16,23 @@ type SSLCertificateHelper struct{}
 
 // parseCertificateFile parses a certificate file and returns the x509 certificate
 func (h *SSLCertificateHelper) parseCertificateFile(certPath string) (*x509.Certificate, error) {
-	// Read the certificate file
-	certData, err := os.ReadFile(certPath)
+	// Read the certificate file with sudo if needed
+	var certData []byte
+	var err error
+	
+	// First try normal read
+	certData, err = os.ReadFile(certPath)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read certificate file: %w", err)
+		// If permission denied, try with sudo
+		if os.IsPermission(err) {
+			cmd := exec.Command("sudo", "cat", certPath)
+			certData, err = cmd.Output()
+			if err != nil {
+				return nil, fmt.Errorf("failed to read certificate file: %w", err)
+			}
+		} else {
+			return nil, fmt.Errorf("failed to read certificate file: %w", err)
+		}
 	}
 
 	// Decode PEM block
@@ -167,8 +181,8 @@ func (h *SSLCertificateHelper) getCertificatePath(domain string) string {
 	// Load configuration to get dynamic paths
 	config, err := loadPrivycsConfig()
 	if err != nil {
-		// Fallback to default path if config loading fails
-		return fmt.Sprintf("/home/privycs/projects/privycs/scripts/ssl/certbot/config/live/%s/cert.pem", domain)
+		// Fallback to system default path if config loading fails
+		return fmt.Sprintf("/etc/letsencrypt/live/%s/cert.pem", domain)
 	}
 
 	return filepath.Join(config.SSL.Certbot.LiveDir, domain, "cert.pem")

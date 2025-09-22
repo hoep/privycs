@@ -1,1 +1,1 @@
-{"gateway_url": "ws://localhost:8090/ws/agent"}
+{"gateway_url": "wss://gateway.privycs.com/ws/agent"}
