@@ -36,16 +36,25 @@ export function useAvatar() {
       const config = await getAPIConfigAsync()
       const avatarApiUrl = config.API_BASE_URL
       
-      // Update user avatar in database
+      
+      // Update user avatar in database with Authorization header
       const response = await axios.post(`${avatarApiUrl}/api/v1/user/avatar`, {
         avatar: base64,
         mimeType: file.type
+      }, {
+        headers: {
+          'Authorization': `Bearer ${authStore.token}`,
+          'Content-Type': 'application/json'
+        }
       })
+
 
       if (response.data.success) {
         // Update auth store with new avatar
         if (authStore.user) {
           authStore.user.avatar = base64
+          // Update localStorage as well
+          localStorage.setItem('user', JSON.stringify(authStore.user))
         }
         
         showToast('Avatar updated', 'Your profile picture has been updated successfully', 'success')
@@ -68,12 +77,18 @@ export function useAvatar() {
       const config = await getAPIConfigAsync()
       const avatarApiUrl = config.API_BASE_URL
       
-      const response = await axios.delete(`${avatarApiUrl}/api/v1/user/avatar`)
+      const response = await axios.delete(`${avatarApiUrl}/api/v1/user/avatar`, {
+        headers: {
+          'Authorization': `Bearer ${authStore.token}`
+        }
+      })
       
       if (response.data.success) {
         // Update auth store
         if (authStore.user) {
           authStore.user.avatar = null
+          // Update localStorage as well
+          localStorage.setItem('user', JSON.stringify(authStore.user))
         }
         showToast('Avatar removed', 'Your profile picture has been removed', 'success')
         return true

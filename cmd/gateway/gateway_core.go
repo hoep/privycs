@@ -475,6 +475,11 @@ func (g *Gateway) Start() error {
 		avatarHandler.RegisterRoutes(router)
 		log.Println("User Avatar API endpoints registered")
 
+		// Configuration API endpoints
+		router.HandleFunc("/api/v1/config/privycs", g.apiHandlers.HandleConfigPrivycs).Methods("GET", "OPTIONS")
+		router.HandleFunc("/api/v1/config/privycs/system", g.apiHandlers.HandleConfigPrivycsSystem).Methods("POST", "OPTIONS")
+		log.Println("Configuration API endpoints registered")
+
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)
 		// g.peerActivityHandler.RegisterRoutes(router)

@@ -23,6 +23,7 @@ type AgentConnection struct {
 	VPNMetrics     map[string]interface{}
 	mutex          sync.RWMutex
 	commandChannel chan GatewayMessage
+	closeOnce      sync.Once
 }
 
 // NewAgentConnection creates a new agent connection
@@ -94,12 +95,14 @@ func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 
 // Close closes the agent connection
 func (a *AgentConnection) Close() {
-	if a.Conn != nil {
-		a.Conn.Close()
-	}
-	if a.commandChannel != nil {
-		close(a.commandChannel)
-	}
+	a.closeOnce.Do(func() {
+		if a.Conn != nil {
+			a.Conn.Close()
+		}
+		if a.commandChannel != nil {
+			close(a.commandChannel)
+		}
+	})
 }
 
 // IsAlive checks if the connection is still alive

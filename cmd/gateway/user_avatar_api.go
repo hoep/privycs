@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -33,15 +34,45 @@ func NewUserAvatarAPIHandler(db *sql.DB) *UserAvatarAPIHandler {
 	}
 }
 
+// getCorsOrigins loads CORS origins from privycs.json (NO HARDCODING!)
+func (h *UserAvatarAPIHandler) getCorsOrigins() []string {
+	// Read privycs.json directly
+	data, err := os.ReadFile("config/privycs.json")
+	if err != nil {
+		logger.Error("Failed to read privycs.json for CORS origins: %v", err)
+		return []string{}
+	}
+	
+	var config map[string]interface{}
+	if err := json.Unmarshal(data, &config); err != nil {
+		logger.Error("Failed to parse privycs.json for CORS origins: %v", err)
+		return []string{}
+	}
+	
+	// Extract gateway.cors_origins from config
+	if gatewayConfig, ok := config["gateway"].(map[string]interface{}); ok {
+		if corsOrigins, ok := gatewayConfig["cors_origins"].([]interface{}); ok {
+			var origins []string
+			for _, origin := range corsOrigins {
+				if originStr, ok := origin.(string); ok {
+					origins = append(origins, originStr)
+				}
+			}
+			return origins
+		}
+	}
+	
+	// Fallback: return empty slice - will allow any origin
+	return []string{}
+}
+
 func (h *UserAvatarAPIHandler) RegisterRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/user/avatar", h.handleAvatar).Methods("GET", "POST", "DELETE", "OPTIONS")
 }
 
 func (h *UserAvatarAPIHandler) handleAvatar(w http.ResponseWriter, r *http.Request) {
-	// Enable CORS
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+	// CORS is already handled by nginx - don't add duplicate headers
+	// Only set Content-Type for JSON responses
 	w.Header().Set("Content-Type", "application/json")
 
 	if r.Method == "OPTIONS" {

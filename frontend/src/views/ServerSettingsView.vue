@@ -1,12 +1,12 @@
 <template>
   <div class="min-h-screen bg-background">
     <!-- Header -->
-    <div class="bg-surface border-b border-border">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="border-b border-border bg-surface">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="py-6">
           <div class="md:flex md:items-center md:justify-between">
-            <div class="flex-1 min-w-0">
-              <h1 class="text-2xl font-bold leading-7 text-text sm:text-3xl sm:truncate">
+            <div class="min-w-0 flex-1">
+              <h1 class="text-2xl font-bold leading-7 text-text sm:truncate sm:text-3xl">
                 Server Settings
               </h1>
               <p class="mt-1 text-sm text-text-secondary">
@@ -19,15 +19,15 @@
     </div>
 
     <!-- Horizontal Tabs -->
-    <div class="bg-surface border-b border-border">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="border-b border-border bg-surface">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <nav class="-mb-px flex space-x-8" aria-label="Tabs">
           <button
             v-for="tab in serverSettingsTabs"
             :key="tab.id"
             @click="activeTab = tab.id"
             :class="[
-              'group inline-flex items-center py-4 px-1 border-b-2 font-medium text-sm whitespace-nowrap',
+              'group inline-flex items-center border-b-2 py-4 px-1 text-sm font-medium whitespace-nowrap',
               activeTab === tab.id
                 ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border-secondary'
@@ -49,222 +49,487 @@
     </div>
 
     <!-- Content -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <!-- SSL Configuration -->
-      <div v-if="activeTab === 'ssl'">
-        <SSLConfiguration />
-      </div>
-
-      <!-- System Configuration -->
-      <div v-if="activeTab === 'system'" class="space-y-6">
-        <div class="bg-surface rounded-lg shadow border border-border">
-          <div class="px-6 py-4 border-b border-border">
-            <h3 class="text-lg font-medium text-text">System Configuration</h3>
-            <p class="mt-1 text-sm text-text-secondary">Configure basic system settings and preferences</p>
-          </div>
-          <div class="px-6 py-4 space-y-6">
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">Server Hostname</label>
-              <input 
-                type="text" 
-                v-model="serverSettings.system.hostname"
-                class="input" 
-                placeholder="server.privycs.com" 
-              />
-              <p class="mt-1 text-xs text-text-tertiary">The hostname for this server instance</p>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">System Timezone</label>
-              <select v-model="serverSettings.system.timezone" class="input">
-                <option value="UTC">UTC</option>
-                <option value="Europe/Berlin">Europe/Berlin</option>
-                <option value="America/New_York">America/New_York</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">Log Level</label>
-              <select v-model="serverSettings.system.logLevel" class="input">
-                <option value="info">Info</option>
-                <option value="debug">Debug</option>
-                <option value="warning">Warning</option>
-                <option value="error">Error</option>
-              </select>
-            </div>
-          </div>
-          <div class="px-6 py-4 border-t border-border bg-surface-secondary">
-            <button 
-              @click="saveSystemSettings" 
-              :disabled="isSaving"
-              class="btn btn-primary"
-            >
-              <span v-if="isSaving">Saving...</span>
-              <span v-else>Save System Settings</span>
-            </button>
-          </div>
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+      <div class="divide-y divide-border">
+        
+        <!-- SSL Configuration -->
+        <div v-if="activeTab === 'ssl'" class="py-10">
+          <SSLConfiguration />
         </div>
-      </div>
 
-      <!-- Network Configuration -->
-      <div v-if="activeTab === 'network'" class="space-y-6">
-        <div class="bg-surface rounded-lg shadow border border-border">
-          <div class="px-6 py-4 border-b border-border">
-            <h3 class="text-lg font-medium text-text">Network Configuration</h3>
-            <p class="mt-1 text-sm text-text-secondary">Configure network settings and DNS</p>
+        <!-- System Configuration -->
+        <div v-if="activeTab === 'system'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
+          <div class="px-4 sm:px-0">
+            <h2 class="text-base/7 font-semibold text-text">System Configuration</h2>
+            <p class="mt-1 text-sm/6 text-text-secondary">Configure basic system settings and preferences from privycs.json configuration file.</p>
           </div>
-          <div class="px-6 py-4 space-y-6">
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">Primary DNS</label>
-              <input 
-                type="text" 
-                v-model="serverSettings.network.primaryDns"
-                class="input" 
-                placeholder="1.1.1.1" 
-              />
-            </div>
 
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">Secondary DNS</label>
-              <input 
-                type="text" 
-                v-model="serverSettings.network.secondaryDns"
-                class="input" 
-                placeholder="8.8.8.8" 
-              />
-            </div>
+          <form @submit.prevent="saveSystemSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+            <div class="px-4 py-6 sm:p-8">
+              <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+                
+                <!-- Environment -->
+                <div class="sm:col-span-3">
+                  <label for="environment" class="block text-sm/6 font-medium text-text">Environment</label>
+                  <div class="mt-2">
+                    <select 
+                      id="environment" 
+                      name="environment" 
+                      v-model="systemConfig.environment"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                    >
+                      <option value="development">Development</option>
+                      <option value="staging">Staging</option>
+                      <option value="production">Production</option>
+                    </select>
+                  </div>
+                </div>
 
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">Default Gateway</label>
-              <input 
-                type="text" 
-                v-model="serverSettings.network.defaultGateway"
-                class="input" 
-                placeholder="10.0.0.1" 
-              />
+                <!-- Hostname -->
+                <div class="sm:col-span-3">
+                  <label for="hostname" class="block text-sm/6 font-medium text-text">Hostname</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      name="hostname" 
+                      id="hostname" 
+                      v-model="systemConfig.system_config.hostname"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <!-- Domain -->
+                <div class="sm:col-span-3">
+                  <label for="domain" class="block text-sm/6 font-medium text-text">Domain</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      name="domain" 
+                      id="domain" 
+                      v-model="systemConfig.system_config.domain"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <!-- Production Domain -->
+                <div class="sm:col-span-3">
+                  <label for="production_domain" class="block text-sm/6 font-medium text-text">Production Domain</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      name="production_domain" 
+                      id="production_domain" 
+                      v-model="systemConfig.system_config.production_domain"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <!-- Subheading for Logging -->
+                <div class="col-span-full">
+                  <h3 class="text-base/7 font-semibold text-text">Logging Configuration</h3>
+                  <p class="mt-1 text-sm/6 text-text-secondary">Configure system logging behavior and output format.</p>
+                </div>
+
+                <!-- Log Level -->
+                <div class="sm:col-span-3">
+                  <label for="log_level" class="block text-sm/6 font-medium text-text">Log Level</label>
+                  <div class="mt-2">
+                    <select 
+                      id="log_level" 
+                      name="log_level" 
+                      v-model="systemConfig.logging.level"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                    >
+                      <option value="debug">Debug</option>
+                      <option value="info">Info</option>
+                      <option value="warning">Warning</option>
+                      <option value="error">Error</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Log Format -->
+                <div class="sm:col-span-3">
+                  <label for="log_format" class="block text-sm/6 font-medium text-text">Log Format</label>
+                  <div class="mt-2">
+                    <select 
+                      id="log_format" 
+                      name="log_format" 
+                      v-model="systemConfig.logging.format"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                    >
+                      <option value="json">JSON</option>
+                      <option value="text">Text</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Enable Debug -->
+                <div class="sm:col-span-6">
+                  <div class="flex items-start">
+                    <div class="flex h-6 items-center">
+                      <input 
+                        id="enable_debug" 
+                        name="enable_debug" 
+                        type="checkbox" 
+                        v-model="systemConfig.logging.enable_debug"
+                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600" 
+                      />
+                    </div>
+                    <div class="ml-3">
+                      <label for="enable_debug" class="text-sm font-medium text-text">Enable Debug Mode</label>
+                      <p class="text-sm text-text-secondary">Enables verbose debug logging for troubleshooting</p>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
             </div>
-          </div>
-          <div class="px-6 py-4 border-t border-border bg-surface-secondary">
-            <button 
-              @click="saveNetworkSettings" 
-              :disabled="isSaving"
-              class="btn btn-primary"
-            >
-              <span v-if="isSaving">Saving...</span>
-              <span v-else>Save Network Settings</span>
-            </button>
-          </div>
+            <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
+              <button 
+                type="submit" 
+                :disabled="isSaving"
+                class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+              >
+                {{ isSaving ? 'Saving...' : 'Save System Settings' }}
+              </button>
+            </div>
+          </form>
         </div>
-      </div>
 
-      <!-- Security Configuration -->
-      <div v-if="activeTab === 'security'" class="space-y-6">
-        <div class="bg-surface rounded-lg shadow border border-border">
-          <div class="px-6 py-4 border-b border-border">
-            <h3 class="text-lg font-medium text-text">Security Configuration</h3>
-            <p class="mt-1 text-sm text-text-secondary">Configure security settings and policies</p>
+        <!-- Network Configuration -->
+        <div v-if="activeTab === 'network'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
+          <div class="px-4 sm:px-0">
+            <h2 class="text-base/7 font-semibold text-text">Network Configuration</h2>
+            <p class="mt-1 text-sm/6 text-text-secondary">Configure network ports, hosts, and API endpoints.</p>
           </div>
-          <div class="px-6 py-4 space-y-6">
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-text">Firewall Enabled</label>
-                <p class="text-xs text-text-secondary">Enable server firewall protection</p>
-              </div>
-              <input 
-                type="checkbox" 
-                v-model="serverSettings.security.firewallEnabled"
-                class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded" 
-              />
-            </div>
 
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-text">Auto Security Updates</label>
-                <p class="text-xs text-text-secondary">Automatically install security patches</p>
-              </div>
-              <input 
-                type="checkbox" 
-                v-model="serverSettings.security.autoSecurityUpdates"
-                class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded" 
-              />
-            </div>
+          <form @submit.prevent="saveNetworkSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+            <div class="px-4 py-6 sm:p-8">
+              <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+                
+                <!-- Gateway Configuration -->
+                <div class="col-span-full">
+                  <h3 class="text-base/7 font-semibold text-text">Gateway Configuration</h3>
+                  <p class="mt-1 text-sm/6 text-text-secondary">Configure gateway server settings.</p>
+                </div>
 
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-text">SSH Key Authentication</label>
-                <p class="text-xs text-text-secondary">Require SSH keys for server access</p>
+                <div class="sm:col-span-3">
+                  <label for="gateway_host" class="block text-sm/6 font-medium text-text">Gateway Host</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      id="gateway_host" 
+                      v-model="systemConfig.gateway.host"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="gateway_port" class="block text-sm/6 font-medium text-text">Gateway Port</label>
+                  <div class="mt-2">
+                    <input 
+                      type="number" 
+                      id="gateway_port" 
+                      v-model.number="systemConfig.gateway.port"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <!-- Frontend Configuration -->
+                <div class="col-span-full">
+                  <h3 class="text-base/7 font-semibold text-text">Frontend Configuration</h3>
+                  <p class="mt-1 text-sm/6 text-text-secondary">Configure frontend application settings.</p>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="frontend_port" class="block text-sm/6 font-medium text-text">Frontend Port</label>
+                  <div class="mt-2">
+                    <input 
+                      type="number" 
+                      id="frontend_port" 
+                      v-model.number="systemConfig.frontend.port"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="frontend_host" class="block text-sm/6 font-medium text-text">Frontend Host</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      id="frontend_host" 
+                      v-model="systemConfig.frontend.host"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <div class="col-span-full">
+                  <label for="api_base_url" class="block text-sm/6 font-medium text-text">API Base URL</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      id="api_base_url" 
+                      v-model="systemConfig.frontend.api_base_url"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <div class="col-span-full">
+                  <label for="websocket_url" class="block text-sm/6 font-medium text-text">WebSocket URL</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      id="websocket_url" 
+                      v-model="systemConfig.frontend.websocket_url"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
               </div>
-              <input 
-                type="checkbox" 
-                v-model="serverSettings.security.sshKeyAuthentication"
-                class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded" 
-              />
             </div>
-          </div>
-          <div class="px-6 py-4 border-t border-border bg-surface-secondary">
-            <button 
-              @click="saveSecuritySettings" 
-              :disabled="isSaving"
-              class="btn btn-primary"
-            >
-              <span v-if="isSaving">Saving...</span>
-              <span v-else>Save Security Settings</span>
-            </button>
-          </div>
+            <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
+              <button 
+                type="submit" 
+                :disabled="isSaving"
+                class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+              >
+                {{ isSaving ? 'Saving...' : 'Save Network Settings' }}
+              </button>
+            </div>
+          </form>
         </div>
-      </div>
 
-      <!-- Backup Configuration -->
-      <div v-if="activeTab === 'backup'" class="space-y-6">
-        <div class="bg-surface rounded-lg shadow border border-border">
-          <div class="px-6 py-4 border-b border-border">
-            <h3 class="text-lg font-medium text-text">Backup Configuration</h3>
-            <p class="mt-1 text-sm text-text-secondary">Configure backup settings and retention policies</p>
+        <!-- Security Configuration -->
+        <div v-if="activeTab === 'security'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
+          <div class="px-4 sm:px-0">
+            <h2 class="text-base/7 font-semibold text-text">Security Configuration</h2>
+            <p class="mt-1 text-sm/6 text-text-secondary">Configure security settings and policies.</p>
           </div>
-          <div class="px-6 py-4 space-y-6">
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-text">Automatic Backups</label>
-                <p class="text-xs text-text-secondary">Enable daily configuration backups</p>
+
+          <form @submit.prevent="saveSecuritySettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+            <div class="px-4 py-6 sm:p-8">
+              <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+                
+                <!-- JWT Secret -->
+                <div class="col-span-full">
+                  <label for="jwt_secret" class="block text-sm/6 font-medium text-text">JWT Secret</label>
+                  <div class="mt-2 relative">
+                    <input 
+                      :type="showJwtSecret ? 'text' : 'password'" 
+                      id="jwt_secret" 
+                      v-model="systemConfig.security.jwt_secret"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                    <button 
+                      type="button"
+                      @click="showJwtSecret = !showJwtSecret"
+                      class="absolute inset-y-0 right-0 pr-3 flex items-center"
+                    >
+                      <EyeIcon v-if="!showJwtSecret" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                      <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                    </button>
+                  </div>
+                  <p class="mt-1 text-xs text-text-secondary">Secret key for JWT token generation. Change with caution.</p>
+                </div>
+
+                <!-- CSRF Protection -->
+                <div class="sm:col-span-6">
+                  <div class="flex items-start">
+                    <div class="flex h-6 items-center">
+                      <input 
+                        id="csrf_enabled" 
+                        type="checkbox" 
+                        v-model="systemConfig.security.csrf_enabled"
+                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600" 
+                      />
+                    </div>
+                    <div class="ml-3">
+                      <label for="csrf_enabled" class="text-sm font-medium text-text">Enable CSRF Protection</label>
+                      <p class="text-sm text-text-secondary">Protects against cross-site request forgery attacks</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Rate Limiting -->
+                <div class="col-span-full">
+                  <h3 class="text-base/7 font-semibold text-text">Rate Limiting</h3>
+                  <p class="mt-1 text-sm/6 text-text-secondary">Configure API rate limiting settings.</p>
+                </div>
+
+                <div class="sm:col-span-6">
+                  <div class="flex items-start">
+                    <div class="flex h-6 items-center">
+                      <input 
+                        id="rate_limiting_enabled" 
+                        type="checkbox" 
+                        v-model="systemConfig.security.rate_limiting.enabled"
+                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600" 
+                      />
+                    </div>
+                    <div class="ml-3">
+                      <label for="rate_limiting_enabled" class="text-sm font-medium text-text">Enable Rate Limiting</label>
+                      <p class="text-sm text-text-secondary">Limits the number of API requests per minute</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div v-if="systemConfig.security.rate_limiting.enabled" class="sm:col-span-3">
+                  <label for="requests_per_minute" class="block text-sm/6 font-medium text-text">Requests Per Minute</label>
+                  <div class="mt-2">
+                    <input 
+                      type="number" 
+                      id="requests_per_minute" 
+                      v-model.number="systemConfig.security.rate_limiting.requests_per_minute"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
               </div>
-              <input 
-                type="checkbox" 
-                v-model="serverSettings.backup.automaticBackups"
-                class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded" 
-              />
             </div>
-
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">Backup Retention</label>
-              <select v-model="serverSettings.backup.backupRetention" class="input">
-                <option value="7">7 days</option>
-                <option value="30">30 days</option>
-                <option value="90">90 days</option>
-                <option value="365">1 year</option>
-              </select>
+            <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
+              <button 
+                type="submit" 
+                :disabled="isSaving"
+                class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+              >
+                {{ isSaving ? 'Saving...' : 'Save Security Settings' }}
+              </button>
             </div>
-
-            <div>
-              <label class="block text-sm font-medium text-text mb-2">Backup Location</label>
-              <input 
-                type="text" 
-                v-model="serverSettings.backup.backupLocation"
-                class="input" 
-                placeholder="/var/backups/privycs" 
-              />
-            </div>
-          </div>
-          <div class="px-6 py-4 border-t border-border bg-surface-secondary">
-            <button 
-              @click="saveBackupSettings" 
-              :disabled="isSaving"
-              class="btn btn-primary"
-            >
-              <span v-if="isSaving">Saving...</span>
-              <span v-else>Save Backup Settings</span>
-            </button>
-          </div>
+          </form>
         </div>
+
+        <!-- Database Configuration -->
+        <div v-if="activeTab === 'database'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
+          <div class="px-4 sm:px-0">
+            <h2 class="text-base/7 font-semibold text-text">Database Configuration</h2>
+            <p class="mt-1 text-sm/6 text-text-secondary">Configure PostgreSQL database connection settings.</p>
+          </div>
+
+          <form @submit.prevent="saveDatabaseSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+            <div class="px-4 py-6 sm:p-8">
+              <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+                
+                <div class="sm:col-span-3">
+                  <label for="db_host" class="block text-sm/6 font-medium text-text">Database Host</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      id="db_host" 
+                      v-model="systemConfig.database.host"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="db_port" class="block text-sm/6 font-medium text-text">Database Port</label>
+                  <div class="mt-2">
+                    <input 
+                      type="number" 
+                      id="db_port" 
+                      v-model.number="systemConfig.database.port"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="db_name" class="block text-sm/6 font-medium text-text">Database Name</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      id="db_name" 
+                      v-model="systemConfig.database.name"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="db_username" class="block text-sm/6 font-medium text-text">Username</label>
+                  <div class="mt-2">
+                    <input 
+                      type="text" 
+                      id="db_username" 
+                      v-model="systemConfig.database.username"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+                <div class="col-span-full">
+                  <label for="db_password" class="block text-sm/6 font-medium text-text">Password</label>
+                  <div class="mt-2 relative">
+                    <input 
+                      :type="showDatabasePassword ? 'text' : 'password'" 
+                      id="db_password" 
+                      v-model="systemConfig.database.password"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                    <button 
+                      type="button"
+                      @click="showDatabasePassword = !showDatabasePassword"
+                      class="absolute inset-y-0 right-0 pr-3 flex items-center"
+                    >
+                      <EyeIcon v-if="!showDatabasePassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                      <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="db_ssl_mode" class="block text-sm/6 font-medium text-text">SSL Mode</label>
+                  <div class="mt-2">
+                    <select 
+                      id="db_ssl_mode" 
+                      v-model="systemConfig.database.ssl_mode"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                    >
+                      <option value="disable">Disable</option>
+                      <option value="require">Require</option>
+                      <option value="verify-ca">Verify CA</option>
+                      <option value="verify-full">Verify Full</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="sm:col-span-3">
+                  <label for="db_max_connections" class="block text-sm/6 font-medium text-text">Max Connections</label>
+                  <div class="mt-2">
+                    <input 
+                      type="number" 
+                      id="db_max_connections" 
+                      v-model.number="systemConfig.database.max_connections"
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                    />
+                  </div>
+                </div>
+
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
+              <button 
+                type="submit" 
+                :disabled="isSaving"
+                class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
+              >
+                {{ isSaving ? 'Saving...' : 'Save Database Settings' }}
+              </button>
+            </div>
+          </form>
+        </div>
+
       </div>
     </div>
   </div>
@@ -277,7 +542,9 @@ import {
   Cog6ToothIcon,
   GlobeAltIcon,
   ShieldCheckIcon,
-  DocumentArrowDownIcon
+  CircleStackIcon,
+  EyeIcon,
+  EyeSlashIcon
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import { useToast } from '@/composables/useToast'
@@ -288,27 +555,70 @@ const { showToast } = useToast()
 
 const activeTab = ref('ssl')
 
-// Server settings data
-const serverSettings = ref({
-  system: {
+// Password visibility
+const showJwtSecret = ref(false)
+const showDatabasePassword = ref(false)
+
+// System configuration from privycs.json
+const systemConfig = ref({
+  environment: 'production',
+  system_config: {
     hostname: '',
-    timezone: 'UTC',
-    logLevel: 'info'
+    domain: '',
+    production_domain: '',
+    subdomains: {
+      app: 'app',
+      gateway: 'gateway'
+    }
   },
-  network: {
-    primaryDns: '',
-    secondaryDns: '',
-    defaultGateway: ''
+  database: {
+    host: 'localhost',
+    port: 5432,
+    name: 'privycs',
+    username: 'privycs',
+    password: '',
+    ssl_mode: 'disable',
+    max_connections: 25,
+    connection_timeout: '30s'
+  },
+  agent: {
+    server_id: '',
+    location: '',
+    api_port: 8080,
+    metrics_port: 8081,
+    monitoring_enabled: true,
+    wireguard_monitor_interval: '10s',
+    metrics_collection_interval: '2s',
+    gateway_url: ''
+  },
+  gateway: {
+    host: '0.0.0.0',
+    port: 8090,
+    websocket_enabled: true,
+    tls_enabled: false,
+    cert_file: '',
+    key_file: '',
+    cors_origins: []
+  },
+  frontend: {
+    port: 3000,
+    host: '0.0.0.0',
+    api_base_url: '',
+    latency_api_url: '',
+    websocket_url: ''
+  },
+  logging: {
+    level: 'info',
+    format: 'json',
+    enable_debug: false
   },
   security: {
-    firewallEnabled: true,
-    autoSecurityUpdates: true,
-    sshKeyAuthentication: false
-  },
-  backup: {
-    automaticBackups: true,
-    backupRetention: '30',
-    backupLocation: '/var/backups/privycs'
+    jwt_secret: '',
+    csrf_enabled: true,
+    rate_limiting: {
+      enabled: true,
+      requests_per_minute: 100
+    }
   }
 })
 
@@ -338,48 +648,39 @@ const serverSettingsTabs = [
     icon: ShieldCheckIcon
   },
   {
-    id: 'backup',
-    name: 'Backup Configuration',
-    icon: DocumentArrowDownIcon
-  },
+    id: 'database',
+    name: 'Database Configuration',
+    icon: CircleStackIcon
+  }
 ]
 
-// Load settings on component mount
-const loadSettings = async () => {
+// Load configuration from privycs.json
+const loadConfiguration = async () => {
   isLoading.value = true
   try {
     const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.get(`${API_BASE_URL}/api/v1/server/settings`)
+    const response = await axios.get(`${API_BASE_URL}/api/v1/config/privycs`)
     if (response.data.success) {
-      // Merge loaded settings with defaults
-      if (response.data.settings.system) {
-        Object.assign(serverSettings.value.system, response.data.settings.system)
-      }
-      if (response.data.settings.network) {
-        Object.assign(serverSettings.value.network, response.data.settings.network)
-      }
-      if (response.data.settings.security) {
-        Object.assign(serverSettings.value.security, response.data.settings.security)
-      }
-      if (response.data.settings.backup) {
-        Object.assign(serverSettings.value.backup, response.data.settings.backup)
-      }
+      // Deep merge loaded config with defaults
+      Object.assign(systemConfig.value, response.data.config)
     }
   } catch (error) {
-    console.warn('Could not load server settings:', error)
+    console.warn('Could not load privycs.json configuration:', error)
     // Fail silently - use defaults
   } finally {
     isLoading.value = false
   }
 }
 
-// Save individual setting categories
+// Save system settings
 const saveSystemSettings = async () => {
   isSaving.value = true
   try {
     const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.post(`${API_BASE_URL}/api/v1/server/settings/system`, {
-      settings: serverSettings.value.system
+    const response = await axios.post(`${API_BASE_URL}/api/v1/config/privycs/system`, {
+      environment: systemConfig.value.environment,
+      system_config: systemConfig.value.system_config,
+      logging: systemConfig.value.logging
     })
     
     if (response.data.success) {
@@ -395,12 +696,15 @@ const saveSystemSettings = async () => {
   }
 }
 
+// Save network settings
 const saveNetworkSettings = async () => {
   isSaving.value = true
   try {
     const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.post(`${API_BASE_URL}/api/v1/server/settings/network`, {
-      settings: serverSettings.value.network
+    const response = await axios.post(`${API_BASE_URL}/api/v1/config/privycs/network`, {
+      gateway: systemConfig.value.gateway,
+      frontend: systemConfig.value.frontend,
+      agent: systemConfig.value.agent
     })
     
     if (response.data.success) {
@@ -416,12 +720,13 @@ const saveNetworkSettings = async () => {
   }
 }
 
+// Save security settings
 const saveSecuritySettings = async () => {
   isSaving.value = true
   try {
     const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.post(`${API_BASE_URL}/api/v1/server/settings/security`, {
-      settings: serverSettings.value.security
+    const response = await axios.post(`${API_BASE_URL}/api/v1/config/privycs/security`, {
+      security: systemConfig.value.security
     })
     
     if (response.data.success) {
@@ -437,51 +742,34 @@ const saveSecuritySettings = async () => {
   }
 }
 
-const saveBackupSettings = async () => {
+// Save database settings
+const saveDatabaseSettings = async () => {
   isSaving.value = true
   try {
     const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.post(`${API_BASE_URL}/api/v1/server/settings/backup`, {
-      settings: serverSettings.value.backup
+    const response = await axios.post(`${API_BASE_URL}/api/v1/config/privycs/database`, {
+      database: systemConfig.value.database
     })
     
     if (response.data.success) {
-      showToast('Backup settings saved', 'Backup configuration has been saved successfully', 'success')
+      showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
     } else {
-      showToast('Save failed', response.data.message || 'Failed to save backup settings', 'error')
+      showToast('Save failed', response.data.message || 'Failed to save database settings', 'error')
     }
   } catch (error) {
-    console.error('Backup settings save error:', error)
-    showToast('Save failed', 'Could not save backup settings', 'error')
+    console.error('Database settings save error:', error)
+    showToast('Save failed', 'Could not save database settings', 'error')
   } finally {
     isSaving.value = false
   }
 }
 
-// Load settings when component mounts
+// Load configuration when component mounts
 onMounted(() => {
-  loadSettings()
+  loadConfiguration()
 })
 </script>
 
 <style scoped>
-.setting-group {
-  @apply border-b border-border pb-6 last:border-b-0 last:pb-0;
-}
-
-.setting-label {
-  @apply block text-sm font-medium text-text mb-1;
-}
-
-.form-input {
-  @apply block w-full px-3 py-2 border border-border rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 bg-background text-text;
-}
-
-.form-select {
-  @apply block px-3 py-2 border border-border rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 bg-background text-text;
-}
-
-.toggle {
-  @apply form-checkbox h-5 w-5 text-primary-600 rounded border-border focus:ring-primary-500;
-}
+/* Component styles inherit from Tailwind */
 </style>

@@ -86,30 +86,65 @@ async function loadGatewayUrl() {
   return `https://${hostname}`;
 }
 
-// Function to load configuration from backend
+// Function to load configuration - ALWAYS from local privycs.json first
 async function loadPrivycsConfig() {
   try {
-    const gatewayUrl = await loadGatewayUrl();
-    const response = await fetch(`${gatewayUrl}/api/v1/config`);
+    // FIRST: Try to load local privycs.json directly (NO HARDCODING!)
+    const localResponse = await fetch('/config/privycs.json');
     
-    if (response.ok) {
-      const config = await response.json();
-      window.PRIVYCS_CONFIG = { ...config, loading: false };
+    if (localResponse.ok) {
+      const config = await localResponse.json();
+      
+      // Build correct API URLs from privycs.json config
+      const domain = config.system_config?.domain || config.system_config?.production_domain;
+      const gatewaySubdomain = config.system_config?.subdomains?.gateway || 'gateway';
+      const hostname = window.location.hostname;
+      const protocol = window.location.protocol === 'https:' ? 'https' : 'http';
+      
+      // Build API URL from config (NO HARDCODING!)
+      let apiBaseUrl;
+      if (hostname === 'localhost' || hostname.startsWith('127.0.0.1') || hostname.startsWith('10.100.10.')) {
+        // Local development - use localhost with gateway port
+        apiBaseUrl = `${protocol}://${hostname}:${config.gateway?.port || 8090}`;
+      } else if (domain) {
+        // Production - use gateway subdomain from config
+        apiBaseUrl = `${protocol}://${gatewaySubdomain}.${domain}`;
+      } else {
+        throw new Error('No valid domain configuration found in privycs.json');
+      }
+      
+      // Set config with dynamic URLs from privycs.json
+      window.PRIVYCS_CONFIG = { 
+        ...config, 
+        loading: false,
+        frontend: {
+          ...config.frontend,
+          api_base_url: apiBaseUrl
+        }
+      };
+      
       
       // Dispatch custom event to notify components that config is loaded
       window.dispatchEvent(new CustomEvent('privycs-config-loaded', { 
         detail: window.PRIVYCS_CONFIG 
       }));
-    } else {
-      console.warn('Failed to load Privycs configuration from:', gatewayUrl);
-      // Fallback configuration based on current domain
-      setFallbackConfig(gatewayUrl);
+      return;
     }
+    
+    throw new Error('Local privycs.json not available');
+    
   } catch (error) {
-    console.warn('Error loading Privycs configuration:', error);
-    // Fallback configuration based on current domain
-    const gatewayUrl = await loadGatewayUrl();
-    setFallbackConfig(gatewayUrl);
+    console.error('❌ Runtime config: Failed to load privycs.json:', error);
+    
+    // ABSOLUTE NO HARDCODED FALLBACKS - config MUST come from privycs.json
+    window.PRIVYCS_CONFIG = {
+      loading: false,
+      error: 'Failed to load privycs.json configuration'
+    };
+    
+    window.dispatchEvent(new CustomEvent('privycs-config-loaded', { 
+      detail: window.PRIVYCS_CONFIG 
+    }));
   }
 }
 

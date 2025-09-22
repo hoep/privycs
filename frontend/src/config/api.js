@@ -19,39 +19,53 @@ function waitForConfig() {
 
 // Dynamic API configuration - builds URLs from loaded privycs.json
 async function getAPIConfig() {
-  const config = await waitForConfig()
-  
-  const hostname = config.system_config?.hostname || window.location.hostname
-  const domain = config.system_config?.domain || 'localhost'
-  const gatewaySubdomain = config.system_config?.subdomains?.gateway || 'gateway'
-  
-  const gatewayHost = config.gateway?.host || hostname
-  const gatewayPort = config.gateway?.port || 8090
-  
-  // Determine protocol based on current page protocol and domain
-  const isProduction = window.location.protocol === 'https:'
-  const protocol = isProduction ? 'https' : 'http'
-  const wsProtocol = isProduction ? 'wss' : 'ws'
-  
-  // Build gateway URL - ALWAYS use nginx routing for privycs domains
-  let gatewayURL
-  if (hostname.includes('privycs.com') || hostname.includes('privycs')) {
-    // ALWAYS use nginx routing for privycs domains (NO PORT!)
-    gatewayURL = `${protocol}://${hostname}`
-  } else if (hostname === 'localhost' || hostname.startsWith('127.0.0.1')) {
-    // Local development only
-    gatewayURL = `${protocol}://${hostname}:${gatewayPort}`
-  } else {
-    // Other development scenarios
-    gatewayURL = `${protocol}://${hostname}:${gatewayPort}`
-  }
-  
-  const wsURL = gatewayURL.replace(/^https?/, wsProtocol)
-  
-  return {
-    API_BASE_URL: gatewayURL,
-    WS_BASE_URL: wsURL,
-    config
+  try {
+    const config = await waitForConfig()
+    
+    const hostname = config.system_config?.hostname || window.location.hostname
+    const domain = config.system_config?.domain || config.system_config?.production_domain || 'localhost'
+    const appSubdomain = config.system_config?.subdomains?.app || 'app'
+    const gatewaySubdomain = config.system_config?.subdomains?.gateway || 'gateway'
+    
+    const gatewayHost = config.gateway?.host || hostname
+    const gatewayPort = config.gateway?.port || 8090
+    
+    // Determine protocol based on current page protocol and domain
+    const isProduction = window.location.protocol === 'https:'
+    const protocol = isProduction ? 'https' : 'http'
+    const wsProtocol = isProduction ? 'wss' : 'ws'
+    
+    // Build gateway URL using domains from privycs.json
+    let gatewayURL
+    
+    if (domain && domain !== 'localhost' && (hostname.includes(domain) || hostname.includes('privycs'))) {
+      // Build proper gateway URL from config: app.privycs.com → gateway.privycs.com
+      gatewayURL = `${protocol}://${gatewaySubdomain}.${domain}`
+    } else if (hostname === 'localhost' || hostname.startsWith('127.0.0.1') || hostname.startsWith('10.100.10.')) {
+      // Local development only
+      gatewayURL = `${protocol}://${hostname}:${gatewayPort}`
+    } else {
+      // Other development scenarios
+      gatewayURL = `${protocol}://${hostname}:${gatewayPort}`
+    }
+    
+    const wsURL = gatewayURL.replace(/^https?/, wsProtocol)
+    
+    return {
+      API_BASE_URL: gatewayURL,
+      WS_BASE_URL: wsURL,
+      config
+    }
+  } catch (error) {
+    console.error('Failed to load API config from privycs.json:', error)
+    
+    // NO HARDCODED FALLBACKS - config MUST come from privycs.json
+    // Return empty config to force proper loading via runtime-config.js
+    return {
+      API_BASE_URL: '',
+      WS_BASE_URL: '',
+      config: {}
+    }
   }
 }
 
@@ -67,12 +81,18 @@ apiConfigPromise.then(config => {
 
 // Sync getters for immediate access
 export function getAPIBaseURL() {
-  // First try window.PRIVYCS_CONFIG set by runtime-config.js
+  // ALWAYS try window.PRIVYCS_CONFIG first (set by runtime-config.js from privycs.json)
   if (window.PRIVYCS_CONFIG && window.PRIVYCS_CONFIG.frontend && window.PRIVYCS_CONFIG.frontend.api_base_url) {
     return window.PRIVYCS_CONFIG.frontend.api_base_url
   }
-  // Fallback to async loaded config
-  return currentConfig.API_BASE_URL
+  
+  // Try async loaded config
+  if (currentConfig.API_BASE_URL) {
+    return currentConfig.API_BASE_URL
+  }
+  
+  // If config failed to load, return empty string to force async loading
+  return ''
 }
 
 export function getWSBaseURL() {

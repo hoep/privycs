@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Avatar Upload Debug</title>
+</head>
+<body>
+    <h1>Avatar Upload Debug</h1>
+    <input type="file" id="fileInput" accept="image/*">
+    <button onclick="testUpload()">Test Upload</button>
+    <div id="logs"></div>
+
+    <script>
+        function log(message) {
+            const logs = document.getElementById('logs');
+            logs.innerHTML += '<p>' + JSON.stringify(message) + '</p>';
+            console.log(message);
+        }
+
+        async function testUpload() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                log('No file selected');
+                return;
+            }
+
+            log('Starting upload test...');
+            log('File info: ' + JSON.stringify({
+                name: file.name,
+                size: file.size,
+                type: file.type
+            }));
+
+            // Convert to base64
+            const base64 = await fileToBase64(file);
+            log('Base64 length: ' + base64.length);
+
+            // Test localhost
+            await testEndpoint('http://localhost:8090/api/v1/user/avatar', base64, file.type);
+            
+            // Test gateway
+            await testEndpoint('https://gateway.privycs.com/api/v1/user/avatar', base64, file.type);
+        }
+
+        async function testEndpoint(url, base64, mimeType) {
+            log('Testing endpoint: ' + url);
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer demo-token'
+                    },
+                    body: JSON.stringify({
+                        avatar: base64,
+                        mimeType: mimeType
+                    })
+                });
+
+                log('Response status: ' + response.status);
+                log('Response headers: ' + JSON.stringify(Object.fromEntries(response.headers)));
+                
+                const data = await response.text();
+                log('Response body: ' + data);
+                
+                if (response.ok) {
+                    try {
+                        const json = JSON.parse(data);
+                        log('Parsed JSON: ' + JSON.stringify(json));
+                    } catch (e) {
+                        log('Not valid JSON: ' + e.message);
+                    }
+                }
+            } catch (error) {
+                log('Request failed: ' + error.message);
+            }
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+    </script>
+</body>
+</html>

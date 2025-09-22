@@ -184,18 +184,17 @@ export const useAuthStore = defineStore('auth', () => {
       const config = await import('@/config/api').then(m => m.getAPIConfigAsync())
       const avatarApiUrl = config.API_BASE_URL
       
-      const response = await fetch(`${avatarApiUrl}/api/v1/user/avatar`, {
+      // Use axios for consistency with other API calls
+      const axios = await import('axios').then(m => m.default)
+      const response = await axios.get(`${avatarApiUrl}/api/v1/user/avatar`, {
         headers: {
           'Authorization': `Bearer ${token.value}`
         }
       })
       
-      if (response.ok) {
-        const data = await response.json()
-        if (data.success && data.avatar && user.value) {
-          user.value.avatar = data.avatar
-          localStorage.setItem('user', JSON.stringify(user.value))
-        }
+      if (response.data.success && response.data.avatar && user.value) {
+        user.value.avatar = response.data.avatar
+        localStorage.setItem('user', JSON.stringify(user.value))
       }
     } catch (error) {
       console.error('Failed to load user avatar:', error)
