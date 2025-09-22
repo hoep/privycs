@@ -254,7 +254,7 @@
 
       <!-- Active Agents/Servers List -->
       <div class="mb-1">
-        <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Active Agents</h3>
+        <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Active Servers</h3>
         <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6">
           <div v-if="servers.length === 0" class="text-center py-12">
             <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />

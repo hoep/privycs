@@ -112,13 +112,14 @@
           'hover:bg-surface-tertiary transition-colors cursor-pointer',
           collapsed ? 'justify-center' : ''
         ]"
+        @click="handleUserProfileClick"
       >
         <div class="flex-shrink-0">
-          <div class="h-8 w-8 rounded-full bg-primary-500 flex items-center justify-center">
-            <span class="text-sm font-medium text-white">
-              {{ userInitials }}
-            </span>
-          </div>
+          <UserAvatar 
+            :user="authStore.user" 
+            size="sm"
+            :fallback="userInitials"
+          />
         </div>
         <Transition name="fade">
           <div v-if="!collapsed" class="ml-3 flex-1 min-w-0">
@@ -138,6 +139,8 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import UserAvatar from '@/components/ui/UserAvatar.vue'
 import {
   HomeIcon,
   ServerIcon,
@@ -168,6 +171,9 @@ const emit = defineEmits<{
 
 // Router
 const router = useRouter()
+
+// Auth store
+const authStore = useAuthStore()
 
 // Navigation items
 // Real server count from API
@@ -236,13 +242,23 @@ const navigationItems = computed(() => [
   },
 ])
 
-// User info (will come from store in production)
-const userName = computed(() => 'Privycs Maintainer')
-const userEmail = computed(() => 'admin@example.org')
+// User info from auth store
+const userName = computed(() => {
+  return authStore.user?.name || authStore.user?.username || 'User'
+})
+const userEmail = computed(() => {
+  return authStore.user?.email || 'user@example.com'
+})
 const userInitials = computed(() => {
-  const names = userName.value.split(' ')
+  const name = userName.value
+  const names = name.split(' ')
   return names.map(n => n[0]).join('').toUpperCase()
 })
+
+// Handle user profile click
+const handleUserProfileClick = () => {
+  router.push('/user-settings')
+}
 
 // Handle navigation click
 const handleNavClick = (to: string) => {

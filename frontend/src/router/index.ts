@@ -117,7 +117,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/user-settings',
     name: 'UserSettings',
-    component: () => import('@/views/SettingsView.vue'),
+    component: () => import('@/views/UserSettingsView.vue'),
     meta: {
       requiresAuth: true,
       title: 'User Settings'

@@ -470,6 +470,11 @@ func (g *Gateway) Start() error {
 		agentMetricsAPI.RegisterAgentMetricsRoutes(router)
 		log.Println("Agent metrics endpoints registered")
 
+		// User Avatar API endpoints
+		avatarHandler := NewUserAvatarAPIHandler(g.dbManager.db)
+		avatarHandler.RegisterRoutes(router)
+		log.Println("User Avatar API endpoints registered")
+
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)
 		// g.peerActivityHandler.RegisterRoutes(router)

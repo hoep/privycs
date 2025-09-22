@@ -3,11 +3,11 @@
     <MenuButton
       class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary transition-colors"
     >
-      <div class="h-8 w-8 rounded-full bg-primary-500 flex items-center justify-center">
-        <span class="text-sm font-medium text-white">
-          {{ userInitials }}
-        </span>
-      </div>
+      <UserAvatar 
+        :first-name="user?.firstName" 
+        :last-name="user?.lastName" 
+        size="sm"
+      />
       <ChevronDownIcon class="h-4 w-4 text-text-secondary" />
     </MenuButton>
     
@@ -43,14 +43,14 @@
           
           <MenuItem v-slot="{ active }">
             <router-link
-              to="/settings"
+              to="/user-settings"
               :class="[
                 active ? 'bg-surface-secondary' : '',
                 'flex items-center px-4 py-2 text-sm text-text'
               ]"
             >
               <Cog6ToothIcon class="mr-3 h-4 w-4 text-text-secondary" />
-              Settings
+              User Settings
             </router-link>
           </MenuItem>
           
@@ -94,6 +94,7 @@ import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
+import UserAvatar from '@/components/ui/UserAvatar.vue'
 import {
   ChevronDownIcon,
   UserIcon,

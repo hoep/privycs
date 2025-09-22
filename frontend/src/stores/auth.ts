@@ -49,6 +49,9 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('refresh-token', response.refreshToken)
       localStorage.setItem('user', JSON.stringify(response.user))
       
+      // Load user avatar after login
+      await loadUserAvatar()
+      
       // Redirect to intended route or dashboard
       const redirect = router.currentRoute.value.query.redirect as string
       router.push(redirect || '/dashboard')
@@ -173,6 +176,32 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
   
+  // Load user avatar from API
+  async function loadUserAvatar() {
+    if (!user.value || !token.value) return
+    
+    try {
+      const config = await import('@/config/api').then(m => m.getAPIConfigAsync())
+      const avatarApiUrl = config.API_BASE_URL
+      
+      const response = await fetch(`${avatarApiUrl}/api/v1/user/avatar`, {
+        headers: {
+          'Authorization': `Bearer ${token.value}`
+        }
+      })
+      
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success && data.avatar && user.value) {
+          user.value.avatar = data.avatar
+          localStorage.setItem('user', JSON.stringify(user.value))
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load user avatar:', error)
+    }
+  }
+
   // Initialize from localStorage
   function initAuth() {
     const storedToken = localStorage.getItem('auth-token')
@@ -185,6 +214,8 @@ export const useAuthStore = defineStore('auth', () => {
       
       try {
         user.value = JSON.parse(storedUser)
+        // Load avatar after user is restored
+        loadUserAvatar()
       } catch (err) {
         console.error('Failed to parse stored user:', err)
         logout()
@@ -216,5 +247,6 @@ export const useAuthStore = defineStore('auth', () => {
     updateProfile,
     changePassword,
     initAuth,
+    loadUserAvatar,
   }
 })
