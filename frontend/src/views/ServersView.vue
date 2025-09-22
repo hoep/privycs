@@ -378,6 +378,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
+import { apiRequest } from '@/config/api.js'
 import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue'
 import AreaLineChart from '@/components/charts/AreaLineChart.vue'
 
@@ -409,11 +410,7 @@ const servers = ref([])
 // Load real server data from API
 const loadServersData = async () => {
   try {
-    const response = await fetch('/api/servers')
-    if (!response.ok) {
-      throw new Error('Failed to fetch servers data')
-    }
-    
+    const response = await apiRequest('/api/servers')
     const data = await response.json()
     servers.value = data.map((server: any) => ({
       id: server.id,
@@ -517,11 +514,7 @@ const fetchLatestBandwidthData = async () => {
     bandwidthState.value.isLoading = true
     bandwidthState.value.error = null
     
-    const response = await fetch('/api/v1/agents/bandwidth/history?limit=1')
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    }
-    
+    const response = await apiRequest('/api/v1/agents/bandwidth/history?limit=1')
     const result = await response.json()
     if (result.success && result.data && result.data.length > 0) {
       const latestData = result.data[0]

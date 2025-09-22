@@ -125,6 +125,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { apiRequest } from '@/config/api.js'
 import {
   UserGroupIcon,
   CheckCircleIcon,
@@ -147,7 +148,7 @@ const pendingUsers = ref(0)
 // Load real user data from API
 const loadUsersData = async () => {
   try {
-    const response = await fetch('/api/users')
+    const response = await apiRequest('/api/users')
     if (!response.ok) {
       throw new Error('Failed to fetch users data')
     }

@@ -1,0 +1,334 @@
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+	"time"
+)
+
+// AuthManager manages the authentication system for the gateway
+type AuthManager struct {
+	authService  *AuthService
+	authSeeder   *AuthSeeder
+	migration    *AuthMigration
+	initialized  bool
+}
+
+// NewAuthManager creates a new authentication manager
+func NewAuthManager(db *sql.DB) *AuthManager {
+	// Create auth configuration from gateway config
+	authConfig := &AuthConfig{
+		JWTSecret:           "privycs_jwt_secret_2024", // Will be loaded from config
+		TokenExpiry:         24 * time.Hour,
+		RefreshTokenExpiry:  7 * 24 * time.Hour,
+		BcryptCost:          12,
+		MaxFailedAttempts:   5,
+		LockoutDuration:     30 * time.Minute,
+		PasswordMinLength:   8,
+	}
+
+	// Initialize services
+	authService := NewAuthService(db, authConfig)
+	migration := NewAuthMigration(db)
+	seeder := NewAuthSeeder(db, authService)
+
+	return &AuthManager{
+		authService: authService,
+		authSeeder:  seeder,
+		migration:   migration,
+		initialized: false,
+	}
+}
+
+// Initialize sets up the authentication system
+func (am *AuthManager) Initialize() error {
+	if am.initialized {
+		return nil
+	}
+
+	log.Println("Initializing authentication system")
+
+	// Step 1: Run database migrations
+	log.Println("Running authentication database migrations")
+	if err := am.migration.RunMigration(); err != nil {
+		return fmt.Errorf("failed to run auth migrations: %w", err)
+	}
+
+	// Step 2: Verify migration status
+	log.Println("Verifying migration status")
+	if err := am.migration.CheckMigrationStatus(); err != nil {
+		return fmt.Errorf("migration verification failed: %w", err)
+	}
+
+	// Step 3: Seed default users
+	log.Println("Seeding default users")
+	if err := am.authSeeder.SeedDefaultUsers(); err != nil {
+		log.Printf("Warning: Failed to seed default users: %v", err)
+		// Don't fail startup for seeding issues
+	}
+
+	// Step 4: Verify default users (temporarily disabled for startup stability)
+	// log.Println("Verifying default users")
+	// if err := am.authSeeder.VerifyDefaultUsers(); err != nil {
+	//	log.Printf("Warning: Default user verification failed: %v", err)
+	// }
+
+	// Step 5: Run daily maintenance
+	if err := am.authSeeder.RunDailyMaintenance(); err != nil {
+		log.Printf("Warning: Daily maintenance had issues: %v", err)
+	}
+
+	am.initialized = true
+	log.Println("Authentication system initialized successfully")
+
+	// Log system statistics
+	if stats, err := am.authSeeder.GetUserStats(); err == nil {
+		log.Printf("Authentication system stats: %+v", stats)
+	}
+
+	return nil
+}
+
+// GetAuthService returns the authentication service
+func (am *AuthManager) GetAuthService() *AuthService {
+	return am.authService
+}
+
+// GetAuthSeeder returns the authentication seeder
+func (am *AuthManager) GetAuthSeeder() *AuthSeeder {
+	return am.authSeeder
+}
+
+// IsInitialized returns whether the auth system is initialized
+func (am *AuthManager) IsInitialized() bool {
+	return am.initialized
+}
+
+// UpdateJWTSecret updates the JWT secret from gateway configuration
+func (am *AuthManager) UpdateJWTSecret(secret string) {
+	if secret != "" {
+		am.authService.jwtSecret = []byte(secret)
+		am.authService.config.JWTSecret = secret
+		log.Println("JWT secret updated from gateway configuration")
+	}
+}
+
+// CreateTestAdminSession creates a test session for development
+func (am *AuthManager) CreateTestAdminSession() (*LoginResponse, error) {
+	if !am.initialized {
+		return nil, fmt.Errorf("authentication system not initialized")
+	}
+
+	return am.authSeeder.CreateTestSession()
+}
+
+// HealthCheck performs a health check on the authentication system
+func (am *AuthManager) HealthCheck() map[string]interface{} {
+	health := map[string]interface{}{
+		"initialized": am.initialized,
+		"timestamp":   time.Now(),
+	}
+
+	if !am.initialized {
+		health["status"] = "not_initialized"
+		health["message"] = "Authentication system not initialized"
+		return health
+	}
+
+	// Test database connectivity
+	if _, err := am.authSeeder.GetUserStats(); err != nil {
+		health["status"] = "unhealthy"
+		health["message"] = fmt.Sprintf("Database connectivity issue: %v", err)
+		health["database"] = false
+	} else {
+		health["database"] = true
+	}
+
+	// Test admin user
+	if _, err := am.authService.GetUserByEmail("admin@privycs.com"); err != nil {
+		health["status"] = "unhealthy"
+		health["message"] = "Admin user not accessible"
+		health["admin_user"] = false
+	} else {
+		health["admin_user"] = true
+	}
+
+	// Overall status
+	if health["database"] == true && health["admin_user"] == true {
+		health["status"] = "healthy"
+		health["message"] = "Authentication system operational"
+	}
+
+	return health
+}
+
+// Gateway integration functions
+
+// InitializeGatewayAuth initializes authentication for the gateway
+func (g *Gateway) InitializeGatewayAuth() error {
+	if g.authManager != nil {
+		return nil // Already initialized
+	}
+
+	log.Println("Starting gateway authentication initialization")
+
+	// Create auth manager
+	g.authManager = NewAuthManager(g.dbManager.db)
+
+	// Update JWT secret from gateway config if available
+	if g.config != nil && g.config.JWTSecret != "" {
+		g.authManager.UpdateJWTSecret(g.config.JWTSecret)
+	}
+
+	// Initialize the authentication system
+	if err := g.authManager.Initialize(); err != nil {
+		return fmt.Errorf("failed to initialize gateway authentication: %w", err)
+	}
+
+	log.Println("Gateway authentication initialization completed")
+	return nil
+}
+
+// GetAuthService returns the gateway's authentication service
+func (g *Gateway) GetAuthService() *AuthService {
+	if g.authManager == nil {
+		return nil
+	}
+	return g.authManager.GetAuthService()
+}
+
+// GetAuthManager returns the gateway's authentication manager
+func (g *Gateway) GetAuthManager() *AuthManager {
+	return g.authManager
+}
+
+// AuthHealthCheck returns authentication system health status
+func (g *Gateway) AuthHealthCheck() map[string]interface{} {
+	if g.authManager == nil {
+		return map[string]interface{}{
+			"status":      "not_initialized",
+			"message":     "Authentication manager not initialized",
+			"initialized": false,
+			"timestamp":   time.Now(),
+		}
+	}
+
+	return g.authManager.HealthCheck()
+}
+
+// Helper method to add auth manager to gateway struct
+// This needs to be added to the Gateway struct definition
+
+// Add this to gateway_core.go Gateway struct:
+/*
+type Gateway struct {
+	// ... existing fields ...
+	authManager *AuthManager
+}
+*/
+
+// CreateAdminSession creates an admin session for emergency access
+func (g *Gateway) CreateAdminSession() (*LoginResponse, error) {
+	if g.authManager == nil {
+		return nil, fmt.Errorf("authentication manager not initialized")
+	}
+
+	return g.authManager.CreateTestAdminSession()
+}
+
+// ValidateAuthToken validates a JWT token and returns claims
+func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
+	if g.authManager == nil {
+		return nil, fmt.Errorf("authentication manager not initialized")
+	}
+
+	authService := g.authManager.GetAuthService()
+	if authService == nil {
+		return nil, fmt.Errorf("authentication service not available")
+	}
+
+	return authService.ValidateToken(tokenString)
+}
+
+// AuthLogin authenticates a user and returns tokens
+func (g *Gateway) AuthLogin(req LoginRequest, ipAddress, userAgent string) (*LoginResponse, error) {
+	if g.authManager == nil {
+		return nil, fmt.Errorf("authentication manager not initialized")
+	}
+
+	authService := g.authManager.GetAuthService()
+	if authService == nil {
+		return nil, fmt.Errorf("authentication service not available")
+	}
+
+	return authService.Login(req, ipAddress, userAgent)
+}
+
+// AuthLogout logs out a user session
+func (g *Gateway) AuthLogout(sessionID, userID, email, ipAddress, userAgent string) error {
+	if g.authManager == nil {
+		return fmt.Errorf("authentication manager not initialized")
+	}
+
+	authService := g.authManager.GetAuthService()
+	if authService == nil {
+		return fmt.Errorf("authentication service not available")
+	}
+
+	return authService.Logout(sessionID, userID, email, ipAddress, userAgent)
+}
+
+// AuthChangePassword changes a user's password
+func (g *Gateway) AuthChangePassword(userID string, req PasswordChangeRequest, ipAddress, userAgent string) error {
+	if g.authManager == nil {
+		return fmt.Errorf("authentication manager not initialized")
+	}
+
+	authService := g.authManager.GetAuthService()
+	if authService == nil {
+		return fmt.Errorf("authentication service not available")
+	}
+
+	return authService.ChangePassword(userID, req, ipAddress, userAgent)
+}
+
+// AuthRefreshToken refreshes a user's token
+func (g *Gateway) AuthRefreshToken(refreshToken, ipAddress, userAgent string) (*LoginResponse, error) {
+	if g.authManager == nil {
+		return nil, fmt.Errorf("authentication manager not initialized")
+	}
+
+	authService := g.authManager.GetAuthService()
+	if authService == nil {
+		return nil, fmt.Errorf("authentication service not available")
+	}
+
+	return authService.RefreshSession(refreshToken, ipAddress, userAgent)
+}
+
+// StartAuthMaintenanceScheduler starts a background scheduler for auth maintenance
+func (g *Gateway) StartAuthMaintenanceScheduler() {
+	if g.authManager == nil {
+		return
+	}
+
+	go func() {
+		ticker := time.NewTicker(24 * time.Hour) // Run daily
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ticker.C:
+				if err := g.authManager.authSeeder.RunDailyMaintenance(); err != nil {
+					log.Printf("Auth maintenance error: %v", err)
+				}
+			case <-g.shutdownCh:
+				log.Println("Auth maintenance scheduler shutting down")
+				return
+			}
+		}
+	}()
+
+	log.Println("Auth maintenance scheduler started")
+}

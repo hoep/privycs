@@ -9,7 +9,7 @@ import type {
 } from '@/types/auth'
 
 class AuthService {
-  private baseURL = '/api/auth' // Will connect to gRPC gateway
+  private baseURL = `/api/v1/auth` // Via nginx proxy to gateway
 
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     const response = await fetch(`${this.baseURL}/login`, {

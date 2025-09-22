@@ -137,6 +137,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { apiRequest } from '@/config/api'
 
 // Props
 const props = defineProps({
@@ -417,7 +418,7 @@ const fetchBandwidthHistory = async () => {
     }
     error.value = null
     
-    const response = await fetch(`/api/v1/agents/bandwidth/history?limit=${props.dataLimit}`)
+    const response = await apiRequest(`/api/v1/agents/bandwidth/history?limit=${props.dataLimit}`)
     
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`)

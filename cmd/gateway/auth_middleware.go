@@ -1,0 +1,266 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"net/http"
+	"strings"
+)
+
+// AuthMiddleware handles JWT Bearer token authentication for API endpoints
+type AuthMiddleware struct {
+	gateway *Gateway
+}
+
+// NewAuthMiddleware creates a new authentication middleware instance
+func NewAuthMiddleware(gateway *Gateway) *AuthMiddleware {
+	return &AuthMiddleware{
+		gateway: gateway,
+	}
+}
+
+// RequireAuthentication middleware validates JWT Bearer tokens
+func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Extract Bearer token from Authorization header
+		authHeader := r.Header.Get("Authorization")
+		if authHeader == "" {
+			am.sendUnauthorized(w, "Missing Authorization header")
+			return
+		}
+
+		// Validate Bearer token format
+		if !strings.HasPrefix(authHeader, "Bearer ") {
+			am.sendUnauthorized(w, "Invalid Authorization header format. Use: Bearer <token>")
+			return
+		}
+
+		// Extract token
+		token := strings.TrimPrefix(authHeader, "Bearer ")
+		if token == "" {
+			am.sendUnauthorized(w, "Empty Bearer token")
+			return
+		}
+
+		// Validate token with authentication service
+		claims, err := am.gateway.ValidateAuthToken(token)
+		if err != nil {
+			log.Printf("Authentication failed: %v", err)
+			am.sendUnauthorized(w, "Invalid or expired token")
+			return
+		}
+
+		// Add user claims to request context
+		ctx := context.WithValue(r.Context(), "user_claims", claims)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	}
+}
+
+// RequireRole middleware validates user role permissions
+func (am *AuthMiddleware) RequireRole(allowedRoles ...string) func(http.HandlerFunc) http.HandlerFunc {
+	return func(next http.HandlerFunc) http.HandlerFunc {
+		return am.RequireAuthentication(func(w http.ResponseWriter, r *http.Request) {
+			// Get user claims from context
+			claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+			if !ok {
+				am.sendForbidden(w, "Failed to retrieve user claims")
+				return
+			}
+
+			// Check if user role is allowed
+			roleAllowed := false
+			for _, allowedRole := range allowedRoles {
+				if claims.Role == allowedRole {
+					roleAllowed = true
+					break
+				}
+			}
+
+			if !roleAllowed {
+				am.sendForbidden(w, "Insufficient permissions for this endpoint")
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// RequireAdmin middleware restricts access to admin users only
+func (am *AuthMiddleware) RequireAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return am.RequireRole("admin")(next)
+}
+
+// RequireSystemOrAdmin middleware allows system and admin users
+func (am *AuthMiddleware) RequireSystemOrAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return am.RequireRole("admin", "system")(next)
+}
+
+// RequireMFA middleware validates MFA verification status
+func (am *AuthMiddleware) RequireMFA(next http.HandlerFunc) http.HandlerFunc {
+	return am.RequireAuthentication(func(w http.ResponseWriter, r *http.Request) {
+		// Get user claims from context
+		claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+		if !ok {
+			am.sendForbidden(w, "Failed to retrieve user claims")
+			return
+		}
+
+		// Check if MFA is verified for security-sensitive operations
+		if !claims.MFAVerified {
+			am.sendMFARequired(w, "MFA verification required for this operation")
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// OptionalAuthentication middleware validates tokens if present but doesn't require them
+func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Extract Bearer token if present
+		authHeader := r.Header.Get("Authorization")
+		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
+			token := strings.TrimPrefix(authHeader, "Bearer ")
+			if token != "" {
+				// Validate token if provided
+				claims, err := am.gateway.ValidateAuthToken(token)
+				if err == nil {
+					// Add valid claims to context
+					ctx := context.WithValue(r.Context(), "user_claims", claims)
+					r = r.WithContext(ctx)
+				}
+				// Continue even if token validation fails for optional auth
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	}
+}
+
+// CORSMiddleware - DISABLED: nginx handles CORS headers
+// nginx configuration already sets proper CORS headers for app.privycs.com
+func (am *AuthMiddleware) CORSMiddleware(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// CORS is handled by nginx - do not set additional headers here
+		// This prevents duplicate CORS headers (*, https://app.privycs.com)
+		
+		// Handle preflight OPTIONS requests
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	}
+}
+
+// RateLimitMiddleware implements basic rate limiting per IP
+func (am *AuthMiddleware) RateLimitMiddleware(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// TODO: Implement Redis-based rate limiting
+		// For now, just pass through - rate limiting will be added in security hardening phase
+		next.ServeHTTP(w, r)
+	}
+}
+
+// LoggingMiddleware logs all API requests for audit purposes
+func (am *AuthMiddleware) LoggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Get user claims if available
+		var userID, userEmail string
+		if claims, ok := r.Context().Value("user_claims").(*JWTClaims); ok {
+			userID = claims.UserID
+			userEmail = claims.Email
+		}
+
+		// Log request for audit trail
+		log.Printf("API Request: %s %s | User: %s (%s) | IP: %s | UserAgent: %s",
+			r.Method, r.URL.Path, userID, userEmail, r.RemoteAddr, r.UserAgent())
+
+		next.ServeHTTP(w, r)
+	}
+}
+
+// GetUserClaims extracts user claims from request context
+func GetUserClaims(r *http.Request) (*JWTClaims, bool) {
+	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	return claims, ok
+}
+
+// IsAuthenticated checks if request has valid authentication
+func IsAuthenticated(r *http.Request) bool {
+	_, ok := GetUserClaims(r)
+	return ok
+}
+
+// HasRole checks if authenticated user has specific role
+func HasRole(r *http.Request, role string) bool {
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		return false
+	}
+	return claims.Role == role
+}
+
+// IsAdmin checks if authenticated user is admin
+func IsAdmin(r *http.Request) bool {
+	return HasRole(r, "admin")
+}
+
+// IsSystemUser checks if authenticated user is system user
+func IsSystemUser(r *http.Request) bool {
+	return HasRole(r, "system")
+}
+
+// Helper methods for consistent error responses
+
+func (am *AuthMiddleware) sendUnauthorized(w http.ResponseWriter, message string) {
+	am.sendErrorResponse(w, http.StatusUnauthorized, "unauthorized", message)
+}
+
+func (am *AuthMiddleware) sendForbidden(w http.ResponseWriter, message string) {
+	am.sendErrorResponse(w, http.StatusForbidden, "forbidden", message)
+}
+
+func (am *AuthMiddleware) sendMFARequired(w http.ResponseWriter, message string) {
+	response := map[string]interface{}{
+		"success":     false,
+		"error":       "mfa_required",
+		"message":     message,
+		"mfa_methods": []string{"totp", "webauthn"},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusForbidden)
+	json.NewEncoder(w).Encode(response)
+}
+
+func (am *AuthMiddleware) sendErrorResponse(w http.ResponseWriter, statusCode int, errorType, message string) {
+	response := map[string]interface{}{
+		"success": false,
+		"error":   errorType,
+		"message": message,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	json.NewEncoder(w).Encode(response)
+}
+
+// Security headers middleware for additional protection
+func (am *AuthMiddleware) SecurityHeadersMiddleware(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Security headers as per OWASP recommendations
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-XSS-Protection", "1; mode=block")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'")
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+
+		next.ServeHTTP(w, r)
+	}
+}

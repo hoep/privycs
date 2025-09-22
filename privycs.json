@@ -1,0 +1,80 @@
+{
+  "environment": "production",
+  "system_config": {
+    "hostname": "privycs-dev",
+    "domain": "privycs.com",
+    "production_domain": "privycs.com",
+    "subdomains": {
+      "app": "app",
+      "gateway": "gateway"
+    }
+  },
+  "database": {
+    "host": "localhost",
+    "port": 5432,
+    "name": "privycs",
+    "username": "privycs",
+    "password": "privycs_dev_pass",
+    "ssl_mode": "disable",
+    "max_connections": 25,
+    "connection_timeout": "30s"
+  },
+  "agent": {
+    "server_id": "agent-privycs-dev",
+    "location": "privycs-dev",
+    "api_port": 8080,
+    "metrics_port": 8081,
+    "monitoring_enabled": true,
+    "wireguard_monitor_interval": "10s",
+    "metrics_collection_interval": "2s",
+    "gateway_url": "wss://gateway.privycs.com/ws/agent"
+  },
+  "gateway": {
+    "host": "0.0.0.0",
+    "port": 8090,
+    "websocket_enabled": true,
+    "tls_enabled": false,
+    "cert_file": "./scripts/ssl/certbot/config/live/privycs.com/fullchain.pem",
+    "key_file": "./scripts/ssl/certbot/config/live/privycs.com/privkey.pem",
+    "cors_origins": ["http://localhost:3000", "http://10.100.10.150:3000", "https://localhost:3000", "https://app.privycs.com", "https://gateway.privycs.com"]
+  },
+  "frontend": {
+    "port": 3000,
+    "host": "0.0.0.0", 
+    "api_base_url": "https://app.privycs.com",
+    "latency_api_url": "https://gateway.privycs.com/api/v1/latency",
+    "websocket_url": "wss://gateway.privycs.com/ws"
+  },
+  "latency_monitor": {
+    "port": 8082,
+    "host": "0.0.0.0",
+    "providers": {
+      "microsoft": "www.microsoft.com",
+      "google": "www.google.com",
+      "cloudflare": "1.1.1.1"
+    },
+    "monitoring": {
+      "interval_seconds": 300,
+      "ping_count": 3,
+      "ping_timeout_ms": 2000
+    },
+    "frontend_origins": [
+      "http://localhost:3000",
+      "http://10.100.10.150:3000",
+      "http://127.0.0.1:3000"
+    ]
+  },
+  "logging": {
+    "level": "info",
+    "format": "json",
+    "enable_debug": false
+  },
+  "security": {
+    "jwt_secret": "privycs_jwt_secret_2024",
+    "csrf_enabled": true,
+    "rate_limiting": {
+      "enabled": true,
+      "requests_per_minute": 100
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import type { User, LoginCredentials, AuthToken } from '@/types/auth'
-import directAuthService from '@/services/directAuth.service.js'
+import { authService } from '@/services/auth.service'
 
 export const useAuthStore = defineStore('auth', () => {
   // State
@@ -37,16 +37,20 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = null
     
     try {
-      const response = await directAuthService.login(credentials)
+      const response = await authService.login(credentials)
+      
+      if (!response.success) {
+        throw new Error(response.message)
+      }
       
       // Store tokens
-      token.value = response.accessToken
-      refreshToken.value = response.refreshToken
+      token.value = response.token
+      refreshToken.value = response.refresh_token
       user.value = response.user
       
       // Save to localStorage
-      localStorage.setItem('auth-token', response.accessToken)
-      localStorage.setItem('refresh-token', response.refreshToken)
+      localStorage.setItem('auth-token', response.token)
+      localStorage.setItem('refresh-token', response.refresh_token)
       localStorage.setItem('user', JSON.stringify(response.user))
       
       // Load user avatar after login
@@ -69,7 +73,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       // Call logout API
       if (token.value) {
-        await directAuthService.logout(token.value)
+        await authService.logout(token.value)
       }
     } catch (err) {
       console.error('Logout error:', err)
@@ -121,14 +125,14 @@ export const useAuthStore = defineStore('auth', () => {
     }
     
     try {
-      const response = await directAuthService.refreshToken(refreshToken.value)
+      const response = await authService.refreshToken(refreshToken.value)
       
-      token.value = response.accessToken
-      refreshToken.value = response.refreshToken
+      token.value = response.token
+      refreshToken.value = response.refresh_token
       
       // Update localStorage
-      localStorage.setItem('auth-token', response.accessToken)
-      localStorage.setItem('refresh-token', response.refreshToken)
+      localStorage.setItem('auth-token', response.token)
+      localStorage.setItem('refresh-token', response.refresh_token)
       
       return response
     } catch (err) {
@@ -181,19 +185,13 @@ export const useAuthStore = defineStore('auth', () => {
     if (!user.value || !token.value) return
     
     try {
-      const config = await import('@/config/api').then(m => m.getAPIConfigAsync())
-      const avatarApiUrl = config.API_BASE_URL
+      // Use standardized apiRequest for authenticated API calls
+      const { apiRequest } = await import('@/config/api')
+      const response = await apiRequest('/api/v1/user/avatar')
+      const data = await response.json()
       
-      // Use axios for consistency with other API calls
-      const axios = await import('axios').then(m => m.default)
-      const response = await axios.get(`${avatarApiUrl}/api/v1/user/avatar`, {
-        headers: {
-          'Authorization': `Bearer ${token.value}`
-        }
-      })
-      
-      if (response.data.success && response.data.avatar && user.value) {
-        user.value.avatar = response.data.avatar
+      if (data.success && data.avatar && user.value) {
+        user.value.avatar = data.avatar
         localStorage.setItem('user', JSON.stringify(user.value))
       }
     } catch (error) {

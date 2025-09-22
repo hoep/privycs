@@ -20,7 +20,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': {
-        target: `https://${process.env.HOST_IP || process.env.GATEWAY_HOST || 'localhost'}:${process.env.GATEWAY_PORT || '8090'}`,
+        target: `http://${process.env.HOST_IP || process.env.GATEWAY_HOST || 'localhost'}:${process.env.GATEWAY_PORT || '8090'}`,
         changeOrigin: true,
         secure: false // Accept self-signed certificates for local development
       },

@@ -503,6 +503,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { apiRequest } from '@/config/api.js'
 import {
   ServerIcon,
   UserGroupIcon,
@@ -523,7 +524,7 @@ import {
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'
-import { API_ENDPOINTS, apiRequest, buildApiUrl, getAPIBaseURL } from '@/config/api'
+import { API_ENDPOINTS, buildApiUrl, getAPIBaseURL } from '@/config/api'
 import sslConfigAPI from '@/services/sslConfigApi'
 
 // Initialize hybrid metrics (Gateway WebSocket + Agent Database)
@@ -833,10 +834,8 @@ const getLatencyApiUrl = () => {
 
 const updateLatencyData = async () => {
   try {
-    const apiUrl = getLatencyApiUrl()
-    const response = await fetch(apiUrl)
-    if (response.ok) {
-      const data = await response.json()
+    const response = await apiRequest('/api/v1/latency')
+    const data = await response.json()
       
       // New API structure: { results: [...], timestamp: ..., status: "success" }
       if (data.status === 'success' && data.results) {
@@ -870,16 +869,6 @@ const updateLatencyData = async () => {
           })
         }
       }
-    } else {
-      console.error('API response not ok:', response.status, response.statusText)
-      // Set error state for all providers
-      if (stats.value[3].latencyProviders) {
-        stats.value[3].latencyProviders.forEach(provider => {
-          provider.latency = 'Error'
-          provider.loading = false
-        })
-      }
-    }
   } catch (error) {
     console.error('Failed to fetch latency data:', error)
     // Set error state for all providers
@@ -1089,7 +1078,7 @@ const updateNetworkActivityFallback = () => {
 // Load real dashboard stats
 const loadDashboardStats = async () => {
   try {
-    const response = await fetch('/api/dashboard/stats')
+    const response = await apiRequest('/api/dashboard/stats')
     if (!response.ok) {
       console.warn('Dashboard stats API not available, using real-time metrics')
       return
@@ -1146,7 +1135,7 @@ const loadSSLHealth = async () => {
 
 const loadServersData = async () => {
   try {
-    const response = await fetch('/api/agents')
+    const response = await apiRequest('/api/agents')
     if (!response.ok) {
       console.warn('Agents API not available')
       return

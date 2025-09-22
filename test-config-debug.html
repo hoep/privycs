@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Config Debug Test</title>
+</head>
+<body>
+    <h1>Configuration Loading Test</h1>
+    <div id="results"></div>
+    
+    <script>
+        const results = document.getElementById('results');
+        
+        function log(message) {
+            console.log(message);
+            results.innerHTML += '<p>' + message + '</p>';
+        }
+        
+        async function testConfig() {
+            log('Starting configuration test...');
+            
+            // Test 1: Can we load privycs.json?
+            try {
+                log('Testing /config/privycs.json...');
+                const response = await fetch('/config/privycs.json');
+                if (response.ok) {
+                    const config = await response.json();
+                    log('✅ privycs.json loaded successfully');
+                    log('Domain: ' + config.system_config?.domain);
+                    log('Gateway subdomain: ' + config.system_config?.subdomains?.gateway);
+                    log('TLS enabled: ' + config.gateway?.tls_enabled);
+                    
+                    // Build gateway URL
+                    const domain = config.system_config?.domain || 'localhost';
+                    const gatewaySubdomain = config.system_config?.subdomains?.gateway || 'gateway';
+                    const tlsEnabled = config.gateway?.tls_enabled !== false;
+                    const protocol = tlsEnabled ? 'https' : 'http';
+                    const gatewayUrl = `${protocol}://${gatewaySubdomain}.${domain}`;
+                    
+                    log('Generated gateway URL: ' + gatewayUrl);
+                    
+                    // Test 2: Can we reach the gateway API?
+                    try {
+                        log('Testing gateway API...');
+                        const apiResponse = await fetch(`${gatewayUrl}/api/v1/config`);
+                        if (apiResponse.ok) {
+                            const apiConfig = await apiResponse.json();
+                            log('✅ Gateway API responded successfully');
+                            log('Environment: ' + apiConfig.environment);
+                        } else {
+                            log('❌ Gateway API failed: ' + apiResponse.status + ' ' + apiResponse.statusText);
+                        }
+                    } catch (apiError) {
+                        log('❌ Gateway API error: ' + apiError.message);
+                    }
+                    
+                } else {
+                    log('❌ privycs.json failed: ' + response.status + ' ' + response.statusText);
+                }
+            } catch (error) {
+                log('❌ Configuration test error: ' + error.message);
+            }
+        }
+        
+        // Run test when page loads
+        testConfig();
+    </script>
+</body>
+</html>

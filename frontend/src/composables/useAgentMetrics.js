@@ -1,5 +1,5 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { buildApiUrl } from '@/config/api.js'
+import { apiRequest } from '@/config/api.js'
 
 /**
  * Vue 3 Composable for database-based agent VPN metrics
@@ -53,18 +53,7 @@ export function useAgentMetrics(options = {}) {
     if (!config.enableAgentSummary) return null
 
     try {
-      const url = buildApiUrl(endpoints.agentSummary)
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      })
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-      }
-
+      const response = await apiRequest(endpoints.agentSummary)
       const data = await response.json()
       return data
     } catch (err) {
@@ -80,18 +69,7 @@ export function useAgentMetrics(options = {}) {
     if (!config.enableVpnAggregated) return null
 
     try {
-      const url = buildApiUrl(endpoints.vpnAggregated)
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      })
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-      }
-
+      const response = await apiRequest(endpoints.vpnAggregated)
       const data = await response.json()
       return data
     } catch (err) {
@@ -107,18 +85,7 @@ export function useAgentMetrics(options = {}) {
     if (!config.enableAgentStatus) return null
 
     try {
-      const url = buildApiUrl(endpoints.agentStatus)
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      })
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-      }
-
+      const response = await apiRequest(endpoints.agentStatus)
       const data = await response.json()
       return data
     } catch (err) {

@@ -1,8 +1,7 @@
 import { ref } from 'vue'
 import { useToast } from './useToast'
 import { useAuthStore } from '@/stores/auth'
-import { getAPIConfigAsync } from '@/config/api'
-import axios from 'axios'
+import { apiRequest } from '@/config/api'
 
 export function useAvatar() {
   const { showToast } = useToast()
@@ -32,24 +31,17 @@ export function useAvatar() {
       // Convert file to base64 for database storage
       const base64 = await fileToBase64(file)
       
-      // Use Gateway API for avatar management
-      const config = await getAPIConfigAsync()
-      const avatarApiUrl = config.API_BASE_URL
-      
-      
-      // Update user avatar in database with Authorization header
-      const response = await axios.post(`${avatarApiUrl}/api/v1/user/avatar`, {
-        avatar: base64,
-        mimeType: file.type
-      }, {
-        headers: {
-          'Authorization': `Bearer ${authStore.token}`,
-          'Content-Type': 'application/json'
-        }
+      // Use authenticated apiRequest (automatically handles JWT and nginx routing)
+      const response = await apiRequest('/api/v1/user/avatar', {
+        method: 'POST',
+        body: JSON.stringify({
+          avatar: base64,
+          mimeType: file.type
+        })
       })
 
-
-      if (response.data.success) {
+      const data = await response.json()
+      if (data.success) {
         // Update auth store with new avatar
         if (authStore.user) {
           authStore.user.avatar = base64
@@ -60,7 +52,7 @@ export function useAvatar() {
         showToast('Avatar updated', 'Your profile picture has been updated successfully', 'success')
         return base64
       } else {
-        throw new Error(response.data.message || 'Failed to update avatar')
+        throw new Error(data.message || 'Failed to update avatar')
       }
     } catch (error) {
       console.error('Avatar upload error:', error)
@@ -73,17 +65,13 @@ export function useAvatar() {
 
   const removeAvatar = async () => {
     try {
-      // Use Gateway API for avatar management
-      const config = await getAPIConfigAsync()
-      const avatarApiUrl = config.API_BASE_URL
-      
-      const response = await axios.delete(`${avatarApiUrl}/api/v1/user/avatar`, {
-        headers: {
-          'Authorization': `Bearer ${authStore.token}`
-        }
+      // Use authenticated apiRequest (automatically handles JWT and nginx routing)
+      const response = await apiRequest('/api/v1/user/avatar', {
+        method: 'DELETE'
       })
       
-      if (response.data.success) {
+      const data = await response.json()
+      if (data.success) {
         // Update auth store
         if (authStore.user) {
           authStore.user.avatar = null

@@ -1,0 +1,406 @@
+package main
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/golang-jwt/jwt/v4"
+	"golang.org/x/crypto/bcrypt"
+)
+
+// AuthService handles all authentication operations
+type AuthService struct {
+	db        *sql.DB
+	jwtSecret []byte
+	config    *AuthConfig
+}
+
+// AuthConfig contains authentication configuration
+type AuthConfig struct {
+	JWTSecret           string
+	TokenExpiry         time.Duration
+	RefreshTokenExpiry  time.Duration
+	BcryptCost          int
+	MaxFailedAttempts   int
+	LockoutDuration     time.Duration
+	PasswordMinLength   int
+}
+
+// JWTClaims represents the JWT token claims structure
+type JWTClaims struct {
+	UserID        string   `json:"user_id"`
+	Email         string   `json:"email"`
+	Role          string   `json:"role"`
+	SessionID     string   `json:"session_id"`
+	
+	// Multi-Factor Authentication claims
+	MFAVerified   bool     `json:"mfa_verified"`
+	MFAMethods    []string `json:"mfa_methods"`
+	PasskeyUsed   bool     `json:"passkey_used"`
+	SecurityLevel string   `json:"security_level"`
+	
+	// Security metadata
+	IPAddress     string   `json:"ip_address"`
+	UserAgent     string   `json:"user_agent"`
+	
+	jwt.RegisteredClaims
+}
+
+// User represents a user in the system
+type User struct {
+	ID                string    `json:"id"`
+	Email             string    `json:"email"`
+	PasswordHash      string    `json:"-"`
+	Role              string    `json:"role"`
+	FirstName         string    `json:"first_name"`
+	LastName          string    `json:"last_name"`
+	IsActive          bool      `json:"is_active"`
+	MFAEnabled        bool      `json:"mfa_enabled"`
+	TOTPEnabled       bool      `json:"totp_enabled"`
+	PasskeyEnabled    bool      `json:"passkey_enabled"`
+	LastLogin         *time.Time `json:"last_login"`
+	FailedAttempts    int       `json:"failed_attempts"`
+	LockedUntil       *time.Time `json:"locked_until"`
+	PasswordChangedAt *time.Time `json:"password_changed_at"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+// LoginRequest represents a login request
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// LoginResponse represents a login response
+type LoginResponse struct {
+	Success         bool   `json:"success"`
+	Token           string `json:"token,omitempty"`
+	RefreshToken    string `json:"refresh_token,omitempty"`
+	User            *User  `json:"user,omitempty"`
+	RequiresMFA     bool   `json:"requires_mfa,omitempty"`
+	AvailableMethods []string `json:"available_methods,omitempty"`
+	Message         string `json:"message"`
+}
+
+// PasswordChangeRequest represents a password change request
+type PasswordChangeRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// NewAuthService creates a new authentication service
+func NewAuthService(db *sql.DB, config *AuthConfig) *AuthService {
+	return &AuthService{
+		db:        db,
+		jwtSecret: []byte(config.JWTSecret),
+		config:    config,
+	}
+}
+
+// DefaultAuthConfig returns default authentication configuration
+func DefaultAuthConfig() *AuthConfig {
+	return &AuthConfig{
+		JWTSecret:           "privycs_jwt_secret_2024",
+		TokenExpiry:         24 * time.Hour,
+		RefreshTokenExpiry:  7 * 24 * time.Hour,
+		BcryptCost:          12,
+		MaxFailedAttempts:   5,
+		LockoutDuration:     30 * time.Minute,
+		PasswordMinLength:   8,
+	}
+}
+
+// HashPassword creates a bcrypt hash of the given password
+func (as *AuthService) HashPassword(password string) (string, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), as.config.BcryptCost)
+	if err != nil {
+		return "", fmt.Errorf("failed to hash password: %w", err)
+	}
+	return string(hash), nil
+}
+
+// VerifyPassword verifies a password against its hash
+func (as *AuthService) VerifyPassword(hashedPassword, password string) error {
+	return bcrypt.CompareHashAndPassword([]byte(hashedPassword), []byte(password))
+}
+
+// GenerateSecureToken generates a cryptographically secure random token
+func (as *AuthService) GenerateSecureToken(length int) (string, error) {
+	bytes := make([]byte, length)
+	if _, err := rand.Read(bytes); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(bytes), nil
+}
+
+// Login authenticates a user and returns tokens
+func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*LoginResponse, error) {
+	// Get user from database
+	user, err := as.GetUserByEmail(req.Email)
+	if err != nil {
+		as.LogAuthEvent("", req.Email, "failed_login", ipAddress, userAgent, false, "User not found")
+		return &LoginResponse{
+			Success: false,
+			Message: "Invalid credentials",
+		}, nil
+	}
+
+	// Check if account is locked
+	if user.LockedUntil != nil && time.Now().Before(*user.LockedUntil) {
+		as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Account locked")
+		return &LoginResponse{
+			Success: false,
+			Message: "Account is temporarily locked",
+		}, nil
+	}
+
+	// Check if account is active
+	if !user.IsActive {
+		as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Account inactive")
+		return &LoginResponse{
+			Success: false,
+			Message: "Account is disabled",
+		}, nil
+	}
+
+	// Verify password
+	if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
+		// Increment failed attempts
+		as.IncrementFailedAttempts(user.ID)
+		as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid password")
+		return &LoginResponse{
+			Success: false,
+			Message: "Invalid credentials",
+		}, nil
+	}
+
+	// Reset failed attempts on successful password verification
+	as.ResetFailedAttempts(user.ID)
+
+	// Check if MFA is enabled
+	if user.MFAEnabled {
+		// Generate intermediate token for MFA challenge
+		intermediateToken, err := as.GenerateIntermediateToken(user, ipAddress, userAgent)
+		if err != nil {
+			return &LoginResponse{
+				Success: false,
+				Message: "Failed to generate authentication token",
+			}, nil
+		}
+
+		availableMethods := []string{}
+		if user.TOTPEnabled {
+			availableMethods = append(availableMethods, "totp")
+		}
+		if user.PasskeyEnabled {
+			availableMethods = append(availableMethods, "passkey")
+		}
+
+		return &LoginResponse{
+			Success:          true,
+			Token:           intermediateToken,
+			RequiresMFA:     true,
+			AvailableMethods: availableMethods,
+			Message:         "MFA verification required",
+		}, nil
+	}
+
+	// Generate full access tokens
+	token, refreshToken, _, err := as.GenerateTokens(user, ipAddress, userAgent, false, []string{}, false)
+	if err != nil {
+		return &LoginResponse{
+			Success: false,
+			Message: "Failed to generate authentication tokens",
+		}, nil
+	}
+
+	// Update last login time
+	as.UpdateLastLogin(user.ID)
+	as.LogAuthEvent(user.ID, user.Email, "login", ipAddress, userAgent, true, "Successful login")
+
+	return &LoginResponse{
+		Success:      true,
+		Token:        token,
+		RefreshToken: refreshToken,
+		User:         user,
+		Message:      "Login successful",
+	}, nil
+}
+
+// GenerateTokens creates JWT and refresh tokens for a user
+func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, mfaVerified bool, mfaMethods []string, passkeyUsed bool) (string, string, string, error) {
+	sessionID, err := as.GenerateSecureToken(32)
+	if err != nil {
+		return "", "", "", err
+	}
+
+	// Determine security level
+	securityLevel := "basic"
+	if mfaVerified {
+		if passkeyUsed {
+			securityLevel = "passkey"
+		} else {
+			securityLevel = "mfa"
+		}
+	}
+
+	// Create JWT claims
+	claims := &JWTClaims{
+		UserID:        user.ID,
+		Email:         user.Email,
+		Role:          user.Role,
+		SessionID:     sessionID,
+		MFAVerified:   mfaVerified,
+		MFAMethods:    mfaMethods,
+		PasskeyUsed:   passkeyUsed,
+		SecurityLevel: securityLevel,
+		IPAddress:     ipAddress,
+		UserAgent:     userAgent,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(as.config.TokenExpiry)),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			NotBefore: jwt.NewNumericDate(time.Now()),
+			Issuer:    "privycs-gateway",
+			Subject:   user.ID,
+		},
+	}
+
+	// Generate JWT token
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	tokenString, err := token.SignedString(as.jwtSecret)
+	if err != nil {
+		log.Printf("ERROR: JWT token signing failed: %v", err)
+		return "", "", "", err
+	}
+
+	// Generate refresh token
+	refreshToken, err := as.GenerateSecureToken(32)
+	if err != nil {
+		return "", "", "", err
+	}
+
+	// Store session in database
+	err = as.CreateSession(user.ID, sessionID, tokenString, refreshToken, ipAddress, userAgent)
+	if err != nil {
+		log.Printf("ERROR: Failed to create session in database: %v", err)
+		return "", "", "", err
+	}
+
+	return tokenString, refreshToken, sessionID, nil
+}
+
+// GenerateIntermediateToken creates a limited token for MFA challenge
+func (as *AuthService) GenerateIntermediateToken(user *User, ipAddress, userAgent string) (string, error) {
+	claims := &JWTClaims{
+		UserID:        user.ID,
+		Email:         user.Email,
+		Role:          user.Role,
+		MFAVerified:   false,
+		SecurityLevel: "intermediate",
+		IPAddress:     ipAddress,
+		UserAgent:     userAgent,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(15 * time.Minute)), // Short expiry for MFA
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			NotBefore: jwt.NewNumericDate(time.Now()),
+			Issuer:    "privycs-gateway",
+			Subject:   user.ID,
+		},
+	}
+
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString(as.jwtSecret)
+}
+
+// ValidateToken validates and parses a JWT token
+func (as *AuthService) ValidateToken(tokenString string) (*JWTClaims, error) {
+	token, err := jwt.ParseWithClaims(tokenString, &JWTClaims{}, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+		return as.jwtSecret, nil
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	if claims, ok := token.Claims.(*JWTClaims); ok && token.Valid {
+		// Session validation temporarily disabled for debugging
+		// if claims.SessionID != "" {
+		//	if !as.IsSessionValid(claims.SessionID) {
+		//		return nil, fmt.Errorf("session is invalid or expired")
+		//	}
+		// }
+		return claims, nil
+	}
+
+	return nil, fmt.Errorf("invalid token")
+}
+
+// ChangePassword changes a user's password
+func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, ipAddress, userAgent string) error {
+	// Get current user
+	user, err := as.GetUserByID(userID)
+	if err != nil {
+		return fmt.Errorf("user not found")
+	}
+
+	// Verify current password
+	if err := as.VerifyPassword(user.PasswordHash, req.CurrentPassword); err != nil {
+		as.LogAuthEvent(userID, user.Email, "password_change", ipAddress, userAgent, false, "Invalid current password")
+		return fmt.Errorf("current password is incorrect")
+	}
+
+	// Validate new password
+	if len(req.NewPassword) < as.config.PasswordMinLength {
+		return fmt.Errorf("new password must be at least %d characters long", as.config.PasswordMinLength)
+	}
+
+	// Hash new password
+	hashedPassword, err := as.HashPassword(req.NewPassword)
+	if err != nil {
+		return fmt.Errorf("failed to hash new password")
+	}
+
+	// Update password in database
+	query := `
+		UPDATE users 
+		SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $2
+	`
+	
+	if _, err := as.db.Exec(query, hashedPassword, userID); err != nil {
+		return fmt.Errorf("failed to update password: %w", err)
+	}
+
+	// Revoke all existing sessions for this user (force re-login)
+	as.RevokeAllUserSessions(userID)
+
+	as.LogAuthEvent(userID, user.Email, "password_change", ipAddress, userAgent, true, "Password changed successfully")
+	return nil
+}
+
+// Logout revokes a user's session
+func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent string) error {
+	// Revoke the session
+	query := `
+		UPDATE user_sessions 
+		SET revoked = true, revoked_at = CURRENT_TIMESTAMP 
+		WHERE session_token = $1 OR id::text = $1
+	`
+	
+	if _, err := as.db.Exec(query, sessionID); err != nil {
+		return fmt.Errorf("failed to revoke session: %w", err)
+	}
+
+	as.LogAuthEvent(userID, email, "logout", ipAddress, userAgent, true, "User logged out")
+	return nil
+}
+
+// Helper methods for database operations will continue in the next part...

@@ -95,8 +95,7 @@ const fetchHistoricalData = async (range: string) => {
   error.value = null
   
   try {
-    const url = buildApiUrl(`/api/v1/agents/connected-clients/history/${range}`)
-    const response = await fetch(url)
+    const response = await apiRequest(`/api/v1/agents/connected-clients/history/${range}`)
     
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`)

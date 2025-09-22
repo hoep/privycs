@@ -26,7 +26,7 @@ class GatewayService {
     }
 
     // Add JWT token if available
-    const token = localStorage.getItem('privycs_access_token')
+    const token = localStorage.getItem('auth-token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }

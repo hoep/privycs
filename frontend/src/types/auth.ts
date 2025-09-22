@@ -4,16 +4,16 @@
 export interface User {
   id: string
   email: string
-  firstName: string
-  lastName: string
-  displayName: string
-  avatar?: string
-  roles: string[]
-  permissions?: string[]
-  isActive: boolean
-  lastLoginAt?: Date
-  createdAt: Date
-  updatedAt: Date
+  first_name: string
+  last_name: string
+  role: string
+  is_active: boolean
+  mfa_enabled: boolean
+  totp_enabled: boolean
+  passkey_enabled: boolean
+  last_login?: string
+  created_at: string
+  updated_at: string
 }
 
 export interface LoginCredentials {
@@ -38,10 +38,13 @@ export interface AuthToken {
 }
 
 export interface AuthResponse {
+  success: boolean
+  token: string
+  refresh_token: string
   user: User
-  accessToken: string
-  refreshToken: string
-  expiresIn: number
+  message: string
+  requires_mfa?: boolean
+  available_methods?: string[]
 }
 
 export interface PasswordChangeRequest {

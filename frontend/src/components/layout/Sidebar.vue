@@ -141,6 +141,7 @@ import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
+import { apiRequest } from '@/config/api'
 import {
   HomeIcon,
   ServerIcon,
@@ -182,11 +183,9 @@ const serverCount = ref(0)
 // Load server count from API
 const loadServerCount = async () => {
   try {
-    const response = await fetch('/api/servers')
-    if (response.ok) {
-      const data = await response.json()
-      serverCount.value = data.length
-    }
+    const response = await apiRequest('/api/servers')
+    const data = await response.json()
+    serverCount.value = data.length
   } catch (error) {
     console.error('Failed to load server count:', error)
   }

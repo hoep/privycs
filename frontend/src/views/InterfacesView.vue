@@ -123,6 +123,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { apiRequest } from '@/config/api.js'
 import {
   GlobeAltIcon,
   SignalIcon,
@@ -145,7 +146,7 @@ const downloadSpeed = ref('0 B/s')
 // Load real interface data from API
 const loadInterfacesData = async () => {
   try {
-    const response = await fetch('/api/interfaces')
+    const response = await apiRequest('/api/interfaces')
     if (!response.ok) {
       throw new Error('Failed to fetch interfaces data')
     }

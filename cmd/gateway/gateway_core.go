@@ -52,6 +52,9 @@ type Gateway struct {
 	// Peer connection state tracking
 	peerConnectionStates map[string]bool // peerKey -> last known connected state
 	peerStatesMutex      sync.RWMutex
+	// Authentication system
+	authManager *AuthManager
+	shutdownCh  chan struct{}
 }
 
 // GatewayConfig holds gateway configuration
@@ -105,6 +108,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		throughputHistory:    make(map[string]*ThroughputData),
 		agentKeyManager:      agentKeyManager,
 		peerConnectionStates: make(map[string]bool), // Track peer connection states
+		shutdownCh:           make(chan struct{}),
 	}
 
 	gateway.apiHandlers = NewAPIHandlers(gateway)
@@ -117,6 +121,15 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 	// Initialize AlertsGenerator for system alerts
 	gateway.alertsGenerator = NewSystemAlertsGenerator(gateway)
+
+	// Initialize authentication system
+	if err := gateway.InitializeGatewayAuth(); err != nil {
+		log.Printf("Warning: Failed to initialize authentication system: %v", err)
+		// Don't fail gateway startup if auth initialization fails
+	}
+
+	// Start authentication maintenance scheduler
+	gateway.StartAuthMaintenanceScheduler()
 
 	return gateway, nil
 }
@@ -415,28 +428,87 @@ func (g *Gateway) Start() error {
 
 	router := mux.NewRouter()
 
+	// Create authentication middleware
+	authMiddleware := NewAuthMiddleware(g)
+
 	// WebSocket endpoint for agents
 	router.HandleFunc("/ws/agent", g.HandleWebSocket)
 
 	// WebSocket endpoint for browser frontend
 	router.HandleFunc("/ws/metrics", g.HandleBrowserWebSocket)
 
-	// API endpoints
-	router.HandleFunc("/api/status", g.apiHandlers.HandleStatus)
-	router.HandleFunc("/api/metrics", g.apiHandlers.HandleMetrics)
-	router.HandleFunc("/api/command", g.apiHandlers.HandleCommand)
-	router.HandleFunc("/api/agents", g.apiHandlers.HandleAgentList)
-	router.HandleFunc("/api/dashboard/stats", g.apiHandlers.HandleDashboardStats)
-	router.HandleFunc("/api/servers", g.apiHandlers.HandleServers)
-	router.HandleFunc("/api/interfaces", g.apiHandlers.HandleInterfaces)
-	router.HandleFunc("/api/v1/latency", g.latencyMonitor.HandleLatencyAPI)
-	router.HandleFunc("/api/v1/config", g.apiHandlers.HandleConfig).Methods("GET", "OPTIONS")
-	router.HandleFunc("/health", g.apiHandlers.HandleHealth)
-	router.HandleFunc("/api/health", g.apiHandlers.HandleHealth)
+	// Authentication endpoints (public and protected)
+	if g.authManager != nil {
+		authEndpoints := NewAuthEndpoints(g)
+		authEndpoints.RegisterAuthRoutes(router)
+		log.Println("Authentication endpoints registered")
+	}
 
-	// Admin endpoints for certificate management
-	router.HandleFunc("/api/v1/admin/reload-certs", g.apiHandlers.HandleReloadCertificates).Methods("POST")
-	router.HandleFunc("/api/v1/admin/cert-status", g.apiHandlers.HandleCertificateStatus).Methods("GET")
+	// Public API endpoints (no authentication required)
+	router.HandleFunc("/health", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(g.apiHandlers.HandleHealth)))
+	router.HandleFunc("/api/health", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(g.apiHandlers.HandleHealth)))
+	router.HandleFunc("/api/v1/latency", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.OptionalAuthentication(g.latencyMonitor.HandleLatencyAPI))))
+
+	// Protected API endpoints (authentication required)
+	router.HandleFunc("/api/status", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleStatus)))))
+	router.HandleFunc("/api/metrics", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleMetrics)))))
+	router.HandleFunc("/api/command", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.apiHandlers.HandleCommand)))))
+	router.HandleFunc("/api/agents", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleAgentList)))))
+	router.HandleFunc("/api/dashboard/stats", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleDashboardStats)))))
+	router.HandleFunc("/api/servers", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleServers)))))
+	router.HandleFunc("/api/interfaces", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleInterfaces)))))
+	router.HandleFunc("/api/v1/config", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleConfig))))).Methods("GET", "OPTIONS")
+
+	// Admin endpoints for certificate management (require admin role)
+	router.HandleFunc("/api/v1/admin/reload-certs", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.apiHandlers.HandleReloadCertificates))))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/cert-status", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.apiHandlers.HandleCertificateStatus))))).Methods("GET", "OPTIONS")
 
 	// Server metrics API endpoints
 	serverMetricsAPI := NewServerMetricsAPIHandler(g)
@@ -475,9 +547,17 @@ func (g *Gateway) Start() error {
 		avatarHandler.RegisterRoutes(router)
 		log.Println("User Avatar API endpoints registered")
 
-		// Configuration API endpoints
-		router.HandleFunc("/api/v1/config/privycs", g.apiHandlers.HandleConfigPrivycs).Methods("GET", "OPTIONS")
-		router.HandleFunc("/api/v1/config/privycs/system", g.apiHandlers.HandleConfigPrivycsSystem).Methods("POST", "OPTIONS")
+		// Configuration API endpoints (protected)
+		router.HandleFunc("/api/v1/config/privycs", 
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAuthentication(g.apiHandlers.HandleConfigPrivycs))))).Methods("GET", "OPTIONS")
+		router.HandleFunc("/api/v1/config/privycs/system", 
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(g.apiHandlers.HandleConfigPrivycsSystem))))).Methods("POST", "OPTIONS")
 		log.Println("Configuration API endpoints registered")
 
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
@@ -535,6 +615,9 @@ func (g *Gateway) Stop() error {
 		agent.Close()
 	}
 	g.agentsMutex.Unlock()
+
+	// Signal shutdown to auth maintenance scheduler
+	close(g.shutdownCh)
 
 	// Close database
 	if g.dbManager != nil {

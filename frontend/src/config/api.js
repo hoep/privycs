@@ -39,8 +39,8 @@ async function getAPIConfig() {
     let gatewayURL
     
     if (domain && domain !== 'localhost' && (hostname.includes(domain) || hostname.includes('privycs'))) {
-      // Build proper gateway URL from config: app.privycs.com → gateway.privycs.com
-      gatewayURL = `${protocol}://${gatewaySubdomain}.${domain}`
+      // Use nginx proxy routing - stay on current host (app.privycs.com/api routes to gateway)
+      gatewayURL = `${protocol}://${hostname}`
     } else if (hostname === 'localhost' || hostname.startsWith('127.0.0.1') || hostname.startsWith('10.100.10.')) {
       // Local development only
       gatewayURL = `${protocol}://${hostname}:${gatewayPort}`
@@ -154,16 +154,12 @@ export const API_ENDPOINTS = {
 export const buildApiUrl = (endpoint) => {
   let baseUrl = getAPIBaseURL()
   
-  // Fallback: derive gateway URL from current hostname
+  // Always use the current hostname with nginx proxy routing
   if (!baseUrl) {
     const hostname = window.location.hostname
-    if (hostname.startsWith('app.')) {
-      // Replace 'app.' with 'gateway.' for app.domain.com -> gateway.domain.com
-      baseUrl = `https://${hostname.replace('app.', 'gateway.')}`
-    } else {
-      // For other hostnames, use same domain
-      baseUrl = `https://${hostname}`
-    }
+    const protocol = window.location.protocol
+    // Use current domain with nginx proxy - no gateway.privycs.com
+    baseUrl = `${protocol}//${hostname}`
   }
   
   if (endpoint.startsWith('/')) {
@@ -191,11 +187,20 @@ export const buildWSUrl = (endpoint) => {
 export const apiRequest = async (url, options = {}) => {
   try {
     const fullUrl = buildApiUrl(url)
+    
+    // Add JWT token if available
+    const token = localStorage.getItem('auth-token')
+    const headers = {
+      'Content-Type': 'application/json',
+      ...options.headers
+    }
+    
+    if (token) {
+      headers.Authorization = `Bearer ${token}`
+    }
+    
     const response = await fetch(fullUrl, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-      },
+      headers,
       ...options
     })
     

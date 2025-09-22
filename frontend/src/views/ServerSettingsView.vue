@@ -548,7 +548,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import { useToast } from '@/composables/useToast'
-import { getAPIConfigAsync } from '@/config/api'
+import { getAPIConfigAsync, apiRequest } from '@/config/api'
 import axios from 'axios'
 
 const { showToast } = useToast()
@@ -658,11 +658,11 @@ const serverSettingsTabs = [
 const loadConfiguration = async () => {
   isLoading.value = true
   try {
-    const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.get(`${API_BASE_URL}/api/v1/config/privycs`)
-    if (response.data.success) {
+    const response = await apiRequest('/api/v1/config/privycs')
+    const data = await response.json()
+    if (data.success) {
       // Deep merge loaded config with defaults
-      Object.assign(systemConfig.value, response.data.config)
+      Object.assign(systemConfig.value, data.config)
     }
   } catch (error) {
     console.warn('Could not load privycs.json configuration:', error)
@@ -676,17 +676,19 @@ const loadConfiguration = async () => {
 const saveSystemSettings = async () => {
   isSaving.value = true
   try {
-    const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.post(`${API_BASE_URL}/api/v1/config/privycs/system`, {
-      environment: systemConfig.value.environment,
-      system_config: systemConfig.value.system_config,
-      logging: systemConfig.value.logging
+    const response = await apiRequest('/api/v1/config/privycs/system', {
+      method: 'POST',
+      body: JSON.stringify({
+        environment: systemConfig.value.environment,
+        system_config: systemConfig.value.system_config,
+        logging: systemConfig.value.logging
+      })
     })
-    
-    if (response.data.success) {
+    const data = await response.json()
+    if (data.success) {
       showToast('System settings saved', 'System configuration has been saved successfully', 'success')
     } else {
-      showToast('Save failed', response.data.message || 'Failed to save system settings', 'error')
+      showToast('Save failed', data.message || 'Failed to save system settings', 'error')
     }
   } catch (error) {
     console.error('System settings save error:', error)
@@ -700,17 +702,19 @@ const saveSystemSettings = async () => {
 const saveNetworkSettings = async () => {
   isSaving.value = true
   try {
-    const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.post(`${API_BASE_URL}/api/v1/config/privycs/network`, {
-      gateway: systemConfig.value.gateway,
-      frontend: systemConfig.value.frontend,
-      agent: systemConfig.value.agent
+    const response = await apiRequest('/api/v1/config/privycs/network', {
+      method: 'POST',
+      body: JSON.stringify({
+        gateway: systemConfig.value.gateway,
+        frontend: systemConfig.value.frontend,
+        agent: systemConfig.value.agent
+      })
     })
-    
-    if (response.data.success) {
+    const data = await response.json()
+    if (data.success) {
       showToast('Network settings saved', 'Network configuration has been saved successfully', 'success')
     } else {
-      showToast('Save failed', response.data.message || 'Failed to save network settings', 'error')
+      showToast('Save failed', data.message || 'Failed to save network settings', 'error')
     }
   } catch (error) {
     console.error('Network settings save error:', error)
@@ -724,15 +728,17 @@ const saveNetworkSettings = async () => {
 const saveSecuritySettings = async () => {
   isSaving.value = true
   try {
-    const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.post(`${API_BASE_URL}/api/v1/config/privycs/security`, {
-      security: systemConfig.value.security
+    const response = await apiRequest('/api/v1/config/privycs/security', {
+      method: 'POST',
+      body: JSON.stringify({
+        security: systemConfig.value.security
+      })
     })
-    
-    if (response.data.success) {
+    const data = await response.json()
+    if (data.success) {
       showToast('Security settings saved', 'Security configuration has been saved successfully', 'success')
     } else {
-      showToast('Save failed', response.data.message || 'Failed to save security settings', 'error')
+      showToast('Save failed', data.message || 'Failed to save security settings', 'error')
     }
   } catch (error) {
     console.error('Security settings save error:', error)
@@ -746,15 +752,17 @@ const saveSecuritySettings = async () => {
 const saveDatabaseSettings = async () => {
   isSaving.value = true
   try {
-    const { API_BASE_URL } = await getAPIConfigAsync()
-    const response = await axios.post(`${API_BASE_URL}/api/v1/config/privycs/database`, {
-      database: systemConfig.value.database
+    const response = await apiRequest('/api/v1/config/privycs/database', {
+      method: 'POST',
+      body: JSON.stringify({
+        database: systemConfig.value.database
+      })
     })
-    
-    if (response.data.success) {
+    const data = await response.json()
+    if (data.success) {
       showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
     } else {
-      showToast('Save failed', response.data.message || 'Failed to save database settings', 'error')
+      showToast('Save failed', data.message || 'Failed to save database settings', 'error')
     }
   } catch (error) {
     console.error('Database settings save error:', error)
