@@ -724,43 +724,157 @@ const saveNetworkSettings = async () => {
   }
 }
 
-// Save security settings
+// Save security settings with JWT secret rotation
 const saveSecuritySettings = async () => {
   isSaving.value = true
   try {
+    // Check if JWT secret has changed
+    const originalConfig = await loadOriginalConfig()
+    const jwtSecretChanged = originalConfig && originalConfig.security.jwt_secret !== systemConfig.value.security.jwt_secret
+
+    if (jwtSecretChanged) {
+      // Show warning about JWT secret rotation
+      const confirmed = confirm(
+        'WARNING: Changing the JWT secret will log out all users immediately. ' +
+        'All active sessions will be invalidated. Do you want to continue?'
+      )
+      
+      if (!confirmed) {
+        isSaving.value = false
+        return
+      }
+
+      // Use dedicated JWT secret rotation endpoint
+      const jwtResponse = await apiRequest('/api/v1/security/rotate/jwt-secret', {
+        method: 'POST',
+        body: JSON.stringify({
+          new_secret: systemConfig.value.security.jwt_secret
+        })
+      })
+      
+      const jwtData = await jwtResponse.json()
+      if (!jwtData.success) {
+        showToast('JWT rotation failed', jwtData.message || 'Failed to rotate JWT secret', 'error')
+        if (jwtData.errors) {
+          // Show validation errors
+          const errorMessages = jwtData.errors.map(err => err.message).join(', ')
+          showToast('Validation errors', errorMessages, 'error')
+        }
+        isSaving.value = false
+        return
+      }
+
+      showToast('JWT secret rotated', jwtData.message, 'warning')
+      
+      // Note: User will likely be logged out after this due to token invalidation
+      // We should handle this gracefully
+      setTimeout(() => {
+        // Check if we're still authenticated after a short delay
+        if (!authStore.isAuthenticated) {
+          showToast('Session expired', 'You have been logged out due to security changes. Please log in again.', 'info')
+        }
+      }, 2000)
+    }
+
+    // Save other security settings (excluding JWT secret if it was rotated)
+    const securityConfig = { ...systemConfig.value.security }
+    if (jwtSecretChanged) {
+      // Don't include JWT secret in regular save as it was already rotated
+      delete securityConfig.jwt_secret
+    }
+
     const response = await apiRequest('/api/v1/config/privycs/security', {
       method: 'POST',
       body: JSON.stringify({
-        security: systemConfig.value.security
+        security: securityConfig
       })
     })
+    
     const data = await response.json()
     if (data.success) {
-      showToast('Security settings saved', 'Security configuration has been saved successfully', 'success')
+      if (!jwtSecretChanged) {
+        showToast('Security settings saved', 'Security configuration has been saved successfully', 'success')
+      }
     } else {
       showToast('Save failed', data.message || 'Failed to save security settings', 'error')
     }
   } catch (error) {
     console.error('Security settings save error:', error)
-    showToast('Save failed', 'Could not save security settings', 'error')
+    if (error.message.includes('401') || error.message.includes('Unauthorized')) {
+      showToast('Session expired', 'You have been logged out due to security changes. Please log in again.', 'info')
+      // Redirect to login
+      authStore.logout()
+    } else {
+      showToast('Save failed', 'Could not save security settings', 'error')
+    }
   } finally {
     isSaving.value = false
   }
 }
 
-// Save database settings
+// Save database settings with password rotation
 const saveDatabaseSettings = async () => {
   isSaving.value = true
   try {
+    // Check if database password has changed
+    const originalConfig = await loadOriginalConfig()
+    const passwordChanged = originalConfig && originalConfig.database.password !== systemConfig.value.database.password
+
+    if (passwordChanged) {
+      // Show warning about database password rotation
+      const confirmed = confirm(
+        'WARNING: Changing the database password will temporarily affect database connectivity. ' +
+        'The system will attempt to update the connection pool automatically. Do you want to continue?'
+      )
+      
+      if (!confirmed) {
+        isSaving.value = false
+        return
+      }
+
+      // Use dedicated database password rotation endpoint
+      const dbResponse = await apiRequest('/api/v1/security/rotate/database-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: systemConfig.value.database.username,
+          new_password: systemConfig.value.database.password
+        })
+      })
+      
+      const dbData = await dbResponse.json()
+      if (!dbData.success) {
+        showToast('Database password rotation failed', dbData.message || 'Failed to rotate database password', 'error')
+        if (dbData.errors) {
+          // Show validation errors
+          const errorMessages = dbData.errors.map(err => err.message).join(', ')
+          showToast('Validation errors', errorMessages, 'error')
+        }
+        isSaving.value = false
+        return
+      }
+
+      showToast('Database password rotated', 'Database password updated with zero downtime', 'success')
+    }
+
+    // Save other database settings (excluding password if it was rotated)
+    const databaseConfig = { ...systemConfig.value.database }
+    if (passwordChanged) {
+      // Don't include password in regular save as it was already rotated
+      delete databaseConfig.password
+    }
+
     const response = await apiRequest('/api/v1/config/privycs/database', {
       method: 'POST',
       body: JSON.stringify({
-        database: systemConfig.value.database
+        database: databaseConfig
       })
     })
+    
     const data = await response.json()
     if (data.success) {
-      showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
+      if (!passwordChanged) {
+        showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
+      }
     } else {
       showToast('Save failed', data.message || 'Failed to save database settings', 'error')
     }
@@ -769,6 +883,18 @@ const saveDatabaseSettings = async () => {
     showToast('Save failed', 'Could not save database settings', 'error')
   } finally {
     isSaving.value = false
+  }
+}
+
+// Load original configuration for comparison
+const loadOriginalConfig = async () => {
+  try {
+    const response = await apiRequest('/api/v1/config/privycs')
+    const data = await response.json()
+    return data.success ? data.config : null
+  } catch (error) {
+    console.warn('Could not load original configuration for comparison:', error)
+    return null
   }
 }
 

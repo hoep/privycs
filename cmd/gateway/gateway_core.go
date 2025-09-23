@@ -547,6 +547,11 @@ func (g *Gateway) Start() error {
 		avatarHandler.RegisterRoutes(router)
 		log.Println("User Avatar API endpoints registered")
 
+		// User Settings API endpoints
+		userSettingsAPI := NewUserSettingsAPI(g.dbManager.db, g)
+		userSettingsAPI.RegisterUserSettingsRoutes(router)
+		log.Println("User Settings API endpoints registered")
+
 		// Configuration API endpoints (protected)
 		router.HandleFunc("/api/v1/config/privycs", 
 			authMiddleware.CORSMiddleware(
@@ -559,6 +564,11 @@ func (g *Gateway) Start() error {
 					authMiddleware.LoggingMiddleware(
 						authMiddleware.RequireAdmin(g.apiHandlers.HandleConfigPrivycsSystem))))).Methods("POST", "OPTIONS")
 		log.Println("Configuration API endpoints registered")
+		
+		// Security Rotation API endpoints (protected)
+		securityRotationAPI := NewSecurityRotationAPI(g.dbManager.db, g, nil, nil, g.dbManager.db)
+		securityRotationAPI.RegisterSecurityRotationRoutes(router)
+		log.Println("Security rotation endpoints registered")
 
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)
