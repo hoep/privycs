@@ -204,8 +204,28 @@ export const apiRequest = async (url, options = {}) => {
       ...options
     })
     
+    // Handle authentication failures
+    if (response.status === 401) {
+      // Clear authentication state
+      localStorage.removeItem('auth-token')
+      localStorage.removeItem('refresh-token')
+      localStorage.removeItem('user')
+      
+      // Redirect to login page
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+      
+      const error = new Error('Authentication failed')
+      error.status = 401
+      error.isAuthError = true
+      throw error
+    }
+    
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+      const error = new Error(`HTTP ${response.status}: ${response.statusText}`)
+      error.status = response.status
+      throw error
     }
     
     return response

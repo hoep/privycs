@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -346,10 +347,64 @@ func (api *SecurityRotationAPI) testDatabaseConnectionWithPassword(username, pas
 
 // updateJWTSecret updates the JWT secret in configuration
 func (api *SecurityRotationAPI) updateJWTSecret(newSecret string) error {
-	// This would update the JWT secret in the configuration system
-	// Implementation depends on how configuration is managed (file, database, etc.)
+	// Update the JWT secret in the gateway's auth service
+	if api.gateway != nil && api.gateway.authManager != nil {
+		// Update the auth service with new JWT secret
+		err := api.gateway.authManager.UpdateJWTSecret(newSecret)
+		if err != nil {
+			return fmt.Errorf("failed to update auth service JWT secret: %w", err)
+		}
+		log.Printf("INFO: Auth service JWT secret updated and sessions invalidated")
+	}
 	
-	log.Printf("INFO: JWT secret updated successfully")
+	// Update the configuration file (privycs.json)
+	err := api.updateConfigurationFile(newSecret)
+	if err != nil {
+		return fmt.Errorf("failed to update configuration file: %w", err)
+	}
+	
+	log.Printf("INFO: JWT secret updated successfully in configuration")
+	return nil
+}
+
+// updateConfigurationFile updates the JWT secret in privycs.json
+func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error {
+	configPath := "config/privycs.json"
+	
+	// Read current configuration
+	configData, err := os.ReadFile(configPath)
+	if err != nil {
+		return fmt.Errorf("failed to read config file: %w", err)
+	}
+	
+	// Parse JSON
+	var config map[string]interface{}
+	if err := json.Unmarshal(configData, &config); err != nil {
+		return fmt.Errorf("failed to parse config JSON: %w", err)
+	}
+	
+	// Update JWT secret in security section
+	if security, ok := config["security"].(map[string]interface{}); ok {
+		security["jwt_secret"] = newSecret
+	} else {
+		// Create security section if it doesn't exist
+		config["security"] = map[string]interface{}{
+			"jwt_secret": newSecret,
+		}
+	}
+	
+	// Write back to file with proper formatting
+	updatedData, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal updated config: %w", err)
+	}
+	
+	// Write to file
+	if err := os.WriteFile(configPath, updatedData, 0644); err != nil {
+		return fmt.Errorf("failed to write config file: %w", err)
+	}
+	
+	log.Printf("INFO: Configuration file updated with new JWT secret")
 	return nil
 }
 

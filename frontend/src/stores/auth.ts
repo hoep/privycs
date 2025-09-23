@@ -69,10 +69,10 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
   
-  async function logout() {
+  async function logout(skipApiCall = false) {
     try {
-      // Call logout API
-      if (token.value) {
+      // Call logout API only if not skipping and token exists
+      if (!skipApiCall && token.value) {
         await authService.logout(token.value)
       }
     } catch (err) {
@@ -91,6 +91,22 @@ export const useAuthStore = defineStore('auth', () => {
       // Redirect to login
       router.push('/login')
     }
+  }
+  
+  // Silent logout for when tokens are already invalidated (e.g., after JWT rotation)
+  function silentLogout() {
+    // Clear local state without API call
+    user.value = null
+    token.value = null
+    refreshToken.value = null
+    
+    // Clear localStorage
+    localStorage.removeItem('auth-token')
+    localStorage.removeItem('refresh-token')
+    localStorage.removeItem('user')
+    
+    // Redirect to login
+    router.push('/login')
   }
   
   async function register(userData: any) {
@@ -239,6 +255,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Actions
     login,
     logout,
+    silentLogout,
     register,
     refreshAccessToken,
     updateProfile,

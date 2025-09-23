@@ -105,13 +105,48 @@ func (am *AuthManager) IsInitialized() bool {
 	return am.initialized
 }
 
-// UpdateJWTSecret updates the JWT secret from gateway configuration
-func (am *AuthManager) UpdateJWTSecret(secret string) {
-	if secret != "" {
-		am.authService.jwtSecret = []byte(secret)
-		am.authService.config.JWTSecret = secret
-		log.Println("JWT secret updated from gateway configuration")
+// UpdateJWTSecret updates the JWT secret and invalidates all sessions
+func (am *AuthManager) UpdateJWTSecret(secret string) error {
+	if secret == "" {
+		return fmt.Errorf("JWT secret cannot be empty")
 	}
+	
+	// Update the JWT secret in auth service
+	am.authService.jwtSecret = []byte(secret)
+	am.authService.config.JWTSecret = secret
+	
+	// Invalidate all existing sessions in the database
+	err := am.invalidateAllSessions("jwt_secret_rotation")
+	if err != nil {
+		log.Printf("WARNING: Failed to invalidate sessions after JWT secret rotation: %v", err)
+		// Don't return error - secret was updated, sessions just couldn't be invalidated
+	}
+	
+	log.Println("JWT secret updated and all sessions invalidated")
+	return nil
+}
+
+// invalidateAllSessions marks all user sessions as revoked
+func (am *AuthManager) invalidateAllSessions(reason string) error {
+	if !am.initialized {
+		return fmt.Errorf("auth manager not properly initialized")
+	}
+	
+	query := `
+		UPDATE user_sessions 
+		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
+		WHERE revoked = false
+	`
+	
+	result, err := am.authService.db.Exec(query)
+	if err != nil {
+		return fmt.Errorf("failed to invalidate sessions: %w", err)
+	}
+	
+	rowsAffected, _ := result.RowsAffected()
+	log.Printf("INFO: Invalidated %d active sessions due to: %s", rowsAffected, reason)
+	
+	return nil
 }
 
 // CreateTestAdminSession creates a test session for development

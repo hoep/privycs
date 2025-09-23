@@ -39,31 +39,6 @@
       />
       <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
       
-      <!-- Overlay content -->
-      <div class="absolute bottom-0 left-0 right-0 p-12 text-white">
-        <h2 class="text-4xl font-bold mb-4">
-          Enterprise VPN Management
-        </h2>
-        <p class="text-lg opacity-90">
-          Manage your network infrastructure with confidence.
-          Built for security, designed for simplicity.
-        </p>
-        
-        <div class="mt-8 grid grid-cols-3 gap-4">
-          <div class="text-center">
-            <div class="text-3xl font-bold">99.9%</div>
-            <div class="text-sm opacity-75">Uptime SLA</div>
-          </div>
-          <div class="text-center">
-            <div class="text-3xl font-bold">256-bit</div>
-            <div class="text-sm opacity-75">AES Encryption</div>
-          </div>
-          <div class="text-center">
-            <div class="text-3xl font-bold">24/7</div>
-            <div class="text-sm opacity-75">Monitoring</div>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 </template>

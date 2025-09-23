@@ -322,21 +322,47 @@
                 
                 <!-- JWT Secret -->
                 <div class="col-span-full">
-                  <label for="jwt_secret" class="block text-sm/6 font-medium text-text">JWT Secret</label>
-                  <div class="mt-2 relative">
-                    <input 
-                      :type="showJwtSecret ? 'text' : 'password'" 
-                      id="jwt_secret" 
-                      v-model="systemConfig.security.jwt_secret"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
-                    />
-                    <button 
+                  <div class="flex items-center gap-2 mb-2">
+                    <label for="jwt_secret" class="block text-sm/6 font-medium text-text">JWT Secret</label>
+                    <div class="relative group">
+                      <InformationCircleIcon class="h-4 w-4 text-text-tertiary hover:text-text-secondary cursor-help" />
+                      <div class="absolute left-1/2 transform -translate-x-1/2 bottom-full mb-2 w-80 px-3 py-2 text-xs text-white bg-gray-900 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-10">
+                        <div class="space-y-1">
+                          <div class="font-semibold">JWT Secret Requirements:</div>
+                          <div>• Minimum 32 characters (recommended: 64+)</div>
+                          <div>• High entropy (cryptographically secure)</div>
+                          <div>• No common words (secret, jwt, password, etc.)</div>
+                          <div>• Use generated secrets for maximum security</div>
+                        </div>
+                        <div class="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-900"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-2 flex gap-2">
+                    <div class="relative flex-1">
+                      <input 
+                        :type="showJwtSecret ? 'text' : 'password'" 
+                        id="jwt_secret" 
+                        v-model="systemConfig.security.jwt_secret"
+                        class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                        placeholder="Enter secure JWT secret (min 32 characters)"
+                      />
+                      <button 
+                        type="button"
+                        @click="showJwtSecret = !showJwtSecret"
+                        class="absolute inset-y-0 right-0 pr-3 flex items-center"
+                      >
+                        <EyeIcon v-if="!showJwtSecret" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                        <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                      </button>
+                    </div>
+                    <button
                       type="button"
-                      @click="showJwtSecret = !showJwtSecret"
-                      class="absolute inset-y-0 right-0 pr-3 flex items-center"
+                      @click="generateSecureJwtSecret"
+                      class="px-4 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md transition-colors duration-200 flex items-center gap-2"
                     >
-                      <EyeIcon v-if="!showJwtSecret" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
-                      <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                      <ArrowPathIcon class="h-4 w-4" />
+                      Generate
                     </button>
                   </div>
                   <p class="mt-1 text-xs text-text-secondary">Secret key for JWT token generation. Change with caution.</p>
@@ -544,14 +570,18 @@ import {
   ShieldCheckIcon,
   CircleStackIcon,
   EyeIcon,
-  EyeSlashIcon
+  EyeSlashIcon,
+  InformationCircleIcon,
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import { useToast } from '@/composables/useToast'
 import { getAPIConfigAsync, apiRequest } from '@/config/api'
+import { useAuthStore } from '@/stores/auth'
 import axios from 'axios'
 
 const { showToast } = useToast()
+const authStore = useAuthStore()
 
 const activeTab = ref('ssl')
 
@@ -665,7 +695,16 @@ const loadConfiguration = async () => {
       Object.assign(systemConfig.value, data.config)
     }
   } catch (error) {
+    // Handle authentication errors
+    if (error.status === 401 || error.isAuthError) {
+      console.log('Authentication failed - user will be redirected to login')
+      showToast('Session Expired', 'Please log in again to access settings', 'warning')
+      // The apiRequest function will handle the redirect
+      return
+    }
+    
     console.warn('Could not load privycs.json configuration:', error)
+    showToast('Configuration Load Failed', 'Could not load server configuration. Using defaults.', 'warning')
     // Fail silently - use defaults
   } finally {
     isLoading.value = false
@@ -764,25 +803,22 @@ const saveSecuritySettings = async () => {
         return
       }
 
-      showToast('JWT secret rotated', jwtData.message, 'warning')
+      showToast('JWT Secret Rotated', 'All sessions invalidated. You will be redirected to login.', 'success')
       
-      // Note: User will likely be logged out after this due to token invalidation
-      // We should handle this gracefully
+      // Don't try to save other settings when JWT was rotated - session is invalidated
+      // Give the user a moment to see the success message before redirect
       setTimeout(() => {
-        // Check if we're still authenticated after a short delay
-        if (!authStore.isAuthenticated) {
-          showToast('Session expired', 'You have been logged out due to security changes. Please log in again.', 'info')
-        }
+        // Clear auth state and redirect to login (silent - no API call since token is already invalidated)
+        authStore.silentLogout()
       }, 2000)
+      
+      isSaving.value = false
+      return
     }
 
-    // Save other security settings (excluding JWT secret if it was rotated)
+    // Save other security settings (only if JWT secret was NOT rotated)
     const securityConfig = { ...systemConfig.value.security }
-    if (jwtSecretChanged) {
-      // Don't include JWT secret in regular save as it was already rotated
-      delete securityConfig.jwt_secret
-    }
-
+    
     const response = await apiRequest('/api/v1/config/privycs/security', {
       method: 'POST',
       body: JSON.stringify({
@@ -792,21 +828,21 @@ const saveSecuritySettings = async () => {
     
     const data = await response.json()
     if (data.success) {
-      if (!jwtSecretChanged) {
-        showToast('Security settings saved', 'Security configuration has been saved successfully', 'success')
-      }
+      showToast('Security settings saved', 'Security configuration has been saved successfully', 'success')
     } else {
       showToast('Save failed', data.message || 'Failed to save security settings', 'error')
     }
   } catch (error) {
     console.error('Security settings save error:', error)
-    if (error.message.includes('401') || error.message.includes('Unauthorized')) {
-      showToast('Session expired', 'You have been logged out due to security changes. Please log in again.', 'info')
-      // Redirect to login
-      authStore.logout()
-    } else {
-      showToast('Save failed', 'Could not save security settings', 'error')
+    
+    // Handle authentication errors
+    if (error.status === 401 || error.isAuthError) {
+      showToast('Session Expired', 'Please log in again to save settings', 'warning')
+      // The apiRequest function will handle the redirect
+      return
     }
+    
+    showToast('Save failed', 'Could not save security settings', 'error')
   } finally {
     isSaving.value = false
   }
@@ -886,6 +922,31 @@ const saveDatabaseSettings = async () => {
   }
 }
 
+// Generate secure JWT secret
+const generateSecureJwtSecret = () => {
+  // Generate cryptographically secure random bytes
+  const array = new Uint8Array(64) // 64 bytes = 512 bits
+  crypto.getRandomValues(array)
+  
+  // Convert to base64 and make URL-safe
+  const base64 = btoa(String.fromCharCode.apply(null, array))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '') // Remove padding
+  
+  // Take first 64 characters for consistent length
+  const secureSecret = base64.substring(0, 64)
+  
+  // Update the JWT secret field
+  systemConfig.value.security.jwt_secret = secureSecret
+  
+  // Show the secret by default when generated
+  showJwtSecret.value = true
+  
+  // Show success message
+  showToast('JWT Secret Generated', 'New secure JWT secret generated with high entropy', 'success')
+}
+
 // Load original configuration for comparison
 const loadOriginalConfig = async () => {
   try {
@@ -893,6 +954,12 @@ const loadOriginalConfig = async () => {
     const data = await response.json()
     return data.success ? data.config : null
   } catch (error) {
+    // Handle authentication errors
+    if (error.status === 401 || error.isAuthError) {
+      console.log('Authentication failed while loading original config')
+      return null
+    }
+    
     console.warn('Could not load original configuration for comparison:', error)
     return null
   }
