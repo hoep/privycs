@@ -24,14 +24,33 @@ import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
 import { useTheme } from '@/composables/useTheme'
+import { useInactivityDetector } from '@/composables/useInactivityDetector'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const { initializeTheme } = useTheme()
+const authStore = useAuthStore()
 
-// Initialize theme on app mount
+// Initialize theme and inactivity detector on app mount
 onMounted(() => {
   initializeTheme()
+  
+  // Initialize inactivity detector if user is authenticated
+  if (authStore.isAuthenticated) {
+    useInactivityDetector()
+  }
 })
+
+// Watch for authentication changes to start/stop inactivity monitoring
+watch(
+  () => authStore.isAuthenticated,
+  (isAuthenticated) => {
+    if (isAuthenticated) {
+      // User logged in, start monitoring
+      useInactivityDetector()
+    }
+  }
+)
 
 // Determine which layout to use based on route meta
 const layoutComponent = computed(() => {

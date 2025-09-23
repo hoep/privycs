@@ -137,7 +137,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
@@ -182,6 +182,11 @@ const serverCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
+  // Only load server count if user is authenticated
+  if (!authStore.isAuthenticated) {
+    return
+  }
+  
   try {
     const response = await apiRequest('/api/servers')
     const data = await response.json()
@@ -264,9 +269,18 @@ const handleNavClick = (to: string) => {
   router.push(to)
 }
 
-// Load server count on mount
+// Load server count on mount and when auth status changes
 onMounted(() => {
   loadServerCount()
+})
+
+// Watch for authentication changes
+watch(() => authStore.isAuthenticated, (isAuthenticated) => {
+  if (isAuthenticated) {
+    loadServerCount()
+  } else {
+    serverCount.value = 0
+  }
 })
 </script>
 

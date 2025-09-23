@@ -59,7 +59,7 @@
             <p class="mt-1 text-sm/6 text-text-secondary">This information will be displayed publicly so be careful what you share.</p>
           </div>
 
-          <form class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+          <form @submit.prevent="saveProfile" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
                 
@@ -111,7 +111,7 @@
                       name="first-name" 
                       id="first-name" 
                       autocomplete="given-name" 
-                      :value="user?.firstName"
+                      v-model="profileForm.firstName"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
                     />
                   </div>
@@ -126,7 +126,7 @@
                       name="last-name" 
                       id="last-name" 
                       autocomplete="family-name" 
-                      :value="user?.lastName"
+                      v-model="profileForm.lastName"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
                     />
                   </div>
@@ -141,45 +141,21 @@
                       name="email" 
                       type="email" 
                       autocomplete="email" 
-                      :value="user?.email"
+                      v-model="profileForm.email"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
                     />
                   </div>
                 </div>
 
-                <!-- Username -->
-                <div class="sm:col-span-4">
-                  <label for="username" class="block text-sm/6 font-medium text-text">Username</label>
-                  <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="username" 
-                      id="username" 
-                      :value="user?.username"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
-                    />
-                  </div>
-                </div>
-
-                <!-- Job Title -->
-                <div class="col-span-full">
-                  <label for="job-title" class="block text-sm/6 font-medium text-text">Job Title</label>
-                  <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="job-title" 
-                      id="job-title" 
-                      placeholder="e.g. System Administrator"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
-                    />
-                  </div>
-                </div>
+                <!-- Note: Username and Job Title not available in current database schema -->
 
               </div>
             </div>
             <div class="flex items-center justify-end gap-x-6 border-t border-border bg-surface-secondary px-4 py-4 sm:px-8">
               <button type="button" class="text-sm/6 font-semibold text-text hover:text-text-secondary">Cancel</button>
-              <button type="submit" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-text hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">Save Changes</button>
+              <button type="submit" :disabled="isSaving" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-text hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:opacity-50">
+                {{ isSaving ? 'Saving...' : 'Save Changes' }}
+              </button>
             </div>
           </form>
         </div>
@@ -251,7 +227,9 @@
                     <p class="text-sm/6 text-text-secondary">Automatically log out after inactivity</p>
                   </div>
                   <div class="grid grid-cols-1">
-                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
+                    <select v-model="sessionTimeout" @change="saveSessionTimeout" class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
+                      <option value="5" selected>5 minutes</option>
+                      <option value="15">15 minutes</option>
                       <option value="30">30 minutes</option>
                       <option value="60">1 hour</option>
                       <option value="240">4 hours</option>
@@ -327,17 +305,14 @@
                     <h3 class="text-sm/6 font-semibold text-text">Timezone</h3>
                     <p class="text-sm/6 text-text-secondary">Set your local timezone</p>
                   </div>
-                  <div class="grid grid-cols-1">
-                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
-                      <option value="UTC">UTC</option>
-                      <option value="Europe/Berlin">Europe/Berlin (CET)</option>
-                      <option value="Europe/London">Europe/London (GMT)</option>
-                      <option value="America/New_York">America/New_York (EST)</option>
-                      <option value="America/Los_Angeles">America/Los_Angeles (PST)</option>
-                      <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
-                    </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-text-secondary sm:size-4" aria-hidden="true" />
-                  </div>
+                  <button
+                    @click="showTimezoneModal = true"
+                    type="button"
+                    class="inline-flex items-center rounded-md bg-background px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                  >
+                    <span class="truncate max-w-48">{{ settings.timezone || 'UTC' }}</span>
+                    <ChevronDownIcon class="ml-2 h-4 w-4 text-text-secondary" />
+                  </button>
                 </div>
 
                 <!-- Date Format -->
@@ -470,6 +445,14 @@
 
       </div>
     </div>
+
+    <!-- Timezone Modal -->
+    <TimezoneModal
+      :is-open="showTimezoneModal"
+      :current-timezone="settings.timezone"
+      @close="showTimezoneModal = false"
+      @select="onTimezoneSelect"
+    />
   </div>
 </template>
 
@@ -478,7 +461,10 @@ import { ref, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { useAvatar } from '@/composables/useAvatar'
+import { useToast } from '@/composables/useToast'
+import { apiRequest } from '@/config/api'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
+import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import {
   UserIcon,
   ShieldCheckIcon,
@@ -492,9 +478,220 @@ import { ChevronDownIcon } from '@heroicons/vue/16/solid'
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 const { uploadAvatar, removeAvatar, getAvatarUrl, isUploading } = useAvatar()
+const { addToast } = useToast()
 
 const user = authStore.user
 const activeTab = ref('profile')
+
+// Profile form data
+const profileForm = ref({
+  firstName: user?.firstName || '',
+  lastName: user?.lastName || '',
+  email: user?.email || ''
+})
+
+// Settings state
+const settings = ref({
+  theme: 'system',
+  language: 'en',
+  date_format: 'YYYY-MM-DD',
+  time_format: '24h',
+  timezone: 'UTC',
+  week_start: 'monday',
+  session_timeout: 5,
+  two_factor_enabled: false,
+  login_notifications: true,
+  email_notifications: {
+    security_alerts: true,
+    server_status: false,
+    vpn_changes: false,
+    maintenance: true,
+    frequency: 'immediate'
+  },
+  desktop_notifications: true,
+  sound_enabled: false,
+  sidebar_collapsed: false,
+  dashboard_layout: 'default',
+  table_density: 'normal',
+  items_per_page: 20,
+  default_vpn_protocol: 'wireguard',
+  auto_connect: false,
+  kill_switch: false,
+  telemetry_enabled: false,
+  analytics_enabled: false
+})
+
+const isLoading = ref(false)
+const isSaving = ref(false)
+
+// Timezone modal state
+const showTimezoneModal = ref(false)
+
+// Session timeout setting (sync with settings)
+const sessionTimeout = computed({
+  get: () => settings.value.session_timeout?.toString() || '5',
+  set: (value) => {
+    const numValue = value === 'never' ? null : parseInt(value)
+    settings.value.session_timeout = numValue
+    saveSettings({ session_timeout: numValue })
+  }
+})
+
+// Load user settings from API
+const loadSettings = async () => {
+  isLoading.value = true
+  try {
+    const response = await apiRequest('/api/v1/user/settings')
+    const data = await response.json()
+    
+    if (data.success && data.settings) {
+      // Merge API settings with defaults
+      Object.assign(settings.value, data.settings)
+      
+      // Sync session timeout with localStorage for inactivity detector
+      if (settings.value.session_timeout !== null) {
+        localStorage.setItem('session-timeout', settings.value.session_timeout.toString())
+      } else {
+        localStorage.setItem('session-timeout', 'never')
+      }
+      
+      // Restart inactivity timer with loaded timeout
+      if (window.restartInactivityTimer) {
+        window.restartInactivityTimer()
+      }
+    }
+  } catch (error) {
+    console.error('Failed to load settings:', error)
+    addToast({
+      type: 'error',
+      title: 'Settings Load Error',
+      message: 'Failed to load user settings. Using defaults.',
+      duration: 5000
+    })
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Save settings to API (partial update)
+const saveSettings = async (updates) => {
+  try {
+    const response = await apiRequest('/api/v1/user/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(updates)
+    })
+    
+    const data = await response.json()
+    if (data.success) {
+      // Update localStorage for session timeout if changed
+      if (updates.session_timeout !== undefined) {
+        if (updates.session_timeout !== null) {
+          localStorage.setItem('session-timeout', updates.session_timeout.toString())
+        } else {
+          localStorage.setItem('session-timeout', 'never')
+        }
+        
+        // Restart inactivity timer
+        if (window.restartInactivityTimer) {
+          window.restartInactivityTimer()
+        }
+      }
+      
+      addToast({
+        type: 'success',
+        title: 'Settings Saved',
+        message: 'Your preferences have been updated.',
+        duration: 3000
+      })
+    }
+  } catch (error) {
+    console.error('Failed to save settings:', error)
+    addToast({
+      type: 'error',
+      title: 'Save Error',
+      message: 'Failed to save settings. Please try again.',
+      duration: 5000
+    })
+  }
+}
+
+// Save all settings (full update)
+const saveAllSettings = async () => {
+  isSaving.value = true
+  try {
+    const response = await apiRequest('/api/v1/user/settings', {
+      method: 'PUT',
+      body: JSON.stringify(settings.value)
+    })
+    
+    const data = await response.json()
+    if (data.success) {
+      addToast({
+        type: 'success',
+        title: 'Settings Saved',
+        message: 'All preferences have been updated successfully.',
+        duration: 3000
+      })
+    }
+  } catch (error) {
+    console.error('Failed to save all settings:', error)
+    addToast({
+      type: 'error',
+      title: 'Save Error',
+      message: 'Failed to save settings. Please try again.',
+      duration: 5000
+    })
+  } finally {
+    isSaving.value = false
+  }
+}
+
+// Timezone selection
+const onTimezoneSelect = (timezone) => {
+  settings.value.timezone = timezone
+  saveSettings({ timezone })
+}
+
+// Save profile information
+const saveProfile = async () => {
+  isSaving.value = true
+  try {
+    // TODO: Implement user profile update API
+    const response = await apiRequest('/api/v1/user/profile', {
+      method: 'PUT',
+      body: JSON.stringify(profileForm.value)
+    })
+    
+    const data = await response.json()
+    if (data.success) {
+      // Update auth store with new user data
+      authStore.updateUser(profileForm.value)
+      
+      addToast({
+        type: 'success',
+        title: 'Profile Updated',
+        message: 'Your profile information has been saved successfully.',
+        duration: 3000
+      })
+    }
+  } catch (error) {
+    console.error('Failed to save profile:', error)
+    addToast({
+      type: 'error',
+      title: 'Save Error',
+      message: 'Failed to save profile information. Please try again.',
+      duration: 5000
+    })
+  } finally {
+    isSaving.value = false
+  }
+}
+
+// Load settings on component mount
+import { onMounted } from 'vue'
+onMounted(() => {
+  loadSettings()
+})
 
 const userInitials = computed(() => {
   if (!user) return 'U'

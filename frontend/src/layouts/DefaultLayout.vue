@@ -90,6 +90,10 @@ import Sidebar from '@/components/layout/Sidebar.vue'
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import UserMenu from '@/components/layout/UserMenu.vue'
 import { useTheme } from '@/composables/useTheme'
+import { useInactivityDetector } from '@/composables/useInactivityDetector'
+
+// Initialize inactivity detector
+useInactivityDetector()
 
 // Mobile detection
 const isMobile = ref(false)
