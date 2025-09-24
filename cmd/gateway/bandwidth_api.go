@@ -138,7 +138,7 @@ func (dm *DatabaseManager) GetCurrentBandwidth() (*BandwidthData, error) {
 	var rxBytesPerSec, txBytesPerSec int64
 	var timeDiffSeconds float64
 	
-	err := dm.db.QueryRow(query).Scan(&latestTime, &rxBytesPerSec, &txBytesPerSec, &timeDiffSeconds)
+	err := dm.GetDB().QueryRow(query).Scan(&latestTime, &rxBytesPerSec, &txBytesPerSec, &timeDiffSeconds)
 	if err != nil {
 		// Return zero values if no data available
 		return &BandwidthData{
@@ -209,7 +209,7 @@ func (dm *DatabaseManager) GetBandwidthHistory(limit int) ([]BandwidthHistoryPoi
 		LIMIT $1
 	`
 	
-	rows, err := dm.db.Query(query, limit)
+	rows, err := dm.GetDB().Query(query, limit)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query bandwidth history: %w", err)
 	}

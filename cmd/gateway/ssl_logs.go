@@ -48,7 +48,7 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 	argCount++
 	args = append(args, offset)
 
-	rows, err := h.db.Query(query, args...)
+	rows, err := h.getDB().Query(query, args...)
 	if err != nil {
 		log.Printf("Error fetching deployment logs: %v", err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
@@ -113,7 +113,7 @@ func (h *SSLAPIHandler) ClearDeploymentLogs(w http.ResponseWriter, r *http.Reque
 		args = append(args, request.OlderThan)
 	}
 
-	result, err := h.db.Exec(query, args...)
+	result, err := h.getDB().Exec(query, args...)
 	if err != nil {
 		log.Printf("Error clearing deployment logs: %v", err)
 		http.Error(w, "Failed to clear logs", http.StatusInternalServerError)
@@ -169,7 +169,7 @@ func (h *SSLAPIHandler) StreamDeploymentLogs(w http.ResponseWriter, r *http.Requ
 				LIMIT 10
 			`
 
-			rows, err := h.db.Query(query, domain, lastID)
+			rows, err := h.getDB().Query(query, domain, lastID)
 			if err != nil {
 				continue
 			}

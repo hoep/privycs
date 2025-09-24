@@ -16,7 +16,7 @@ type AuthManager struct {
 }
 
 // NewAuthManager creates a new authentication manager
-func NewAuthManager(db *sql.DB) *AuthManager {
+func NewAuthManager(getDB func() *sql.DB) *AuthManager {
 	// Create auth configuration from gateway config
 	authConfig := &AuthConfig{
 		JWTSecret:           "privycs_jwt_secret_2024", // Will be loaded from config
@@ -29,9 +29,9 @@ func NewAuthManager(db *sql.DB) *AuthManager {
 	}
 
 	// Initialize services
-	authService := NewAuthService(db, authConfig)
-	migration := NewAuthMigration(db)
-	seeder := NewAuthSeeder(db, authService)
+	authService := NewAuthService(getDB, authConfig)
+	migration := NewAuthMigration(getDB)
+	seeder := NewAuthSeeder(getDB, authService)
 
 	return &AuthManager{
 		authService: authService,
@@ -138,7 +138,7 @@ func (am *AuthManager) invalidateAllSessions(reason string) error {
 		WHERE revoked = false
 	`
 	
-	result, err := am.authService.db.Exec(query)
+	result, err := am.authService.getDB().Exec(query)
 	if err != nil {
 		return fmt.Errorf("failed to invalidate sessions: %w", err)
 	}
@@ -209,7 +209,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	log.Println("Starting gateway authentication initialization")
 
 	// Create auth manager
-	g.authManager = NewAuthManager(g.dbManager.db)
+	g.authManager = NewAuthManager(func() *sql.DB { return g.connectionPool.GetDB() })
 
 	// Update JWT secret from gateway config if available
 	if g.config != nil && g.config.JWTSecret != "" {

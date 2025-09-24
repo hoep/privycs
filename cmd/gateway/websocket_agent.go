@@ -925,11 +925,11 @@ func convertToInterfaceSyncPayload(data map[string]interface{}) (InterfaceSyncPa
 
 // storeEncryptedInterface stores interface with encrypted keys in database
 func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
-	if g.dbManager == nil || g.dbManager.db == nil {
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
 		return fmt.Errorf("database manager not available")
 	}
 
-	db := g.dbManager.db
+	db := g.dbManager.GetDB()
 
 	// Begin transaction
 	tx, err := db.Begin()

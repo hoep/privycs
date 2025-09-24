@@ -26,7 +26,7 @@ func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request)
 		ORDER BY service_name
 	`
 
-	rows, err := h.db.Query(query, domain)
+	rows, err := h.getDB().Query(query, domain)
 	if err != nil {
 		log.Printf("Error fetching service status: %v", err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)

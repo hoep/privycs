@@ -14,7 +14,7 @@ import (
 
 // AuthService handles all authentication operations
 type AuthService struct {
-	db        *sql.DB
+	getDB     func() *sql.DB // Function to get database connection from pool
 	jwtSecret []byte
 	config    *AuthConfig
 }
@@ -94,9 +94,9 @@ type PasswordChangeRequest struct {
 }
 
 // NewAuthService creates a new authentication service
-func NewAuthService(db *sql.DB, config *AuthConfig) *AuthService {
+func NewAuthService(getDB func() *sql.DB, config *AuthConfig) *AuthService {
 	return &AuthService{
-		db:        db,
+		getDB:     getDB,
 		jwtSecret: []byte(config.JWTSecret),
 		config:    config,
 	}
@@ -375,7 +375,7 @@ func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, 
 		WHERE id = $2
 	`
 	
-	if _, err := as.db.Exec(query, hashedPassword, userID); err != nil {
+	if _, err := as.getDB().Exec(query, hashedPassword, userID); err != nil {
 		return fmt.Errorf("failed to update password: %w", err)
 	}
 
@@ -395,7 +395,7 @@ func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent str
 		WHERE session_token = $1 OR id::text = $1
 	`
 	
-	if _, err := as.db.Exec(query, sessionID); err != nil {
+	if _, err := as.getDB().Exec(query, sessionID); err != nil {
 		return fmt.Errorf("failed to revoke session: %w", err)
 	}
 

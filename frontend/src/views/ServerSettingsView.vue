@@ -496,21 +496,106 @@
 
                 <div class="col-span-full">
                   <label for="db_password" class="block text-sm/6 font-medium text-text">Password</label>
-                  <div class="mt-2 relative">
-                    <input 
-                      :type="showDatabasePassword ? 'text' : 'password'" 
-                      id="db_password" 
-                      v-model="systemConfig.database.password"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
-                    />
-                    <button 
-                      type="button"
-                      @click="showDatabasePassword = !showDatabasePassword"
-                      class="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      <EyeIcon v-if="!showDatabasePassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
-                      <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
-                    </button>
+                  <div class="mt-2 space-y-3">
+                    <div class="relative">
+                      <input 
+                        :type="showDatabasePassword ? 'text' : 'password'" 
+                        id="db_password" 
+                        v-model="systemConfig.database.password"
+                        @input="validatePassword"
+                        class="block w-full rounded-md bg-background px-3 py-1.5 pr-20 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                        placeholder="Enter database password"
+                      />
+                      <div class="absolute inset-y-0 right-0 flex items-center space-x-1 pr-3">
+                        <button 
+                          type="button"
+                          @click="generatePassword"
+                          :disabled="generatingPassword"
+                          class="text-text-tertiary hover:text-primary-500 disabled:opacity-50"
+                          title="Generate secure password"
+                        >
+                          <ArrowPathIcon :class="['h-4 w-4', generatingPassword ? 'animate-spin' : '']" />
+                        </button>
+                        <button 
+                          type="button"
+                          @click="showDatabasePassword = !showDatabasePassword"
+                          class="text-text-tertiary hover:text-text-secondary"
+                        >
+                          <EyeIcon v-if="!showDatabasePassword" class="h-4 w-4" />
+                          <EyeSlashIcon v-else class="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                    
+                    <!-- Password Strength Indicator -->
+                    <div v-if="passwordValidation && systemConfig.database.password" class="space-y-2">
+                      <div class="flex items-center space-x-2">
+                        <div class="flex-1 bg-gray-200 rounded-full h-2">
+                          <div 
+                            :class="[
+                              'h-2 rounded-full transition-all duration-300',
+                              passwordValidation.strength === 'weak' ? 'bg-red-500 w-1/4' :
+                              passwordValidation.strength === 'fair' ? 'bg-yellow-500 w-2/4' :
+                              passwordValidation.strength === 'good' ? 'bg-blue-500 w-3/4' :
+                              passwordValidation.strength === 'strong' ? 'bg-green-500 w-full' : 'w-0'
+                            ]"
+                          ></div>
+                        </div>
+                        <span 
+                          :class="[
+                            'text-xs font-medium',
+                            passwordValidation.strength === 'weak' ? 'text-red-600' :
+                            passwordValidation.strength === 'fair' ? 'text-yellow-600' :
+                            passwordValidation.strength === 'good' ? 'text-blue-600' :
+                            passwordValidation.strength === 'strong' ? 'text-green-600' : 'text-gray-500'
+                          ]"
+                        >
+                          {{ passwordValidation.strength.toUpperCase() }} ({{ passwordValidation.score }}/100)
+                        </span>
+                      </div>
+                      
+                      <!-- Validation Errors -->
+                      <div v-if="passwordValidation.errors.length > 0" class="space-y-1">
+                        <div v-for="error in passwordValidation.errors" :key="error" class="flex items-start space-x-2">
+                          <div class="w-1 h-1 rounded-full bg-red-500 mt-2 flex-shrink-0"></div>
+                          <span class="text-xs text-red-600">{{ error }}</span>
+                        </div>
+                      </div>
+                      
+                      <!-- Requirements Checklist -->
+                      <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="flex items-center space-x-2">
+                          <div :class="['w-2 h-2 rounded-full', systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'bg-green-500' : 'bg-gray-300']"></div>
+                          <span :class="systemConfig.database.password.length >= (passwordValidation.requirements?.min_length || 12) ? 'text-green-600' : 'text-gray-500'">
+                            {{ passwordValidation.requirements?.min_length || 12 }}+ characters
+                          </span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                          <div :class="['w-2 h-2 rounded-full', /[A-Z]/.test(systemConfig.database.password) ? 'bg-green-500' : 'bg-gray-300']"></div>
+                          <span :class="/[A-Z]/.test(systemConfig.database.password) ? 'text-green-600' : 'text-gray-500'">
+                            Uppercase letter
+                          </span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                          <div :class="['w-2 h-2 rounded-full', /[a-z]/.test(systemConfig.database.password) ? 'bg-green-500' : 'bg-gray-300']"></div>
+                          <span :class="/[a-z]/.test(systemConfig.database.password) ? 'text-green-600' : 'text-gray-500'">
+                            Lowercase letter
+                          </span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                          <div :class="['w-2 h-2 rounded-full', /[0-9]/.test(systemConfig.database.password) ? 'bg-green-500' : 'bg-gray-300']"></div>
+                          <span :class="/[0-9]/.test(systemConfig.database.password) ? 'text-green-600' : 'text-gray-500'">
+                            Number
+                          </span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                          <div :class="['w-2 h-2 rounded-full', /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'bg-green-500' : 'bg-gray-300']"></div>
+                          <span :class="/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(systemConfig.database.password) ? 'text-green-600' : 'text-gray-500'">
+                            Special character
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -585,9 +670,11 @@ const authStore = useAuthStore()
 
 const activeTab = ref('ssl')
 
-// Password visibility
+// Password visibility and validation
 const showJwtSecret = ref(false)
 const showDatabasePassword = ref(false)
+const passwordValidation = ref(null)
+const generatingPassword = ref(false)
 
 // System configuration from privycs.json
 const systemConfig = ref({
@@ -892,28 +979,24 @@ const saveDatabaseSettings = async () => {
       showToast('Database password rotated', 'Database password updated with zero downtime', 'success')
     }
 
-    // Save other database settings (excluding password if it was rotated)
-    const databaseConfig = { ...systemConfig.value.database }
-    if (passwordChanged) {
-      // Don't include password in regular save as it was already rotated
-      delete databaseConfig.password
-    }
-
-    const response = await apiRequest('/api/v1/config/privycs/database', {
-      method: 'POST',
-      body: JSON.stringify({
-        database: databaseConfig
+    // Only save other database settings if password was not changed
+    // Password rotation already updates the configuration file
+    if (!passwordChanged) {
+      const response = await apiRequest('/api/v1/config/privycs/database', {
+        method: 'POST',
+        body: JSON.stringify({
+          database: systemConfig.value.database
+        })
       })
-    })
-    
-    const data = await response.json()
-    if (data.success) {
-      if (!passwordChanged) {
+      
+      const data = await response.json()
+      if (data.success) {
         showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
+      } else {
+        showToast('Save failed', data.message || 'Failed to save database settings', 'error')
       }
-    } else {
-      showToast('Save failed', data.message || 'Failed to save database settings', 'error')
     }
+    // If password was changed, rotation API already handled everything
   } catch (error) {
     console.error('Database settings save error:', error)
     showToast('Save failed', 'Could not save database settings', 'error')
@@ -945,6 +1028,182 @@ const generateSecureJwtSecret = () => {
   
   // Show success message
   showToast('JWT Secret Generated', 'New secure JWT secret generated with high entropy', 'success')
+}
+
+// Password validation function
+const validatePassword = async () => {
+  if (!systemConfig.value.database.password) {
+    passwordValidation.value = null
+    return
+  }
+
+  try {
+    const response = await apiRequest('/api/v1/security/validate-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        password: systemConfig.value.database.password
+      })
+    })
+
+    if (response.ok) {
+      const data = await response.json()
+      passwordValidation.value = data
+    } else {
+      // Fallback to client-side validation if API fails
+      passwordValidation.value = clientSidePasswordValidation(systemConfig.value.database.password)
+    }
+  } catch (error) {
+    console.warn('Password validation API failed, using fallback:', error)
+    // Fallback to client-side validation
+    passwordValidation.value = clientSidePasswordValidation(systemConfig.value.database.password)
+  }
+}
+
+// Client-side password validation fallback
+const clientSidePasswordValidation = (password) => {
+  const result = {
+    valid: true,
+    score: 0,
+    strength: 'weak',
+    errors: [],
+    suggestions: [],
+    requirements: {
+      min_length: 12,
+      require_uppercase: true,
+      require_lowercase: true,
+      require_numbers: true,
+      require_symbols: true,
+      max_length: 128
+    }
+  }
+
+  // Length check
+  if (password.length < 12) {
+    result.valid = false
+    result.errors.push('Password must be at least 12 characters long')
+  } else {
+    result.score += 20
+  }
+
+  // Character requirements
+  const hasUpper = /[A-Z]/.test(password)
+  const hasLower = /[a-z]/.test(password)
+  const hasNumber = /[0-9]/.test(password)
+  const hasSymbol = /[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/.test(password)
+
+  if (!hasUpper) {
+    result.valid = false
+    result.errors.push('Password must contain at least one uppercase letter')
+  } else {
+    result.score += 15
+  }
+
+  if (!hasLower) {
+    result.valid = false
+    result.errors.push('Password must contain at least one lowercase letter')
+  } else {
+    result.score += 15
+  }
+
+  if (!hasNumber) {
+    result.valid = false
+    result.errors.push('Password must contain at least one number')
+  } else {
+    result.score += 15
+  }
+
+  if (!hasSymbol) {
+    result.valid = false
+    result.errors.push('Password must contain at least one special character')
+  } else {
+    result.score += 15
+  }
+
+  // Additional scoring
+  if (password.length >= 16) result.score += 10
+  if (password.length >= 20) result.score += 10
+
+  // Determine strength
+  if (result.score >= 80) result.strength = 'strong'
+  else if (result.score >= 60) result.strength = 'good'
+  else if (result.score >= 40) result.strength = 'fair'
+  else result.strength = 'weak'
+
+  return result
+}
+
+// Generate secure password
+const generatePassword = async () => {
+  generatingPassword.value = true
+
+  try {
+    const response = await apiRequest('/api/v1/security/generate-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        length: 16
+      })
+    })
+
+    if (response.ok) {
+      const data = await response.json()
+      systemConfig.value.database.password = data.password
+      passwordValidation.value = data.validation
+      
+      // Show the password
+      showDatabasePassword.value = true
+      
+      showToast('Password Generated', `Secure password generated (Strength: ${data.validation.strength.toUpperCase()})`, 'success')
+    } else {
+      // Fallback to client-side generation
+      const password = generateClientSidePassword()
+      systemConfig.value.database.password = password
+      showDatabasePassword.value = true
+      
+      // Validate the generated password
+      await validatePassword()
+      
+      showToast('Password Generated', 'Secure password generated (fallback method)', 'success')
+    }
+  } catch (error) {
+    console.warn('Password generation API failed, using fallback:', error)
+    
+    // Client-side fallback
+    const password = generateClientSidePassword()
+    systemConfig.value.database.password = password
+    showDatabasePassword.value = true
+    
+    // Validate the generated password
+    await validatePassword()
+    
+    showToast('Password Generated', 'Secure password generated (fallback method)', 'success')
+  } finally {
+    generatingPassword.value = false
+  }
+}
+
+// Client-side password generation fallback
+const generateClientSidePassword = () => {
+  const lowercase = 'abcdefghijklmnopqrstuvwxyz'
+  const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  const numbers = '0123456789'
+  const symbols = '!@#$%^&*()_+-=[]{}|;:,.<>?'
+  const allChars = lowercase + uppercase + numbers + symbols
+  
+  let password = ''
+  
+  // Ensure at least one from each category
+  password += lowercase[Math.floor(Math.random() * lowercase.length)]
+  password += uppercase[Math.floor(Math.random() * uppercase.length)]
+  password += numbers[Math.floor(Math.random() * numbers.length)]
+  password += symbols[Math.floor(Math.random() * symbols.length)]
+  
+  // Fill the rest randomly
+  for (let i = 4; i < 16; i++) {
+    password += allChars[Math.floor(Math.random() * allChars.length)]
+  }
+  
+  // Shuffle the password
+  return password.split('').sort(() => Math.random() - 0.5).join('')
 }
 
 // Load original configuration for comparison

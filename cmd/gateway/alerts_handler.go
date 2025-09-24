@@ -20,10 +20,10 @@ type AlertsHandler struct {
 }
 
 // NewAlertsHandler creates a new alerts handler
-func NewAlertsHandler(db *sql.DB) *AlertsHandler {
+func NewAlertsHandler(getDB func() *sql.DB) *AlertsHandler {
 	hostname, _ := os.Hostname()
 	return &AlertsHandler{
-		repository: NewAlertsRepository(db),
+		repository: NewAlertsRepository(getDB),
 		hostname:   hostname,
 	}
 }

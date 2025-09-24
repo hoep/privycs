@@ -14,7 +14,7 @@ import (
 )
 
 type UserAvatarAPIHandler struct {
-	db *sql.DB
+	getDB func() *sql.DB // Function to get database connection from pool
 }
 
 type AvatarRequest struct {
@@ -28,9 +28,9 @@ type AvatarResponse struct {
 	Avatar  string `json:"avatar,omitempty"`
 }
 
-func NewUserAvatarAPIHandler(db *sql.DB) *UserAvatarAPIHandler {
+func NewUserAvatarAPIHandler(getDB func() *sql.DB) *UserAvatarAPIHandler {
 	return &UserAvatarAPIHandler{
-		db: db,
+		getDB: getDB,
 	}
 }
 
@@ -99,7 +99,7 @@ func (h *UserAvatarAPIHandler) getAvatar(w http.ResponseWriter, r *http.Request)
 	var mimeType sql.NullString
 	
 	query := `SELECT avatar, mime_type FROM users WHERE id = $1`
-	err := h.db.QueryRow(query, userID).Scan(&avatar, &mimeType)
+	err := h.getDB().QueryRow(query, userID).Scan(&avatar, &mimeType)
 	
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -181,7 +181,7 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 			updated_at = EXCLUDED.updated_at
 	`
 	
-	_, err = h.db.Exec(query, userID, req.Avatar, req.MimeType, time.Now())
+	_, err = h.getDB().Exec(query, userID, req.Avatar, req.MimeType, time.Now())
 	if err != nil {
 		logger.Error("Failed to save avatar: %v", err)
 		h.sendError(w, "Failed to save avatar", http.StatusInternalServerError)
@@ -201,7 +201,7 @@ func (h *UserAvatarAPIHandler) removeAvatar(w http.ResponseWriter, r *http.Reque
 	userID := h.getUserID(r)
 	
 	query := `UPDATE users SET avatar = NULL, mime_type = NULL, updated_at = $1 WHERE id = $2`
-	_, err := h.db.Exec(query, time.Now(), userID)
+	_, err := h.getDB().Exec(query, time.Now(), userID)
 	if err != nil {
 		logger.Error("Failed to remove avatar: %v", err)
 		h.sendError(w, "Failed to remove avatar", http.StatusInternalServerError)
@@ -230,7 +230,7 @@ func (h *UserAvatarAPIHandler) ensureUsersTable() {
 		)
 	`
 	
-	_, err := h.db.Exec(createTableQuery)
+	_, err := h.getDB().Exec(createTableQuery)
 	if err != nil {
 		logger.Error("Failed to create users table: %v", err)
 	}

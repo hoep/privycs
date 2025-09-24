@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
-// DatabaseManager handles all database operations
+// DatabaseManager handles all database operations using centralized connection pool
 type DatabaseManager struct {
-	db                      *sql.DB
+	connectionPool          *ConnectionPoolManager
 	serverMetricsRepository *ServerMetricsRepository
 }
 
@@ -45,43 +45,37 @@ type AgentStatusInfo struct {
 	LastSeen         time.Time
 }
 
-// NewDatabaseManager creates a new database manager
-func NewDatabaseManager(connectionString string) (*DatabaseManager, error) {
-
-
-	db, err := sql.Open("postgres", connectionString)
-	if err != nil {
-		return nil, fmt.Errorf("failed to open database connection: %w", err)
+// NewDatabaseManager creates a new database manager using ConnectionPoolManager
+func NewDatabaseManager(connectionPool *ConnectionPoolManager) (*DatabaseManager, error) {
+	if connectionPool == nil {
+		return nil, fmt.Errorf("connection pool manager cannot be nil")
 	}
 
-	// Set connection pool settings BEFORE ping
-	db.SetMaxOpenConns(1)                   // Reduce to 1 for testing
-	db.SetMaxIdleConns(1)                   // Reduce to 1 for testing
-	db.SetConnMaxLifetime(30 * time.Second) // Shorter lifetime for testing
+	// Get database connection from pool for initialization
+	db := connectionPool.GetDB()
+	if db == nil {
+		return nil, fmt.Errorf("failed to get database connection from pool")
+	}
 
-
-
-	// Test connection with timeout
+	// Test connection
 	if err := db.Ping(); err != nil {
-		db.Close() // Close connection on ping failure
-		return nil, fmt.Errorf("failed to ping database: %w", err)
+		return nil, fmt.Errorf("failed to ping database via connection pool: %w", err)
 	}
 
-
-
-	// Initialize server metrics repository
-	serverMetricsRepo := NewServerMetricsRepository(db)
+	// Initialize server metrics repository with connection pool
+	serverMetricsRepo := NewServerMetricsRepository(func() *sql.DB {
+		return connectionPool.GetDB()
+	})
 
 	// Ensure server metrics table exists
 	if err := serverMetricsRepo.EnsureTableExists(); err != nil {
-
+		log.Printf("WARNING: Failed to create server metrics table: %v", err)
 	} else {
-
+		log.Printf("SUCCESS: Server metrics table ready")
 	}
 
-	// log.Println("Connected to PostgreSQL database")
 	return &DatabaseManager{
-		db:                      db,
+		connectionPool:          connectionPool,
 		serverMetricsRepository: serverMetricsRepo,
 	}, nil
 }
@@ -97,7 +91,7 @@ func (dm *DatabaseManager) WriteNetworkMetrics(agentID string, metrics []Gateway
 			continue
 		}
 
-		_, err := dm.db.Exec(`
+		_, err := dm.connectionPool.GetDB().Exec(`
 			INSERT INTO network_metrics_timeseries (
 				time, agent_id, interface_name, rx_bytes, tx_bytes, 
 				rx_packets, tx_packets, interface_status, 
@@ -133,7 +127,7 @@ func (dm *DatabaseManager) WriteSystemMetrics(agentID string, metrics []GatewayM
 			continue
 		}
 
-		_, err := dm.db.Exec(`
+		_, err := dm.connectionPool.GetDB().Exec(`
 			INSERT INTO system_metrics_timeseries (
 				time, agent_id, cpu_usage_percent, cpu_cores,
 				memory_total_bytes, memory_used_bytes, memory_available_bytes, memory_used_percent,
@@ -231,7 +225,7 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 
 
 		// Write interface-level summary metric
-		_, err := dm.db.Exec(`
+		_, err := dm.connectionPool.GetDB().Exec(`
 			INSERT INTO wireguard_metrics_timeseries (
 				time, agent_id, interface_name, peer_public_key,
 				rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
@@ -281,7 +275,7 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 				// Writing peer metric to database
 
 				// Write individual peer metric
-				_, err := dm.db.Exec(`
+				_, err := dm.connectionPool.GetDB().Exec(`
 					INSERT INTO wireguard_metrics_timeseries (
 						time, agent_id, interface_name, peer_public_key,
 						rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
@@ -314,7 +308,7 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 
 // writeFlatVPNMetric handles legacy flat VPN metric structure
 func (dm *DatabaseManager) writeFlatVPNMetric(agentID string, metric GatewayMessage) error {
-	_, err := dm.db.Exec(`
+	_, err := dm.connectionPool.GetDB().Exec(`
 		INSERT INTO wireguard_metrics_timeseries (
 			time, agent_id, interface_name, peer_public_key,
 			rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
@@ -442,7 +436,7 @@ func (dm *DatabaseManager) GetLatestMetrics(agentID string, limit int) ([]map[st
 		LIMIT $2
 	`
 
-	rows, err := dm.db.Query(query, agentID, limit)
+	rows, err := dm.connectionPool.GetDB().Query(query, agentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -486,7 +480,7 @@ func (dm *DatabaseManager) StoreAgentLog(agentID string, level string, message s
 		INSERT INTO agent_logs (timestamp, agent_id, level, message)
 		VALUES (NOW(), $1, $2, $3)
 	`
-	_, err := dm.db.Exec(query, agentID, level, message)
+	_, err := dm.connectionPool.GetDB().Exec(query, agentID, level, message)
 	return err
 }
 
@@ -514,7 +508,7 @@ func (dm *DatabaseManager) StorePeerTrafficMetrics(
 		connectedIPParam = connectedIP
 	}
 	
-	_, err := dm.db.Exec(
+	_, err := dm.connectionPool.GetDB().Exec(
 		query,
 		agentID,
 		interfaceName,
@@ -534,10 +528,10 @@ func (dm *DatabaseManager) StorePeerTrafficMetrics(
 	return nil
 }
 
-// Close closes the database connection
+// Close closes the database connection pool
 func (dm *DatabaseManager) Close() error {
-	if dm.db != nil {
-		return dm.db.Close()
+	if dm.connectionPool != nil {
+		return dm.connectionPool.Close()
 	}
 	return nil
 }
@@ -631,7 +625,7 @@ func (dm *DatabaseManager) GetAgentSummary() (*AgentSummary, error) {
 	`
 
 	var summary AgentSummary
-	err := dm.db.QueryRow(query).Scan(
+	err := dm.connectionPool.GetDB().QueryRow(query).Scan(
 		&summary.TotalAgents,
 		&summary.VPNEndpoints,
 		&summary.ConnectedClients,
@@ -725,7 +719,7 @@ func (dm *DatabaseManager) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, err
 	`
 
 	var metrics VPNAggregatedMetrics
-	err := dm.db.QueryRow(query).Scan(
+	err := dm.connectionPool.GetDB().QueryRow(query).Scan(
 		&metrics.BandwidthMbps,
 		&metrics.TrafficBytes,
 		&metrics.AvgLatencyMs,
@@ -836,7 +830,7 @@ func (dm *DatabaseManager) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) 
 		ORDER BY aa.agent_id
 	`
 
-	rows, err := dm.db.Query(query)
+	rows, err := dm.connectionPool.GetDB().Query(query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get agent status breakdown: %w", err)
 	}
@@ -897,7 +891,7 @@ func (dm *DatabaseManager) GetLastVPNMetricTime() (time.Time, error) {
 	`
 	
 	var lastTime sql.NullTime
-	err := dm.db.QueryRow(query).Scan(&lastTime)
+	err := dm.connectionPool.GetDB().QueryRow(query).Scan(&lastTime)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("failed to get last VPN metric time: %w", err)
 	}
@@ -911,8 +905,21 @@ func (dm *DatabaseManager) GetLastVPNMetricTime() (time.Time, error) {
 
 // HealthCheck performs a database health check
 func (dm *DatabaseManager) HealthCheck() bool {
-	if dm.db == nil {
+	if dm.connectionPool == nil {
 		return false
 	}
-	return dm.db.Ping() == nil
+	db := dm.connectionPool.GetDB()
+	if db == nil {
+		return false
+	}
+	return db.Ping() == nil
+}
+
+
+// GetDB returns the database connection from the connection pool for backward compatibility
+func (dm *DatabaseManager) GetDB() *sql.DB {
+	if dm.connectionPool == nil {
+		return nil
+	}
+	return dm.connectionPool.GetDB()
 }

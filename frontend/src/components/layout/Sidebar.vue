@@ -116,9 +116,9 @@
       >
         <div class="flex-shrink-0">
           <UserAvatar 
-            :user="authStore.user" 
+            :first-name="authStore.user?.firstName || authStore.user?.first_name || ''"
+            :last-name="authStore.user?.lastName || authStore.user?.last_name || ''"
             size="sm"
-            :fallback="userInitials"
           />
         </div>
         <Transition name="fade">
@@ -248,7 +248,24 @@ const navigationItems = computed(() => [
 
 // User info from auth store
 const userName = computed(() => {
-  return authStore.user?.name || authStore.user?.username || 'User'
+  const user = authStore.user
+  if (!user) return 'User'
+  
+  // Try different naming conventions (camelCase and snake_case)
+  const firstName = user.firstName || user.first_name || ''
+  const lastName = user.lastName || user.last_name || ''
+  
+  if (firstName && lastName) {
+    return `${firstName} ${lastName}`
+  } else if (firstName) {
+    return firstName
+  } else if (user.name) {
+    return user.name
+  } else if (user.username) {
+    return user.username
+  } else {
+    return 'User'
+  }
 })
 const userEmail = computed(() => {
   return authStore.user?.email || 'user@example.com'

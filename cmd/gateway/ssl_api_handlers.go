@@ -11,14 +11,14 @@ import (
 // SSLAPIHandler handles SSL certificate configuration API endpoints
 type SSLAPIHandler struct {
 	gateway *Gateway
-	db      *sql.DB
+	getDB   func() *sql.DB
 }
 
 // NewSSLAPIHandler creates a new SSL API handler
 func NewSSLAPIHandler(gateway *Gateway) *SSLAPIHandler {
 	return &SSLAPIHandler{
 		gateway: gateway,
-		db:      gateway.dbManager.db,
+		getDB:   gateway.dbManager.GetDB,
 	}
 }
 

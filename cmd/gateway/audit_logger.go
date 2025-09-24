@@ -14,8 +14,8 @@ import (
 
 // AuditLogger handles comprehensive audit logging for security and compliance
 type AuditLogger struct {
-	db           *sql.DB
-	complianceDB *sql.DB // Separate database for compliance logs
+	getDB        func() *sql.DB // Function to get database connection from pool
+	complianceDB *sql.DB       // Separate database for compliance logs
 	logLevel     AuditLogLevel
 	retention    AuditRetentionPolicy
 }
@@ -83,9 +83,9 @@ type SecurityAuditEvent struct {
 }
 
 // NewAuditLogger creates a new audit logger
-func NewAuditLogger(db *sql.DB, complianceDB *sql.DB) *AuditLogger {
+func NewAuditLogger(getDB func() *sql.DB, complianceDB *sql.DB) *AuditLogger {
 	return &AuditLogger{
-		db:           db,
+		getDB:        getDB,
 		complianceDB: complianceDB,
 		logLevel:     AuditLogStandard,
 		retention: AuditRetentionPolicy{
@@ -289,7 +289,7 @@ func (al *AuditLogger) storeInMainDB(ctx context.Context, entry *AuditLogEntry, 
 		)
 	`
 
-	_, err := al.db.ExecContext(ctx, query,
+	_, err := al.getDB().ExecContext(ctx, query,
 		entry.ID, entry.Timestamp, entry.EventType, entry.EventCategory,
 		entry.Severity, entry.UserID, entry.IPAddress, entry.UserAgent,
 		entry.RequestID, entry.SessionID, entry.Resource, entry.Action,

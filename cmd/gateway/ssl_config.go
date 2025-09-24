@@ -259,7 +259,7 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 		WHERE domain = $1 AND is_active = true
 	`
 
-	err := h.db.QueryRow(query, domain).Scan(
+	err := h.getDB().QueryRow(query, domain).Scan(
 		&config.ID, &config.Domain, &config.Email, &config.CertificateType,
 		&config.DNSProvider, &config.DNSCredentials, &config.AutoRenewal,
 		&config.RenewalFrequency, &config.RenewalThreshold, &config.AutoDeployment,
@@ -308,7 +308,7 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 		LIMIT 1
 	`
 
-	err := h.db.QueryRow(query).Scan(
+	err := h.getDB().QueryRow(query).Scan(
 		&config.Domain, &config.Email, &config.DNSProvider,
 		&config.APIToken, &config.AccountID, &config.AutoRenewal,
 		&config.Wildcard, &config.CertificateType, &config.KeySize,
@@ -394,7 +394,7 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 	`
 
 	var id int
-	err := h.db.QueryRow(query,
+	err := h.getDB().QueryRow(query,
 		config.Domain, config.Email, config.CertificateType, config.DNSProvider,
 		dnsCredentials, config.AutoRenewal, config.Wildcard, config.KeySize,
 	).Scan(&id)

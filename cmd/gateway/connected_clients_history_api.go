@@ -162,7 +162,7 @@ func (dm *DatabaseManager) getRawMaximumConnectedClients(timeWindow time.Duratio
 	timeWindowStr := fmt.Sprintf("%d seconds", int(timeWindow.Seconds()))
 	
 	var maxClients int
-	err := dm.db.QueryRow(query, timeWindowStr).Scan(&maxClients)
+	err := dm.GetDB().QueryRow(query, timeWindowStr).Scan(&maxClients)
 	if err != nil {
 		return 0
 	}
@@ -221,7 +221,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 			LIMIT 20
 		`
 		
-		rows, err := dm.db.Query(query)
+		rows, err := dm.GetDB().Query(query)
 		if err != nil {
 			// Fallback: Generate 20 zero-value data points if query fails
 			return dm.generateFallbackDataPoints(20, time.Hour), nil
@@ -322,7 +322,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 
 	timeWindowStr := fmt.Sprintf("%d seconds", int(timeWindow.Seconds()))
 	
-	rows, err := dm.db.Query(query, truncInterval, timeWindowStr, maxPoints)
+	rows, err := dm.GetDB().Query(query, truncInterval, timeWindowStr, maxPoints)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query connected clients history: %w", err)
 	}

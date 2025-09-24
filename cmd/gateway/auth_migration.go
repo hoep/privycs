@@ -7,12 +7,12 @@ import (
 
 // AuthMigration handles database schema migration for authentication system
 type AuthMigration struct {
-	db *sql.DB
+	getDB func() *sql.DB // Function to get database connection from pool
 }
 
 // NewAuthMigration creates new auth migration instance
-func NewAuthMigration(db *sql.DB) *AuthMigration {
-	return &AuthMigration{db: db}
+func NewAuthMigration(getDB func() *sql.DB) *AuthMigration {
+	return &AuthMigration{getDB: getDB}
 }
 
 // RunMigration executes all authentication-related database migrations
@@ -181,7 +181,7 @@ func (m *AuthMigration) RunMigration() error {
 	for _, migration := range migrations {
 		log.Printf("Executing migration: %s", migration.name)
 		
-		if _, err := m.db.Exec(migration.sql); err != nil {
+		if _, err := m.getDB().Exec(migration.sql); err != nil {
 			log.Printf("Failed to execute migration %s: %v", migration.name, err)
 			return err
 		}
@@ -222,7 +222,7 @@ func (m *AuthMigration) CheckMigrationStatus() error {
 	}
 
 	for _, check := range checks {
-		rows, err := m.db.Query(check.query)
+		rows, err := m.getDB().Query(check.query)
 		if err != nil {
 			log.Printf("Migration check failed for %s: %v", check.name, err)
 			return err

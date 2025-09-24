@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -81,8 +82,12 @@ func LoadConfig() (*GatewayConfig, error) {
 					pass, _ := dbConfig["password"].(string)
 					sslMode, _ := dbConfig["ssl_mode"].(string)
 
+					// URL-encode the password to handle special characters like @, [, ], etc.
+					escapedPass := url.QueryEscape(pass)
 					config.DatabaseURL = fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
-						user, pass, host, int(port), name, sslMode)
+						user, escapedPass, host, int(port), name, sslMode)
+					
+					log.Printf("DEBUG: Built database URL with host=%s", host)
 				}
 
 				// Latency monitor configuration

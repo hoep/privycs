@@ -41,14 +41,14 @@ type UserSettings struct {
 
 // UserSettingsAPI handles user settings API endpoints
 type UserSettingsAPI struct {
-	db      *sql.DB
+	getDB   func() *sql.DB // Function to get database connection from pool
 	gateway *Gateway
 }
 
 // NewUserSettingsAPI creates a new user settings API handler
-func NewUserSettingsAPI(db *sql.DB, gateway *Gateway) *UserSettingsAPI {
+func NewUserSettingsAPI(getDB func() *sql.DB, gateway *Gateway) *UserSettingsAPI {
 	return &UserSettingsAPI{
-		db:      db,
+		getDB:   getDB,
 		gateway: gateway,
 	}
 }
@@ -139,7 +139,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	var emailNotificationsJSON []byte
 	var sessionTimeout sql.NullInt32
 
-	err := api.db.QueryRow(query, userID).Scan(
+	err := api.getDB().QueryRow(query, userID).Scan(
 		&settings.ID,
 		&settings.UserID,
 		&settings.Theme,
@@ -174,7 +174,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 			VALUES ($1)
 			RETURNING id, created_at, updated_at
 		`
-		err = api.db.QueryRow(createQuery, userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
+		err = api.getDB().QueryRow(createQuery, userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
 		if err != nil {
 			log.Printf("ERROR: Failed to create default settings: %v", err)
 			http.Error(w, "Failed to create settings", http.StatusInternalServerError)
@@ -265,7 +265,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		VALUES ($1)
 		ON CONFLICT (user_id) DO NOTHING
 	`
-	_, err = api.db.Exec(insertQuery, userID)
+	_, err = api.getDB().Exec(insertQuery, userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to ensure settings exist: %v", err)
 		http.Error(w, "Database error", http.StatusInternalServerError)
@@ -316,7 +316,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		sessionTimeout = sql.NullInt32{Valid: false}
 	}
 
-	_, err = api.db.Exec(updateQuery,
+	_, err = api.getDB().Exec(updateQuery,
 		userID,
 		settings.Theme,
 		settings.Language,
@@ -385,7 +385,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 		VALUES ($1)
 		ON CONFLICT (user_id) DO NOTHING
 	`
-	_, err = api.db.Exec(insertQuery, userID)
+	_, err = api.getDB().Exec(insertQuery, userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to ensure settings exist: %v", err)
 		http.Error(w, "Database error", http.StatusInternalServerError)
@@ -402,7 +402,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 
 	// Call database function to update settings
 	var success bool
-	err = api.db.QueryRow("SELECT update_user_settings($1, $2)", userID, updatesJSON).Scan(&success)
+	err = api.getDB().QueryRow("SELECT update_user_settings($1, $2)", userID, updatesJSON).Scan(&success)
 	if err != nil {
 		log.Printf("ERROR: Failed to update settings: %v", err)
 		http.Error(w, "Failed to update settings", http.StatusInternalServerError)
@@ -452,7 +452,7 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 	`
 	
 	var profile UserProfile
-	err := api.db.QueryRow(query, userID).Scan(
+	err := api.getDB().QueryRow(query, userID).Scan(
 		&profile.ID,
 		&profile.FirstName,
 		&profile.LastName,
@@ -505,7 +505,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 		WHERE id = $4
 	`
 	
-	_, err := api.db.Exec(query, 
+	_, err := api.getDB().Exec(query, 
 		profile.FirstName,
 		profile.LastName,
 		profile.Email,

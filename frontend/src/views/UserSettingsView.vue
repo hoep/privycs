@@ -652,11 +652,44 @@ const onTimezoneSelect = (timezone) => {
   saveSettings({ timezone })
 }
 
+// Load profile information from backend
+const loadProfile = async () => {
+  try {
+    const response = await apiRequest('/api/v1/user/profile')
+    const data = await response.json()
+    
+    if (data.success && data.profile) {
+      // Update form with actual backend data
+      profileForm.value.firstName = data.profile.firstName || data.profile.first_name || ''
+      profileForm.value.lastName = data.profile.lastName || data.profile.last_name || ''
+      profileForm.value.email = data.profile.email || ''
+      
+      // Also update auth store with fresh data
+      const updatedUser = {
+        ...authStore.user,
+        firstName: data.profile.firstName || data.profile.first_name,
+        lastName: data.profile.lastName || data.profile.last_name,
+        first_name: data.profile.firstName || data.profile.first_name,
+        last_name: data.profile.lastName || data.profile.last_name,
+        email: data.profile.email
+      }
+      authStore.updateUser(updatedUser)
+    }
+  } catch (error) {
+    console.error('Failed to load profile:', error)
+    addToast({
+      type: 'warning',
+      title: 'Profile Load Warning',
+      message: 'Could not load latest profile data. Using cached data.',
+      duration: 3000
+    })
+  }
+}
+
 // Save profile information
 const saveProfile = async () => {
   isSaving.value = true
   try {
-    // TODO: Implement user profile update API
     const response = await apiRequest('/api/v1/user/profile', {
       method: 'PUT',
       body: JSON.stringify(profileForm.value)
@@ -664,14 +697,29 @@ const saveProfile = async () => {
     
     const data = await response.json()
     if (data.success) {
-      // Update auth store with new user data
-      authStore.updateUser(profileForm.value)
+      // Update auth store with new user data (both formats for compatibility)
+      const updatedUser = {
+        ...authStore.user,
+        firstName: profileForm.value.firstName,
+        lastName: profileForm.value.lastName, 
+        first_name: profileForm.value.firstName,
+        last_name: profileForm.value.lastName,
+        email: profileForm.value.email
+      }
+      authStore.updateUser(updatedUser)
       
       addToast({
         type: 'success',
         title: 'Profile Updated',
         message: 'Your profile information has been saved successfully.',
         duration: 3000
+      })
+    } else {
+      addToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: data.message || 'Failed to save profile information.',
+        duration: 5000
       })
     }
   } catch (error) {
@@ -687,10 +735,11 @@ const saveProfile = async () => {
   }
 }
 
-// Load settings on component mount
+// Load settings and profile on component mount
 import { onMounted } from 'vue'
 onMounted(() => {
   loadSettings()
+  loadProfile()
 })
 
 const userInitials = computed(() => {

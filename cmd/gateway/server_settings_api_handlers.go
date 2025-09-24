@@ -22,7 +22,7 @@ type ServerSettingsAPIHandler struct {
 func NewServerSettingsAPIHandler(gateway *Gateway) *ServerSettingsAPIHandler {
 	return &ServerSettingsAPIHandler{
 		gateway: gateway,
-		db:      gateway.dbManager.db,
+		db:      gateway.dbManager.GetDB(),
 	}
 }
 

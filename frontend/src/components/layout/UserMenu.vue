@@ -4,8 +4,8 @@
       class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary transition-colors"
     >
       <UserAvatar 
-        :first-name="user?.firstName" 
-        :last-name="user?.lastName" 
+        :first-name="user?.firstName || user?.first_name || ''"
+        :last-name="user?.lastName || user?.last_name || ''"
         size="sm"
       />
       <ChevronDownIcon class="h-4 w-4 text-text-secondary" />
@@ -112,7 +112,22 @@ const { isDark, toggleTheme } = useTheme()
 const user = authStore.user
 const userName = computed(() => {
   if (!user) return 'Guest'
-  return `${user.firstName} ${user.lastName}`
+  
+  // Try different naming conventions (camelCase and snake_case)
+  const firstName = user.firstName || user.first_name || ''
+  const lastName = user.lastName || user.last_name || ''
+  
+  if (firstName && lastName) {
+    return `${firstName} ${lastName}`
+  } else if (firstName) {
+    return firstName
+  } else if (user.name) {
+    return user.name
+  } else if (user.username) {
+    return user.username
+  } else {
+    return 'User'
+  }
 })
 const userEmail = computed(() => user?.email || 'guest@example.com')
 const userInitials = computed(() => {

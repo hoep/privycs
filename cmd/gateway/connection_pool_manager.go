@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"net/url"
 	"sync"
 	"time"
 
@@ -125,12 +126,20 @@ func (cpm *ConnectionPoolManager) RotatePassword(newPassword string) error {
 
 // createConnectionPool creates a new database connection pool
 func (cpm *ConnectionPoolManager) createConnectionPool(config DatabaseConfig) (*sql.DB, error) {
+	// Password is already URL-encoded when coming from URL parsing, 
+	// but needs to be unescaped for direct PostgreSQL connection string
+	unescapedPassword, err := url.QueryUnescape(config.Password)
+	if err != nil {
+		// If unescaping fails, use the password as-is (for backward compatibility)
+		unescapedPassword = config.Password
+	}
+	
 	// Build connection string
 	connStr := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s connect_timeout=%d",
 		config.Host,
 		config.Port,
 		config.Username,
-		config.Password,
+		unescapedPassword,
 		config.Name,
 		config.SSLMode,
 		int(config.ConnectTimeout.Seconds()),

@@ -62,7 +62,7 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 		RETURNING id, interface_name, status, created_at, updated_at`
 
 	var result WireGuardInterface
-	err := dm.db.QueryRow(
+	err := dm.GetDB().QueryRow(
 		query,
 		iface.AgentID,
 		iface.InterfaceName,
@@ -113,7 +113,7 @@ func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardP
 		RETURNING id, public_key, peer_name, is_connected, created_at, updated_at`
 
 	var result WireGuardPeer
-	err := dm.db.QueryRow(
+	err := dm.GetDB().QueryRow(
 		query,
 		peer.InterfaceID,
 		peer.PublicKey,
@@ -144,7 +144,7 @@ func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardP
 // This ensures the database reflects the current state without duplicates
 func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces []WireGuardInterfaceWithPeers) error {
 	// Begin transaction for atomic operation
-	tx, err := dm.db.Begin()
+	tx, err := dm.GetDB().Begin()
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
@@ -232,7 +232,7 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 		query = fmt.Sprintf("%s, %s", query[:len(query)-1], placeholders[i]) + ")"
 	}
 
-	rows, err := dm.db.Query(query, args...)
+	rows, err := dm.GetDB().Query(query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to cleanup orphaned peers: %w", err)
 	}
@@ -264,7 +264,7 @@ func (dm *DatabaseManager) GetWireGuardInterface(agentID, interfaceName string) 
 		WHERE agent_id = $1 AND interface_name = $2`
 
 	var iface WireGuardInterface
-	err := dm.db.QueryRow(query, agentID, interfaceName).Scan(
+	err := dm.GetDB().QueryRow(query, agentID, interfaceName).Scan(
 		&iface.ID,
 		&iface.AgentID,
 		&iface.InterfaceName,
@@ -297,7 +297,7 @@ func (dm *DatabaseManager) GetWireGuardPeers(interfaceID int) ([]WireGuardPeer, 
 		WHERE interface_id = $1 
 		ORDER BY created_at ASC`
 
-	rows, err := dm.db.Query(query, interfaceID)
+	rows, err := dm.GetDB().Query(query, interfaceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query WireGuard peers: %w", err)
 	}
@@ -343,7 +343,7 @@ type WireGuardInterfaceWithPeers struct {
 
 // UpdatedSyncWireGuardConfiguration with proper interface+peers structure
 func (dm *DatabaseManager) SyncWireGuardConfigurationWithPeers(agentID string, interfaces []WireGuardInterfaceWithPeers) error {
-	tx, err := dm.db.Begin()
+	tx, err := dm.GetDB().Begin()
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}

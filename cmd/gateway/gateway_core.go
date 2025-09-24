@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -53,8 +55,11 @@ type Gateway struct {
 	peerConnectionStates map[string]bool // peerKey -> last known connected state
 	peerStatesMutex      sync.RWMutex
 	// Authentication system
-	authManager *AuthManager
-	shutdownCh  chan struct{}
+	authManager      *AuthManager
+	// Security rotation components
+	connectionPool   *ConnectionPoolManager
+	jwtManager       *JWTManager
+	shutdownCh       chan struct{}
 }
 
 // GatewayConfig holds gateway configuration
@@ -78,22 +83,37 @@ type GatewayConfig struct {
 
 // NewGateway creates a new gateway instance
 func NewGateway(config *GatewayConfig) (*Gateway, error) {
-	// Initialize database manager
-	dbManager, err := NewDatabaseManager(config.DatabaseURL)
+	// Initialize connection pool manager first for centralized database access
+	dbConfig, err := extractDatabaseConfigFromURL(config.DatabaseURL)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to extract database config from URL: %w", err)
+	}
+	
+	connectionPool, err := NewConnectionPoolManager(*dbConfig)
+	if err != nil {
+		return nil, fmt.Errorf("failed to initialize connection pool manager: %w", err)
+	}
+	log.Printf("SUCCESS: Connection pool manager initialized with user: %s", dbConfig.Username)
+
+	// Initialize database manager using connection pool
+	dbManager, err := NewDatabaseManager(connectionPool)
+	if err != nil {
+		return nil, fmt.Errorf("failed to initialize database manager: %w", err)
 	}
 
 	// Configure TLS
 	tlsConfig := configureTLS(config)
 
-	// Initialize agent key manager with master encryption key
+	// Initialize agent key manager with master encryption key using connection pool
 	masterKey := config.AgentEncryptionMasterKey
 	if masterKey == "" {
 		masterKey = "default-master-key-privycs-2024-production" // TODO: Load from secure config
 	}
-	agentKeyManager := NewAgentKeyManager(dbManager.db, masterKey)
-
+	agentKeyManager := NewAgentKeyManager(func() *sql.DB { return connectionPool.GetDB() }, masterKey)
+	
+	// Initialize JWT manager for JWT secret rotation
+	jwtManager := NewJWTManager(config.JWTSecret, 15*time.Minute)
+	
 	gateway := &Gateway{
 		agents:    make(map[string]*AgentConnection),
 		dbManager: dbManager,
@@ -108,6 +128,8 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		throughputHistory:    make(map[string]*ThroughputData),
 		agentKeyManager:      agentKeyManager,
 		peerConnectionStates: make(map[string]bool), // Track peer connection states
+		connectionPool:       connectionPool,
+		jwtManager:           jwtManager,
 		shutdownCh:           make(chan struct{}),
 	}
 
@@ -520,10 +542,10 @@ func (g *Gateway) Start() error {
 
 	// Alert system API endpoints
 
-	if g.dbManager != nil && g.dbManager.db != nil {
+	if g.dbManager != nil && g.dbManager.GetDB() != nil {
 		log.Println("DEBUG: Database is available, registering API endpoints")
 
-		alertsHandler := NewAlertsHandler(g.dbManager.db)
+		alertsHandler := NewAlertsHandler(func() *sql.DB { return g.connectionPool.GetDB() })
 		alertsHandler.RegisterRoutes(router)
 		log.Println("Alert system endpoints registered")
 
@@ -543,35 +565,41 @@ func (g *Gateway) Start() error {
 		log.Println("Agent metrics endpoints registered")
 
 		// User Avatar API endpoints
-		avatarHandler := NewUserAvatarAPIHandler(g.dbManager.db)
+		avatarHandler := NewUserAvatarAPIHandler(func() *sql.DB { return g.connectionPool.GetDB() })
 		avatarHandler.RegisterRoutes(router)
 		log.Println("User Avatar API endpoints registered")
 
 		// User Settings API endpoints
-		userSettingsAPI := NewUserSettingsAPI(g.dbManager.db, g)
+		userSettingsAPI := NewUserSettingsAPI(func() *sql.DB { return g.connectionPool.GetDB() }, g)
 		userSettingsAPI.RegisterUserSettingsRoutes(router)
 		log.Println("User Settings API endpoints registered")
 
-		// Configuration API endpoints (protected)
+		// Configuration API endpoints (protected) - using dedicated ConfigAPIHandler
+		configAPIHandler := NewConfigAPIHandler()
 		router.HandleFunc("/api/v1/config/privycs", 
 			authMiddleware.CORSMiddleware(
 				authMiddleware.SecurityHeadersMiddleware(
 					authMiddleware.LoggingMiddleware(
-						authMiddleware.RequireAuthentication(g.apiHandlers.HandleConfigPrivycs))))).Methods("GET", "OPTIONS")
+						authMiddleware.RequireAuthentication(configAPIHandler.handleConfigPrivycs))))).Methods("GET", "OPTIONS")
 		router.HandleFunc("/api/v1/config/privycs/system", 
 			authMiddleware.CORSMiddleware(
 				authMiddleware.SecurityHeadersMiddleware(
 					authMiddleware.LoggingMiddleware(
-						authMiddleware.RequireAdmin(g.apiHandlers.HandleConfigPrivycsSystem))))).Methods("POST", "OPTIONS")
+						authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsSystem))))).Methods("POST", "OPTIONS")
+		router.HandleFunc("/api/v1/config/privycs/database", 
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsDatabase))))).Methods("POST", "OPTIONS")
 		log.Println("Configuration API endpoints registered")
 		
 		// Security Rotation API endpoints (protected)
-		securityRotationAPI := NewSecurityRotationAPI(g.dbManager.db, g, nil, nil, g.dbManager.db)
+		securityRotationAPI := NewSecurityRotationAPI(g.connectionPool.GetDB(), g, g.connectionPool, g.jwtManager, g.connectionPool.GetDB())
 		securityRotationAPI.RegisterSecurityRotationRoutes(router)
 		log.Println("Security rotation endpoints registered")
 
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
-		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.db)
+		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
 		// g.peerActivityHandler.RegisterRoutes(router)
 		// log.Println("Peer activity endpoints registered")
 	} else {
@@ -642,4 +670,98 @@ func (g *Gateway) Stop() error {
 	}
 
 	return nil
+}
+
+// extractDatabaseConfigFromURL parses a PostgreSQL connection URL and returns DatabaseConfig
+func extractDatabaseConfigFromURL(databaseURL string) (*DatabaseConfig, error) {
+	if databaseURL == "" {
+		return nil, fmt.Errorf("database URL is empty")
+	}
+
+	// Parse the URL (format: postgres://user:password@host:port/dbname?params)
+	// Example: postgres://privycs:privycs_dev_pass@localhost:5432/privycs?sslmode=disable
+	
+	// Remove postgres:// prefix
+	if !strings.HasPrefix(databaseURL, "postgres://") {
+		return nil, fmt.Errorf("invalid database URL format - must start with postgres://")
+	}
+	
+	urlPart := strings.TrimPrefix(databaseURL, "postgres://")
+	
+	// Split into auth@host and params
+	parts := strings.SplitN(urlPart, "?", 2)
+	mainPart := parts[0]
+	
+	// Extract SSL mode from params
+	sslMode := "disable" // default
+	if len(parts) > 1 {
+		params := parts[1]
+		if strings.Contains(params, "sslmode=") {
+			for _, param := range strings.Split(params, "&") {
+				if strings.HasPrefix(param, "sslmode=") {
+					sslMode = strings.TrimPrefix(param, "sslmode=")
+					break
+				}
+			}
+		}
+	}
+	
+	// Split user:pass@host:port/dbname
+	atParts := strings.SplitN(mainPart, "@", 2)
+	if len(atParts) != 2 {
+		return nil, fmt.Errorf("invalid database URL format - missing @ separator")
+	}
+	
+	// Extract user:password
+	auth := atParts[0]
+	userPassParts := strings.SplitN(auth, ":", 2)
+	if len(userPassParts) != 2 {
+		return nil, fmt.Errorf("invalid database URL format - missing password")
+	}
+	username := userPassParts[0]
+	password := userPassParts[1]
+	
+	// Extract host:port/dbname
+	hostDbPart := atParts[1]
+	slashParts := strings.SplitN(hostDbPart, "/", 2)
+	if len(slashParts) != 2 {
+		return nil, fmt.Errorf("invalid database URL format - missing database name")
+	}
+	
+	hostPort := slashParts[0]
+	dbName := slashParts[1]
+	
+	// Extract host and port
+	host := "localhost"
+	port := 5432
+	
+	if colonIdx := strings.LastIndex(hostPort, ":"); colonIdx != -1 {
+		host = hostPort[:colonIdx]
+		portStr := hostPort[colonIdx+1:]
+		if p, err := strconv.Atoi(portStr); err == nil {
+			port = p
+		}
+	} else {
+		host = hostPort
+	}
+	
+	// Create and return DatabaseConfig
+	config := &DatabaseConfig{
+		Host:            host,
+		Port:            port,
+		Name:            dbName,
+		Username:        username,
+		Password:        password,
+		SSLMode:         sslMode,
+		MaxConnections:  25,
+		ConnectTimeout:  10 * time.Second,
+		MaxIdleConns:    5,
+		MaxOpenConns:    25,
+		ConnMaxLifetime: time.Hour,
+	}
+	
+	log.Printf("INFO: Extracted database config - Host: %s, Port: %d, User: %s, DB: %s, SSL: %s", 
+		config.Host, config.Port, config.Username, config.Name, config.SSLMode)
+	
+	return config, nil
 }
