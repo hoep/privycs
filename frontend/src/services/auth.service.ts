@@ -58,6 +58,42 @@ class AuthService {
     }
   }
 
+  async verifyTOTP(intermediateToken: string, code: string): Promise<AuthResponse> {
+    const response = await fetch(`${this.baseURL}/mfa/totp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${intermediateToken}`,
+      },
+      body: JSON.stringify({ code }),
+    })
+
+    if (!response.ok) {
+      const error = await response.json()
+      throw new Error(error.message || 'TOTP verification failed')
+    }
+
+    return response.json()
+  }
+
+  async verifyBackupCode(intermediateToken: string, code: string): Promise<AuthResponse> {
+    const response = await fetch(`${this.baseURL}/mfa/backup-code`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${intermediateToken}`,
+      },
+      body: JSON.stringify({ code }),
+    })
+
+    if (!response.ok) {
+      const error = await response.json()
+      throw new Error(error.message || 'Backup code verification failed')
+    }
+
+    return response.json()
+  }
+
   async refreshToken(refreshToken: string): Promise<AuthResponse> {
     const response = await fetch(`${this.baseURL}/refresh`, {
       method: 'POST',

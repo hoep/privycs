@@ -31,6 +31,11 @@ export const useAuthStore = defineStore('auth', () => {
     return user.value?.permissions?.includes(permission) || false
   })
   
+  // MFA state
+  const requiresMFA = ref(false)
+  const intermediateToken = ref<string | null>(null)
+  const availableMFAMethods = ref<string[]>([])
+
   // Actions
   async function login(credentials: LoginCredentials) {
     isLoading.value = true
@@ -43,23 +48,16 @@ export const useAuthStore = defineStore('auth', () => {
         throw new Error(response.message)
       }
       
-      // Store tokens
-      token.value = response.token
-      refreshToken.value = response.refresh_token
-      user.value = response.user
+      // Check if MFA is required
+      if (response.requires_mfa) {
+        requiresMFA.value = true
+        intermediateToken.value = response.token
+        availableMFAMethods.value = response.available_methods || []
+        return response
+      }
       
-      // Save to localStorage
-      localStorage.setItem('auth-token', response.token)
-      localStorage.setItem('refresh-token', response.refresh_token)
-      localStorage.setItem('user', JSON.stringify(response.user))
-      
-      // Load user avatar after login
-      await loadUserAvatar()
-      
-      // Redirect to intended route or dashboard
-      const redirect = router.currentRoute.value.query.redirect as string
-      router.push(redirect || '/dashboard')
-      
+      // Complete login
+      await completeLogin(response)
       return response
     } catch (err: any) {
       error.value = err.message || 'Login failed'
@@ -67,6 +65,67 @@ export const useAuthStore = defineStore('auth', () => {
     } finally {
       isLoading.value = false
     }
+  }
+
+  async function verifyMFA(method: string, code: string) {
+    isLoading.value = true
+    error.value = null
+    
+    try {
+      let response
+      
+      if (method === 'totp') {
+        response = await authService.verifyTOTP(intermediateToken.value!, code)
+      } else if (method === 'backup-code') {
+        response = await authService.verifyBackupCode(intermediateToken.value!, code)
+      } else {
+        throw new Error('Unsupported MFA method')
+      }
+      
+      if (!response.success) {
+        throw new Error(response.message)
+      }
+      
+      // Complete login with MFA token
+      await completeLogin({
+        success: true,
+        token: response.token,
+        refresh_token: response.refresh_token || null,
+        user: response.user || null,
+        message: response.message
+      })
+      
+      // Reset MFA state
+      requiresMFA.value = false
+      intermediateToken.value = null
+      availableMFAMethods.value = []
+      
+      return response
+    } catch (err: any) {
+      error.value = err.message || 'MFA verification failed'
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  async function completeLogin(response: any) {
+    // Store tokens
+    token.value = response.token
+    refreshToken.value = response.refresh_token
+    user.value = response.user
+    
+    // Save to localStorage
+    localStorage.setItem('auth-token', response.token)
+    localStorage.setItem('refresh-token', response.refresh_token)
+    localStorage.setItem('user', JSON.stringify(response.user))
+    
+    // Load user avatar after login
+    await loadUserAvatar()
+    
+    // Redirect to intended route or dashboard
+    const redirect = router.currentRoute.value.query.redirect as string
+    router.push(redirect || '/dashboard')
   }
   
   async function logout(skipApiCall = false) {
@@ -245,6 +304,9 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     isLoading,
     error,
+    requiresMFA,
+    intermediateToken,
+    availableMFAMethods,
     
     // Computed
     isAuthenticated,
@@ -254,6 +316,7 @@ export const useAuthStore = defineStore('auth', () => {
     
     // Actions
     login,
+    verifyMFA,
     logout,
     silentLogout,
     register,

@@ -1,0 +1,79 @@
+package main
+
+import (
+	"database/sql"
+	"log"
+
+	"github.com/gorilla/mux"
+)
+
+// TOTPIntegration handles TOTP API integration with the Gateway
+type TOTPIntegration struct {
+	totpApi *TOTPApi
+}
+
+// NewTOTPIntegration creates a new TOTP integration instance
+func NewTOTPIntegration(gateway *Gateway) *TOTPIntegration {
+	totpApi := NewTOTPApi(func() *sql.DB {
+		if gateway.connectionPool != nil {
+			return gateway.connectionPool.GetDB()
+		}
+		if gateway.dbManager != nil {
+			return gateway.dbManager.GetDB()
+		}
+		return nil
+	}, gateway)
+
+	return &TOTPIntegration{
+		totpApi: totpApi,
+	}
+}
+
+// RegisterTOTPRoutes registers TOTP API routes with the main gateway router
+func (ti *TOTPIntegration) RegisterTOTPRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	log.Println("Registering TOTP MFA API endpoints...")
+
+	// TOTP Setup Routes (require authentication)
+	router.HandleFunc("/api/v1/user/mfa/totp/setup",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(ti.totpApi.SetupTOTP))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/user/mfa/totp/verify",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(ti.totpApi.VerifyTOTP))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/user/mfa/totp/disable",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(ti.totpApi.DisableTOTP))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/user/mfa/totp/status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(ti.totpApi.GetTOTPStatus))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/user/mfa/backup-codes",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(ti.totpApi.GetBackupCodes))))).Methods("GET", "OPTIONS")
+
+	// TOTP Challenge Routes (public during login flow)
+	router.HandleFunc("/api/v1/auth/mfa/totp",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(ti.totpApi.TOTPChallenge)))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/auth/mfa/backup-code",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(ti.totpApi.BackupCodeChallenge)))).Methods("POST", "OPTIONS")
+
+	log.Println("TOTP MFA API endpoints registered successfully")
+}

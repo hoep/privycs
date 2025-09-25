@@ -110,22 +110,19 @@ func (s *AuthSeeder) createNewUser(id, email, password, role, firstName, lastNam
 	return nil
 }
 
-// updateExistingUser updates an existing user
+// updateExistingUser updates an existing user (WITHOUT changing password)
 func (s *AuthSeeder) updateExistingUser(userID, password, role, firstName, lastName string, isActive bool) error {
-	// Hash password using auth service
-	hashedPassword, err := s.authService.HashPassword(password)
-	if err != nil {
-		return fmt.Errorf("failed to hash password for user %s: %w", userID, err)
-	}
-
+	// NOTE: We intentionally do NOT update the password for existing users
+	// to preserve user-changed passwords across gateway restarts
+	
 	query := `
 		UPDATE users 
-		SET password_hash = $1, role = $2, first_name = $3, last_name = $4, 
-		    is_active = $5, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-		WHERE id = $6
+		SET role = $1, first_name = $2, last_name = $3, 
+		    is_active = $4, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $5
 	`
 
-	_, err = s.getDB().Exec(query, hashedPassword, role, firstName, lastName, isActive, userID)
+	_, err := s.getDB().Exec(query, role, firstName, lastName, isActive, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update user %s: %w", userID, err)
 	}

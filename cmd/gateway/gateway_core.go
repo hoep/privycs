@@ -573,6 +573,11 @@ func (g *Gateway) Start() error {
 		userSettingsAPI := NewUserSettingsAPI(func() *sql.DB { return g.connectionPool.GetDB() }, g)
 		userSettingsAPI.RegisterUserSettingsRoutes(router)
 		log.Println("User Settings API endpoints registered")
+		
+		// TOTP MFA API endpoints
+		totpIntegration := NewTOTPIntegration(g)
+		totpIntegration.RegisterTOTPRoutes(router, authMiddleware)
+		log.Println("TOTP MFA API endpoints registered")
 
 		// Configuration API endpoints (protected) - using dedicated ConfigAPIHandler
 		configAPIHandler := NewConfigAPIHandler()

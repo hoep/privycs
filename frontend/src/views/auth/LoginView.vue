@@ -1,6 +1,24 @@
 <template>
   <div class="w-full max-w-md">
-    <form @submit.prevent="handleSubmit" class="space-y-6">
+    <!-- MFA Challenge Form -->
+    <div v-if="authStore.requiresMFA" class="space-y-6">
+      <MFAChallenge
+        :available-methods="authStore.availableMFAMethods"
+        :is-loading="authStore.isLoading"
+        :error="authStore.error"
+        @submit="handleMFASubmit"
+        @error="handleMFAError"
+      />
+      <button
+        @click="resetLogin"
+        class="w-full text-center text-sm text-text-secondary hover:text-text"
+      >
+        ← Back to login
+      </button>
+    </div>
+
+    <!-- Regular Login Form -->
+    <form v-else @submit.prevent="handleSubmit" class="space-y-6">
       <div>
         <label for="email" class="block text-sm font-medium text-text-secondary">
           Email address
@@ -159,6 +177,7 @@ import { ref, reactive } from 'vue'
 import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import { useAuthStore } from '@/stores/auth'
 import type { LoginCredentials } from '@/types/auth'
+import MFAChallenge from '@/components/auth/MFAChallenge.vue'
 
 // Store
 const authStore = useAuthStore()
@@ -226,5 +245,27 @@ const fillDemo = (type: 'admin' | 'user') => {
     form.email = 'user@privycs.com'
     form.password = 'user123'
   }
+}
+
+// Handle MFA submission
+const handleMFASubmit = async (payload: { method: string; code: string }) => {
+  try {
+    await authStore.verifyMFA(payload.method, payload.code)
+  } catch (error) {
+    console.error('MFA verification error:', error)
+  }
+}
+
+// Handle MFA errors
+const handleMFAError = (error: string) => {
+  authStore.error = error
+}
+
+// Reset to login form
+const resetLogin = () => {
+  authStore.requiresMFA = false
+  authStore.intermediateToken = null
+  authStore.availableMFAMethods = []
+  authStore.error = null
 }
 </script>

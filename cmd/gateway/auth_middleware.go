@@ -125,12 +125,16 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			if token != "" {
+				log.Printf("DEBUG: OptionalAuthentication processing token: %s", token[:50]+"...")
 				// Validate token if provided
 				claims, err := am.gateway.ValidateAuthToken(token)
 				if err == nil {
+					log.Printf("DEBUG: Token validation successful, claims: %+v", claims)
 					// Add valid claims to context
 					ctx := context.WithValue(r.Context(), "user_claims", claims)
 					r = r.WithContext(ctx)
+				} else {
+					log.Printf("DEBUG: Token validation failed: %v", err)
 				}
 				// Continue even if token validation fails for optional auth
 			}

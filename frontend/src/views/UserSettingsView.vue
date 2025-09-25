@@ -289,12 +289,215 @@
                 </div>
 
                 <!-- Two-Factor Authentication -->
-                <div class="flex items-center justify-between">
-                  <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Two-Factor Authentication</h3>
-                    <p class="text-sm/6 text-text-secondary">Add an extra layer of security to your account</p>
+                <div>
+                  <h3 class="text-sm/6 font-semibold text-text">Two-Factor Authentication (TOTP)</h3>
+                  <p class="mt-1 text-sm/6 text-text-secondary">Add an extra layer of security using Google Authenticator or similar TOTP apps</p>
+                  
+                  <!-- TOTP Status -->
+                  <div v-if="!showTOTPSetup" class="mt-4 p-4 rounded-lg border" :class="totpStatus.enabled ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800' : 'bg-yellow-50 border-yellow-200 dark:bg-yellow-900/20 dark:border-yellow-800'">
+                    <div class="flex">
+                      <div class="flex-shrink-0">
+                        <ShieldCheckIcon v-if="totpStatus.enabled" class="h-5 w-5 text-green-400" aria-hidden="true" />
+                        <ExclamationTriangleIcon v-else class="h-5 w-5 text-yellow-400" aria-hidden="true" />
+                      </div>
+                      <div class="ml-3">
+                        <h4 class="text-sm font-medium" :class="totpStatus.enabled ? 'text-green-800 dark:text-green-200' : 'text-yellow-800 dark:text-yellow-200'">
+                          {{ totpStatus.enabled ? 'TOTP Enabled' : 'TOTP Not Enabled' }}
+                        </h4>
+                        <div class="mt-2 text-sm" :class="totpStatus.enabled ? 'text-green-700 dark:text-green-300' : 'text-yellow-700 dark:text-yellow-300'">
+                          <p v-if="totpStatus.enabled">
+                            Two-factor authentication is active. Your account is secured with TOTP.
+                            {{ totpStatus.hasBackupCodes ? 'Backup codes are available.' : 'Consider generating backup codes.' }}
+                          </p>
+                          <p v-else>
+                            Your account is not protected by two-factor authentication. Enable TOTP for enhanced security.
+                          </p>
+                        </div>
+                        <div class="mt-3 space-x-3">
+                          <button
+                            v-if="!totpStatus.enabled"
+                            @click="startTOTPSetup"
+                            type="button"
+                            class="text-sm font-medium text-green-800 dark:text-green-200 hover:text-green-900 dark:hover:text-green-100"
+                          >
+                            Enable TOTP →
+                          </button>
+                          <template v-else>
+                            <button
+                              @click="showBackupCodes"
+                              type="button"
+                              class="text-sm font-medium text-green-800 dark:text-green-200 hover:text-green-900 dark:hover:text-green-100"
+                            >
+                              View Backup Codes
+                            </button>
+                            <button
+                              @click="disableTOTP"
+                              type="button"
+                              class="text-sm font-medium text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                            >
+                              Disable TOTP
+                            </button>
+                          </template>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <button type="button" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-text hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">Enable 2FA</button>
+
+                  <!-- TOTP Setup Wizard -->
+                  <div v-if="showTOTPSetup" class="mt-4 p-6 bg-surface-secondary rounded-lg border border-border">
+                    <div class="mb-6">
+                      <h4 class="text-base font-semibold text-text">Setup TOTP Authentication</h4>
+                      <p class="mt-1 text-sm text-text-secondary">Follow these steps to enable two-factor authentication</p>
+                    </div>
+
+                    <!-- Step 1: Generate QR Code -->
+                    <div v-if="totpSetupStep === 1" class="space-y-4">
+                      <div class="flex items-center space-x-2 text-sm text-text-secondary">
+                        <span class="flex items-center justify-center w-6 h-6 rounded-full bg-primary-600 text-white text-xs font-medium">1</span>
+                        <span>Scan QR Code with your authenticator app</span>
+                      </div>
+                      
+                      <div v-if="totpSetupData" class="text-center">
+                        <div class="mb-4 flex justify-center">
+                          <img :src="totpSetupData.qr_code_url" alt="TOTP QR Code" class="w-48 h-48 border border-border rounded-lg" />
+                        </div>
+                        <p class="text-sm text-text-secondary mb-2">Can't scan? Enter this secret key manually in your authenticator app:</p>
+                        <div class="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg border">
+                          <p class="text-xs text-text-tertiary mb-1">Secret Key (Base32):</p>
+                          <code class="text-sm font-mono text-text break-all select-all">{{ totpSetupData.manual_entry_key }}</code>
+                        </div>
+                        <p class="text-xs text-text-tertiary mt-2">
+                          Copy this secret key and paste it into your authenticator app (Google Authenticator, Authy, etc.)
+                        </p>
+                      </div>
+
+                      <div v-if="!totpSetupData && !setupLoading" class="text-center">
+                        <button
+                          @click="generateTOTPSecret"
+                          type="button"
+                          class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md"
+                        >
+                          Generate QR Code
+                        </button>
+                      </div>
+
+                      <div v-if="setupLoading" class="flex justify-center">
+                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+                      </div>
+
+                      <div v-if="totpSetupData" class="flex justify-end space-x-3">
+                        <button
+                          @click="cancelTOTPSetup"
+                          type="button"
+                          class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border-secondary rounded-md"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          @click="totpSetupStep = 2"
+                          type="button"
+                          class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md"
+                        >
+                          Next: Verify Code
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Step 2: Verify TOTP Code -->
+                    <div v-if="totpSetupStep === 2" class="space-y-4">
+                      <div class="flex items-center space-x-2 text-sm text-text-secondary">
+                        <span class="flex items-center justify-center w-6 h-6 rounded-full bg-primary-600 text-white text-xs font-medium">2</span>
+                        <span>Verify your authenticator app</span>
+                      </div>
+
+                      <div>
+                        <label for="totp-verify-code" class="block text-sm font-medium text-text">
+                          Enter the 6-digit code from your authenticator app
+                        </label>
+                        <div class="mt-2">
+                          <input
+                            type="text"
+                            id="totp-verify-code"
+                            v-model="totpVerificationCode"
+                            maxlength="6"
+                            placeholder="123456"
+                            class="block w-full rounded-md bg-background px-3 py-2 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+                          />
+                        </div>
+                      </div>
+
+                      <div class="flex justify-between space-x-3">
+                        <button
+                          @click="totpSetupStep = 1"
+                          type="button"
+                          class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border-secondary rounded-md"
+                        >
+                          Back
+                        </button>
+                        <div class="space-x-3">
+                          <button
+                            @click="cancelTOTPSetup"
+                            type="button"
+                            class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border-secondary rounded-md"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            @click="verifyTOTPSetup"
+                            :disabled="!totpVerificationCode || totpVerificationCode.length !== 6 || verificationLoading"
+                            type="button"
+                            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <span v-if="!verificationLoading">Complete Setup</span>
+                            <span v-else class="flex items-center">
+                              <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                              </svg>
+                              Verifying...
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Step 3: Success & Backup Codes -->
+                    <div v-if="totpSetupStep === 3" class="space-y-4">
+                      <div class="flex items-center space-x-2 text-sm text-green-600 dark:text-green-400">
+                        <CheckIcon class="w-6 h-6 p-1 rounded-full bg-green-100 dark:bg-green-900" />
+                        <span>TOTP authentication enabled successfully!</span>
+                      </div>
+
+                      <div v-if="totpSetupData && totpSetupData.backup_codes" class="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                        <h5 class="font-medium text-yellow-800 dark:text-yellow-200 mb-2">Important: Save Your Backup Codes</h5>
+                        <p class="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
+                          Store these backup codes in a safe place. Each can only be used once if you lose access to your authenticator app.
+                        </p>
+                        <div class="grid grid-cols-2 gap-2 font-mono text-sm bg-white dark:bg-gray-800 p-3 rounded border">
+                          <div v-for="code in totpSetupData.backup_codes" :key="code" class="text-text">
+                            {{ code }}
+                          </div>
+                        </div>
+                        <button
+                          @click="downloadBackupCodes"
+                          type="button"
+                          class="mt-3 text-sm font-medium text-yellow-800 dark:text-yellow-200 hover:text-yellow-900 dark:hover:text-yellow-100"
+                        >
+                          Download Backup Codes
+                        </button>
+                      </div>
+
+                      <div class="flex justify-end">
+                        <button
+                          @click="completeTOTPSetup"
+                          type="button"
+                          class="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 rounded-md"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Session Settings -->
@@ -948,6 +1151,219 @@ const onTimezoneSelect = (timezone) => {
   saveSettings({ timezone })
 }
 
+// TOTP state
+const totpStatus = ref({
+  enabled: false,
+  hasBackupCodes: false
+})
+const showTOTPSetup = ref(false)
+const totpSetupStep = ref(1)
+const totpSetupData = ref(null)
+const totpVerificationCode = ref('')
+const setupLoading = ref(false)
+const verificationLoading = ref(false)
+
+// TOTP functions
+const loadTOTPStatus = async () => {
+  try {
+    const response = await apiRequest('/api/v1/user/mfa/totp/status')
+    const data = await response.json()
+    
+    if (data.success) {
+      totpStatus.value = {
+        enabled: data.totp_enabled || false,
+        hasBackupCodes: data.has_backup_codes || false
+      }
+    }
+  } catch (error) {
+    console.error('Failed to load TOTP status:', error)
+  }
+}
+
+const startTOTPSetup = () => {
+  showTOTPSetup.value = true
+  totpSetupStep.value = 1
+  totpSetupData.value = null
+  totpVerificationCode.value = ''
+}
+
+const generateTOTPSecret = async () => {
+  setupLoading.value = true
+  try {
+    const response = await apiRequest('/api/v1/user/mfa/totp/setup', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: user?.email || profileForm.value.email
+      })
+    })
+    
+    const data = await response.json()
+    
+    if (data.success) {
+      totpSetupData.value = data
+      addToast({
+        type: 'success',
+        title: 'TOTP QR Code Generated',
+        message: 'Scan the QR code with your authenticator app.',
+        duration: 5000
+      })
+    } else {
+      throw new Error(data.message || 'Failed to generate TOTP secret')
+    }
+  } catch (error) {
+    console.error('TOTP setup error:', error)
+    addToast({
+      type: 'error',
+      title: 'TOTP Setup Error',
+      message: error.message || 'Failed to generate TOTP secret. Please try again.',
+      duration: 5000
+    })
+  } finally {
+    setupLoading.value = false
+  }
+}
+
+const verifyTOTPSetup = async () => {
+  if (!totpVerificationCode.value || totpVerificationCode.value.length !== 6) {
+    addToast({
+      type: 'error',
+      title: 'Invalid Code',
+      message: 'Please enter a valid 6-digit TOTP code.',
+      duration: 5000
+    })
+    return
+  }
+
+  verificationLoading.value = true
+  try {
+    const response = await apiRequest('/api/v1/user/mfa/totp/verify', {
+      method: 'POST',
+      body: JSON.stringify({
+        code: totpVerificationCode.value
+      })
+    })
+    
+    const data = await response.json()
+    
+    if (data.success) {
+      totpSetupStep.value = 3
+      await loadTOTPStatus()
+      addToast({
+        type: 'success',
+        title: 'TOTP Enabled',
+        message: 'Two-factor authentication has been successfully enabled.',
+        duration: 5000
+      })
+    } else {
+      throw new Error(data.message || 'TOTP verification failed')
+    }
+  } catch (error) {
+    console.error('TOTP verification error:', error)
+    addToast({
+      type: 'error',
+      title: 'Verification Failed',
+      message: error.message || 'Invalid TOTP code. Please try again.',
+      duration: 5000
+    })
+  } finally {
+    verificationLoading.value = false
+  }
+}
+
+const completeTOTPSetup = () => {
+  showTOTPSetup.value = false
+  totpSetupStep.value = 1
+  totpSetupData.value = null
+  totpVerificationCode.value = ''
+}
+
+const cancelTOTPSetup = () => {
+  showTOTPSetup.value = false
+  totpSetupStep.value = 1
+  totpSetupData.value = null
+  totpVerificationCode.value = ''
+}
+
+const disableTOTP = async () => {
+  if (!confirm('Are you sure you want to disable two-factor authentication? This will reduce your account security.')) {
+    return
+  }
+
+  try {
+    const response = await apiRequest('/api/v1/user/mfa/totp/disable', {
+      method: 'POST'
+    })
+    
+    const data = await response.json()
+    
+    if (data.success) {
+      await loadTOTPStatus()
+      addToast({
+        type: 'success',
+        title: 'TOTP Disabled',
+        message: 'Two-factor authentication has been disabled.',
+        duration: 5000
+      })
+    } else {
+      throw new Error(data.message || 'Failed to disable TOTP')
+    }
+  } catch (error) {
+    console.error('TOTP disable error:', error)
+    addToast({
+      type: 'error',
+      title: 'Disable TOTP Error',
+      message: error.message || 'Failed to disable TOTP. Please try again.',
+      duration: 5000
+    })
+  }
+}
+
+const showBackupCodes = async () => {
+  try {
+    const response = await apiRequest('/api/v1/user/mfa/backup-codes')
+    const data = await response.json()
+    
+    if (data.success && data.backup_codes) {
+      // Show backup codes in a modal or dedicated view
+      const codes = data.backup_codes.join('\n')
+      alert(`Your backup codes:\n\n${codes}\n\nSave these codes in a secure location.`)
+    } else {
+      throw new Error(data.message || 'No backup codes available')
+    }
+  } catch (error) {
+    console.error('Backup codes error:', error)
+    addToast({
+      type: 'error',
+      title: 'Backup Codes Error',
+      message: error.message || 'Failed to retrieve backup codes.',
+      duration: 5000
+    })
+  }
+}
+
+const downloadBackupCodes = () => {
+  if (totpSetupData.value && totpSetupData.value.backup_codes) {
+    const codes = totpSetupData.value.backup_codes.join('\n')
+    const blob = new Blob([`Privycs Backup Codes\nGenerated: ${new Date().toISOString()}\n\n${codes}\n\nImportant: Store these codes securely. Each code can only be used once.`], 
+      { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `privycs-backup-codes-${new Date().toISOString().split('T')[0]}.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    
+    addToast({
+      type: 'success',
+      title: 'Backup Codes Downloaded',
+      message: 'Your backup codes have been downloaded. Store them securely.',
+      duration: 5000
+    })
+  }
+}
+
 
 // Load profile information from backend
 const loadProfile = async () => {
@@ -1090,7 +1506,8 @@ const userTabs = [
 onMounted(async () => {
   await Promise.all([
     loadSettings(),
-    loadProfile()
+    loadProfile(),
+    loadTOTPStatus()
   ])
 })
 </script>
