@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // UserSettings represents user preferences and settings
@@ -89,6 +90,14 @@ func (api *UserSettingsAPI) RegisterUserSettingsRoutes(router *mux.Router) {
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(api.UpdateUserProfile))))).Methods("PUT", "OPTIONS")
+	
+	// Change Password endpoint - require authentication
+	router.HandleFunc("/api/v1/user/change-password", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(api.ChangePassword))))).Methods("POST", "OPTIONS")
+	
 }
 
 // GetUserSettings retrieves user settings
@@ -526,5 +535,104 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Profile updated successfully",
+	})
+}
+
+// ChangePasswordRequest represents the request structure for password change
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// ChangePassword handles user password change
+func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	// Get user claims from context
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		log.Printf("ERROR: Failed to get user claims from context")
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	userID := claims.UserID
+
+	// Parse request body
+	var req ChangePasswordRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("ERROR: Failed to decode password change request: %v", err)
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Validate request
+	if req.CurrentPassword == "" || req.NewPassword == "" {
+		log.Printf("ERROR: Missing required fields in password change request")
+		http.Error(w, "Current password and new password are required", http.StatusBadRequest)
+		return
+	}
+
+	// Validate new password strength (basic validation)
+	if len(req.NewPassword) < 8 {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "New password must be at least 8 characters long",
+		})
+		return
+	}
+
+	// Get current password hash from database
+	var currentHashedPassword string
+	query := `SELECT password_hash FROM users WHERE id = $1`
+	err := api.getDB().QueryRow(query, userID).Scan(&currentHashedPassword)
+	
+	if err != nil {
+		log.Printf("ERROR: Failed to retrieve user password for verification: %v", err)
+		http.Error(w, "Failed to verify current password", http.StatusInternalServerError)
+		return
+	}
+
+	// Verify current password using bcrypt
+	err = bcrypt.CompareHashAndPassword([]byte(currentHashedPassword), []byte(req.CurrentPassword))
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Current password is incorrect",
+		})
+		return
+	}
+
+	// Hash the new password with bcrypt
+	hashedNewPassword, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		log.Printf("ERROR: Failed to hash new password: %v", err)
+		http.Error(w, "Failed to process new password", http.StatusInternalServerError)
+		return
+	}
+
+	// Update password in database with hashed password
+	updateQuery := `
+		UPDATE users 
+		SET password_hash = $1, password_changed_at = NOW(), updated_at = NOW()
+		WHERE id = $2
+	`
+	
+	_, err = api.getDB().Exec(updateQuery, string(hashedNewPassword), userID)
+	
+	if err != nil {
+		log.Printf("ERROR: Failed to update user password: %v", err)
+		http.Error(w, "Failed to update password", http.StatusInternalServerError)
+		return
+	}
+
+	// Log successful password change (without logging the actual passwords)
+	log.Printf("Password successfully changed for user %s", userID)
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Password changed successfully",
 	})
 }

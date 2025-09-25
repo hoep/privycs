@@ -1,7 +1,7 @@
 <template>
-  <Menu as="div" class="relative">
+  <Menu as="div" class="relative" v-slot="{ close }">
     <MenuButton
-      class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary transition-colors"
+      class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary/80 dark:hover:bg-white/10 transition-colors"
     >
       <UserAvatar 
         :first-name="user?.firstName || user?.first_name || ''"
@@ -12,73 +12,60 @@
     </MenuButton>
     
     <Transition
-      enter-active-class="transition duration-100 ease-out"
-      enter-from-class="transform scale-95 opacity-0"
-      enter-to-class="transform scale-100 opacity-100"
-      leave-active-class="transition duration-75 ease-in"
-      leave-from-class="transform scale-100 opacity-100"
-      leave-to-class="transform scale-95 opacity-0"
+      enter-active-class="transition ease-out duration-100"
+      enter-from-class="transform opacity-0 scale-95"
+      enter-to-class="transform opacity-100 scale-100"
+      leave-active-class="transition ease-in duration-75"
+      leave-from-class="transform opacity-100 scale-100"
+      leave-to-class="transform opacity-0 scale-95"
     >
       <MenuItems
-        class="absolute right-0 mt-2 w-56 origin-top-right rounded-md bg-surface shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none z-50"
+        class="absolute right-0 z-50 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface shadow-lg ring-1 ring-border dark:ring-white/10 focus:outline-none"
       >
-        <div class="px-4 py-3 border-b border-border">
+        <div class="px-4 py-3">
           <p class="text-sm font-medium text-text">{{ userName }}</p>
           <p class="text-xs text-text-secondary truncate">{{ userEmail }}</p>
         </div>
         
         <div class="py-1">
           <MenuItem v-slot="{ active }">
-            <router-link
-              to="/profile"
+            <button
+              @click="() => { close(); $router.push('/user-settings'); }"
               :class="[
-                active ? 'bg-surface-secondary' : '',
-                'flex items-center px-4 py-2 text-sm text-text'
+                active ? 'bg-surface-secondary/80 dark:bg-white/5 text-text' : 'text-text-secondary',
+                'flex items-center w-full px-4 py-2 text-sm text-left'
               ]"
             >
-              <UserIcon class="mr-3 h-4 w-4 text-text-secondary" />
-              Your Profile
-            </router-link>
-          </MenuItem>
-          
-          <MenuItem v-slot="{ active }">
-            <router-link
-              to="/user-settings"
-              :class="[
-                active ? 'bg-surface-secondary' : '',
-                'flex items-center px-4 py-2 text-sm text-text'
-              ]"
-            >
-              <Cog6ToothIcon class="mr-3 h-4 w-4 text-text-secondary" />
+              <Cog6ToothIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 h-4 w-4']" />
               User Settings
-            </router-link>
+            </button>
           </MenuItem>
           
           <MenuItem v-slot="{ active }">
             <button
-              @click="toggleTheme"
+              @click="() => { toggleTheme(); close(); }"
               :class="[
-                active ? 'bg-surface-secondary' : '',
-                'flex items-center w-full px-4 py-2 text-sm text-text text-left'
+                active ? 'bg-surface-secondary/80 dark:bg-white/5 text-text' : 'text-text-secondary',
+                'flex items-center w-full px-4 py-2 text-sm text-left'
               ]"
             >
-              <MoonIcon v-if="!isDark" class="mr-3 h-4 w-4 text-text-secondary" />
-              <SunIcon v-else class="mr-3 h-4 w-4 text-text-secondary" />
+              <MoonIcon v-if="!isDark" :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 h-4 w-4']" />
+              <SunIcon v-else :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 h-4 w-4']" />
               {{ isDark ? 'Light Mode' : 'Dark Mode' }}
             </button>
           </MenuItem>
         </div>
         
-        <div class="border-t border-border py-1">
+        <div class="py-1">
           <MenuItem v-slot="{ active }">
             <button
-              @click="handleLogout"
+              @click="() => { handleLogout(); close(); }"
               :class="[
-                active ? 'bg-surface-secondary' : '',
-                'flex items-center w-full px-4 py-2 text-sm text-danger-600 text-left'
+                active ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300' : 'text-red-600 dark:text-red-400',
+                'flex items-center w-full px-4 py-2 text-sm text-left'
               ]"
             >
-              <ArrowLeftOnRectangleIcon class="mr-3 h-4 w-4" />
+              <ArrowLeftOnRectangleIcon :class="[active ? 'text-red-700 dark:text-red-300' : 'text-red-600 dark:text-red-400', 'mr-3 h-4 w-4']" />
               Sign out
             </button>
           </MenuItem>
@@ -89,7 +76,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { useAuthStore } from '@/stores/auth'

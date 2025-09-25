@@ -497,34 +497,34 @@
                 <div class="col-span-full">
                   <label for="db_password" class="block text-sm/6 font-medium text-text">Password</label>
                   <div class="mt-2 space-y-3">
-                    <div class="relative">
-                      <input 
-                        :type="showDatabasePassword ? 'text' : 'password'" 
-                        id="db_password" 
-                        v-model="systemConfig.database.password"
-                        @input="validatePassword"
-                        class="block w-full rounded-md bg-background px-3 py-1.5 pr-20 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
-                        placeholder="Enter database password"
-                      />
-                      <div class="absolute inset-y-0 right-0 flex items-center space-x-1 pr-3">
-                        <button 
-                          type="button"
-                          @click="generatePassword"
-                          :disabled="generatingPassword"
-                          class="text-text-tertiary hover:text-primary-500 disabled:opacity-50"
-                          title="Generate secure password"
-                        >
-                          <ArrowPathIcon :class="['h-4 w-4', generatingPassword ? 'animate-spin' : '']" />
-                        </button>
+                    <div class="flex gap-2">
+                      <div class="relative flex-1">
+                        <input 
+                          :type="showDatabasePassword ? 'text' : 'password'" 
+                          id="db_password" 
+                          v-model="systemConfig.database.password"
+                          @input="validatePassword"
+                          class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          placeholder="Enter database password"
+                        />
                         <button 
                           type="button"
                           @click="showDatabasePassword = !showDatabasePassword"
-                          class="text-text-tertiary hover:text-text-secondary"
+                          class="absolute inset-y-0 right-0 pr-3 flex items-center"
                         >
-                          <EyeIcon v-if="!showDatabasePassword" class="h-4 w-4" />
-                          <EyeSlashIcon v-else class="h-4 w-4" />
+                          <EyeIcon v-if="!showDatabasePassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                          <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        @click="generatePassword"
+                        :disabled="generatingPassword"
+                        class="px-4 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md transition-colors duration-200 flex items-center gap-2 disabled:opacity-50"
+                      >
+                        <ArrowPathIcon :class="['h-4 w-4', generatingPassword ? 'animate-spin' : '']" />
+                        Generate
+                      </button>
                     </div>
                     
                     <!-- Password Strength Indicator -->

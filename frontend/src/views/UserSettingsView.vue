@@ -175,38 +175,115 @@
                 <div>
                   <h3 class="text-sm/6 font-semibold text-text">Change Password</h3>
                   <div class="mt-4 space-y-4">
+                    <!-- Current Password -->
                     <div>
                       <label for="current-password" class="block text-sm/6 font-medium text-text">Current password</label>
-                      <div class="mt-2">
+                      <div class="mt-2 relative">
                         <input 
-                          type="password" 
+                          :type="showCurrentPassword ? 'text' : 'password'" 
                           name="current-password" 
                           id="current-password"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          v-model="currentPassword"
+                          class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          placeholder="Enter current password to enable changes"
                         />
+                        <button 
+                          type="button"
+                          @click="showCurrentPassword = !showCurrentPassword"
+                          class="absolute inset-y-0 right-0 pr-3 flex items-center"
+                        >
+                          <EyeIcon v-if="!showCurrentPassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                          <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                        </button>
                       </div>
+                      <p class="mt-1 text-xs text-text-secondary">Required to authorize password changes</p>
                     </div>
+                    
+                    <!-- New Password -->
                     <div>
                       <label for="new-password" class="block text-sm/6 font-medium text-text">New password</label>
-                      <div class="mt-2">
-                        <input 
-                          type="password" 
-                          name="new-password" 
-                          id="new-password"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
-                        />
+                      <div class="mt-2 flex gap-2">
+                        <div class="relative flex-1">
+                          <input 
+                            :type="showNewPassword ? 'text' : 'password'" 
+                            name="new-password" 
+                            id="new-password"
+                            v-model="newPassword"
+                            :disabled="!currentPassword"
+                            class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed" 
+                            placeholder="Enter new password"
+                          />
+                          <button 
+                            type="button"
+                            @click="showNewPassword = !showNewPassword"
+                            class="absolute inset-y-0 right-0 pr-3 flex items-center"
+                          >
+                            <EyeIcon v-if="!showNewPassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                            <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          @click="checkNewPasswordSecurity"
+                          :disabled="!newPassword"
+                          class="px-4 py-1.5 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md transition-colors duration-200 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Check
+                        </button>
                       </div>
+                      <p class="mt-1 text-xs text-text-secondary">Click "Check" to verify security against known breaches</p>
                     </div>
+                    
+                    <!-- Confirm New Password -->
                     <div>
                       <label for="confirm-password" class="block text-sm/6 font-medium text-text">Confirm new password</label>
-                      <div class="mt-2">
-                        <input 
-                          type="password" 
-                          name="confirm-password" 
-                          id="confirm-password"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
-                        />
+                      <div class="mt-2 flex gap-2">
+                        <div class="relative flex-1">
+                          <input 
+                            :type="showConfirmPassword ? 'text' : 'password'" 
+                            name="confirm-password" 
+                            id="confirm-password"
+                            v-model="confirmPassword"
+                            :disabled="!currentPassword"
+                            :class="[
+                              'block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border placeholder:text-text-tertiary focus:outline-none focus:ring-2 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed',
+                              passwordsMatch ? 'border-green-500 focus:ring-green-500 focus:border-green-500' : 
+                              (confirmPassword && newPassword && !passwordsMatch) ? 'border-red-500 focus:ring-red-500 focus:border-red-500' :
+                              'border-border focus:ring-primary-500 focus:border-primary-500'
+                            ]"
+                            placeholder="Confirm new password"
+                          />
+                          <button 
+                            type="button"
+                            @click="showConfirmPassword = !showConfirmPassword"
+                            class="absolute inset-y-0 right-0 pr-3 flex items-center"
+                          >
+                            <EyeIcon v-if="!showConfirmPassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                            <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                          </button>
+                        </div>
+                        <div class="w-20 flex items-center justify-center">
+                          <CheckIcon v-if="passwordsMatch && confirmPassword && newPassword" class="h-5 w-5 text-green-500" />
+                          <ExclamationTriangleIcon v-else-if="confirmPassword && newPassword && !passwordsMatch" class="h-5 w-5 text-red-500" />
+                        </div>
                       </div>
+                      <p class="mt-1 text-xs" :class="passwordsMatch && confirmPassword && newPassword ? 'text-green-600' : (confirmPassword && newPassword && !passwordsMatch) ? 'text-red-600' : 'text-text-secondary'">
+                        {{ passwordsMatch && confirmPassword && newPassword ? 'Passwords match' : 
+                           (confirmPassword && newPassword && !passwordsMatch) ? 'Passwords do not match' : 
+                           'Re-enter your new password' }}
+                      </p>
+                    </div>
+                    
+                    <!-- Save Button -->
+                    <div class="pt-4">
+                      <button
+                        type="button"
+                        @click="changePassword"
+                        :disabled="!canChangePassword"
+                        class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-md transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Change Password
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -227,7 +304,7 @@
                     <p class="text-sm/6 text-text-secondary">Automatically log out after inactivity</p>
                   </div>
                   <div class="grid grid-cols-1">
-                    <select v-model="sessionTimeout" @change="saveSessionTimeout" class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
+                    <select v-model="sessionTimeout" class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
                       <option value="5" selected>5 minutes</option>
                       <option value="15">15 minutes</option>
                       <option value="30">30 minutes</option>
@@ -453,11 +530,81 @@
       @close="showTimezoneModal = false"
       @select="onTimezoneSelect"
     />
+    <!-- Password Security Check Modal -->
+    <TransitionRoot as="template" :show="showPasswordModal">
+      <Dialog class="relative z-50" @close="showPasswordModal = false">
+        <TransitionChild 
+          as="template" 
+          enter="ease-out duration-300" 
+          enter-from="opacity-0" 
+          enter-to="" 
+          leave="ease-in duration-200" 
+          leave-from="" 
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-gray-900/50 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild 
+              as="template" 
+              enter="ease-out duration-300" 
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" 
+              enter-to=" translate-y-0 sm:scale-100" 
+              leave="ease-in duration-200" 
+              leave-from=" translate-y-0 sm:scale-100" 
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+                <div>
+                  <div class="mx-auto flex size-12 items-center justify-center rounded-full" :class="passwordCheckResult?.secure ? 'bg-green-500/10' : 'bg-red-500/10'">
+                    <CheckIcon v-if="passwordCheckResult?.secure" class="size-6 text-green-400" aria-hidden="true" />
+                    <ExclamationTriangleIcon v-else class="size-6 text-red-400" aria-hidden="true" />
+                  </div>
+                  <div class="mt-3 text-center sm:mt-5">
+                    <DialogTitle as="h3" class="text-base font-semibold text-text">
+                      {{ passwordCheckResult?.secure ? 'Password Secure' : 'Password Compromised' }}
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-text-secondary">
+                        {{ passwordCheckResult?.message || 'Checking password security...' }}
+                      </p>
+                      <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount" class="mt-3 p-3 bg-red-50 dark:bg-red-900/20 rounded-md">
+                        <p class="text-sm text-red-700 dark:text-red-300">
+                          This password has been found {{ passwordCheckResult.breachCount.toLocaleString() }} times in data breaches.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+                  <button 
+                    type="button" 
+                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 sm:col-start-2" 
+                    @click="showPasswordModal = false"
+                  >
+                    Got it
+                  </button>
+                  <button 
+                    type="button" 
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text ring-1 ring-border hover:bg-surface-tertiary sm:col-start-1 sm:mt-0" 
+                    @click="showPasswordModal = false"
+                  >
+                    Close
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { useAvatar } from '@/composables/useAvatar'
@@ -465,13 +612,18 @@ import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   UserIcon,
   ShieldCheckIcon,
   BellIcon,
   MoonIcon,
   SunIcon,
-  Cog6ToothIcon
+  Cog6ToothIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  CheckIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 import { ChevronDownIcon } from '@heroicons/vue/16/solid'
 
@@ -527,12 +679,38 @@ const isSaving = ref(false)
 // Timezone modal state
 const showTimezoneModal = ref(false)
 
+// Password change state  
+const currentPassword = ref('')
+const newPassword = ref('')
+const confirmPassword = ref('')
+const showCurrentPassword = ref(false)
+const showNewPassword = ref(false)
+const showConfirmPassword = ref(false)
+const showPasswordModal = ref(false)
+const passwordCheckResult = ref(null)
+const isChangingPassword = ref(false)
+
+// Password validation computed properties
+const passwordsMatch = computed(() => {
+  if (!newPassword.value || !confirmPassword.value) return false
+  return newPassword.value === confirmPassword.value
+})
+
+const canChangePassword = computed(() => {
+  return currentPassword.value && 
+         newPassword.value && 
+         confirmPassword.value && 
+         passwordsMatch.value &&
+         !isChangingPassword.value
+})
+
 // Session timeout setting (sync with settings)
 const sessionTimeout = computed({
   get: () => settings.value.session_timeout?.toString() || '5',
   set: (value) => {
     const numValue = value === 'never' ? null : parseInt(value)
     settings.value.session_timeout = numValue
+    // Auto-save when changed
     saveSettings({ session_timeout: numValue })
   }
 })
@@ -646,11 +824,130 @@ const saveAllSettings = async () => {
   }
 }
 
+// HaveIBeenPwned check for new password
+const checkNewPasswordSecurity = async () => {
+  if (!newPassword.value) {
+    addToast({
+      type: 'warning',
+      title: 'Password Check',
+      message: 'Please enter a new password to check.',
+      duration: 5000
+    })
+    return
+  }
+
+  showPasswordModal.value = true
+  passwordCheckResult.value = null
+
+  try {
+    // SHA-1 hash the password (HaveIBeenPwned uses SHA-1)
+    const encoder = new TextEncoder()
+    const data = encoder.encode(newPassword.value)
+    const hashBuffer = await crypto.subtle.digest('SHA-1', data)
+    const hashArray = new Uint8Array(hashBuffer)
+    const hashHex = Array.from(hashArray).map(byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase()
+    
+    // Use k-anonymity: send only first 5 characters of hash
+    const prefix = hashHex.substring(0, 5)
+    const suffix = hashHex.substring(5)
+    
+    // Call HaveIBeenPwned API
+    const response = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`)
+    const text = await response.text()
+    
+    // Check if our password hash suffix appears in the results
+    const lines = text.split('\n')
+    let breachCount = 0
+    
+    for (const line of lines) {
+      const [hashSuffix, count] = line.trim().split(':')
+      if (hashSuffix === suffix) {
+        breachCount = parseInt(count)
+        break
+      }
+    }
+    
+    passwordCheckResult.value = {
+      secure: breachCount === 0,
+      breachCount,
+      message: breachCount === 0 
+        ? 'Great! This password has not been found in any known data breaches.'
+        : `Warning! This password has been compromised in data breaches.`
+    }
+  } catch (error) {
+    console.error('Password security check failed:', error)
+    passwordCheckResult.value = {
+      secure: false,
+      message: 'Failed to check password security. Please try again.',
+      error: true
+    }
+  }
+}
+
+// Change password function
+const changePassword = async () => {
+  if (!canChangePassword.value) {
+    addToast({
+      type: 'error',
+      title: 'Password Change Error',
+      message: 'Please fill all fields correctly before changing password.',
+      duration: 5000
+    })
+    return
+  }
+
+  isChangingPassword.value = true
+
+  try {
+    const response = await apiRequest('/api/v1/user/change-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: currentPassword.value,
+        new_password: newPassword.value
+      })
+    })
+
+    const data = await response.json()
+
+    if (data.success) {
+      // Clear all password fields
+      currentPassword.value = ''
+      newPassword.value = ''
+      confirmPassword.value = ''
+      
+      addToast({
+        type: 'success',
+        title: 'Password Changed',
+        message: 'Your password has been successfully updated.',
+        duration: 5000
+      })
+    } else {
+      addToast({
+        type: 'error',
+        title: 'Password Change Failed',
+        message: data.message || 'Failed to change password. Please check your current password.',
+        duration: 5000
+      })
+    }
+  } catch (error) {
+    console.error('Password change error:', error)
+    addToast({
+      type: 'error',
+      title: 'Password Change Error',
+      message: 'Failed to change password. Please try again.',
+      duration: 5000
+    })
+  } finally {
+    isChangingPassword.value = false
+  }
+}
+
 // Timezone selection
 const onTimezoneSelect = (timezone) => {
   settings.value.timezone = timezone
   saveSettings({ timezone })
 }
+
 
 // Load profile information from backend
 const loadProfile = async () => {
@@ -788,4 +1085,12 @@ const userTabs = [
     icon: BellIcon
   }
 ]
+
+// Initialize component
+onMounted(async () => {
+  await Promise.all([
+    loadSettings(),
+    loadProfile()
+  ])
+})
 </script>
