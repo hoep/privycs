@@ -100,7 +100,6 @@ func (jm *JWTManager) ValidateToken(tokenString string) (*JWTRotationClaims, err
 			if jm.isSessionInvalidated(claims.SessionID) {
 				return nil, fmt.Errorf("session has been invalidated")
 			}
-			log.Printf("DEBUG: Token validated with previous secret (overlap period)")
 			return claims, nil
 		}
 	}
@@ -163,7 +162,6 @@ func (jm *JWTManager) GenerateToken(userID, email, role string, duration time.Du
 		return "", fmt.Errorf("failed to sign token: %w", err)
 	}
 
-	log.Printf("DEBUG: Generated new JWT token for user %s with session ID %s", userID, sessionID)
 	return tokenString, nil
 }
 
@@ -190,9 +188,8 @@ func (jm *JWTManager) InvalidateSession(sessionID, userID, reason string) {
 
 // isSessionInvalidated checks if a session has been invalidated
 func (jm *JWTManager) isSessionInvalidated(sessionID string) bool {
-	if invalidatedAt, exists := jm.invalidatedSessions[sessionID]; exists {
+	if _, exists := jm.invalidatedSessions[sessionID]; exists {
 		// Session was explicitly invalidated
-		log.Printf("DEBUG: Session %s was invalidated at %v", sessionID, invalidatedAt)
 		return true
 	}
 	return false
@@ -240,7 +237,6 @@ func (jm *JWTManager) cleanupInvalidatedSessions() {
 	}
 
 	if removedCount > 0 {
-		log.Printf("DEBUG: Cleaned up %d old session invalidations", removedCount)
 	}
 }
 

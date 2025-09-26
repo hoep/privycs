@@ -193,8 +193,8 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.removeItem('refresh-token')
       localStorage.removeItem('user')
       
-      // Redirect to login
-      router.push('/login')
+      // Force page refresh to ensure clean state for WebAuthn
+      window.location.href = '/login'
     }
   }
   
@@ -210,8 +210,8 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('refresh-token')
     localStorage.removeItem('user')
     
-    // Redirect to login
-    router.push('/login')
+    // Force page refresh to ensure clean state for WebAuthn
+    window.location.href = '/login'
   }
   
   async function register(userData: any) {

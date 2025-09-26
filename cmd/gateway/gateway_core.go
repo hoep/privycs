@@ -544,7 +544,6 @@ func (g *Gateway) Start() error {
 	// Alert system API endpoints
 
 	if g.dbManager != nil && g.dbManager.GetDB() != nil {
-		log.Println("DEBUG: Database is available, registering API endpoints")
 
 		alertsHandler := NewAlertsHandler(func() *sql.DB { return g.connectionPool.GetDB() })
 		alertsHandler.RegisterRoutes(router)

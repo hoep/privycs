@@ -261,7 +261,6 @@ func (g *Gateway) InitializeGatewayAuth() error {
 		}
 	}
 
-	log.Printf("DEBUG: WebAuthn configuration - RPID: %s, RPOrigin: %s", rpID, rpOrigin)
 	
 	passkeyService, err := NewPasskeyService(g, rpID, rpOrigin)
 	if err != nil {

@@ -23,12 +23,9 @@ func NewAuthMiddleware(gateway *Gateway) *AuthMiddleware {
 // RequireAuthentication middleware validates JWT Bearer tokens
 func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("DEBUG: RequireAuthentication for %s %s from %s", r.Method, r.URL.Path, r.RemoteAddr)
-		
 		// Extract Bearer token from Authorization header
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
-			log.Printf("DEBUG: Missing Authorization header for %s", r.URL.Path)
 			am.sendUnauthorized(w, "Missing Authorization header")
 			return
 		}
@@ -128,16 +125,12 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			if token != "" {
-				log.Printf("DEBUG: OptionalAuthentication processing token: %s", token[:50]+"...")
 				// Validate token if provided
 				claims, err := am.gateway.ValidateAuthToken(token)
 				if err == nil {
-					log.Printf("DEBUG: Token validation successful, claims: %+v", claims)
 					// Add valid claims to context
 					ctx := context.WithValue(r.Context(), "user_claims", claims)
 					r = r.WithContext(ctx)
-				} else {
-					log.Printf("DEBUG: Token validation failed: %v", err)
 				}
 				// Continue even if token validation fails for optional auth
 			}

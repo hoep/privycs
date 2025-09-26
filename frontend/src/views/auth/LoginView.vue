@@ -20,27 +20,59 @@
 
     <!-- Regular Login Form -->
     <div v-else class="space-y-6">
-      <!-- Passkey-First Login Strategy -->
-      <div v-if="showPasskeyLogin" class="space-y-4">
+      <!-- Usernameless Passkey Login First -->
+      <div class="space-y-4">
         <div class="text-center mb-4">
           <h3 class="text-lg font-semibold text-text mb-2">Welcome back!</h3>
-          <p class="text-sm text-text-secondary">Choose your preferred way to sign in</p>
+          <p class="text-sm text-text-secondary">Sign in with your passkey or password</p>
         </div>
-        <PasskeyLogin
-          :user-email="form.email"
-          :show-email-input="!form.email"
-          @success="handlePasskeySuccess"
-          @error="handlePasskeyError"
-        />
+        
+        <button
+          type="button"
+          @click="handleUsernamelessPasskey"
+          :disabled="passkeyLoading"
+          class="w-full flex justify-center items-center px-4 py-3 border-2 border-primary-300 rounded-lg text-sm font-medium text-primary-700 bg-primary-50 hover:bg-primary-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors duration-200"
+          :class="{ 'opacity-50 cursor-not-allowed': passkeyLoading }"
+        >
+          <svg
+            v-if="passkeyLoading"
+            class="animate-spin -ml-1 mr-3 h-5 w-5 text-primary-700"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"
+            ></circle>
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            ></path>
+          </svg>
+          <svg
+            v-else
+            class="h-5 w-5 mr-3 text-primary-700"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z"/>
+          </svg>
+          {{ passkeyLoading ? 'Authenticating...' : 'Sign in with Passkey' }}
+        </button>
         
         <div class="relative my-6">
           <div class="absolute inset-0 flex items-center">
             <div class="w-full border-t border-border"></div>
           </div>
           <div class="relative flex justify-center text-sm">
-            <span class="px-4 bg-background text-text-secondary border border-border rounded-full">
-              or use password instead
-            </span>
+            <span class="px-4 bg-background text-text-secondary">or use password</span>
           </div>
         </div>
       </div>
@@ -187,12 +219,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import { useAuthStore } from '@/stores/auth'
 import type { LoginCredentials } from '@/types/auth'
 import MFAChallenge from '@/components/auth/MFAChallenge.vue'
-import PasskeyLogin from '@/components/auth/PasskeyLogin.vue'
 
 // Store
 const authStore = useAuthStore()
@@ -205,7 +236,16 @@ const form = reactive<LoginCredentials>({
 })
 
 const showPassword = ref(false)
-const showPasskeyLogin = ref(true)
+const passkeyLoading = ref(false)
+
+// Ensure focus when component mounts (especially after logout)
+onMounted(() => {
+  // Force focus on the window when login page loads
+  setTimeout(() => {
+    window.focus()
+    document.body.focus()
+  }, 100)
+})
 
 // Form errors
 const errors = reactive({
@@ -266,18 +306,53 @@ const handleMFAError = (error: string) => {
   authStore.error = error
 }
 
-// Handle passkey login success
-const handlePasskeySuccess = async (loginData: any) => {
+// Handle usernameless passkey login - completely inline to preserve user activation
+const handleUsernamelessPasskey = async (event) => {
+  if (passkeyLoading.value) return
+  
+  // Don't prevent default - let browser handle user activation naturally
+  
+  passkeyLoading.value = true
+  authStore.error = ''
+  
   try {
-    await authStore.loginWithPasskey(loginData)
+    // Import API inline to minimize delay
+    const { passkeyApi } = await import('@/services/passkeyApi.js')
+    
+    // Call WebAuthn API directly in the same stack as user interaction
+    const response = await passkeyApi.authenticateWithUsernamelessPasskey()
+    
+    if (response.success) {
+      // Complete login with the authenticated user
+      await authStore.loginWithPasskey(response)
+    } else {
+      throw new Error(response.message || 'Passkey authentication failed')
+    }
   } catch (error) {
-    console.error('Passkey login success handler error:', error)
+    console.error('Usernameless passkey login error:', error)
+    let errorMessage = 'Passkey authentication failed'
+    
+    // Handle specific WebAuthn errors
+    if (error.name === 'NotAllowedError') {
+      errorMessage = 'Passkey authentication was cancelled or blocked'
+    }
+    
+    if (error.message.includes('cancelled') || error.message.includes('abort')) {
+      errorMessage = 'Passkey authentication was cancelled'
+    } else if (error.message.includes('not supported')) {
+      errorMessage = 'Passkeys are not supported on this device'
+    } else if (error.message.includes('timeout')) {
+      errorMessage = 'Passkey authentication timed out'
+    } else if (error.message.includes('network')) {
+      errorMessage = 'Network error during authentication'
+    } else if (error.message) {
+      errorMessage = error.message
+    }
+    
+    authStore.error = errorMessage
+  } finally {
+    passkeyLoading.value = false
   }
-}
-
-// Handle passkey login error
-const handlePasskeyError = (error: string) => {
-  authStore.error = error
 }
 
 // Reset to login form

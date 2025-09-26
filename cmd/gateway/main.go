@@ -86,8 +86,6 @@ func LoadConfig() (*GatewayConfig, error) {
 					escapedPass := url.QueryEscape(pass)
 					config.DatabaseURL = fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
 						user, escapedPass, host, int(port), name, sslMode)
-					
-					log.Printf("DEBUG: Built database URL with host=%s", host)
 				}
 
 				// Latency monitor configuration

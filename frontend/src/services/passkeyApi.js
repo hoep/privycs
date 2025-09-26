@@ -123,6 +123,33 @@ class PasskeyAPI {
     }
   }
 
+  // Begin usernameless passkey login (no email/username required)
+  async beginUsernamelessLogin(timeout = 30000) {
+    const body = {
+      usernameless: true
+    }
+
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), timeout)
+
+    try {
+      const response = await apiRequest('/api/v1/auth/passkey/login/begin', {
+        method: 'POST',
+        body: JSON.stringify(body),
+        signal: controller.signal
+      })
+
+      clearTimeout(timeoutId)
+      return await response.json()
+    } catch (error) {
+      clearTimeout(timeoutId)
+      if (error.name === 'AbortError') {
+        throw new Error('Request timed out. Please check your network connection.')
+      }
+      throw error
+    }
+  }
+
   // Finish passkey login
   async finishLogin(sessionId, userIdOrEmail, credential) {
     const body = {
@@ -134,6 +161,22 @@ class PasskeyAPI {
       body.email = userIdOrEmail
     } else {
       body.user_id = userIdOrEmail
+    }
+
+    const response = await apiRequest('/api/v1/auth/passkey/login/finish', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    })
+
+    return await response.json()
+  }
+
+  // Finish usernameless passkey login
+  async finishUsernamelessLogin(sessionId, credential) {
+    const body = {
+      session_id: sessionId,
+      credential: credential,
+      usernameless: true
     }
 
     const response = await apiRequest('/api/v1/auth/passkey/login/finish', {
@@ -239,7 +282,67 @@ class PasskeyAPI {
     }
   }
 
-  // Authenticate with passkey
+  // Authenticate with usernameless passkey (no email/username required)
+  async authenticateWithUsernamelessPasskey() {
+    if (!this.isWebAuthnSupported()) {
+      throw new Error('WebAuthn is not supported in this browser')
+    }
+
+    try {
+      // Step 1: Begin usernameless login
+      const beginResponse = await this.beginUsernamelessLogin()
+      if (!beginResponse.success) {
+        throw new Error(beginResponse.message || 'Failed to begin usernameless passkey authentication')
+      }
+
+      const { session_id, options } = beginResponse
+
+      // Step 2: Convert base64 strings to ArrayBuffers for WebAuthn API
+      const publicKeyData = options.publicKey || options
+      const publicKeyOptions = {
+        ...publicKeyData,
+        challenge: this.base64ToArrayBuffer(publicKeyData.challenge)
+      }
+
+      // No allowCredentials for usernameless - any registered passkey can be used
+
+      // Step 3: Get credential from browser immediately - no delays or focus manipulation
+      const credential = await navigator.credentials.get({
+        publicKey: publicKeyOptions
+      })
+
+      if (!credential) {
+        throw new Error('No passkey was selected or authentication was cancelled')
+      }
+
+      // Step 4: Convert credential to the format expected by the backend
+      const credentialData = {
+        id: credential.id,
+        rawId: this.arrayBufferToBase64(credential.rawId),
+        response: {
+          clientDataJSON: this.arrayBufferToBase64(credential.response.clientDataJSON),
+          authenticatorData: this.arrayBufferToBase64(credential.response.authenticatorData),
+          signature: this.arrayBufferToBase64(credential.response.signature),
+          userHandle: credential.response.userHandle ? this.arrayBufferToBase64(credential.response.userHandle) : null
+        },
+        type: credential.type
+      }
+
+      // Step 5: Finish usernameless authentication
+      const finishResponse = await this.finishUsernamelessLogin(session_id, credentialData)
+
+      if (!finishResponse.success) {
+        throw new Error(finishResponse.message || 'Usernameless passkey authentication failed')
+      }
+
+      return finishResponse
+    } catch (error) {
+      console.error('Usernameless passkey authentication failed:', error)
+      throw error
+    }
+  }
+
+  // Authenticate with passkey for a specific user
   async authenticateWithPasskey(userIdOrEmail) {
     if (!this.isWebAuthnSupported()) {
       throw new Error('WebAuthn is not supported by your browser')
@@ -273,7 +376,7 @@ class PasskeyAPI {
         }))
       }
 
-      // Step 2: Get credential with WebAuthn API
+      // Step 3: Get credential with WebAuthn API - let it handle focus internally
       const credential = await navigator.credentials.get({
         publicKey: publicKeyOptions
       })
