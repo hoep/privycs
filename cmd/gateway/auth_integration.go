@@ -2,8 +2,10 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"time"
 )
 
@@ -219,6 +221,55 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	// Initialize the authentication system
 	if err := g.authManager.Initialize(); err != nil {
 		return fmt.Errorf("failed to initialize gateway authentication: %w", err)
+	}
+
+	// Initialize PasskeyService for WebAuthn - read from config
+	rpID := "localhost"     // fallback
+	rpOrigin := "http://localhost:8090" // fallback
+	
+	if g.config != nil {
+		// Read domain configuration from privycs.json
+		configData, err := os.ReadFile("config/privycs.json")
+		if err != nil {
+			log.Printf("WARNING: Could not read config/privycs.json for WebAuthn: %v", err)
+		} else {
+			var config map[string]interface{}
+			if err := json.Unmarshal(configData, &config); err != nil {
+				log.Printf("WARNING: Could not parse config/privycs.json for WebAuthn: %v", err)
+			} else if systemConfig, exists := config["system_config"].(map[string]interface{}); exists {
+				if domain, ok := systemConfig["domain"].(string); ok {
+					rpID = domain
+					
+					// Build origin from config
+					if subdomains, ok := systemConfig["subdomains"].(map[string]interface{}); ok {
+						if appSubdomain, ok := subdomains["app"].(string); ok {
+							rpOrigin = fmt.Sprintf("https://%s.%s", appSubdomain, domain)
+						}
+					}
+				}
+			}
+		}
+		
+		// Override with direct gateway config if in development mode
+		if g.config.Host != "" && g.config.Host != "0.0.0.0" && g.config.Host != "localhost" {
+			if g.config.TLSEnabled {
+				rpOrigin = fmt.Sprintf("https://%s:%d", g.config.Host, g.config.Port)
+			} else {
+				rpOrigin = fmt.Sprintf("http://%s:%d", g.config.Host, g.config.Port)
+			}
+			rpID = g.config.Host
+		}
+	}
+
+	log.Printf("DEBUG: WebAuthn configuration - RPID: %s, RPOrigin: %s", rpID, rpOrigin)
+	
+	passkeyService, err := NewPasskeyService(g, rpID, rpOrigin)
+	if err != nil {
+		log.Printf("WARNING: Failed to initialize passkey service: %v", err)
+		log.Println("Continuing without passkey support")
+	} else {
+		g.passkeyService = passkeyService
+		log.Printf("Passkey service initialized successfully for RPID: %s, RPOrigin: %s", rpID, rpOrigin)
 	}
 
 	log.Println("Gateway authentication initialization completed")

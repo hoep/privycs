@@ -1,0 +1,445 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+
+	"github.com/gorilla/mux"
+)
+
+// PasskeyAPI handles passkey-related HTTP endpoints
+type PasskeyAPI struct {
+	gateway       *Gateway
+	passkeyService *PasskeyService
+}
+
+// NewPasskeyAPI creates a new PasskeyAPI instance
+func NewPasskeyAPI(gateway *Gateway, passkeyService *PasskeyService) *PasskeyAPI {
+	return &PasskeyAPI{
+		gateway:       gateway,
+		passkeyService: passkeyService,
+	}
+}
+
+// RegisterPasskeyEndpoints registers all passkey API endpoints
+func (api *PasskeyAPI) RegisterPasskeyEndpoints(router *mux.Router, authMiddleware *AuthMiddleware) {
+	log.Println("Registering Passkey API endpoints...")
+
+	// Passkey registration endpoints (require authentication)
+	router.HandleFunc("/api/v1/user/passkey/register/begin", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(api.BeginPasskeyRegistration))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/user/passkey/register/finish", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(api.FinishPasskeyRegistration))))).Methods("POST", "OPTIONS")
+
+	// Passkey authentication endpoints (public for login flow)
+	router.HandleFunc("/api/v1/auth/passkey/login/begin", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(api.BeginPasskeyLogin)))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/auth/passkey/login/finish", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(api.FinishPasskeyLogin)))).Methods("POST", "OPTIONS")
+
+	// Passkey management endpoints (require authentication)
+	router.HandleFunc("/api/v1/user/passkey/list", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(api.ListUserPasskeys))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/user/passkey/{id}/delete", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(api.DeletePasskey))))).Methods("DELETE", "OPTIONS")
+
+	log.Println("Passkey API endpoints registered successfully")
+}
+
+// BeginPasskeyRegistration starts the passkey registration process
+func (api *PasskeyAPI) BeginPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
+	log.Printf("DEBUG: BeginPasskeyRegistration called from %s", r.RemoteAddr)
+	
+	// Get user claims from context
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		log.Printf("ERROR: Failed to get user claims from context")
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	userID := claims.UserID
+	log.Printf("DEBUG: User ID from claims: %s, MFA Verified: %v", userID, claims.MFAVerified)
+
+	// Begin registration
+	creation, sessionID, err := api.passkeyService.BeginRegistration(userID)
+	if err != nil {
+		log.Printf("ERROR: Failed to begin passkey registration for user %s: %v", userID, err)
+		api.sendJSONError(w, "Failed to begin passkey registration", http.StatusInternalServerError)
+		return
+	}
+
+	// Return registration options
+	response := map[string]interface{}{
+		"success":    true,
+		"session_id": sessionID,
+		"options":    creation,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+
+	log.Printf("SUCCESS: Passkey registration started for user %s with session %s", userID, sessionID)
+}
+
+// FinishPasskeyRegistration completes the passkey registration process
+func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
+	log.Printf("DEBUG: FinishPasskeyRegistration called from %s", r.RemoteAddr)
+	
+	// Get user claims from context
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		log.Printf("ERROR: Failed to get user claims from context")
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	userID := claims.UserID
+	log.Printf("DEBUG: User ID from claims: %s", userID)
+
+	// Parse JSON request body
+	var requestData struct {
+		SessionID  string      `json:"session_id"`
+		Name       string      `json:"name"`
+		Credential interface{} `json:"credential"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&requestData); err != nil {
+		log.Printf("ERROR: Failed to decode JSON request body: %v", err)
+		api.sendJSONError(w, "Invalid JSON request body", http.StatusBadRequest)
+		return
+	}
+
+	sessionID := requestData.SessionID
+	name := requestData.Name
+	
+	if sessionID == "" || name == "" {
+		log.Printf("ERROR: Missing required fields (session_id, name) in passkey registration request")
+		api.sendJSONError(w, "Missing session_id or name parameters", http.StatusBadRequest)
+		return
+	}
+
+	// Reconstruct the request body for WebAuthn library
+	// The WebAuthn library needs to read the credential from the request body
+	reconstructedBody := map[string]interface{}{
+		"id":       requestData.Credential,
+		"rawId":    requestData.Credential,
+		"type":     "public-key",
+		"response": requestData.Credential,
+	}
+	
+	// If credential is already a map, use it directly
+	if credMap, ok := requestData.Credential.(map[string]interface{}); ok {
+		reconstructedBody = credMap
+	}
+	
+	bodyBytes, _ := json.Marshal(reconstructedBody)
+	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	r.ContentLength = int64(len(bodyBytes))
+	
+	// Finish registration (pass the HTTP request to the service)
+	err := api.passkeyService.FinishRegistration(userID, sessionID, name, r)
+	if err != nil {
+		log.Printf("ERROR: Failed to finish passkey registration for user %s: %v", userID, err)
+		api.sendJSONError(w, "Failed to complete passkey registration", http.StatusInternalServerError)
+		return
+	}
+
+	// Return success response
+	response := map[string]interface{}{
+		"success": true,
+		"message": "Passkey registered successfully",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+
+	log.Printf("Passkey registration completed for user %s with name: %s", userID, name)
+}
+
+// BeginPasskeyLogin starts the passkey authentication process  
+func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request) {
+	// Parse request body
+	var req struct {
+		UserID string `json:"user_id"`
+		Email  string `json:"email"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("ERROR: Failed to decode passkey login request: %v", err)
+		api.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Get user by email if user_id not provided
+	var userID string
+	if req.UserID != "" {
+		userID = req.UserID
+	} else if req.Email != "" {
+		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(req.Email)
+		if err != nil {
+			log.Printf("ERROR: User not found for passkey login: %s", req.Email)
+			api.sendJSONError(w, "User not found", http.StatusNotFound)
+			return
+		}
+		userID = user.ID
+	} else {
+		log.Printf("ERROR: Missing user identification in passkey login request")
+		api.sendJSONError(w, "User ID or email required", http.StatusBadRequest)
+		return
+	}
+
+	// Begin login
+	assertion, sessionID, err := api.passkeyService.BeginLogin(userID)
+	if err != nil {
+		log.Printf("ERROR: Failed to begin passkey login for user %s: %v", userID, err)
+		api.sendJSONError(w, "Failed to begin passkey login", http.StatusInternalServerError)
+		return
+	}
+
+
+	// Return login options
+	response := map[string]interface{}{
+		"success":    true,
+		"session_id": sessionID,
+		"options":    assertion,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+
+	log.Printf("Passkey login started for user %s", userID)
+}
+
+// FinishPasskeyLogin completes the passkey authentication process
+func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request) {
+	// Parse JSON request body
+	var req struct {
+		UserID     string      `json:"user_id"`
+		Email      string      `json:"email"`
+		SessionID  string      `json:"session_id"`
+		Credential interface{} `json:"credential"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("ERROR: Failed to decode passkey login request: %v", err)
+		api.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	userID := req.UserID
+	email := req.Email
+	sessionID := req.SessionID
+
+	// Get user by email if user_id not provided
+	if userID == "" && email != "" {
+		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(email)
+		if err != nil {
+			log.Printf("ERROR: User not found for passkey login: %s", email)
+			api.sendJSONError(w, "User not found", http.StatusNotFound)
+			return
+		}
+		userID = user.ID
+	} else if userID == "" {
+		log.Printf("ERROR: Missing user identification in passkey login request")
+		api.sendJSONError(w, "User ID or email required", http.StatusBadRequest)
+		return
+	}
+
+	// Validate session ID
+	if sessionID == "" {
+		log.Printf("ERROR: Missing session ID in passkey login finish request")
+		api.sendJSONError(w, "Session ID required", http.StatusBadRequest)
+		return
+	}
+
+	// Reconstruct the request body for WebAuthn library
+	// The WebAuthn library needs to read the credential from the request body
+	reconstructedBody := req.Credential
+	
+	// If credential is already a map, use it directly
+	if credMap, ok := req.Credential.(map[string]interface{}); ok {
+		reconstructedBody = credMap
+	}
+	
+	bodyBytes, _ := json.Marshal(reconstructedBody)
+	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+	r.ContentLength = int64(len(bodyBytes))
+
+	// Finish login (pass the HTTP request to the service)
+	err := api.passkeyService.FinishLogin(userID, sessionID, r)
+	if err != nil {
+		log.Printf("ERROR: Failed to finish passkey login for user %s: %v", userID, err)
+		api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
+		return
+	}
+
+	// Get user for token generation
+	user, err := api.gateway.authManager.GetAuthService().GetUserByID(userID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get user after passkey login: %v", err)
+		api.sendJSONError(w, "Failed to complete login", http.StatusInternalServerError)
+		return
+	}
+
+	// Get client information
+	clientIP := getClientIP(r)
+	userAgent := r.UserAgent()
+
+	// Generate tokens with passkey authentication (highest security level)
+	accessToken, refreshToken, sessionID, err := api.gateway.authManager.GetAuthService().GenerateTokens(
+		user, clientIP, userAgent, true, []string{"passkey"}, true, // MFA verified, passkey used
+	)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate tokens after passkey login: %v", err)
+		api.sendJSONError(w, "Failed to generate authentication tokens", http.StatusInternalServerError)
+		return
+	}
+
+	// Return login response with tokens
+	response := map[string]interface{}{
+		"success":       true,
+		"token":         accessToken,
+		"refresh_token": refreshToken,
+		"session_id":    sessionID,
+		"user":          user,
+		"message":       "Passkey authentication successful",
+		"security_level": "maximum", // Highest security level for passkey authentication
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+
+	log.Printf("Passkey login completed successfully for user %s", userID)
+}
+
+// ListUserPasskeys returns all passkeys for the authenticated user
+func (api *PasskeyAPI) ListUserPasskeys(w http.ResponseWriter, r *http.Request) {
+	// Get user claims from context
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		log.Printf("ERROR: Failed to get user claims from context")
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	userID := claims.UserID
+
+	// Get user's passkeys
+	passkeys, err := api.passkeyService.ListUserPasskeys(userID)
+	if err != nil {
+		log.Printf("ERROR: Failed to list passkeys for user %s: %v", userID, err)
+		api.sendJSONError(w, "Failed to retrieve passkeys", http.StatusInternalServerError)
+		return
+	}
+
+	// Return passkeys list
+	response := map[string]interface{}{
+		"success":  true,
+		"passkeys": passkeys,
+		"count":    len(passkeys),
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+
+	log.Printf("Listed %d passkeys for user %s", len(passkeys), userID)
+}
+
+// DeletePasskey removes a passkey for the authenticated user
+func (api *PasskeyAPI) DeletePasskey(w http.ResponseWriter, r *http.Request) {
+	// Get user claims from context
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		log.Printf("ERROR: Failed to get user claims from context")
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	userID := claims.UserID
+
+	// Get passkey ID from URL
+	vars := mux.Vars(r)
+	passkeyID, exists := vars["id"]
+	if !exists || passkeyID == "" {
+		log.Printf("ERROR: Missing passkey ID in delete request")
+		api.sendJSONError(w, "Passkey ID required", http.StatusBadRequest)
+		return
+	}
+
+	// Delete passkey
+	err := api.passkeyService.DeletePasskey(userID, passkeyID)
+	if err != nil {
+		if err.Error() == "passkey not found" {
+			log.Printf("ERROR: Passkey not found for deletion: %s", passkeyID)
+			api.sendJSONError(w, "Passkey not found", http.StatusNotFound)
+			return
+		}
+
+		log.Printf("ERROR: Failed to delete passkey %s for user %s: %v", passkeyID, userID, err)
+		api.sendJSONError(w, "Failed to delete passkey", http.StatusInternalServerError)
+		return
+	}
+
+	// Return success response
+	response := map[string]interface{}{
+		"success": true,
+		"message": "Passkey deleted successfully",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+
+	log.Printf("Passkey %s deleted for user %s", passkeyID, userID)
+}
+
+// sendJSONError sends a JSON error response
+func (api *PasskeyAPI) sendJSONError(w http.ResponseWriter, message string, statusCode int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	
+	response := map[string]interface{}{
+		"success": false,
+		"message": message,
+	}
+	
+	json.NewEncoder(w).Encode(response)
+}
+
+// getClientIP extracts the client IP address from the request
+func getClientIP(r *http.Request) string {
+	// Check X-Forwarded-For header first (for load balancers)
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		return xff
+	}
+	
+	// Check X-Real-IP header
+	if xri := r.Header.Get("X-Real-IP"); xri != "" {
+		return xri
+	}
+	
+	// Fallback to RemoteAddr
+	return r.RemoteAddr
+}

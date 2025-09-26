@@ -167,7 +167,7 @@
             <p class="mt-1 text-sm/6 text-text-secondary">Configure security settings and privacy preferences for your account.</p>
           </div>
 
-          <form class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+          <form @submit.prevent class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="max-w-2xl space-y-8">
                 
@@ -500,6 +500,11 @@
                   </div>
                 </div>
 
+                <!-- Passkey Management -->
+                <div>
+                  <PasskeyManager />
+                </div>
+
                 <!-- Session Settings -->
                 <div class="flex items-center justify-between">
                   <div>
@@ -815,6 +820,7 @@ import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import TimezoneModal from '@/components/ui/TimezoneModal.vue'
+import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   UserIcon,

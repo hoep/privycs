@@ -4,6 +4,7 @@
     <div v-if="authStore.requiresMFA" class="space-y-6">
       <MFAChallenge
         :available-methods="authStore.availableMFAMethods"
+        :preferred-method="authStore.preferredMFAMethod"
         :is-loading="authStore.isLoading"
         :error="authStore.error"
         @submit="handleMFASubmit"
@@ -18,7 +19,33 @@
     </div>
 
     <!-- Regular Login Form -->
-    <form v-else @submit.prevent="handleSubmit" class="space-y-6">
+    <div v-else class="space-y-6">
+      <!-- Passkey-First Login Strategy -->
+      <div v-if="showPasskeyLogin" class="space-y-4">
+        <div class="text-center mb-4">
+          <h3 class="text-lg font-semibold text-text mb-2">Welcome back!</h3>
+          <p class="text-sm text-text-secondary">Choose your preferred way to sign in</p>
+        </div>
+        <PasskeyLogin
+          :user-email="form.email"
+          :show-email-input="!form.email"
+          @success="handlePasskeySuccess"
+          @error="handlePasskeyError"
+        />
+        
+        <div class="relative my-6">
+          <div class="absolute inset-0 flex items-center">
+            <div class="w-full border-t border-border"></div>
+          </div>
+          <div class="relative flex justify-center text-sm">
+            <span class="px-4 bg-background text-text-secondary border border-border rounded-full">
+              or use password instead
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <form @submit.prevent="handleSubmit" class="space-y-6">
       <div>
         <label for="email" class="block text-sm font-medium text-text-secondary">
           Email address
@@ -155,20 +182,7 @@
       </div>
     </form>
 
-    <!-- Demo credentials -->
-    <div class="mt-8 p-4 bg-surface-secondary rounded-md">
-      <h4 class="text-sm font-medium text-text mb-2">Demo Credentials</h4>
-      <div class="text-xs text-text-secondary space-y-1">
-        <p><strong>Admin:</strong> admin@privycs.com / admin123</p>
-        <p><strong>User:</strong> user@privycs.com / user123</p>
       </div>
-      <button
-        @click="fillDemo('admin')"
-        class="mt-2 text-xs text-primary-600 hover:text-primary-500"
-      >
-        Fill admin credentials
-      </button>
-    </div>
   </div>
 </template>
 
@@ -178,6 +192,7 @@ import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon } from '@heroicons/vue/2
 import { useAuthStore } from '@/stores/auth'
 import type { LoginCredentials } from '@/types/auth'
 import MFAChallenge from '@/components/auth/MFAChallenge.vue'
+import PasskeyLogin from '@/components/auth/PasskeyLogin.vue'
 
 // Store
 const authStore = useAuthStore()
@@ -190,6 +205,7 @@ const form = reactive<LoginCredentials>({
 })
 
 const showPassword = ref(false)
+const showPasskeyLogin = ref(true)
 
 // Form errors
 const errors = reactive({
@@ -236,17 +252,6 @@ const handleSubmit = async () => {
   }
 }
 
-// Fill demo credentials
-const fillDemo = (type: 'admin' | 'user') => {
-  if (type === 'admin') {
-    form.email = 'admin@privycs.com'
-    form.password = 'admin123'
-  } else {
-    form.email = 'user@privycs.com'
-    form.password = 'user123'
-  }
-}
-
 // Handle MFA submission
 const handleMFASubmit = async (payload: { method: string; code: string }) => {
   try {
@@ -258,6 +263,20 @@ const handleMFASubmit = async (payload: { method: string; code: string }) => {
 
 // Handle MFA errors
 const handleMFAError = (error: string) => {
+  authStore.error = error
+}
+
+// Handle passkey login success
+const handlePasskeySuccess = async (loginData: any) => {
+  try {
+    await authStore.loginWithPasskey(loginData)
+  } catch (error) {
+    console.error('Passkey login success handler error:', error)
+  }
+}
+
+// Handle passkey login error
+const handlePasskeyError = (error: string) => {
   authStore.error = error
 }
 

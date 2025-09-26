@@ -23,9 +23,12 @@ func NewAuthMiddleware(gateway *Gateway) *AuthMiddleware {
 // RequireAuthentication middleware validates JWT Bearer tokens
 func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		log.Printf("DEBUG: RequireAuthentication for %s %s from %s", r.Method, r.URL.Path, r.RemoteAddr)
+		
 		// Extract Bearer token from Authorization header
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
+			log.Printf("DEBUG: Missing Authorization header for %s", r.URL.Path)
 			am.sendUnauthorized(w, "Missing Authorization header")
 			return
 		}

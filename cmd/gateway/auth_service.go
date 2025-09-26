@@ -78,13 +78,14 @@ type LoginRequest struct {
 
 // LoginResponse represents a login response
 type LoginResponse struct {
-	Success         bool   `json:"success"`
-	Token           string `json:"token,omitempty"`
-	RefreshToken    string `json:"refresh_token,omitempty"`
-	User            *User  `json:"user,omitempty"`
-	RequiresMFA     bool   `json:"requires_mfa,omitempty"`
+	Success          bool     `json:"success"`
+	Token            string   `json:"token,omitempty"`
+	RefreshToken     string   `json:"refresh_token,omitempty"`
+	User             *User    `json:"user,omitempty"`
+	RequiresMFA      bool     `json:"requires_mfa,omitempty"`
 	AvailableMethods []string `json:"available_methods,omitempty"`
-	Message         string `json:"message"`
+	PreferredMethod  string   `json:"preferred_method,omitempty"`
+	Message          string   `json:"message"`
 }
 
 // PasswordChangeRequest represents a password change request
@@ -182,8 +183,8 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	// Reset failed attempts on successful password verification
 	as.ResetFailedAttempts(user.ID)
 
-	// Check if MFA is enabled
-	if user.MFAEnabled {
+	// Check if any MFA method is enabled - Intelligent Authentication Hierarchy
+	if user.TOTPEnabled || user.PasskeyEnabled {
 		// Generate intermediate token for MFA challenge
 		intermediateToken, err := as.GenerateIntermediateToken(user, ipAddress, userAgent)
 		if err != nil {
@@ -193,12 +194,19 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 			}, nil
 		}
 
+		// Intelligent method priority: Passkey > TOTP
 		availableMethods := []string{}
-		if user.TOTPEnabled {
-			availableMethods = append(availableMethods, "totp")
-		}
+		preferredMethod := ""
+		
 		if user.PasskeyEnabled {
 			availableMethods = append(availableMethods, "passkey")
+			preferredMethod = "passkey" // Passkey is preferred for higher security
+		}
+		if user.TOTPEnabled {
+			availableMethods = append(availableMethods, "totp")
+			if preferredMethod == "" {
+				preferredMethod = "totp"
+			}
 		}
 
 		return &LoginResponse{
@@ -206,6 +214,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 			Token:           intermediateToken,
 			RequiresMFA:     true,
 			AvailableMethods: availableMethods,
+			PreferredMethod:  preferredMethod,
 			Message:         "MFA verification required",
 		}, nil
 	}
@@ -239,13 +248,15 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 		return "", "", "", err
 	}
 
-	// Determine security level
+	// Determine security level - Enhanced Hierarchy
 	securityLevel := "basic"
 	if mfaVerified {
 		if passkeyUsed {
-			securityLevel = "passkey"
+			// Passkey authentication - highest security level
+			securityLevel = "maximum"
 		} else {
-			securityLevel = "mfa"
+			// TOTP or other MFA methods - enhanced security level
+			securityLevel = "enhanced" 
 		}
 	}
 

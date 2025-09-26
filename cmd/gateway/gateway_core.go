@@ -56,6 +56,7 @@ type Gateway struct {
 	peerStatesMutex      sync.RWMutex
 	// Authentication system
 	authManager      *AuthManager
+	passkeyService   *PasskeyService
 	// Security rotation components
 	connectionPool   *ConnectionPoolManager
 	jwtManager       *JWTManager
@@ -578,6 +579,15 @@ func (g *Gateway) Start() error {
 		totpIntegration := NewTOTPIntegration(g)
 		totpIntegration.RegisterTOTPRoutes(router, authMiddleware)
 		log.Println("TOTP MFA API endpoints registered")
+
+		// Passkey API endpoints
+		if g.passkeyService != nil {
+			passkeyAPI := NewPasskeyAPI(g, g.passkeyService)
+			passkeyAPI.RegisterPasskeyEndpoints(router, authMiddleware)
+			log.Println("Passkey API endpoints registered")
+		} else {
+			log.Println("Passkey service not available - skipping endpoint registration")
+		}
 
 		// Configuration API endpoints (protected) - using dedicated ConfigAPIHandler
 		configAPIHandler := NewConfigAPIHandler()

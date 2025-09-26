@@ -35,6 +35,7 @@ export const useAuthStore = defineStore('auth', () => {
   const requiresMFA = ref(false)
   const intermediateToken = ref<string | null>(null)
   const availableMFAMethods = ref<string[]>([])
+  const preferredMFAMethod = ref<string>('')
 
   // Actions
   async function login(credentials: LoginCredentials) {
@@ -53,6 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
         requiresMFA.value = true
         intermediateToken.value = response.token
         availableMFAMethods.value = response.available_methods || []
+        preferredMFAMethod.value = response.preferred_method || (availableMFAMethods.value.length > 0 ? availableMFAMethods.value[0] : '')
         return response
       }
       
@@ -78,6 +80,33 @@ export const useAuthStore = defineStore('auth', () => {
         response = await authService.verifyTOTP(intermediateToken.value!, code)
       } else if (method === 'backup-code') {
         response = await authService.verifyBackupCode(intermediateToken.value!, code)
+      } else if (method === 'passkey') {
+        // For passkey MFA, we need to trigger WebAuthn authentication
+        const { passkeyApi } = await import('@/services/passkeyApi.js')
+        
+        // Extract user info from intermediate token to get email/userID
+        let userIdentifier = ''
+        try {
+          if (intermediateToken.value && typeof intermediateToken.value === 'string' && intermediateToken.value.includes('.')) {
+            const tokenParts = intermediateToken.value.split('.')
+            if (tokenParts.length >= 2) {
+              const tokenPayload = JSON.parse(atob(tokenParts[1]))
+              userIdentifier = tokenPayload.email || tokenPayload.sub
+            }
+          }
+        } catch (error) {
+          console.error('JWT token parsing error:', error)
+        }
+        
+        if (!userIdentifier) {
+          throw new Error('Invalid token - unable to extract user identifier')
+        }
+        
+        // Perform passkey authentication
+        const passkeyResponse = await passkeyApi.authenticateWithPasskey(userIdentifier)
+        
+        // If successful, return the passkey response
+        response = passkeyResponse
       } else {
         throw new Error('Unsupported MFA method')
       }
@@ -99,10 +128,27 @@ export const useAuthStore = defineStore('auth', () => {
       requiresMFA.value = false
       intermediateToken.value = null
       availableMFAMethods.value = []
+      preferredMFAMethod.value = ''
       
       return response
     } catch (err: any) {
       error.value = err.message || 'MFA verification failed'
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  async function loginWithPasskey(loginData: any) {
+    isLoading.value = true
+    error.value = null
+    
+    try {
+      // Complete login with passkey data
+      await completeLogin(loginData)
+      return loginData
+    } catch (err: any) {
+      error.value = err.message || 'Passkey login failed'
       throw err
     } finally {
       isLoading.value = false
@@ -307,6 +353,7 @@ export const useAuthStore = defineStore('auth', () => {
     requiresMFA,
     intermediateToken,
     availableMFAMethods,
+    preferredMFAMethod,
     
     // Computed
     isAuthenticated,
@@ -316,6 +363,7 @@ export const useAuthStore = defineStore('auth', () => {
     
     // Actions
     login,
+    loginWithPasskey,
     verifyMFA,
     logout,
     silentLogout,

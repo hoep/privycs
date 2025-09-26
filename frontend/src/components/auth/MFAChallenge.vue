@@ -83,6 +83,34 @@
         </div>
       </div>
 
+      <!-- Passkey Authentication -->
+      <div v-if="selectedMethod === 'passkey'" class="space-y-4">
+        <div class="text-center">
+          <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-primary-100 dark:bg-primary-900 mb-4">
+            <svg class="h-8 w-8 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+            </svg>
+          </div>
+          <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">
+            Complete with Passkey
+          </h3>
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Use your device's built-in security (Touch ID, Face ID, or Windows Hello) to complete authentication
+          </p>
+          <button
+            @click="handlePasskeyAuth"
+            :disabled="isLoading"
+            class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
+          >
+            <svg v-if="isLoading" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            {{ isLoading ? 'Authenticating...' : 'Authenticate with Passkey' }}
+          </button>
+        </div>
+      </div>
+
       <!-- Error Message -->
       <div v-if="error" class="mb-4">
         <div class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
@@ -95,8 +123,8 @@
         </div>
       </div>
 
-      <!-- Submit Button -->
-      <div class="space-y-3">
+      <!-- Submit Button (Not shown for passkey) -->
+      <div v-if="selectedMethod !== 'passkey'" class="space-y-3">
         <button
           @click="handleSubmit"
           :disabled="!canSubmit || isLoading"
@@ -130,6 +158,7 @@
           </button>
         </div>
       </div>
+
     </div>
   </div>
 </template>
@@ -140,6 +169,7 @@ import { ShieldCheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outl
 
 interface Props {
   availableMethods: string[]
+  preferredMethod?: string
   isLoading?: boolean
   error?: string | null
 }
@@ -150,14 +180,29 @@ interface Emits {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  preferredMethod: '',
   isLoading: false,
   error: null
 })
 
 const emit = defineEmits<Emits>()
 
-// Reactive state
-const selectedMethod = ref(props.availableMethods.includes('totp') ? 'totp' : props.availableMethods[0])
+// Reactive state - Intelligent method selection with preference
+const selectedMethod = ref('')
+
+// Initialize selected method based on preference
+const initializeSelectedMethod = () => {
+  // Priority: preferred method > totp > passkey > first available
+  if (props.preferredMethod && props.availableMethods.includes(props.preferredMethod)) {
+    selectedMethod.value = props.preferredMethod
+  } else if (props.availableMethods.includes('totp')) {
+    selectedMethod.value = 'totp'
+  } else if (props.availableMethods.includes('passkey')) {
+    selectedMethod.value = 'passkey'
+  } else {
+    selectedMethod.value = props.availableMethods[0] || 'totp'
+  }
+}
 const totpCode = ref('')
 const backupCode = ref('')
 
@@ -171,6 +216,8 @@ const canSubmit = computed(() => {
     return totpCode.value.length === 6
   } else if (selectedMethod.value === 'backup-code') {
     return backupCode.value.length >= 6
+  } else if (selectedMethod.value === 'passkey') {
+    return true // Passkey doesn't need manual input validation
   }
   return false
 })
@@ -204,6 +251,11 @@ const handleTOTPInput = (event: Event) => {
 const handleSubmit = () => {
   if (!canSubmit.value || props.isLoading) return
   
+  if (selectedMethod.value === 'passkey') {
+    handlePasskeyAuth()
+    return
+  }
+  
   const code = selectedMethod.value === 'totp' ? totpCode.value : backupCode.value
   
   if (!code) {
@@ -217,8 +269,26 @@ const handleSubmit = () => {
   })
 }
 
+// Handle passkey authentication for MFA step
+const handlePasskeyAuth = async () => {
+  try {
+    // For MFA step, we use a dummy code since the passkey verification
+    // will be handled on the backend with the intermediate token
+    emit('submit', {
+      method: 'passkey',
+      code: 'PASSKEY_MFA_CHALLENGE'
+    })
+  } catch (error) {
+    console.error('Passkey MFA error:', error)
+    emit('error', error.message || 'Passkey authentication failed')
+  }
+}
+
 // Focus input on mount and method change
 onMounted(async () => {
+  // Initialize the selected method first
+  initializeSelectedMethod()
+  
   await nextTick()
   if (selectedMethod.value === 'totp' && totpInput.value) {
     totpInput.value.focus()
