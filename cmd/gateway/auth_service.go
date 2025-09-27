@@ -62,7 +62,7 @@ type User struct {
 	MFAEnabled        bool      `json:"mfa_enabled"`
 	TOTPEnabled       bool      `json:"totp_enabled"`
 	PasskeyEnabled    bool      `json:"passkey_enabled"`
-	LastLogin         *time.Time `json:"last_login"`
+	LastLoginAt       *time.Time `json:"last_login_at"`
 	FailedAttempts    int       `json:"failed_attempts"`
 	LockedUntil       *time.Time `json:"locked_until"`
 	PasswordChangedAt *time.Time `json:"password_changed_at"`
@@ -300,6 +300,12 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 	if err != nil {
 		log.Printf("ERROR: Failed to create session in database: %v", err)
 		return "", "", "", err
+	}
+
+	// Update last login time and increment login count
+	err = as.UpdateLastLogin(user.ID)
+	if err != nil {
+		log.Printf("WARNING: Failed to update last login for user %s: %v", user.ID, err)
 	}
 
 	return tokenString, refreshToken, sessionID, nil

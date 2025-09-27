@@ -37,6 +37,10 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  avatar: {
+    type: String,
+    default: null
+  },
   size: {
     type: String,
     default: 'md',
@@ -44,9 +48,9 @@ const props = defineProps({
   }
 })
 
-const { getAvatarUrl, generateInitials } = useAvatar()
+const { generateInitials } = useAvatar()
 
-const avatarUrl = computed(() => getAvatarUrl())
+const avatarUrl = computed(() => props.avatar || null)
 const initials = computed(() => generateInitials(props.firstName, props.lastName))
 
 const sizeClasses = computed(() => {

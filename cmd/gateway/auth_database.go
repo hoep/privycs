@@ -13,7 +13,7 @@ func (as *AuthService) GetUserByEmail(email string) (*User, error) {
 	
 	query := `
 		SELECT id, email, password_hash, role, first_name, last_name, is_active,
-		       mfa_enabled, totp_enabled, passkey_enabled, last_login, failed_attempts,
+		       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
 		       locked_until, password_changed_at, created_at, updated_at
 		FROM users 
 		WHERE email = $1
@@ -38,7 +38,7 @@ func (as *AuthService) GetUserByEmail(email string) (*User, error) {
 	
 	// Handle nullable timestamps
 	if lastLogin.Valid {
-		user.LastLogin = &lastLogin.Time
+		user.LastLoginAt = &lastLogin.Time
 	}
 	if lockedUntil.Valid {
 		user.LockedUntil = &lockedUntil.Time
@@ -56,7 +56,7 @@ func (as *AuthService) GetUserByID(userID string) (*User, error) {
 	
 	query := `
 		SELECT id, email, password_hash, role, first_name, last_name, is_active,
-		       mfa_enabled, totp_enabled, passkey_enabled, last_login, failed_attempts,
+		       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
 		       locked_until, password_changed_at, created_at, updated_at
 		FROM users 
 		WHERE id = $1
@@ -81,7 +81,7 @@ func (as *AuthService) GetUserByID(userID string) (*User, error) {
 	
 	// Handle nullable timestamps
 	if lastLogin.Valid {
-		user.LastLogin = &lastLogin.Time
+		user.LastLoginAt = &lastLogin.Time
 	}
 	if lockedUntil.Valid {
 		user.LockedUntil = &lockedUntil.Time
@@ -179,7 +179,9 @@ func (as *AuthService) ResetFailedAttempts(userID string) error {
 func (as *AuthService) UpdateLastLogin(userID string) error {
 	query := `
 		UPDATE users 
-		SET last_login = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+		SET last_login_at = CURRENT_TIMESTAMP, 
+		    login_count = COALESCE(login_count, 0) + 1,
+		    updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1
 	`
 	

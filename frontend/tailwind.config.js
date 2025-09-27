@@ -71,6 +71,10 @@ export default {
           DEFAULT: 'rgba(var(--color-surface) / <alpha-value>)',
           secondary: 'rgba(var(--color-surface-secondary) / <alpha-value>)',
           tertiary: 'rgba(var(--color-surface-tertiary) / <alpha-value>)',
+          hover: 'rgba(var(--color-surface-hover) / <alpha-value>)',
+        },
+        muted: {
+          DEFAULT: 'rgba(var(--color-muted) / <alpha-value>)',
         },
         text: {
           DEFAULT: 'rgba(var(--color-text) / <alpha-value>)',

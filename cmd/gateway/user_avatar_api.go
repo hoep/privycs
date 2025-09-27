@@ -66,8 +66,12 @@ func (h *UserAvatarAPIHandler) getCorsOrigins() []string {
 	return []string{}
 }
 
-func (h *UserAvatarAPIHandler) RegisterRoutes(router *mux.Router) {
-	router.HandleFunc("/api/v1/user/avatar", h.handleAvatar).Methods("GET", "POST", "DELETE", "OPTIONS")
+func (h *UserAvatarAPIHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	router.HandleFunc("/api/v1/user/avatar", 
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(h.handleAvatar))))).Methods("GET", "POST", "DELETE", "OPTIONS")
 }
 
 func (h *UserAvatarAPIHandler) handleAvatar(w http.ResponseWriter, r *http.Request) {
@@ -166,25 +170,36 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 	}
 
 	userID := h.getUserID(r)
+	if userID == "" {
+		h.sendError(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 	
-	// Create users table if it doesn't exist
-	h.ensureUsersTable()
-	
-	// Insert or update user avatar
+	// Update existing user avatar only
 	query := `
-		INSERT INTO users (id, avatar, mime_type, updated_at) 
-		VALUES ($1, $2, $3, $4)
-		ON CONFLICT (id) 
-		DO UPDATE SET 
-			avatar = EXCLUDED.avatar,
-			mime_type = EXCLUDED.mime_type,
-			updated_at = EXCLUDED.updated_at
+		UPDATE users 
+		SET avatar = $2, mime_type = $3, updated_at = $4
+		WHERE id = $1
 	`
 	
-	_, err = h.getDB().Exec(query, userID, req.Avatar, req.MimeType, time.Now())
+	result, err := h.getDB().Exec(query, userID, req.Avatar, req.MimeType, time.Now())
 	if err != nil {
 		logger.Error("Failed to save avatar: %v", err)
 		h.sendError(w, "Failed to save avatar", http.StatusInternalServerError)
+		return
+	}
+	
+	// Check if user was actually updated
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		logger.Error("Failed to get rows affected: %v", err)
+		h.sendError(w, "Failed to save avatar", http.StatusInternalServerError)
+		return
+	}
+	
+	if rowsAffected == 0 {
+		logger.Error("User %s not found for avatar update", userID)
+		h.sendError(w, "User not found", http.StatusNotFound)
 		return
 	}
 
@@ -237,13 +252,13 @@ func (h *UserAvatarAPIHandler) ensureUsersTable() {
 }
 
 func (h *UserAvatarAPIHandler) getUserID(r *http.Request) string {
-	// For demo purposes, use a default user ID
-	// In production, this would come from JWT token or session
-	userID := r.Header.Get("X-User-ID")
-	if userID == "" {
-		userID = "demo-user-1"
+	// Get user ID from JWT claims in request context
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		logger.Error("Failed to get user claims from request context")
+		return ""
 	}
-	return userID
+	return claims.UserID
 }
 
 func (h *UserAvatarAPIHandler) sendJSON(w http.ResponseWriter, data interface{}) {

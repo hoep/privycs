@@ -240,6 +240,17 @@ func (jm *JWTManager) cleanupInvalidatedSessions() {
 	}
 }
 
+// InvalidateUserSessions invalidates all sessions for a specific user
+func (jm *JWTManager) InvalidateUserSessions(userID string, reason string) {
+	jm.mu.Lock()
+	defer jm.mu.Unlock()
+
+	// Mark all sessions for this user as invalidated
+	// Store invalidation with user-specific key
+	jm.invalidatedSessions[fmt.Sprintf("user:%s", userID)] = time.Now()
+	log.Printf("INFO: Invalidating all sessions for user %s: %s", userID, reason)
+}
+
 // GetSessionStats returns statistics about sessions
 func (jm *JWTManager) GetSessionStats() map[string]interface{} {
 	jm.mu.RLock()

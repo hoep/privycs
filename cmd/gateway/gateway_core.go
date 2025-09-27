@@ -564,9 +564,9 @@ func (g *Gateway) Start() error {
 		agentMetricsAPI.RegisterAgentMetricsRoutes(router)
 		log.Println("Agent metrics endpoints registered")
 
-		// User Avatar API endpoints
+		// User Avatar API endpoints  
 		avatarHandler := NewUserAvatarAPIHandler(func() *sql.DB { return g.connectionPool.GetDB() })
-		avatarHandler.RegisterRoutes(router)
+		avatarHandler.RegisterRoutes(router, authMiddleware)
 		log.Println("User Avatar API endpoints registered")
 
 		// User Settings API endpoints
@@ -606,6 +606,11 @@ func (g *Gateway) Start() error {
 					authMiddleware.LoggingMiddleware(
 						authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsDatabase))))).Methods("POST", "OPTIONS")
 		log.Println("Configuration API endpoints registered")
+		
+		// User Management API endpoints (admin only)
+		userManagementAPI := NewUserManagementAPI(g)
+		userManagementAPI.RegisterUserManagementEndpoints(router, authMiddleware)
+		log.Println("User Management API endpoints registered")
 		
 		// Security Rotation API endpoints (protected)
 		securityRotationAPI := NewSecurityRotationAPI(g.connectionPool.GetDB(), g, g.connectionPool, g.jwtManager, g.connectionPool.GetDB())

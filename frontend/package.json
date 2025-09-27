@@ -12,6 +12,7 @@
     "test:unit": "vitest --environment jsdom --root src/"
   },
   "dependencies": {
+    "@floating-ui/vue": "^1.1.9",
     "@grpc/grpc-js": "^1.13.4",
     "@headlessui/vue": "^1.7.16",
     "@heroicons/vue": "^2.0.18",
