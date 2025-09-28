@@ -334,14 +334,17 @@
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <div class="flex items-center space-x-2">
+                      <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
+                        OAuth2
+                      </span>
                       <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
                         MFA
                       </span>
                       <span v-if="user.passkeys_enabled" class="inline-flex items-center rounded-full bg-secondary-500/10 px-2.5 py-0.5 text-xs font-medium text-secondary-600 ring-1 ring-inset ring-secondary-500/20">
                         Passkey
                       </span>
-                      <span v-if="!user.mfa_enabled && !user.passkeys_enabled" class="text-text-secondary text-xs">
-                        None
+                      <span v-if="!user.oauth_enabled && !user.mfa_enabled && !user.passkeys_enabled" class="text-text-secondary text-xs">
+                        Password
                       </span>
                     </div>
                   </td>
@@ -430,8 +433,14 @@
                 <span v-if="user.is_online" class="inline-flex items-center rounded-full bg-success-500/10 px-2 py-1 text-xs font-medium text-success-600 ring-1 ring-inset ring-success-500/20">
                   Online
                 </span>
+                <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-1 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
+                  OAuth2
+                </span>
                 <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2 py-1 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
                   MFA
+                </span>
+                <span v-if="user.passkeys_enabled" class="inline-flex items-center rounded-full bg-secondary-500/10 px-2 py-1 text-xs font-medium text-secondary-600 ring-1 ring-inset ring-secondary-500/20">
+                  Passkey
                 </span>
               </dd>
             </dl>

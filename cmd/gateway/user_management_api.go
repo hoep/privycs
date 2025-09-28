@@ -47,6 +47,7 @@ type UserDetails struct {
 	IsVerified      bool       `json:"is_verified"`
 	MFAEnabled      bool       `json:"mfa_enabled"`
 	PasskeysEnabled bool       `json:"passkeys_enabled"`
+	OAuthEnabled    bool       `json:"oauth_enabled"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 	LastLoginAt     *time.Time `json:"last_login_at,omitempty"`
@@ -158,6 +159,7 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 			u.created_at, u.updated_at, u.last_login_at, u.login_count,
 			u.avatar, u.mime_type,
 			(SELECT COUNT(*) FROM user_passkeys WHERE user_id = u.id) > 0 as passkeys_enabled,
+			(SELECT COUNT(*) FROM user_oauth_accounts WHERE user_id = u.id AND account_status = 'active') > 0 as oauth_enabled,
 			(SELECT COUNT(*) FROM user_sessions WHERE user_id = u.id AND expires_at > NOW()) as session_count,
 			(
 				CASE WHEN EXISTS (
@@ -230,7 +232,7 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 			&user.IsActive, &user.IsVerified, &user.MFAEnabled,
 			&user.CreatedAt, &user.UpdatedAt, &user.LastLoginAt, &user.LoginCount,
 			&avatar, &mimeType,
-			&user.PasskeysEnabled, &user.SessionCount, &user.IsOnline,
+			&user.PasskeysEnabled, &user.OAuthEnabled, &user.SessionCount, &user.IsOnline,
 		)
 		if err != nil {
 			log.Printf("ERROR: Failed to scan user row: %v", err)
