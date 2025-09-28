@@ -113,11 +113,9 @@ func (tb *TokenBucket) consumeTokens(tokensRequired int) *RateLimitResult {
 		tb.tokens -= tokensRequired
 		result.Allowed = true
 		result.RemainingTokens = tb.tokens
-		log.Printf("DEBUG: Rate limit check passed. Tokens remaining: %d", tb.tokens)
 	} else {
 		result.Allowed = false
 		result.RetryAfter = tb.calculateRetryAfter(tokensRequired)
-		log.Printf("DEBUG: Rate limit exceeded. Tokens available: %d, required: %d", tb.tokens, tokensRequired)
 	}
 
 	return result
@@ -137,8 +135,6 @@ func (tb *TokenBucket) refill() {
 			tb.tokens = tb.capacity
 		}
 		tb.lastRefill = now
-		log.Printf("DEBUG: Token bucket refilled. Added: %d, current: %d, capacity: %d", 
-			tokensToAdd, tb.tokens, tb.capacity)
 	}
 }
 
@@ -195,7 +191,6 @@ func (rl *RateLimiter) cleanup() {
 	}
 
 	if removed > 0 {
-		log.Printf("DEBUG: Rate limiter cleanup removed %d old buckets", removed)
 	}
 }
 

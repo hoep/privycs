@@ -81,17 +81,7 @@ apiConfigPromise.then(config => {
 
 // Sync getters for immediate access
 export function getAPIBaseURL() {
-  // ALWAYS try window.PRIVYCS_CONFIG first (set by runtime-config.js from privycs.json)
-  if (window.PRIVYCS_CONFIG && window.PRIVYCS_CONFIG.frontend && window.PRIVYCS_CONFIG.frontend.api_base_url) {
-    return window.PRIVYCS_CONFIG.frontend.api_base_url
-  }
-  
-  // Try async loaded config
-  if (currentConfig.API_BASE_URL) {
-    return currentConfig.API_BASE_URL
-  }
-  
-  // If config failed to load, return empty string to force async loading
+  // Use nginx proxy routing - relative URL to avoid Mixed Content
   return ''
 }
 
@@ -204,18 +194,8 @@ export const apiRequest = async (url, options = {}) => {
       ...options
     })
     
-    // Handle authentication failures
+    // Handle authentication failures - BUT DON'T AUTO-LOGOUT ON EVERY 401
     if (response.status === 401) {
-      // Clear authentication state
-      localStorage.removeItem('auth-token')
-      localStorage.removeItem('refresh-token')
-      localStorage.removeItem('user')
-      
-      // Redirect to login page
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.href = '/login'
-      }
-      
       const error = new Error('Authentication failed')
       error.status = 401
       error.isAuthError = true
@@ -228,7 +208,9 @@ export const apiRequest = async (url, options = {}) => {
       throw error
     }
     
-    return response
+    // Parse JSON response for API consumption
+    const data = await response.json()
+    return data
   } catch (error) {
     console.error('API Request Error:', error)
     throw error

@@ -34,13 +34,9 @@ class GatewayService {
     try {
       const response = await fetch(url, config)
       
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-      }
-
       const contentType = response.headers.get('content-type')
       if (contentType && contentType.includes('application/json')) {
-        return await response.json()
+        return data
       }
       
       return await response.text()

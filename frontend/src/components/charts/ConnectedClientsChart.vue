@@ -95,13 +95,8 @@ const fetchHistoricalData = async (range: string) => {
   error.value = null
   
   try {
-    const response = await apiRequest(`/api/v1/agents/connected-clients/history/${range}`)
+    const data = await apiRequest(`/api/v1/agents/connected-clients/history/${range}`)
     
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    }
-    
-    const data = await response.json()
     chartData.value = data.data_points || []
     
   } catch (err) {

@@ -153,6 +153,199 @@
           <SSLConfiguration />
         </div>
 
+        <!-- Email Settings -->
+        <div v-if="activeTab === 'email'" class="card">
+          <div class="card-header">
+            <h2 class="card-title">Email Settings</h2>
+            <p class="text-sm text-text-secondary">Configure SMTP settings for system notifications</p>
+          </div>
+          <div class="card-content space-y-6">
+            <!-- Enable Email -->
+            <div class="setting-group">
+              <div class="flex items-center justify-between">
+                <div>
+                  <label class="setting-label">Enable Email Notifications</label>
+                  <p class="text-sm text-text-muted">Send system notifications via email</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input
+                    type="checkbox"
+                    v-model="smtpConfig.enabled"
+                    class="sr-only peer"
+                  />
+                  <div class="w-11 h-6 bg-border peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                </label>
+              </div>
+            </div>
+
+            <div v-if="smtpConfig.enabled" class="space-y-6">
+              <!-- SMTP Server -->
+              <div class="setting-group">
+                <label class="setting-label">SMTP Server</label>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div class="md:col-span-2">
+                    <input
+                      type="text"
+                      v-model="smtpConfig.host"
+                      placeholder="smtp.gmail.com"
+                      class="form-input"
+                    />
+                    <p class="text-xs text-text-muted mt-1">SMTP server hostname</p>
+                  </div>
+                  <div>
+                    <input
+                      type="number"
+                      v-model="smtpConfig.port"
+                      placeholder="587"
+                      class="form-input"
+                    />
+                    <p class="text-xs text-text-muted mt-1">Port (587, 465, 25)</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Authentication -->
+              <div class="setting-group">
+                <label class="setting-label">Authentication</label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <input
+                      type="text"
+                      v-model="smtpConfig.username"
+                      placeholder="your-email@gmail.com"
+                      class="form-input"
+                    />
+                    <p class="text-xs text-text-muted mt-1">Username/Email</p>
+                  </div>
+                  <div>
+                    <input
+                      type="password"
+                      v-model="smtpConfig.password"
+                      placeholder="••••••••••••••••"
+                      class="form-input"
+                    />
+                    <p class="text-xs text-text-muted mt-1">Password/App Password</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Encryption -->
+              <div class="setting-group">
+                <label class="setting-label">Encryption</label>
+                <select v-model="smtpConfig.encryption" class="form-select w-40">
+                  <option value="TLS">TLS</option>
+                  <option value="SSL">SSL</option>
+                  <option value="NONE">None</option>
+                </select>
+                <p class="text-xs text-text-muted mt-1">Connection encryption method</p>
+              </div>
+
+              <!-- From Address -->
+              <div class="setting-group">
+                <label class="setting-label">From Address</label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <input
+                      type="email"
+                      v-model="smtpConfig.fromEmail"
+                      placeholder="noreply@privycs.com"
+                      class="form-input"
+                    />
+                    <p class="text-xs text-text-muted mt-1">From email address</p>
+                  </div>
+                  <div>
+                    <input
+                      type="text"
+                      v-model="smtpConfig.fromName"
+                      placeholder="Privycs System"
+                      class="form-input"
+                    />
+                    <p class="text-xs text-text-muted mt-1">From display name</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Status Message -->
+              <div v-if="smtpMessage" class="setting-group">
+                <div
+                  :class="[
+                    'p-4 rounded-md',
+                    smtpMessageType === 'success'
+                      ? 'bg-success-50 dark:bg-success-900/20 text-success-800 dark:text-success-200 border border-success-200 dark:border-success-800'
+                      : 'bg-danger-50 dark:bg-danger-900/20 text-danger-800 dark:text-danger-200 border border-danger-200 dark:border-danger-800'
+                  ]"
+                >
+                  {{ smtpMessage }}
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="setting-group">
+                <div class="flex space-x-3">
+                  <button
+                    @click="testSmtpConfiguration"
+                    :disabled="smtpTestLoading || !smtpConfig.host || !smtpConfig.username"
+                    class="btn btn-secondary"
+                    :class="{ 'opacity-50 cursor-not-allowed': smtpTestLoading || !smtpConfig.host || !smtpConfig.username }"
+                  >
+                    <svg
+                      v-if="smtpTestLoading"
+                      class="animate-spin -ml-1 mr-2 h-4 w-4"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        class="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        stroke-width="4"
+                      ></circle>
+                      <path
+                        class="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                    {{ smtpTestLoading ? 'Testing...' : 'Test Configuration' }}
+                  </button>
+                  <button
+                    @click="saveSmtpConfiguration"
+                    :disabled="smtpLoading"
+                    class="btn btn-primary"
+                    :class="{ 'opacity-50 cursor-not-allowed': smtpLoading }"
+                  >
+                    <svg
+                      v-if="smtpLoading"
+                      class="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        class="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        stroke-width="4"
+                      ></circle>
+                      <path
+                        class="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                    {{ smtpLoading ? 'Saving...' : 'Save Configuration' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Notification Settings -->
         <div v-if="activeTab === 'notifications'" class="card">
           <div class="card-header">
@@ -206,15 +399,98 @@ import {
   BellIcon,
   MoonIcon,
   SunIcon,
-  LockClosedIcon
+  LockClosedIcon,
+  EnvelopeIcon
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
+import { reactive, onMounted } from 'vue'
+import axios from 'axios'
 
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 
 const user = authStore.user
 const activeTab = ref('general')
+
+// SMTP Configuration
+const smtpConfig = reactive({
+  enabled: false,
+  host: '',
+  port: 587,
+  username: '',
+  password: '',
+  encryption: 'TLS',
+  fromEmail: '',
+  fromName: ''
+})
+
+const smtpLoading = ref(false)
+const smtpTestLoading = ref(false)
+const smtpMessage = ref('')
+const smtpMessageType = ref('')
+
+// Load SMTP configuration on mount
+onMounted(async () => {
+  await loadSmtpConfiguration()
+})
+
+// SMTP Configuration Methods
+const loadSmtpConfiguration = async () => {
+  try {
+    const response = await axios.get('/api/v1/email/config')
+    if (response.data.success && response.data.config) {
+      Object.assign(smtpConfig, response.data.config)
+    }
+  } catch (error) {
+    console.error('Failed to load SMTP configuration:', error)
+  }
+}
+
+const saveSmtpConfiguration = async () => {
+  smtpLoading.value = true
+  smtpMessage.value = ''
+  
+  try {
+    const response = await axios.post('/api/v1/email/config', smtpConfig)
+    if (response.data.success) {
+      smtpMessage.value = 'SMTP configuration saved successfully'
+      smtpMessageType.value = 'success'
+    } else {
+      throw new Error(response.data.message || 'Failed to save configuration')
+    }
+  } catch (error) {
+    smtpMessage.value = error.response?.data?.message || error.message || 'Failed to save SMTP configuration'
+    smtpMessageType.value = 'error'
+  } finally {
+    smtpLoading.value = false
+    setTimeout(() => {
+      smtpMessage.value = ''
+    }, 5000)
+  }
+}
+
+const testSmtpConfiguration = async () => {
+  smtpTestLoading.value = true
+  smtpMessage.value = ''
+  
+  try {
+    const response = await axios.post('/api/v1/email/test', smtpConfig)
+    if (response.data.success) {
+      smtpMessage.value = 'Test email sent successfully! Check your inbox.'
+      smtpMessageType.value = 'success'
+    } else {
+      throw new Error(response.data.message || 'Test failed')
+    }
+  } catch (error) {
+    smtpMessage.value = error.response?.data?.message || error.message || 'SMTP test failed'
+    smtpMessageType.value = 'error'
+  } finally {
+    smtpTestLoading.value = false
+    setTimeout(() => {
+      smtpMessage.value = ''
+    }, 5000)
+  }
+}
 
 const settingsTabs = [
   {
@@ -236,6 +512,11 @@ const settingsTabs = [
     id: 'ssl',
     name: 'SSL Configuration',
     icon: LockClosedIcon
+  },
+  {
+    id: 'email',
+    name: 'Email Settings',
+    icon: EnvelopeIcon
   },
   {
     id: 'notifications',

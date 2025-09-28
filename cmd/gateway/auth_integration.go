@@ -11,23 +11,23 @@ import (
 
 // AuthManager manages the authentication system for the gateway
 type AuthManager struct {
-	authService  *AuthService
-	authSeeder   *AuthSeeder
-	migration    *AuthMigration
-	initialized  bool
+	authService *AuthService
+	authSeeder  *AuthSeeder
+	migration   *AuthMigration
+	initialized bool
 }
 
 // NewAuthManager creates a new authentication manager
 func NewAuthManager(getDB func() *sql.DB) *AuthManager {
 	// Create auth configuration from gateway config
 	authConfig := &AuthConfig{
-		JWTSecret:           "privycs_jwt_secret_2024", // Will be loaded from config
-		TokenExpiry:         24 * time.Hour,
-		RefreshTokenExpiry:  7 * 24 * time.Hour,
-		BcryptCost:          12,
-		MaxFailedAttempts:   5,
-		LockoutDuration:     30 * time.Minute,
-		PasswordMinLength:   8,
+		JWTSecret:          "privycs_jwt_secret_2024", // Will be loaded from config
+		TokenExpiry:        24 * time.Hour,
+		RefreshTokenExpiry: 7 * 24 * time.Hour,
+		BcryptCost:         12,
+		MaxFailedAttempts:  5,
+		LockoutDuration:    30 * time.Minute,
+		PasswordMinLength:  8,
 	}
 
 	// Initialize services
@@ -112,18 +112,18 @@ func (am *AuthManager) UpdateJWTSecret(secret string) error {
 	if secret == "" {
 		return fmt.Errorf("JWT secret cannot be empty")
 	}
-	
+
 	// Update the JWT secret in auth service
 	am.authService.jwtSecret = []byte(secret)
 	am.authService.config.JWTSecret = secret
-	
+
 	// Invalidate all existing sessions in the database
 	err := am.invalidateAllSessions("jwt_secret_rotation")
 	if err != nil {
 		log.Printf("WARNING: Failed to invalidate sessions after JWT secret rotation: %v", err)
 		// Don't return error - secret was updated, sessions just couldn't be invalidated
 	}
-	
+
 	log.Println("JWT secret updated and all sessions invalidated")
 	return nil
 }
@@ -133,21 +133,21 @@ func (am *AuthManager) invalidateAllSessions(reason string) error {
 	if !am.initialized {
 		return fmt.Errorf("auth manager not properly initialized")
 	}
-	
+
 	query := `
 		UPDATE user_sessions 
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE revoked = false
 	`
-	
+
 	result, err := am.authService.getDB().Exec(query)
 	if err != nil {
 		return fmt.Errorf("failed to invalidate sessions: %w", err)
 	}
-	
+
 	rowsAffected, _ := result.RowsAffected()
 	log.Printf("INFO: Invalidated %d active sessions due to: %s", rowsAffected, reason)
-	
+
 	return nil
 }
 
@@ -224,9 +224,9 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	}
 
 	// Initialize PasskeyService for WebAuthn - read from config
-	rpID := "localhost"     // fallback
+	rpID := "localhost"                 // fallback
 	rpOrigin := "http://localhost:8090" // fallback
-	
+
 	if g.config != nil {
 		// Read domain configuration from privycs.json
 		configData, err := os.ReadFile("config/privycs.json")
@@ -239,7 +239,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 			} else if systemConfig, exists := config["system_config"].(map[string]interface{}); exists {
 				if domain, ok := systemConfig["domain"].(string); ok {
 					rpID = domain
-					
+
 					// Build origin from config
 					if subdomains, ok := systemConfig["subdomains"].(map[string]interface{}); ok {
 						if appSubdomain, ok := subdomains["app"].(string); ok {
@@ -249,7 +249,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 				}
 			}
 		}
-		
+
 		// Override with direct gateway config if in development mode
 		if g.config.Host != "" && g.config.Host != "0.0.0.0" && g.config.Host != "localhost" {
 			if g.config.TLSEnabled {
@@ -261,7 +261,6 @@ func (g *Gateway) InitializeGatewayAuth() error {
 		}
 	}
 
-	
 	passkeyService, err := NewPasskeyService(g, rpID, rpOrigin)
 	if err != nil {
 		log.Printf("WARNING: Failed to initialize passkey service: %v", err)
@@ -322,18 +321,42 @@ func (g *Gateway) CreateAdminSession() (*LoginResponse, error) {
 	return g.authManager.CreateTestAdminSession()
 }
 
-// ValidateAuthToken validates a JWT token and returns claims
+// ValidateAuthToken validates a JWT token and returns claims with rotation support
 func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
-	if g.authManager == nil {
-		return nil, fmt.Errorf("authentication manager not initialized")
+	// FIXED: Use AuthService for local token validation (passkey, password+2FA)
+	// and JWTManager only for OAuth tokens
+
+	// Try AuthService first (local authentication tokens)
+	if g.authManager != nil {
+		authService := g.authManager.GetAuthService()
+		if authService != nil {
+			claims, err := authService.ValidateToken(tokenString)
+			if err == nil {
+				return claims, nil
+			}
+		}
 	}
 
-	authService := g.authManager.GetAuthService()
-	if authService == nil {
-		return nil, fmt.Errorf("authentication service not available")
+	// Fallback to JWTManager (OAuth tokens)
+	if g.jwtManager == nil {
+		return nil, fmt.Errorf("JWT manager not initialized")
 	}
 
-	return authService.ValidateToken(tokenString)
+	rotationClaims, err := g.jwtManager.ValidateToken(tokenString)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert JWTRotationClaims to JWTClaims
+	claims := &JWTClaims{
+		UserID:           rotationClaims.UserID,
+		Email:            rotationClaims.Email,
+		Role:             rotationClaims.Role,
+		SessionID:        rotationClaims.SessionID,
+		RegisteredClaims: rotationClaims.RegisteredClaims,
+	}
+
+	return claims, nil
 }
 
 // AuthLogin authenticates a user and returns tokens

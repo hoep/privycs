@@ -551,7 +551,6 @@ func (api *UserManagementAPI) DeleteUser(w http.ResponseWriter, r *http.Request)
 
 // GetUserStats returns user statistics
 func (api *UserManagementAPI) GetUserStats(w http.ResponseWriter, r *http.Request) {
-	log.Println("DEBUG: GetUserStats called")
 	stats := make(map[string]interface{})
 
 	// Total users
@@ -561,7 +560,6 @@ func (api *UserManagementAPI) GetUserStats(w http.ResponseWriter, r *http.Reques
 		log.Printf("ERROR: Failed to get total users: %v", err)
 	}
 	stats["total_users"] = totalUsers
-	log.Printf("DEBUG: Total users: %d", totalUsers)
 
 	// Active users
 	var activeUsers int
@@ -570,7 +568,6 @@ func (api *UserManagementAPI) GetUserStats(w http.ResponseWriter, r *http.Reques
 		log.Printf("ERROR: Failed to get active users: %v", err)
 	}
 	stats["active_users"] = activeUsers
-	log.Printf("DEBUG: Active users: %d", activeUsers)
 
 	// Online users (have active sessions OR recent login activity within 24 hours)
 	var onlineUsers int
@@ -588,7 +585,6 @@ func (api *UserManagementAPI) GetUserStats(w http.ResponseWriter, r *http.Reques
 		log.Printf("ERROR: Failed to get online users: %v", err)
 	}
 	stats["online_users"] = onlineUsers
-	log.Printf("DEBUG: Online users (sessions + recent logins): %d", onlineUsers)
 
 	// Users by role
 	roleStats := make(map[string]int)
@@ -604,7 +600,6 @@ func (api *UserManagementAPI) GetUserStats(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	stats["users_by_role"] = roleStats
-	log.Printf("DEBUG: Role stats: %+v", roleStats)
 
 	// MFA enabled users
 	var mfaUsers int
@@ -613,7 +608,6 @@ func (api *UserManagementAPI) GetUserStats(w http.ResponseWriter, r *http.Reques
 		log.Printf("ERROR: Failed to get MFA users: %v", err)
 	}
 	stats["mfa_enabled_users"] = mfaUsers
-	log.Printf("DEBUG: MFA enabled users: %d", mfaUsers)
 
 	// Users with passkeys
 	var passkeyUsers int
@@ -639,14 +633,12 @@ func (api *UserManagementAPI) GetUserStats(w http.ResponseWriter, r *http.Reques
 	}
 	stats["unverified_users"] = unverifiedUsers
 
-	log.Printf("DEBUG: Final stats: %+v", stats)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(stats)
 }
 
 // CreateUser creates a new user
 func (api *UserManagementAPI) CreateUser(w http.ResponseWriter, r *http.Request) {
-	log.Println("DEBUG: CreateUser called")
 
 	// Parse request body
 	var req struct {

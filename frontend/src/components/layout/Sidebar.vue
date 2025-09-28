@@ -118,6 +118,7 @@
           <UserAvatar 
             :first-name="authStore.user?.firstName || authStore.user?.first_name || ''"
             :last-name="authStore.user?.lastName || authStore.user?.last_name || ''"
+            :avatar="authStore.user?.avatar || null"
             size="sm"
           />
         </div>
@@ -188,8 +189,7 @@ const loadServerCount = async () => {
   }
   
   try {
-    const response = await apiRequest('/api/servers')
-    const data = await response.json()
+    const data = await apiRequest('/api/servers')
     serverCount.value = data.length
   } catch (error) {
     console.error('Failed to load server count:', error)

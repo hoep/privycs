@@ -757,6 +757,20 @@ func (g *Gateway) SaveEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
+	// If no default found, use the first configuration (especially one named "Default SMTP")
+	if targetConfig == nil && len(configs) > 0 {
+		for _, config := range configs {
+			if config.Name == "Default SMTP" {
+				targetConfig = config
+				break
+			}
+		}
+		// If still no "Default SMTP" found, use the first one
+		if targetConfig == nil {
+			targetConfig = configs[0]
+		}
+	}
+
 	if targetConfig != nil {
 		// Update existing configuration
 		updates := SMTPConfiguration{
@@ -854,26 +868,27 @@ func (g *Gateway) TestEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// Convert encryption naming first
+	securityType := "STARTTLS"
+	switch strings.ToLower(testRequest.Encryption) {
+	case "tls", "starttls":
+		securityType = "STARTTLS"
+	case "ssl":
+		securityType = "SSL"
+	case "none":
+		securityType = "NONE"
+	}
+
 	// Create temporary SMTP config for testing
 	testConfig := &SMTPConfiguration{
 		SMTPHost:     testRequest.Host,
 		SMTPPort:     testRequest.Port,
 		Username:     testRequest.Username,
 		Password:     testRequest.Password,
-		SecurityType: strings.ToLower(testRequest.Encryption),
+		SecurityType: securityType,
 		FromEmail:    testRequest.FromEmail,
 		FromName:     testRequest.FromName,
 		Enabled:      true,
-	}
-
-	// Convert encryption naming
-	switch strings.ToLower(testRequest.Encryption) {
-	case "tls", "starttls":
-		testConfig.SecurityType = "STARTTLS"
-	case "ssl":
-		testConfig.SecurityType = "SSL"
-	case "none":
-		testConfig.SecurityType = "NONE"
 	}
 
 	// Create test email

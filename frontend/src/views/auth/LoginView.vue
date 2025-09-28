@@ -62,10 +62,51 @@
             stroke="currentColor"
             viewBox="0 0 24 24"
           >
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1721 9z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
           </svg>
           {{ passkeyLoading ? 'Authenticating...' : 'Sign in with Passkey' }}
         </button>
+
+        <!-- OAuth Providers -->
+        <div v-if="oauthProviders.length > 0" class="space-y-3">
+          <div class="relative">
+            <div class="absolute inset-0 flex items-center">
+              <div class="w-full border-t border-border"></div>
+            </div>
+            <div class="relative flex justify-center text-sm">
+              <span class="px-4 bg-background text-text-secondary">or continue with</span>
+            </div>
+          </div>
+
+          <div class="grid gap-3" :class="oauthProviders.length === 1 ? 'grid-cols-1' : 'grid-cols-2'">
+            <button
+              v-for="provider in oauthProviders"
+              :key="provider.id"
+              @click="handleOAuthLogin(provider.id)"
+              type="button"
+              :disabled="oauthLoading"
+              class="relative inline-flex items-center justify-center px-4 py-2 border border-border rounded-lg text-sm font-medium text-text bg-card hover:bg-accent focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors duration-200"
+              :class="{ 'opacity-50 cursor-not-allowed': oauthLoading }"
+            >
+              <img
+                v-if="provider.icon_url"
+                :src="provider.icon_url"
+                :alt="provider.name"
+                class="h-5 w-5 mr-2"
+              />
+              <svg
+                v-else
+                class="h-5 w-5 mr-2"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+              >
+                <path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/>
+                <path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/>
+              </svg>
+              {{ provider.button_text || `Sign in with ${provider.name}` }}
+            </button>
+          </div>
+        </div>
         
         <div class="relative my-6">
           <div class="absolute inset-0 flex items-center">
@@ -224,6 +265,7 @@ import { EyeIcon, EyeSlashIcon, ExclamationTriangleIcon } from '@heroicons/vue/2
 import { useAuthStore } from '@/stores/auth'
 import type { LoginCredentials } from '@/types/auth'
 import MFAChallenge from '@/components/auth/MFAChallenge.vue'
+import { apiRequest } from '@/config/api.js'
 
 // Store
 const authStore = useAuthStore()
@@ -237,14 +279,28 @@ const form = reactive<LoginCredentials>({
 
 const showPassword = ref(false)
 const passkeyLoading = ref(false)
+const oauthProviders = ref([])
+const oauthLoading = ref(false)
 
 // Ensure focus when component mounts (especially after logout)
-onMounted(() => {
+onMounted(async () => {
   // Force focus on the window when login page loads
   setTimeout(() => {
     window.focus()
     document.body.focus()
   }, 100)
+  
+  // Load OAuth providers - with fallback to empty array if not available
+  try {
+    const data = await apiRequest('/api/v1/oauth/providers?enabled_only=true')
+    if (data && data.success) {
+      oauthProviders.value = data.providers || []
+    }
+  } catch (error) {
+    // OAuth providers might not be configured or endpoint might require auth
+    // This is not critical - just don't show OAuth options
+    oauthProviders.value = []
+  }
 })
 
 // Form errors
@@ -353,6 +409,13 @@ const handleUsernamelessPasskey = async (event) => {
   } finally {
     passkeyLoading.value = false
   }
+}
+
+// Handle OAuth login
+const handleOAuthLogin = (providerId) => {
+  oauthLoading.value = true
+  // Redirect to OAuth start endpoint
+  window.location.href = `/api/v1/oauth/start/${providerId}`
 }
 
 // Reset to login form

@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, computed, readonly } from 'vue'
 
 /**
  * Toast notification system
@@ -77,9 +77,4 @@ export function useToast() {
     removeToast,
     clearAllToasts
   }
-}
-
-// Helper function to make refs readonly
-function readonly(ref) {
-  return computed(() => ref.value)
 }

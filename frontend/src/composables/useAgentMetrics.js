@@ -53,8 +53,7 @@ export function useAgentMetrics(options = {}) {
     if (!config.enableAgentSummary) return null
 
     try {
-      const response = await apiRequest(endpoints.agentSummary)
-      const data = await response.json()
+      const data = await apiRequest(endpoints.agentSummary)
       return data
     } catch (err) {
       console.error('Error fetching agent summary:', err)
@@ -69,8 +68,7 @@ export function useAgentMetrics(options = {}) {
     if (!config.enableVpnAggregated) return null
 
     try {
-      const response = await apiRequest(endpoints.vpnAggregated)
-      const data = await response.json()
+      const data = await apiRequest(endpoints.vpnAggregated)
       return data
     } catch (err) {
       console.error('Error fetching VPN aggregated metrics:', err)
@@ -85,8 +83,7 @@ export function useAgentMetrics(options = {}) {
     if (!config.enableAgentStatus) return null
 
     try {
-      const response = await apiRequest(endpoints.agentStatus)
-      const data = await response.json()
+      const data = await apiRequest(endpoints.agentStatus)
       return data
     } catch (err) {
       console.error('Error fetching agent status:', err)

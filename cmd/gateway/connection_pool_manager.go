@@ -231,7 +231,6 @@ func (cpm *ConnectionPoolManager) gracefulShutdown(oldDB *sql.DB) {
 				oldDB.Close()
 				return
 			}
-			log.Printf("DEBUG: Waiting for %d connections to close", stats.OpenConnections)
 		}
 	}
 }

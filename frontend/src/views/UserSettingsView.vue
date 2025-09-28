@@ -70,6 +70,7 @@
                     <UserAvatar 
                       :first-name="user?.firstName" 
                       :last-name="user?.lastName" 
+                      :avatar="user?.avatar || null"
                       size="md"
                     />
                     <div class="flex gap-x-2">
@@ -928,8 +929,7 @@ const sessionTimeout = computed({
 const loadSettings = async () => {
   isLoading.value = true
   try {
-    const response = await apiRequest('/api/v1/user/settings')
-    const data = await response.json()
+    const data = await apiRequest('/api/v1/user/settings')
     
     if (data.success && data.settings) {
       // Merge API settings with defaults
@@ -963,12 +963,11 @@ const loadSettings = async () => {
 // Save settings to API (partial update)
 const saveSettings = async (updates) => {
   try {
-    const response = await apiRequest('/api/v1/user/settings', {
+    const data = await apiRequest('/api/v1/user/settings', {
       method: 'PATCH',
       body: JSON.stringify(updates)
     })
     
-    const data = await response.json()
     if (data.success) {
       // Update localStorage for session timeout if changed
       if (updates.session_timeout !== undefined) {
@@ -1006,12 +1005,11 @@ const saveSettings = async (updates) => {
 const saveAllSettings = async () => {
   isSaving.value = true
   try {
-    const response = await apiRequest('/api/v1/user/settings', {
+    const data = await apiRequest('/api/v1/user/settings', {
       method: 'PUT',
       body: JSON.stringify(settings.value)
     })
     
-    const data = await response.json()
     if (data.success) {
       addToast({
         type: 'success',
@@ -1108,7 +1106,7 @@ const changePassword = async () => {
   isChangingPassword.value = true
 
   try {
-    const response = await apiRequest('/api/v1/user/change-password', {
+    const data = await apiRequest('/api/v1/user/change-password', {
       method: 'POST',
       body: JSON.stringify({
         current_password: currentPassword.value,
@@ -1116,7 +1114,6 @@ const changePassword = async () => {
       })
     })
 
-    const data = await response.json()
 
     if (data.success) {
       // Clear all password fields
@@ -1172,8 +1169,7 @@ const verificationLoading = ref(false)
 // TOTP functions
 const loadTOTPStatus = async () => {
   try {
-    const response = await apiRequest('/api/v1/user/mfa/totp/status')
-    const data = await response.json()
+    const data = await apiRequest('/api/v1/user/mfa/totp/status')
     
     if (data.success) {
       totpStatus.value = {
@@ -1196,14 +1192,13 @@ const startTOTPSetup = () => {
 const generateTOTPSecret = async () => {
   setupLoading.value = true
   try {
-    const response = await apiRequest('/api/v1/user/mfa/totp/setup', {
+    const data = await apiRequest('/api/v1/user/mfa/totp/setup', {
       method: 'POST',
       body: JSON.stringify({
         email: user?.email || profileForm.value.email
       })
     })
     
-    const data = await response.json()
     
     if (data.success) {
       totpSetupData.value = data
@@ -1242,14 +1237,13 @@ const verifyTOTPSetup = async () => {
 
   verificationLoading.value = true
   try {
-    const response = await apiRequest('/api/v1/user/mfa/totp/verify', {
+    const data = await apiRequest('/api/v1/user/mfa/totp/verify', {
       method: 'POST',
       body: JSON.stringify({
         code: totpVerificationCode.value
       })
     })
     
-    const data = await response.json()
     
     if (data.success) {
       totpSetupStep.value = 3
@@ -1296,11 +1290,10 @@ const disableTOTP = async () => {
   }
 
   try {
-    const response = await apiRequest('/api/v1/user/mfa/totp/disable', {
+    const data = await apiRequest('/api/v1/user/mfa/totp/disable', {
       method: 'POST'
     })
     
-    const data = await response.json()
     
     if (data.success) {
       await loadTOTPStatus()
@@ -1326,8 +1319,7 @@ const disableTOTP = async () => {
 
 const showBackupCodes = async () => {
   try {
-    const response = await apiRequest('/api/v1/user/mfa/backup-codes')
-    const data = await response.json()
+    const data = await apiRequest('/api/v1/user/mfa/backup-codes')
     
     if (data.success && data.backup_codes) {
       // Show backup codes in a modal or dedicated view
@@ -1374,8 +1366,7 @@ const downloadBackupCodes = () => {
 // Load profile information from backend
 const loadProfile = async () => {
   try {
-    const response = await apiRequest('/api/v1/user/profile')
-    const data = await response.json()
+    const data = await apiRequest('/api/v1/user/profile')
     
     if (data.success && data.profile) {
       // Update form with actual backend data
@@ -1409,12 +1400,11 @@ const loadProfile = async () => {
 const saveProfile = async () => {
   isSaving.value = true
   try {
-    const response = await apiRequest('/api/v1/user/profile', {
+    const data = await apiRequest('/api/v1/user/profile', {
       method: 'PUT',
       body: JSON.stringify(profileForm.value)
     })
     
-    const data = await response.json()
     if (data.success) {
       // Update auth store with new user data (both formats for compatibility)
       const updatedUser = {

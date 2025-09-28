@@ -4,8 +4,9 @@
       class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary/80 dark:hover:bg-white/10 transition-colors"
     >
       <UserAvatar 
-        :first-name="user?.firstName || user?.first_name || ''"
-        :last-name="user?.lastName || user?.last_name || ''"
+        :first-name="authStore.user?.firstName || authStore.user?.first_name || ''"
+        :last-name="authStore.user?.lastName || authStore.user?.last_name || ''"
+        :avatar="authStore.user?.avatar || null"
         size="sm"
       />
       <ChevronDownIcon class="h-4 w-4 text-text-secondary" />
@@ -95,10 +96,10 @@ const router = useRouter()
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 
-// User info from auth store
-const user = authStore.user
+// User info from auth store with reactive access
 const userName = computed(() => {
-  if (!user) return 'Guest'
+  const user = authStore.user
+  if (!user) return 'User'
   
   // Try different naming conventions (camelCase and snake_case)
   const firstName = user.firstName || user.first_name || ''
@@ -116,9 +117,9 @@ const userName = computed(() => {
     return 'User'
   }
 })
-const userEmail = computed(() => user?.email || 'guest@example.com')
+const userEmail = computed(() => authStore.user?.email || 'user@example.com')
 const userInitials = computed(() => {
-  if (!user) return 'G'
+  if (!authStore.user) return 'U'
   const names = userName.value.split(' ')
   return names.map(n => n[0]).join('').toUpperCase()
 })

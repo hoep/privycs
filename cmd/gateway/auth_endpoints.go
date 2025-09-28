@@ -231,6 +231,7 @@ func (ae *AuthEndpoints) HandleUserProfile(w http.ResponseWriter, r *http.Reques
 		"email":           user.Email,
 		"first_name":      user.FirstName,
 		"last_name":       user.LastName,
+		"avatar":          user.Avatar,
 		"role":            user.Role,
 		"is_active":       user.IsActive,
 		"mfa_enabled":     user.MFAEnabled,
@@ -264,12 +265,12 @@ func (ae *AuthEndpoints) HandleAuthStatus(w http.ResponseWriter, r *http.Request
 
 	if authenticated {
 		response["user"] = map[string]interface{}{
-			"id":              claims.UserID,
-			"email":           claims.Email,
-			"role":            claims.Role,
-			"mfa_verified":    claims.MFAVerified,
-			"mfa_methods":     claims.MFAMethods,
-			"security_level":  claims.SecurityLevel,
+			"id":             claims.UserID,
+			"email":          claims.Email,
+			"role":           claims.Role,
+			"mfa_verified":   claims.MFAVerified,
+			"mfa_methods":    claims.MFAMethods,
+			"security_level": claims.SecurityLevel,
 		}
 	}
 
@@ -305,6 +306,58 @@ func (ae *AuthEndpoints) HandleCreateAdminSession(w http.ResponseWriter, r *http
 	json.NewEncoder(w).Encode(loginResp)
 }
 
+// HandleMe returns current authenticated user info for OAuth cookie detection
+func (ae *AuthEndpoints) HandleMe(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "GET" {
+		ae.sendMethodNotAllowed(w)
+		return
+	}
+
+	// Check if user is authenticated via JWT cookie
+	claims, authenticated := GetUserClaims(r)
+	if !authenticated {
+		ae.sendUnauthorized(w, "Authentication required")
+		return
+	}
+
+	// Get user details from auth service
+	authService := ae.gateway.GetAuthService()
+	if authService == nil {
+		ae.sendInternalError(w, "Authentication service unavailable")
+		return
+	}
+
+	user, err := authService.GetUserByID(claims.UserID)
+	if err != nil {
+		log.Printf("Failed to get user %s for /me endpoint: %v", claims.UserID, err)
+		ae.sendInternalError(w, "Failed to retrieve user information")
+		return
+	}
+
+	// Return user information
+	response := map[string]interface{}{
+		"success": true,
+		"user": map[string]interface{}{
+			"id":              user.ID,
+			"email":           user.Email,
+			"first_name":      user.FirstName,
+			"last_name":       user.LastName,
+			"role":            user.Role,
+			"is_active":       user.IsActive,
+			"mfa_enabled":     user.MFAEnabled,
+			"totp_enabled":    user.TOTPEnabled,
+			"passkey_enabled": user.PasskeyEnabled,
+			"created_at":      user.CreatedAt,
+			"updated_at":      user.UpdatedAt,
+		},
+		"message": "User authenticated via cookie",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(response)
+}
+
 // HandleAuthHealthCheck returns authentication system health status
 func (ae *AuthEndpoints) HandleAuthHealthCheck(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" {
@@ -332,45 +385,50 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 	authMiddleware := NewAuthMiddleware(ae.gateway)
 
 	// Public endpoints (no authentication required)
-	router.HandleFunc("/api/v1/auth/login", 
+	router.HandleFunc("/api/v1/auth/login",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(ae.HandleLogin)))).Methods("POST", "OPTIONS")
 
-	router.HandleFunc("/api/v1/auth/refresh", 
+	router.HandleFunc("/api/v1/auth/refresh",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(ae.HandleRefreshToken)))).Methods("POST", "OPTIONS")
 
-	router.HandleFunc("/api/v1/auth/status", 
+	router.HandleFunc("/api/v1/auth/status",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.OptionalAuthentication(ae.HandleAuthStatus)))).Methods("GET", "OPTIONS")
 
-	router.HandleFunc("/api/v1/auth/health", 
+	router.HandleFunc("/api/v1/auth/me",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.OptionalAuthentication(ae.HandleMe)))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/auth/health",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(ae.HandleAuthHealthCheck))).Methods("GET", "OPTIONS")
 
 	// Development-only endpoints
-	router.HandleFunc("/api/v1/auth/admin/session", 
+	router.HandleFunc("/api/v1/auth/admin/session",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(ae.HandleCreateAdminSession)))).Methods("POST", "OPTIONS")
 
 	// Protected endpoints (authentication required)
-	router.HandleFunc("/api/v1/auth/logout", 
+	router.HandleFunc("/api/v1/auth/logout",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(ae.HandleLogout))))).Methods("POST", "OPTIONS")
 
-	router.HandleFunc("/api/v1/auth/profile", 
+	router.HandleFunc("/api/v1/auth/profile",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(ae.HandleUserProfile))))).Methods("GET", "OPTIONS")
 
-	router.HandleFunc("/api/v1/auth/change-password", 
+	router.HandleFunc("/api/v1/auth/change-password",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(

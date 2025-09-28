@@ -120,7 +120,8 @@ func (am *AuthMiddleware) RequireMFA(next http.HandlerFunc) http.HandlerFunc {
 // OptionalAuthentication middleware validates tokens if present but doesn't require them
 func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// Extract Bearer token if present
+
+		// Try Bearer token first
 		authHeader := r.Header.Get("Authorization")
 		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
 			token := strings.TrimPrefix(authHeader, "Bearer ")
@@ -131,8 +132,26 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 					// Add valid claims to context
 					ctx := context.WithValue(r.Context(), "user_claims", claims)
 					r = r.WithContext(ctx)
+				} else {
 				}
 				// Continue even if token validation fails for optional auth
+			}
+		} else {
+			// If no Bearer token, try to extract JWT from cookie (for OAuth)
+
+
+			cookie, err := r.Cookie("auth-token")
+			if err == nil && cookie.Value != "" {
+				// Validate cookie token
+				claims, err := am.gateway.ValidateAuthToken(cookie.Value)
+				if err == nil {
+					// Add valid claims to context
+					ctx := context.WithValue(r.Context(), "user_claims", claims)
+					r = r.WithContext(ctx)
+				} else {
+				}
+				// Continue even if cookie token validation fails for optional auth
+			} else {
 			}
 		}
 
@@ -146,7 +165,7 @@ func (am *AuthMiddleware) CORSMiddleware(next http.HandlerFunc) http.HandlerFunc
 	return func(w http.ResponseWriter, r *http.Request) {
 		// CORS is handled by nginx - do not set additional headers here
 		// This prevents duplicate CORS headers (*, https://app.privycs.com)
-		
+
 		// Handle preflight OPTIONS requests
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusOK)

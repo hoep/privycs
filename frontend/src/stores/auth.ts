@@ -14,6 +14,7 @@ export const useAuthStore = defineStore('auth', () => {
   const refreshToken = ref<string | null>(null)
   const isLoading = ref(false)
   const error = ref<string | null>(null)
+  const isInitialized = ref(false)
   
   // Router instance
   const router = useRouter()
@@ -166,8 +167,14 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('refresh-token', response.refresh_token)
     localStorage.setItem('user', JSON.stringify(response.user))
     
-    // Load user avatar after login
-    await loadUserAvatar()
+    // Load user avatar if not already included in response
+    if (!response.user?.avatar) {
+      try {
+        await loadUserAvatar()
+      } catch (error) {
+        console.warn('Failed to load user avatar:', error)
+      }
+    }
     
     // Redirect to intended route or dashboard
     const redirect = router.currentRoute.value.query.redirect as string
@@ -308,8 +315,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       // Use standardized apiRequest for authenticated API calls
       const { apiRequest } = await import('@/config/api')
-      const response = await apiRequest('/api/v1/user/avatar')
-      const data = await response.json()
+      const data = await apiRequest('/api/v1/user/avatar')
       
       if (data.success && data.avatar && user.value) {
         user.value.avatar = data.avatar
@@ -320,11 +326,46 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  // Initialize from localStorage
-  function initAuth() {
+  // Initialize from localStorage only - NO API CALLS
+  // Load user from token for OAuth callback
+  async function loadUserFromToken() {
+    const storedToken = localStorage.getItem('auth-token')
+    if (!storedToken) {
+      throw new Error('No token found')
+    }
+    
+    token.value = storedToken
+    
+    try {
+      // Try to get user profile from API
+      const { apiRequest } = await import('@/config/api')
+      const response = await apiRequest('/api/v1/user/profile')
+      
+      if (response.success && response.data) {
+        user.value = response.data
+        localStorage.setItem('user', JSON.stringify(response.data))
+      } else {
+        throw new Error('Failed to load user profile')
+      }
+    } catch (error) {
+      console.error('Failed to load user from token:', error)
+      // Clear invalid token
+      localStorage.removeItem('auth-token')
+      localStorage.removeItem('user')
+      token.value = null
+      throw error
+    }
+  }
+
+  async function initAuth() {
+    if (isInitialized.value) {
+      return // Already initialized, don't run again
+    }
+    
     const storedToken = localStorage.getItem('auth-token')
     const storedRefreshToken = localStorage.getItem('refresh-token')
     const storedUser = localStorage.getItem('user')
+    
     
     if (storedToken && storedUser) {
       token.value = storedToken
@@ -332,17 +373,22 @@ export const useAuthStore = defineStore('auth', () => {
       
       try {
         user.value = JSON.parse(storedUser)
-        // Load avatar after user is restored
-        loadUserAvatar()
       } catch (err) {
         console.error('Failed to parse stored user:', err)
-        logout()
+        // Clear local state without API call
+        user.value = null
+        token.value = null
+        refreshToken.value = null
+        localStorage.removeItem('auth-token')
+        localStorage.removeItem('refresh-token')
+        localStorage.removeItem('user')
       }
     }
+    
+    isInitialized.value = true
   }
   
-  // Initialize on store creation
-  initAuth()
+  // NOTE: initAuth() is called by router, not on store creation to prevent loops
   
   return {
     // State
@@ -354,6 +400,7 @@ export const useAuthStore = defineStore('auth', () => {
     intermediateToken,
     availableMFAMethods,
     preferredMFAMethod,
+    isInitialized,
     
     // Computed
     isAuthenticated,
@@ -373,6 +420,7 @@ export const useAuthStore = defineStore('auth', () => {
     updateUser: updateProfile, // Alias for updateProfile
     changePassword,
     initAuth,
+    loadUserFromToken,
     loadUserAvatar,
   }
 })

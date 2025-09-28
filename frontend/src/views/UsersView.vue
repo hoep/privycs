@@ -954,11 +954,8 @@ const fetchUsers = async () => {
     params.append('sort', sortColumn.value)
     params.append('order', sortOrder.value)
 
-    const response = await apiRequest(`/api/v1/users?${params.toString()}`)
-    if (response.ok) {
-      const data = await response.json()
-      users.value = data.users || []
-    }
+    const data = await apiRequest(`/api/v1/users?${params.toString()}`)
+    users.value = data.users || []
   } catch (error) {
     console.error('Failed to fetch users:', error)
   } finally {
@@ -969,13 +966,8 @@ const fetchUsers = async () => {
 // Fetch user statistics
 const fetchStats = async () => {
   try {
-    const response = await apiRequest('/api/v1/users/stats')
-    if (response.ok) {
-      const statsData = await response.json()
-      stats.value = statsData
-    } else {
-      console.error('Stats API failed with status:', response.status)
-    }
+    const data = await apiRequest('/api/v1/users/stats')
+    stats.value = data
   } catch (error) {
     console.error('Failed to fetch user stats:', error)
   }
@@ -1008,20 +1000,8 @@ const updateUserRole = async (userId: string, newRole: string) => {
       body: JSON.stringify({ user_id: userId, role: newRole })
     })
     
-    if (response.ok) {
-      await fetchUsers()
-      await fetchStats()
-    } else {
-      const errorData = await response.json().catch(() => ({}))
-      
-      if (response.status === 403) {
-        alert('Access denied: You do not have permission to change user roles')
-      } else if (response.status === 401) {
-        alert('Authentication failed: Your session may have expired')
-      } else {
-        alert(`Failed to update user role: ${errorData.message || 'Unknown error'}`)
-      }
-    }
+    await fetchUsers()
+    await fetchStats()
   } catch (error) {
     alert('Network error: Failed to update user role')
   }
@@ -1030,14 +1010,12 @@ const updateUserRole = async (userId: string, newRole: string) => {
 // Toggle user active status
 const toggleUserActive = async (userId: string) => {
   try {
-    const response = await apiRequest(`/api/v1/users/${userId}/toggle-active`, {
+    const data = await apiRequest(`/api/v1/users/${userId}/toggle-active`, {
       method: 'POST'
     })
     
-    if (response.ok) {
-      await fetchUsers()
-      await fetchStats()
-    }
+    await fetchUsers()
+    await fetchStats()
   } catch (error) {
     console.error('Failed to toggle user status:', error)
   }
@@ -1050,14 +1028,12 @@ const deleteUser = async (userId: string) => {
   }
 
   try {
-    const response = await apiRequest(`/api/v1/users/${userId}`, {
+    const data = await apiRequest(`/api/v1/users/${userId}`, {
       method: 'DELETE'
     })
     
-    if (response.ok) {
-      await fetchUsers()
-      await fetchStats()
-    }
+    await fetchUsers()
+    await fetchStats()
   } catch (error) {
     console.error('Failed to delete user:', error)
   }
@@ -1078,7 +1054,7 @@ const editUser = (user: User) => {
 // Save user edit
 const saveUserEdit = async () => {
   try {
-    const response = await apiRequest(`/api/v1/users/${editForm.value.id}`, {
+    const data = await apiRequest(`/api/v1/users/${editForm.value.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1089,12 +1065,10 @@ const saveUserEdit = async () => {
       })
     })
     
-    if (response.ok) {
-      showEditModal.value = false
-      await fetchUsers()
-    } else {
-    }
+    showEditModal.value = false
+    await fetchUsers()
   } catch (error) {
+    console.error('Failed to update user:', error)
   }
 }
 
@@ -1112,7 +1086,7 @@ const saveAddUser = async () => {
       return
     }
     
-    const response = await apiRequest('/api/v1/users', {
+    const data = await apiRequest('/api/v1/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1124,26 +1098,19 @@ const saveAddUser = async () => {
       })
     })
     
-    if (response.ok) {
-      const result = await response.json()
-      
-      // Reset form
-      addForm.value = {
-        first_name: '',
-        last_name: '',
-        email: '',
-        password: '',
-        passwordConfirm: '',
-        role: 'user'
-      }
-      
-      showAddUserModal.value = false
-      await fetchUsers()
-      await fetchStats() // Refresh stats to show new user count
-    } else {
-      const error = await response.json()
-      alert(`Failed to create user: ${error.message || 'Unknown error'}`)
+    // Reset form
+    addForm.value = {
+      first_name: '',
+      last_name: '',
+      email: '',
+      password: '',
+      passwordConfirm: '',
+      role: 'user'
     }
+    
+    showAddUserModal.value = false
+    await fetchUsers()
+    await fetchStats() // Refresh stats to show new user count
   } catch (error) {
     console.error('Failed to create user:', error)
     alert('Failed to create user: Network error')

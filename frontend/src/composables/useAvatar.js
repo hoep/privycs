@@ -32,7 +32,7 @@ export function useAvatar() {
       const base64 = await fileToBase64(file)
       
       // Use authenticated apiRequest (automatically handles JWT and nginx routing)
-      const response = await apiRequest('/api/v1/user/avatar', {
+      const data = await apiRequest('/api/v1/user/avatar', {
         method: 'POST',
         body: JSON.stringify({
           avatar: base64,
@@ -40,7 +40,6 @@ export function useAvatar() {
         })
       })
 
-      const data = await response.json()
       if (data.success) {
         // Update auth store with new avatar
         if (authStore.user) {
@@ -66,11 +65,10 @@ export function useAvatar() {
   const removeAvatar = async () => {
     try {
       // Use authenticated apiRequest (automatically handles JWT and nginx routing)
-      const response = await apiRequest('/api/v1/user/avatar', {
+      const data = await apiRequest('/api/v1/user/avatar', {
         method: 'DELETE'
       })
       
-      const data = await response.json()
       if (data.success) {
         // Update auth store
         if (authStore.user) {
@@ -102,10 +100,23 @@ export function useAvatar() {
   }
 
   const generateInitials = (firstName, lastName) => {
-    if (!firstName && !lastName) return 'U'
-    const first = firstName ? firstName.charAt(0).toUpperCase() : ''
-    const last = lastName ? lastName.charAt(0).toUpperCase() : ''
-    return first + last
+    if (!firstName && !lastName) return 'AU'
+    
+    let first = firstName ? firstName.charAt(0).toUpperCase() : ''
+    let last = lastName ? lastName.charAt(0).toUpperCase() : ''
+    
+    // Ensure we always have 2 characters
+    if (first && last) {
+      return first + last
+    } else if (first) {
+      // If we only have first name, try to get 2 chars from it
+      return first + (firstName.length > 1 ? firstName.charAt(1).toUpperCase() : 'U')
+    } else if (last) {
+      // If we only have last name, try to get 2 chars from it  
+      return (lastName.length > 1 ? lastName.charAt(0).toUpperCase() + lastName.charAt(1).toUpperCase() : last + 'U')
+    } else {
+      return 'AU'
+    }
   }
 
   return {

@@ -432,13 +432,20 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 
 // UserProfile represents user profile data
 type UserProfile struct {
-	ID        string `json:"id"`
-	FirstName string `json:"firstName"`
-	LastName  string `json:"lastName"`
-	Email     string `json:"email"`
-	Username  string `json:"username"`
-	JobTitle  string `json:"jobTitle"`
-	UpdatedAt string `json:"updated_at"`
+	ID           string    `json:"id"`
+	FirstName    string    `json:"firstName"`
+	LastName     string    `json:"lastName"`
+	Email        string    `json:"email"`
+	Username     string    `json:"username"`
+	JobTitle     string    `json:"jobTitle"`
+	Avatar       string    `json:"avatar,omitempty"`
+	Role         string    `json:"role"`
+	IsActive     bool      `json:"is_active"`
+	MFAEnabled   bool      `json:"mfa_enabled"`
+	TOTPEnabled  bool      `json:"totp_enabled"`
+	PasskeyEnabled bool    `json:"passkey_enabled"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // GetUserProfile retrieves user profile information
@@ -453,21 +460,35 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 
 	userID := claims.UserID
 
-	// Query user profile from database
+	// Query user profile from database (include all fields needed by frontend)
 	query := `
-		SELECT id, first_name, last_name, email, updated_at
+		SELECT id, email, first_name, last_name, avatar, role, is_active,
+		       mfa_enabled, totp_enabled, passkey_enabled, created_at, updated_at
 		FROM users 
 		WHERE id = $1
 	`
 	
 	var profile UserProfile
+	var avatar sql.NullString
 	err := api.getDB().QueryRow(query, userID).Scan(
 		&profile.ID,
+		&profile.Email,
 		&profile.FirstName,
 		&profile.LastName,
-		&profile.Email,
+		&avatar,
+		&profile.Role,
+		&profile.IsActive,
+		&profile.MFAEnabled,
+		&profile.TOTPEnabled,
+		&profile.PasskeyEnabled,
+		&profile.CreatedAt,
 		&profile.UpdatedAt,
 	)
+	
+	// Handle nullable avatar
+	if avatar.Valid {
+		profile.Avatar = avatar.String
+	}
 	
 	// Set default values for fields not in database
 	profile.Username = ""  // Username not stored in users table
@@ -483,7 +504,7 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
-		"profile": profile,
+		"data": profile,
 	})
 }
 

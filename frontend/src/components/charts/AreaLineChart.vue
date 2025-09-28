@@ -418,13 +418,9 @@ const fetchBandwidthHistory = async () => {
     }
     error.value = null
     
-    const response = await apiRequest(`/api/v1/agents/bandwidth/history?limit=${props.dataLimit}`)
+    const data = await apiRequest(`/api/v1/agents/bandwidth/history?limit=${props.dataLimit}`)
     
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-    }
-    
-    const result = await response.json()
+    const result = data
     
     if (result.success && result.data) {
       historyData.value = result.data

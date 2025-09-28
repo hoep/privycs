@@ -1,121 +1,63 @@
 <template>
-  <div class="toast-container">
-    <TransitionGroup name="toast" tag="div" class="fixed top-4 right-4 z-50 space-y-3 max-w-md">
-      <div
-        v-for="toast in toasts"
-        :key="toast.id"
-        :class="[
-          'w-full backdrop-blur-sm shadow-xl rounded-xl pointer-events-auto overflow-hidden border transform transition-all duration-300',
-          getToastClasses(toast.type),
-          isDark ? 'bg-gray-800/90 border-gray-700' : 'bg-white/90 border-gray-200'
-        ]"
+  <!-- Global notification live region, render this permanently at the end of the document -->
+  <div aria-live="assertive" class="pointer-events-none fixed inset-0 flex items-end px-4 py-6 sm:items-start sm:p-6 z-50">
+    <div class="flex w-full flex-col items-center space-y-4 sm:items-end">
+      <!-- Notification panel, dynamically insert this into the live region when it needs to be displayed -->
+      <transition-group
+        enter-active-class="transform ease-out duration-300 transition"
+        enter-from-class="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-2"
+        enter-to-class="translate-y-0 opacity-100 sm:translate-x-0"
+        leave-active-class="transition ease-in duration-100"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+        tag="div"
+        class="space-y-4 w-full flex flex-col items-center sm:items-end"
       >
-        <div class="p-4">
-          <div class="flex items-start">
-            <div class="flex-shrink-0">
-              <CheckCircleIcon v-if="toast.type === 'success'" class="h-6 w-6 text-green-500" />
-              <ExclamationTriangleIcon v-else-if="toast.type === 'warning'" class="h-6 w-6 text-amber-500" />
-              <XCircleIcon v-else-if="toast.type === 'error'" class="h-6 w-6 text-red-500" />
-              <InformationCircleIcon v-else class="h-6 w-6 text-blue-500" />
-            </div>
-            <div class="ml-3 flex-1 min-w-0">
-              <p :class="[
-                'text-sm font-medium break-words',
-                isDark ? 'text-gray-100' : 'text-gray-900'
-              ]">
-                {{ toast.message }}
-              </p>
-              <p v-if="toast.description" :class="[
-                'mt-1 text-xs break-words',
-                isDark ? 'text-gray-300' : 'text-gray-600'
-              ]">
-                {{ toast.description }}
-              </p>
-            </div>
-            <div class="ml-4 flex-shrink-0">
-              <button
-                @click="removeToast(toast.id)"
-                :class="[
-                  'rounded-md inline-flex p-1.5 focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors',
-                  isDark 
-                    ? 'text-gray-400 hover:text-gray-200 focus:ring-gray-500 hover:bg-gray-700' 
-                    : 'text-gray-400 hover:text-gray-600 focus:ring-gray-500 hover:bg-gray-100'
-                ]"
-              >
-                <XMarkIcon class="h-4 w-4" />
-              </button>
+        <div
+          v-for="toast in toasts"
+          :key="toast.id"
+          class="pointer-events-auto w-full max-w-sm rounded-lg bg-gray-800 shadow-lg outline-1 -outline-offset-1 outline-white/10"
+        >
+          <div class="p-4">
+            <div class="flex items-start">
+              <div class="shrink-0">
+                <CheckCircleIcon v-if="toast.type === 'success'" class="size-6 text-green-400" aria-hidden="true" />
+                <ExclamationTriangleIcon v-else-if="toast.type === 'warning'" class="size-6 text-amber-400" aria-hidden="true" />
+                <XCircleIcon v-else-if="toast.type === 'error'" class="size-6 text-red-400" aria-hidden="true" />
+                <InformationCircleIcon v-else class="size-6 text-blue-400" aria-hidden="true" />
+              </div>
+              <div class="ml-3 w-0 flex-1 pt-0.5">
+                <p v-if="toast.title" class="text-sm font-medium text-white">{{ toast.title }}</p>
+                <p class="text-sm" :class="toast.title ? 'text-gray-400' : 'font-medium text-white'">{{ toast.message }}</p>
+              </div>
+              <div class="ml-4 flex shrink-0">
+                <button 
+                  type="button" 
+                  @click="removeToast(toast.id)" 
+                  class="inline-flex rounded-md text-gray-400 hover:text-white focus:outline-2 focus:outline-offset-2 focus:outline-indigo-500"
+                >
+                  <span class="sr-only">Close</span>
+                  <XMarkIcon class="size-5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </TransitionGroup>
+      </transition-group>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
 import {
   CheckCircleIcon,
   ExclamationTriangleIcon,
   XCircleIcon,
-  InformationCircleIcon,
-  XMarkIcon
+  InformationCircleIcon
 } from '@heroicons/vue/24/outline'
+import { XMarkIcon } from '@heroicons/vue/20/solid'
 import { useToast } from '@/composables/useToast'
-import { useTheme } from '@/composables/useTheme'
 
 const { toasts, removeToast } = useToast()
-const { isDark } = useTheme()
-
-const getToastClasses = (type) => {
-  const baseClasses = 'border-l-4'
-  
-  switch (type) {
-    case 'success':
-      return `${baseClasses} border-green-500 ${isDark.value ? 'bg-green-900/20' : 'bg-green-50/80'}`
-    case 'warning':
-      return `${baseClasses} border-amber-500 ${isDark.value ? 'bg-amber-900/20' : 'bg-amber-50/80'}`
-    case 'error':
-      return `${baseClasses} border-red-500 ${isDark.value ? 'bg-red-900/20' : 'bg-red-50/80'}`
-    default:
-      return `${baseClasses} border-blue-500 ${isDark.value ? 'bg-blue-900/20' : 'bg-blue-50/80'}`
-  }
-}
 </script>
 
-<style scoped>
-.toast-enter-active {
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.toast-leave-active {
-  transition: all 0.3s cubic-bezier(0.4, 0, 1, 1);
-}
-
-.toast-enter-from {
-  opacity: 0;
-  transform: translateX(100%) scale(0.95);
-}
-
-.toast-leave-to {
-  opacity: 0;
-  transform: translateX(100%) scale(0.95);
-}
-
-.toast-move {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Responsive adjustments */
-@media (max-width: 640px) {
-  .toast-container {
-    padding: 0 1rem;
-  }
-  
-  .toast-container > div {
-    max-width: calc(100vw - 2rem);
-    right: 1rem;
-    left: 1rem;
-  }
-}
-</style>

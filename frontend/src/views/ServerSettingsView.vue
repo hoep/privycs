@@ -775,8 +775,7 @@ const serverSettingsTabs = [
 const loadConfiguration = async () => {
   isLoading.value = true
   try {
-    const response = await apiRequest('/api/v1/config/privycs')
-    const data = await response.json()
+    const data = await apiRequest('/api/v1/config/privycs')
     if (data.success) {
       // Deep merge loaded config with defaults
       Object.assign(systemConfig.value, data.config)
@@ -784,7 +783,6 @@ const loadConfiguration = async () => {
   } catch (error) {
     // Handle authentication errors
     if (error.status === 401 || error.isAuthError) {
-      console.log('Authentication failed - user will be redirected to login')
       showToast('Session Expired', 'Please log in again to access settings', 'warning')
       // The apiRequest function will handle the redirect
       return
@@ -802,7 +800,7 @@ const loadConfiguration = async () => {
 const saveSystemSettings = async () => {
   isSaving.value = true
   try {
-    const response = await apiRequest('/api/v1/config/privycs/system', {
+    const data = await apiRequest('/api/v1/config/privycs/system', {
       method: 'POST',
       body: JSON.stringify({
         environment: systemConfig.value.environment,
@@ -810,7 +808,6 @@ const saveSystemSettings = async () => {
         logging: systemConfig.value.logging
       })
     })
-    const data = await response.json()
     if (data.success) {
       showToast('System settings saved', 'System configuration has been saved successfully', 'success')
     } else {
@@ -828,7 +825,7 @@ const saveSystemSettings = async () => {
 const saveNetworkSettings = async () => {
   isSaving.value = true
   try {
-    const response = await apiRequest('/api/v1/config/privycs/network', {
+    const data = await apiRequest('/api/v1/config/privycs/network', {
       method: 'POST',
       body: JSON.stringify({
         gateway: systemConfig.value.gateway,
@@ -836,7 +833,6 @@ const saveNetworkSettings = async () => {
         agent: systemConfig.value.agent
       })
     })
-    const data = await response.json()
     if (data.success) {
       showToast('Network settings saved', 'Network configuration has been saved successfully', 'success')
     } else {
@@ -906,14 +902,13 @@ const saveSecuritySettings = async () => {
     // Save other security settings (only if JWT secret was NOT rotated)
     const securityConfig = { ...systemConfig.value.security }
     
-    const response = await apiRequest('/api/v1/config/privycs/security', {
+    const data = await apiRequest('/api/v1/config/privycs/security', {
       method: 'POST',
       body: JSON.stringify({
         security: securityConfig
       })
     })
     
-    const data = await response.json()
     if (data.success) {
       showToast('Security settings saved', 'Security configuration has been saved successfully', 'success')
     } else {
@@ -982,14 +977,13 @@ const saveDatabaseSettings = async () => {
     // Only save other database settings if password was not changed
     // Password rotation already updates the configuration file
     if (!passwordChanged) {
-      const response = await apiRequest('/api/v1/config/privycs/database', {
+      const data = await apiRequest('/api/v1/config/privycs/database', {
         method: 'POST',
         body: JSON.stringify({
           database: systemConfig.value.database
         })
       })
       
-      const data = await response.json()
       if (data.success) {
         showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
       } else {
@@ -1038,7 +1032,7 @@ const validatePassword = async () => {
   }
 
   try {
-    const response = await apiRequest('/api/v1/security/validate-password', {
+    const data = await apiRequest('/api/v1/security/validate-password', {
       method: 'POST',
       body: JSON.stringify({
         password: systemConfig.value.database.password
@@ -1046,7 +1040,6 @@ const validatePassword = async () => {
     })
 
     if (response.ok) {
-      const data = await response.json()
       passwordValidation.value = data
     } else {
       // Fallback to client-side validation if API fails
@@ -1137,7 +1130,7 @@ const generatePassword = async () => {
   generatingPassword.value = true
 
   try {
-    const response = await apiRequest('/api/v1/security/generate-password', {
+    const data = await apiRequest('/api/v1/security/generate-password', {
       method: 'POST',
       body: JSON.stringify({
         length: 16
@@ -1145,7 +1138,6 @@ const generatePassword = async () => {
     })
 
     if (response.ok) {
-      const data = await response.json()
       systemConfig.value.database.password = data.password
       passwordValidation.value = data.validation
       
@@ -1209,13 +1201,11 @@ const generateClientSidePassword = () => {
 // Load original configuration for comparison
 const loadOriginalConfig = async () => {
   try {
-    const response = await apiRequest('/api/v1/config/privycs')
-    const data = await response.json()
+    const data = await apiRequest('/api/v1/config/privycs')
     return data.success ? data.config : null
   } catch (error) {
     // Handle authentication errors
     if (error.status === 401 || error.isAuthError) {
-      console.log('Authentication failed while loading original config')
       return null
     }
     

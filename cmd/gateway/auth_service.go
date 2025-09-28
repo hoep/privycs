@@ -21,53 +21,54 @@ type AuthService struct {
 
 // AuthConfig contains authentication configuration
 type AuthConfig struct {
-	JWTSecret           string
-	TokenExpiry         time.Duration
-	RefreshTokenExpiry  time.Duration
-	BcryptCost          int
-	MaxFailedAttempts   int
-	LockoutDuration     time.Duration
-	PasswordMinLength   int
+	JWTSecret          string
+	TokenExpiry        time.Duration
+	RefreshTokenExpiry time.Duration
+	BcryptCost         int
+	MaxFailedAttempts  int
+	LockoutDuration    time.Duration
+	PasswordMinLength  int
 }
 
 // JWTClaims represents the JWT token claims structure
 type JWTClaims struct {
-	UserID        string   `json:"user_id"`
-	Email         string   `json:"email"`
-	Role          string   `json:"role"`
-	SessionID     string   `json:"session_id"`
-	
+	UserID    string `json:"user_id"`
+	Email     string `json:"email"`
+	Role      string `json:"role"`
+	SessionID string `json:"session_id"`
+
 	// Multi-Factor Authentication claims
 	MFAVerified   bool     `json:"mfa_verified"`
 	MFAMethods    []string `json:"mfa_methods"`
 	PasskeyUsed   bool     `json:"passkey_used"`
 	SecurityLevel string   `json:"security_level"`
-	
+
 	// Security metadata
-	IPAddress     string   `json:"ip_address"`
-	UserAgent     string   `json:"user_agent"`
-	
+	IPAddress string `json:"ip_address"`
+	UserAgent string `json:"user_agent"`
+
 	jwt.RegisteredClaims
 }
 
 // User represents a user in the system
 type User struct {
-	ID                string    `json:"id"`
-	Email             string    `json:"email"`
-	PasswordHash      string    `json:"-"`
-	Role              string    `json:"role"`
-	FirstName         string    `json:"first_name"`
-	LastName          string    `json:"last_name"`
-	IsActive          bool      `json:"is_active"`
-	MFAEnabled        bool      `json:"mfa_enabled"`
-	TOTPEnabled       bool      `json:"totp_enabled"`
-	PasskeyEnabled    bool      `json:"passkey_enabled"`
+	ID                string     `json:"id"`
+	Email             string     `json:"email"`
+	PasswordHash      string     `json:"-"`
+	Role              string     `json:"role"`
+	FirstName         string     `json:"first_name"`
+	LastName          string     `json:"last_name"`
+	Avatar            string     `json:"avatar,omitempty"`
+	IsActive          bool       `json:"is_active"`
+	MFAEnabled        bool       `json:"mfa_enabled"`
+	TOTPEnabled       bool       `json:"totp_enabled"`
+	PasskeyEnabled    bool       `json:"passkey_enabled"`
 	LastLoginAt       *time.Time `json:"last_login_at"`
-	FailedAttempts    int       `json:"failed_attempts"`
+	FailedAttempts    int        `json:"failed_attempts"`
 	LockedUntil       *time.Time `json:"locked_until"`
 	PasswordChangedAt *time.Time `json:"password_changed_at"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
 // LoginRequest represents a login request
@@ -106,13 +107,13 @@ func NewAuthService(getDB func() *sql.DB, config *AuthConfig) *AuthService {
 // DefaultAuthConfig returns default authentication configuration
 func DefaultAuthConfig() *AuthConfig {
 	return &AuthConfig{
-		JWTSecret:           "privycs_jwt_secret_2024",
-		TokenExpiry:         24 * time.Hour,
-		RefreshTokenExpiry:  7 * 24 * time.Hour,
-		BcryptCost:          12,
-		MaxFailedAttempts:   5,
-		LockoutDuration:     30 * time.Minute,
-		PasswordMinLength:   8,
+		JWTSecret:          "privycs_jwt_secret_2024",
+		TokenExpiry:        24 * time.Hour,
+		RefreshTokenExpiry: 7 * 24 * time.Hour,
+		BcryptCost:         12,
+		MaxFailedAttempts:  5,
+		LockoutDuration:    30 * time.Minute,
+		PasswordMinLength:  8,
 	}
 }
 
@@ -197,7 +198,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 		// Intelligent method priority: Passkey > TOTP
 		availableMethods := []string{}
 		preferredMethod := ""
-		
+
 		if user.PasskeyEnabled {
 			availableMethods = append(availableMethods, "passkey")
 			preferredMethod = "passkey" // Passkey is preferred for higher security
@@ -211,11 +212,11 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 
 		return &LoginResponse{
 			Success:          true,
-			Token:           intermediateToken,
-			RequiresMFA:     true,
+			Token:            intermediateToken,
+			RequiresMFA:      true,
 			AvailableMethods: availableMethods,
 			PreferredMethod:  preferredMethod,
-			Message:         "MFA verification required",
+			Message:          "MFA verification required",
 		}, nil
 	}
 
@@ -256,7 +257,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 			securityLevel = "maximum"
 		} else {
 			// TOTP or other MFA methods - enhanced security level
-			securityLevel = "enhanced" 
+			securityLevel = "enhanced"
 		}
 	}
 
@@ -331,7 +332,8 @@ func (as *AuthService) GenerateIntermediateToken(user *User, ipAddress, userAgen
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(as.jwtSecret)
+	// CRITICAL FIX: Use current config secret, consistent with ValidateToken
+	return token.SignedString([]byte(as.config.JWTSecret))
 }
 
 // ValidateToken validates and parses a JWT token
@@ -340,7 +342,8 @@ func (as *AuthService) ValidateToken(tokenString string) (*JWTClaims, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return as.jwtSecret, nil
+		// CRITICAL FIX: Always use current config secret, not stale jwtSecret field
+		return []byte(as.config.JWTSecret), nil
 	})
 
 	if err != nil {
@@ -391,7 +394,7 @@ func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, 
 		SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $2
 	`
-	
+
 	if _, err := as.getDB().Exec(query, hashedPassword, userID); err != nil {
 		return fmt.Errorf("failed to update password: %w", err)
 	}
@@ -411,7 +414,7 @@ func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent str
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP 
 		WHERE session_token = $1 OR id::text = $1
 	`
-	
+
 	if _, err := as.getDB().Exec(query, sessionID); err != nil {
 		return fmt.Errorf("failed to revoke session: %w", err)
 	}

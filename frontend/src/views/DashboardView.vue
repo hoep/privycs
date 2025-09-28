@@ -834,8 +834,7 @@ const getLatencyApiUrl = () => {
 
 const updateLatencyData = async () => {
   try {
-    const response = await apiRequest('/api/v1/latency')
-    const data = await response.json()
+    const data = await apiRequest('/api/v1/latency')
       
       // New API structure: { results: [...], timestamp: ..., status: "success" }
       if (data.status === 'success' && data.results) {
@@ -1078,13 +1077,7 @@ const updateNetworkActivityFallback = () => {
 // Load real dashboard stats
 const loadDashboardStats = async () => {
   try {
-    const response = await apiRequest('/api/dashboard/stats')
-    if (!response.ok) {
-      console.warn('Dashboard stats API not available, using real-time metrics')
-      return
-    }
-    
-    const data = await response.json()
+    const data = await apiRequest('/api/dashboard/stats')
     
     // Update stats with real data from API
     if (data.totalServers !== undefined) {
@@ -1135,13 +1128,7 @@ const loadSSLHealth = async () => {
 
 const loadServersData = async () => {
   try {
-    const response = await apiRequest('/api/agents')
-    if (!response.ok) {
-      console.warn('Agents API not available')
-      return
-    }
-    
-    const data = await response.json()
+    const data = await apiRequest('/api/agents')
     
     // Transform agent data to server format using hybrid metrics
     if (Array.isArray(data) && data.length > 0) {

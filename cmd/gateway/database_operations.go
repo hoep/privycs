@@ -175,7 +175,6 @@ func (dm *DatabaseManager) WriteVPNMetrics(agentID string, metrics []GatewayMess
 			continue
 		}
 		
-		// DEBUG: Log agent VPN metric structure
 
 
 		// Handle new agent_metrics structure with nested VPN data

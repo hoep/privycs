@@ -175,17 +175,156 @@ func (m *AuthMigration) RunMigration() error {
 				CREATE INDEX idx_sessions_expires ON user_sessions(expires_at);
 			`,
 		},
+		{
+			name: "create_oauth_providers_table",
+			sql: `
+				CREATE TABLE IF NOT EXISTS oauth_providers (
+					id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+					name VARCHAR(255) NOT NULL,
+					provider_type VARCHAR(50) NOT NULL, -- 'google', 'github', 'microsoft', 'gitlab', 'discord', 'custom'
+					client_id VARCHAR(255) NOT NULL,
+					client_secret_encrypted TEXT,
+					encryption_key_id VARCHAR(255),
+					auth_url TEXT NOT NULL,
+					token_url TEXT NOT NULL,
+					user_info_url TEXT NOT NULL,
+					scopes JSONB DEFAULT '[]',
+					additional_params JSONB,
+					button_text VARCHAR(100) DEFAULT 'Sign in',
+					button_color VARCHAR(20) DEFAULT '#000000',
+					icon_url TEXT,
+					display_order INTEGER DEFAULT 0,
+					enabled BOOLEAN DEFAULT true,
+					allow_registration BOOLEAN DEFAULT true,
+					auto_link_accounts BOOLEAN DEFAULT false,
+					require_email_verification BOOLEAN DEFAULT true,
+					pkce_enabled BOOLEAN DEFAULT true,
+					state_verification BOOLEAN DEFAULT true,
+					created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+					updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+					created_by VARCHAR(255),
+					updated_by VARCHAR(255),
+					
+					UNIQUE(name),
+					UNIQUE(client_id)
+				);
+			`,
+		},
+		{
+			name: "create_oauth_providers_indexes",
+			sql: `
+				CREATE INDEX IF NOT EXISTS idx_oauth_providers_type ON oauth_providers(provider_type);
+				CREATE INDEX IF NOT EXISTS idx_oauth_providers_enabled ON oauth_providers(enabled);
+				CREATE INDEX IF NOT EXISTS idx_oauth_providers_order ON oauth_providers(display_order);
+				CREATE INDEX IF NOT EXISTS idx_oauth_providers_created_by ON oauth_providers(created_by);
+			`,
+		},
+		{
+			name: "create_oauth_states_table",
+			sql: `
+				CREATE TABLE IF NOT EXISTS oauth_states (
+					id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+					state_token VARCHAR(255) NOT NULL,
+					provider_id UUID REFERENCES oauth_providers(id) ON DELETE CASCADE,
+					code_verifier VARCHAR(128),
+					code_challenge VARCHAR(128),
+					code_challenge_method VARCHAR(10) DEFAULT 'S256',
+					original_url TEXT,
+					user_agent TEXT,
+					ip_address VARCHAR(45),
+					created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+					expires_at TIMESTAMP NOT NULL,
+					used_at TIMESTAMP,
+					
+					UNIQUE(state_token)
+				);
+			`,
+		},
+		{
+			name: "create_oauth_states_indexes",
+			sql: `
+				CREATE INDEX IF NOT EXISTS idx_oauth_states_token ON oauth_states(state_token);
+				CREATE INDEX IF NOT EXISTS idx_oauth_states_provider ON oauth_states(provider_id);
+				CREATE INDEX IF NOT EXISTS idx_oauth_states_expires ON oauth_states(expires_at);
+				CREATE INDEX IF NOT EXISTS idx_oauth_states_used ON oauth_states(used_at);
+			`,
+		},
+		{
+			name: "create_user_oauth_accounts_table",
+			sql: `
+				CREATE TABLE IF NOT EXISTS user_oauth_accounts (
+					id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+					user_id VARCHAR(255) REFERENCES users(id) ON DELETE CASCADE,
+					provider_id UUID REFERENCES oauth_providers(id) ON DELETE CASCADE,
+					provider_user_id VARCHAR(255) NOT NULL,
+					provider_username VARCHAR(255),
+					provider_email VARCHAR(255),
+					provider_display_name VARCHAR(255),
+					provider_avatar_url TEXT,
+					provider_data JSONB,
+					account_status VARCHAR(20) DEFAULT 'active', -- 'active', 'disabled', 'suspended'
+					last_login_at TIMESTAMP,
+					login_count INTEGER DEFAULT 0,
+					linked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+					updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+					
+					UNIQUE(provider_id, provider_user_id),
+					UNIQUE(user_id, provider_id)
+				);
+			`,
+		},
+		{
+			name: "create_user_oauth_accounts_indexes",
+			sql: `
+				CREATE INDEX IF NOT EXISTS idx_oauth_accounts_user_id ON user_oauth_accounts(user_id);
+				CREATE INDEX IF NOT EXISTS idx_oauth_accounts_provider_id ON user_oauth_accounts(provider_id);
+				CREATE INDEX IF NOT EXISTS idx_oauth_accounts_provider_user_id ON user_oauth_accounts(provider_user_id);
+				CREATE INDEX IF NOT EXISTS idx_oauth_accounts_status ON user_oauth_accounts(account_status);
+				CREATE INDEX IF NOT EXISTS idx_oauth_accounts_last_login ON user_oauth_accounts(last_login_at);
+			`,
+		},
+		{
+			name: "add_provider_name_to_oauth_accounts",
+			sql: `
+				ALTER TABLE user_oauth_accounts 
+				ADD COLUMN IF NOT EXISTS provider_name VARCHAR(255);
+			`,
+		},
+		{
+			name: "add_access_token_to_oauth_accounts",
+			sql: `
+				ALTER TABLE user_oauth_accounts 
+				ADD COLUMN IF NOT EXISTS access_token TEXT,
+				ADD COLUMN IF NOT EXISTS refresh_token TEXT,
+				ADD COLUMN IF NOT EXISTS token_expires_at TIMESTAMP;
+			`,
+		},
+		{
+			name: "fix_auth_audit_log_event_type",
+			sql: `
+				ALTER TABLE auth_audit_log 
+				ADD COLUMN IF NOT EXISTS event_type VARCHAR(100);
+				UPDATE auth_audit_log SET event_type = action WHERE event_type IS NULL;
+			`,
+		},
+		{
+			name: "fix_oauth_accounts_encryption_key_nullable",
+			sql: `
+				ALTER TABLE user_oauth_accounts 
+				ALTER COLUMN encryption_key_id DROP NOT NULL;
+			`,
+		},
 	}
 
 	// Execute each migration
 	for _, migration := range migrations {
 		log.Printf("Executing migration: %s", migration.name)
-		
+
 		if _, err := m.getDB().Exec(migration.sql); err != nil {
 			log.Printf("Failed to execute migration %s: %v", migration.name, err)
 			return err
 		}
-		
+
 		log.Printf("Successfully completed migration: %s", migration.name)
 	}
 
@@ -218,6 +357,18 @@ func (m *AuthMigration) CheckMigrationStatus() error {
 		{
 			name:  "user_sessions_table",
 			query: "SELECT table_name FROM information_schema.tables WHERE table_name='user_sessions'",
+		},
+		{
+			name:  "oauth_providers_table",
+			query: "SELECT table_name FROM information_schema.tables WHERE table_name='oauth_providers'",
+		},
+		{
+			name:  "oauth_states_table",
+			query: "SELECT table_name FROM information_schema.tables WHERE table_name='oauth_states'",
+		},
+		{
+			name:  "user_oauth_accounts_table",
+			query: "SELECT table_name FROM information_schema.tables WHERE table_name='user_oauth_accounts'",
 		},
 	}
 

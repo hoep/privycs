@@ -410,8 +410,7 @@ const servers = ref([])
 // Load real server data from API
 const loadServersData = async () => {
   try {
-    const response = await apiRequest('/api/servers')
-    const data = await response.json()
+    const data = await apiRequest('/api/servers')
     servers.value = data.map((server: any) => ({
       id: server.id,
       name: server.id, // Use id as name since name field doesn't exist
@@ -514,8 +513,7 @@ const fetchLatestBandwidthData = async () => {
     bandwidthState.value.isLoading = true
     bandwidthState.value.error = null
     
-    const response = await apiRequest('/api/v1/agents/bandwidth/history?limit=1')
-    const result = await response.json()
+    const result = await apiRequest('/api/v1/agents/bandwidth/history?limit=1')
     if (result.success && result.data && result.data.length > 0) {
       const latestData = result.data[0]
       bandwidthState.value.uploadBytes = latestData.tx_bytes_per_sec || 0

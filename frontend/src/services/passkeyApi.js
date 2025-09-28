@@ -72,16 +72,16 @@ class PasskeyAPI {
 
   // Begin passkey registration
   async beginRegistration() {
-    const response = await apiRequest('/api/v1/user/passkey/register/begin', {
+    const data = await apiRequest('/api/v1/user/passkey/register/begin', {
       method: 'POST'
     })
 
-    return await response.json()
+    return data
   }
 
   // Finish passkey registration
   async finishRegistration(sessionId, name, credential) {
-    const response = await apiRequest('/api/v1/user/passkey/register/finish', {
+    const data = await apiRequest('/api/v1/user/passkey/register/finish', {
       method: 'POST',
       body: JSON.stringify({
         session_id: sessionId,
@@ -90,7 +90,7 @@ class PasskeyAPI {
       })
     })
 
-    return await response.json()
+    return data
   }
 
   // Begin passkey login with timeout and retry
@@ -106,14 +106,14 @@ class PasskeyAPI {
     const timeoutId = setTimeout(() => controller.abort(), timeout)
 
     try {
-      const response = await apiRequest('/api/v1/auth/passkey/login/begin', {
+      const data = await apiRequest('/api/v1/auth/passkey/login/begin', {
         method: 'POST',
         body: JSON.stringify(body),
         signal: controller.signal
       })
 
       clearTimeout(timeoutId)
-      return await response.json()
+      return data
     } catch (error) {
       clearTimeout(timeoutId)
       if (error.name === 'AbortError') {
@@ -133,14 +133,14 @@ class PasskeyAPI {
     const timeoutId = setTimeout(() => controller.abort(), timeout)
 
     try {
-      const response = await apiRequest('/api/v1/auth/passkey/login/begin', {
+      const data = await apiRequest('/api/v1/auth/passkey/login/begin', {
         method: 'POST',
         body: JSON.stringify(body),
         signal: controller.signal
       })
 
       clearTimeout(timeoutId)
-      return await response.json()
+      return data
     } catch (error) {
       clearTimeout(timeoutId)
       if (error.name === 'AbortError') {
@@ -163,12 +163,12 @@ class PasskeyAPI {
       body.user_id = userIdOrEmail
     }
 
-    const response = await apiRequest('/api/v1/auth/passkey/login/finish', {
+    const data = await apiRequest('/api/v1/auth/passkey/login/finish', {
       method: 'POST',
       body: JSON.stringify(body)
     })
 
-    return await response.json()
+    return data
   }
 
   // Finish usernameless passkey login
@@ -179,30 +179,30 @@ class PasskeyAPI {
       usernameless: true
     }
 
-    const response = await apiRequest('/api/v1/auth/passkey/login/finish', {
+    const data = await apiRequest('/api/v1/auth/passkey/login/finish', {
       method: 'POST',
       body: JSON.stringify(body)
     })
 
-    return await response.json()
+    return data
   }
 
   // List user's passkeys
   async listPasskeys() {
-    const response = await apiRequest('/api/v1/user/passkey/list', {
+    const data = await apiRequest('/api/v1/user/passkey/list', {
       method: 'GET'
     })
 
-    return await response.json()
+    return data
   }
 
   // Delete a passkey
   async deletePasskey(passkeyId) {
-    const response = await apiRequest(`/api/v1/user/passkey/${passkeyId}/delete`, {
+    const data = await apiRequest(`/api/v1/user/passkey/${passkeyId}/delete`, {
       method: 'DELETE'
     })
 
-    return await response.json()
+    return data
   }
 
   // Register a new passkey with WebAuthn

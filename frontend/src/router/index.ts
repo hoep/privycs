@@ -37,6 +37,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Forgot Password'
     }
   },
+  {
+    path: '/oauth/callback',
+    name: 'OAuthCallback',
+    component: () => import('@/views/auth/OAuthCallbackView.vue'),
+    meta: {
+      layout: 'auth',
+      requiresAuth: false,
+      title: 'OAuth Login'
+    }
+  },
   
   // Protected routes (authentication required)
   {
@@ -103,14 +113,14 @@ const routes: RouteRecordRaw[] = [
       title: 'Security'
     }
   },
-  // Settings (Server Settings)
+  // Settings (Unified Settings)
   {
     path: '/settings',
     name: 'Settings',
-    component: () => import('@/views/ServerSettingsView.vue'),
+    component: () => import('@/views/UnifiedSettingsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Server Settings'
+      title: 'Settings'
     }
   },
   // User Settings (for user dropdown)
@@ -162,33 +172,24 @@ const router = createRouter({
 
 // Navigation guards
 router.beforeEach(async (to, from, next) => {
+  
+  // Initialize auth store only once
   const authStore = useAuthStore()
+  if (!authStore.isInitialized) {
+    await authStore.initAuth()
+  }
   
   // Check if route requires authentication
   if (to.meta.requiresAuth) {
-    // Check if user is authenticated
-    if (!authStore.isAuthenticated) {
-      // Redirect to login with return URL
+    // Simple token check - if token exists, allow access
+    const hasToken = !!authStore.token || !!localStorage.getItem('auth-token')
+    
+    if (!hasToken) {
       return next({
         name: 'Login',
         query: { redirect: to.fullPath }
       })
-    }
-    
-    // Check role requirements
-    if (to.meta.requiresRole) {
-      const requiredRole = to.meta.requiresRole as string
-      if (!authStore.hasRole(requiredRole)) {
-        // Redirect to forbidden page
-        return next({ name: 'Forbidden' })
-      }
-    }
-  }
-  
-  // If authenticated and trying to access auth pages, redirect to dashboard
-  if (!to.meta.requiresAuth && authStore.isAuthenticated && to.name !== 'Dashboard') {
-    if (['Login', 'Register', 'ForgotPassword'].includes(to.name as string)) {
-      return next({ name: 'Dashboard' })
+    } else {
     }
   }
   

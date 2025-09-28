@@ -146,12 +146,7 @@ const downloadSpeed = ref('0 B/s')
 // Load real interface data from API
 const loadInterfacesData = async () => {
   try {
-    const response = await apiRequest('/api/interfaces')
-    if (!response.ok) {
-      throw new Error('Failed to fetch interfaces data')
-    }
-    
-    const data = await response.json()
+    const data = await apiRequest('/api/interfaces')
     netInterfaces.value = data.map((iface: any) => ({
       id: iface.id,
       name: iface.name,
