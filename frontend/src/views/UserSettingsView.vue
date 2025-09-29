@@ -173,7 +173,7 @@
               <div class="max-w-2xl space-y-8">
                 
                 <!-- OAuth Notice -->
-                <div v-if="user?.oauth_enabled" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                <div v-if="(user as any)?.oauth_enabled" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
                   <div class="flex">
                     <div class="flex-shrink-0">
                       <svg class="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -189,7 +189,7 @@
                 </div>
 
                 <!-- Change Password (hidden for OAuth users) -->
-                <div v-if="!user?.oauth_enabled">
+                <div v-if="!(user as any)?.oauth_enabled">
                   <h3 class="text-sm/6 font-semibold text-text">Change Password</h3>
                   <div class="mt-4 space-y-4">
                     <!-- Current Password -->
@@ -306,7 +306,7 @@
                 </div>
 
                 <!-- Two-Factor Authentication (hidden for OAuth users) -->
-                <div v-if="!user?.oauth_enabled">
+                <div v-if="!(user as any)?.oauth_enabled">
                   <h3 class="text-sm/6 font-semibold text-text">Two-Factor Authentication (TOTP)</h3>
                   <p class="mt-1 text-sm/6 text-text-secondary">Add an extra layer of security using Google Authenticator or similar TOTP apps</p>
                   
@@ -518,7 +518,7 @@
                 </div>
 
                 <!-- Passkey Management (hidden for OAuth users) -->
-                <div v-if="!user?.oauth_enabled">
+                <div v-if="!(user as any)?.oauth_enabled">
                   <PasskeyManager />
                 </div>
 

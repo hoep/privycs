@@ -334,7 +334,7 @@
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <div class="flex items-center space-x-2">
-                      <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
+                      <span v-if="(user as any).oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
                         OAuth2
                       </span>
                       <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
@@ -343,7 +343,7 @@
                       <span v-if="user.passkeys_enabled" class="inline-flex items-center rounded-full bg-secondary-500/10 px-2.5 py-0.5 text-xs font-medium text-secondary-600 ring-1 ring-inset ring-secondary-500/20">
                         Passkey
                       </span>
-                      <span v-if="!user.oauth_enabled && !user.mfa_enabled && !user.passkeys_enabled" class="text-text-secondary text-xs">
+                      <span v-if="!(user as any).oauth_enabled && !user.mfa_enabled && !user.passkeys_enabled" class="text-text-secondary text-xs">
                         Password
                       </span>
                     </div>
@@ -433,7 +433,7 @@
                 <span v-if="user.is_online" class="inline-flex items-center rounded-full bg-success-500/10 px-2 py-1 text-xs font-medium text-success-600 ring-1 ring-inset ring-success-500/20">
                   Online
                 </span>
-                <span v-if="user.oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-1 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
+                <span v-if="(user as any).oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-1 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
                   OAuth2
                 </span>
                 <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2 py-1 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
@@ -893,8 +893,8 @@ const loading = ref(false)
 const viewMode = ref<'table' | 'cards'>('table')
 const searchQuery = ref('')
 const roleFilter = ref('')
-const sortColumn = ref<string | null>(null)
-const sortOrder = ref<'asc' | 'desc' | null>(null)
+const sortColumn = ref(null as any)
+const sortOrder = ref(null as any)
 const showAddUserModal = ref(false)
 const showEditModal = ref(false)
 const editForm = ref({
@@ -983,7 +983,7 @@ const fetchStats = async () => {
 }
 
 // Sort table (3-state: asc → desc → none) - build fix 2024
-const sortBy = (column: string) => {
+const sortBy = (column: any) => {
   if (sortColumn.value === column) {
     // Same column clicked: cycle through states
     if (sortOrder.value === 'asc') {
