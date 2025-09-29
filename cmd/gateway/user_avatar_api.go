@@ -8,8 +8,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/hoep/privycs/pkg/logger"
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/logger"
 	_ "github.com/lib/pq"
 )
 
@@ -42,13 +42,13 @@ func (h *UserAvatarAPIHandler) getCorsOrigins() []string {
 		logger.Error("Failed to read privycs.json for CORS origins: %v", err)
 		return []string{}
 	}
-	
+
 	var config map[string]interface{}
 	if err := json.Unmarshal(data, &config); err != nil {
 		logger.Error("Failed to parse privycs.json for CORS origins: %v", err)
 		return []string{}
 	}
-	
+
 	// Extract gateway.cors_origins from config
 	if gatewayConfig, ok := config["gateway"].(map[string]interface{}); ok {
 		if corsOrigins, ok := gatewayConfig["cors_origins"].([]interface{}); ok {
@@ -61,13 +61,13 @@ func (h *UserAvatarAPIHandler) getCorsOrigins() []string {
 			return origins
 		}
 	}
-	
+
 	// Fallback: return empty slice - will allow any origin
 	return []string{}
 }
 
 func (h *UserAvatarAPIHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
-	router.HandleFunc("/api/v1/user/avatar", 
+	router.HandleFunc("/api/v1/user/avatar",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
@@ -98,13 +98,13 @@ func (h *UserAvatarAPIHandler) handleAvatar(w http.ResponseWriter, r *http.Reque
 
 func (h *UserAvatarAPIHandler) getAvatar(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
-	
+
 	var avatar sql.NullString
 	var mimeType sql.NullString
-	
+
 	query := `SELECT avatar, mime_type FROM users WHERE id = $1`
 	err := h.getDB().QueryRow(query, userID).Scan(&avatar, &mimeType)
-	
+
 	if err != nil {
 		if err == sql.ErrNoRows {
 			h.sendJSON(w, AvatarResponse{
@@ -123,7 +123,7 @@ func (h *UserAvatarAPIHandler) getAvatar(w http.ResponseWriter, r *http.Request)
 		Success: true,
 		Message: "Avatar retrieved successfully",
 	}
-	
+
 	if avatar.Valid {
 		response.Avatar = avatar.String
 	}
@@ -174,21 +174,21 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 		h.sendError(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	
+
 	// Update existing user avatar only
 	query := `
 		UPDATE users 
 		SET avatar = $2, mime_type = $3, updated_at = $4
 		WHERE id = $1
 	`
-	
+
 	result, err := h.getDB().Exec(query, userID, req.Avatar, req.MimeType, time.Now())
 	if err != nil {
 		logger.Error("Failed to save avatar: %v", err)
 		h.sendError(w, "Failed to save avatar", http.StatusInternalServerError)
 		return
 	}
-	
+
 	// Check if user was actually updated
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
@@ -196,7 +196,7 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 		h.sendError(w, "Failed to save avatar", http.StatusInternalServerError)
 		return
 	}
-	
+
 	if rowsAffected == 0 {
 		logger.Error("User %s not found for avatar update", userID)
 		h.sendError(w, "User not found", http.StatusNotFound)
@@ -204,7 +204,7 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 	}
 
 	logger.Info("Avatar uploaded successfully for user %s", userID)
-	
+
 	h.sendJSON(w, AvatarResponse{
 		Success: true,
 		Message: "Avatar uploaded successfully",
@@ -214,7 +214,7 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 
 func (h *UserAvatarAPIHandler) removeAvatar(w http.ResponseWriter, r *http.Request) {
 	userID := h.getUserID(r)
-	
+
 	query := `UPDATE users SET avatar = NULL, mime_type = NULL, updated_at = $1 WHERE id = $2`
 	_, err := h.getDB().Exec(query, time.Now(), userID)
 	if err != nil {
@@ -224,7 +224,7 @@ func (h *UserAvatarAPIHandler) removeAvatar(w http.ResponseWriter, r *http.Reque
 	}
 
 	logger.Info("Avatar removed successfully for user %s", userID)
-	
+
 	h.sendJSON(w, AvatarResponse{
 		Success: true,
 		Message: "Avatar removed successfully",
@@ -244,7 +244,7 @@ func (h *UserAvatarAPIHandler) ensureUsersTable() {
 			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 		)
 	`
-	
+
 	_, err := h.getDB().Exec(createTableQuery)
 	if err != nil {
 		logger.Error("Failed to create users table: %v", err)
@@ -269,11 +269,11 @@ func (h *UserAvatarAPIHandler) sendJSON(w http.ResponseWriter, data interface{})
 func (h *UserAvatarAPIHandler) sendError(w http.ResponseWriter, message string, statusCode int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	
+
 	response := AvatarResponse{
 		Success: false,
 		Message: message,
 	}
-	
+
 	json.NewEncoder(w).Encode(response)
 }

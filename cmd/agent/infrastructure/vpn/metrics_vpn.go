@@ -682,7 +682,6 @@ func (ws *MetricsWebSocketService) isRecentHandshake(handshakeStr string) bool {
 		return false
 	}
 
-
 	// Parse the handshake time string to determine if peer is active
 	// WireGuard shows: "X seconds ago", "X minutes ago", "X hours ago", "X days ago"
 	parts := strings.Fields(handshakeStr)

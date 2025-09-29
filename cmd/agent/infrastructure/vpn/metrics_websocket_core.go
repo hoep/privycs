@@ -146,7 +146,7 @@ func (ws *MetricsWebSocketService) runHub() {
 func (ws *MetricsWebSocketService) handleWebSocketConnection(w http.ResponseWriter, r *http.Request) {
 	conn, err := ws.upgrader.Upgrade(w, r, nil)
 	if err != nil {
-// log.Printf("WebSocket upgrade error: %v", err)
+		// log.Printf("WebSocket upgrade error: %v", err)
 		return
 	}
 
@@ -180,21 +180,21 @@ func (ws *MetricsWebSocketService) collectMetrics() {
 
 			// DEBUG: Log VPN interface data being sent
 			if len(metrics.VPN.Interfaces) > 0 {
-				for _ = range metrics.VPN.Interfaces {
+				for range metrics.VPN.Interfaces {
 					//	iface.Name, iface.ConnectedPeers, iface.TotalPeers)
 				}
 			}
 
 			messageBytes, err := json.Marshal(message)
 			if err != nil {
-// log.Printf("Error marshaling metrics: %v", err)
+				// log.Printf("Error marshaling metrics: %v", err)
 				continue
 			}
 
 			select {
 			case ws.broadcast <- messageBytes:
 			default:
-// log.Printf("Broadcast channel full, dropping metrics message")
+				// log.Printf("Broadcast channel full, dropping metrics message")
 			}
 
 		case <-ws.ctx.Done():
@@ -272,7 +272,7 @@ func (c *MetricsClient) readPump() {
 		_, message, err := c.conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-// log.Printf("WebSocket error: %v", err)
+				// log.Printf("WebSocket error: %v", err)
 			}
 			break
 		}

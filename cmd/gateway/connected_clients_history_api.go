@@ -11,17 +11,17 @@ import (
 
 // ConnectedClientsHistoryPoint represents a single data point in time
 type ConnectedClientsHistoryPoint struct {
-	Timestamp       time.Time `json:"timestamp"`
+	Timestamp        time.Time `json:"timestamp"`
 	ConnectedClients int       `json:"connected_clients"`
 }
 
 // ConnectedClientsHistoryResponse represents the API response
 type ConnectedClientsHistoryResponse struct {
-	Timestamp   time.Time                          `json:"timestamp"`
-	TimeRange   string                             `json:"time_range"`
-	DataPoints  []ConnectedClientsHistoryPoint     `json:"data_points"`
-	Summary     ConnectedClientsHistorySummary     `json:"summary"`
-	Source      string                             `json:"source"`
+	Timestamp  time.Time                      `json:"timestamp"`
+	TimeRange  string                         `json:"time_range"`
+	DataPoints []ConnectedClientsHistoryPoint `json:"data_points"`
+	Summary    ConnectedClientsHistorySummary `json:"summary"`
+	Source     string                         `json:"source"`
 }
 
 // ConnectedClientsHistorySummary provides aggregate statistics
@@ -49,7 +49,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 
 	// Get time window and aggregation interval based on range
 	timeWindow, interval, maxPoints := getTimeWindowAndInterval(timeRange)
-	
+
 	// Query database for historical data
 	dataPoints, err := h.gateway.dbManager.GetConnectedClientsHistory(timeWindow, interval, maxPoints)
 	if err != nil {
@@ -61,11 +61,11 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 	summary := h.gateway.dbManager.calculateConnectedClientsSummary(dataPoints, timeWindow)
 
 	response := ConnectedClientsHistoryResponse{
-		Timestamp:   time.Now(),
-		TimeRange:   timeRange,
-		DataPoints:  dataPoints,
-		Summary:     summary,
-		Source:      "database_timeseries",
+		Timestamp:  time.Now(),
+		TimeRange:  timeRange,
+		DataPoints: dataPoints,
+		Summary:    summary,
+		Source:     "database_timeseries",
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -76,7 +76,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 func getTimeWindowAndInterval(timeRange string) (time.Duration, string, int) {
 	switch timeRange {
 	case "1h":
-		return time.Hour, "3 minutes", 20  // 3-minute intervals for last hour (20 points)
+		return time.Hour, "3 minutes", 20 // 3-minute intervals for last hour (20 points)
 	case "1d":
 		return 24 * time.Hour, "1 hour", 24
 	case "1w":
@@ -104,9 +104,9 @@ func (dm *DatabaseManager) calculateConnectedClientsSummary(dataPoints []Connect
 		if i == len(dataPoints)-1 {
 			current = point.ConnectedClients
 		}
-		
+
 		total += point.ConnectedClients
-		
+
 		if point.ConnectedClients > maximum {
 			maximum = point.ConnectedClients
 		}
@@ -158,9 +158,9 @@ func (dm *DatabaseManager) getRawMaximumConnectedClients(timeWindow time.Duratio
 		SELECT COALESCE(MAX(total_connected_clients), 0) as max_clients
 		FROM agent_totals
 	`
-	
+
 	timeWindowStr := fmt.Sprintf("%d seconds", int(timeWindow.Seconds()))
-	
+
 	var maxClients int
 	err := dm.GetDB().QueryRow(query, timeWindowStr).Scan(&maxClients)
 	if err != nil {
@@ -220,53 +220,53 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 			ORDER BY timestamp ASC
 			LIMIT 20
 		`
-		
+
 		rows, err := dm.GetDB().Query(query)
 		if err != nil {
 			// Fallback: Generate 20 zero-value data points if query fails
 			return dm.generateFallbackDataPoints(20, time.Hour), nil
 		}
 		defer rows.Close()
-		
+
 		var dataPoints []ConnectedClientsHistoryPoint
 		for rows.Next() {
 			var timestamp time.Time
 			var activeClients int
-			
+
 			err := rows.Scan(&timestamp, &activeClients)
 			if err != nil {
 				// Continue with fallback if scan fails
 				return dm.generateFallbackDataPoints(20, time.Hour), nil
 			}
-			
+
 			dataPoints = append(dataPoints, ConnectedClientsHistoryPoint{
-				Timestamp:       timestamp,
+				Timestamp:        timestamp,
 				ConnectedClients: activeClients,
 			})
 		}
-		
+
 		// Ensure we have exactly 20 data points
 		if len(dataPoints) == 0 {
 			return dm.generateFallbackDataPoints(20, time.Hour), nil
 		}
-		
+
 		// If we have fewer than expected, pad with zeros at the beginning
 		if len(dataPoints) < 20 {
 			missing := 20 - len(dataPoints)
 			startTime := dataPoints[0].Timestamp.Add(-time.Duration(missing) * 3 * time.Minute)
-			
+
 			for i := 0; i < missing; i++ {
 				fallbackPoint := ConnectedClientsHistoryPoint{
-					Timestamp:       startTime.Add(time.Duration(i) * 3 * time.Minute),
+					Timestamp:        startTime.Add(time.Duration(i) * 3 * time.Minute),
 					ConnectedClients: 0,
 				}
 				dataPoints = append([]ConnectedClientsHistoryPoint{fallbackPoint}, dataPoints...)
 			}
 		}
-		
+
 		return dataPoints, nil
 	}
-	
+
 	// For other intervals, use date_trunc
 	var truncInterval string
 	switch interval {
@@ -321,7 +321,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 	`
 
 	timeWindowStr := fmt.Sprintf("%d seconds", int(timeWindow.Seconds()))
-	
+
 	rows, err := dm.GetDB().Query(query, truncInterval, timeWindowStr, maxPoints)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query connected clients history: %w", err)
@@ -329,7 +329,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 	defer rows.Close()
 
 	var dataPoints []ConnectedClientsHistoryPoint
-	
+
 	for rows.Next() {
 		var timestamp time.Time
 		var activeClients int
@@ -340,7 +340,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 		}
 
 		dataPoints = append(dataPoints, ConnectedClientsHistoryPoint{
-			Timestamp:       timestamp,
+			Timestamp:        timestamp,
 			ConnectedClients: activeClients,
 		})
 	}
@@ -352,7 +352,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 func (dm *DatabaseManager) generateFallbackDataPoints(count int, timeWindow time.Duration) []ConnectedClientsHistoryPoint {
 	var dataPoints []ConnectedClientsHistoryPoint
 	now := time.Now()
-	
+
 	// Calculate interval based on time window and count
 	var interval time.Duration
 	if timeWindow == time.Hour && count == 20 {
@@ -360,16 +360,16 @@ func (dm *DatabaseManager) generateFallbackDataPoints(count int, timeWindow time
 	} else {
 		interval = timeWindow / time.Duration(count)
 	}
-	
+
 	startTime := now.Add(-timeWindow).Truncate(interval)
-	
+
 	for i := 0; i < count; i++ {
 		timestamp := startTime.Add(time.Duration(i) * interval)
 		dataPoints = append(dataPoints, ConnectedClientsHistoryPoint{
-			Timestamp:       timestamp,
+			Timestamp:        timestamp,
 			ConnectedClients: 0,
 		})
 	}
-	
+
 	return dataPoints
 }

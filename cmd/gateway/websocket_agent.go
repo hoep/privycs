@@ -164,7 +164,7 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 	// Send auth confirmation
 	g.sendAuthResponse(agent, true, "Authenticated successfully")
-	
+
 	// Enhanced authentication logging
 	logger.Info("Agent authenticated successfully: %s from %s", agent.ID, agent.Location)
 	logger.Debug("Agent %s authentication completed with token validation", agent.ID)
@@ -182,7 +182,7 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 		},
 	}
 	agent.Conn.WriteJSON(response)
-	
+
 	// If authentication successful, send log level configuration
 	if success {
 		g.sendLogLevelConfig(agent)
@@ -199,10 +199,10 @@ func (g *Gateway) sendLogLevelConfig(agent *AgentConnection) {
 			"enable_debug": g.config.EnableDebug,
 		},
 	}
-	
-	logger.Debug("Sending log level config to agent %s: level=%s, debug=%v", 
+
+	logger.Debug("Sending log level config to agent %s: level=%s, debug=%v",
 		agent.ID, g.config.LogLevel, g.config.EnableDebug)
-	
+
 	if err := agent.Conn.WriteJSON(configMsg); err != nil {
 		logger.Error("Failed to send log level config to agent %s: %v", agent.ID, err)
 	}
@@ -217,7 +217,6 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 	// Check message type
 	metricType, _ := msg.Data["metric_type"].(string)
-
 
 	// Handle new consolidated agent_metrics structure
 	if metricType == "agent_metrics" {
@@ -419,19 +418,19 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 	} else {
 		// State change event logging - only log when connection status changes
 		peerKey := fmt.Sprintf("%s@%s", peerPublicKey, interfaceName)
-		
+
 		g.peerStatesMutex.Lock()
 		lastState, exists := g.peerConnectionStates[peerKey]
-		
+
 		// Only log if state changed or first time seeing this peer
 		if !exists || lastState != isConnected {
 			g.peerConnectionStates[peerKey] = isConnected
 			g.peerStatesMutex.Unlock()
-			
+
 			// Create fake allowedIPs for logging (we don't have this data in traffic metrics)
 			allowedIPs := "unknown"
 			endpoint := connectedIP
-			
+
 			if isConnected {
 				logger.LogPeerConnected(peerPublicKey, allowedIPs, endpoint, interfaceName)
 			} else {
@@ -442,8 +441,8 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 		} else {
 			g.peerStatesMutex.Unlock()
 		}
-		
-		logger.Debug("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t", 
+
+		logger.Debug("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t",
 			interfaceName, peerPublicKey[:8], int64(rxBytes), int64(txBytes), connectedIP, isConnected)
 	}
 }
@@ -903,7 +902,7 @@ func (g *Gateway) handleWireGuardSync(agent *AgentConnection, msg GatewayMessage
 		return
 	}
 
-	log.Printf("SUCCESS: Stored encrypted WireGuard interface %s from agent %s with %d peers", 
+	log.Printf("SUCCESS: Stored encrypted WireGuard interface %s from agent %s with %d peers",
 		payloadData.InterfaceName, agent.ID, len(payloadData.Peers))
 }
 

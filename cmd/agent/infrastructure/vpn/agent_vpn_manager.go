@@ -64,11 +64,11 @@ func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 				currentInterface = parts[1]
 				interfaceStats[currentInterface] = map[string]interface{}{
 					"connected":       0,
-					"total":          0,
-					"bytes_received": int64(0),
-					"bytes_sent":     int64(0),
+					"total":           0,
+					"bytes_received":  int64(0),
+					"bytes_sent":      int64(0),
 					"throughput_mbps": 0.0,
-					"latency_ms":     0.0,
+					"latency_ms":      0.0,
 				}
 			}
 			continue
@@ -99,7 +99,7 @@ func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 		if strings.Contains(line, "transfer:") && currentInterface != "" {
 			transferText := strings.Split(line, "transfer:")[1]
 			transferText = strings.TrimSpace(transferText)
-			
+
 			if iface, exists := interfaceStats[currentInterface]; exists {
 				rxBytes, txBytes := avm.parseTransferLine(transferText)
 				iface["bytes_received"] = iface["bytes_received"].(int64) + rxBytes
@@ -111,16 +111,16 @@ func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 	// Convert to expected format
 	for ifaceName, ifaceData := range interfaceStats {
 		stats = append(stats, map[string]interface{}{
-			"name":            ifaceName,
-			"type":            "wireguard",
-			"connected_peers": ifaceData["connected"],
-			"total_peers":     ifaceData["total"],
-			"bytes_received":  ifaceData["bytes_received"],
-			"bytes_sent":      ifaceData["bytes_sent"],
-			"throughput_mbps": ifaceData["throughput_mbps"],
-			"latency_ms":      ifaceData["latency_ms"],
-			"status":          "active",
-			"last_handshake":  time.Now(),
+			"name":                ifaceName,
+			"type":                "wireguard",
+			"connected_peers":     ifaceData["connected"],
+			"total_peers":         ifaceData["total"],
+			"bytes_received":      ifaceData["bytes_received"],
+			"bytes_sent":          ifaceData["bytes_sent"],
+			"throughput_mbps":     ifaceData["throughput_mbps"],
+			"latency_ms":          ifaceData["latency_ms"],
+			"status":              "active",
+			"last_handshake":      time.Now(),
 			"packet_loss_percent": 0,
 		})
 	}
@@ -164,17 +164,17 @@ func (avm *AgentVPNManager) isHandshakeActive(handshakeText string) bool {
 func (avm *AgentVPNManager) parseTransferLine(transferText string) (rxBytes int64, txBytes int64) {
 	// Split by comma to get received and sent parts
 	parts := strings.Split(transferText, ",")
-	
+
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
-		
+
 		if strings.Contains(part, "received") {
 			rxBytes = avm.parseDataSize(part)
 		} else if strings.Contains(part, "sent") {
 			txBytes = avm.parseDataSize(part)
 		}
 	}
-	
+
 	return rxBytes, txBytes
 }
 
@@ -184,21 +184,21 @@ func (avm *AgentVPNManager) parseDataSize(sizeText string) int64 {
 	sizeText = strings.ReplaceAll(sizeText, "received", "")
 	sizeText = strings.ReplaceAll(sizeText, "sent", "")
 	sizeText = strings.TrimSpace(sizeText)
-	
+
 	// Split into number and unit
 	parts := strings.Fields(sizeText)
 	if len(parts) != 2 {
 		return 0
 	}
-	
+
 	// Parse the number
 	value, err := strconv.ParseFloat(parts[0], 64)
 	if err != nil {
 		return 0
 	}
-	
+
 	unit := strings.ToLower(parts[1])
-	
+
 	// Convert to bytes based on unit
 	switch unit {
 	case "b":

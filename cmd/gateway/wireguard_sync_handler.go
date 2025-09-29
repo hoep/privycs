@@ -108,7 +108,7 @@ func isValidAgentToken(agentID, token string) bool {
 // logInterfaceSync logs successful interface synchronization
 func logInterfaceSync(agentID, interfaceName string, peerCount int) {
 	// TODO: Implement proper audit logging
-	fmt.Printf("[SYNC] Agent %s synced interface %s with %d peers\n", 
+	fmt.Printf("[SYNC] Agent %s synced interface %s with %d peers\n",
 		agentID, interfaceName, peerCount)
 }
 
@@ -116,7 +116,7 @@ func logInterfaceSync(agentID, interfaceName string, peerCount int) {
 func addWireGuardSyncRoutes(router *mux.Router) {
 	// Agent sync endpoint for encrypted keys
 	router.HandleFunc("/api/v1/agent/wireguard/sync", wireGuardSyncHandler).Methods("POST")
-	
+
 	// Batch sync endpoint for multiple interfaces
 	router.HandleFunc("/api/v1/agent/wireguard/sync/batch", wireGuardBatchSyncHandler).Methods("POST")
 }
@@ -135,7 +135,7 @@ func wireGuardBatchSyncHandler(w http.ResponseWriter, r *http.Request) {
 	var payload struct {
 		Interfaces []InterfaceSyncPayload `json:"interfaces"`
 	}
-	
+
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
 		return

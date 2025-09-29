@@ -31,8 +31,8 @@ type WSMetricsCollector struct {
 	collectTicker *time.Ticker
 	stopCh        chan bool
 	// Cached WireGuard data to avoid multiple wg show calls
-	cachedWgData  *WireGuardData
-	lastWgUpdate  time.Time
+	cachedWgData *WireGuardData
+	lastWgUpdate time.Time
 }
 
 // VPNManagerInterface defines methods needed from VPN manager
@@ -111,7 +111,7 @@ func (c *WSMetricsCollector) collectAndSend() {
 	// Collect system metrics
 	systemMetrics := c.collectSystemMetrics(ctx)
 	networkMetrics := c.collectNetworkMetrics(ctx)
-	
+
 	// Use cached WireGuard data for efficiency
 	c.updateWireGuardCache()
 	vpnMetrics := c.collectVPNInterfaceMetricsFromCache(ctx)
@@ -155,17 +155,17 @@ func (c *WSMetricsCollector) collectAndSend() {
 			peersData := make([]map[string]interface{}, len(metric.Peers))
 			for i, peer := range metric.Peers {
 				peersData[i] = map[string]interface{}{
-					"interface_name":     peer.InterfaceName,
-					"peer_public_key":    peer.PeerPublicKey,
-					"peer_endpoint":      peer.PeerEndpoint,
-					"allowed_ips":        peer.AllowedIPs,
-					"status":             peer.Status,
-					"bytes_received":     peer.BytesReceived,
-					"bytes_sent":         peer.BytesSent,
-					"last_handshake":     peer.LastHandshake,
-					"handshake_ago":      peer.HandshakeAgo,
-					"latency_ms":         peer.LatencyMs,
-					"is_active":          peer.IsActive,
+					"interface_name":  peer.InterfaceName,
+					"peer_public_key": peer.PeerPublicKey,
+					"peer_endpoint":   peer.PeerEndpoint,
+					"allowed_ips":     peer.AllowedIPs,
+					"status":          peer.Status,
+					"bytes_received":  peer.BytesReceived,
+					"bytes_sent":      peer.BytesSent,
+					"last_handshake":  peer.LastHandshake,
+					"handshake_ago":   peer.HandshakeAgo,
+					"latency_ms":      peer.LatencyMs,
+					"is_active":       peer.IsActive,
 				}
 			}
 
@@ -206,16 +206,16 @@ func (c *WSMetricsCollector) collectAndSend() {
 
 		consolidatedMetrics["vpn"] = map[string]interface{}{
 			"summary": map[string]interface{}{
-				"connected_peers": totalConnected,  // Use consistent source from interface metrics
-				"total_peers":     totalPeers,      // Use consistent source from interface metrics
-				"latency":         avgLatency,      // Use consistent source from interface metrics
+				"connected_peers": totalConnected, // Use consistent source from interface metrics
+				"total_peers":     totalPeers,     // Use consistent source from interface metrics
+				"latency":         avgLatency,     // Use consistent source from interface metrics
 				"throughput":      throughput,
 				"packet_loss":     packetLoss,
 			},
 			"interfaces": vpnInterfaces,
 		}
 
-		}
+	}
 
 	// Add network metrics
 	if len(networkMetrics) > 0 {
@@ -483,7 +483,7 @@ func (c *WSMetricsCollector) createInterfaceMetricFromCache(iface WireGuardInter
 
 	// Get real traffic data from /proc/net/dev for this interface
 	interfaceTrafficRx, interfaceTrafficTx := c.getInterfaceTrafficBytes(iface.Name)
-	
+
 	// Use interface traffic if peer traffic is minimal
 	if totalRxBytes < interfaceTrafficRx || totalTxBytes < interfaceTrafficTx {
 		totalRxBytes = interfaceTrafficRx
@@ -751,7 +751,7 @@ func (c *WSMetricsCollector) collectInterfaceTraffic() map[string]interface{} {
 func (c *WSMetricsCollector) collectPeerLatencies() map[string]interface{} {
 	// Ensure cache is updated
 	c.updateWireGuardCache()
-	
+
 	if c.cachedWgData == nil {
 		return map[string]interface{}{
 			"latency":         "0.0ms",
@@ -1013,32 +1013,32 @@ func (c *WSMetricsCollector) calculateRealPacketLoss() string {
 
 // VPNInterfaceMetric represents VPN interface metrics with peer counts
 type VPNPeerMetric struct {
-	InterfaceName     string    `json:"interface_name"`
-	PeerPublicKey     string    `json:"peer_public_key"`
-	PeerEndpoint      string    `json:"peer_endpoint"`
-	AllowedIPs        string    `json:"allowed_ips"`
-	Status            string    `json:"status"`
-	BytesReceived     uint64    `json:"bytes_received"`
-	BytesSent         uint64    `json:"bytes_sent"`
-	LastHandshake     time.Time `json:"last_handshake"`
-	HandshakeAgo      string    `json:"handshake_ago"`
-	LatencyMs         float64   `json:"latency_ms"`
-	IsActive          bool      `json:"is_active"`
+	InterfaceName string    `json:"interface_name"`
+	PeerPublicKey string    `json:"peer_public_key"`
+	PeerEndpoint  string    `json:"peer_endpoint"`
+	AllowedIPs    string    `json:"allowed_ips"`
+	Status        string    `json:"status"`
+	BytesReceived uint64    `json:"bytes_received"`
+	BytesSent     uint64    `json:"bytes_sent"`
+	LastHandshake time.Time `json:"last_handshake"`
+	HandshakeAgo  string    `json:"handshake_ago"`
+	LatencyMs     float64   `json:"latency_ms"`
+	IsActive      bool      `json:"is_active"`
 }
 
 type VPNInterfaceMetric struct {
-	InterfaceName     string           `json:"interface_name"`
-	InterfaceType     string           `json:"interface_type"`
-	Status            string           `json:"status"`
-	ConnectedPeers    int              `json:"connected_peers"`
-	TotalPeers        int              `json:"total_peers"`
-	BytesReceived     uint64           `json:"bytes_received"`
-	BytesSent         uint64           `json:"bytes_sent"`
-	LastHandshake     time.Time        `json:"last_handshake"`
-	ThroughputMbps    float64          `json:"throughput_mbps"`
-	LatencyMs         float64          `json:"latency_ms"`
-	PacketLossPercent float64          `json:"packet_loss_percent"`
-	Peers             []VPNPeerMetric  `json:"peers"`
+	InterfaceName     string          `json:"interface_name"`
+	InterfaceType     string          `json:"interface_type"`
+	Status            string          `json:"status"`
+	ConnectedPeers    int             `json:"connected_peers"`
+	TotalPeers        int             `json:"total_peers"`
+	BytesReceived     uint64          `json:"bytes_received"`
+	BytesSent         uint64          `json:"bytes_sent"`
+	LastHandshake     time.Time       `json:"last_handshake"`
+	ThroughputMbps    float64         `json:"throughput_mbps"`
+	LatencyMs         float64         `json:"latency_ms"`
+	PacketLossPercent float64         `json:"packet_loss_percent"`
+	Peers             []VPNPeerMetric `json:"peers"`
 }
 
 // Old collectVPNInterfaceMetrics method replaced by optimized cache-based approach
@@ -1111,7 +1111,7 @@ func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
 	for _, ip := range ips {
 		ip = strings.TrimSpace(ip)
 		var targetIP string
-		
+
 		if strings.Contains(ip, "/32") {
 			// Single host IP - use directly
 			targetIP = strings.Split(ip, "/")[0]
@@ -1122,12 +1122,12 @@ func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
 				targetIP = strings.TrimSuffix(networkIP, ".0") + ".1"
 			}
 		}
-		
+
 		if targetIP != "" {
 			return c.pingIP(targetIP)
 		}
 	}
-	
+
 	return 0.0
 }
 
@@ -1155,7 +1155,7 @@ func (c *WSMetricsCollector) pingIP(ip string) float64 {
 			}
 		}
 	}
-	
+
 	return 0.0
 }
 
@@ -1167,7 +1167,7 @@ func (c *WSMetricsCollector) isRecentHandshake(handshakeStr string) bool {
 
 	// Parse the handshake time string to determine if peer is active
 	// WireGuard formats: "X seconds ago", "X minutes ago", "X minute, Y seconds ago", "X hours ago", "X days ago"
-	
+
 	// Use 3 minutes (180 seconds) threshold for consistency with collectActiveLatencies()
 	totalSeconds := c.parseHandshakeToSeconds(handshakeStr)
 	return totalSeconds >= 0 && totalSeconds <= 180
@@ -1182,23 +1182,23 @@ func (c *WSMetricsCollector) parseHandshakeToSeconds(handshakeStr string) int {
 	// Remove "ago" suffix and split by commas
 	handshakeStr = strings.TrimSuffix(handshakeStr, " ago")
 	parts := strings.Split(handshakeStr, ",")
-	
+
 	totalSeconds := 0
-	
+
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
 		fields := strings.Fields(part)
-		
+
 		if len(fields) < 2 {
 			continue
 		}
-		
+
 		// Get the numeric value
 		value, err := strconv.Atoi(fields[0])
 		if err != nil {
 			continue
 		}
-		
+
 		// Check the time unit and convert to seconds
 		unit := fields[1]
 		switch {
@@ -1212,7 +1212,7 @@ func (c *WSMetricsCollector) parseHandshakeToSeconds(handshakeStr string) int {
 			totalSeconds += value * 86400
 		}
 	}
-	
+
 	return totalSeconds
 }
 

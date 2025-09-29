@@ -23,19 +23,19 @@ type LogControlMessage struct {
 
 // Message types for WebSocket communication
 const (
-	MsgTypeLogConfig    = "log_config"
-	MsgTypeLogControl   = "log_control"
-	MsgTypeLogRequest   = "log_request"
-	MsgTypeLogResponse  = "log_response"
+	MsgTypeLogConfig   = "log_config"
+	MsgTypeLogControl  = "log_control"
+	MsgTypeLogRequest  = "log_request"
+	MsgTypeLogResponse = "log_response"
 )
 
 // Control actions
 const (
-	ActionSetLevel      = "set_level"
-	ActionGetLevel      = "get_level"
-	ActionEnableDebug   = "enable_debug"
-	ActionDisableDebug  = "disable_debug"
-	ActionGetStatus     = "get_status"
+	ActionSetLevel     = "set_level"
+	ActionGetLevel     = "get_level"
+	ActionEnableDebug  = "enable_debug"
+	ActionDisableDebug = "disable_debug"
+	ActionGetStatus    = "get_status"
 )
 
 // NewLogLevelMessage creates a new log level message
@@ -107,12 +107,12 @@ func (wlh *WebSocketLogHandler) HandleMessage(messageData []byte) error {
 	if controlMsg, err := LogControlMessageFromJSON(messageData); err == nil {
 		return wlh.handleControlMessage(controlMsg)
 	}
-	
+
 	// Try to parse as config message
 	if configMsg, err := LogLevelMessageFromJSON(messageData); err == nil {
 		return wlh.handleConfigMessage(configMsg)
 	}
-	
+
 	return fmt.Errorf("unknown log message format")
 }
 
@@ -158,7 +158,7 @@ func (wlh *WebSocketLogHandler) handleConfigMessage(msg *LogLevelMessage) error 
 func (wlh *WebSocketLogHandler) sendResponse(action string, data map[string]interface{}) {
 	response := NewLogControlMessage(action, data)
 	response.Type = MsgTypeLogResponse
-	
+
 	if jsonData, err := response.ToJSON(); err == nil {
 		wlh.sendChan <- jsonData
 	}
@@ -182,7 +182,7 @@ func (wlh *WebSocketLogHandler) BroadcastLogLevel(level LogLevel) {
 		Component: "gateway",
 		Modules:   make(map[string]LogLevel),
 	}
-	
+
 	msg := NewLogLevelMessage(config)
 	if jsonData, err := msg.ToJSON(); err == nil {
 		wlh.sendChan <- jsonData

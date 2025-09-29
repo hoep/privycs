@@ -19,7 +19,7 @@ func (h *SSLCertificateHelper) parseCertificateFile(certPath string) (*x509.Cert
 	// Read the certificate file with sudo if needed
 	var certData []byte
 	var err error
-	
+
 	// First try normal read
 	certData, err = os.ReadFile(certPath)
 	if err != nil {

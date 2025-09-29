@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"net/http"
-	
+
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -22,18 +22,18 @@ func detectEnvironment(jsonConfig map[string]interface{}) string {
 	if env, ok := jsonConfig["environment"].(string); ok && env != "auto-detect" {
 		return env
 	}
-	
+
 	// Auto-detect based on file existence and hostname
 	if _, err := os.Stat("/etc/nginx/sites-available/privycs.com"); err == nil {
 		return "production"
 	}
-	
+
 	// Check hostname
 	hostname, _ := os.Hostname()
 	if hostname == "privycs-dev" {
 		return "production"
 	}
-	
+
 	return "development"
 }
 
@@ -47,7 +47,7 @@ func LoadConfig() (*GatewayConfig, error) {
 			// Detect environment
 			environment := detectEnvironment(jsonConfig)
 			_ = environment // Mark as intentionally unused for now
-			
+
 			// Parse gateway section
 			if gwConfig, ok := jsonConfig["gateway"].(map[string]interface{}); ok {
 				config := &GatewayConfig{
@@ -56,8 +56,8 @@ func LoadConfig() (*GatewayConfig, error) {
 					TLSEnabled:         false,     // Default to TLS disabled for development
 					HeartbeatInterval:  60 * time.Second,
 					MetricsWriteBuffer: 1,
-					LogLevel:           "info",    // Default log level
-					EnableDebug:        true,      // Default debug enabled for development
+					LogLevel:           "info", // Default log level
+					EnableDebug:        true,   // Default debug enabled for development
 				}
 
 				if port, ok := gwConfig["port"].(float64); ok {
@@ -157,7 +157,7 @@ func main() {
 	if envLevel := os.Getenv("PRIVYCS_LOG_LEVEL"); envLevel != "" {
 		logLevel = logger.ParseLogLevel(envLevel)
 	}
-	
+
 	logger.InitGlobalLogger("gateway", logLevel)
 	logger.InitGlobalEventLogger("gateway", logLevel)
 	logger.InitGlobalConfigManager()
@@ -187,7 +187,7 @@ func main() {
 
 	// Wait for shutdown signal
 	<-sigChan
-	
+
 	// Log shutdown start
 	startTime := time.Now()
 	logger.Info("Received shutdown signal, starting graceful shutdown")

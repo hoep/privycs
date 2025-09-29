@@ -15,7 +15,7 @@ import (
 // AuditLogger handles comprehensive audit logging for security and compliance
 type AuditLogger struct {
 	getDB        func() *sql.DB // Function to get database connection from pool
-	complianceDB *sql.DB       // Separate database for compliance logs
+	complianceDB *sql.DB        // Separate database for compliance logs
 	logLevel     AuditLogLevel
 	retention    AuditRetentionPolicy
 }
@@ -32,45 +32,45 @@ const (
 
 // AuditRetentionPolicy defines how long audit logs are retained
 type AuditRetentionPolicy struct {
-	SecurityEvents   time.Duration // Critical security events
-	Authentication   time.Duration // Login/logout events
-	Configuration    time.Duration // Configuration changes
-	DataAccess       time.Duration // Data access events
-	AdminOperations  time.Duration // Administrative operations
+	SecurityEvents  time.Duration // Critical security events
+	Authentication  time.Duration // Login/logout events
+	Configuration   time.Duration // Configuration changes
+	DataAccess      time.Duration // Data access events
+	AdminOperations time.Duration // Administrative operations
 }
 
 // AuditLogEntry represents a comprehensive audit log entry
 type AuditLogEntry struct {
-	ID               string                 `json:"id"`
-	Timestamp        time.Time              `json:"timestamp"`
-	EventType        string                 `json:"event_type"`
-	EventCategory    string                 `json:"event_category"`
-	Severity         string                 `json:"severity"`
-	UserID           string                 `json:"user_id"`
-	Username         string                 `json:"username"`
-	IPAddress        string                 `json:"ip_address"`
-	UserAgent        string                 `json:"user_agent"`
-	RequestID        string                 `json:"request_id"`
-	SessionID        string                 `json:"session_id"`
-	Resource         string                 `json:"resource"`
-	Action           string                 `json:"action"`
-	Result           string                 `json:"result"`
-	Details          map[string]interface{} `json:"details"`
-	ComplianceFlags  []string               `json:"compliance_flags"`
-	RiskScore        int                    `json:"risk_score"`
-	GeolocationInfo  *GeolocationInfo       `json:"geolocation_info,omitempty"`
-	DeviceFingerprint string                `json:"device_fingerprint,omitempty"`
+	ID                string                 `json:"id"`
+	Timestamp         time.Time              `json:"timestamp"`
+	EventType         string                 `json:"event_type"`
+	EventCategory     string                 `json:"event_category"`
+	Severity          string                 `json:"severity"`
+	UserID            string                 `json:"user_id"`
+	Username          string                 `json:"username"`
+	IPAddress         string                 `json:"ip_address"`
+	UserAgent         string                 `json:"user_agent"`
+	RequestID         string                 `json:"request_id"`
+	SessionID         string                 `json:"session_id"`
+	Resource          string                 `json:"resource"`
+	Action            string                 `json:"action"`
+	Result            string                 `json:"result"`
+	Details           map[string]interface{} `json:"details"`
+	ComplianceFlags   []string               `json:"compliance_flags"`
+	RiskScore         int                    `json:"risk_score"`
+	GeolocationInfo   *GeolocationInfo       `json:"geolocation_info,omitempty"`
+	DeviceFingerprint string                 `json:"device_fingerprint,omitempty"`
 }
 
 // GeolocationInfo contains geographical information for audit trails
 type GeolocationInfo struct {
-	Country     string  `json:"country"`
-	Region      string  `json:"region"`
-	City        string  `json:"city"`
-	Latitude    float64 `json:"latitude"`
-	Longitude   float64 `json:"longitude"`
-	ISP         string  `json:"isp"`
-	Organization string `json:"organization"`
+	Country      string  `json:"country"`
+	Region       string  `json:"region"`
+	City         string  `json:"city"`
+	Latitude     float64 `json:"latitude"`
+	Longitude    float64 `json:"longitude"`
+	ISP          string  `json:"isp"`
+	Organization string  `json:"organization"`
 }
 
 // SecurityAuditEvent represents specific security audit events
@@ -89,11 +89,11 @@ func NewAuditLogger(getDB func() *sql.DB, complianceDB *sql.DB) *AuditLogger {
 		complianceDB: complianceDB,
 		logLevel:     AuditLogStandard,
 		retention: AuditRetentionPolicy{
-			SecurityEvents:   7 * 365 * 24 * time.Hour, // 7 years for security events
-			Authentication:   2 * 365 * 24 * time.Hour, // 2 years for auth events
-			Configuration:    5 * 365 * 24 * time.Hour, // 5 years for config changes
-			DataAccess:       1 * 365 * 24 * time.Hour, // 1 year for data access
-			AdminOperations:  3 * 365 * 24 * time.Hour, // 3 years for admin operations
+			SecurityEvents:  7 * 365 * 24 * time.Hour, // 7 years for security events
+			Authentication:  2 * 365 * 24 * time.Hour, // 2 years for auth events
+			Configuration:   5 * 365 * 24 * time.Hour, // 5 years for config changes
+			DataAccess:      1 * 365 * 24 * time.Hour, // 1 year for data access
+			AdminOperations: 3 * 365 * 24 * time.Hour, // 3 years for admin operations
 		},
 	}
 }
@@ -115,7 +115,7 @@ func (al *AuditLogger) LogAuthenticationEvent(ctx context.Context, r *http.Reque
 	entry.Result = result
 	entry.Details = details
 	entry.ComplianceFlags = []string{"SOC2", "PCI"}
-	
+
 	// Higher risk score for failed attempts
 	if result != "success" {
 		entry.RiskScore = 75
@@ -134,7 +134,7 @@ func (al *AuditLogger) LogConfigurationChange(ctx context.Context, r *http.Reque
 	entry.Resource = resource
 	entry.Severity = "medium"
 	entry.Details = map[string]interface{}{
-		"changes": changes,
+		"changes":   changes,
 		"timestamp": time.Now().UTC(),
 	}
 	entry.ComplianceFlags = []string{"SOC2", "ISO27001"}
@@ -173,11 +173,11 @@ func (al *AuditLogger) LogAdminOperation(ctx context.Context, r *http.Request, u
 // LogDatabasePasswordRotation logs database password rotation events
 func (al *AuditLogger) LogDatabasePasswordRotation(ctx context.Context, r *http.Request, userID, username, result string, validationScore int) error {
 	details := map[string]interface{}{
-		"database_username":  username,
-		"validation_score":   validationScore,
-		"operation":          "database_password_rotation",
-		"zero_downtime":      true,
-		"connection_pool":    "hot_swapped",
+		"database_username": username,
+		"validation_score":  validationScore,
+		"operation":         "database_password_rotation",
+		"zero_downtime":     true,
+		"connection_pool":   "hot_swapped",
 	}
 
 	entry := al.createBaseAuditEntry(r, userID, "database_password_rotation", "security", "rotate_password")
@@ -214,20 +214,20 @@ func (al *AuditLogger) LogJWTSecretRotation(ctx context.Context, r *http.Request
 // createBaseAuditEntry creates a base audit entry with common fields
 func (al *AuditLogger) createBaseAuditEntry(r *http.Request, userID, eventType, category, action string) *AuditLogEntry {
 	return &AuditLogEntry{
-		ID:               al.generateAuditID(),
-		Timestamp:        time.Now().UTC(),
-		EventType:        eventType,
-		EventCategory:    category,
-		UserID:           userID,
-		IPAddress:        al.extractClientIP(r),
-		UserAgent:        r.Header.Get("User-Agent"),
-		RequestID:        al.extractRequestID(r),
-		SessionID:        al.extractSessionID(r),
-		Action:           action,
-		Result:           "success",
-		Details:          make(map[string]interface{}),
-		ComplianceFlags:  []string{},
-		GeolocationInfo:  al.getGeolocationInfo(al.extractClientIP(r)),
+		ID:                al.generateAuditID(),
+		Timestamp:         time.Now().UTC(),
+		EventType:         eventType,
+		EventCategory:     category,
+		UserID:            userID,
+		IPAddress:         al.extractClientIP(r),
+		UserAgent:         r.Header.Get("User-Agent"),
+		RequestID:         al.extractRequestID(r),
+		SessionID:         al.extractSessionID(r),
+		Action:            action,
+		Result:            "success",
+		Details:           make(map[string]interface{}),
+		ComplianceFlags:   []string{},
+		GeolocationInfo:   al.getGeolocationInfo(al.extractClientIP(r)),
 		DeviceFingerprint: al.generateDeviceFingerprint(r),
 	}
 }
@@ -382,7 +382,7 @@ func (al *AuditLogger) getGeolocationInfo(ip string) *GeolocationInfo {
 
 func (al *AuditLogger) generateDeviceFingerprint(r *http.Request) string {
 	// Generate device fingerprint based on headers
-	fingerprint := fmt.Sprintf("%s|%s|%s", 
+	fingerprint := fmt.Sprintf("%s|%s|%s",
 		r.Header.Get("User-Agent"),
 		r.Header.Get("Accept-Language"),
 		r.Header.Get("Accept-Encoding"),

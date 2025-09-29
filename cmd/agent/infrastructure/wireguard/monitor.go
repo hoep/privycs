@@ -27,44 +27,44 @@ type WireGuardMonitor struct {
 
 // Interface represents a WireGuard interface configuration
 type Interface struct {
-	ID              int
-	Name            string
-	Type            string // "server", "client", "routing"
-	ListenPort      *int
-	PrivateKey             string // Plain text (only in memory)
-	PrivateKeyEncrypted    string // Encrypted for database storage
-	PublicKey       string
-	Address         []string
-	DNS             []string
-	MTU             int
-	PreUp           string
-	PostUp          string
-	PreDown         string
-	PostDown        string
-	ConfigFilePath  string
-	ConfigFileMTime int64
-	Status          string
-	Peers           []Peer
+	ID                  int
+	Name                string
+	Type                string // "server", "client", "routing"
+	ListenPort          *int
+	PrivateKey          string // Plain text (only in memory)
+	PrivateKeyEncrypted string // Encrypted for database storage
+	PublicKey           string
+	Address             []string
+	DNS                 []string
+	MTU                 int
+	PreUp               string
+	PostUp              string
+	PreDown             string
+	PostDown            string
+	ConfigFilePath      string
+	ConfigFileMTime     int64
+	Status              string
+	Peers               []Peer
 }
 
 // Peer represents a WireGuard peer configuration
 type Peer struct {
-	ID                  int
-	InterfaceID         int
-	PublicKey           string
-	PeerName            string
-	PresharedKey              string // Plain text (only in memory)  
-	PresharedKeyEncrypted     string // Encrypted for database storage
-	Endpoint            string
-	ConnectedIP         string // Actual IP address extracted from endpoint
-	AllowedIPs          []string
-	PersistentKeepalive *int
-	PeerType            string // "routing", "client", "server"
-	LastHandshake       *time.Time
-	RxBytes             int64
-	TxBytes             int64
-	IsConnected         bool
-	LatencyMs           *float64
+	ID                    int
+	InterfaceID           int
+	PublicKey             string
+	PeerName              string
+	PresharedKey          string // Plain text (only in memory)
+	PresharedKeyEncrypted string // Encrypted for database storage
+	Endpoint              string
+	ConnectedIP           string // Actual IP address extracted from endpoint
+	AllowedIPs            []string
+	PersistentKeepalive   *int
+	PeerType              string // "routing", "client", "server"
+	LastHandshake         *time.Time
+	RxBytes               int64
+	TxBytes               int64
+	IsConnected           bool
+	LatencyMs             *float64
 }
 
 // NewWireGuardMonitor creates a new WireGuard configuration monitor (WebSocket-only)
@@ -79,13 +79,13 @@ func NewWireGuardMonitor(agentID string, checkInterval time.Duration) (*WireGuar
 		encryption:       nil, // Will be initialized when encryption key is available
 	}
 
-// log.Printf("WireGuard monitor initialized for agent %s with %v check interval", agentID, checkInterval)
+	// log.Printf("WireGuard monitor initialized for agent %s with %v check interval", agentID, checkInterval)
 	return monitor, nil
 }
 
 // Start begins monitoring WireGuard configurations
 func (m *WireGuardMonitor) Start() {
-// log.Printf("Starting WireGuard monitoring for agent %s", m.agentID)
+	// log.Printf("Starting WireGuard monitoring for agent %s", m.agentID)
 
 	// Wait for encryption key to be available before starting
 	go m.waitForEncryptionKeyAndStart()
@@ -155,7 +155,7 @@ func (m *WireGuardMonitor) startMonitoring() {
 
 	// Initial sync
 	if err := m.syncConfigurations(); err != nil {
-// log.Printf("Error during initial sync: %v", err)
+		// log.Printf("Error during initial sync: %v", err)
 	}
 
 	ticker := time.NewTicker(m.checkInterval)
@@ -165,16 +165,16 @@ func (m *WireGuardMonitor) startMonitoring() {
 		select {
 		case <-ticker.C:
 			if err := m.checkAndSync(); err != nil {
-// log.Printf("Error checking WireGuard configs: %v", err)
+				// log.Printf("Error checking WireGuard configs: %v", err)
 			}
 			if err := m.collectMetrics(); err != nil {
-// log.Printf("Error collecting WireGuard metrics: %v", err)
+				// log.Printf("Error collecting WireGuard metrics: %v", err)
 			}
 			if err := m.collectPeerTrafficMetrics(); err != nil {
-// log.Printf("Error collecting peer traffic metrics: %v", err)
+				// log.Printf("Error collecting peer traffic metrics: %v", err)
 			}
 		case <-m.stopChan:
-// log.Printf("Stopping WireGuard monitoring for agent %s", m.agentID)
+			// log.Printf("Stopping WireGuard monitoring for agent %s", m.agentID)
 			return
 		}
 	}
@@ -218,7 +218,7 @@ func (m *WireGuardMonitor) checkAndSync() error {
 	for _, file := range configFiles {
 		info, err := os.Stat(file)
 		if err != nil {
-// log.Printf("Error stating file %s: %v", file, err)
+			// log.Printf("Error stating file %s: %v", file, err)
 			continue
 		}
 
@@ -227,7 +227,7 @@ func (m *WireGuardMonitor) checkAndSync() error {
 
 		if oldMtime, exists := m.configTimestamps[file]; !exists || oldMtime != mtime {
 			hasChanges = true
-// log.Printf("Detected change in %s (old: %d, new: %d)", file, oldMtime, mtime)
+			// log.Printf("Detected change in %s (old: %d, new: %d)", file, oldMtime, mtime)
 		}
 	}
 
@@ -235,7 +235,7 @@ func (m *WireGuardMonitor) checkAndSync() error {
 	for file := range m.configTimestamps {
 		if _, exists := currentConfigs[file]; !exists {
 			hasChanges = true
-// log.Printf("Detected deletion of %s", file)
+			// log.Printf("Detected deletion of %s", file)
 		}
 	}
 
@@ -269,7 +269,7 @@ func (m *WireGuardMonitor) listConfigFiles() ([]string, error) {
 
 // syncConfigurations syncs all WireGuard configurations via WebSocket (no direct database access)
 func (m *WireGuardMonitor) syncConfigurations() error {
-// log.Printf("Syncing WireGuard configurations for agent %s", m.agentID)
+	// log.Printf("Syncing WireGuard configurations for agent %s", m.agentID)
 
 	configFiles, err := m.listConfigFiles()
 	if err != nil {
@@ -285,7 +285,7 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 		// Parse configuration file
 		iface, err := m.parseConfigFile(configFile)
 		if err != nil {
-// log.Printf("Error parsing %s: %v", configFile, err)
+			// log.Printf("Error parsing %s: %v", configFile, err)
 			continue
 		}
 
@@ -310,13 +310,13 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 
 		// Encrypt sensitive keys before sending to gateway
 		if err := m.encryptInterfaceKeys(iface); err != nil {
-// log.Printf("Error encrypting keys for interface %s: %v", interfaceName, err)
+			// log.Printf("Error encrypting keys for interface %s: %v", interfaceName, err)
 			continue
 		}
 
 		// Send encrypted data to gateway (not direct database save)
 		if err := m.sendInterfaceToGateway(iface); err != nil {
-// log.Printf("Error saving interface %s: %v", interfaceName, err)
+			// log.Printf("Error saving interface %s: %v", interfaceName, err)
 		}
 	}
 
@@ -468,11 +468,11 @@ func (m *WireGuardMonitor) encryptInterfaceKeys(iface *Interface) error {
 			return fmt.Errorf("failed to encrypt interface private key: %w", err)
 		}
 		iface.PrivateKeyEncrypted = encryptedPrivateKey
-		
+
 		// Clear plain text private key from memory for security
 		m.encryption.ClearKey(&iface.PrivateKey)
 	}
-	
+
 	// Encrypt peer preshared keys
 	for i := range iface.Peers {
 		if iface.Peers[i].PresharedKey != "" {
@@ -481,12 +481,12 @@ func (m *WireGuardMonitor) encryptInterfaceKeys(iface *Interface) error {
 				return fmt.Errorf("failed to encrypt peer preshared key: %w", err)
 			}
 			iface.Peers[i].PresharedKeyEncrypted = encryptedPresharedKey
-			
+
 			// Clear plain text preshared key from memory for security
 			m.encryption.ClearKey(&iface.Peers[i].PresharedKey)
 		}
 	}
-	
+
 	return nil
 }
 
@@ -596,7 +596,7 @@ func (m *WireGuardMonitor) collectMetrics() error {
 		// Get runtime stats from wg show
 		stats, err := m.getInterfaceStats(iface)
 		if err != nil {
-// log.Printf("Error getting stats for %s: %v", iface, err)
+			// log.Printf("Error getting stats for %s: %v", iface, err)
 			continue
 		}
 
@@ -605,12 +605,12 @@ func (m *WireGuardMonitor) collectMetrics() error {
 
 		// Measure latency to connected peers
 		if err := m.measurePeerLatency(iface); err != nil {
-// log.Printf("Error measuring latency for %s: %v", iface, err)
+			// log.Printf("Error measuring latency for %s: %v", iface, err)
 		}
 
 		// Store time series metrics
 		if err := m.storeMetrics(iface, stats); err != nil {
-// log.Printf("Error storing metrics for %s: %v", iface, err)
+			// log.Printf("Error storing metrics for %s: %v", iface, err)
 		}
 	}
 
@@ -638,7 +638,7 @@ type InterfaceStats struct {
 // PeerStats holds runtime statistics for a peer
 type PeerStats struct {
 	Endpoint            string
-	ConnectedIP         string    // Actual IP address extracted from endpoint
+	ConnectedIP         string // Actual IP address extracted from endpoint
 	LastHandshake       *time.Time
 	RxBytes             int64
 	TxBytes             int64
@@ -692,7 +692,7 @@ func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceSt
 				// Parse rx/tx bytes
 				peer.RxBytes, _ = strconv.ParseInt(fields[5], 10, 64)
 				peer.TxBytes, _ = strconv.ParseInt(fields[6], 10, 64)
-				
+
 				// Traffic parsing completed
 
 				// Parse keepalive
@@ -743,14 +743,14 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 					AgentID:   m.agentID,
 					Timestamp: time.Now(),
 					Data: map[string]interface{}{
-						"interface_name":   interfaceName,
-						"peer_public_key":  peerPublicKey,
-						"rx_bytes":         peer.RxBytes,
-						"tx_bytes":         peer.TxBytes,
-						"last_handshake":   peer.LastHandshake,
-						"connected_ip":     peer.ConnectedIP,
-						"is_connected":     isConnected,
-						"timestamp":        time.Now().Unix(),
+						"interface_name":  interfaceName,
+						"peer_public_key": peerPublicKey,
+						"rx_bytes":        peer.RxBytes,
+						"tx_bytes":        peer.TxBytes,
+						"last_handshake":  peer.LastHandshake,
+						"connected_ip":    peer.ConnectedIP,
+						"is_connected":    isConnected,
+						"timestamp":       time.Now().Unix(),
 					},
 				}
 
@@ -859,14 +859,14 @@ func (m *WireGuardMonitor) extractIPFromEndpoint(endpoint string) string {
 func (m *WireGuardMonitor) isValidIPFormat(ip string) bool {
 	// Quick format check - contains only valid IP characters
 	for _, char := range ip {
-		if !((char >= '0' && char <= '9') || 
-			 (char >= 'a' && char <= 'f') || 
-			 (char >= 'A' && char <= 'F') || 
-			 char == '.' || char == ':') {
+		if !((char >= '0' && char <= '9') ||
+			(char >= 'a' && char <= 'f') ||
+			(char >= 'A' && char <= 'F') ||
+			char == '.' || char == ':') {
 			return false // Contains invalid characters for IP
 		}
 	}
-	
+
 	// Basic format validation
 	if strings.Contains(ip, ".") {
 		// Likely IPv4 - should have 3 dots
@@ -875,6 +875,6 @@ func (m *WireGuardMonitor) isValidIPFormat(ip string) bool {
 		// Likely IPv6 - should have at least 2 colons
 		return strings.Count(ip, ":") >= 2
 	}
-	
+
 	return false
 }

@@ -14,12 +14,12 @@ import (
 
 // SecurityValidator handles comprehensive security validation for credential rotation
 type SecurityValidator struct {
-	passwordPolicy   *PasswordPolicy
-	jwtSecretPolicy  *JWTSecretPolicy
-	ipWhitelist      []string
-	maxAttempts      int
-	lockoutDuration  time.Duration
-	attemptTracking  map[string]*AttemptTracker
+	passwordPolicy  *PasswordPolicy
+	jwtSecretPolicy *JWTSecretPolicy
+	ipWhitelist     []string
+	maxAttempts     int
+	lockoutDuration time.Duration
+	attemptTracking map[string]*AttemptTracker
 }
 
 // PasswordPolicy defines password security requirements
@@ -44,7 +44,7 @@ type JWTSecretPolicy struct {
 
 // AttemptTracker tracks failed security rotation attempts
 type AttemptTracker struct {
-	Count      int
+	Count       int
 	LastAttempt time.Time
 	LockedUntil time.Time
 	IPAddress   string
@@ -401,7 +401,7 @@ func (sv *SecurityValidator) calculateEntropy(s string) float64 {
 	// Calculate entropy
 	entropy := 0.0
 	length := float64(len(s))
-	
+
 	for _, count := range freq {
 		p := float64(count) / length
 		if p > 0 {
@@ -460,7 +460,7 @@ func (sv *SecurityValidator) isIPWhitelisted(ip string) bool {
 // isRateLimited checks if a request should be rate limited
 func (sv *SecurityValidator) isRateLimited(clientIP, operation string) bool {
 	key := fmt.Sprintf("%s:%s", clientIP, operation)
-	
+
 	tracker, exists := sv.attemptTracking[key]
 	if !exists {
 		sv.attemptTracking[key] = &AttemptTracker{
@@ -529,7 +529,7 @@ func (sv *SecurityValidator) detectSuspiciousActivity(clientIP, userAgent, opera
 // CleanupTracking removes old tracking entries
 func (sv *SecurityValidator) CleanupTracking() {
 	cutoff := time.Now().Add(-24 * time.Hour)
-	
+
 	for key, tracker := range sv.attemptTracking {
 		if tracker.LastAttempt.Before(cutoff) && tracker.LockedUntil.Before(time.Now()) {
 			delete(sv.attemptTracking, key)

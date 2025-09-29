@@ -174,8 +174,6 @@ func (dm *DatabaseManager) WriteVPNMetrics(agentID string, metrics []GatewayMess
 		if metric.Data["metric_type"] != "vpn" && metric.Data["metric_type"] != "agent_metrics" && metric.Data["metric_type"] != "" {
 			continue
 		}
-		
-
 
 		// Handle new agent_metrics structure with nested VPN data
 		if metric.Data["metric_type"] == "agent_metrics" {
@@ -217,11 +215,9 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 
 			continue
 		}
-		
+
 		connectedPeers := getIntValue(interfaceData, "connected_peers", 0)
 		totalPeers := getIntValue(interfaceData, "total_peers", 0)
-		
-
 
 		// Write interface-level summary metric
 		_, err := dm.connectionPool.GetDB().Exec(`
@@ -252,7 +248,6 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 		peersRaw, hasPeers := interfaceData["peers"].([]interface{})
 		if hasPeers {
 
-			
 			for _, peerRaw := range peersRaw {
 				peerData, ok := peerRaw.(map[string]interface{})
 				if !ok {
@@ -269,7 +264,6 @@ func (dm *DatabaseManager) writeAgentMetricsVPNData(agentID string, metric Gatew
 				if lastHandshakeStr := getStringValue(peerData, "handshake_ago", ""); lastHandshakeStr != "" && lastHandshakeStr != "never" {
 					handshakeSecondsAgo = dm.parseHandshakeSecondsAgo(lastHandshakeStr)
 				}
-
 
 				// Writing peer metric to database
 
@@ -501,12 +495,12 @@ func (dm *DatabaseManager) StorePeerTrafficMetrics(
 			rx_bytes, tx_bytes, connected_ip, last_handshake, is_connected
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	`
-	
+
 	var connectedIPParam interface{}
 	if connectedIP != "" {
 		connectedIPParam = connectedIP
 	}
-	
+
 	_, err := dm.connectionPool.GetDB().Exec(
 		query,
 		agentID,
@@ -519,11 +513,11 @@ func (dm *DatabaseManager) StorePeerTrafficMetrics(
 		lastHandshake,
 		isConnected,
 	)
-	
+
 	if err != nil {
 		return fmt.Errorf("failed to store peer traffic metrics: %w", err)
 	}
-	
+
 	return nil
 }
 
@@ -888,17 +882,17 @@ func (dm *DatabaseManager) GetLastVPNMetricTime() (time.Time, error) {
 		SELECT MAX(time) 
 		FROM wireguard_metrics_timeseries
 	`
-	
+
 	var lastTime sql.NullTime
 	err := dm.connectionPool.GetDB().QueryRow(query).Scan(&lastTime)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("failed to get last VPN metric time: %w", err)
 	}
-	
+
 	if !lastTime.Valid {
 		return time.Time{}, fmt.Errorf("no VPN metrics found in database")
 	}
-	
+
 	return lastTime.Time, nil
 }
 
@@ -913,7 +907,6 @@ func (dm *DatabaseManager) HealthCheck() bool {
 	}
 	return db.Ping() == nil
 }
-
 
 // GetDB returns the database connection from the connection pool for backward compatibility
 func (dm *DatabaseManager) GetDB() *sql.DB {

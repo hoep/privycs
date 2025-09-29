@@ -9,12 +9,12 @@ import (
 
 // PasswordValidationResult represents the result of password validation
 type PasswordValidationResult struct {
-	Valid         bool                   `json:"valid"`
-	Score         int                    `json:"score"`         // 0-100 strength score
-	Strength      string                 `json:"strength"`      // weak, fair, good, strong
-	Errors        []string              `json:"errors"`
-	Suggestions   []string              `json:"suggestions"`
-	Requirements  PasswordRequirements   `json:"requirements"`
+	Valid        bool                 `json:"valid"`
+	Score        int                  `json:"score"`    // 0-100 strength score
+	Strength     string               `json:"strength"` // weak, fair, good, strong
+	Errors       []string             `json:"errors"`
+	Suggestions  []string             `json:"suggestions"`
+	Requirements PasswordRequirements `json:"requirements"`
 }
 
 // PasswordRequirements defines password complexity requirements
@@ -29,7 +29,7 @@ type PasswordRequirements struct {
 
 // PasswordValidator handles database password validation
 type PasswordValidator struct {
-	requirements PasswordRequirements
+	requirements    PasswordRequirements
 	commonPasswords []string
 }
 
@@ -80,7 +80,7 @@ func (pv *PasswordValidator) ValidatePassword(password string) *PasswordValidati
 
 	// Check character requirements
 	var hasUpper, hasLower, hasNumber, hasSymbol bool
-	
+
 	for _, char := range password {
 		if unicode.IsUpper(char) {
 			hasUpper = true
@@ -187,7 +187,7 @@ func (pv *PasswordValidator) hasSequentialChars(password string) bool {
 		"abc", "bcd", "cde", "def", "efg", "fgh", "ghi", "hij", "ijk", "jkl", "klm", "lmn", "mno", "nop", "opq", "pqr", "qrs", "rst", "stu", "tuv", "uvw", "vwx", "wxy", "xyz",
 		"qwerty", "asdf", "zxcv",
 	}
-	
+
 	lowerPassword := strings.ToLower(password)
 	for _, seq := range sequential {
 		if strings.Contains(lowerPassword, seq) {
@@ -221,7 +221,7 @@ func (pv *PasswordValidator) GenerateSecurePassword(length int) (string, error) 
 	uppercase := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	numbers := "0123456789"
 	symbols := "!@#$%^&*()_+-=[]{}|;:,.<>?"
-	
+
 	// Ensure at least one character from each required set
 	var password strings.Builder
 	var charset string
@@ -289,12 +289,12 @@ func (pv *PasswordValidator) getRandomChar(charset string) (byte, error) {
 	if len(charset) == 0 {
 		return 0, fmt.Errorf("empty charset")
 	}
-	
+
 	index, err := pv.getRandomInt(len(charset))
 	if err != nil {
 		return 0, err
 	}
-	
+
 	return charset[index], nil
 }
 
@@ -303,18 +303,18 @@ func (pv *PasswordValidator) getRandomInt(max int) (int, error) {
 	if max <= 0 {
 		return 0, fmt.Errorf("max must be positive")
 	}
-	
+
 	bytes := make([]byte, 4)
 	_, err := rand.Read(bytes)
 	if err != nil {
 		return 0, err
 	}
-	
+
 	// Convert bytes to int and ensure it's in range
 	num := int(bytes[0])<<24 | int(bytes[1])<<16 | int(bytes[2])<<8 | int(bytes[3])
 	if num < 0 {
 		num = -num
 	}
-	
+
 	return num % max, nil
 }

@@ -34,22 +34,22 @@ type AgentSummaryResponse struct {
 
 // VPNAggregatedResponse represents the response structure for VPN aggregated metrics
 type VPNAggregatedResponse struct {
-	Timestamp          time.Time    `json:"timestamp"`
-	TotalBandwidthMbps float64      `json:"total_bandwidth_mbps"`
-	TotalTrafficBytes  int64        `json:"total_traffic_bytes"`
-	TrafficFormatted   string       `json:"traffic_formatted"`
-	AvgLatencyMs       float64      `json:"avg_latency_ms"`
-	AvgPacketLoss      float64      `json:"avg_packet_loss"`
-	Source             string       `json:"source"`
-	MetricsFlow        MetricsFlow  `json:"metrics_flow"`
+	Timestamp          time.Time   `json:"timestamp"`
+	TotalBandwidthMbps float64     `json:"total_bandwidth_mbps"`
+	TotalTrafficBytes  int64       `json:"total_traffic_bytes"`
+	TrafficFormatted   string      `json:"traffic_formatted"`
+	AvgLatencyMs       float64     `json:"avg_latency_ms"`
+	AvgPacketLoss      float64     `json:"avg_packet_loss"`
+	Source             string      `json:"source"`
+	MetricsFlow        MetricsFlow `json:"metrics_flow"`
 }
 
 // MetricsFlow represents the health status of metrics data flow
 type MetricsFlow struct {
-	Status            string    `json:"status"`           // "active" or "disconnected"
-	LastUpdateTime    time.Time `json:"last_update_time"` // Time of last metrics entry
-	SecondsSinceUpdate int      `json:"seconds_since_update"` // Seconds since last update
-	Healthy           bool      `json:"healthy"`          // true if <= 30s, false if > 30s
+	Status             string    `json:"status"`               // "active" or "disconnected"
+	LastUpdateTime     time.Time `json:"last_update_time"`     // Time of last metrics entry
+	SecondsSinceUpdate int       `json:"seconds_since_update"` // Seconds since last update
+	Healthy            bool      `json:"healthy"`              // true if <= 30s, false if > 30s
 }
 
 // AgentStatusResponse represents the response structure for per-agent status
@@ -115,7 +115,7 @@ func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *ht
 // HandleVPNAggregated returns aggregated VPN metrics across all active agents
 func (h *AgentMetricsAPIHandler) HandleVPNAggregated(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
-	
+
 	if h.gateway.dbManager == nil {
 		// Fallback response when database unavailable
 		response := VPNAggregatedResponse{
@@ -237,13 +237,13 @@ func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router) 
 	router.HandleFunc("/api/v1/agents/summary", h.HandleAgentSummary).Methods("GET")
 	router.HandleFunc("/api/v1/agents/vpn/aggregated", h.HandleVPNAggregated).Methods("GET")
 	router.HandleFunc("/api/v1/agents/status", h.HandleAgentStatus).Methods("GET")
-	
+
 	// Historical data endpoints
 	router.HandleFunc("/api/v1/agents/connected-clients/history/{range}", h.handleConnectedClientsHistory).Methods("GET")
-	
+
 	// Current bandwidth endpoint
 	router.HandleFunc("/api/v1/agents/bandwidth/current", h.handleCurrentBandwidth).Methods("GET")
-	
+
 	// Historical bandwidth endpoint
 	router.HandleFunc("/api/v1/agents/bandwidth/history", h.handleBandwidthHistory).Methods("GET")
 }
@@ -276,7 +276,7 @@ func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
 
 	// Calculate seconds since last update
 	secondsSinceUpdate := int(now.Sub(lastMetricTime).Seconds())
-	
+
 	// Check if metrics are fresh (within 30 seconds)
 	healthy := secondsSinceUpdate <= 30
 	status := "active"

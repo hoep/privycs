@@ -114,15 +114,13 @@ func (c *BrowserClient) sendAgentList() {
 func (c *BrowserClient) sendMetricsUpdate() {
 	// FIRST: Send Gateway's own system metrics (from SystemMetricsChecker)
 	c.sendGatewaySystemMetrics()
-	
+
 	// SECOND: Send Gateway's own latency metrics (from LatencyMonitor)
 	c.sendGatewayLatencyMetrics()
-	
+
 	// THIRD: Get connected agents and their latest metrics
 	c.gateway.agentsMutex.RLock()
 	defer c.gateway.agentsMutex.RUnlock()
-
-
 
 	for agentID, agent := range c.gateway.agents {
 		// Send system metrics
@@ -164,17 +162,17 @@ func (c *BrowserClient) sendGatewaySystemMetrics() {
 	if c.gateway.systemMetricsChecker == nil {
 		return
 	}
-	
+
 	// Get Gateway's current system metrics
 	systemMetrics := c.gateway.systemMetricsChecker.GetCurrentMetrics()
 	if systemMetrics != nil {
 		metricsMsg := map[string]interface{}{
-			"agent_id":      "privycs-server",
-			"location":      "privycs-dev", 
-			"timestamp":     time.Now(),
-			"metric_type":   "system",
+			"agent_id":        "privycs-server",
+			"location":        "privycs-dev",
+			"timestamp":       time.Now(),
+			"metric_type":     "system",
 			"metric_category": "system_metrics",
-			"data":          systemMetrics,
+			"data":            systemMetrics,
 		}
 		// System metrics sent to browser
 		c.sendMessage("metrics", metricsMsg)
@@ -186,23 +184,23 @@ func (c *BrowserClient) sendGatewayLatencyMetrics() {
 	if c.gateway.latencyMonitor == nil {
 		return
 	}
-	
-	// Get Gateway's latency data  
+
+	// Get Gateway's latency data
 	latencyData := c.gateway.latencyMonitor.GetLatencyData()
 	if latencyData != nil && len(latencyData) > 0 {
-		
+
 		// Format as system metrics with external_latency
 		latencyMetrics := map[string]interface{}{
 			"external_latency": latencyData,
 		}
-		
+
 		metricsMsg := map[string]interface{}{
-			"agent_id":      "privycs-server",
-			"location":      "privycs-dev",
-			"timestamp":     time.Now(),
-			"metric_type":   "system", 
+			"agent_id":        "privycs-server",
+			"location":        "privycs-dev",
+			"timestamp":       time.Now(),
+			"metric_type":     "system",
 			"metric_category": "system_metrics",
-			"data":          latencyMetrics,
+			"data":            latencyMetrics,
 		}
 		// Latency metrics sent to browser
 		c.sendMessage("metrics", metricsMsg)
@@ -216,8 +214,6 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 		"timestamp": time.Now(),
 		"data":      data,
 	}
-
-
 
 	if err := c.conn.WriteJSON(msg); err != nil {
 		// log.Printf("Failed to send message to browser: %v", err)

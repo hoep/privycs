@@ -1,8 +1,8 @@
 package entities
 
 import (
-	"time"
 	"encoding/json"
+	"time"
 )
 
 // ServerMetric represents a single real-time server metric entry
@@ -15,64 +15,64 @@ type ServerMetric struct {
 	AgentID   string    `json:"agent_id" db:"agent_id"`
 
 	// CPU Metrics
-	CPUUsagePercent  float64 `json:"cpu_usage_percent" db:"cpu_usage_percent"`
-	CPUCores         int     `json:"cpu_cores" db:"cpu_cores"`
-	CPULoadAvg1m     float64 `json:"cpu_load_avg_1m" db:"cpu_load_avg_1m"`
-	CPULoadAvg5m     float64 `json:"cpu_load_avg_5m" db:"cpu_load_avg_5m"`
-	CPULoadAvg15m    float64 `json:"cpu_load_avg_15m" db:"cpu_load_avg_15m"`
+	CPUUsagePercent float64 `json:"cpu_usage_percent" db:"cpu_usage_percent"`
+	CPUCores        int     `json:"cpu_cores" db:"cpu_cores"`
+	CPULoadAvg1m    float64 `json:"cpu_load_avg_1m" db:"cpu_load_avg_1m"`
+	CPULoadAvg5m    float64 `json:"cpu_load_avg_5m" db:"cpu_load_avg_5m"`
+	CPULoadAvg15m   float64 `json:"cpu_load_avg_15m" db:"cpu_load_avg_15m"`
 
 	// Memory Metrics (in MB for dashboard display)
-	MemoryUsagePercent  float64 `json:"memory_usage_percent" db:"memory_usage_percent"`
-	MemoryTotalMB       int64   `json:"memory_total_mb" db:"memory_total_mb"`
-	MemoryUsedMB        int64   `json:"memory_used_mb" db:"memory_used_mb"`
-	MemoryAvailableMB   int64   `json:"memory_available_mb" db:"memory_available_mb"`
-	MemoryFreeMB        int64   `json:"memory_free_mb" db:"memory_free_mb"`
-	MemoryCachedMB      int64   `json:"memory_cached_mb" db:"memory_cached_mb"`
-	MemoryBuffersMB     int64   `json:"memory_buffers_mb" db:"memory_buffers_mb"`
+	MemoryUsagePercent float64 `json:"memory_usage_percent" db:"memory_usage_percent"`
+	MemoryTotalMB      int64   `json:"memory_total_mb" db:"memory_total_mb"`
+	MemoryUsedMB       int64   `json:"memory_used_mb" db:"memory_used_mb"`
+	MemoryAvailableMB  int64   `json:"memory_available_mb" db:"memory_available_mb"`
+	MemoryFreeMB       int64   `json:"memory_free_mb" db:"memory_free_mb"`
+	MemoryCachedMB     int64   `json:"memory_cached_mb" db:"memory_cached_mb"`
+	MemoryBuffersMB    int64   `json:"memory_buffers_mb" db:"memory_buffers_mb"`
 
 	// Disk Metrics (in GB for dashboard display)
-	DiskUsagePercent     float64 `json:"disk_usage_percent" db:"disk_usage_percent"`
-	DiskTotalGB          int64   `json:"disk_total_gb" db:"disk_total_gb"`
-	DiskUsedGB           int64   `json:"disk_used_gb" db:"disk_used_gb"`
-	DiskAvailableGB      int64   `json:"disk_available_gb" db:"disk_available_gb"`
-	DiskIOReadMBPerSec   float64 `json:"disk_io_read_mb_per_sec" db:"disk_io_read_mb_per_sec"`
-	DiskIOWriteMBPerSec  float64 `json:"disk_io_write_mb_per_sec" db:"disk_io_write_mb_per_sec"`
+	DiskUsagePercent    float64 `json:"disk_usage_percent" db:"disk_usage_percent"`
+	DiskTotalGB         int64   `json:"disk_total_gb" db:"disk_total_gb"`
+	DiskUsedGB          int64   `json:"disk_used_gb" db:"disk_used_gb"`
+	DiskAvailableGB     int64   `json:"disk_available_gb" db:"disk_available_gb"`
+	DiskIOReadMBPerSec  float64 `json:"disk_io_read_mb_per_sec" db:"disk_io_read_mb_per_sec"`
+	DiskIOWriteMBPerSec float64 `json:"disk_io_write_mb_per_sec" db:"disk_io_write_mb_per_sec"`
 
 	// Network Metrics
-	NetworkRXMBPerSec           float64 `json:"network_rx_mb_per_sec" db:"network_rx_mb_per_sec"`
-	NetworkTXMBPerSec           float64 `json:"network_tx_mb_per_sec" db:"network_tx_mb_per_sec"`
-	NetworkTotalConnections     int     `json:"network_total_connections" db:"network_total_connections"`
-	NetworkEstablishedConnections int   `json:"network_established_connections" db:"network_established_connections"`
+	NetworkRXMBPerSec             float64 `json:"network_rx_mb_per_sec" db:"network_rx_mb_per_sec"`
+	NetworkTXMBPerSec             float64 `json:"network_tx_mb_per_sec" db:"network_tx_mb_per_sec"`
+	NetworkTotalConnections       int     `json:"network_total_connections" db:"network_total_connections"`
+	NetworkEstablishedConnections int     `json:"network_established_connections" db:"network_established_connections"`
 
 	// System Process Metrics
-	ProcessesTotal    int   `json:"processes_total" db:"processes_total"`
-	ProcessesRunning  int   `json:"processes_running" db:"processes_running"`
-	ProcessesSleeping int   `json:"processes_sleeping" db:"processes_sleeping"`
+	ProcessesTotal      int   `json:"processes_total" db:"processes_total"`
+	ProcessesRunning    int   `json:"processes_running" db:"processes_running"`
+	ProcessesSleeping   int   `json:"processes_sleeping" db:"processes_sleeping"`
 	SystemUptimeSeconds int64 `json:"system_uptime_seconds" db:"system_uptime_seconds"`
 
 	// VPN Metrics (if applicable)
-	VPNActiveConnections   int     `json:"vpn_active_connections" db:"vpn_active_connections"`
+	VPNActiveConnections  int     `json:"vpn_active_connections" db:"vpn_active_connections"`
 	VPNTotalPeers         int     `json:"vpn_total_peers" db:"vpn_total_peers"`
 	VPNThroughputMBPerSec float64 `json:"vpn_throughput_mb_per_sec" db:"vpn_throughput_mb_per_sec"`
 	VPNLatencyMS          float64 `json:"vpn_latency_ms" db:"vpn_latency_ms"`
 
 	// Metadata
-	CollectionSource   string  `json:"collection_source" db:"collection_source"`
-	DataQualityScore   float64 `json:"data_quality_score" db:"data_quality_score"`
+	CollectionSource string  `json:"collection_source" db:"collection_source"`
+	DataQualityScore float64 `json:"data_quality_score" db:"data_quality_score"`
 }
 
 // ServerMetricSummary provides aggregated metrics for dashboard overview
 type ServerMetricSummary struct {
-	ServerID         string    `json:"server_id"`
-	Hostname         string    `json:"hostname"`
-	LastUpdate       time.Time `json:"last_update"`
-	CPUUsagePercent  float64   `json:"cpu_usage_percent"`
-	MemoryUsagePercent float64 `json:"memory_usage_percent"`
-	DiskUsagePercent float64   `json:"disk_usage_percent"`
-	NetworkTotalMBPerSec float64 `json:"network_total_mb_per_sec"`
-	VPNActiveConnections int   `json:"vpn_active_connections"`
-	SystemUptimeHours   float64 `json:"system_uptime_hours"`
-	DataQualityScore    float64 `json:"data_quality_score"`
+	ServerID             string    `json:"server_id"`
+	Hostname             string    `json:"hostname"`
+	LastUpdate           time.Time `json:"last_update"`
+	CPUUsagePercent      float64   `json:"cpu_usage_percent"`
+	MemoryUsagePercent   float64   `json:"memory_usage_percent"`
+	DiskUsagePercent     float64   `json:"disk_usage_percent"`
+	NetworkTotalMBPerSec float64   `json:"network_total_mb_per_sec"`
+	VPNActiveConnections int       `json:"vpn_active_connections"`
+	SystemUptimeHours    float64   `json:"system_uptime_hours"`
+	DataQualityScore     float64   `json:"data_quality_score"`
 }
 
 // ServerMetricPoint represents a single metric data point for charts
@@ -95,13 +95,13 @@ type ServerMetricSeries struct {
 
 // DashboardMetricsPayload represents real-time metrics for WebSocket streaming
 type DashboardMetricsPayload struct {
-	ServerID    string            `json:"server_id"`
-	Hostname    string            `json:"hostname"`
-	Timestamp   time.Time         `json:"timestamp"`
-	SystemMetrics SystemMetrics   `json:"system"`
-	NetworkMetrics NetworkMetrics `json:"network"`
-	VPNMetrics    VPNMetrics      `json:"vpn"`
-	Metadata      MetricsMetadata `json:"metadata"`
+	ServerID       string          `json:"server_id"`
+	Hostname       string          `json:"hostname"`
+	Timestamp      time.Time       `json:"timestamp"`
+	SystemMetrics  SystemMetrics   `json:"system"`
+	NetworkMetrics NetworkMetrics  `json:"network"`
+	VPNMetrics     VPNMetrics      `json:"vpn"`
+	Metadata       MetricsMetadata `json:"metadata"`
 }
 
 // SystemMetrics contains core system performance metrics
@@ -116,16 +116,16 @@ type SystemMetrics struct {
 
 // NetworkMetrics contains network performance data
 type NetworkMetrics struct {
-	RXMBPerSec              float64 `json:"rx_mb_per_sec"`
-	TXMBPerSec              float64 `json:"tx_mb_per_sec"`
-	TotalMBPerSec           float64 `json:"total_mb_per_sec"`
-	TotalConnections        int     `json:"total_connections"`
-	EstablishedConnections  int     `json:"established_connections"`
+	RXMBPerSec             float64 `json:"rx_mb_per_sec"`
+	TXMBPerSec             float64 `json:"tx_mb_per_sec"`
+	TotalMBPerSec          float64 `json:"total_mb_per_sec"`
+	TotalConnections       int     `json:"total_connections"`
+	EstablishedConnections int     `json:"established_connections"`
 }
 
 // VPNMetrics contains VPN-specific performance data
 type VPNMetrics struct {
-	ActiveConnections   int     `json:"active_connections"`
+	ActiveConnections  int     `json:"active_connections"`
 	TotalPeers         int     `json:"total_peers"`
 	ThroughputMBPerSec float64 `json:"throughput_mb_per_sec"`
 	LatencyMS          float64 `json:"latency_ms"`
@@ -133,8 +133,8 @@ type VPNMetrics struct {
 
 // MetricsMetadata contains collection metadata
 type MetricsMetadata struct {
-	CollectionSource string  `json:"collection_source"`
-	DataQuality      float64 `json:"data_quality"`
+	CollectionSource string    `json:"collection_source"`
+	DataQuality      float64   `json:"data_quality"`
 	CollectionTime   time.Time `json:"collection_time"`
 }
 
@@ -143,17 +143,17 @@ type ServerMetricRepository interface {
 	// Insert new metric entry
 	Insert(metric *ServerMetric) error
 	InsertBatch(metrics []*ServerMetric) error
-	
+
 	// Query methods
 	GetLatest(serverID string) (*ServerMetric, error)
 	GetLatestForAllServers() ([]*ServerMetricSummary, error)
 	GetTimeSeries(serverID string, metricName string, startTime, endTime time.Time) (*ServerMetricSeries, error)
 	GetTimeSeriesBatch(serverID string, metricNames []string, startTime, endTime time.Time) ([]*ServerMetricSeries, error)
-	
+
 	// Dashboard-specific queries
 	GetDashboardMetrics(serverID string, duration time.Duration) ([]*ServerMetric, error)
 	GetCPUMemoryHistory(serverID string, duration time.Duration, interval string) ([]*ServerMetricPoint, []*ServerMetricPoint, error)
-	
+
 	// Maintenance
 	CleanupOldMetrics(retentionDays int) (int, error)
 	GetDataQualityReport(serverID string, duration time.Duration) (map[string]float64, error)
@@ -216,7 +216,7 @@ func (sm *ServerMetric) ToDashboardPayload() *DashboardMetricsPayload {
 			EstablishedConnections: sm.NetworkEstablishedConnections,
 		},
 		VPNMetrics: VPNMetrics{
-			ActiveConnections:   sm.VPNActiveConnections,
+			ActiveConnections:  sm.VPNActiveConnections,
 			TotalPeers:         sm.VPNTotalPeers,
 			ThroughputMBPerSec: sm.VPNThroughputMBPerSec,
 			LatencyMS:          sm.VPNLatencyMS,
@@ -257,15 +257,15 @@ func NewValidationError(message string) *ValidationError {
 // Constants for metric collection
 const (
 	DefaultCollectionInterval = 5 * time.Second
-	DefaultRetentionDays     = 30
-	MaxMetricsBatchSize      = 1000
-	
+	DefaultRetentionDays      = 30
+	MaxMetricsBatchSize       = 1000
+
 	// Metric names for time-series queries
-	MetricCPUUsage    = "cpu_usage_percent"
-	MetricMemoryUsage = "memory_usage_percent"
-	MetricDiskUsage   = "disk_usage_percent"
-	MetricNetworkRX   = "network_rx_mb_per_sec"
-	MetricNetworkTX   = "network_tx_mb_per_sec"
+	MetricCPUUsage      = "cpu_usage_percent"
+	MetricMemoryUsage   = "memory_usage_percent"
+	MetricDiskUsage     = "disk_usage_percent"
+	MetricNetworkRX     = "network_rx_mb_per_sec"
+	MetricNetworkTX     = "network_tx_mb_per_sec"
 	MetricVPNThroughput = "vpn_throughput_mb_per_sec"
-	MetricVPNLatency  = "vpn_latency_ms"
+	MetricVPNLatency    = "vpn_latency_ms"
 )

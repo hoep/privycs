@@ -74,7 +74,7 @@ func (r *ServerMetricsRepository) EnsureTableExists() error {
 		
 		CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range 
 			ON server_metrics_timeseries (timestamp DESC, server_id);`
-	
+
 	_, err := r.getDB().Exec(query)
 	return err
 }
@@ -249,7 +249,7 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
 		LIMIT 1`
 
 	row := r.getDB().QueryRow(query, serverID)
-	
+
 	metric := &ServerMetric{}
 	err := row.Scan(
 		&metric.Timestamp, &metric.ServerID, &metric.Hostname, &metric.AgentID,
@@ -264,11 +264,11 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
 		&metric.VPNActiveConnections, &metric.VPNTotalPeers, &metric.VPNThroughputMBPerSec, &metric.VPNLatencyMS,
 		&metric.CollectionSource, &metric.DataQualityScore,
 	)
-	
+
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return metric, nil
 }
 
@@ -321,13 +321,13 @@ func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration 
 func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName string, startTime, endTime time.Time) (*ServerMetricSeries, error) {
 	// Map metric name to database column
 	columnMap := map[string]string{
-		MetricCPUUsage:       "cpu_usage_percent",
-		MetricMemoryUsage:    "memory_usage_percent", 
-		MetricDiskUsage:      "disk_usage_percent",
-		MetricNetworkRX:      "network_rx_mb_per_sec",
-		MetricNetworkTX:      "network_tx_mb_per_sec",
-		MetricVPNThroughput:  "vpn_throughput_mb_per_sec",
-		MetricVPNLatency:     "vpn_latency_ms",
+		MetricCPUUsage:      "cpu_usage_percent",
+		MetricMemoryUsage:   "memory_usage_percent",
+		MetricDiskUsage:     "disk_usage_percent",
+		MetricNetworkRX:     "network_rx_mb_per_sec",
+		MetricNetworkTX:     "network_tx_mb_per_sec",
+		MetricVPNThroughput: "vpn_throughput_mb_per_sec",
+		MetricVPNLatency:    "vpn_latency_ms",
 	}
 
 	column, exists := columnMap[metricName]

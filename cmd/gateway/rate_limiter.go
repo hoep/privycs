@@ -12,29 +12,29 @@ import (
 
 // RateLimiter implements a token bucket rate limiter for security operations
 type RateLimiter struct {
-	mu           sync.RWMutex
-	buckets      map[string]*TokenBucket
-	globalLimit  int
-	windowSize   time.Duration
+	mu            sync.RWMutex
+	buckets       map[string]*TokenBucket
+	globalLimit   int
+	windowSize    time.Duration
 	cleanupTicker *time.Ticker
-	stopChan     chan bool
+	stopChan      chan bool
 }
 
 // TokenBucket represents a token bucket for rate limiting
 type TokenBucket struct {
-	capacity     int
-	tokens       int
-	refillRate   int           // tokens per second
-	lastRefill   time.Time
-	mutex        sync.Mutex
+	capacity   int
+	tokens     int
+	refillRate int // tokens per second
+	lastRefill time.Time
+	mutex      sync.Mutex
 }
 
 // RateLimitResult represents the result of a rate limit check
 type RateLimitResult struct {
-	Allowed       bool          `json:"allowed"`
-	RemainingTokens int         `json:"remaining_tokens"`
-	ResetTime     time.Time     `json:"reset_time"`
-	RetryAfter    time.Duration `json:"retry_after"`
+	Allowed         bool          `json:"allowed"`
+	RemainingTokens int           `json:"remaining_tokens"`
+	ResetTime       time.Time     `json:"reset_time"`
+	RetryAfter      time.Duration `json:"retry_after"`
 }
 
 // NewRateLimiter creates a new rate limiter
@@ -57,7 +57,7 @@ func NewRateLimiter(globalLimit int, windowSize time.Duration) *RateLimiter {
 // CheckLimit checks if a request should be rate limited
 func (rl *RateLimiter) CheckLimit(identifier string, operation string, tokensRequired int) *RateLimitResult {
 	key := fmt.Sprintf("%s:%s", identifier, operation)
-	
+
 	rl.mu.Lock()
 	bucket, exists := rl.buckets[key]
 	if !exists {
@@ -75,17 +75,17 @@ func (rl *RateLimiter) createBucket(operation string) *TokenBucket {
 
 	switch operation {
 	case "database_password_rotation":
-		capacity = 3    // Allow 3 attempts
-		refillRate = 1  // Refill 1 token per hour (implemented as 1/3600 per second)
+		capacity = 3   // Allow 3 attempts
+		refillRate = 1 // Refill 1 token per hour (implemented as 1/3600 per second)
 	case "jwt_secret_rotation":
-		capacity = 2    // Allow 2 attempts
-		refillRate = 1  // Refill 1 token per hour
+		capacity = 2   // Allow 2 attempts
+		refillRate = 1 // Refill 1 token per hour
 	case "security_login":
-		capacity = 5    // Allow 5 login attempts
-		refillRate = 2  // Refill 2 tokens per hour
+		capacity = 5   // Allow 5 login attempts
+		refillRate = 2 // Refill 2 tokens per hour
 	default:
-		capacity = 10   // Default capacity
-		refillRate = 5  // Default refill rate
+		capacity = 10  // Default capacity
+		refillRate = 5 // Default refill rate
 	}
 
 	return &TokenBucket{
@@ -125,10 +125,10 @@ func (tb *TokenBucket) consumeTokens(tokensRequired int) *RateLimitResult {
 func (tb *TokenBucket) refill() {
 	now := time.Now()
 	elapsed := now.Sub(tb.lastRefill)
-	
+
 	// Calculate tokens to add (refillRate per hour, so divide by 3600)
 	tokensToAdd := int(elapsed.Seconds()) * tb.refillRate / 3600
-	
+
 	if tokensToAdd > 0 {
 		tb.tokens += tokensToAdd
 		if tb.tokens > tb.capacity {
@@ -143,7 +143,7 @@ func (tb *TokenBucket) calculateResetTime() time.Time {
 	if tb.tokens >= tb.capacity {
 		return time.Now()
 	}
-	
+
 	tokensNeeded := tb.capacity - tb.tokens
 	secondsToFull := tokensNeeded * 3600 / tb.refillRate
 	return time.Now().Add(time.Duration(secondsToFull) * time.Second)
@@ -154,7 +154,7 @@ func (tb *TokenBucket) calculateRetryAfter(tokensRequired int) time.Duration {
 	if tb.tokens >= tokensRequired {
 		return 0
 	}
-	
+
 	tokensNeeded := tokensRequired - tb.tokens
 	secondsToWait := tokensNeeded * 3600 / tb.refillRate
 	return time.Duration(secondsToWait) * time.Second
@@ -197,7 +197,7 @@ func (rl *RateLimiter) cleanup() {
 // GetBucketInfo returns information about a specific bucket
 func (rl *RateLimiter) GetBucketInfo(identifier, operation string) map[string]interface{} {
 	key := fmt.Sprintf("%s:%s", identifier, operation)
-	
+
 	rl.mu.RLock()
 	bucket, exists := rl.buckets[key]
 	rl.mu.RUnlock()
@@ -212,12 +212,12 @@ func (rl *RateLimiter) GetBucketInfo(identifier, operation string) map[string]in
 	defer bucket.mutex.Unlock()
 
 	return map[string]interface{}{
-		"exists":        true,
-		"capacity":      bucket.capacity,
-		"tokens":        bucket.tokens,
-		"refill_rate":   bucket.refillRate,
-		"last_refill":   bucket.lastRefill,
-		"reset_time":    bucket.calculateResetTime(),
+		"exists":      true,
+		"capacity":    bucket.capacity,
+		"tokens":      bucket.tokens,
+		"refill_rate": bucket.refillRate,
+		"last_refill": bucket.lastRefill,
+		"reset_time":  bucket.calculateResetTime(),
 	}
 }
 
@@ -227,16 +227,16 @@ func (rl *RateLimiter) GetGlobalStats() map[string]interface{} {
 	defer rl.mu.RUnlock()
 
 	return map[string]interface{}{
-		"total_buckets":  len(rl.buckets),
-		"global_limit":   rl.globalLimit,
-		"window_size":    rl.windowSize,
+		"total_buckets": len(rl.buckets),
+		"global_limit":  rl.globalLimit,
+		"window_size":   rl.windowSize,
 	}
 }
 
 // ResetBucket resets a specific bucket (admin function)
 func (rl *RateLimiter) ResetBucket(identifier, operation string) {
 	key := fmt.Sprintf("%s:%s", identifier, operation)
-	
+
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
@@ -263,17 +263,17 @@ func (rl *RateLimiter) SecurityRateLimitMiddleware(operation string, tokensRequi
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// Extract client identifier (IP address)
 			clientIP := getClientIPFromRequest(r)
-			
+
 			// Check rate limit
 			result := rl.CheckLimit(clientIP, operation, tokensRequired)
-			
+
 			if !result.Allowed {
 				// Set rate limit headers
 				w.Header().Set("X-RateLimit-Limit", fmt.Sprintf("%d", tokensRequired))
 				w.Header().Set("X-RateLimit-Remaining", "0")
 				w.Header().Set("X-RateLimit-Reset", fmt.Sprintf("%d", result.ResetTime.Unix()))
 				w.Header().Set("Retry-After", fmt.Sprintf("%.0f", result.RetryAfter.Seconds()))
-				
+
 				log.Printf("SECURITY: Rate limit exceeded for %s operation from IP %s", operation, clientIP)
 				http.Error(w, "Rate limit exceeded. Too many requests.", http.StatusTooManyRequests)
 				return

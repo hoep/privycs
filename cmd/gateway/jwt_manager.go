@@ -25,10 +25,10 @@ type JWTManager struct {
 
 // JWTRotationClaims represents the claims in a JWT token for rotation operations
 type JWTRotationClaims struct {
-	UserID    string   `json:"user_id"`
-	Email     string   `json:"email"`
-	Role      string   `json:"role"`
-	SessionID string   `json:"session_id"`
+	UserID    string `json:"user_id"`
+	Email     string `json:"email"`
+	Role      string `json:"role"`
+	SessionID string `json:"session_id"`
 	jwt.RegisteredClaims
 }
 
@@ -47,7 +47,7 @@ func NewJWTManager(initialSecret string, overlapPeriod time.Duration) *JWTManage
 		overlapPeriod:       overlapPeriod,
 		invalidatedSessions: make(map[string]time.Time),
 		cleanupInterval:     time.Hour,
-		stopChan:           make(chan bool),
+		stopChan:            make(chan bool),
 	}
 
 	// Start cleanup routine for invalidated sessions
@@ -182,7 +182,7 @@ func (jm *JWTManager) InvalidateSession(sessionID, userID, reason string) {
 	defer jm.mu.Unlock()
 
 	jm.invalidatedSessions[sessionID] = time.Now()
-	
+
 	log.Printf("INFO: Session %s invalidated for user %s. Reason: %s", sessionID, userID, reason)
 }
 
@@ -304,7 +304,7 @@ func (jm *JWTManager) generateSecureSecret() (string, error) {
 func (jm *JWTManager) GetCurrentSecretHash() string {
 	jm.mu.RLock()
 	defer jm.mu.RUnlock()
-	
+
 	// Return first 8 characters of base64 encoded secret for identification
 	encoded := base64.URLEncoding.EncodeToString(jm.currentSecret)
 	if len(encoded) > 8 {
@@ -318,15 +318,15 @@ func ValidateSecretStrength(secret string) error {
 	if len(secret) < 32 {
 		return fmt.Errorf("secret must be at least 32 characters long")
 	}
-	
+
 	if len(secret) < 64 {
 		log.Printf("WARNING: JWT secret is shorter than recommended 64 characters")
 	}
-	
+
 	// Check for common weak patterns
 	if secret == "your-secret-key" || secret == "secret" || secret == "password" {
 		return fmt.Errorf("secret uses common weak pattern")
 	}
-	
+
 	return nil
 }

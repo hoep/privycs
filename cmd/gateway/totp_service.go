@@ -122,7 +122,7 @@ func (ts *TOTPService) VerifyTOTPSetup(userID, code string) (bool, error) {
 
 	// Validate TOTP code with the secret
 	valid := totp.Validate(code, secret)
-	
+
 	if valid {
 		// Mark as verified and enable TOTP for user
 		err = ts.markTOTPVerified(userID)
@@ -138,7 +138,7 @@ func (ts *TOTPService) VerifyTOTPSetup(userID, code string) (bool, error) {
 func (ts *TOTPService) getUnverifiedTOTPSecret(userID string) (string, error) {
 	var secret string
 	query := `SELECT secret_key FROM user_totp_secrets WHERE user_id = $1 AND verified = false`
-	
+
 	err := ts.getDB().QueryRow(query, userID).Scan(&secret)
 	if err == sql.ErrNoRows {
 		return "", nil
@@ -146,7 +146,7 @@ func (ts *TOTPService) getUnverifiedTOTPSecret(userID string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to get unverified TOTP secret: %w", err)
 	}
-	
+
 	return secret, nil
 }
 
@@ -178,7 +178,7 @@ func (ts *TOTPService) GetTOTPStatus(userID string) (bool, bool, error) {
 	// Get TOTP enabled status from users table
 	var totpEnabled bool
 	var mfaEnabled bool
-	
+
 	query := `SELECT totp_enabled, mfa_enabled FROM users WHERE id = $1`
 	err := ts.getDB().QueryRow(query, userID).Scan(&totpEnabled, &mfaEnabled)
 	if err != nil {
@@ -230,7 +230,7 @@ func (ts *TOTPService) DisableTOTP(userID string) error {
 // generateBackupCodes generates secure random backup codes
 func (ts *TOTPService) generateBackupCodes(count int) ([]string, error) {
 	codes := make([]string, count)
-	
+
 	for i := 0; i < count; i++ {
 		// Generate 8-digit backup code
 		num, err := rand.Int(rand.Reader, big.NewInt(100000000))
@@ -239,7 +239,7 @@ func (ts *TOTPService) generateBackupCodes(count int) ([]string, error) {
 		}
 		codes[i] = fmt.Sprintf("%08d", num.Int64())
 	}
-	
+
 	return codes, nil
 }
 
@@ -247,7 +247,7 @@ func (ts *TOTPService) generateBackupCodes(count int) ([]string, error) {
 func (ts *TOTPService) storeTOTPSecret(userID, secret string, backupCodes []string) error {
 	// Convert backup codes to PostgreSQL array format
 	backupCodesArray := "{" + strings.Join(backupCodes, ",") + "}"
-	
+
 	query := `
 		INSERT INTO user_totp_secrets (user_id, secret_key, backup_codes, verified, created_at)
 		VALUES ($1, $2, $3, false, CURRENT_TIMESTAMP)
@@ -258,12 +258,12 @@ func (ts *TOTPService) storeTOTPSecret(userID, secret string, backupCodes []stri
 			verified = false,
 			created_at = CURRENT_TIMESTAMP
 	`
-	
+
 	_, err := ts.getDB().Exec(query, userID, secret, backupCodesArray)
 	if err != nil {
 		return fmt.Errorf("failed to store TOTP secret: %w", err)
 	}
-	
+
 	return nil
 }
 
@@ -271,7 +271,7 @@ func (ts *TOTPService) storeTOTPSecret(userID, secret string, backupCodes []stri
 func (ts *TOTPService) getTOTPSecret(userID string) (string, error) {
 	var secret string
 	query := `SELECT secret_key FROM user_totp_secrets WHERE user_id = $1 AND verified = true`
-	
+
 	err := ts.getDB().QueryRow(query, userID).Scan(&secret)
 	if err == sql.ErrNoRows {
 		return "", nil
@@ -279,14 +279,14 @@ func (ts *TOTPService) getTOTPSecret(userID string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to get TOTP secret: %w", err)
 	}
-	
+
 	return secret, nil
 }
 
 // getBackupCodes retrieves backup codes for a user
 func (ts *TOTPService) getBackupCodes(userID string) ([]string, error) {
 	var backupCodesArray []string
-	
+
 	rows, err := ts.getDB().Query("SELECT unnest(backup_codes) FROM user_totp_secrets WHERE user_id = $1", userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query backup codes: %w", err)
@@ -301,7 +301,7 @@ func (ts *TOTPService) getBackupCodes(userID string) ([]string, error) {
 		}
 		backupCodesArray = append(backupCodesArray, code)
 	}
-	
+
 	return backupCodesArray, nil
 }
 
@@ -353,7 +353,7 @@ func (ts *TOTPService) removeUsedBackupCode(userID string, index int) error {
 	backupCodesArray := "{" + strings.Join(backupCodes, ",") + "}"
 	query := `UPDATE user_totp_secrets SET backup_codes = $1 WHERE user_id = $2`
 	_, err = ts.getDB().Exec(query, backupCodesArray, userID)
-	
+
 	return err
 }
 

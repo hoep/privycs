@@ -54,9 +54,9 @@ type TOTPResponse struct {
 }
 
 type TOTPStatusResponse struct {
-	Success      bool `json:"success"`
-	TOTPEnabled  bool `json:"totp_enabled"`
-	MFAEnabled   bool `json:"mfa_enabled"`
+	Success        bool `json:"success"`
+	TOTPEnabled    bool `json:"totp_enabled"`
+	MFAEnabled     bool `json:"mfa_enabled"`
 	HasBackupCodes bool `json:"has_backup_codes"`
 }
 
@@ -392,7 +392,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 
 	// TOTP code is valid - generate new MFA-verified token
 	log.Printf("TOTP challenge successful for user %s", claims.UserID)
-	
+
 	// Get user from database for complete auth response
 	user, err := gateway.authManager.GetAuthService().GetUserByID(claims.UserID)
 	if err != nil {
@@ -400,7 +400,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "User not found", http.StatusUnauthorized)
 		return
 	}
-	
+
 	// Generate full MFA-verified tokens
 	ipAddress := r.RemoteAddr
 	userAgent := r.Header.Get("User-Agent")
@@ -411,11 +411,11 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Token generation failed", http.StatusInternalServerError)
 		return
 	}
-	
+
 	// Update last login
 	gateway.authManager.GetAuthService().UpdateLastLogin(user.ID)
 	gateway.authManager.GetAuthService().LogAuthEvent(user.ID, user.Email, "mfa_login", ipAddress, userAgent, true, "TOTP MFA login successful")
-	
+
 	// Complete login response for frontend
 	loginResponse := LoginResponse{
 		Success:      true,
@@ -424,7 +424,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 		User:         user,
 		Message:      "TOTP verification successful",
 	}
-	
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(loginResponse)
 }
@@ -505,7 +505,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 
 	// Backup code is valid - generate new MFA-verified token
 	log.Printf("Backup code challenge successful for user %s", claims.UserID)
-	
+
 	// Get user from database for complete auth response
 	user, err := gateway.authManager.GetAuthService().GetUserByID(claims.UserID)
 	if err != nil {
@@ -513,7 +513,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "User not found", http.StatusUnauthorized)
 		return
 	}
-	
+
 	// Generate full MFA-verified tokens
 	ipAddress := r.RemoteAddr
 	userAgent := r.Header.Get("User-Agent")
@@ -524,11 +524,11 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Token generation failed", http.StatusInternalServerError)
 		return
 	}
-	
+
 	// Update last login
 	gateway.authManager.GetAuthService().UpdateLastLogin(user.ID)
 	gateway.authManager.GetAuthService().LogAuthEvent(user.ID, user.Email, "mfa_login", ipAddress, userAgent, true, "Backup code MFA login successful")
-	
+
 	// Complete login response for frontend
 	loginResponse := LoginResponse{
 		Success:      true,

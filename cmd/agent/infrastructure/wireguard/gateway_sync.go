@@ -10,41 +10,41 @@ import (
 
 // InterfaceSyncPayload is sent from agent to gateway with encrypted keys
 type InterfaceSyncPayload struct {
-	AgentID             string                `json:"agent_id"`
-	InterfaceName       string                `json:"interface_name"`
-	InterfaceType       string                `json:"interface_type"`
-	ListenPort          *int                  `json:"listen_port"`
-	PrivateKeyEncrypted string                `json:"private_key_encrypted"`
-	PublicKey           string                `json:"public_key"`
-	Address             []string              `json:"address"`
-	DNS                 []string              `json:"dns"`
-	MTU                 int                   `json:"mtu"`
-	PreUp               string                `json:"pre_up"`
-	PostUp              string                `json:"post_up"`
-	PreDown             string                `json:"pre_down"`
-	PostDown            string                `json:"post_down"`
-	ConfigFilePath      string                `json:"config_file_path"`
-	ConfigFileMTime     int64                 `json:"config_file_mtime"`
-	Status              string                `json:"status"`
-	Peers               []PeerSyncPayload     `json:"peers"`
-	Timestamp           time.Time             `json:"timestamp"`
+	AgentID             string            `json:"agent_id"`
+	InterfaceName       string            `json:"interface_name"`
+	InterfaceType       string            `json:"interface_type"`
+	ListenPort          *int              `json:"listen_port"`
+	PrivateKeyEncrypted string            `json:"private_key_encrypted"`
+	PublicKey           string            `json:"public_key"`
+	Address             []string          `json:"address"`
+	DNS                 []string          `json:"dns"`
+	MTU                 int               `json:"mtu"`
+	PreUp               string            `json:"pre_up"`
+	PostUp              string            `json:"post_up"`
+	PreDown             string            `json:"pre_down"`
+	PostDown            string            `json:"post_down"`
+	ConfigFilePath      string            `json:"config_file_path"`
+	ConfigFileMTime     int64             `json:"config_file_mtime"`
+	Status              string            `json:"status"`
+	Peers               []PeerSyncPayload `json:"peers"`
+	Timestamp           time.Time         `json:"timestamp"`
 }
 
 // PeerSyncPayload is sent from agent to gateway with encrypted preshared key
 type PeerSyncPayload struct {
-	PublicKey               string    `json:"public_key"`
-	PeerName                string    `json:"peer_name"`
-	PresharedKeyEncrypted   string    `json:"preshared_key_encrypted"`
-	Endpoint                string    `json:"endpoint"`
-	ConnectedIP             string    `json:"connected_ip"`
-	AllowedIPs              []string  `json:"allowed_ips"`
-	PersistentKeepalive     *int      `json:"persistent_keepalive"`
-	PeerType                string    `json:"peer_type"`
-	LastHandshake           *time.Time `json:"last_handshake,omitempty"`
-	RxBytes                 int64     `json:"rx_bytes"`
-	TxBytes                 int64     `json:"tx_bytes"`
-	IsConnected             bool      `json:"is_connected"`
-	LatencyMs               *float64  `json:"latency_ms,omitempty"`
+	PublicKey             string     `json:"public_key"`
+	PeerName              string     `json:"peer_name"`
+	PresharedKeyEncrypted string     `json:"preshared_key_encrypted"`
+	Endpoint              string     `json:"endpoint"`
+	ConnectedIP           string     `json:"connected_ip"`
+	AllowedIPs            []string   `json:"allowed_ips"`
+	PersistentKeepalive   *int       `json:"persistent_keepalive"`
+	PeerType              string     `json:"peer_type"`
+	LastHandshake         *time.Time `json:"last_handshake,omitempty"`
+	RxBytes               int64      `json:"rx_bytes"`
+	TxBytes               int64      `json:"tx_bytes"`
+	IsConnected           bool       `json:"is_connected"`
+	LatencyMs             *float64   `json:"latency_ms,omitempty"`
 }
 
 // sendInterfaceToGateway sends encrypted interface data to gateway

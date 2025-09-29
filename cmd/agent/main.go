@@ -121,7 +121,7 @@ func (a *Agent) Start(ctx context.Context) error {
 		// Create adapter for WebSocket agent interface compatibility
 		wsAdapter := &WebSocketAgentAdapter{wsAgent: a.wsAgent}
 		a.wireguardMonitor.SetWebSocketAgent(wsAdapter)
-		
+
 		go func() {
 			a.wireguardMonitor.Start()
 		}()
@@ -210,7 +210,7 @@ func main() {
 
 	// Initialize logging system with config-based log level
 	logLevel := logger.INFO // Default to INFO level
-	
+
 	// Try to read log level from config file
 	if configData, err := os.ReadFile("config/privycs.json"); err == nil {
 		var config map[string]interface{}
@@ -222,17 +222,17 @@ func main() {
 			}
 		}
 	}
-	
+
 	// Override with environment variable if set
 	if envLevel := os.Getenv("PRIVYCS_LOG_LEVEL"); envLevel != "" {
 		logLevel = logger.ParseLogLevel(envLevel)
 	}
-	
+
 	// Initialize global logger
 	logger.InitGlobalLogger("agent", logLevel)
 	logger.InitGlobalEventLogger("agent", logLevel)
 	logger.InitGlobalConfigManager()
-	
+
 	logger.Info("Agent starting: %s at %s", serverID, location)
 
 	// Create agent
@@ -280,7 +280,7 @@ func (w *WebSocketAgentAdapter) SendMessage(msg wireguard.GatewayMessage) error 
 		Data:      convertToMapInterface(msg.Data),
 		RequestID: msg.RequestID,
 	}
-	
+
 	return w.wsAgent.SendMessage(adaptedMsg)
 }
 
@@ -299,7 +299,7 @@ func convertToMapInterface(data interface{}) map[string]interface{} {
 	if dataMap, ok := data.(map[string]interface{}); ok {
 		return dataMap
 	}
-	
+
 	// Convert struct to map via JSON marshaling/unmarshaling
 	if data != nil {
 		jsonData, err := json.Marshal(data)
@@ -310,6 +310,6 @@ func convertToMapInterface(data interface{}) map[string]interface{} {
 			}
 		}
 	}
-	
+
 	return map[string]interface{}{"data": data}
 }

@@ -240,21 +240,21 @@ func GetDefaultServicePorts() map[string]int {
 		var jsonConfig map[string]interface{}
 		if err := json.Unmarshal(configData, &jsonConfig); err == nil {
 			ports := make(map[string]int)
-			
+
 			// Read gateway port from config
 			if gwConfig, ok := jsonConfig["gateway"].(map[string]interface{}); ok {
 				if port, ok := gwConfig["port"].(float64); ok {
 					ports["api-gateway"] = int(port)
 				}
 			}
-			
+
 			// Read agent port from config
 			if agentConfig, ok := jsonConfig["agent"].(map[string]interface{}); ok {
 				if port, ok := agentConfig["api_port"].(float64); ok {
 					ports["agent-registry"] = int(port)
 				}
 			}
-			
+
 			// Set defaults for other services if not configured
 			if _, exists := ports["api-gateway"]; !exists {
 				ports["api-gateway"] = 8090
@@ -262,7 +262,7 @@ func GetDefaultServicePorts() map[string]int {
 			if _, exists := ports["agent-registry"]; !exists {
 				ports["agent-registry"] = 8080
 			}
-			
+
 			// Set other service defaults
 			ports["user-service"] = 8081
 			ports["security-service"] = 8082
@@ -271,11 +271,11 @@ func GetDefaultServicePorts() map[string]int {
 			ports["analytics-service"] = 8085
 			ports["notification-service"] = 8086
 			ports["worker-service"] = 8087
-			
+
 			return ports
 		}
 	}
-	
+
 	// Fallback to hardcoded defaults only if config loading fails
 	return map[string]int{
 		"api-gateway":          8090,

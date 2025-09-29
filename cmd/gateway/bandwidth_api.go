@@ -9,11 +9,11 @@ import (
 
 // BandwidthData represents current bandwidth usage
 type BandwidthData struct {
-	Timestamp       time.Time `json:"timestamp"`
-	UploadBytesPerSec   int64 `json:"upload_bytes_per_sec"`
-	DownloadBytesPerSec int64 `json:"download_bytes_per_sec"`
-	TotalBytesPerSec    int64 `json:"total_bytes_per_sec"`
-	Source              string `json:"source"`
+	Timestamp           time.Time `json:"timestamp"`
+	UploadBytesPerSec   int64     `json:"upload_bytes_per_sec"`
+	DownloadBytesPerSec int64     `json:"download_bytes_per_sec"`
+	TotalBytesPerSec    int64     `json:"total_bytes_per_sec"`
+	Source              string    `json:"source"`
 }
 
 // BandwidthResponse represents the API response
@@ -25,9 +25,9 @@ type BandwidthResponse struct {
 
 // BandwidthHistoryPoint represents a single point in bandwidth history
 type BandwidthHistoryPoint struct {
-	Timestamp   time.Time `json:"timestamp"`
-	RxBytesPerSec int64   `json:"rx_bytes_per_sec"`
-	TxBytesPerSec int64   `json:"tx_bytes_per_sec"`
+	Timestamp     time.Time `json:"timestamp"`
+	RxBytesPerSec int64     `json:"rx_bytes_per_sec"`
+	TxBytesPerSec int64     `json:"tx_bytes_per_sec"`
 }
 
 // BandwidthHistoryResponse represents the API response for historical bandwidth data
@@ -133,11 +133,11 @@ func (dm *DatabaseManager) GetCurrentBandwidth() (*BandwidthData, error) {
 			time_diff_seconds
 		FROM rate_calculation
 	`
-	
+
 	var latestTime time.Time
 	var rxBytesPerSec, txBytesPerSec int64
 	var timeDiffSeconds float64
-	
+
 	err := dm.GetDB().QueryRow(query).Scan(&latestTime, &rxBytesPerSec, &txBytesPerSec, &timeDiffSeconds)
 	if err != nil {
 		// Return zero values if no data available
@@ -149,7 +149,7 @@ func (dm *DatabaseManager) GetCurrentBandwidth() (*BandwidthData, error) {
 			Source:              "database_calculated",
 		}, nil
 	}
-	
+
 	return &BandwidthData{
 		Timestamp:           latestTime,
 		UploadBytesPerSec:   txBytesPerSec,
@@ -208,13 +208,13 @@ func (dm *DatabaseManager) GetBandwidthHistory(limit int) ([]BandwidthHistoryPoi
 		ORDER BY time DESC
 		LIMIT $1
 	`
-	
+
 	rows, err := dm.GetDB().Query(query, limit)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query bandwidth history: %w", err)
 	}
 	defer rows.Close()
-	
+
 	var history []BandwidthHistoryPoint
 	for rows.Next() {
 		var point BandwidthHistoryPoint
@@ -224,10 +224,10 @@ func (dm *DatabaseManager) GetBandwidthHistory(limit int) ([]BandwidthHistoryPoi
 		}
 		history = append(history, point)
 	}
-	
+
 	if err = rows.Err(); err != nil {
 		return nil, fmt.Errorf("error iterating bandwidth history rows: %w", err)
 	}
-	
+
 	return history, nil
 }

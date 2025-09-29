@@ -47,7 +47,7 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 	// Run wg show to get all interfaces
 	output, err := runCommand("wg", "show", "all")
 	if err != nil {
-// log.Printf("ERROR: Failed to run wg show: %v", err)
+		// log.Printf("ERROR: Failed to run wg show: %v", err)
 		return interfaces
 	}
 
@@ -264,7 +264,7 @@ func (v *VPNMetricsCollector) checkConfigChanges() []map[string]interface{} {
 
 	files, err := filepath.Glob(filepath.Join(v.confPath, "*.conf"))
 	if err != nil {
-// log.Printf("ERROR: Failed to list conf files: %v", err)
+		// log.Printf("ERROR: Failed to list conf files: %v", err)
 		return changes
 	}
 

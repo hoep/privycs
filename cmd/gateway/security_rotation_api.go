@@ -16,25 +16,25 @@ import (
 
 // SecurityRotationAPI handles security credential rotation endpoints
 type SecurityRotationAPI struct {
-	db               *sql.DB
-	gateway          *Gateway
-	connectionPool   *ConnectionPoolManager
-	jwtManager       *JWTManager
-	rateLimiter      *RateLimiter
+	db                *sql.DB
+	gateway           *Gateway
+	connectionPool    *ConnectionPoolManager
+	jwtManager        *JWTManager
+	rateLimiter       *RateLimiter
 	securityValidator *SecurityValidator
-	auditLogger      *AuditLogger
+	auditLogger       *AuditLogger
 }
 
 // NewSecurityRotationAPI creates a new security rotation API handler
 func NewSecurityRotationAPI(db *sql.DB, gateway *Gateway, connectionPool *ConnectionPoolManager, jwtManager *JWTManager, complianceDB *sql.DB) *SecurityRotationAPI {
 	return &SecurityRotationAPI{
-		db:               db,
-		gateway:          gateway,
-		connectionPool:   connectionPool,
-		jwtManager:       jwtManager,
-		rateLimiter:      NewRateLimiter(100, time.Hour),
+		db:                db,
+		gateway:           gateway,
+		connectionPool:    connectionPool,
+		jwtManager:        jwtManager,
+		rateLimiter:       NewRateLimiter(100, time.Hour),
 		securityValidator: NewSecurityValidator(),
-		auditLogger:      NewAuditLogger(func() *sql.DB { return connectionPool.GetDB() }, complianceDB),
+		auditLogger:       NewAuditLogger(func() *sql.DB { return connectionPool.GetDB() }, complianceDB),
 	}
 }
 
@@ -120,9 +120,9 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	// Password security validation
 	passwordValidator := NewPasswordValidator()
 	validationResult := passwordValidator.ValidatePassword(req.NewPassword)
-	
+
 	if !validationResult.Valid {
-		log.Printf("SECURITY: Database password validation failed for user %s: %+v", 
+		log.Printf("SECURITY: Database password validation failed for user %s: %+v",
 			claims.UserID, validationResult.Errors)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
@@ -134,7 +134,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 		return
 	}
 
-	log.Printf("INFO: Database password validation passed for user %s - Strength: %s, Score: %d", 
+	log.Printf("INFO: Database password validation passed for user %s - Strength: %s, Score: %d",
 		claims.UserID, validationResult.Strength, validationResult.Score)
 
 	// Comprehensive audit logging
@@ -178,8 +178,8 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 			// This is critical - password was changed but pool couldn't be updated
 			api.auditLogSecurityChange("database_password_rotation_failed", claims.UserID, map[string]interface{}{
 				"database_user": req.Username,
-				"status":       "connection_pool_failure",
-				"error":        err.Error(),
+				"status":        "connection_pool_failure",
+				"error":         err.Error(),
 			})
 			http.Error(w, "Connection pool update failed after password change", http.StatusInternalServerError)
 			return
@@ -198,8 +198,8 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 		// This is critical - password was rotated but config wasn't updated
 		api.auditLogSecurityChange("database_password_rotation_config_failed", claims.UserID, map[string]interface{}{
 			"database_user": req.Username,
-			"status":       "config_update_failure",
-			"error":        err.Error(),
+			"status":        "config_update_failure",
+			"error":         err.Error(),
 		})
 		http.Error(w, "Password rotated but configuration update failed - manual intervention required", http.StatusInternalServerError)
 		return
@@ -257,7 +257,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 	}
 
 	if !validationResult.Valid {
-		log.Printf("SECURITY: JWT secret rotation validation failed for user %s: %+v", 
+		log.Printf("SECURITY: JWT secret rotation validation failed for user %s: %+v",
 			claims.UserID, validationResult.Errors)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
@@ -284,7 +284,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 			http.Error(w, "Failed to rotate JWT secret", http.StatusInternalServerError)
 			return
 		}
-		
+
 		// Step 2: Invalidate all existing sessions
 		api.jwtManager.InvalidateAllSessions("jwt_secret_rotation")
 		log.Printf("INFO: All existing JWT tokens invalidated due to secret rotation")
@@ -341,7 +341,7 @@ func (api *SecurityRotationAPI) ValidatePassword(w http.ResponseWriter, r *http.
 	var req struct {
 		Password string `json:"password"`
 	}
-	
+
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		log.Printf("ERROR: Failed to parse password validation request: %v", err)
@@ -351,11 +351,11 @@ func (api *SecurityRotationAPI) ValidatePassword(w http.ResponseWriter, r *http.
 
 	// Initialize password validator
 	validator := NewPasswordValidator()
-	
+
 	// Validate password
 	result := validator.ValidatePassword(req.Password)
-	
-	log.Printf("INFO: Password validation for user %s - Strength: %s, Score: %d", 
+
+	log.Printf("INFO: Password validation for user %s - Strength: %s, Score: %d",
 		claims.UserID, result.Strength, result.Score)
 
 	// Return validation result
@@ -376,7 +376,7 @@ func (api *SecurityRotationAPI) GeneratePassword(w http.ResponseWriter, r *http.
 	var req struct {
 		Length int `json:"length,omitempty"`
 	}
-	
+
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		// Default length if no request body
@@ -393,7 +393,7 @@ func (api *SecurityRotationAPI) GeneratePassword(w http.ResponseWriter, r *http.
 
 	// Initialize password validator
 	validator := NewPasswordValidator()
-	
+
 	// Generate secure password
 	password, err := validator.GenerateSecurePassword(req.Length)
 	if err != nil {
@@ -404,8 +404,8 @@ func (api *SecurityRotationAPI) GeneratePassword(w http.ResponseWriter, r *http.
 
 	// Validate generated password to ensure it meets requirements
 	validation := validator.ValidatePassword(password)
-	
-	log.Printf("INFO: Generated password for user %s - Length: %d, Strength: %s, Score: %d", 
+
+	log.Printf("INFO: Generated password for user %s - Length: %d, Strength: %s, Score: %d",
 		claims.UserID, len(password), validation.Strength, validation.Score)
 
 	// Return generated password with validation
@@ -446,15 +446,15 @@ func (api *SecurityRotationAPI) alterDatabaseUserPassword(username, newPassword 
 
 	// PostgreSQL requires quoted password in ALTER USER - escape single quotes
 	escapedPassword := strings.ReplaceAll(newPassword, "'", "''")
-	
+
 	// Validate username to prevent SQL injection (allow only alphanumeric and underscore)
 	if !isValidPostgreSQLIdentifier(username) {
 		return fmt.Errorf("invalid username format: %s", username)
 	}
-	
+
 	// Build the ALTER USER query with properly quoted password
 	query := fmt.Sprintf("ALTER USER %s WITH PASSWORD '%s'", username, escapedPassword)
-	
+
 	_, err := api.db.ExecContext(ctx, query)
 	if err != nil {
 		return fmt.Errorf("ALTER USER command failed: %w", err)
@@ -470,21 +470,21 @@ func isValidPostgreSQLIdentifier(identifier string) bool {
 	if len(identifier) == 0 || len(identifier) > 63 {
 		return false
 	}
-	
+
 	// Must start with letter or underscore
 	first := identifier[0]
 	if !((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z') || first == '_') {
 		return false
 	}
-	
+
 	// Rest can be alphanumeric or underscore
 	for _, char := range identifier[1:] {
-		if !((char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') || 
-			 (char >= '0' && char <= '9') || char == '_') {
+		if !((char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') ||
+			(char >= '0' && char <= '9') || char == '_') {
 			return false
 		}
 	}
-	
+
 	return true
 }
 
@@ -493,7 +493,7 @@ func (api *SecurityRotationAPI) testDatabaseConnectionWithPassword(username, pas
 	// This would create a new database connection with the new password
 	// For security reasons, we don't store the connection string details here
 	// Instead, this should be implemented by the main application
-	
+
 	log.Printf("INFO: New password validation completed for user %s", username)
 	return nil
 }
@@ -509,13 +509,13 @@ func (api *SecurityRotationAPI) updateJWTSecret(newSecret string) error {
 		}
 		log.Printf("INFO: Auth service JWT secret updated and sessions invalidated")
 	}
-	
+
 	// Update the configuration file (privycs.json)
 	err := api.updateConfigurationFile(newSecret)
 	if err != nil {
 		return fmt.Errorf("failed to update configuration file: %w", err)
 	}
-	
+
 	log.Printf("INFO: JWT secret updated successfully in configuration")
 	return nil
 }
@@ -523,19 +523,19 @@ func (api *SecurityRotationAPI) updateJWTSecret(newSecret string) error {
 // updateConfigurationFile updates the JWT secret in privycs.json
 func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error {
 	configPath := "config/privycs.json"
-	
+
 	// Read current configuration
 	configData, err := os.ReadFile(configPath)
 	if err != nil {
 		return fmt.Errorf("failed to read config file: %w", err)
 	}
-	
+
 	// Parse JSON
 	var config map[string]interface{}
 	if err := json.Unmarshal(configData, &config); err != nil {
 		return fmt.Errorf("failed to parse config JSON: %w", err)
 	}
-	
+
 	// Update JWT secret in security section
 	if security, ok := config["security"].(map[string]interface{}); ok {
 		security["jwt_secret"] = newSecret
@@ -545,18 +545,18 @@ func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error 
 			"jwt_secret": newSecret,
 		}
 	}
-	
+
 	// Write back to file with proper formatting
 	updatedData, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal updated config: %w", err)
 	}
-	
+
 	// Write to file
 	if err := os.WriteFile(configPath, updatedData, 0644); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
-	
+
 	log.Printf("INFO: Configuration file updated with new JWT secret")
 	return nil
 }
@@ -568,7 +568,7 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 	var configPath string
 	var configData []byte
 	var err error
-	
+
 	for _, path := range configPaths {
 		configData, err = os.ReadFile(path)
 		if err == nil {
@@ -576,17 +576,17 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 			break
 		}
 	}
-	
+
 	if err != nil {
 		return fmt.Errorf("failed to read configuration file: %w", err)
 	}
-	
+
 	// Parse JSON
 	var config map[string]interface{}
 	if err := json.Unmarshal(configData, &config); err != nil {
 		return fmt.Errorf("failed to parse config JSON: %w", err)
 	}
-	
+
 	// Update database password in database section
 	if database, ok := config["database"].(map[string]interface{}); ok {
 		// Verify that the username matches before updating
@@ -601,13 +601,13 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 	} else {
 		return fmt.Errorf("database section not found in configuration")
 	}
-	
+
 	// Write back to file with proper formatting
 	updatedData, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal updated config: %w", err)
 	}
-	
+
 	// Create backup before writing
 	backupPath := configPath + ".backup." + time.Now().Format("20060102-150405")
 	if err := os.WriteFile(backupPath, configData, 0644); err != nil {
@@ -615,12 +615,12 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 	} else {
 		log.Printf("INFO: Configuration backup created: %s", backupPath)
 	}
-	
+
 	// Write to file
 	if err := os.WriteFile(configPath, updatedData, 0644); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
-	
+
 	log.Printf("INFO: Configuration file %s updated with new database password", configPath)
 	return nil
 }
@@ -628,7 +628,7 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 // logPasswordRotationFailure logs password rotation failures for monitoring
 func (api *SecurityRotationAPI) logPasswordRotationFailure(username string, err error) {
 	log.Printf("CRITICAL: Database password rotation failed for user %s: %v", username, err)
-	
+
 	// This could trigger alerting systems
 	// Send notification to administrators
 	// Log to security monitoring system
@@ -663,20 +663,20 @@ func (api *SecurityRotationAPI) storeAuditLog(auditEntry map[string]interface{})
 	defer cancel()
 
 	auditJSON, _ := json.Marshal(auditEntry)
-	
+
 	query := `
 		INSERT INTO security_audit_log (
 			timestamp, operation, user_id, details, created_at
 		) VALUES ($1, $2, $3, $4, NOW())
 	`
-	
+
 	_, err := api.db.ExecContext(ctx, query,
 		auditEntry["timestamp"],
 		auditEntry["operation"],
 		auditEntry["user_id"],
 		string(auditJSON),
 	)
-	
+
 	if err != nil {
 		log.Printf("ERROR: Failed to store audit log: %v", err)
 	}

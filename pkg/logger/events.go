@@ -14,37 +14,37 @@ const (
 	PeerDisconnected EventType = "PEER_DISCONNECTED"
 	PeerHandshake    EventType = "PEER_HANDSHAKE"
 	PeerTimeout      EventType = "PEER_TIMEOUT"
-	
+
 	// Interface events
-	InterfaceUp      EventType = "INTERFACE_UP"
-	InterfaceDown    EventType = "INTERFACE_DOWN"
-	InterfaceReload  EventType = "INTERFACE_RELOAD"
-	
+	InterfaceUp     EventType = "INTERFACE_UP"
+	InterfaceDown   EventType = "INTERFACE_DOWN"
+	InterfaceReload EventType = "INTERFACE_RELOAD"
+
 	// Agent events
-	AgentConnected   EventType = "AGENT_CONNECTED"
+	AgentConnected    EventType = "AGENT_CONNECTED"
 	AgentDisconnected EventType = "AGENT_DISCONNECTED"
-	AgentAuth        EventType = "AGENT_AUTH"
-	AgentHeartbeat   EventType = "AGENT_HEARTBEAT"
-	
+	AgentAuth         EventType = "AGENT_AUTH"
+	AgentHeartbeat    EventType = "AGENT_HEARTBEAT"
+
 	// Gateway events
-	GatewayActive    EventType = "GATEWAY_ACTIVE"
-	GatewayInactive  EventType = "GATEWAY_INACTIVE"
-	GatewayStartup   EventType = "GATEWAY_STARTUP"
-	GatewayShutdown  EventType = "GATEWAY_SHUTDOWN"
-	
+	GatewayActive   EventType = "GATEWAY_ACTIVE"
+	GatewayInactive EventType = "GATEWAY_INACTIVE"
+	GatewayStartup  EventType = "GATEWAY_STARTUP"
+	GatewayShutdown EventType = "GATEWAY_SHUTDOWN"
+
 	// System events
-	SystemStartup    EventType = "SYSTEM_STARTUP"
-	SystemShutdown   EventType = "SYSTEM_SHUTDOWN"
-	ConfigUpdate     EventType = "CONFIG_UPDATE"
+	SystemStartup  EventType = "SYSTEM_STARTUP"
+	SystemShutdown EventType = "SYSTEM_SHUTDOWN"
+	ConfigUpdate   EventType = "CONFIG_UPDATE"
 )
 
 // EventData represents structured event data
 type EventData struct {
-	Type        EventType              `json:"type"`
-	Timestamp   time.Time              `json:"timestamp"`
-	Component   string                 `json:"component"`
-	Message     string                 `json:"message"`
-	Details     map[string]interface{} `json:"details,omitempty"`
+	Type      EventType              `json:"type"`
+	Timestamp time.Time              `json:"timestamp"`
+	Component string                 `json:"component"`
+	Message   string                 `json:"message"`
+	Details   map[string]interface{} `json:"details,omitempty"`
 }
 
 // EventLogger handles structured event logging
@@ -77,20 +77,20 @@ func (el *EventLogger) LogEvent(eventType EventType, message string, details map
 // Convenience methods for common events
 func (el *EventLogger) PeerConnected(peerKey, allowedIPs, endpoint string, interfaceName string) {
 	details := map[string]interface{}{
-		"peer_key":      maskPeerKey(peerKey),
-		"allowed_ips":   allowedIPs,
-		"endpoint":      endpoint,
-		"interface":     interfaceName,
+		"peer_key":    maskPeerKey(peerKey),
+		"allowed_ips": allowedIPs,
+		"endpoint":    endpoint,
+		"interface":   interfaceName,
 	}
 	el.LogEvent(PeerConnected, "Peer connected", details)
 }
 
 func (el *EventLogger) PeerDisconnected(peerKey, reason string, interfaceName string, lastSeen time.Time) {
 	details := map[string]interface{}{
-		"peer_key":   maskPeerKey(peerKey),
-		"reason":     reason,
-		"interface":  interfaceName,
-		"last_seen":  lastSeen.Format("2006-01-02 15:04:05"),
+		"peer_key":         maskPeerKey(peerKey),
+		"reason":           reason,
+		"interface":        interfaceName,
+		"last_seen":        lastSeen.Format("2006-01-02 15:04:05"),
 		"offline_duration": time.Since(lastSeen).String(),
 	}
 	el.LogEvent(PeerDisconnected, "Peer disconnected", details)
@@ -98,9 +98,9 @@ func (el *EventLogger) PeerDisconnected(peerKey, reason string, interfaceName st
 
 func (el *EventLogger) PeerHandshake(peerKey string, interfaceName string, timeSinceLastHandshake time.Duration) {
 	details := map[string]interface{}{
-		"peer_key":              maskPeerKey(peerKey),
-		"interface":             interfaceName,
-		"time_since_handshake":  timeSinceLastHandshake.String(),
+		"peer_key":             maskPeerKey(peerKey),
+		"interface":            interfaceName,
+		"time_since_handshake": timeSinceLastHandshake.String(),
 	}
 	el.LogEvent(PeerHandshake, "Peer handshake received", details)
 }
@@ -197,7 +197,7 @@ func formatDetails(details map[string]interface{}) string {
 	if len(details) == 0 {
 		return ""
 	}
-	
+
 	result := ""
 	for key, value := range details {
 		if result != "" {

@@ -61,11 +61,11 @@ func TestMetricsMessage(t *testing.T) {
 	metrics := MetricsMessage{
 		MetricType: "network",
 		Data: map[string]interface{}{
-			"interface_name":    "eth0",
-			"bytes_received":    1024000,
-			"bytes_sent":        512000,
-			"packets_received":  1500,
-			"packets_sent":      800,
+			"interface_name":   "eth0",
+			"bytes_received":   1024000,
+			"bytes_sent":       512000,
+			"packets_received": 1500,
+			"packets_sent":     800,
 		},
 	}
 

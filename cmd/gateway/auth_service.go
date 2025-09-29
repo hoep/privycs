@@ -268,7 +268,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 		log.Printf("Warning: Failed to get session timeout for user %s, using default: %v", user.ID, timeoutErr)
 		sessionTimeout = 30 // Default to 30 minutes
 	}
-	
+
 	// Use user's session timeout for token expiry
 	tokenExpiry := time.Duration(sessionTimeout) * time.Minute
 

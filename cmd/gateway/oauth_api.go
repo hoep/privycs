@@ -118,7 +118,6 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-
 	// Validate required fields
 	if provider.Name == "" {
 		http.Error(w, "Provider name is required", http.StatusBadRequest)
@@ -152,7 +151,6 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 		provider.Scopes = []string{"openid", "profile", "email"}
 	}
 
-
 	// Set defaults
 	if provider.ButtonText == "" {
 		provider.ButtonText = fmt.Sprintf("Sign in with %s", provider.Name)
@@ -170,7 +168,6 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-
 
 	// Remove client secret from response
 	provider.ClientSecret = ""
@@ -445,9 +442,9 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	// Redirect to frontend OAuth callback with JWT token as query parameter
 	// This allows the frontend to receive and store the token
 	frontendURL := g.getFrontendURLFromConfig()
-	callbackURL := fmt.Sprintf("%s/oauth/callback?token=%s&auth_method=oauth&provider=%s", 
+	callbackURL := fmt.Sprintf("%s/oauth/callback?token=%s&auth_method=oauth&provider=%s",
 		frontendURL, jwtToken, providerID)
-	
+
 	// Add original redirect URL if present
 	if state.OriginalURL != "" {
 		callbackURL += fmt.Sprintf("&redirect=%s", state.OriginalURL)

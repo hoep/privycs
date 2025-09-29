@@ -45,26 +45,26 @@ type OAuthProviderInfo struct {
 
 // UserDetails represents detailed user information
 type UserDetails struct {
-	ID              string               `json:"id"`
-	Email           string               `json:"email"`
-	FirstName       string               `json:"first_name"`
-	LastName        string               `json:"last_name"`
-	FullName        string               `json:"full_name"`
-	Role            string               `json:"role"`
-	IsActive        bool                 `json:"is_active"`
-	IsVerified      bool                 `json:"is_verified"`
-	MFAEnabled      bool                 `json:"mfa_enabled"`
-	PasskeysEnabled bool                 `json:"passkeys_enabled"`
-	OAuthEnabled    bool                 `json:"oauth_enabled"`
-	OAuthProviders  []OAuthProviderInfo  `json:"oauth_providers"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
-	LastLoginAt     *time.Time `json:"last_login_at,omitempty"`
-	LoginCount      int        `json:"login_count"`
-	Avatar          string     `json:"avatar,omitempty"`
-	MimeType        string     `json:"mime_type,omitempty"`
-	IsOnline        bool       `json:"is_online"`
-	SessionCount    int        `json:"session_count"`
+	ID              string              `json:"id"`
+	Email           string              `json:"email"`
+	FirstName       string              `json:"first_name"`
+	LastName        string              `json:"last_name"`
+	FullName        string              `json:"full_name"`
+	Role            string              `json:"role"`
+	IsActive        bool                `json:"is_active"`
+	IsVerified      bool                `json:"is_verified"`
+	MFAEnabled      bool                `json:"mfa_enabled"`
+	PasskeysEnabled bool                `json:"passkeys_enabled"`
+	OAuthEnabled    bool                `json:"oauth_enabled"`
+	OAuthProviders  []OAuthProviderInfo `json:"oauth_providers"`
+	CreatedAt       time.Time           `json:"created_at"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+	LastLoginAt     *time.Time          `json:"last_login_at,omitempty"`
+	LoginCount      int                 `json:"login_count"`
+	Avatar          string              `json:"avatar,omitempty"`
+	MimeType        string              `json:"mime_type,omitempty"`
+	IsOnline        bool                `json:"is_online"`
+	SessionCount    int                 `json:"session_count"`
 }
 
 // RoleUpdateRequest represents a request to update user role

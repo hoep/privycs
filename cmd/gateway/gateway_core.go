@@ -931,13 +931,12 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		userExists = true
 	}
 
-
 	// Handle user registration or login
 	var userID string
 	if !userExists {
 		// Create new user from OAuth
 		userID = generateID()
-		
+
 		// Use proper name parsing: FirstName and LastName if available, otherwise split Name
 		var firstName, lastName string
 		if userInfo.FirstName != "" {
@@ -1009,7 +1008,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		}
 
 		// Update user's name and last login
-		_, err = db.Exec(`UPDATE users SET first_name = $2, last_name = $3, last_login_at = NOW() WHERE id = $1`, 
+		_, err = db.Exec(`UPDATE users SET first_name = $2, last_name = $3, last_login_at = NOW() WHERE id = $1`,
 			user.ID, firstName, lastName)
 		if err != nil {
 			log.Printf("Warning: Failed to update user info for user %s: %v", user.ID, err)

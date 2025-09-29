@@ -56,11 +56,11 @@ func (rds *RemoteDeploymentService) Start(ctx context.Context) error {
 	// Start server in goroutine
 	go func() {
 		if err := rds.server.ListenAndServe(); err != http.ErrServerClosed {
-// fmt.Printf("Failed to start deployment service: %v\n", err)
+			// fmt.Printf("Failed to start deployment service: %v\n", err)
 		}
 	}()
 
-// fmt.Printf("Remote deployment service started on port %d\n", rds.port)
+	// fmt.Printf("Remote deployment service started on port %d\n", rds.port)
 	return nil
 }
 

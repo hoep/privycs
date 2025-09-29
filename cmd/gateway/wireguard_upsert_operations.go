@@ -215,7 +215,7 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 	// Build placeholders for IN clause
 	placeholders := make([]string, len(currentPeerKeys))
 	args := []interface{}{interfaceID}
-	
+
 	for i, key := range currentPeerKeys {
 		placeholders[i] = fmt.Sprintf("$%d", i+2)
 		args = append(args, key)

@@ -37,14 +37,14 @@ type DatabaseConfig struct {
 
 // HealthChecker monitors database connection health
 type HealthChecker struct {
-	db            *sql.DB
-	interval      time.Duration
-	timeout       time.Duration
-	isHealthy     bool
-	lastCheck     time.Time
-	mu            sync.RWMutex
-	stopChan      chan bool
-	healthyChan   chan bool
+	db          *sql.DB
+	interval    time.Duration
+	timeout     time.Duration
+	isHealthy   bool
+	lastCheck   time.Time
+	mu          sync.RWMutex
+	stopChan    chan bool
+	healthyChan chan bool
 }
 
 // NewConnectionPoolManager creates a new connection pool manager
@@ -126,14 +126,14 @@ func (cpm *ConnectionPoolManager) RotatePassword(newPassword string) error {
 
 // createConnectionPool creates a new database connection pool
 func (cpm *ConnectionPoolManager) createConnectionPool(config DatabaseConfig) (*sql.DB, error) {
-	// Password is already URL-encoded when coming from URL parsing, 
+	// Password is already URL-encoded when coming from URL parsing,
 	// but needs to be unescaped for direct PostgreSQL connection string
 	unescapedPassword, err := url.QueryUnescape(config.Password)
 	if err != nil {
 		// If unescaping fails, use the password as-is (for backward compatibility)
 		unescapedPassword = config.Password
 	}
-	
+
 	// Build connection string
 	connStr := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s connect_timeout=%d",
 		config.Host,
@@ -327,7 +327,7 @@ func (hc *HealthChecker) performHealthCheck() {
 	defer cancel()
 
 	healthy := true
-	
+
 	// Test database ping
 	err := hc.db.PingContext(ctx)
 	if err != nil {

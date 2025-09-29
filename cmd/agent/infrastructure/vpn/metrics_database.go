@@ -18,6 +18,6 @@ func (ws *MetricsWebSocketService) initDatabase(dbConnString string) error {
 	}
 
 	ws.db = db
-// log.Printf("Database connection initialized successfully")
+	// log.Printf("Database connection initialized successfully")
 	return nil
 }

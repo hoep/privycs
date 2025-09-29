@@ -85,11 +85,11 @@ func (a *AgentConnection) SendCommand(command GatewayMessage) error {
 func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
-	
+
 	if a.Conn == nil {
 		return ErrAgentNotFound
 	}
-	
+
 	return a.Conn.WriteJSON(message)
 }
 

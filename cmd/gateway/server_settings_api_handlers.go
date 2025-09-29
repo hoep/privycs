@@ -28,12 +28,12 @@ func NewServerSettingsAPIHandler(gateway *Gateway) *ServerSettingsAPIHandler {
 
 // ServerSettings represents the complete server settings structure
 type ServerSettings struct {
-	ID      int              `json:"id,omitempty"`
-	System  *SystemSettings  `json:"system"`
-	Network *NetworkSettings `json:"network"`
-	Security *SecuritySettings `json:"security"`
-	Backup  *BackupSettings  `json:"backup"`
-	UpdatedAt time.Time      `json:"updated_at,omitempty"`
+	ID        int               `json:"id,omitempty"`
+	System    *SystemSettings   `json:"system"`
+	Network   *NetworkSettings  `json:"network"`
+	Security  *SecuritySettings `json:"security"`
+	Backup    *BackupSettings   `json:"backup"`
+	UpdatedAt time.Time         `json:"updated_at,omitempty"`
 }
 
 // SystemSettings represents system configuration
@@ -52,9 +52,9 @@ type NetworkSettings struct {
 
 // SecuritySettings represents security configuration
 type SecuritySettings struct {
-	FirewallEnabled        bool `json:"firewallEnabled"`
-	AutoSecurityUpdates    bool `json:"autoSecurityUpdates"`
-	SSHKeyAuthentication   bool `json:"sshKeyAuthentication"`
+	FirewallEnabled      bool `json:"firewallEnabled"`
+	AutoSecurityUpdates  bool `json:"autoSecurityUpdates"`
+	SSHKeyAuthentication bool `json:"sshKeyAuthentication"`
 }
 
 // BackupSettings represents backup configuration
@@ -69,7 +69,7 @@ func (h *ServerSettingsAPIHandler) RegisterServerSettingsRoutes(router *mux.Rout
 	// Main settings endpoints
 	router.HandleFunc("/api/v1/server/settings", h.GetSettings).Methods("GET")
 	router.HandleFunc("/api/v1/server/settings", h.SaveAllSettings).Methods("POST")
-	
+
 	// Individual category endpoints
 	router.HandleFunc("/api/v1/server/settings/system", h.SaveSystemSettings).Methods("POST")
 	router.HandleFunc("/api/v1/server/settings/network", h.SaveNetworkSettings).Methods("POST")
@@ -87,7 +87,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 	}
 
 	settings := &ServerSettings{}
-	
+
 	query := `
 		SELECT id, system_hostname, system_timezone, system_log_level,
 		       network_primary_dns, network_secondary_dns, network_default_gateway,
@@ -205,7 +205,7 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := h.db.Exec(query, request.Settings.Hostname, request.Settings.Timezone, 
+	_, err := h.db.Exec(query, request.Settings.Hostname, request.Settings.Timezone,
 		request.Settings.LogLevel, time.Now())
 
 	if err != nil {
@@ -251,7 +251,7 @@ func (h *ServerSettingsAPIHandler) SaveNetworkSettings(w http.ResponseWriter, r 
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := h.db.Exec(query, request.Settings.PrimaryDNS, request.Settings.SecondaryDNS, 
+	_, err := h.db.Exec(query, request.Settings.PrimaryDNS, request.Settings.SecondaryDNS,
 		request.Settings.DefaultGateway, time.Now())
 
 	if err != nil {
@@ -297,7 +297,7 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := h.db.Exec(query, request.Settings.FirewallEnabled, request.Settings.AutoSecurityUpdates, 
+	_, err := h.db.Exec(query, request.Settings.FirewallEnabled, request.Settings.AutoSecurityUpdates,
 		request.Settings.SSHKeyAuthentication, time.Now())
 
 	if err != nil {
@@ -343,7 +343,7 @@ func (h *ServerSettingsAPIHandler) SaveBackupSettings(w http.ResponseWriter, r *
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := h.db.Exec(query, request.Settings.AutomaticBackups, request.Settings.BackupRetention, 
+	_, err := h.db.Exec(query, request.Settings.AutomaticBackups, request.Settings.BackupRetention,
 		request.Settings.BackupLocation, time.Now())
 
 	if err != nil {
@@ -435,7 +435,7 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 		backupLocation = request.Backup.BackupLocation
 	}
 
-	_, err = tx.Exec(query, 
+	_, err = tx.Exec(query,
 		systemHostname, systemTimezone, systemLogLevel,
 		networkPrimaryDNS, networkSecondaryDNS, networkDefaultGateway,
 		securityFirewallEnabled, securityAutoUpdates, securitySSHKeyAuth,

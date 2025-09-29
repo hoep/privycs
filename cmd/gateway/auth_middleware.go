@@ -164,7 +164,6 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 		} else {
 			// If no Bearer token, try to extract JWT from cookie (for OAuth)
 
-
 			cookie, err := r.Cookie("auth-token")
 			if err == nil && cookie.Value != "" {
 				// Validate cookie token

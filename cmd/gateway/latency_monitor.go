@@ -13,25 +13,25 @@ import (
 
 // LatencyMonitor handles latency monitoring functionality
 type LatencyMonitor struct {
-	providers  map[string]string
-	pingCount  int
+	providers   map[string]string
+	pingCount   int
 	pingTimeout int
-	interval   time.Duration
+	interval    time.Duration
 	lastResults map[string]LatencyResult
-	mutex      sync.RWMutex
-	running    bool
-	stopCh     chan bool
+	mutex       sync.RWMutex
+	running     bool
+	stopCh      chan bool
 }
 
 // LatencyResult represents a latency measurement result
 type LatencyResult struct {
-	Provider    string    `json:"provider"`
-	Host        string    `json:"host"`
-	LatencyMs   float64   `json:"latency_ms"`
-	PacketLoss  float64   `json:"packet_loss"`
-	Success     bool      `json:"success"`
-	Timestamp   time.Time `json:"timestamp"`
-	Error       string    `json:"error,omitempty"`
+	Provider   string    `json:"provider"`
+	Host       string    `json:"host"`
+	LatencyMs  float64   `json:"latency_ms"`
+	PacketLoss float64   `json:"packet_loss"`
+	Success    bool      `json:"success"`
+	Timestamp  time.Time `json:"timestamp"`
+	Error      string    `json:"error,omitempty"`
 }
 
 // LatencyResponse represents the API response format
@@ -46,10 +46,10 @@ func NewLatencyMonitor(config *GatewayConfig) *LatencyMonitor {
 	// Default providers if not configured
 	providers := map[string]string{
 		"microsoft":  "www.microsoft.com",
-		"google":     "www.google.com", 
+		"google":     "www.google.com",
 		"cloudflare": "1.1.1.1",
 	}
-	
+
 	// Use config values if available
 	if config != nil && len(config.LatencyProviders) > 0 {
 		providers = config.LatencyProviders
@@ -58,7 +58,7 @@ func NewLatencyMonitor(config *GatewayConfig) *LatencyMonitor {
 	return &LatencyMonitor{
 		providers:   providers,
 		pingCount:   3,
-		pingTimeout: 2000, // 2 seconds
+		pingTimeout: 2000,              // 2 seconds
 		interval:    300 * time.Second, // 5 minutes as requested
 		lastResults: make(map[string]LatencyResult),
 		stopCh:      make(chan bool),
@@ -70,16 +70,16 @@ func (lm *LatencyMonitor) Start() error {
 	if lm.running {
 		return nil
 	}
-	
+
 	lm.running = true
 	log.Printf("Starting Latency Monitor with %d providers (5-minute intervals)", len(lm.providers))
-	
+
 	// Run initial measurement
 	go lm.measureLatencies()
-	
+
 	// Start periodic measurements
 	go lm.monitoringLoop()
-	
+
 	return nil
 }
 
@@ -88,7 +88,7 @@ func (lm *LatencyMonitor) Stop() {
 	if !lm.running {
 		return
 	}
-	
+
 	lm.running = false
 	close(lm.stopCh)
 	log.Println("Latency Monitor stopped")
@@ -98,7 +98,7 @@ func (lm *LatencyMonitor) Stop() {
 func (lm *LatencyMonitor) monitoringLoop() {
 	ticker := time.NewTicker(lm.interval)
 	defer ticker.Stop()
-	
+
 	for {
 		select {
 		case <-ticker.C:
@@ -112,11 +112,11 @@ func (lm *LatencyMonitor) monitoringLoop() {
 // measureLatencies performs latency measurements for all providers
 func (lm *LatencyMonitor) measureLatencies() {
 	log.Println("Starting latency measurements for all providers...")
-	
+
 	var wg sync.WaitGroup
 	results := make([]LatencyResult, 0, len(lm.providers))
 	resultsCh := make(chan LatencyResult, len(lm.providers))
-	
+
 	// Measure latency for each provider concurrently
 	for name, host := range lm.providers {
 		wg.Add(1)
@@ -126,18 +126,18 @@ func (lm *LatencyMonitor) measureLatencies() {
 			resultsCh <- result
 		}(name, host)
 	}
-	
+
 	// Wait for all measurements to complete
 	go func() {
 		wg.Wait()
 		close(resultsCh)
 	}()
-	
+
 	// Collect results
 	for result := range resultsCh {
 		results = append(results, result)
 	}
-	
+
 	// Update stored results
 	lm.mutex.Lock()
 	for _, result := range results {
@@ -149,7 +149,7 @@ func (lm *LatencyMonitor) measureLatencies() {
 		}
 	}
 	lm.mutex.Unlock()
-	
+
 	log.Printf("Latency measurement completed for %d providers", len(results))
 }
 
@@ -161,16 +161,16 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult {
 		Timestamp: time.Now(),
 		Success:   false,
 	}
-	
+
 	// Build ping command (Linux/Unix style)
 	cmd := exec.Command("ping", "-c", strconv.Itoa(lm.pingCount), "-W", "2", host)
-	
+
 	output, err := cmd.Output()
 	if err != nil {
 		result.Error = err.Error()
 		return result
 	}
-	
+
 	// Parse ping output
 	outputStr := string(output)
 	if strings.Contains(outputStr, "100% packet loss") {
@@ -178,7 +178,7 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult {
 		result.PacketLoss = 100.0
 		return result
 	}
-	
+
 	// Extract latency from ping output
 	lines := strings.Split(outputStr, "\n")
 	for _, line := range lines {
@@ -197,7 +197,7 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult {
 			break
 		}
 	}
-	
+
 	// Extract packet loss percentage
 	for _, line := range lines {
 		if strings.Contains(line, "% packet loss") {
@@ -214,11 +214,11 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult {
 			break
 		}
 	}
-	
+
 	if !result.Success {
 		result.Error = "Could not parse ping output"
 	}
-	
+
 	return result
 }
 
@@ -226,12 +226,12 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult {
 func (lm *LatencyMonitor) GetLatestResults() []LatencyResult {
 	lm.mutex.RLock()
 	defer lm.mutex.RUnlock()
-	
+
 	results := make([]LatencyResult, 0, len(lm.lastResults))
 	for _, result := range lm.lastResults {
 		results = append(results, result)
 	}
-	
+
 	return results
 }
 
@@ -240,38 +240,38 @@ func (lm *LatencyMonitor) HandleLatencyAPI(w http.ResponseWriter, r *http.Reques
 	// CORS headers are handled by nginx reverse proxy
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Vary", "Origin")
-	
+
 	// Handle preflight OPTIONS request
 	if r.Method == "OPTIONS" {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	
+
 	if r.Method != "GET" {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	
+
 	results := lm.GetLatestResults()
-	
+
 	response := LatencyResponse{
 		Results:   results,
 		Timestamp: time.Now(),
 		Status:    "success",
 	}
-	
+
 	// If no results available yet, return empty results with appropriate status
 	if len(results) == 0 {
 		response.Status = "no_data"
 		response.Results = []LatencyResult{}
 	}
-	
+
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("Error encoding latency response: %v", err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-	
+
 	log.Printf("Served latency data: %d results", len(results))
 }
 
@@ -279,32 +279,32 @@ func (lm *LatencyMonitor) HandleLatencyAPI(w http.ResponseWriter, r *http.Reques
 func (lm *LatencyMonitor) GetLatencyData() []map[string]interface{} {
 	lm.mutex.RLock()
 	defer lm.mutex.RUnlock()
-	
+
 	// Convert LatencyResult format to map format for compatibility
 	providers := make([]map[string]interface{}, 0, len(lm.lastResults))
-	
+
 	// Map provider names to their configured hosts and icons
 	providerIcons := map[string]string{
 		"microsoft":  "microsoft",
 		"google":     "google",
 		"cloudflare": "cloudflare",
 	}
-	
+
 	for providerName, result := range lm.lastResults {
 		icon := providerIcons[providerName]
 		if icon == "" {
 			icon = "server" // Default icon
 		}
-		
+
 		provider := map[string]interface{}{
 			"name":    result.Provider,
 			"host":    result.Host,
 			"icon":    icon,
 			"latency": result.LatencyMs,
 		}
-		
+
 		providers = append(providers, provider)
 	}
-	
+
 	return providers
 }

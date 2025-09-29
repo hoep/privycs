@@ -54,7 +54,7 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 	}
 
 	for _, userData := range users {
-		err := s.createOrUpdateUser(userData.id, userData.email, userData.password, 
+		err := s.createOrUpdateUser(userData.id, userData.email, userData.password,
 			userData.role, userData.firstName, userData.lastName, userData.isActive)
 		if err != nil {
 			log.Printf("Failed to seed user %s: %v", userData.email, err)
@@ -114,7 +114,7 @@ func (s *AuthSeeder) createNewUser(id, email, password, role, firstName, lastNam
 func (s *AuthSeeder) updateExistingUser(userID, password, role, firstName, lastName string, isActive bool) error {
 	// NOTE: We intentionally do NOT update the password for existing users
 	// to preserve user-changed passwords across gateway restarts
-	
+
 	query := `
 		UPDATE users 
 		SET role = $1, first_name = $2, last_name = $3, 
@@ -206,7 +206,7 @@ func (s *AuthSeeder) VerifyDefaultUsers() error {
 		}
 
 		if user.Role != userCheck.role {
-			return fmt.Errorf("user %s has incorrect role: expected %s, got %s", 
+			return fmt.Errorf("user %s has incorrect role: expected %s, got %s",
 				userCheck.email, userCheck.role, user.Role)
 		}
 

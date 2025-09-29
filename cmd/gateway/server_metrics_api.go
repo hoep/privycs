@@ -24,7 +24,7 @@ func NewServerMetricsAPIHandler(gateway *Gateway) *ServerMetricsAPIHandler {
 func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	serverID := vars["serverID"]
-	
+
 	if serverID == "" {
 		serverID = "privycs-server"
 	}
@@ -48,7 +48,7 @@ func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWrite
 func (h *ServerMetricsAPIHandler) HandleServerMetricsHistory(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	serverID := vars["serverID"]
-	
+
 	if serverID == "" {
 		serverID = "privycs-server"
 	}
@@ -89,7 +89,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
 	vars := mux.Vars(r)
 	serverID := vars["serverID"]
 	metricName := vars["metricName"]
-	
+
 	if serverID == "" {
 		serverID = "privycs-server"
 	}
@@ -97,7 +97,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
 	// Parse time range parameters
 	startTimeStr := r.URL.Query().Get("start")
 	endTimeStr := r.URL.Query().Get("end")
-	
+
 	var startTime, endTime time.Time
 	var err error
 
@@ -225,12 +225,12 @@ func (h *ServerMetricsAPIHandler) RegisterServerMetricsRoutes(router *mux.Router
 	router.HandleFunc("/api/v1/servers/{serverID}/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
 	router.HandleFunc("/api/v1/servers/{serverID}/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
 	router.HandleFunc("/api/v1/servers/{serverID}/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
-	
+
 	// Default server endpoints (privycs-server)
 	router.HandleFunc("/api/v1/server/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
 	router.HandleFunc("/api/v1/server/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
 	router.HandleFunc("/api/v1/server/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
-	
+
 	// Server management endpoints
 	router.HandleFunc("/api/v1/servers", h.HandleServersList).Methods("GET")
 	router.HandleFunc("/api/v1/servers/metrics/cleanup", h.HandleServerMetricsCleanup).Methods("POST")

@@ -231,7 +231,7 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 		log.Printf("Warning: Failed to get session timeout for user %s, using default: %v", userID, timeoutErr)
 		sessionTimeout = 30 // Default to 30 minutes
 	}
-	
+
 	expiresAt := time.Now().Add(time.Duration(sessionTimeout) * time.Minute)
 	refreshExpiresAt := time.Now().Add(as.config.RefreshTokenExpiry)
 
@@ -469,21 +469,21 @@ func (as *AuthService) UpdateSessionActivity(sessionID string) error {
 		SET last_activity = CURRENT_TIMESTAMP 
 		WHERE id = $1 AND expires_at > CURRENT_TIMESTAMP
 	`
-	
+
 	result, err := as.getDB().Exec(query, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to update session activity: %w", err)
 	}
-	
+
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return fmt.Errorf("failed to check rows affected: %w", err)
 	}
-	
+
 	if rowsAffected == 0 {
 		// Session not found or expired
 		return nil // Don't error, just silently fail
 	}
-	
+
 	return nil
 }

@@ -102,17 +102,17 @@ func TestServerMetricValidation(t *testing.T) {
 // TestServerMetricToSummary tests the summary conversion
 func TestServerMetricToSummary(t *testing.T) {
 	metric := &ServerMetric{
-		Timestamp:           time.Now(),
-		ServerID:            "test-server",
-		Hostname:            "test-host",
-		CPUUsagePercent:     45.5,
-		MemoryUsagePercent:  67.8,
-		DiskUsagePercent:    78.5,
-		NetworkRXMBPerSec:   25.7,
-		NetworkTXMBPerSec:   18.9,
+		Timestamp:            time.Now(),
+		ServerID:             "test-server",
+		Hostname:             "test-host",
+		CPUUsagePercent:      45.5,
+		MemoryUsagePercent:   67.8,
+		DiskUsagePercent:     78.5,
+		NetworkRXMBPerSec:    25.7,
+		NetworkTXMBPerSec:    18.9,
 		VPNActiveConnections: 12,
-		SystemUptimeSeconds: 3600 * 24, // 1 day
-		DataQualityScore:    0.95,
+		SystemUptimeSeconds:  3600 * 24, // 1 day
+		DataQualityScore:     0.95,
 	}
 
 	summary := metric.ToSummary()
@@ -167,25 +167,25 @@ func TestServerMetricsRepository(t *testing.T) {
 
 	// Test data
 	testMetric := &ServerMetric{
-		Timestamp:           time.Now(),
-		ServerID:            "test-server-repo",
-		Hostname:            "test-hostname",
-		AgentID:             "test-agent-repo",
-		CPUUsagePercent:     45.2,
-		CPUCores:            8,
-		MemoryUsagePercent:  67.8,
-		MemoryTotalMB:       16384,
-		MemoryUsedMB:        11102,
-		MemoryAvailableMB:   5282,
-		DiskUsagePercent:    78.5,
-		DiskTotalGB:         500,
-		DiskUsedGB:          392,
-		DiskAvailableGB:     108,
-		NetworkRXMBPerSec:   25.7,
-		NetworkTXMBPerSec:   18.9,
+		Timestamp:            time.Now(),
+		ServerID:             "test-server-repo",
+		Hostname:             "test-hostname",
+		AgentID:              "test-agent-repo",
+		CPUUsagePercent:      45.2,
+		CPUCores:             8,
+		MemoryUsagePercent:   67.8,
+		MemoryTotalMB:        16384,
+		MemoryUsedMB:         11102,
+		MemoryAvailableMB:    5282,
+		DiskUsagePercent:     78.5,
+		DiskTotalGB:          500,
+		DiskUsedGB:           392,
+		DiskAvailableGB:      108,
+		NetworkRXMBPerSec:    25.7,
+		NetworkTXMBPerSec:    18.9,
 		VPNActiveConnections: 12,
-		CollectionSource:    "test",
-		DataQualityScore:    0.95,
+		CollectionSource:     "test",
+		DataQualityScore:     0.95,
 	}
 
 	// Test insertion
@@ -211,26 +211,26 @@ func TestServerMetricsRepository(t *testing.T) {
 	// Test batch insertion
 	batchMetrics := []*ServerMetric{
 		{
-			Timestamp:           time.Now().Add(-time.Minute),
-			ServerID:            "test-server-batch",
-			Hostname:            "batch-host",
-			AgentID:             "batch-agent",
-			CPUUsagePercent:     30.0,
-			MemoryUsagePercent:  40.0,
-			DiskUsagePercent:    50.0,
-			CollectionSource:    "batch-test",
-			DataQualityScore:    1.0,
+			Timestamp:          time.Now().Add(-time.Minute),
+			ServerID:           "test-server-batch",
+			Hostname:           "batch-host",
+			AgentID:            "batch-agent",
+			CPUUsagePercent:    30.0,
+			MemoryUsagePercent: 40.0,
+			DiskUsagePercent:   50.0,
+			CollectionSource:   "batch-test",
+			DataQualityScore:   1.0,
 		},
 		{
-			Timestamp:           time.Now(),
-			ServerID:            "test-server-batch",
-			Hostname:            "batch-host",
-			AgentID:             "batch-agent",
-			CPUUsagePercent:     35.0,
-			MemoryUsagePercent:  45.0,
-			DiskUsagePercent:    55.0,
-			CollectionSource:    "batch-test",
-			DataQualityScore:    1.0,
+			Timestamp:          time.Now(),
+			ServerID:           "test-server-batch",
+			Hostname:           "batch-host",
+			AgentID:            "batch-agent",
+			CPUUsagePercent:    35.0,
+			MemoryUsagePercent: 45.0,
+			DiskUsagePercent:   55.0,
+			CollectionSource:   "batch-test",
+			DataQualityScore:   1.0,
 		},
 	}
 
@@ -293,15 +293,15 @@ func TestDatabaseManagerServerMetrics(t *testing.T) {
 	// Test server metrics write
 	testMetrics := []*ServerMetric{
 		{
-			Timestamp:           time.Now(),
-			ServerID:            "test-dm-server",
-			Hostname:            "dm-test-host",
-			AgentID:             "dm-test-agent",
-			CPUUsagePercent:     55.5,
-			MemoryUsagePercent:  77.7,
-			DiskUsagePercent:    88.8,
-			CollectionSource:    "database-manager-test",
-			DataQualityScore:    0.99,
+			Timestamp:          time.Now(),
+			ServerID:           "test-dm-server",
+			Hostname:           "dm-test-host",
+			AgentID:            "dm-test-agent",
+			CPUUsagePercent:    55.5,
+			MemoryUsagePercent: 77.7,
+			DiskUsagePercent:   88.8,
+			CollectionSource:   "database-manager-test",
+			DataQualityScore:   0.99,
 		},
 	}
 
@@ -365,17 +365,17 @@ func BenchmarkServerMetricValidation(b *testing.B) {
 // BenchmarkServerMetricToSummary benchmarks the summary conversion
 func BenchmarkServerMetricToSummary(b *testing.B) {
 	metric := &ServerMetric{
-		Timestamp:           time.Now(),
-		ServerID:            "bench-server",
-		Hostname:            "bench-host",
-		CPUUsagePercent:     45.5,
-		MemoryUsagePercent:  67.8,
-		DiskUsagePercent:    78.5,
-		NetworkRXMBPerSec:   25.7,
-		NetworkTXMBPerSec:   18.9,
+		Timestamp:            time.Now(),
+		ServerID:             "bench-server",
+		Hostname:             "bench-host",
+		CPUUsagePercent:      45.5,
+		MemoryUsagePercent:   67.8,
+		DiskUsagePercent:     78.5,
+		NetworkRXMBPerSec:    25.7,
+		NetworkTXMBPerSec:    18.9,
 		VPNActiveConnections: 12,
-		SystemUptimeSeconds: 3600 * 24,
-		DataQualityScore:    0.95,
+		SystemUptimeSeconds:  3600 * 24,
+		DataQualityScore:     0.95,
 	}
 
 	b.ResetTimer()

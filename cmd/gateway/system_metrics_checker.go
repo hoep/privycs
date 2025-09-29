@@ -89,7 +89,7 @@ func NewSystemMetricsChecker(gateway *Gateway) *SystemMetricsChecker {
 
 // Start begins collecting system metrics every 5 seconds
 func (smc *SystemMetricsChecker) Start() error {
-// log.Println("Starting SystemMetricsChecker for Privycs server metrics...")
+	// log.Println("Starting SystemMetricsChecker for Privycs server metrics...")
 
 	smc.ticker = time.NewTicker(5 * time.Second)
 
@@ -101,13 +101,13 @@ func (smc *SystemMetricsChecker) Start() error {
 			case <-smc.ticker.C:
 				smc.collectAndSendMetrics()
 			case <-smc.stopCh:
-// log.Println("SystemMetricsChecker stopped")
+				// log.Println("SystemMetricsChecker stopped")
 				return
 			}
 		}
 	}()
 
-// log.Println("SystemMetricsChecker started successfully")
+	// log.Println("SystemMetricsChecker started successfully")
 	return nil
 }
 
@@ -163,7 +163,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		systemData.MemoryUsage = memInfo.UsedPercent
 		systemData.MemoryTotal = int64(memInfo.Total)
-		
+
 		// Convert to ServerMetric format (MB)
 		serverMetric.MemoryUsagePercent = memInfo.UsedPercent
 		serverMetric.MemoryTotalMB = int64(memInfo.Total / (1024 * 1024))
@@ -178,7 +178,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil {
 		systemData.DiskUsage = diskInfo.UsedPercent
 		systemData.DiskTotal = int64(diskInfo.Total)
-		
+
 		// Convert to ServerMetric format (GB)
 		serverMetric.DiskUsagePercent = diskInfo.UsedPercent
 		serverMetric.DiskTotalGB = int64(diskInfo.Total / (1024 * 1024 * 1024))
@@ -204,7 +204,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	smc.connectedAgentsMu.RLock()
 	systemData.ConnectedAgents = smc.connectedAgents
 	smc.connectedAgentsMu.RUnlock()
-	
+
 	// Map connected agents to VPN metrics
 	serverMetric.VPNActiveConnections = smc.connectedAgents
 	serverMetric.VPNTotalPeers = smc.connectedAgents
@@ -230,7 +230,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 			systemData.NetworkBytesSent = eth0Stats.BytesSent
 			systemData.NetworkPacketsRecv = eth0Stats.PacketsRecv
 			systemData.NetworkPacketsSent = eth0Stats.PacketsSent
-			
+
 			// Convert to ServerMetric format (MB/s - requires rate calculation)
 			// For now, store raw bytes and calculate rates in database
 			serverMetric.NetworkRXMBPerSec = float64(eth0Stats.BytesRecv) / (1024 * 1024)
@@ -368,7 +368,6 @@ func (smc *SystemMetricsChecker) getActiveNetworkConnections() int {
 		connections += udpCount
 	}
 
-
 	return connections
 }
 
@@ -415,29 +414,29 @@ func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {
 // GetCurrentMetrics returns the current system metrics data
 func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
 	ctx := context.Background()
-	
+
 	metrics := make(map[string]interface{})
-	
+
 	// Get dynamic hostname
 	if hostname, err := os.Hostname(); err == nil {
 		metrics["hostname"] = hostname
 	} else {
 		metrics["hostname"] = "unknown"
 	}
-	
+
 	// CPU Metrics
 	if cpuPercent, err := cpu.PercentWithContext(ctx, time.Second, false); err == nil && len(cpuPercent) > 0 {
 		metrics["cpu_usage"] = cpuPercent[0]
 	}
-	
-	// Memory Metrics  
+
+	// Memory Metrics
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		metrics["memory_usage"] = memInfo.UsedPercent
 		metrics["memory_total"] = int64(memInfo.Total)
 		metrics["memory_used"] = int64(memInfo.Used)
 		metrics["memory_available"] = int64(memInfo.Available)
 	}
-	
+
 	// Disk Metrics
 	if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil {
 		metrics["disk_usage"] = diskInfo.UsedPercent
@@ -445,26 +444,26 @@ func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
 		metrics["disk_used"] = int64(diskInfo.Used)
 		metrics["disk_available"] = int64(diskInfo.Free)
 	}
-	
+
 	// Load Average
 	if loadInfo, err := load.AvgWithContext(ctx); err == nil {
 		metrics["load_average"] = loadInfo.Load1
 		metrics["load_avg_5m"] = loadInfo.Load5
 		metrics["load_avg_15m"] = loadInfo.Load15
 	}
-	
+
 	// Process Count
 	metrics["process_count"] = runtime.NumGoroutine()
 	metrics["cpu_cores"] = runtime.NumCPU()
-	
+
 	// Connected Agents Count
 	smc.connectedAgentsMu.RLock()
 	metrics["connected_agents"] = smc.connectedAgents
 	smc.connectedAgentsMu.RUnlock()
-	
+
 	// Active Network Connections
 	metrics["active_connections"] = smc.getActiveNetworkConnections()
-	
+
 	// Network Metrics - ONLY eth0, exclude loopback
 	if netStats, err := net.IOCountersWithContext(ctx, true); err == nil && len(netStats) > 0 {
 		// Find eth0 interface (exclude loopback which has massive internal traffic)
@@ -498,7 +497,7 @@ func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
 			metrics["network_packets_sent"] = totalPktsTX
 		}
 	}
-	
+
 	metrics["timestamp"] = time.Now()
 	return metrics
 }

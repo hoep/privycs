@@ -303,7 +303,7 @@ func (r *PostgreSQLServerMetricRepository) GetTimeSeriesBatch(serverID string, m
 // GetDashboardMetrics retrieves metrics for dashboard visualization
 func (r *PostgreSQLServerMetricRepository) GetDashboardMetrics(serverID string, duration time.Duration) ([]*entities.ServerMetric, error) {
 	startTime := time.Now().Add(-duration)
-	
+
 	query := `
 		SELECT timestamp, server_id, hostname, agent_id,
 			   cpu_usage_percent, memory_usage_percent, disk_usage_percent,
@@ -343,7 +343,7 @@ func (r *PostgreSQLServerMetricRepository) GetDashboardMetrics(serverID string, 
 // GetCPUMemoryHistory retrieves CPU and Memory history for dashboard charts
 func (r *PostgreSQLServerMetricRepository) GetCPUMemoryHistory(serverID string, duration time.Duration, interval string) ([]*entities.ServerMetricPoint, []*entities.ServerMetricPoint, error) {
 	startTime := time.Now().Add(-duration)
-	
+
 	query := `
 		SELECT timestamp, cpu_usage_percent, memory_usage_percent
 		FROM server_metrics_timeseries
@@ -361,18 +361,18 @@ func (r *PostgreSQLServerMetricRepository) GetCPUMemoryHistory(serverID string, 
 	for rows.Next() {
 		var timestamp time.Time
 		var cpuUsage, memoryUsage float64
-		
+
 		err := rows.Scan(&timestamp, &cpuUsage, &memoryUsage)
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to scan CPU/Memory point: %w", err)
 		}
-		
+
 		cpuPoints = append(cpuPoints, &entities.ServerMetricPoint{
 			Timestamp: timestamp,
 			Value:     cpuUsage,
 			Unit:      "%",
 		})
-		
+
 		memoryPoints = append(memoryPoints, &entities.ServerMetricPoint{
 			Timestamp: timestamp,
 			Value:     memoryUsage,
@@ -406,7 +406,7 @@ func (r *PostgreSQLServerMetricRepository) CleanupOldMetrics(retentionDays int) 
 // GetDataQualityReport provides data quality metrics for a server
 func (r *PostgreSQLServerMetricRepository) GetDataQualityReport(serverID string, duration time.Duration) (map[string]float64, error) {
 	startTime := time.Now().Add(-duration)
-	
+
 	query := `
 		SELECT 
 			AVG(data_quality_score) as avg_quality,
@@ -419,10 +419,10 @@ func (r *PostgreSQLServerMetricRepository) GetDataQualityReport(serverID string,
 	`
 
 	row := r.db.QueryRow(query, serverID, startTime)
-	
+
 	var avgQuality, minQuality, maxQuality float64
 	var totalRecords, highQualityRecords int64
-	
+
 	err := row.Scan(&avgQuality, &minQuality, &maxQuality, &totalRecords, &highQualityRecords)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get data quality report: %w", err)

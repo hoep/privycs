@@ -72,6 +72,6 @@ func loadFallbackGateways() []string {
 	}
 
 	// Final fallback - should never reach here in a properly configured system
-// log.Printf("WARNING: No configuration files found, using emergency fallback")
+	// log.Printf("WARNING: No configuration files found, using emergency fallback")
 	return []string{"8.8.8.8", "1.1.1.1"} // Public DNS as emergency fallback
 }

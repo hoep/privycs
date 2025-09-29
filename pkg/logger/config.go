@@ -7,17 +7,17 @@ import (
 
 // LogConfig represents logging configuration
 type LogConfig struct {
-	Level     LogLevel          `json:"level"`
-	Component string            `json:"component"`
+	Level     LogLevel            `json:"level"`
+	Component string              `json:"component"`
 	Modules   map[string]LogLevel `json:"modules,omitempty"`
 }
 
 // LogConfigManager manages logging configuration across components
 type LogConfigManager struct {
-	mu              sync.RWMutex
-	globalConfig    LogConfig
+	mu               sync.RWMutex
+	globalConfig     LogConfig
 	componentConfigs map[string]LogConfig
-	updateCallbacks []func(LogConfig)
+	updateCallbacks  []func(LogConfig)
 }
 
 // NewLogConfigManager creates a new log config manager
@@ -37,14 +37,14 @@ func NewLogConfigManager() *LogConfigManager {
 func (lcm *LogConfigManager) SetGlobalConfig(config LogConfig) {
 	lcm.mu.Lock()
 	defer lcm.mu.Unlock()
-	
+
 	lcm.globalConfig = config
-	
+
 	// Update global logger if initialized
 	if globalLogger != nil {
 		globalLogger.SetLevel(config.Level)
 	}
-	
+
 	// Notify callbacks
 	for _, callback := range lcm.updateCallbacks {
 		go callback(config)
@@ -62,7 +62,7 @@ func (lcm *LogConfigManager) GetGlobalConfig() LogConfig {
 func (lcm *LogConfigManager) SetComponentConfig(component string, config LogConfig) {
 	lcm.mu.Lock()
 	defer lcm.mu.Unlock()
-	
+
 	config.Component = component
 	lcm.componentConfigs[component] = config
 }
@@ -71,7 +71,7 @@ func (lcm *LogConfigManager) SetComponentConfig(component string, config LogConf
 func (lcm *LogConfigManager) GetComponentConfig(component string) (LogConfig, bool) {
 	lcm.mu.RLock()
 	defer lcm.mu.RUnlock()
-	
+
 	config, exists := lcm.componentConfigs[component]
 	if !exists {
 		// Return global config as fallback

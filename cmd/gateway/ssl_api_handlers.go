@@ -37,7 +37,7 @@ func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/renew", h.RenewCertificate).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/deploy", h.DeployCertificate).Methods("POST")
 	router.HandleFunc("/api/v1/ssl/certificate/{domain}/export", h.ExportCertificate).Methods("GET")
-	
+
 	// Auto-renewal endpoints
 	router.HandleFunc("/api/v1/ssl/auto-renewal/{domain}/status", h.GetAutoRenewalStatus).Methods("GET")
 	router.HandleFunc("/api/v1/ssl/auto-renewal/configure", h.ConfigureAutoRenewal).Methods("POST")
