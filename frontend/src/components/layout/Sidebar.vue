@@ -180,6 +180,7 @@ const authStore = useAuthStore()
 // Navigation items
 // Real server count from API
 const serverCount = ref(0)
+const userCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -193,6 +194,21 @@ const loadServerCount = async () => {
     serverCount.value = data.length
   } catch (error) {
     console.error('Failed to load server count:', error)
+  }
+}
+
+// Load user count from API
+const loadUserCount = async () => {
+  // Only load user count if user is authenticated
+  if (!authStore.isAuthenticated) {
+    return
+  }
+  
+  try {
+    const data = await apiRequest('/api/v1/users')
+    userCount.value = data.users ? data.users.length : 0
+  } catch (error) {
+    console.error('Failed to load user count:', error)
   }
 }
 
@@ -217,6 +233,7 @@ const navigationItems = computed(() => [
     name: 'Users',
     to: '/users',
     icon: UserGroupIcon,
+    badge: userCount.value > 0 ? userCount.value.toString() : null,
   },
   {
     name: 'Access Control',
@@ -286,17 +303,20 @@ const handleNavClick = (to: string) => {
   router.push(to)
 }
 
-// Load server count on mount and when auth status changes
+// Load counts on mount and when auth status changes
 onMounted(() => {
   loadServerCount()
+  loadUserCount()
 })
 
 // Watch for authentication changes
 watch(() => authStore.isAuthenticated, (isAuthenticated) => {
   if (isAuthenticated) {
     loadServerCount()
+    loadUserCount()
   } else {
     serverCount.value = 0
+    userCount.value = 0
   }
 })
 </script>

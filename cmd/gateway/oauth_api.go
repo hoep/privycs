@@ -51,19 +51,7 @@ func (g *Gateway) GetOAuthProvidersHandler(w http.ResponseWriter, r *http.Reques
 
 // GetOAuthProviderHandler returns a specific OAuth provider (admin only)
 func (g *Gateway) GetOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication required
-	claims, err := g.validateJWTFromRequest(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// Admin only
-	if claims.Role != "admin" {
-		http.Error(w, "Forbidden: admin access required", http.StatusForbidden)
-		return
-	}
-
+	// Already validated by RequireAdmin middleware
 	vars := mux.Vars(r)
 	providerID := vars["id"]
 
@@ -92,18 +80,7 @@ func (g *Gateway) GetOAuthProviderHandler(w http.ResponseWriter, r *http.Request
 
 // GetOAuthProviderConfigHandler returns OAuth provider configuration (admin only)
 func (g *Gateway) GetOAuthProviderConfigHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication required
-	claims, err := g.validateJWTFromRequest(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// Admin only
-	if claims.Role != "admin" {
-		http.Error(w, "Forbidden: admin access required", http.StatusForbidden)
-		return
-	}
+	// Already validated by RequireAdmin middleware
 
 	providers, err := g.oauthService.GetProviders(false)
 	if err != nil {
@@ -128,18 +105,10 @@ func (g *Gateway) GetOAuthProviderConfigHandler(w http.ResponseWriter, r *http.R
 
 // CreateOAuthProviderHandler creates a new OAuth provider (admin only)
 func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-
-	// Authentication required
-	claims, err := g.validateJWTFromRequest(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-
-	// Admin only
-	if claims.Role != "admin" {
-		http.Error(w, "Forbidden: admin access required", http.StatusForbidden)
+	// Already validated by RequireAdmin middleware
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
 		return
 	}
 
@@ -192,7 +161,7 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 		provider.ButtonColor = "#000000"
 	}
 
-	err = g.oauthService.CreateProvider(&provider, claims.UserID)
+	err := g.oauthService.CreateProvider(&provider, claims.UserID)
 	if err != nil {
 		if err.Error() == "name, provider_type, and client_id are required" {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -219,16 +188,10 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 
 // UpdateOAuthProviderHandler updates an OAuth provider (admin only)
 func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication required
-	claims, err := g.validateJWTFromRequest(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// Admin only
-	if claims.Role != "admin" {
-		http.Error(w, "Forbidden: admin access required", http.StatusForbidden)
+	// Already validated by RequireAdmin middleware
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
 		return
 	}
 
@@ -241,7 +204,7 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	err = g.oauthService.UpdateProvider(providerID, &updates, claims.UserID)
+	err := g.oauthService.UpdateProvider(providerID, &updates, claims.UserID)
 	if err != nil {
 		if err.Error() == "OAuth provider not found" {
 			http.Error(w, "Provider not found", http.StatusNotFound)
@@ -263,23 +226,11 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 
 // DeleteOAuthProviderHandler deletes an OAuth provider (admin only)
 func (g *Gateway) DeleteOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication required
-	claims, err := g.validateJWTFromRequest(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// Admin only
-	if claims.Role != "admin" {
-		http.Error(w, "Forbidden: admin access required", http.StatusForbidden)
-		return
-	}
-
+	// Already validated by RequireAdmin middleware
 	vars := mux.Vars(r)
 	providerID := vars["id"]
 
-	err = g.oauthService.DeleteProvider(providerID)
+	err := g.oauthService.DeleteProvider(providerID)
 	if err != nil {
 		if err.Error() == "OAuth provider not found" {
 			http.Error(w, "Provider not found", http.StatusNotFound)
@@ -305,23 +256,11 @@ func (g *Gateway) DeleteOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 
 // TestOAuthProviderHandler tests OAuth provider configuration (admin only)
 func (g *Gateway) TestOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication required
-	claims, err := g.validateJWTFromRequest(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	// Admin only
-	if claims.Role != "admin" {
-		http.Error(w, "Forbidden: admin access required", http.StatusForbidden)
-		return
-	}
-
+	// Already validated by RequireAdmin middleware
 	vars := mux.Vars(r)
 	providerID := vars["id"]
 
-	err = g.oauthService.TestProvider(providerID)
+	err := g.oauthService.TestProvider(providerID)
 	if err != nil {
 		response := map[string]interface{}{
 			"success": false,
@@ -520,10 +459,10 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 
 // GetUserOAuthAccountsHandler returns user's linked OAuth accounts (authenticated users)
 func (g *Gateway) GetUserOAuthAccountsHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication required
-	claims, err := g.validateJWTFromRequest(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	// Already validated by RequireAuthentication middleware
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
 		return
 	}
 
@@ -546,17 +485,17 @@ func (g *Gateway) GetUserOAuthAccountsHandler(w http.ResponseWriter, r *http.Req
 
 // UnlinkOAuthAccountHandler unlinks an OAuth account (authenticated users)
 func (g *Gateway) UnlinkOAuthAccountHandler(w http.ResponseWriter, r *http.Request) {
-	// Authentication required
-	claims, err := g.validateJWTFromRequest(r)
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	// Already validated by RequireAuthentication middleware
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
 		return
 	}
 
 	vars := mux.Vars(r)
 	accountID := vars["account_id"]
 
-	err = g.unlinkOAuthAccount(claims.UserID, accountID)
+	err := g.unlinkOAuthAccount(claims.UserID, accountID)
 	if err != nil {
 		if err.Error() == "OAuth account not found" {
 			http.Error(w, "Account not found", http.StatusNotFound)

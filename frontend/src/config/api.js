@@ -194,8 +194,59 @@ export const apiRequest = async (url, options = {}) => {
       ...options
     })
     
-    // Handle authentication failures - BUT DON'T AUTO-LOGOUT ON EVERY 401
+    // Handle authentication failures - Auto-logout on token expiration
     if (response.status === 401) {
+      // Clone response to read body without consuming it
+      const responseClone = response.clone()
+      let shouldAutoLogout = false
+      
+      try {
+        const responseData = await responseClone.json()
+        // Auto-logout on expired tokens
+        if (responseData.message && (
+            responseData.message.includes('expired') ||
+            responseData.message.includes('invalid') ||
+            responseData.message.includes('Unauthorized')
+          )) {
+          shouldAutoLogout = true
+        }
+      } catch (e) {
+        // If we can't parse JSON, check response text
+        try {
+          const responseText = await responseClone.text()
+          if (responseText && (
+              responseText.includes('expired') ||
+              responseText.includes('invalid') ||
+              responseText.includes('Unauthorized')
+            )) {
+            shouldAutoLogout = true
+          }
+        } catch (textError) {
+          // Assume token expiration if we can't read the response
+          shouldAutoLogout = true
+        }
+      }
+      
+      if (shouldAutoLogout) {
+        console.log('Token expired, logging out user...')
+        
+        // Import auth store dynamically to avoid circular dependencies
+        try {
+          const { useAuthStore } = await import('@/stores/auth')
+          const authStore = useAuthStore()
+          authStore.silentLogout()
+        } catch (importError) {
+          console.error('Failed to import auth store for logout:', importError)
+          // Fallback: clear local storage and redirect manually
+          localStorage.removeItem('auth-token')
+          localStorage.removeItem('refresh-token')
+          localStorage.removeItem('user')
+          window.location.href = '/login'
+        }
+        
+        return // Don't throw error, just logout silently
+      }
+      
       const error = new Error('Authentication failed')
       error.status = 401
       error.isAuthError = true

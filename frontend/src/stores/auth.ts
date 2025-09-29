@@ -15,6 +15,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
   const isInitialized = ref(false)
+  const tokenExpirationTimer = ref<NodeJS.Timeout | null>(null)
   
   // Router instance
   const router = useRouter()
@@ -37,6 +38,55 @@ export const useAuthStore = defineStore('auth', () => {
   const intermediateToken = ref<string | null>(null)
   const availableMFAMethods = ref<string[]>([])
   const preferredMFAMethod = ref<string>('')
+
+  // Token expiration utilities
+  function decodeJWT(token: string): any {
+    try {
+      const parts = token.split('.')
+      if (parts.length !== 3) return null
+      
+      const payload = parts[1]
+      const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
+      return JSON.parse(decoded)
+    } catch (error) {
+      console.error('Failed to decode JWT token:', error)
+      return null
+    }
+  }
+
+  function setTokenExpirationTimer(token: string) {
+    // Clear existing timer
+    if (tokenExpirationTimer.value) {
+      clearTimeout(tokenExpirationTimer.value)
+      tokenExpirationTimer.value = null
+    }
+
+    const payload = decodeJWT(token)
+    if (!payload || !payload.exp) {
+      console.warn('Token has no expiration time')
+      return
+    }
+
+    const expirationTime = payload.exp * 1000 // Convert to milliseconds
+    const currentTime = Date.now()
+    const timeUntilExpiration = expirationTime - currentTime
+
+    if (timeUntilExpiration <= 0) {
+      console.log('Token already expired, logging out immediately')
+      silentLogout()
+      return
+    }
+
+    // Log out 30 seconds before token expires to prevent race conditions
+    const logoutDelay = Math.max(timeUntilExpiration - 30000, 0)
+
+    console.log(`Token expires in ${Math.round(timeUntilExpiration / 1000)}s, logout in ${Math.round(logoutDelay / 1000)}s`)
+
+    tokenExpirationTimer.value = setTimeout(() => {
+      console.log('Token expiring, automatically logging out user')
+      silentLogout()
+    }, logoutDelay)
+  }
 
   // Actions
   async function login(credentials: LoginCredentials) {
@@ -167,6 +217,11 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('refresh-token', response.refresh_token)
     localStorage.setItem('user', JSON.stringify(response.user))
     
+    // Set up automatic logout timer based on token expiration
+    if (response.token) {
+      setTokenExpirationTimer(response.token)
+    }
+    
     // Load user avatar if not already included in response
     if (!response.user?.avatar) {
       try {
@@ -190,6 +245,12 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (err) {
       console.error('Logout error:', err)
     } finally {
+      // Clear expiration timer
+      if (tokenExpirationTimer.value) {
+        clearTimeout(tokenExpirationTimer.value)
+        tokenExpirationTimer.value = null
+      }
+      
       // Clear local state
       user.value = null
       token.value = null
@@ -207,6 +268,12 @@ export const useAuthStore = defineStore('auth', () => {
   
   // Silent logout for when tokens are already invalidated (e.g., after JWT rotation)
   function silentLogout() {
+    // Clear expiration timer
+    if (tokenExpirationTimer.value) {
+      clearTimeout(tokenExpirationTimer.value)
+      tokenExpirationTimer.value = null
+    }
+    
     // Clear local state without API call
     user.value = null
     token.value = null
@@ -261,6 +328,11 @@ export const useAuthStore = defineStore('auth', () => {
       // Update localStorage
       localStorage.setItem('auth-token', response.token)
       localStorage.setItem('refresh-token', response.refresh_token)
+      
+      // Set up new expiration timer for refreshed token
+      if (response.token) {
+        setTokenExpirationTimer(response.token)
+      }
       
       return response
     } catch (err) {
@@ -344,6 +416,9 @@ export const useAuthStore = defineStore('auth', () => {
       if (response.success && response.data) {
         user.value = response.data
         localStorage.setItem('user', JSON.stringify(response.data))
+        
+        // Set up expiration timer for loaded token
+        setTokenExpirationTimer(storedToken)
       } else {
         throw new Error('Failed to load user profile')
       }
@@ -373,6 +448,9 @@ export const useAuthStore = defineStore('auth', () => {
       
       try {
         user.value = JSON.parse(storedUser)
+        
+        // Set up expiration timer for existing token
+        setTokenExpirationTimer(storedToken)
       } catch (err) {
         console.error('Failed to parse stored user:', err)
         // Clear local state without API call
