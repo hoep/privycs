@@ -982,7 +982,7 @@ const fetchStats = async () => {
   }
 }
 
-// Sort table (3-state: asc → desc → none)
+// Sort table (3-state: asc → desc → none) - build fix 2024
 const sortBy = (column: string) => {
   if (sortColumn.value === column) {
     // Same column clicked: cycle through states

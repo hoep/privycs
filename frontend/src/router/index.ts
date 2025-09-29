@@ -87,7 +87,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/users',
     name: 'Users',
-    component: () => import('@/views/UsersView.vue'),
+    component: () => import('@/views/UsersViewNew.vue'),
     meta: {
       requiresAuth: true,
       title: 'Users'
