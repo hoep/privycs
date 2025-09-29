@@ -158,7 +158,7 @@ func TestServerMetricsRepository(t *testing.T) {
 		t.Skipf("Database not accessible: %v", err)
 	}
 
-	repo := NewServerMetricsRepository(db)
+	repo := NewServerMetricsRepository(func() *sql.DB { return db })
 
 	// Ensure table exists
 	if err := repo.EnsureTableExists(); err != nil {
@@ -284,7 +284,20 @@ func TestDatabaseManagerServerMetrics(t *testing.T) {
 		dbURL = "postgres://privycs:changeme@localhost:5432/privycs?sslmode=disable"
 	}
 
-	dbManager, err := NewDatabaseManager(dbURL)
+	// Create database config from URL
+	dbConfig, err := extractDatabaseConfigFromURL(dbURL)
+	if err != nil {
+		t.Skipf("Failed to parse database URL: %v", err)
+	}
+
+	// Create connection pool manager first
+	connectionPool, err := NewConnectionPoolManager(*dbConfig)
+	if err != nil {
+		t.Skipf("Database not available: %v", err)
+	}
+	defer connectionPool.Close()
+
+	dbManager, err := NewDatabaseManager(connectionPool)
 	if err != nil {
 		t.Skipf("Database not available: %v", err)
 	}
@@ -338,10 +351,13 @@ func TestDatabaseManagerServerMetrics(t *testing.T) {
 	}
 
 	// Cleanup
-	if dbManager.db != nil {
-		_, err = dbManager.db.Exec("DELETE FROM server_metrics_timeseries WHERE server_id = 'test-dm-server'")
-		if err != nil {
-			t.Logf("Warning: Failed to cleanup test data: %v", err)
+	if dbManager.connectionPool != nil {
+		db := dbManager.connectionPool.GetDB()
+		if db != nil {
+			_, err = db.Exec("DELETE FROM server_metrics_timeseries WHERE server_id = 'test-dm-server'")
+			if err != nil {
+				t.Logf("Warning: Failed to cleanup test data: %v", err)
+			}
 		}
 	}
 }

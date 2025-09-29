@@ -9,15 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewWireGuardMonitor_Success(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	require.NoError(t, err)
-	defer db.Close()
-
-	mock.ExpectPing()
-
+func TestNewWireGuardMonitor_Creation(t *testing.T) {
 	monitor := &WireGuardMonitor{
-		db:               db,
 		agentID:          "test-agent",
 		configDir:        "/etc/wireguard",
 		checkInterval:    time.Minute,
@@ -33,11 +26,11 @@ func TestNewWireGuardMonitor_Success(t *testing.T) {
 	assert.NotNil(t, monitor.configTimestamps)
 }
 
-func TestNewWireGuardMonitor_DatabaseError(t *testing.T) {
-	monitor, err := NewWireGuardMonitor("invalid://connection", "test-agent", time.Minute)
-	assert.Error(t, err)
-	assert.Nil(t, monitor)
-	assert.Contains(t, err.Error(), "failed to ping database")
+func TestNewWireGuardMonitor_Success(t *testing.T) {
+	monitor, err := NewWireGuardMonitor("test-agent", time.Minute)
+	assert.NoError(t, err)
+	assert.NotNil(t, monitor)
+	assert.Equal(t, "test-agent", monitor.agentID)
 }
 
 func TestWireGuardMonitor_StartAndStop(t *testing.T) {
@@ -46,7 +39,6 @@ func TestWireGuardMonitor_StartAndStop(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:               db,
 		agentID:          "test-agent",
 		configDir:        "/tmp/test_wireguard",
 		checkInterval:    10 * time.Millisecond,
@@ -415,7 +407,6 @@ func TestSaveInterface_DatabaseError(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:      db,
 		agentID: "test-agent",
 	}
 
@@ -445,7 +436,6 @@ func TestSaveInterface_Success(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:      db,
 		agentID: "test-agent",
 	}
 
@@ -493,7 +483,6 @@ func TestUpdatePeerMetrics_DatabaseError(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:      db,
 		agentID: "test-agent",
 	}
 
@@ -521,7 +510,6 @@ func TestMeasurePeerLatency_NoInterface(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:      db,
 		agentID: "test-agent",
 	}
 
@@ -540,7 +528,6 @@ func TestStoreMetrics_DatabaseError(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:      db,
 		agentID: "test-agent",
 	}
 
@@ -563,7 +550,6 @@ func TestCleanupDeletedInterfaces_Success(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:      db,
 		agentID: "test-agent",
 	}
 
@@ -591,7 +577,6 @@ func TestCollectMetrics_NoInterfaces(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:      db,
 		agentID: "test-agent",
 	}
 
@@ -677,7 +662,6 @@ func TestSyncConfigurations_WithMockDatabase(t *testing.T) {
 	defer db.Close()
 
 	monitor := &WireGuardMonitor{
-		db:               db,
 		agentID:          "test-agent",
 		configDir:        "/tmp/test_nonexistent",
 		configTimestamps: make(map[string]int64),

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -21,7 +22,7 @@ func TestSSLAPIHandler_GetHealthDashboard(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Success - Returns Health Dashboard", func(t *testing.T) {
 		// Mock active certificates query
@@ -88,7 +89,7 @@ func TestSSLAPIHandler_RunHealthCheck(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Run Health Check", func(t *testing.T) {
 		// Mock certificate check
@@ -122,7 +123,7 @@ func TestSSLAPIHandler_ReloadServices(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Reload Services Request", func(t *testing.T) {
 		config := map[string]interface{}{

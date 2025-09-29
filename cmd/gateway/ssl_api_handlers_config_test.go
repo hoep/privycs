@@ -22,7 +22,7 @@ func TestSSLAPIHandler_GetDefaultConfiguration(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Success - Returns Default Configuration", func(t *testing.T) {
 		mock.ExpectQuery("SELECT domain, email, dns_provider").
@@ -73,7 +73,7 @@ func TestSSLAPIHandler_SaveConfiguration(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Success - Save New Configuration", func(t *testing.T) {
 		config := map[string]interface{}{
@@ -141,7 +141,7 @@ func TestSSLAPIHandler_UpdateConfiguration(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Success - Update Configuration", func(t *testing.T) {
 		config := map[string]interface{}{
@@ -176,7 +176,7 @@ func TestSSLAPIHandler_TestConfiguration(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Test Configuration", func(t *testing.T) {
 		config := map[string]interface{}{

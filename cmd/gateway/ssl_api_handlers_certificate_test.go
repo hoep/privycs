@@ -21,7 +21,7 @@ func TestSSLAPIHandler_GenerateCertificate(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Missing Required Parameters", func(t *testing.T) {
 		config := map[string]interface{}{
@@ -84,7 +84,7 @@ func TestSSLAPIHandler_GetCertificateStatus(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Certificate Found", func(t *testing.T) {
 		mock.ExpectQuery("SELECT issued_at, expires_at, issuer").
@@ -134,7 +134,7 @@ func TestSSLAPIHandler_ExportCertificate(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Export Certificate", func(t *testing.T) {
 		mock.ExpectQuery("SELECT certificate_pem, private_key_pem, chain_pem").
@@ -160,7 +160,7 @@ func BenchmarkSSLAPIHandler_GenerateCertificate(b *testing.B) {
 	db, mock, _ := sqlmock.New()
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	config := map[string]interface{}{
 		"email":        "admin@example.com",

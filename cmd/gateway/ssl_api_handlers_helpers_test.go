@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -21,7 +22,7 @@ func TestSSLAPIHandler_StreamDeploymentLogs(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Stream Logs", func(t *testing.T) {
 		mock.ExpectQuery("SELECT log_entry, created_at FROM ssl_deployment_logs").
@@ -54,7 +55,7 @@ func TestSSLAPIHandler_GetEvents(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Get Events with Limit", func(t *testing.T) {
 		mock.ExpectQuery("SELECT event_id, event_type, severity").
@@ -88,7 +89,7 @@ func TestSSLAPIHandler_Helpers(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 
-	handler := &SSLAPIHandler{db: db}
+	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("logDeployment", func(t *testing.T) {
 		mock.ExpectExec("INSERT INTO ssl_deployments").

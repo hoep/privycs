@@ -186,7 +186,7 @@ func TestWSCollectorDirect(t *testing.T) {
 	ctx := context.Background()
 	systemMetrics := wsCollector.collectSystemMetrics(ctx)
 	networkMetrics := wsCollector.collectNetworkMetrics(ctx)
-	vpnMetrics := wsCollector.collectVPNInterfaceMetrics(ctx)
+	vpnMetrics := wsCollector.collectVPNInterfaceMetricsFromCache(ctx)
 
 	t.Logf("Metrics: system=%v, network=%v, vpn=%v",
 		systemMetrics != nil, networkMetrics != nil, vpnMetrics != nil)

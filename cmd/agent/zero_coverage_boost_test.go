@@ -116,10 +116,10 @@ func TestZeroCoverageFunctions(t *testing.T) {
 		// Test SendStatusUpdate function (0% coverage)
 		collector.SendStatusUpdate()
 
-		// Test collectVPNInterfaceMetrics function (0% coverage)
-		vpnMetrics := collector.collectVPNInterfaceMetrics(ctx)
+		// Test collectVPNInterfaceMetricsFromCache function (0% coverage)
+		vpnMetrics := collector.collectVPNInterfaceMetricsFromCache(ctx)
 		if vpnMetrics == nil {
-			t.Error("collectVPNInterfaceMetrics should return metrics")
+			t.Error("collectVPNInterfaceMetricsFromCache should return metrics")
 		}
 
 		// Test collectPeerLatencies function (0% coverage)
