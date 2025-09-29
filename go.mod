@@ -44,10 +44,4 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240528184218-531527333157 // indirect
 )
 
-replace github.com/valyala/fasthttp => github.com/valyala/fasthttp v1.48.0
-
 replace golang.org/x/sys => golang.org/x/sys v0.15.0
-
-replace github.com/andybalholm/brotli => github.com/andybalholm/brotli v1.0.1
-
-replace github.com/klauspost/compress => github.com/klauspost/compress v1.15.12
