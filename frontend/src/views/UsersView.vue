@@ -893,8 +893,8 @@ const loading = ref(false)
 const viewMode = ref<'table' | 'cards'>('table')
 const searchQuery = ref('')
 const roleFilter = ref('')
-const sortColumn = ref('created_at')
-const sortOrder = ref<'asc' | 'desc'>('desc')
+const sortColumn = ref<string | null>(null)
+const sortOrder = ref<'asc' | 'desc' | null>(null)
 const showAddUserModal = ref(false)
 const showEditModal = ref(false)
 const editForm = ref({
@@ -960,8 +960,8 @@ const fetchUsers = async () => {
     const params = new URLSearchParams()
     if (searchQuery.value) params.append('search', searchQuery.value)
     if (roleFilter.value) params.append('role', roleFilter.value)
-    params.append('sort', sortColumn.value)
-    params.append('order', sortOrder.value)
+    if (sortColumn.value) params.append('sort', sortColumn.value)
+    if (sortOrder.value) params.append('order', sortOrder.value)
 
     const data = await apiRequest(`/api/v1/users?${params.toString()}`)
     users.value = data.users || []
@@ -982,11 +982,19 @@ const fetchStats = async () => {
   }
 }
 
-// Sort table
+// Sort table (3-state: asc → desc → none)
 const sortBy = (column: string) => {
   if (sortColumn.value === column) {
-    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+    // Same column clicked: cycle through states
+    if (sortOrder.value === 'asc') {
+      sortOrder.value = 'desc'
+    } else if (sortOrder.value === 'desc') {
+      // Third click: clear sorting
+      sortColumn.value = null
+      sortOrder.value = null
+    }
   } else {
+    // Different column clicked: start with ascending
     sortColumn.value = column
     sortOrder.value = 'asc'
   }
