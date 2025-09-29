@@ -461,3 +461,29 @@ func (as *AuthService) GetUserSessions(userID string) ([]map[string]interface{},
 
 	return sessions, nil
 }
+
+// UpdateSessionActivity updates the last_activity timestamp for a session
+func (as *AuthService) UpdateSessionActivity(sessionID string) error {
+	query := `
+		UPDATE user_sessions 
+		SET last_activity = CURRENT_TIMESTAMP 
+		WHERE id = $1 AND expires_at > CURRENT_TIMESTAMP
+	`
+	
+	result, err := as.getDB().Exec(query, sessionID)
+	if err != nil {
+		return fmt.Errorf("failed to update session activity: %w", err)
+	}
+	
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check rows affected: %w", err)
+	}
+	
+	if rowsAffected == 0 {
+		// Session not found or expired
+		return nil // Don't error, just silently fail
+	}
+	
+	return nil
+}

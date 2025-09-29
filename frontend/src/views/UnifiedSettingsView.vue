@@ -451,18 +451,73 @@
                       <div class="flex items-center space-x-4">
                         <div class="flex-shrink-0">
                           <div 
-                            v-if="provider.icon_url"
                             class="w-10 h-10 rounded-full flex items-center justify-center"
                             :style="{ backgroundColor: provider.button_color || '#000000' }"
                           >
-                            <img :src="provider.icon_url" :alt="provider.name" class="w-6 h-6" />
-                          </div>
-                          <div 
-                            v-else
-                            class="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-medium"
-                            :style="{ backgroundColor: provider.button_color || '#000000' }"
-                          >
-                            {{ provider.name.charAt(0).toUpperCase() }}
+                            <!-- Custom/Uploaded Icon -->
+                            <img
+                              v-if="provider.icon_url && (provider.provider_type === 'custom' || provider.provider_type === 'authentik')"
+                              :src="provider.icon_url"
+                              :alt="provider.name"
+                              class="w-6 h-6 object-contain"
+                            />
+                            
+                            <!-- Google Icon -->
+                            <svg
+                              v-else-if="provider.provider_type === 'google'"
+                              class="w-6 h-6"
+                              viewBox="0 0 24 24"
+                            >
+                              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                            </svg>
+                            
+                            <!-- Microsoft Icon -->
+                            <svg
+                              v-else-if="provider.provider_type === 'microsoft'"
+                              class="w-6 h-6"
+                              viewBox="0 0 24 24"
+                            >
+                              <path fill="#F25022" d="M1 1h10v10H1z"/>
+                              <path fill="#00A4EF" d="M13 1h10v10H13z"/>
+                              <path fill="#7FBA00" d="M1 13h10v10H1z"/>
+                              <path fill="#FFB900" d="M13 13h10v10H13z"/>
+                            </svg>
+                            
+                            <!-- GitHub Icon -->
+                            <svg
+                              v-else-if="provider.provider_type === 'github'"
+                              class="w-6 h-6 text-white"
+                              fill="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                            </svg>
+                            
+                            <!-- GitLab Icon -->
+                            <svg
+                              v-else-if="provider.provider_type === 'gitlab'"
+                              class="w-6 h-6"
+                              viewBox="0 0 24 24"
+                            >
+                              <path fill="#E24329" d="M12 22.65l3.53-10.89H8.47L12 22.65z"/>
+                              <path fill="#FC6D26" d="M12 22.65l-3.53-10.89H1.29L12 22.65z"/>
+                              <path fill="#FCA326" d="M1.29 11.76l-.54-1.66c-.2-.62.01-1.3.54-1.66l1.1-.83 6.08 4.65-7.18 7.5z"/>
+                              <path fill="#E24329" d="M1.29 11.76h7.18l-3.06-9.4c-.15-.47-.73-.47-.88 0l-3.24 9.4z"/>
+                              <path fill="#FC6D26" d="M12 22.65l3.53-10.89h7.18L12 22.65z"/>
+                              <path fill="#FCA326" d="M22.71 11.76l.54-1.66c.2-.62-.01-1.3-.54-1.66l-1.1-.83-6.08 4.65 7.18 7.5z"/>
+                              <path fill="#E24329" d="M22.71 11.76h-7.18l3.06-9.4c.15-.47.73-.47.88 0l3.24 9.4z"/>
+                            </svg>
+                            
+                            <!-- Default fallback icon -->
+                            <span
+                              v-else
+                              class="text-sm font-medium text-white"
+                            >
+                              {{ provider.name.charAt(0).toUpperCase() }}
+                            </span>
                           </div>
                         </div>
                         <div>
@@ -840,17 +895,141 @@
             
             <!-- Provider Type -->
             <div>
-              <label for="provider_type" class="block text-sm font-medium text-text">Provider Type</label>
-              <select 
-                id="provider_type" 
-                v-model="providerForm.provider_type"
-                @change="onProviderTypeChange"
-                class="mt-1 block w-full pl-3 pr-10 py-2 text-base border border-border focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm rounded-md bg-background"
-              >
-                <option v-for="type in availableProviderTypes" :key="type.value" :value="type.value">
-                  {{ type.label }}
-                </option>
-              </select>
+              <label class="block text-sm font-medium text-text">Provider Type</label>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text shadow-sm ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm">
+                  <span class="flex items-center">
+                    <!-- Provider Icon -->
+                    <span class="inline-flex items-center">
+                      <!-- Custom/Upload Icon -->
+                      <EyeIcon 
+                        v-if="providerForm.provider_type === 'custom'"
+                        class="h-5 w-5 text-text-secondary mr-3" 
+                        aria-hidden="true" 
+                      />
+                      
+                      <!-- Google Icon -->
+                      <svg
+                        v-else-if="providerForm.provider_type === 'google'"
+                        class="h-5 w-5 mr-3"
+                        viewBox="0 0 24 24"
+                      >
+                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                      </svg>
+                      
+                      <!-- Microsoft Icon -->
+                      <svg
+                        v-else-if="providerForm.provider_type === 'microsoft'"
+                        class="h-5 w-5 mr-3"
+                        viewBox="0 0 24 24"
+                      >
+                        <path fill="#F25022" d="M1 1h10v10H1z"/>
+                        <path fill="#00A4EF" d="M13 1h10v10H13z"/>
+                        <path fill="#7FBA00" d="M1 13h10v10H1z"/>
+                        <path fill="#FFB900" d="M13 13h10v10H13z"/>
+                      </svg>
+                      
+                      <!-- GitHub Icon -->
+                      <svg
+                        v-else-if="providerForm.provider_type === 'github'"
+                        class="h-5 w-5 mr-3 text-text"
+                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                      </svg>
+                      
+                      <!-- Default Key Icon -->
+                      <KeyIcon 
+                        v-else
+                        class="h-5 w-5 text-text-secondary mr-3" 
+                        aria-hidden="true" 
+                      />
+                    </span>
+                    
+                    <span class="block truncate">
+                      {{ availableProviderTypes.find(type => type.value === providerForm.provider_type)?.label || 'Select Provider Type' }}
+                    </span>
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                    <ChevronDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
+                  </span>
+                </MenuButton>
+
+                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-slot="{ active }" v-for="type in availableProviderTypes" :key="type.value">
+                      <button
+                        @click="selectProviderType(type.value)"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-text',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left flex items-center'
+                        ]"
+                      >
+                        <!-- Provider Type Icons -->
+                        <span class="inline-flex items-center">
+                          <!-- Custom/Upload Icon -->
+                          <EyeIcon 
+                            v-if="type.value === 'custom'"
+                            :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 mr-3']"
+                            aria-hidden="true" 
+                          />
+                          
+                          <!-- Google Icon -->
+                          <svg
+                            v-else-if="type.value === 'google'"
+                            class="h-5 w-5 mr-3"
+                            viewBox="0 0 24 24"
+                          >
+                            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                          </svg>
+                          
+                          <!-- Microsoft Icon -->
+                          <svg
+                            v-else-if="type.value === 'microsoft'"
+                            class="h-5 w-5 mr-3"
+                            viewBox="0 0 24 24"
+                          >
+                            <path fill="#F25022" d="M1 1h10v10H1z"/>
+                            <path fill="#00A4EF" d="M13 1h10v10H13z"/>
+                            <path fill="#7FBA00" d="M1 13h10v10H1z"/>
+                            <path fill="#FFB900" d="M13 13h10v10H13z"/>
+                          </svg>
+                          
+                          <!-- GitHub Icon -->
+                          <svg
+                            v-else-if="type.value === 'github'"
+                            :class="[active ? 'text-white' : 'text-text', 'h-5 w-5 mr-3']"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                          </svg>
+                          
+                          <!-- Default Key Icon -->
+                          <KeyIcon 
+                            v-else
+                            :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 mr-3']"
+                            aria-hidden="true" 
+                          />
+                        </span>
+                        
+                        <span class="block truncate">{{ type.label }}</span>
+                        
+                        <span v-if="providerForm.provider_type === type.value" class="absolute inset-y-0 right-0 flex items-center pr-4">
+                          <CheckIcon :class="[active ? 'text-white' : 'text-primary-600', 'h-5 w-5']" aria-hidden="true" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
             </div>
 
             <!-- Provider Name -->
@@ -880,14 +1059,17 @@
                 />
               </div>
               <div>
-                <label for="client_secret" class="block text-sm font-medium text-text">Client Secret *</label>
+                <label for="client_secret" class="block text-sm font-medium text-text">
+                  Client Secret {{ !editingProvider ? '*' : '' }}
+                  <span v-if="editingProvider" class="text-text-secondary text-xs">(leave empty to keep current secret)</span>
+                </label>
                 <input 
                   type="password" 
                   id="client_secret" 
                   v-model="providerForm.client_secret"
-                  required
+                  :required="!editingProvider"
                   class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
-                  placeholder="OAuth client secret"
+                  :placeholder="editingProvider ? 'Leave empty to keep current secret' : 'OAuth client secret'"
                 />
               </div>
             </div>
@@ -1016,14 +1198,60 @@
 
             <!-- Icon URL -->
             <div>
-              <label for="icon_url" class="block text-sm font-medium text-text">Icon URL</label>
-              <input 
-                type="url" 
-                id="icon_url" 
-                v-model="providerForm.icon_url"
-                class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
-                placeholder="https://provider.com/icon.png"
-              />
+              <label for="icon_url" class="block text-sm font-medium text-text">
+                Provider Icon
+                <span v-if="providerForm.provider_type === 'custom'" class="text-text-secondary text-xs ml-2">(URL or upload file)</span>
+              </label>
+              
+              <div v-if="providerForm.provider_type === 'custom'" class="mt-1 space-y-3">
+                <!-- Icon Preview -->
+                <div v-if="providerForm.icon_url" class="flex items-center space-x-3">
+                  <div class="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100">
+                    <img :src="providerForm.icon_url" alt="Icon preview" class="w-8 h-8 rounded-full" />
+                  </div>
+                  <span class="text-sm text-text-secondary">Preview</span>
+                </div>
+                
+                <!-- Upload Button -->
+                <div class="flex items-center space-x-3">
+                  <input 
+                    type="file"
+                    accept="image/*"
+                    @change="handleIconUpload"
+                    ref="iconFileInput"
+                    class="hidden"
+                  />
+                  <button
+                    type="button"
+                    @click="$refs.iconFileInput.click()"
+                    class="inline-flex items-center px-3 py-2 border border-border rounded-md shadow-sm text-sm font-medium text-text bg-surface hover:bg-accent focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
+                  >
+                    Upload Icon
+                  </button>
+                  <span class="text-sm text-text-secondary">or</span>
+                </div>
+                
+                <!-- URL Input -->
+                <input 
+                  type="url" 
+                  id="icon_url" 
+                  v-model="providerForm.icon_url"
+                  class="focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                  placeholder="https://provider.com/icon.png"
+                />
+              </div>
+              
+              <!-- Read-only for predefined providers -->
+              <div v-else class="mt-1">
+                <input 
+                  type="url" 
+                  id="icon_url" 
+                  v-model="providerForm.icon_url"
+                  readonly
+                  class="focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-surface px-3 py-2 text-text-secondary" 
+                  placeholder="Auto-filled from provider type"
+                />
+              </div>
             </div>
 
             <!-- Enable/Disable -->
@@ -1084,8 +1312,12 @@ import {
   PlusIcon,
   PlayIcon,
   PencilIcon,
-  TrashIcon
+  TrashIcon,
+  ChevronDownIcon,
+  CheckIcon,
+  KeyIcon
 } from '@heroicons/vue/24/outline'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
@@ -1184,9 +1416,51 @@ const providerForm = reactive({
 })
 
 const availableProviderTypes = [
-  { value: 'google', label: 'Google', auth_url: 'https://accounts.google.com/o/oauth2/auth', token_url: 'https://oauth2.googleapis.com/token', user_info_url: 'https://www.googleapis.com/oauth2/v2/userinfo', default_scopes: ['openid', 'email', 'profile'] },
-  { value: 'github', label: 'GitHub', auth_url: 'https://github.com/login/oauth/authorize', token_url: 'https://github.com/login/oauth/access_token', user_info_url: 'https://api.github.com/user', default_scopes: ['user:email'] },
-  { value: 'microsoft', label: 'Microsoft', auth_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', token_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/token', user_info_url: 'https://graph.microsoft.com/v1.0/me', default_scopes: ['openid', 'email', 'profile'] },
+  { 
+    value: 'google', 
+    label: 'Google', 
+    auth_url: 'https://accounts.google.com/o/oauth2/auth', 
+    token_url: 'https://oauth2.googleapis.com/token', 
+    user_info_url: 'https://www.googleapis.com/oauth2/v2/userinfo', 
+    default_scopes: ['openid', 'email', 'profile'],
+    icon_url: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIHZpZXdCb3g9IjAgMCAxOCAxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0xNy42NCA5LjIwNWMwLS42MzktLjA1Ny0xLjI1Mi0uMTY0LTEuODQxSDl2My40ODFoNC44NDRjLS4yMDkgMS4xMjUtLjg0MyAyLjA3OC0xLjc5NiAyLjcxN3YyLjI1OWgzLjkzMmMxLjcwNC0xLjU2OCAyLjY4NC00LjA4MSAyLjY4NC02LjY5NnoiIGZpbGw9IiM0Mjg1RjQiLz48cGF0aCBkPSJNOSAxOGMzLjI0IDAgNS45NTUtMS4wNzUgNy45NC0yLjkwNWwtMy45MzItMi4yNTljLTEuMDkzLjczMy0yLjQ4OCAxLjE2Ni00LjAwOCAxLjE2Ni0zLjA3OCAwLTUuNjgtMi4wNzgtNi42MDgtNS4xMjdIMy44NzN2Mi4zMzJDNS44NTQgMTYuMTQzIDcuMjc5IDE4IDkgMTh6IiBmaWxsPSIjMzRBODUzIi8+PHBhdGggZD0iTTIuMzkyIDEwLjQ3NEEzNi40MzYgMTAuNTgzIDEwLjczOCAzLjY1MyAxMC4zODIgMTAuNDc0SDMuODczdjIuMzMyQzMuODczIDEyLjc5IDMuODczIDEyLjc5MSAzLjg3NCAxMi43MTNMMTI5MjAgMTAuNDc0eiIgZmlsbD0iI0ZCQkMwNSIvPjxwYXRoIGQ9Ik05IDcuMjVjLjM3IDAgLjcxNS4xMjYgMS4wODguMzc1bC0uMDEzLjAxM0M5Ljk3NSA3LjU3NSAxMCA3Ljc1IDEwIDhsMS40NDQtMS40NDRDMTAuNjQyIDUuNzU2IDkuODY1IDUuMjUgOSA1LjI1Yy0xLjQzNSAwLTIuNzE2LjczMi0zLjQ1OCAyLjAzNGwzLjA1OCAwYzEuMDkzLS40MzQgMi4zMDktLjMzNCAzLjQzNCAyLjAzNHoiIGZpbGw9IiNFQTQzMzUiLz48L2c+PC9zdmc+',
+    button_style: 'google', // Official Google style
+    brand_colors: {
+      background: '#FFFFFF',
+      border: '#747775',
+      text: '#1F1F1F'
+    }
+  },
+  { 
+    value: 'github', 
+    label: 'GitHub', 
+    auth_url: 'https://github.com/login/oauth/authorize', 
+    token_url: 'https://github.com/login/oauth/access_token', 
+    user_info_url: 'https://api.github.com/user', 
+    default_scopes: ['user:email'],
+    icon_url: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTIgMEMxOC43NTUgMCAyNCA1LjM3NSAyNCAxMmMwIDUuMzAzLTMuNDQxIDkuODI0LTguMjA3IDExLjM4NS0uNi0uMTEtLjgyMy0uMjYxLS44MjMtLjU3NyAwLS4zOTYuMDE0LTEuNDQzLjAxNC0yLjgyNCAwLTEuNTE5LS41MjItMi41LS45ODYtMyAzLjQxMy0uMzc4IDcuMDA2LTEuNjc0IDcuMDA2LTcuNTY3IDAtMS42NzQtLjU5NS0zLjA0Mi0xLjU3NC00LjEwOC4xNTgtLjM4NC43MDEtMS45NDUtLjE1LTQuMDUzIDAtLjAxNy0xLjI4NS0uNDE3LTQuMjEgMS41Ny0xLjIyMy0uMzQxLTIuNTM2LS41MTItMy44MzgtLjUxOEMxNi43OCA3LjI3IDE2LjA3IDcuNzk2IDE0LjkyIDguMThDMTEuNjk0IDYuMTk2IDEwLjQxIDguMiAxMS4yNyA5LjE0OSAxNi4yNyA5LjY3OSAxNS44NCA5Ljk1OCAxNC42NyAxMS4wMTFjMCA0Ljg2NSAzLjU5MiA2LjAwNyA3LjAwNiA2LjM4NS0uNDQzLjM4NC0uODQzIDEuMDU3LS45ODYgMi4wNDctLjg4NC0uNCAxLjkyLS4xNyAyLjE5Ny0zLjU0IDAtLjEwNy0xLjQzMy0yLjI4LTMuMzQyLTIuMjYtLjQyNS0uMDE1LTEuNzIuMTgyLTEuODYgMS4yMjMtLjEyOS45NjctLjE4NSAzLjYwNC0uMTg1IDQuOTQgMCAuMjk4LS4yMjIuNDI5LS44MjMuNTc3QzMuNDQgMjEuODI0IDAgMTcuMzA0IDAgMTJDMCA1LjM3NSA1LjM3MyAwIDEyIDB6IiBmaWxsPSIjMjQyOTJlIi8+PC9zdmc+',
+    button_style: 'github', // GitHub standard style
+    brand_colors: {
+      background: '#24292e',
+      border: '#24292e', 
+      text: '#FFFFFF'
+    }
+  },
+  { 
+    value: 'microsoft', 
+    label: 'Microsoft', 
+    auth_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', 
+    token_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/token', 
+    user_info_url: 'https://graph.microsoft.com/v1.0/me', 
+    default_scopes: ['openid', 'email', 'profile'],
+    icon_url: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGZpbGw9IiNGMjUwMjIiIGQ9Ik0xIDFoOXY5SDF6Ii8+PHBhdGggZmlsbD0iIzdGQkEwMCIgZD0iTTExIDFoOXY5aC05eiIvPjxwYXRoIGZpbGw9IiMwMEE0RUYiIGQ9Ik0xIDExaDl2OWgtOXoiLz48cGF0aCBmaWxsPSIjRkZCOTAwIiBkPSJNMTEgMTFoOXY5aC05eiIvPjwvZz48L3N2Zz4=',
+    button_style: 'microsoft', // Microsoft official style
+    brand_colors: {
+      background: '#FFFFFF',
+      border: '#8C8C8C',
+      text: '#5E5E5E'
+    }
+  },
   { value: 'custom', label: 'Custom OAuth Provider', auth_url: '', token_url: '', user_info_url: '', default_scopes: [] }
 ]
 
@@ -1482,7 +1756,18 @@ const onProviderTypeChange = () => {
     providerForm.user_info_url = selectedType.user_info_url
     providerForm.scopes = [...selectedType.default_scopes]
     providerForm.button_text = `Sign in with ${selectedType.label}`
+    if (selectedType.icon_url) {
+      providerForm.icon_url = selectedType.icon_url
+    }
+    if (selectedType.brand_colors) {
+      providerForm.button_color = selectedType.brand_colors.background
+    }
   }
+}
+
+const selectProviderType = (value) => {
+  providerForm.provider_type = value
+  onProviderTypeChange()
 }
 
 const addScope = () => {
@@ -1603,6 +1888,35 @@ const deleteProvider = async (providerId, providerName) => {
     console.error('Provider delete error:', error)
     showToast('Delete failed', 'Could not delete OAuth provider', 'error')
   }
+}
+
+// Icon Upload Handler for Custom Providers
+const handleIconUpload = (event) => {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  // Validate file type
+  if (!file.type.startsWith('image/')) {
+    showToast('Invalid file', 'Please select an image file', 'error')
+    return
+  }
+  
+  // Validate file size (max 2MB)
+  if (file.size > 2 * 1024 * 1024) {
+    showToast('File too large', 'Please select an image smaller than 2MB', 'error')
+    return
+  }
+  
+  // Convert to base64 data URL
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    providerForm.icon_url = e.target.result
+    showToast('Icon uploaded', 'Provider icon has been updated', 'success')
+  }
+  reader.onerror = () => {
+    showToast('Upload failed', 'Could not read the selected file', 'error')
+  }
+  reader.readAsDataURL(file)
 }
 
 // Load configuration when component mounts

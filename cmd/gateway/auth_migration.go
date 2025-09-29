@@ -314,6 +314,14 @@ func (m *AuthMigration) RunMigration() error {
 				ALTER COLUMN encryption_key_id DROP NOT NULL;
 			`,
 		},
+		{
+			name: "fix_oauth_providers_icon_url_size",
+			sql: `
+				-- Change icon_url from VARCHAR(500) to TEXT to support base64 encoded images
+				ALTER TABLE oauth_providers 
+				ALTER COLUMN icon_url TYPE TEXT;
+			`,
+		},
 	}
 
 	// Execute each migration

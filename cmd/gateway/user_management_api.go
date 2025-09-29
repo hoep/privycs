@@ -35,19 +35,28 @@ type UserListResponse struct {
 	PageSize   int           `json:"page_size"`
 }
 
+// OAuthProviderInfo represents OAuth provider information for a user
+type OAuthProviderInfo struct {
+	Name         string `json:"name"`
+	ProviderType string `json:"provider_type"`
+	IconURL      string `json:"icon_url"`
+	LinkedAt     string `json:"linked_at"`
+}
+
 // UserDetails represents detailed user information
 type UserDetails struct {
-	ID              string     `json:"id"`
-	Email           string     `json:"email"`
-	FirstName       string     `json:"first_name"`
-	LastName        string     `json:"last_name"`
-	FullName        string     `json:"full_name"`
-	Role            string     `json:"role"`
-	IsActive        bool       `json:"is_active"`
-	IsVerified      bool       `json:"is_verified"`
-	MFAEnabled      bool       `json:"mfa_enabled"`
-	PasskeysEnabled bool       `json:"passkeys_enabled"`
-	OAuthEnabled    bool       `json:"oauth_enabled"`
+	ID              string               `json:"id"`
+	Email           string               `json:"email"`
+	FirstName       string               `json:"first_name"`
+	LastName        string               `json:"last_name"`
+	FullName        string               `json:"full_name"`
+	Role            string               `json:"role"`
+	IsActive        bool                 `json:"is_active"`
+	IsVerified      bool                 `json:"is_verified"`
+	MFAEnabled      bool                 `json:"mfa_enabled"`
+	PasskeysEnabled bool                 `json:"passkeys_enabled"`
+	OAuthEnabled    bool                 `json:"oauth_enabled"`
+	OAuthProviders  []OAuthProviderInfo  `json:"oauth_providers"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
 	LastLoginAt     *time.Time `json:"last_login_at,omitempty"`
@@ -277,6 +286,17 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 		user.IsOnline = user.SessionCount > 0
 
 		users = append(users, user)
+	}
+
+	// Load OAuth provider information for each user
+	for i := range users {
+		oauthProviders, err := api.loadOAuthProvidersForUser(users[i].ID)
+		if err != nil {
+			log.Printf("ERROR: Failed to load OAuth providers for user %s: %v", users[i].ID, err)
+			users[i].OAuthProviders = []OAuthProviderInfo{}
+		} else {
+			users[i].OAuthProviders = oauthProviders
+		}
 	}
 
 	// Get total count
@@ -825,4 +845,41 @@ func (api *UserManagementAPI) logAuditEvent(userID, eventType, details string) {
 	if err != nil {
 		log.Printf("WARNING: Failed to log audit event: %v", err)
 	}
+}
+
+// loadOAuthProvidersForUser loads all OAuth providers linked to a specific user
+func (api *UserManagementAPI) loadOAuthProvidersForUser(userID string) ([]OAuthProviderInfo, error) {
+	query := `
+		SELECT p.name, p.provider_type, p.icon_url, uoa.linked_at
+		FROM user_oauth_accounts uoa
+		JOIN oauth_providers p ON uoa.provider_id = p.id
+		WHERE uoa.user_id = $1 AND uoa.account_status = 'active'
+		ORDER BY uoa.linked_at DESC
+	`
+
+	rows, err := api.db.Query(query, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query OAuth providers: %w", err)
+	}
+	defer rows.Close()
+
+	var providers []OAuthProviderInfo
+	for rows.Next() {
+		var provider OAuthProviderInfo
+		var iconURL sql.NullString
+		var linkedAt time.Time
+
+		err := rows.Scan(&provider.Name, &provider.ProviderType, &iconURL, &linkedAt)
+		if err != nil {
+			log.Printf("ERROR: Failed to scan OAuth provider row: %v", err)
+			continue
+		}
+
+		provider.IconURL = iconURL.String
+		provider.LinkedAt = linkedAt.Format("2006-01-02")
+
+		providers = append(providers, provider)
+	}
+
+	return providers, nil
 }

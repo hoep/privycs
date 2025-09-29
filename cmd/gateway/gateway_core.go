@@ -125,6 +125,14 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		return nil, fmt.Errorf("failed to initialize OAuth provider service: %w", err)
 	}
 
+	// Run automatic OAuth provider brand migration on startup
+	if err := oauthService.MigrateBrandCompliantProviders(); err != nil {
+		logger.Error("Warning: OAuth provider brand migration failed: %v", err)
+		// Don't fail startup for migration errors, just log them
+	} else {
+		logger.Info("OAuth provider brand migration completed successfully")
+	}
+
 	// Initialize Email service using connection pool
 	emailService, err := NewEmailService(connectionPool)
 	if err != nil {

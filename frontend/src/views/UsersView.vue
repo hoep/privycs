@@ -333,17 +333,38 @@
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
-                    <div class="flex items-center space-x-2">
-                      <span v-if="(user as any).oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
-                        OAuth2
-                      </span>
+                    <div class="flex items-center space-x-2 flex-wrap gap-1">
+                      <!-- OAuth Provider Badges -->
+                      <div v-if="(user as any).oauth_providers && (user as any).oauth_providers.length > 0" class="flex items-center space-x-1">
+                        <span 
+                          v-for="provider in (user as any).oauth_providers" 
+                          :key="provider.provider_type"
+                          class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
+                          :class="getOAuthProviderBadgeClass(provider.provider_type)"
+                          :title="`${provider.name} - linked ${provider.linked_at}`"
+                        >
+                          <img 
+                            v-if="provider.icon_url" 
+                            :src="provider.icon_url" 
+                            :alt="provider.name"
+                            class="w-3 h-3 mr-1"
+                          />
+                          {{ getOAuthProviderDisplayName(provider.provider_type) }}
+                        </span>
+                      </div>
+                      
+                      <!-- MFA Badge -->
                       <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
                         MFA
                       </span>
+                      
+                      <!-- Passkey Badge -->
                       <span v-if="user.passkeys_enabled" class="inline-flex items-center rounded-full bg-secondary-500/10 px-2.5 py-0.5 text-xs font-medium text-secondary-600 ring-1 ring-inset ring-secondary-500/20">
                         Passkey
                       </span>
-                      <span v-if="!(user as any).oauth_enabled && !user.mfa_enabled && !user.passkeys_enabled" class="text-text-secondary text-xs">
+                      
+                      <!-- Password Only -->
+                      <span v-if="!(user as any).oauth_providers?.length && !user.mfa_enabled && !user.passkeys_enabled" class="text-text-secondary text-xs">
                         Password
                       </span>
                     </div>
@@ -433,9 +454,24 @@
                 <span v-if="user.is_online" class="inline-flex items-center rounded-full bg-success-500/10 px-2 py-1 text-xs font-medium text-success-600 ring-1 ring-inset ring-success-500/20">
                   Online
                 </span>
-                <span v-if="(user as any).oauth_enabled" class="inline-flex items-center rounded-full bg-blue-500/10 px-2 py-1 text-xs font-medium text-blue-600 ring-1 ring-inset ring-blue-500/20">
-                  OAuth2
-                </span>
+                <!-- OAuth Provider Badges -->
+                <div v-if="(user as any).oauth_providers && (user as any).oauth_providers.length > 0" class="flex items-center justify-center space-x-1 flex-wrap gap-1">
+                  <span 
+                    v-for="provider in (user as any).oauth_providers" 
+                    :key="provider.provider_type"
+                    class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset"
+                    :class="getOAuthProviderBadgeClass(provider.provider_type)"
+                    :title="`${provider.name} - linked ${provider.linked_at}`"
+                  >
+                    <img 
+                      v-if="provider.icon_url" 
+                      :src="provider.icon_url" 
+                      :alt="provider.name"
+                      class="w-3 h-3 mr-1"
+                    />
+                    {{ getOAuthProviderDisplayName(provider.provider_type) }}
+                  </span>
+                </div>
                 <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2 py-1 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
                   MFA
                 </span>
@@ -1177,5 +1213,28 @@ onMounted(() => {
   fetchUsers()
   fetchStats()
 })
+
+// Helper functions for OAuth provider badges
+const getOAuthProviderBadgeClass = (providerType: string) => {
+  const classes = {
+    'github': 'bg-gray-500/10 text-gray-600 ring-gray-500/20',
+    'google': 'bg-red-500/10 text-red-600 ring-red-500/20',
+    'microsoft': 'bg-blue-500/10 text-blue-600 ring-blue-500/20',
+    'authentik': 'bg-purple-500/10 text-purple-600 ring-purple-500/20',
+    'custom': 'bg-indigo-500/10 text-indigo-600 ring-indigo-500/20'
+  }
+  return classes[providerType] || 'bg-blue-500/10 text-blue-600 ring-blue-500/20'
+}
+
+const getOAuthProviderDisplayName = (providerType: string) => {
+  const names = {
+    'github': 'GitHub',
+    'google': 'Google', 
+    'microsoft': 'Microsoft',
+    'authentik': 'Authentik',
+    'custom': 'OAuth'
+  }
+  return names[providerType] || 'OAuth'
+}
 
 </script>

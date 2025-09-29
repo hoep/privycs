@@ -1,51 +1,59 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-surface py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-md w-full space-y-8">
-      <div class="text-center">
-        <div v-if="isLoading" class="space-y-4">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto"></div>
-          <h2 class="text-xl font-medium text-text">
-            Completing OAuth Login...
-          </h2>
-          <p class="text-sm text-text-secondary">
-            Please wait while we verify your authentication.
-          </p>
+  <!-- Compact OAuth Status Overlay -->
+  <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-surface rounded-lg shadow-xl border border-border max-w-sm w-full mx-auto">
+      
+      <!-- Loading State -->
+      <div v-if="isLoading" class="p-6 text-center">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500 mx-auto mb-4"></div>
+        <h3 class="text-lg font-medium text-text mb-2">
+          Completing OAuth Login
+        </h3>
+        <p class="text-sm text-text-secondary">
+          Verifying authentication...
+        </p>
+      </div>
+      
+      <!-- Error State -->
+      <div v-else-if="error" class="p-6 text-center">
+        <div class="mx-auto mb-4 w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
+          <svg class="h-6 w-6 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19.5c-.77.833.192 2.5 1.732 2.5z" />
+          </svg>
         </div>
-        
-        <div v-else-if="error" class="space-y-4">
-          <div class="text-red-500 dark:text-red-400">
-            <svg class="h-12 w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 19.5c-.77.833.192 2.5 1.732 2.5z" />
-            </svg>
-          </div>
-          <h2 class="text-xl font-medium text-red-900 dark:text-red-100">
-            OAuth Login Failed
-          </h2>
-          <p class="text-sm text-red-600 dark:text-red-300">
-            {{ error }}
-          </p>
-          <button
-            @click="redirectToLogin"
-            class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-500 hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 dark:focus:ring-offset-surface"
-          >
-            Back to Login
-          </button>
-        </div>
+        <h3 class="text-lg font-medium text-red-900 dark:text-red-100 mb-2">
+          OAuth Login Failed
+        </h3>
+        <p class="text-sm text-red-600 dark:text-red-300 mb-4">
+          {{ error }}
+        </p>
+        <button
+          @click="redirectToLogin"
+          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-500 hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
+        >
+          Back to Login
+        </button>
+      </div>
 
-        <div v-else-if="success" class="space-y-4">
-          <div class="text-green-500 dark:text-green-400">
-            <svg class="h-12 w-12 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          <h2 class="text-xl font-medium text-green-900 dark:text-green-100">
-            Login Successful
-          </h2>
-          <p class="text-sm text-green-600 dark:text-green-300">
-            Redirecting to dashboard...
-          </p>
+      <!-- Success State -->
+      <div v-else-if="success" class="p-6 text-center">
+        <div class="mx-auto mb-4 w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center">
+          <svg class="h-6 w-6 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-medium text-green-900 dark:text-green-100 mb-2">
+          Login Successful
+        </h3>
+        <p class="text-sm text-green-600 dark:text-green-300">
+          Redirecting to dashboard...
+        </p>
+        <!-- Progress bar -->
+        <div class="mt-4 w-full bg-green-200 dark:bg-green-900/30 rounded-full h-1">
+          <div class="bg-green-500 h-1 rounded-full animate-pulse" :style="{ width: '100%' }"></div>
         </div>
       </div>
+      
     </div>
   </div>
 </template>

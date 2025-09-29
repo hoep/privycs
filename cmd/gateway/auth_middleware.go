@@ -51,6 +51,19 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			return
 		}
 
+		// Update session activity to reset timeout on user interaction
+		if claims.SessionID != "" && am.gateway.authManager != nil {
+			go func() {
+				authService := am.gateway.authManager.GetAuthService()
+				if authService != nil {
+					if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+						// Log error but don't fail the request
+						log.Printf("Failed to update session activity: %v", err)
+					}
+				}
+			}()
+		}
+
 		// Add user claims to request context
 		ctx := context.WithValue(r.Context(), "user_claims", claims)
 		next.ServeHTTP(w, r.WithContext(ctx))
@@ -129,6 +142,18 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 				// Validate token if provided
 				claims, err := am.gateway.ValidateAuthToken(token)
 				if err == nil {
+					// Update session activity to reset timeout on user interaction
+					if claims.SessionID != "" && am.gateway.authManager != nil {
+						go func() {
+							authService := am.gateway.authManager.GetAuthService()
+							if authService != nil {
+								if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+									// Log error but don't fail the request
+									log.Printf("Failed to update session activity: %v", err)
+								}
+							}
+						}()
+					}
 					// Add valid claims to context
 					ctx := context.WithValue(r.Context(), "user_claims", claims)
 					r = r.WithContext(ctx)
@@ -145,6 +170,18 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 				// Validate cookie token
 				claims, err := am.gateway.ValidateAuthToken(cookie.Value)
 				if err == nil {
+					// Update session activity to reset timeout on user interaction
+					if claims.SessionID != "" && am.gateway.authManager != nil {
+						go func() {
+							authService := am.gateway.authManager.GetAuthService()
+							if authService != nil {
+								if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+									// Log error but don't fail the request
+									log.Printf("Failed to update session activity: %v", err)
+								}
+							}
+						}()
+					}
 					// Add valid claims to context
 					ctx := context.WithValue(r.Context(), "user_claims", claims)
 					r = r.WithContext(ctx)
