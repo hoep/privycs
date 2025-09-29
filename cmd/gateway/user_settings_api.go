@@ -58,46 +58,46 @@ func NewUserSettingsAPI(getDB func() *sql.DB, gateway *Gateway) *UserSettingsAPI
 func (api *UserSettingsAPI) RegisterUserSettingsRoutes(router *mux.Router) {
 	// Create authentication middleware
 	authMiddleware := NewAuthMiddleware(api.gateway)
-	
+
 	// User Settings endpoints - require authentication
-	router.HandleFunc("/api/v1/user/settings", 
+	router.HandleFunc("/api/v1/user/settings",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(api.GetUserSettings))))).Methods("GET", "OPTIONS")
-	
-	router.HandleFunc("/api/v1/user/settings", 
+
+	router.HandleFunc("/api/v1/user/settings",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(api.UpdateUserSettings))))).Methods("PUT", "OPTIONS")
-	
-	router.HandleFunc("/api/v1/user/settings", 
+
+	router.HandleFunc("/api/v1/user/settings",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(api.PatchUserSettings))))).Methods("PATCH", "OPTIONS")
 
 	// User Profile endpoints - require authentication
-	router.HandleFunc("/api/v1/user/profile", 
+	router.HandleFunc("/api/v1/user/profile",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(api.GetUserProfile))))).Methods("GET", "OPTIONS")
-	
-	router.HandleFunc("/api/v1/user/profile", 
+
+	router.HandleFunc("/api/v1/user/profile",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(api.UpdateUserProfile))))).Methods("PUT", "OPTIONS")
-	
+
 	// Change Password endpoint - require authentication
-	router.HandleFunc("/api/v1/user/change-password", 
+	router.HandleFunc("/api/v1/user/change-password",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(api.ChangePassword))))).Methods("POST", "OPTIONS")
-	
+
 }
 
 // GetUserSettings retrieves user settings
@@ -109,7 +109,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	
+
 	userID := claims.UserID
 
 	// Query user settings
@@ -256,7 +256,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	
+
 	userID := claims.UserID
 
 	// Parse request body
@@ -376,7 +376,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	
+
 	userID := claims.UserID
 
 	// Parse request body as generic map
@@ -432,20 +432,21 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 
 // UserProfile represents user profile data
 type UserProfile struct {
-	ID           string    `json:"id"`
-	FirstName    string    `json:"firstName"`
-	LastName     string    `json:"lastName"`
-	Email        string    `json:"email"`
-	Username     string    `json:"username"`
-	JobTitle     string    `json:"jobTitle"`
-	Avatar       string    `json:"avatar,omitempty"`
-	Role         string    `json:"role"`
-	IsActive     bool      `json:"is_active"`
-	MFAEnabled   bool      `json:"mfa_enabled"`
-	TOTPEnabled  bool      `json:"totp_enabled"`
-	PasskeyEnabled bool    `json:"passkey_enabled"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID             string    `json:"id"`
+	FirstName      string    `json:"firstName"`
+	LastName       string    `json:"lastName"`
+	Email          string    `json:"email"`
+	Username       string    `json:"username"`
+	JobTitle       string    `json:"jobTitle"`
+	Avatar         string    `json:"avatar,omitempty"`
+	Role           string    `json:"role"`
+	IsActive       bool      `json:"is_active"`
+	MFAEnabled     bool      `json:"mfa_enabled"`
+	TOTPEnabled    bool      `json:"totp_enabled"`
+	PasskeyEnabled bool      `json:"passkey_enabled"`
+	OAuthEnabled   bool      `json:"oauth_enabled"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }
 
 // GetUserProfile retrieves user profile information
@@ -462,12 +463,14 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 
 	// Query user profile from database (include all fields needed by frontend)
 	query := `
-		SELECT id, email, first_name, last_name, avatar, role, is_active,
-		       mfa_enabled, totp_enabled, passkey_enabled, created_at, updated_at
-		FROM users 
-		WHERE id = $1
+		SELECT u.id, u.email, u.first_name, u.last_name, u.avatar, u.role, u.is_active,
+		       u.mfa_enabled, u.totp_enabled, u.passkey_enabled,
+		       (SELECT COUNT(*) FROM user_oauth_accounts WHERE user_id = u.id AND account_status = 'active') > 0 as oauth_enabled,
+		       u.created_at, u.updated_at
+		FROM users u
+		WHERE u.id = $1
 	`
-	
+
 	var profile UserProfile
 	var avatar sql.NullString
 	err := api.getDB().QueryRow(query, userID).Scan(
@@ -481,18 +484,19 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 		&profile.MFAEnabled,
 		&profile.TOTPEnabled,
 		&profile.PasskeyEnabled,
+		&profile.OAuthEnabled,
 		&profile.CreatedAt,
 		&profile.UpdatedAt,
 	)
-	
+
 	// Handle nullable avatar
 	if avatar.Valid {
 		profile.Avatar = avatar.String
 	}
-	
+
 	// Set default values for fields not in database
-	profile.Username = ""  // Username not stored in users table
-	profile.JobTitle = ""  // Job title not stored in users table
+	profile.Username = "" // Username not stored in users table
+	profile.JobTitle = "" // Job title not stored in users table
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query user profile: %v", err)
@@ -504,7 +508,7 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
-		"data": profile,
+		"data":    profile,
 	})
 }
 
@@ -534,8 +538,8 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 		SET first_name = $1, last_name = $2, email = $3, updated_at = NOW()
 		WHERE id = $4
 	`
-	
-	_, err := api.getDB().Exec(query, 
+
+	_, err := api.getDB().Exec(query,
 		profile.FirstName,
 		profile.LastName,
 		profile.Email,
@@ -606,7 +610,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	var currentHashedPassword string
 	query := `SELECT password_hash FROM users WHERE id = $1`
 	err := api.getDB().QueryRow(query, userID).Scan(&currentHashedPassword)
-	
+
 	if err != nil {
 		log.Printf("ERROR: Failed to retrieve user password for verification: %v", err)
 		http.Error(w, "Failed to verify current password", http.StatusInternalServerError)
@@ -638,9 +642,9 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 		SET password_hash = $1, password_changed_at = NOW(), updated_at = NOW()
 		WHERE id = $2
 	`
-	
+
 	_, err = api.getDB().Exec(updateQuery, string(hashedNewPassword), userID)
-	
+
 	if err != nil {
 		log.Printf("ERROR: Failed to update user password: %v", err)
 		http.Error(w, "Failed to update password", http.StatusInternalServerError)

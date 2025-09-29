@@ -72,56 +72,56 @@ func (api *UserManagementAPI) RegisterUserManagementEndpoints(router *mux.Router
 	adminOnly := authMiddleware.RequireRole("admin")
 
 	// User statistics - MUST BE BEFORE /api/v1/users/{id} to avoid routing conflict
-	router.HandleFunc("/api/v1/users/stats", 
+	router.HandleFunc("/api/v1/users/stats",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					adminOnly(api.GetUserStats))))).Methods("GET", "OPTIONS")
 
 	// User list and search
-	router.HandleFunc("/api/v1/users", 
+	router.HandleFunc("/api/v1/users",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					adminOnly(api.GetUsers))))).Methods("GET", "OPTIONS")
 
 	// Single user details
-	router.HandleFunc("/api/v1/users/{id}", 
+	router.HandleFunc("/api/v1/users/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					adminOnly(api.GetUser))))).Methods("GET", "OPTIONS")
 
 	// Update user (general update)
-	router.HandleFunc("/api/v1/users/{id}", 
+	router.HandleFunc("/api/v1/users/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					adminOnly(api.UpdateUser))))).Methods("PUT", "OPTIONS")
 
 	// Update user role
-	router.HandleFunc("/api/v1/users/{id}/role", 
+	router.HandleFunc("/api/v1/users/{id}/role",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					adminOnly(api.UpdateUserRole))))).Methods("PUT", "OPTIONS")
 
 	// Toggle user active status
-	router.HandleFunc("/api/v1/users/{id}/toggle-active", 
+	router.HandleFunc("/api/v1/users/{id}/toggle-active",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					adminOnly(api.ToggleUserActive))))).Methods("POST", "OPTIONS")
 
 	// Create new user
-	router.HandleFunc("/api/v1/users", 
+	router.HandleFunc("/api/v1/users",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					adminOnly(api.CreateUser))))).Methods("POST", "OPTIONS")
 
 	// Delete user
-	router.HandleFunc("/api/v1/users/{id}", 
+	router.HandleFunc("/api/v1/users/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
@@ -135,11 +135,31 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 	// Parse query parameters
 	page := 1
 	pageSize := 50
-	sortBy := "created_at"
-	sortOrder := "DESC"
+	sortBy := r.URL.Query().Get("sort")
+	if sortBy == "" {
+		sortBy = "created_at"
+	}
+	sortOrder := r.URL.Query().Get("order")
+	if sortOrder == "" {
+		sortOrder = "DESC"
+	}
 	searchTerm := r.URL.Query().Get("search")
 	roleFilter := r.URL.Query().Get("role")
 	activeFilter := r.URL.Query().Get("active")
+
+	// Map frontend column names to database column names
+	columnMapping := map[string]string{
+		"name":          "first_name",
+		"email":         "email",
+		"role":          "role",
+		"last_login_at": "last_login_at",
+		"created_at":    "created_at",
+	}
+
+	// Check if we need to map the column name
+	if mappedColumn, exists := columnMapping[sortBy]; exists {
+		sortBy = mappedColumn
+	}
 
 	// Validate sort column to prevent SQL injection
 	validSortColumns := map[string]bool{
@@ -149,6 +169,15 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	if !validSortColumns[sortBy] {
 		sortBy = "created_at"
+	}
+
+	// Normalize sort order
+	if sortOrder == "asc" {
+		sortOrder = "ASC"
+	} else if sortOrder == "desc" {
+		sortOrder = "DESC"
+	} else {
+		sortOrder = "DESC"
 	}
 
 	// Build query
@@ -226,7 +255,7 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var user UserDetails
 		var firstName, lastName, avatar, mimeType, email sql.NullString
-		
+
 		err := rows.Scan(
 			&user.ID, &email, &firstName, &lastName, &user.Role,
 			&user.IsActive, &user.IsVerified, &user.MFAEnabled,
@@ -474,7 +503,7 @@ func (api *UserManagementAPI) ToggleUserActive(w http.ResponseWriter, r *http.Re
 
 	// Toggle active status
 	query := `UPDATE users SET is_active = NOT is_active, updated_at = NOW() WHERE id = $1 RETURNING is_active`
-	
+
 	var newStatus bool
 	err := api.db.QueryRow(query, userID).Scan(&newStatus)
 	if err != nil {
@@ -705,7 +734,7 @@ func (api *UserManagementAPI) CreateUser(w http.ResponseWriter, r *http.Request)
 
 	// Generate user ID
 	userID := strings.ToLower(strings.ReplaceAll(req.FirstName+"_"+req.LastName, " ", "_"))
-	
+
 	// Check if ID already exists and add number suffix if needed
 	originalID := userID
 	counter := 1

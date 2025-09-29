@@ -893,8 +893,8 @@ const loading = ref(false)
 const viewMode = ref<'table' | 'cards'>('table')
 const searchQuery = ref('')
 const roleFilter = ref('')
-const sortColumn = ref(null as any)
-const sortOrder = ref(null as any)
+const sortColumn = ref<string | null>(null)
+const sortOrder = ref<'asc' | 'desc' | null>(null)
 const showAddUserModal = ref(false)
 const showEditModal = ref(false)
 const editForm = ref({
@@ -983,7 +983,7 @@ const fetchStats = async () => {
 }
 
 // Sort table (3-state: asc → desc → none) - build fix 2024
-const sortBy = (column: any) => {
+const sortBy = (column: string) => {
   if (sortColumn.value === column) {
     // Same column clicked: cycle through states
     if (sortOrder.value === 'asc') {
