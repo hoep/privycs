@@ -261,6 +261,17 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 		}
 	}
 
+	// Get user's session timeout preference
+	var sessionTimeout int
+	timeoutErr := as.getDB().QueryRow(`SELECT COALESCE(session_timeout, 30) FROM users WHERE id = $1`, user.ID).Scan(&sessionTimeout)
+	if timeoutErr != nil {
+		log.Printf("Warning: Failed to get session timeout for user %s, using default: %v", user.ID, timeoutErr)
+		sessionTimeout = 30 // Default to 30 minutes
+	}
+	
+	// Use user's session timeout for token expiry
+	tokenExpiry := time.Duration(sessionTimeout) * time.Minute
+
 	// Create JWT claims
 	claims := &JWTClaims{
 		UserID:        user.ID,
@@ -274,7 +285,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 		IPAddress:     ipAddress,
 		UserAgent:     userAgent,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(as.config.TokenExpiry)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenExpiry)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			NotBefore: jwt.NewNumericDate(time.Now()),
 			Issuer:    "privycs-gateway",

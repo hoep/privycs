@@ -953,10 +953,10 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 			lastName = ""
 		}
 
-		// Insert new user
+		// Insert new user with 5 minute session timeout for OAuth users
 		_, err = db.Exec(`
-			INSERT INTO users (id, email, first_name, last_name, role, is_active, created_at, last_login_at)
-			VALUES ($1, $2, $3, $4, 'user', true, NOW(), NOW())
+			INSERT INTO users (id, email, first_name, last_name, role, is_active, session_timeout, created_at, last_login_at)
+			VALUES ($1, $2, $3, $4, 'user', true, 5, NOW(), NOW())
 		`, userID, userInfo.Email, firstName, lastName)
 
 		if err != nil {
@@ -1074,8 +1074,17 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		}
 	}
 
-	// Generate JWT token
-	token, err := g.jwtManager.GenerateToken(userID, user.Email, user.Role, 24*time.Hour)
+	// Get user's session timeout preference
+	var sessionTimeout int
+	err = db.QueryRow(`SELECT COALESCE(session_timeout, 5) FROM users WHERE id = $1`, userID).Scan(&sessionTimeout)
+	if err != nil {
+		log.Printf("Warning: Failed to get session timeout for user %s, using default 5 minutes: %v", userID, err)
+		sessionTimeout = 5 // Default to 5 minutes for OAuth users
+	}
+
+	// Generate JWT token with user's session timeout
+	tokenDuration := time.Duration(sessionTimeout) * time.Minute
+	token, err := g.jwtManager.GenerateToken(userID, user.Email, user.Role, tokenDuration)
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to generate JWT token: %w", err)
 	}

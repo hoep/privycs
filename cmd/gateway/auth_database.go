@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"net"
 	"time"
 )
@@ -223,7 +224,15 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 		VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 	`
 
-	expiresAt := time.Now().Add(as.config.TokenExpiry)
+	// Get user's session timeout preference
+	var sessionTimeout int
+	timeoutErr := as.getDB().QueryRow(`SELECT COALESCE(session_timeout, 30) FROM users WHERE id = $1`, userID).Scan(&sessionTimeout)
+	if timeoutErr != nil {
+		log.Printf("Warning: Failed to get session timeout for user %s, using default: %v", userID, timeoutErr)
+		sessionTimeout = 30 // Default to 30 minutes
+	}
+	
+	expiresAt := time.Now().Add(time.Duration(sessionTimeout) * time.Minute)
 	refreshExpiresAt := time.Now().Add(as.config.RefreshTokenExpiry)
 
 	// Store IP address as string to avoid PostgreSQL encoding issues
