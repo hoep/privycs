@@ -1042,7 +1042,6 @@ const updateUserRole = async (userId: string, newRole: string) => {
   try {
     const data = await apiRequest(`/api/v1/users/${userId}/role`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: userId, role: newRole })
     })
     
@@ -1102,7 +1101,6 @@ const saveUserEdit = async () => {
   try {
     const data = await apiRequest(`/api/v1/users/${editForm.value.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         first_name: editForm.value.first_name,
         last_name: editForm.value.last_name,

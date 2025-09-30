@@ -84,57 +84,57 @@ func (api *UserManagementAPI) RegisterUserManagementEndpoints(router *mux.Router
 	router.HandleFunc("/api/v1/users/stats",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					adminOnly(api.GetUserStats))))).Methods("GET", "OPTIONS")
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.GetUserStats))))).Methods("GET", "OPTIONS")
 
 	// User list and search
 	router.HandleFunc("/api/v1/users",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					adminOnly(api.GetUsers))))).Methods("GET", "OPTIONS")
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.GetUsers))))).Methods("GET", "OPTIONS")
 
 	// Single user details
 	router.HandleFunc("/api/v1/users/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					adminOnly(api.GetUser))))).Methods("GET", "OPTIONS")
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.GetUser))))).Methods("GET", "OPTIONS")
 
 	// Update user (general update)
 	router.HandleFunc("/api/v1/users/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					adminOnly(api.UpdateUser))))).Methods("PUT", "OPTIONS")
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.UpdateUser))))).Methods("PUT", "OPTIONS")
 
 	// Update user role
 	router.HandleFunc("/api/v1/users/{id}/role",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					adminOnly(api.UpdateUserRole))))).Methods("PUT", "OPTIONS")
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.UpdateUserRole))))).Methods("PUT", "OPTIONS")
 
 	// Toggle user active status
 	router.HandleFunc("/api/v1/users/{id}/toggle-active",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					adminOnly(api.ToggleUserActive))))).Methods("POST", "OPTIONS")
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.ToggleUserActive))))).Methods("POST", "OPTIONS")
 
 	// Create new user
 	router.HandleFunc("/api/v1/users",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					adminOnly(api.CreateUser))))).Methods("POST", "OPTIONS")
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.CreateUser))))).Methods("POST", "OPTIONS")
 
 	// Delete user
 	router.HandleFunc("/api/v1/users/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					adminOnly(api.DeleteUser))))).Methods("DELETE", "OPTIONS")
+				adminOnly(
+					authMiddleware.LoggingMiddleware(api.DeleteUser))))).Methods("DELETE", "OPTIONS")
 
 	log.Println("User Management API endpoints registered successfully")
 }

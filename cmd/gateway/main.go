@@ -110,6 +110,13 @@ func LoadConfig() (*GatewayConfig, error) {
 					}
 				}
 
+				// Security configuration - read JWT secret from config
+				if securityConfig, ok := jsonConfig["security"].(map[string]interface{}); ok {
+					if jwtSecret, ok := securityConfig["jwt_secret"].(string); ok {
+						config.JWTSecret = jwtSecret
+					}
+				}
+
 				return config, nil
 			}
 		}

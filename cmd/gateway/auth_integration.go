@@ -19,9 +19,9 @@ type AuthManager struct {
 
 // NewAuthManager creates a new authentication manager
 func NewAuthManager(getDB func() *sql.DB) *AuthManager {
-	// Create auth configuration from gateway config
+	// Create auth configuration from gateway config - use same secret as JWTManager
 	authConfig := &AuthConfig{
-		JWTSecret:          "privycs_jwt_secret_2024", // Will be loaded from config
+		JWTSecret:          "", // Will be set from gateway config
 		TokenExpiry:        24 * time.Hour,
 		RefreshTokenExpiry: 7 * 24 * time.Hour,
 		BcryptCost:         12,
@@ -216,6 +216,8 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	// Update JWT secret from gateway config if available
 	if g.config != nil && g.config.JWTSecret != "" {
 		g.authManager.UpdateJWTSecret(g.config.JWTSecret)
+	} else {
+		return fmt.Errorf("JWT secret not configured in privycs.json security section")
 	}
 
 	// Initialize the authentication system
@@ -326,24 +328,40 @@ func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
 	// FIXED: Use AuthService for local token validation (passkey, password+2FA)
 	// and JWTManager only for OAuth tokens
 
+	// DEBUG: Log token validation attempt
+	log.Printf("DEBUG: ValidateAuthToken called with token: %s...%s (length: %d)", 
+		tokenString[:min(10, len(tokenString))], 
+		tokenString[max(0, len(tokenString)-10):], 
+		len(tokenString))
+
 	// Try AuthService first (local authentication tokens)
 	if g.authManager != nil {
 		authService := g.authManager.GetAuthService()
 		if authService != nil {
+			log.Printf("DEBUG: Trying AuthService token validation...")
 			claims, err := authService.ValidateToken(tokenString)
 			if err == nil {
+				log.Printf("DEBUG: AuthService validation SUCCESS - User: %s (%s)", claims.UserID, claims.Email)
 				return claims, nil
 			}
+			log.Printf("DEBUG: AuthService validation FAILED: %v", err)
+		} else {
+			log.Printf("DEBUG: AuthService not available")
 		}
+	} else {
+		log.Printf("DEBUG: AuthManager not available")
 	}
 
 	// Fallback to JWTManager (OAuth tokens)
 	if g.jwtManager == nil {
+		log.Printf("DEBUG: JWTManager not initialized")
 		return nil, fmt.Errorf("JWT manager not initialized")
 	}
 
+	log.Printf("DEBUG: Trying JWTManager token validation...")
 	rotationClaims, err := g.jwtManager.ValidateToken(tokenString)
 	if err != nil {
+		log.Printf("DEBUG: JWTManager validation FAILED: %v", err)
 		return nil, err
 	}
 
@@ -356,6 +374,7 @@ func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
 		RegisteredClaims: rotationClaims.RegisteredClaims,
 	}
 
+	log.Printf("DEBUG: JWTManager validation SUCCESS - User: %s (%s)", claims.UserID, claims.Email)
 	return claims, nil
 }
 

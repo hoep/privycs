@@ -278,7 +278,7 @@ func (as *AuthService) IsSessionValid(sessionID string) bool {
 	query := `
 		SELECT COUNT(*) 
 		FROM user_sessions 
-		WHERE session_token = $1 
+		WHERE (id::text = $1 OR session_token = $1) 
 		  AND revoked = false 
 		  AND expires_at > CURRENT_TIMESTAMP
 	`
@@ -297,7 +297,7 @@ func (as *AuthService) RevokeSession(sessionID string) error {
 	query := `
 		UPDATE user_sessions 
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
-		WHERE session_token = $1
+		WHERE id::text = $1 OR session_token = $1
 	`
 
 	_, err := as.getDB().Exec(query, sessionID)
@@ -489,7 +489,7 @@ func (as *AuthService) UpdateSessionActivity(sessionID string) error {
 	query := `
 		UPDATE user_sessions 
 		SET last_activity = CURRENT_TIMESTAMP 
-		WHERE id = $1 AND expires_at > CURRENT_TIMESTAMP
+		WHERE (id::text = $1 OR session_token = $1) AND expires_at > CURRENT_TIMESTAMP
 	`
 
 	result, err := as.getDB().Exec(query, sessionID)

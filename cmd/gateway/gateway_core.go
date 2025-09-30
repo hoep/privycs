@@ -864,8 +864,8 @@ func extractDatabaseConfigFromURL(databaseURL string) (*DatabaseConfig, error) {
 	hostPort := slashParts[0]
 	dbName := slashParts[1]
 
-	// Extract host and port
-	host := "localhost"
+	// Extract host and port - no hardcoded defaults per CLAUDE.md
+	var host string
 	port := 5432
 
 	if colonIdx := strings.LastIndex(hostPort, ":"); colonIdx != -1 {
@@ -876,6 +876,11 @@ func extractDatabaseConfigFromURL(databaseURL string) (*DatabaseConfig, error) {
 		}
 	} else {
 		host = hostPort
+	}
+
+	// Validate that host is provided - no hardcoded defaults per CLAUDE.md
+	if host == "" {
+		return nil, fmt.Errorf("database host must be specified in URL")
 	}
 
 	// Create and return DatabaseConfig

@@ -107,7 +107,7 @@ func NewAuthService(getDB func() *sql.DB, config *AuthConfig) *AuthService {
 // DefaultAuthConfig returns default authentication configuration
 func DefaultAuthConfig() *AuthConfig {
 	return &AuthConfig{
-		JWTSecret:          "privycs_jwt_secret_2024",
+		JWTSecret:          "", // Must be set from configuration
 		TokenExpiry:        24 * time.Hour,
 		RefreshTokenExpiry: 7 * 24 * time.Hour,
 		BcryptCost:         12,
@@ -445,7 +445,7 @@ func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent str
 	query := `
 		UPDATE user_sessions 
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP 
-		WHERE session_token = $1
+		WHERE session_token = $1 OR id::text = $1
 	`
 
 	if _, err := as.getDB().Exec(query, sessionID); err != nil {
