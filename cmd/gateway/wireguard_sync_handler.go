@@ -43,18 +43,6 @@ func wireGuardSyncHandler(w http.ResponseWriter, r *http.Request) {
 	// Store encrypted interface data in database
 	// NOTE: This now happens via WebSocket in handleWireGuardSync
 	http.Error(w, "This endpoint is deprecated. Use WebSocket communication.", http.StatusNotImplemented)
-	return
-
-	// Log successful sync
-	logInterfaceSync(agentID, payload.InterfaceName, len(payload.Peers))
-
-	// Return success
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":   true,
-		"message":   "Interface synced successfully",
-		"timestamp": time.Now(),
-	})
 }
 
 // InterfaceSyncPayload matches the agent payload structure

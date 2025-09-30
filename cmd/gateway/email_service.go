@@ -618,8 +618,8 @@ func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTP
 
 // sendSMTPEmail sends email via SMTP (IPv4 only to avoid blocklist issues)
 func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message string) error {
-	// Build server address
-	serverAddr := fmt.Sprintf("%s:%d", config.SMTPHost, config.SMTPPort)
+	// Build server address (IPv6 compatible)
+	serverAddr := net.JoinHostPort(config.SMTPHost, fmt.Sprintf("%d", config.SMTPPort))
 
 	// Create TLS config
 	tlsConfig := &tls.Config{

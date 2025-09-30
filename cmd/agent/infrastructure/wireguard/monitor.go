@@ -182,7 +182,9 @@ func (m *WireGuardMonitor) startMonitoring() {
 
 // Stop stops the monitoring
 func (m *WireGuardMonitor) Stop() {
-	close(m.stopChan)
+	if m.stopChan != nil {
+		close(m.stopChan)
+	}
 	// No database to close in WebSocket-only mode
 }
 
