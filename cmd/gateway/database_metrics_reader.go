@@ -1,0 +1,372 @@
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"time"
+)
+
+// Database metrics reading operations
+
+// DatabaseMetricsReader handles all read operations for metrics data
+type DatabaseMetricsReader struct {
+	connectionPool *ConnectionPoolManager
+}
+
+// NewDatabaseMetricsReader creates a new database metrics reader
+func NewDatabaseMetricsReader(connectionPool *ConnectionPoolManager) *DatabaseMetricsReader {
+	return &DatabaseMetricsReader{
+		connectionPool: connectionPool,
+	}
+}
+
+// GetLatestMetrics retrieves latest metrics from database
+func (dmr *DatabaseMetricsReader) GetLatestMetrics(agentID string, limit int) ([]map[string]interface{}, error) {
+	query := `
+		SELECT timestamp, server_id, cpu_usage, memory_usage, memory_total,
+		       disk_usage, disk_total, load_average, process_count, uptime_seconds
+		FROM system_metrics_timeseries
+		WHERE ($1 = '' OR server_id = $1)
+		ORDER BY timestamp DESC
+		LIMIT $2
+	`
+
+	rows, err := dmr.connectionPool.GetDB().Query(query, agentID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	metrics := make([]map[string]interface{}, 0)
+	for rows.Next() {
+		var timestamp time.Time
+		var serverID string
+		var cpuUsage, memoryUsage, diskUsage, loadAverage float64
+		var memoryTotal, diskTotal, uptimeSeconds int64
+		var processCount int
+
+		err := rows.Scan(&timestamp, &serverID, &cpuUsage, &memoryUsage,
+			&memoryTotal, &diskUsage, &diskTotal, &loadAverage,
+			&processCount, &uptimeSeconds)
+		if err != nil {
+			continue
+		}
+
+		metrics = append(metrics, map[string]interface{}{
+			"timestamp":      timestamp,
+			"server_id":      serverID,
+			"cpu_usage":      cpuUsage,
+			"memory_usage":   memoryUsage,
+			"memory_total":   memoryTotal,
+			"disk_usage":     diskUsage,
+			"disk_total":     diskTotal,
+			"load_average":   loadAverage,
+			"process_count":  processCount,
+			"uptime_seconds": uptimeSeconds,
+		})
+	}
+
+	return metrics, nil
+}
+
+// GetAgentSummary returns aggregated count of active agents, VPN endpoints, connected clients
+// with WireGuard/OpenVPN breakdown using the 2-minute active window
+func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
+	query := `
+		WITH active_agents AS (
+			-- Get agents that have sent metrics in the last 2 minutes
+			SELECT DISTINCT agent_id
+			FROM wireguard_metrics_timeseries
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+		),
+		latest_interface_metrics AS (
+			-- Get the latest metrics for each agent-interface combination
+			SELECT DISTINCT ON (agent_id, interface_name)
+				agent_id,
+				interface_name,
+				connected_peers,
+				total_peers
+			FROM wireguard_metrics_timeseries w
+			WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
+			  AND w.time >= NOW() - INTERVAL '2 minutes'
+			  AND w.peer_public_key IS NULL  -- Interface-level metrics only
+			ORDER BY agent_id, interface_name, time DESC
+		),
+		wireguard_stats AS (
+			-- Count WireGuard endpoints and connected clients from latest metrics only
+			SELECT
+				agent_id,
+				COUNT(DISTINCT interface_name) as wg_interfaces,
+				COALESCE(SUM(connected_peers), 0) as wg_connected_clients,
+				COALESCE(SUM(total_peers), 0) as wg_total_peers
+			FROM latest_interface_metrics
+			GROUP BY agent_id
+		)
+		SELECT
+			COALESCE(COUNT(DISTINCT aa.agent_id), 0) as total_agents,
+			COALESCE(SUM(ws.wg_interfaces), 0) as vpn_endpoints,
+			COALESCE(SUM(ws.wg_connected_clients), 0) as connected_clients,
+			COALESCE(SUM(ws.wg_total_peers), 0) as total_peers,
+			COALESCE(SUM(ws.wg_interfaces), 0) as wireguard_endpoints,
+			0 as openvpn_endpoints  -- OpenVPN metrics not implemented yet
+		FROM active_agents aa
+		LEFT JOIN wireguard_stats ws ON aa.agent_id = ws.agent_id
+	`
+
+	var summary AgentSummary
+	err := dmr.connectionPool.GetDB().QueryRow(query).Scan(
+		&summary.TotalAgents,
+		&summary.VPNEndpoints,
+		&summary.ConnectedClients,
+		&summary.TotalPeers,
+		&summary.WireguardEndpoints,
+		&summary.OpenVPNEndpoints,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get agent summary: %w", err)
+	}
+
+	return &summary, nil
+}
+
+// GetVPNAggregatedMetrics returns aggregated VPN metrics across all active agents
+// including total bandwidth, traffic, and average latency for the last 2 minutes
+func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, error) {
+	query := `
+		WITH active_agents AS (
+			-- Get agents that have sent metrics in the last 2 minutes
+			SELECT DISTINCT agent_id
+			FROM wireguard_metrics_timeseries
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+		),
+		interface_traffic_deltas AS (
+			-- Calculate bandwidth from consecutive measurements
+			SELECT
+				agent_id,
+				interface_name,
+				rx_bytes,
+				tx_bytes,
+				latency_ms,
+				packet_loss_percent,
+				time,
+				LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) as prev_rx_bytes,
+				LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) as prev_tx_bytes,
+				LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) as prev_time
+			FROM wireguard_metrics_timeseries w
+			WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
+			  AND w.time >= NOW() - INTERVAL '5 minutes'  -- Look back further for rate calculation
+			  AND w.peer_public_key IS NULL  -- Interface-level metrics only
+		),
+		calculated_rates AS (
+			-- Calculate rates in bytes per second from traffic deltas
+			SELECT
+				agent_id,
+				interface_name,
+				rx_bytes,
+				tx_bytes,
+				latency_ms,
+				packet_loss_percent,
+				time,
+				CASE
+					WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
+					AND EXTRACT(EPOCH FROM (time - prev_time)) > 0
+					AND rx_bytes >= prev_rx_bytes  -- Handle counter resets
+					THEN (rx_bytes - prev_rx_bytes) / EXTRACT(EPOCH FROM (time - prev_time))
+					ELSE 0
+				END as rx_rate_bytes_per_sec,
+				CASE
+					WHEN prev_tx_bytes IS NOT NULL AND prev_time IS NOT NULL
+					AND EXTRACT(EPOCH FROM (time - prev_time)) > 0
+					AND tx_bytes >= prev_tx_bytes  -- Handle counter resets
+					THEN (tx_bytes - prev_tx_bytes) / EXTRACT(EPOCH FROM (time - prev_time))
+					ELSE 0
+				END as tx_rate_bytes_per_sec
+			FROM interface_traffic_deltas
+		),
+		latest_metrics AS (
+			-- Get the latest metrics with calculated rates for each agent-interface
+			SELECT DISTINCT ON (agent_id, interface_name)
+				agent_id,
+				interface_name,
+				rx_bytes,
+				tx_bytes,
+				rx_rate_bytes_per_sec,
+				tx_rate_bytes_per_sec,
+				latency_ms,
+				packet_loss_percent
+			FROM calculated_rates
+			WHERE time >= NOW() - INTERVAL '2 minutes'  -- Only recent metrics
+			ORDER BY agent_id, interface_name, time DESC
+		)
+		SELECT
+			COALESCE(SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0), 0) as total_bandwidth_mbps,
+			COALESCE(SUM(rx_bytes + tx_bytes), 0) as total_traffic_bytes,
+			COALESCE(AVG(NULLIF(latency_ms, 0)), 0) as avg_latency_ms,
+			COALESCE(AVG(NULLIF(packet_loss_percent, 0)), 0) as avg_packet_loss
+		FROM latest_metrics
+	`
+
+	var metrics VPNAggregatedMetrics
+	err := dmr.connectionPool.GetDB().QueryRow(query).Scan(
+		&metrics.BandwidthMbps,
+		&metrics.TrafficBytes,
+		&metrics.AvgLatencyMs,
+		&metrics.AvgPacketLoss,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get VPN aggregated metrics: %w", err)
+	}
+
+	// Format traffic bytes in human-readable format
+	metrics.TrafficFormatted = formatBytes(metrics.TrafficBytes)
+
+	return &metrics, nil
+}
+
+// GetAgentStatusBreakdown returns per-agent status with individual metrics
+// for all agents that have been active in the last 2 minutes
+func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) {
+	query := `
+		WITH active_agents AS (
+			-- Get agents that have sent metrics in the last 2 minutes
+			SELECT DISTINCT
+				agent_id,
+				MAX(time) as last_seen
+			FROM wireguard_metrics_timeseries
+			WHERE time >= NOW() - INTERVAL '2 minutes'
+			GROUP BY agent_id
+		),
+		latest_system_metrics AS (
+			-- Get the latest system metrics for each active agent
+			SELECT DISTINCT ON (agent_id)
+				agent_id,
+				vpn_active_connections,
+				vpn_interfaces_count
+			FROM system_metrics_timeseries s
+			WHERE s.agent_id IN (SELECT agent_id FROM active_agents)
+			  AND s.time >= NOW() - INTERVAL '2 minutes'
+			ORDER BY agent_id, time DESC
+		),
+		agent_vpn_metrics AS (
+			-- Get aggregated VPN metrics per agent with calculated rates from timestamps
+			SELECT
+				agent_id,
+				SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0) as bandwidth_mbps,
+				SUM(rx_bytes + tx_bytes) as total_traffic_bytes,
+				COUNT(DISTINCT interface_name) as vpn_interfaces_count,
+				SUM(connected_peers) as total_connected_peers
+			FROM (
+				SELECT DISTINCT ON (agent_id, interface_name)
+					agent_id,
+					interface_name,
+					rx_bytes,
+					tx_bytes,
+					connected_peers,
+					-- Calculate rates from consecutive measurements
+					CASE
+						WHEN LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
+						AND LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
+						AND EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time))) > 0
+						AND rx_bytes >= LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)
+						THEN (rx_bytes - LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)) /
+							 EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time)))
+						ELSE 0
+					END as rx_rate_bytes_per_sec,
+					CASE
+						WHEN LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
+						AND LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
+						AND EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time))) > 0
+						AND tx_bytes >= LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)
+						THEN (tx_bytes - LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)) /
+							 EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time)))
+						ELSE 0
+					END as tx_rate_bytes_per_sec
+				FROM (
+					SELECT
+						agent_id,
+						interface_name,
+						time,
+						rx_bytes,
+						tx_bytes,
+						connected_peers
+					FROM wireguard_metrics_timeseries w
+					WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
+					  AND w.time >= NOW() - INTERVAL '5 minutes'  -- Look back further for rate calculation
+					  AND w.peer_public_key IS NULL  -- Interface-level metrics only
+					ORDER BY agent_id, interface_name, time
+				) ordered_metrics
+				WHERE time >= NOW() - INTERVAL '2 minutes'  -- Only recent metrics
+				ORDER BY agent_id, interface_name, time DESC
+			) latest_interface_metrics
+			GROUP BY agent_id
+		)
+		SELECT
+			aa.agent_id,
+			CASE
+				WHEN aa.last_seen >= NOW() - INTERVAL '2 minutes' THEN 'online'
+				ELSE 'offline'
+			END as status,
+			COALESCE(avm.vpn_interfaces_count, 0) as vpn_endpoints,
+			COALESCE(avm.total_connected_peers, 0) as connected_clients,
+			COALESCE(avm.bandwidth_mbps, 0) as bandwidth_mbps,
+			COALESCE(avm.total_traffic_bytes, 0) as total_traffic_bytes,
+			aa.last_seen
+		FROM active_agents aa
+		LEFT JOIN latest_system_metrics lsm ON aa.agent_id = lsm.agent_id
+		LEFT JOIN agent_vpn_metrics avm ON aa.agent_id = avm.agent_id
+		ORDER BY aa.agent_id
+	`
+
+	rows, err := dmr.connectionPool.GetDB().Query(query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get agent status breakdown: %w", err)
+	}
+	defer rows.Close()
+
+	var agents []AgentStatusInfo
+	for rows.Next() {
+		var agent AgentStatusInfo
+		var trafficBytes int64
+
+		err := rows.Scan(
+			&agent.AgentID,
+			&agent.Status,
+			&agent.VPNEndpoints,
+			&agent.ConnectedClients,
+			&agent.BandwidthMbps,
+			&trafficBytes,
+			&agent.LastSeen,
+		)
+		if err != nil {
+			continue // Skip malformed rows
+		}
+
+		// Format traffic bytes in human-readable format
+		agent.TrafficFormatted = formatBytes(trafficBytes)
+		agents = append(agents, agent)
+	}
+
+	return agents, nil
+}
+
+// GetLastVPNMetricTime returns the timestamp of the last VPN metric entry
+func (dmr *DatabaseMetricsReader) GetLastVPNMetricTime() (time.Time, error) {
+	query := `
+		SELECT MAX(time)
+		FROM wireguard_metrics_timeseries
+	`
+
+	var lastTime sql.NullTime
+	err := dmr.connectionPool.GetDB().QueryRow(query).Scan(&lastTime)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("failed to get last VPN metric time: %w", err)
+	}
+
+	if !lastTime.Valid {
+		return time.Time{}, fmt.Errorf("no VPN metrics found in database")
+	}
+
+	return lastTime.Time, nil
+}
