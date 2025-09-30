@@ -1,0 +1,57 @@
+package main
+
+import (
+	"log"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// getMapKeys returns the keys of a map[string]interface{} for debugging
+func getMapKeys(m map[string]interface{}) []string {
+	if m == nil {
+		return []string{}
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
+}
+
+// processAgentMessage routes messages to appropriate handlers
+func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
+	switch msg.Type {
+	case MessageTypeAuth:
+		logger.Debug("Processing auth message from agent %s", agent.ID)
+		g.handleAgentAuth(agent, msg)
+	case MessageTypeMetrics:
+		logger.Debug("Processing metrics message from agent %s with data keys: %v", agent.ID, getMapKeys(msg.Data))
+		g.handleAgentMetrics(agent, msg)
+	case MessageTypeHeartbeat:
+		logger.Debug("Processing heartbeat message from agent %s", agent.ID)
+		g.handleAgentHeartbeat(agent, msg)
+	case MessageTypeResponse:
+		g.handleAgentCommandResponse(agent, msg)
+	case MessageTypeStatus:
+		g.handleAgentStatus(agent, msg)
+	case MessageTypeLog:
+		g.handleAgentLog(agent, msg)
+	case MessageTypeWireGuardSync:
+
+		g.handleWireGuardSync(agent, msg)
+	case MessageTypePeerTraffic:
+
+		g.handlePeerTraffic(agent, msg)
+	default:
+		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
+	}
+}
+
+// Helper function to get keys from a map for debugging
+func getKeys(m map[string]interface{}) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
+}

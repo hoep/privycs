@@ -1,0 +1,117 @@
+package main
+
+import (
+	"log"
+)
+
+// handleAgentMetrics processes VPN metrics from agents (NOT system metrics)
+func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage) {
+	if !agent.Authenticated {
+		log.Printf("Unauthenticated metrics from %s", agent.RemoteAddr)
+		return
+	}
+
+	// Check message type
+	metricType, _ := msg.Data["metric_type"].(string)
+
+	// Handle new consolidated agent_metrics structure
+	if metricType == "agent_metrics" {
+
+		g.handleConsolidatedAgentMetrics(agent, msg)
+		return
+	}
+
+	// Legacy support for old message types
+	if metricType != "network" && metricType != "vpn" && metricType != "vpn_summary" && metricType != "" {
+		log.Printf("WARNING: Agent %s sent invalid metric type '%s' - only agent_metrics/VPN/network/vpn_summary metrics allowed from agents", agent.ID, metricType)
+		return
+	}
+
+	// Set default metric type for agents
+	if metricType == "" {
+		metricType = "vpn"
+		msg.Data["metric_type"] = "vpn"
+	}
+
+	// Mark as VPN metric from agent
+	msg.AgentID = agent.ID
+	if msg.Data == nil {
+		msg.Data = make(map[string]interface{})
+	}
+	msg.Data["source"] = "agent"
+	msg.Data["metric_category"] = "vpn_metrics"
+
+	agent.AddMetric(msg)
+
+	// Store latest VPN metrics for real-time forwarding to browser clients
+	agent.UpdateLatestMetrics(msg.Data)
+
+	// Forward ONLY actual VPN metrics to Frontend - check for VPN peer data
+	if g.hasVPNPeerData(msg.Data) {
+		g.forwardVPNMetricsToFrontend(agent.ID, msg.Data)
+	}
+
+	// Write to database when buffer is full
+	if len(agent.MetricsBuffer) >= g.config.MetricsWriteBuffer {
+		metrics := agent.GetAndClearMetrics()
+		g.flushMetrics(agent.ID, metrics)
+	}
+}
+
+// handleConsolidatedAgentMetrics processes the new consolidated metrics structure from agents
+func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg GatewayMessage) {
+	// Mark message as from agent
+	msg.AgentID = agent.ID
+	if msg.Data == nil {
+		msg.Data = make(map[string]interface{})
+	}
+	msg.Data["source"] = "agent"
+
+	// Extract VPN metrics from consolidated structure
+	if vpnRaw, hasVpnKey := msg.Data["vpn"]; hasVpnKey {
+		if vpnData, exists := vpnRaw.(map[string]interface{}); exists {
+			// Extract summary data for Frontend
+			if summary, summaryExists := vpnData["summary"].(map[string]interface{}); summaryExists {
+
+				// Create clean message for frontend forwarding
+				frontendMessage := map[string]interface{}{
+					"metric_type":     "agent_metrics",
+					"timestamp":       msg.Timestamp,
+					"agent_id":        agent.ID,
+					"location":        msg.Data["location"],
+					"connected_peers": summary["connected_peers"],
+					"total_peers":     summary["total_peers"],
+					"latency":         summary["latency"],
+					"throughput":      summary["throughput"],
+					"packet_loss":     summary["packet_loss"],
+				}
+
+				// Also include interfaces data
+				if interfacesRaw, interfacesKeyExist := vpnData["interfaces"]; interfacesKeyExist {
+					if interfaces, interfacesExist := interfacesRaw.([]interface{}); interfacesExist {
+						frontendMessage["vpn_interfaces"] = interfaces
+					} else {
+					}
+				} else {
+				}
+
+				// Forward to all browser clients
+				g.forwardConsolidatedMetricsToFrontend(agent.ID, frontendMessage)
+			}
+		} else {
+		}
+	} else {
+	}
+
+	// REMOVED: Redundant second VPN metrics forwarding that was causing duplicate agent_metrics messages
+	// First message (frontendMessage) already contains complete VPN data with vpn_interfaces
+
+	// Store metrics in agent buffer
+	agent.AddMetric(msg)
+
+	// Write to database when buffer is full
+	if len(agent.MetricsBuffer) >= g.config.MetricsWriteBuffer {
+		metrics := agent.GetAndClearMetrics()
+		g.flushMetrics(agent.ID, metrics)
+	}
+}

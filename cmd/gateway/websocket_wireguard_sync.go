@@ -1,0 +1,134 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+)
+
+// handleWireGuardSync processes encrypted WireGuard interface sync from agent
+func (g *Gateway) handleWireGuardSync(agent *AgentConnection, msg GatewayMessage) {
+	// Convert message data to InterfaceSyncPayload
+	payloadData, err := convertToInterfaceSyncPayload(msg.Data)
+	if err != nil {
+		log.Printf("ERROR: Failed to parse WireGuard sync payload from agent %s: %v", agent.ID, err)
+		return
+	}
+
+	// Validate agent ID matches
+	if payloadData.AgentID != agent.ID {
+		log.Printf("ERROR: Agent ID mismatch in WireGuard sync - expected %s, got %s", agent.ID, payloadData.AgentID)
+		return
+	}
+
+	// Store encrypted interface data in database
+	if err := g.storeEncryptedInterface(payloadData); err != nil {
+		log.Printf("ERROR: Failed to store encrypted WireGuard interface from agent %s: %v", agent.ID, err)
+		return
+	}
+
+	log.Printf("SUCCESS: Stored encrypted WireGuard interface %s from agent %s with %d peers",
+		payloadData.InterfaceName, agent.ID, len(payloadData.Peers))
+}
+
+// convertToInterfaceSyncPayload converts map data to InterfaceSyncPayload struct
+func convertToInterfaceSyncPayload(data map[string]interface{}) (InterfaceSyncPayload, error) {
+	// Use JSON marshaling/unmarshaling for type conversion
+	jsonData, err := json.Marshal(data)
+	if err != nil {
+		return InterfaceSyncPayload{}, fmt.Errorf("failed to marshal data: %w", err)
+	}
+
+	var payload InterfaceSyncPayload
+	if err := json.Unmarshal(jsonData, &payload); err != nil {
+		return InterfaceSyncPayload{}, fmt.Errorf("failed to unmarshal to InterfaceSyncPayload: %w", err)
+	}
+
+	return payload, nil
+}
+
+// storeEncryptedInterface stores interface with encrypted keys in database
+func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		return fmt.Errorf("database manager not available")
+	}
+
+	db := g.dbManager.GetDB()
+
+	// Begin transaction
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Upsert interface with encrypted private key
+	var interfaceID int
+	err = tx.QueryRow(`
+		INSERT INTO wireguard_interfaces (
+			agent_id, interface_name, interface_type, listen_port, private_key_encrypted,
+			public_key, address, dns, mtu, pre_up, post_up, pre_down, post_down,
+			config_file_path, config_file_mtime, status, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
+			interface_type = EXCLUDED.interface_type,
+			listen_port = EXCLUDED.listen_port,
+			private_key_encrypted = EXCLUDED.private_key_encrypted,
+			public_key = EXCLUDED.public_key,
+			address = EXCLUDED.address,
+			dns = EXCLUDED.dns,
+			mtu = EXCLUDED.mtu,
+			pre_up = EXCLUDED.pre_up,
+			post_up = EXCLUDED.post_up,
+			pre_down = EXCLUDED.pre_down,
+			post_down = EXCLUDED.post_down,
+			config_file_path = EXCLUDED.config_file_path,
+			config_file_mtime = EXCLUDED.config_file_mtime,
+			status = EXCLUDED.status,
+			updated_at = EXCLUDED.updated_at
+		RETURNING id`,
+		payload.AgentID, payload.InterfaceName, payload.InterfaceType,
+		payload.ListenPort, payload.PrivateKeyEncrypted, payload.PublicKey,
+		strings.Join(payload.Address, ","), strings.Join(payload.DNS, ","),
+		payload.MTU, payload.PreUp, payload.PostUp, payload.PreDown, payload.PostDown,
+		payload.ConfigFilePath, payload.ConfigFileMTime, payload.Status, time.Now(),
+	).Scan(&interfaceID)
+
+	if err != nil {
+		return fmt.Errorf("failed to save interface: %w", err)
+	}
+
+	// Delete existing peers for this interface
+	_, err = tx.Exec("DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to delete existing peers: %w", err)
+	}
+
+	// Insert peers with encrypted preshared keys
+	for _, peer := range payload.Peers {
+		_, err = tx.Exec(`
+			INSERT INTO wireguard_peers (
+				interface_id, public_key, peer_name, preshared_key_encrypted,
+				endpoint, allowed_ips, persistent_keepalive, peer_type,
+				last_handshake, rx_bytes, tx_bytes, is_connected, latency_ms,
+				created_at, updated_at
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+			interfaceID, peer.PublicKey, peer.PeerName, peer.PresharedKeyEncrypted,
+			peer.Endpoint, strings.Join(peer.AllowedIPs, ","), peer.PersistentKeepalive,
+			peer.PeerType, peer.LastHandshake, peer.RxBytes, peer.TxBytes,
+			peer.IsConnected, peer.LatencyMs, time.Now(), time.Now(),
+		)
+		if err != nil {
+			return fmt.Errorf("failed to save peer %s: %w", peer.PublicKey, err)
+		}
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	return nil
+}
