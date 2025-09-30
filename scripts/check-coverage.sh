@@ -42,15 +42,15 @@ fi
 # Check if required system tools are available
 check_system_deps() {
     local missing_tools=()
-    
+
     if ! command -v iptables >/dev/null 2>&1; then
         missing_tools+=("iptables")
     fi
-    
+
     if ! command -v wg >/dev/null 2>&1; then
         missing_tools+=("wireguard-tools")
     fi
-    
+
     if [ ${#missing_tools[@]} -gt 0 ]; then
         echo "Warning: Missing system dependencies: ${missing_tools[*]}"
         echo "Some integration tests may be skipped"
@@ -92,17 +92,17 @@ if [ "$COVERAGE_INT" -lt "$THRESHOLD" ]; then
     echo "Coverage check failed!"
     echo "Current: ${COVERAGE}%, Required: ${THRESHOLD}%"
     echo ""
-    
+
     # Generate HTML report for debugging
     go tool cover -html="$COVERAGE_FILE" -o "$COVERAGE_HTML"
     echo "Coverage report generated: $COVERAGE_HTML"
     echo ""
-    
+
     # Show uncovered areas
     echo "=== Uncovered Functions ==="
     go tool cover -func="$COVERAGE_FILE" | grep -E '0\.0%|[0-4][0-9]\.[0-9]%' | head -10
     echo ""
-    
+
     exit 1
 else
     echo "Coverage check passed: ${COVERAGE}%"

@@ -16,23 +16,23 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref<string | null>(null)
   const isInitialized = ref(false)
   const tokenExpirationTimer = ref<NodeJS.Timeout | null>(null)
-  
+
   // Router instance
   const router = useRouter()
-  
+
   // Computed
   const isAuthenticated = computed(() => !!token.value && !!user.value)
-  
+
   const userRoles = computed(() => user.value?.roles || [])
-  
+
   const hasRole = computed(() => (role: string) => {
     return userRoles.value.includes(role)
   })
-  
+
   const hasPermission = computed(() => (permission: string) => {
     return user.value?.permissions?.includes(permission) || false
   })
-  
+
   // MFA state
   const requiresMFA = ref(false)
   const intermediateToken = ref<string | null>(null)
@@ -44,7 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const parts = token.split('.')
       if (parts.length !== 3) return null
-      
+
       const payload = parts[1]
       const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
       return JSON.parse(decoded)
@@ -92,14 +92,14 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(credentials: LoginCredentials) {
     isLoading.value = true
     error.value = null
-    
+
     try {
       const response = await authService.login(credentials)
-      
+
       if (!response.success) {
         throw new Error(response.message)
       }
-      
+
       // Check if MFA is required
       if (response.requires_mfa) {
         requiresMFA.value = true
@@ -108,7 +108,7 @@ export const useAuthStore = defineStore('auth', () => {
         preferredMFAMethod.value = response.preferred_method || (availableMFAMethods.value.length > 0 ? availableMFAMethods.value[0] : '')
         return response
       }
-      
+
       // Complete login
       await completeLogin(response)
       return response
@@ -123,10 +123,10 @@ export const useAuthStore = defineStore('auth', () => {
   async function verifyMFA(method: string, code: string) {
     isLoading.value = true
     error.value = null
-    
+
     try {
       let response
-      
+
       if (method === 'totp') {
         response = await authService.verifyTOTP(intermediateToken.value!, code)
       } else if (method === 'backup-code') {
@@ -134,7 +134,7 @@ export const useAuthStore = defineStore('auth', () => {
       } else if (method === 'passkey') {
         // For passkey MFA, we need to trigger WebAuthn authentication
         const { passkeyApi } = await import('@/services/passkeyApi.js')
-        
+
         // Extract user info from intermediate token to get email/userID
         let userIdentifier = ''
         try {
@@ -148,24 +148,24 @@ export const useAuthStore = defineStore('auth', () => {
         } catch (error) {
           console.error('JWT token parsing error:', error)
         }
-        
+
         if (!userIdentifier) {
           throw new Error('Invalid token - unable to extract user identifier')
         }
-        
+
         // Perform passkey authentication
         const passkeyResponse = await passkeyApi.authenticateWithPasskey(userIdentifier)
-        
+
         // If successful, return the passkey response
         response = passkeyResponse
       } else {
         throw new Error('Unsupported MFA method')
       }
-      
+
       if (!response.success) {
         throw new Error(response.message)
       }
-      
+
       // Complete login with MFA token
       await completeLogin({
         success: true,
@@ -174,13 +174,13 @@ export const useAuthStore = defineStore('auth', () => {
         user: response.user || null,
         message: response.message
       })
-      
+
       // Reset MFA state
       requiresMFA.value = false
       intermediateToken.value = null
       availableMFAMethods.value = []
       preferredMFAMethod.value = ''
-      
+
       return response
     } catch (err: any) {
       error.value = err.message || 'MFA verification failed'
@@ -193,7 +193,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function loginWithPasskey(loginData: any) {
     isLoading.value = true
     error.value = null
-    
+
     try {
       // Complete login with passkey data
       await completeLogin(loginData)
@@ -211,17 +211,17 @@ export const useAuthStore = defineStore('auth', () => {
     token.value = response.token
     refreshToken.value = response.refresh_token
     user.value = response.user
-    
+
     // Save to localStorage
     localStorage.setItem('auth-token', response.token)
     localStorage.setItem('refresh-token', response.refresh_token)
     localStorage.setItem('user', JSON.stringify(response.user))
-    
+
     // Set up automatic logout timer based on token expiration
     if (response.token) {
       setTokenExpirationTimer(response.token)
     }
-    
+
     // Load user avatar if not already included in response
     if (!response.user?.avatar) {
       try {
@@ -230,12 +230,12 @@ export const useAuthStore = defineStore('auth', () => {
         console.warn('Failed to load user avatar:', error)
       }
     }
-    
+
     // Redirect to intended route or dashboard
     const redirect = router.currentRoute.value.query.redirect as string
     router.push(redirect || '/dashboard')
   }
-  
+
   async function logout(skipApiCall = false) {
     try {
       // Call logout API only if not skipping and token exists
@@ -250,22 +250,22 @@ export const useAuthStore = defineStore('auth', () => {
         clearTimeout(tokenExpirationTimer.value)
         tokenExpirationTimer.value = null
       }
-      
+
       // Clear local state
       user.value = null
       token.value = null
       refreshToken.value = null
-      
+
       // Clear localStorage
       localStorage.removeItem('auth-token')
       localStorage.removeItem('refresh-token')
       localStorage.removeItem('user')
-      
+
       // Force page refresh to ensure clean state for WebAuthn
       window.location.href = '/login'
     }
   }
-  
+
   // Silent logout for when tokens are already invalidated (e.g., after JWT rotation)
   function silentLogout() {
     // Clear expiration timer
@@ -273,38 +273,38 @@ export const useAuthStore = defineStore('auth', () => {
       clearTimeout(tokenExpirationTimer.value)
       tokenExpirationTimer.value = null
     }
-    
+
     // Clear local state without API call
     user.value = null
     token.value = null
     refreshToken.value = null
-    
+
     // Clear localStorage
     localStorage.removeItem('auth-token')
     localStorage.removeItem('refresh-token')
     localStorage.removeItem('user')
-    
+
     // Force page refresh to ensure clean state for WebAuthn
     window.location.href = '/login'
   }
-  
+
   async function register(userData: any) {
     isLoading.value = true
     error.value = null
-    
+
     try {
       // TODO: Implement CreateUser gRPC call
       // const response = await grpcAuthService.register(userData)
-      
+
       // For now, just throw an error
       throw new Error('Registration not yet implemented')
-      
+
       // Auto-login after registration
       // await login({
       //   email: userData.email,
       //   password: userData.password
       // })
-      
+
       // return response
     } catch (err: any) {
       error.value = err.message || 'Registration failed'
@@ -313,27 +313,27 @@ export const useAuthStore = defineStore('auth', () => {
       isLoading.value = false
     }
   }
-  
+
   async function refreshAccessToken() {
     if (!refreshToken.value) {
       throw new Error('No refresh token available')
     }
-    
+
     try {
       const response = await authService.refreshToken(refreshToken.value)
-      
+
       token.value = response.token
       refreshToken.value = response.refresh_token
-      
+
       // Update localStorage
       localStorage.setItem('auth-token', response.token)
       localStorage.setItem('refresh-token', response.refresh_token)
-      
+
       // Set up new expiration timer for refreshed token
       if (response.token) {
         setTokenExpirationTimer(response.token)
       }
-      
+
       return response
     } catch (err) {
       // Refresh failed, logout user
@@ -341,18 +341,18 @@ export const useAuthStore = defineStore('auth', () => {
       throw err
     }
   }
-  
+
   async function updateProfile(profileData: Partial<User>) {
     isLoading.value = true
     error.value = null
-    
+
     try {
       // Update local user data immediately for UI responsiveness
       if (user.value) {
         user.value = { ...user.value, ...profileData }
         localStorage.setItem('user', JSON.stringify(user.value))
       }
-      
+
       return true
     } catch (err: any) {
       error.value = err.message || 'Profile update failed'
@@ -361,15 +361,15 @@ export const useAuthStore = defineStore('auth', () => {
       isLoading.value = false
     }
   }
-  
+
   async function changePassword(oldPassword: string, newPassword: string) {
     isLoading.value = true
     error.value = null
-    
+
     try {
       // TODO: Implement ChangePassword gRPC call
       throw new Error('Password change not yet implemented')
-      
+
       // await grpcAuthService.changePassword(oldPassword, newPassword, token.value!)
       // return true
     } catch (err: any) {
@@ -379,16 +379,16 @@ export const useAuthStore = defineStore('auth', () => {
       isLoading.value = false
     }
   }
-  
+
   // Load user avatar from API
   async function loadUserAvatar() {
     if (!user.value || !token.value) return
-    
+
     try {
       // Use standardized apiRequest for authenticated API calls
       const { apiRequest } = await import('@/config/api')
       const data = await apiRequest('/api/v1/user/avatar')
-      
+
       if (data.success && data.avatar && user.value) {
         user.value.avatar = data.avatar
         localStorage.setItem('user', JSON.stringify(user.value))
@@ -405,18 +405,18 @@ export const useAuthStore = defineStore('auth', () => {
     if (!storedToken) {
       throw new Error('No token found')
     }
-    
+
     token.value = storedToken
-    
+
     try {
       // Try to get user profile from API
       const { apiRequest } = await import('@/config/api')
       const response = await apiRequest('/api/v1/user/profile')
-      
+
       if (response.success && response.data) {
         user.value = response.data
         localStorage.setItem('user', JSON.stringify(response.data))
-        
+
         // Set up expiration timer for loaded token
         setTokenExpirationTimer(storedToken)
       } else {
@@ -436,19 +436,19 @@ export const useAuthStore = defineStore('auth', () => {
     if (isInitialized.value) {
       return // Already initialized, don't run again
     }
-    
+
     const storedToken = localStorage.getItem('auth-token')
     const storedRefreshToken = localStorage.getItem('refresh-token')
     const storedUser = localStorage.getItem('user')
-    
-    
+
+
     if (storedToken && storedUser) {
       token.value = storedToken
       refreshToken.value = storedRefreshToken
-      
+
       try {
         user.value = JSON.parse(storedUser)
-        
+
         // Set up expiration timer for existing token
         setTokenExpirationTimer(storedToken)
       } catch (err) {
@@ -462,12 +462,12 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.removeItem('user')
       }
     }
-    
+
     isInitialized.value = true
   }
-  
+
   // NOTE: initAuth() is called by router, not on store creation to prevent loops
-  
+
   return {
     // State
     user,
@@ -479,13 +479,13 @@ export const useAuthStore = defineStore('auth', () => {
     availableMFAMethods,
     preferredMFAMethod,
     isInitialized,
-    
+
     // Computed
     isAuthenticated,
     userRoles,
     hasRole,
     hasPermission,
-    
+
     // Actions
     login,
     loginWithPasskey,

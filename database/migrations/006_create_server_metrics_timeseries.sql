@@ -6,19 +6,19 @@
 CREATE TABLE IF NOT EXISTS server_metrics_timeseries (
     -- Primary timestamp - timestamptz for timezone awareness
     timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    
+
     -- Server identification
     server_id VARCHAR(255) NOT NULL DEFAULT 'localhost',
     hostname VARCHAR(255) NOT NULL DEFAULT 'unknown',
     agent_id VARCHAR(255) NOT NULL,
-    
+
     -- CPU Metrics (optimized for dashboard display)
     cpu_usage_percent DECIMAL(5,2) NOT NULL DEFAULT 0.0 CHECK (cpu_usage_percent >= 0 AND cpu_usage_percent <= 100),
     cpu_cores INTEGER NOT NULL DEFAULT 1,
     cpu_load_avg_1m DECIMAL(6,2) DEFAULT 0.0,
     cpu_load_avg_5m DECIMAL(6,2) DEFAULT 0.0,
     cpu_load_avg_15m DECIMAL(6,2) DEFAULT 0.0,
-    
+
     -- Memory Metrics (optimized for dashboard display)
     memory_usage_percent DECIMAL(5,2) NOT NULL DEFAULT 0.0 CHECK (memory_usage_percent >= 0 AND memory_usage_percent <= 100),
     memory_total_mb BIGINT NOT NULL DEFAULT 0,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS server_metrics_timeseries (
     memory_free_mb BIGINT DEFAULT 0,
     memory_cached_mb BIGINT DEFAULT 0,
     memory_buffers_mb BIGINT DEFAULT 0,
-    
+
     -- Disk Metrics
     disk_usage_percent DECIMAL(5,2) DEFAULT 0.0 CHECK (disk_usage_percent >= 0 AND disk_usage_percent <= 100),
     disk_total_gb BIGINT DEFAULT 0,
@@ -35,58 +35,58 @@ CREATE TABLE IF NOT EXISTS server_metrics_timeseries (
     disk_available_gb BIGINT DEFAULT 0,
     disk_io_read_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
     disk_io_write_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
-    
+
     -- Network Metrics (aggregated across all interfaces)
     network_rx_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
     network_tx_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
     network_total_connections INTEGER DEFAULT 0,
     network_established_connections INTEGER DEFAULT 0,
-    
-    -- System Metrics  
+
+    -- System Metrics
     processes_total INTEGER DEFAULT 0,
     processes_running INTEGER DEFAULT 0,
     processes_sleeping INTEGER DEFAULT 0,
     system_uptime_seconds BIGINT DEFAULT 0,
-    
+
     -- VPN Metrics (if applicable)
     vpn_active_connections INTEGER DEFAULT 0,
     vpn_total_peers INTEGER DEFAULT 0,
     vpn_throughput_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
     vpn_latency_ms DECIMAL(8,2) DEFAULT 0.0,
-    
+
     -- Metadata
     collection_source VARCHAR(50) DEFAULT 'agent',
     data_quality_score DECIMAL(3,2) DEFAULT 1.0 CHECK (data_quality_score >= 0 AND data_quality_score <= 1.0),
-    
+
     -- Primary key ensures uniqueness per server per timestamp
     PRIMARY KEY (timestamp, server_id, agent_id)
 );
 
 -- Performance indexes for dashboard queries
 -- Index for latest metrics per server (most common query)
-CREATE INDEX IF NOT EXISTS idx_server_metrics_latest 
+CREATE INDEX IF NOT EXISTS idx_server_metrics_latest
     ON server_metrics_timeseries (server_id, timestamp DESC);
 
 -- Index for agent-specific queries
-CREATE INDEX IF NOT EXISTS idx_server_metrics_agent_time 
+CREATE INDEX IF NOT EXISTS idx_server_metrics_agent_time
     ON server_metrics_timeseries (agent_id, timestamp DESC);
 
 -- Index for hostname lookups
-CREATE INDEX IF NOT EXISTS idx_server_metrics_hostname_time 
+CREATE INDEX IF NOT EXISTS idx_server_metrics_hostname_time
     ON server_metrics_timeseries (hostname, timestamp DESC);
 
 -- Index for time-range queries (dashboard historical views)
-CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range 
+CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range
     ON server_metrics_timeseries (timestamp DESC, server_id);
 
 -- Partial index for recent data (last 24 hours) - most dashboard queries
-CREATE INDEX IF NOT EXISTS idx_server_metrics_recent 
+CREATE INDEX IF NOT EXISTS idx_server_metrics_recent
     ON server_metrics_timeseries (server_id, timestamp DESC)
     WHERE timestamp >= NOW() - INTERVAL '24 hours';
 
 -- View for latest server metrics (useful for dashboard current values)
 CREATE OR REPLACE VIEW server_metrics_latest AS
-SELECT DISTINCT ON (server_id) 
+SELECT DISTINCT ON (server_id)
     server_id,
     hostname,
     agent_id,
@@ -111,7 +111,7 @@ ORDER BY server_id, timestamp DESC;
 
 -- View for dashboard chart data (last 1 hour with 5-second intervals)
 CREATE OR REPLACE VIEW server_metrics_dashboard_1h AS
-SELECT 
+SELECT
     server_id,
     hostname,
     timestamp,
@@ -132,18 +132,18 @@ RETURNS INTEGER AS $$
 DECLARE
     deleted_count INTEGER;
 BEGIN
-    DELETE FROM server_metrics_timeseries 
+    DELETE FROM server_metrics_timeseries
     WHERE timestamp < NOW() - (retention_days || ' days')::INTERVAL;
-    
+
     GET DIAGNOSTICS deleted_count = ROW_COUNT;
-    
+
     RAISE NOTICE 'Deleted % old server metrics records older than % days', deleted_count, retention_days;
     RETURN deleted_count;
 END;
 $$ LANGUAGE plpgsql;
 
 -- Trigger function to update data quality score based on null values
-CREATE OR REPLACE FUNCTION calculate_data_quality_score() 
+CREATE OR REPLACE FUNCTION calculate_data_quality_score()
 RETURNS TRIGGER AS $$
 DECLARE
     null_count INTEGER := 0;
@@ -156,11 +156,11 @@ BEGIN
     IF NEW.disk_usage_percent IS NULL THEN null_count := null_count + 1; END IF;
     IF NEW.network_rx_mb_per_sec IS NULL THEN null_count := null_count + 1; END IF;
     IF NEW.network_tx_mb_per_sec IS NULL THEN null_count := null_count + 1; END IF;
-    
+
     -- Calculate quality score (1.0 = perfect, 0.0 = no data)
     score := (total_fields - null_count)::DECIMAL / total_fields;
     NEW.data_quality_score := GREATEST(score, 0.0);
-    
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

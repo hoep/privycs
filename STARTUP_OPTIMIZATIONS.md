@@ -13,7 +13,7 @@ The `privycs-start.sh` script has been optimized for **100-300x faster startup t
 # Always rebuilds binaries (10-30 seconds)
 make build-all > /dev/null 2>&1
 
-# Always reinstalls npm dependencies  
+# Always reinstalls npm dependencies
 npm install
 ```
 
@@ -138,7 +138,7 @@ cd frontend && npm install
 - Memory: 500MB+ during builds
 - Disk I/O: Intensive compilation
 
-**After:**  
+**After:**
 - CPU: Minimal (file system checks only)
 - Memory: <10MB for checks
 - Disk I/O: Minimal metadata reads
@@ -247,7 +247,7 @@ run: ./privycs-start.sh
 
 ### v0.6.1.34 - September 2024
 - ✅ **Added:** Intelligent binary detection
-- ✅ **Added:** Development mode with rebuild detection  
+- ✅ **Added:** Development mode with rebuild detection
 - ✅ **Added:** Smart frontend dependency checking
 - ✅ **Improved:** 100-300x faster startup times
 - ✅ **Improved:** Better error messages and user guidance

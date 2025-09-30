@@ -1,9 +1,9 @@
 # Privycs Authentication System Implementation Plan
 
-**Version:** 1.0.0  
-**Date:** September 22, 2025  
-**Status:** Implementation Plan  
-**Security Level:** Enterprise Grade A+  
+**Version:** 1.0.0
+**Date:** September 22, 2025
+**Status:** Implementation Plan
+**Security Level:** Enterprise Grade A+
 
 ---
 
@@ -19,7 +19,7 @@ This document outlines the implementation of enterprise-grade JWT authentication
 
 ### Compliance Standards
 - **SOC 2 Type II** - Security Controls Implementation
-- **ISO 27001** - Information Security Management  
+- **ISO 27001** - Information Security Management
 - **GDPR** - Data Subject Rights and Privacy by Design
 - **OWASP Top 10** - Complete vulnerability protection
 
@@ -72,14 +72,14 @@ CREATE TABLE IF NOT EXISTS user_totp_secrets (
     verified BOOLEAN DEFAULT false,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     last_used TIMESTAMP,
-    
+
     UNIQUE(user_id)
 );
 
 CREATE INDEX idx_totp_user_id ON user_totp_secrets(user_id);
 ```
 
-### Passkey Credentials Table  
+### Passkey Credentials Table
 ```sql
 CREATE TABLE IF NOT EXISTS user_passkeys (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS user_passkeys (
     sign_count BIGINT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     last_used TIMESTAMP,
-    
+
     UNIQUE(credential_id)
 );
 
@@ -128,17 +128,17 @@ type JWTClaims struct {
     Email         string    `json:"email"`
     Role          string    `json:"role"`
     SessionID     string    `json:"session_id"`
-    
+
     // Multi-Factor Authentication claims
     MFAVerified   bool      `json:"mfa_verified"`
     MFAMethods    []string  `json:"mfa_methods"`     // ["totp", "passkey"]
     PasskeyUsed   bool      `json:"passkey_used"`
     SecurityLevel string    `json:"security_level"`  // "basic", "mfa", "passkey"
-    
+
     // Security metadata
     IPAddress     string    `json:"ip_address"`
     UserAgent     string    `json:"user_agent"`
-    
+
     // Standard JWT claims
     jwt.StandardClaims
 }
@@ -149,7 +149,7 @@ type JWTClaims struct {
 // Layer 1: Rate Limiting (per IP/user)
 func RateLimitMiddleware() middleware
 
-// Layer 2: JWT Token Validation  
+// Layer 2: JWT Token Validation
 func JWTAuthMiddleware() middleware
 
 // Layer 3: Multi-Factor Authentication
@@ -186,7 +186,7 @@ GET /api/v1/protected -> Requires mfa_verified: true
 ### Critical Admin Endpoints (Admin Role + MFA Required)
 ```
 POST   /api/v1/config/privycs/system        // System configuration changes
-POST   /api/v1/config/privycs/security      // Security policy changes  
+POST   /api/v1/config/privycs/security      // Security policy changes
 POST   /api/v1/admin/reload-certs           // Certificate management
 POST   /api/v1/server/settings/security     // Security settings
 ```
@@ -379,7 +379,7 @@ GET    /health                              // Health check
 
 ### Unit Tests (90%+ Coverage Required)
 - JWT token generation/validation
-- Password hashing/verification  
+- Password hashing/verification
 - Role authorization logic
 - Rate limiting functions
 
@@ -477,7 +477,7 @@ GET    /health                              // Health check
 3. Session management validation
 4. Access control verification
 
-### Performance Validation  
+### Performance Validation
 1. Load testing with 1000+ concurrent users
 2. Authentication latency measurement
 3. Database performance optimization
@@ -516,13 +516,13 @@ GET    /health                              // Health check
 ## IMPLEMENTATION TIMELINE
 
 ### Immediate Implementation (Phase 1-2)
-**Duration:** 2-4 hours  
-**Priority:** CRITICAL - Security vulnerability remediation  
+**Duration:** 2-4 hours
+**Priority:** CRITICAL - Security vulnerability remediation
 **Goal:** Eliminate unauthorized API access
 
 ### Complete MFA Implementation (Phase 1-6)
-**Duration:** 8-12 hours (1.5-2 days)  
-**Priority:** HIGH - Enterprise security compliance  
+**Duration:** 8-12 hours (1.5-2 days)
+**Priority:** HIGH - Enterprise security compliance
 **Goal:** Full multi-factor authentication with TOTP and Passkey support
 
 ### Dependencies
@@ -541,7 +541,7 @@ GET    /health                              // Health check
 
 ### Success Metrics
 - ✅ Zero unauthorized API access within 4 hours
-- ✅ TOTP MFA operational within 8 hours  
+- ✅ TOTP MFA operational within 8 hours
 - ✅ Passkey authentication within 12 hours
 - ✅ Full enterprise compliance within 2 days
 

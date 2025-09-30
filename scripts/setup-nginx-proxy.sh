@@ -146,20 +146,20 @@ sudo systemctl enable privycs-ssl-deploy.service
 # Check if we should obtain SSL certificates
 if [[ "${1:-}" == "--obtain-ssl" ]]; then
     log "Obtaining SSL certificates..."
-    
+
     # Check if domain is properly configured
     read -p "Enter your domain (default: privycs.com): " DOMAIN
     DOMAIN=${DOMAIN:-privycs.com}
-    
+
     read -p "Enter your email for Let's Encrypt: " EMAIL
-    
+
     if [[ -z "$EMAIL" ]]; then
         error "Email is required for Let's Encrypt"
     fi
-    
+
     # Start Nginx to handle ACME challenge
     sudo systemctl start nginx
-    
+
     # Obtain certificate
     log "Requesting SSL certificate for $DOMAIN..."
     sudo certbot certonly \
@@ -170,16 +170,16 @@ if [[ "${1:-}" == "--obtain-ssl" ]]; then
         --no-eff-email \
         -d "$DOMAIN" \
         -d "*.${DOMAIN}"
-    
+
     # Deploy the certificate
     sudo systemctl start privycs-ssl-deploy.service
-    
+
     log "SSL certificate obtained and deployed successfully!"
 else
     # Start Nginx without SSL first
     log "Starting Nginx..."
     sudo systemctl start nginx
-    
+
     log "Nginx proxy setup completed!"
     log ""
     log "Next steps:"

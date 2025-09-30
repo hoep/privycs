@@ -13,7 +13,7 @@
           The page you're looking for doesn't exist or has been moved.
         </p>
       </div>
-      
+
       <div class="space-y-4">
         <router-link
           to="/dashboard"
@@ -21,7 +21,7 @@
         >
           Back to Dashboard
         </router-link>
-        
+
         <button
           @click="goBack"
           class="btn bg-surface hover:bg-surface-secondary text-text border border-border ml-4"

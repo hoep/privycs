@@ -61,10 +61,10 @@ func (km *AgentKeyManager) getActiveKeyForAgent(agentID string) (string, error) 
 	var encryptedKey string
 
 	query := `
-		SELECT encryption_key_encrypted 
-		FROM agent_encryption_keys 
+		SELECT encryption_key_encrypted
+		FROM agent_encryption_keys
 		WHERE agent_id = $1 AND is_active = true
-		ORDER BY key_version DESC 
+		ORDER BY key_version DESC
 		LIMIT 1`
 
 	err := km.getDB().QueryRow(query, agentID).Scan(&encryptedKey)
@@ -109,9 +109,9 @@ func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error
 
 	// Store in database
 	query := `
-		INSERT INTO agent_encryption_keys 
+		INSERT INTO agent_encryption_keys
 		(agent_id, encryption_key_encrypted, key_version, created_at, last_used, last_rotated, is_active)
-		VALUES ($1, $2, 
+		VALUES ($1, $2,
 			COALESCE((SELECT MAX(key_version) FROM agent_encryption_keys WHERE agent_id = $3), 0) + 1,
 			NOW(), NOW(), NOW(), true)`
 
@@ -185,8 +185,8 @@ func (km *AgentKeyManager) decryptKey(encryptedKey string) (string, error) {
 // updateKeyLastUsed updates the last used timestamp for an agent's key
 func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
 	query := `
-		UPDATE agent_encryption_keys 
-		SET last_used = NOW() 
+		UPDATE agent_encryption_keys
+		SET last_used = NOW()
 		WHERE agent_id = $1 AND is_active = true`
 
 	_, err := km.getDB().Exec(query, agentID)
@@ -200,8 +200,8 @@ func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
 // deactivateOldKeys deactivates old keys for an agent
 func (km *AgentKeyManager) deactivateOldKeys(agentID string) error {
 	query := `
-		UPDATE agent_encryption_keys 
-		SET is_active = false 
+		UPDATE agent_encryption_keys
+		SET is_active = false
 		WHERE agent_id = $1 AND is_active = true`
 
 	_, err := km.getDB().Exec(query, agentID)
@@ -211,7 +211,7 @@ func (km *AgentKeyManager) deactivateOldKeys(agentID string) error {
 // logKeyAction logs key management actions for audit trail
 func (km *AgentKeyManager) logKeyAction(agentID, action string, keyVersion int, details map[string]interface{}) {
 	query := `
-		INSERT INTO agent_encryption_key_audit 
+		INSERT INTO agent_encryption_key_audit
 		(agent_id, action, key_version, timestamp, details)
 		VALUES ($1, $2, $3, NOW(), $4)`
 

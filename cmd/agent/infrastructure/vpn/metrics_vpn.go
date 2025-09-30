@@ -148,7 +148,7 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromDB() []VPNInterface
 	}
 
 	rows, err := ws.db.Query(`
-		SELECT 
+		SELECT
 			i.interface_name,
 			i.interface_type,
 			i.status,
@@ -291,7 +291,7 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromDB() VPNTrafficMetric
 	}
 
 	err := ws.db.QueryRow(`
-		SELECT 
+		SELECT
 			COALESCE(SUM(rx_bytes), 0) as total_rx,
 			COALESCE(SUM(tx_bytes), 0) as total_tx
 		FROM wireguard_peers p
@@ -703,8 +703,8 @@ func (ws *MetricsWebSocketService) isRecentHandshake(handshakeStr string) bool {
 	case strings.Contains(parts[1], "minute"):
 		return true
 	case strings.Contains(parts[1], "hour"):
-		// Active if less than 3 hours
-		if value <= 3 {
+		// Active if less than 2 hours (more strict threshold)
+		if value < 2 {
 			return true
 		}
 		return false

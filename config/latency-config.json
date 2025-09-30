@@ -5,7 +5,7 @@
   },
   "providers": {
     "microsoft": "www.microsoft.com",
-    "google": "www.google.com", 
+    "google": "www.google.com",
     "cloudflare": "1.1.1.1"
   },
   "monitoring": {

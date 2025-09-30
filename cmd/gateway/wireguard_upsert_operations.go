@@ -43,15 +43,15 @@ type WireGuardPeer struct {
 func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (*WireGuardInterface, error) {
 	query := `
 		INSERT INTO wireguard_interfaces (
-			agent_id, interface_name, listen_port, address, 
-			private_key_encrypted, public_key, dns_servers, status, 
+			agent_id, interface_name, listen_port, address,
+			private_key_encrypted, public_key, dns_servers, status,
 			created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, 
+			$1, $2, $3, $4, $5, $6, $7, $8,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		)
-		ON CONFLICT (agent_id, interface_name) 
-		DO UPDATE SET 
+		ON CONFLICT (agent_id, interface_name)
+		DO UPDATE SET
 			listen_port = EXCLUDED.listen_port,
 			address = EXCLUDED.address,
 			private_key_encrypted = EXCLUDED.private_key_encrypted,
@@ -93,15 +93,15 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardPeer, error) {
 	query := `
 		INSERT INTO wireguard_peers (
-			interface_id, public_key, peer_name, preshared_key, 
-			endpoint, allowed_ips, persistent_keepalive, peer_type, 
+			interface_id, public_key, peer_name, preshared_key,
+			endpoint, allowed_ips, persistent_keepalive, peer_type,
 			is_connected, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		)
 		ON CONFLICT (interface_id, public_key)
-		DO UPDATE SET 
+		DO UPDATE SET
 			peer_name = EXCLUDED.peer_name,
 			preshared_key = EXCLUDED.preshared_key,
 			endpoint = EXCLUDED.endpoint,
@@ -222,8 +222,8 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 	}
 
 	query := fmt.Sprintf(`
-		DELETE FROM wireguard_peers 
-		WHERE interface_id = $1 
+		DELETE FROM wireguard_peers
+		WHERE interface_id = $1
 		  AND public_key NOT IN (%s)
 		RETURNING public_key`,
 		string(placeholders[0]))
@@ -258,9 +258,9 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 // GetWireGuardInterface retrieves a WireGuard interface by agent and name
 func (dm *DatabaseManager) GetWireGuardInterface(agentID, interfaceName string) (*WireGuardInterface, error) {
 	query := `
-		SELECT id, agent_id, interface_name, listen_port, address, 
+		SELECT id, agent_id, interface_name, listen_port, address,
 			   public_key, dns_servers, status, created_at, updated_at
-		FROM wireguard_interfaces 
+		FROM wireguard_interfaces
 		WHERE agent_id = $1 AND interface_name = $2`
 
 	var iface WireGuardInterface
@@ -290,11 +290,11 @@ func (dm *DatabaseManager) GetWireGuardInterface(agentID, interfaceName string) 
 // GetWireGuardPeers retrieves all peers for a WireGuard interface
 func (dm *DatabaseManager) GetWireGuardPeers(interfaceID int) ([]WireGuardPeer, error) {
 	query := `
-		SELECT id, interface_id, public_key, peer_name, endpoint, 
+		SELECT id, interface_id, public_key, peer_name, endpoint,
 			   allowed_ips, persistent_keepalive, peer_type, is_connected,
 			   created_at, updated_at
-		FROM wireguard_peers 
-		WHERE interface_id = $1 
+		FROM wireguard_peers
+		WHERE interface_id = $1
 		ORDER BY created_at ASC`
 
 	rows, err := dm.GetDB().Query(query, interfaceID)

@@ -55,51 +55,51 @@ detect_os() {
         print_error "Cannot detect operating system"
         exit 1
     fi
-    
+
     print_status "Detected OS: $OS $VERSION"
 }
 
 # Function to install PostgreSQL 16 on CentOS/RHEL
 install_postgresql_centos() {
     print_status "Installing PostgreSQL $PG_VERSION on CentOS/RHEL..."
-    
+
     # Install EPEL repository if not already installed
     print_status "Installing EPEL repository..."
     sudo dnf install -y epel-release 2>/dev/null || sudo yum install -y epel-release
-    
+
     # Install PostgreSQL official repository
     print_status "Adding PostgreSQL official repository..."
     sudo dnf install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-$(rpm -E %{rhel})-x86_64/pgdg-redhat-repo-latest.noarch.rpm 2>/dev/null || \
     sudo yum install -y https://download.postgresql.org/pub/repos/yum/reporpms/EL-$(rpm -E %{rhel})-x86_64/pgdg-redhat-repo-latest.noarch.rpm
-    
+
     # Install PostgreSQL 16
     print_status "Installing PostgreSQL $PG_VERSION..."
     sudo dnf install -y postgresql$PG_VERSION-server postgresql$PG_VERSION postgresql$PG_VERSION-contrib 2>/dev/null || \
     sudo yum install -y postgresql$PG_VERSION-server postgresql$PG_VERSION postgresql$PG_VERSION-contrib
-    
+
     # Initialize database
     print_status "Initializing PostgreSQL database..."
     sudo /usr/pgsql-$PG_VERSION/bin/postgresql-$PG_VERSION-setup initdb
-    
+
     # Start and enable PostgreSQL service
     print_status "Starting PostgreSQL service..."
     sudo systemctl start postgresql-$PG_VERSION
     sudo systemctl enable postgresql-$PG_VERSION
-    
+
     # Open firewall for PostgreSQL (optional, for local connections)
     if systemctl is-active --quiet firewalld; then
         print_status "Configuring firewall for PostgreSQL..."
         sudo firewall-cmd --permanent --add-service=postgresql
         sudo firewall-cmd --reload
     fi
-    
+
     print_success "PostgreSQL $PG_VERSION installed successfully"
 }
 
 # Function to configure PostgreSQL
 configure_postgresql() {
     print_status "Configuring PostgreSQL..."
-    
+
     # Generate random password if not provided
     if [[ -z "$DB_PASSWORD" ]]; then
         DB_PASSWORD=$(openssl rand -base64 32)
@@ -108,21 +108,21 @@ configure_postgresql() {
         chmod 600 ~/.privycs_db_credentials
         print_warning "Password saved to ~/.privycs_db_credentials"
     fi
-    
+
     # Create database and user
     print_status "Creating database and user..."
     sudo -u postgres psql -c "CREATE DATABASE $DB_NAME;" 2>/dev/null || print_warning "Database $DB_NAME already exists"
     sudo -u postgres psql -c "CREATE USER $DB_USER WITH ENCRYPTED PASSWORD '$DB_PASSWORD';" 2>/dev/null || print_warning "User $DB_USER already exists"
     sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE $DB_NAME TO $DB_USER;"
     sudo -u postgres psql -c "ALTER USER $DB_USER CREATEDB;"
-    
+
     # Configure PostgreSQL for application access
     PG_DATA_DIR="/var/lib/pgsql/$PG_VERSION/data"
-    
+
     # Backup original configuration
     sudo cp "$PG_DATA_DIR/postgresql.conf" "$PG_DATA_DIR/postgresql.conf.backup"
     sudo cp "$PG_DATA_DIR/pg_hba.conf" "$PG_DATA_DIR/pg_hba.conf.backup"
-    
+
     # Update postgresql.conf for performance
     print_status "Optimizing PostgreSQL configuration..."
     sudo tee -a "$PG_DATA_DIR/postgresql.conf" > /dev/null <<EOF
@@ -167,18 +167,18 @@ EOF
     # Update pg_hba.conf for local connections
     print_status "Updating authentication configuration..."
     sudo sed -i '/^local.*all.*all.*peer$/a local   '$DB_NAME'    '$DB_USER'                     md5' "$PG_DATA_DIR/pg_hba.conf"
-    
+
     # Restart PostgreSQL to apply configuration
     print_status "Restarting PostgreSQL to apply configuration..."
     sudo systemctl restart postgresql-$PG_VERSION
-    
+
     print_success "PostgreSQL configuration completed"
 }
 
 # Function to verify installation
 verify_installation() {
     print_status "Verifying PostgreSQL installation..."
-    
+
     # Check service status
     if systemctl is-active --quiet postgresql-$PG_VERSION; then
         print_success "PostgreSQL service is running"
@@ -186,7 +186,7 @@ verify_installation() {
         print_error "PostgreSQL service is not running"
         return 1
     fi
-    
+
     # Test database connection
     export PGPASSWORD="$DB_PASSWORD"
     if /usr/pgsql-$PG_VERSION/bin/psql -h localhost -U "$DB_USER" -d "$DB_NAME" -c "SELECT version();" > /dev/null 2>&1; then
@@ -197,7 +197,7 @@ verify_installation() {
         print_error "Database connection test failed"
         return 1
     fi
-    
+
     # Display connection info
     print_success "Installation completed successfully!"
     echo ""
@@ -218,21 +218,21 @@ main() {
     echo "Privycs PostgreSQL 16 Installation"
     echo "=================================="
     echo ""
-    
+
     check_root
     detect_os
-    
+
     # Validate OS
     if [[ "$OS" != "centos" && "$OS" != "rhel" && "$OS" != "rocky" && "$OS" != "almalinux" ]]; then
         print_error "This script is for CentOS/RHEL/Rocky/AlmaLinux only"
         print_status "For other distributions, use the appropriate script"
         exit 1
     fi
-    
+
     install_postgresql_centos
     configure_postgresql
     verify_installation
-    
+
     echo ""
     print_success "PostgreSQL 16 bare metal installation completed!"
 }

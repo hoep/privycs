@@ -9,7 +9,7 @@ Aktuelle Lösung ist zu restriktiv - User können ihre eigene Konfiguration nich
 
 ```
 Stage 1: Config Preview (Safe Data)      | No Password Required
-Stage 2: Full Config Display             | Password Required  
+Stage 2: Full Config Display             | Password Required
 Stage 3: Config Download/QR Generation   | Password + 2FA Required
 ```
 
@@ -23,7 +23,7 @@ func ConfigPreviewHandler(w http.ResponseWriter, r *http.Request) {
     peerID := mux.Vars(r)["id"]
     peer := db.GetPeer(peerID)
     server := db.GetServerConfig()
-    
+
     // Generate config WITHOUT private key (safe to display)
     previewConfig := fmt.Sprintf(`[Interface]
 PrivateKey = ******************************** (hidden for security)
@@ -49,14 +49,14 @@ PersistentKeepalive = %d
         peer.Name,
         server.Name,
     )
-    
+
     response := ConfigPreviewResponse{
         Preview:     previewConfig,
         IsComplete:  false,
         PeerName:    peer.Name,
         LastUpdated: peer.UpdatedAt,
     }
-    
+
     json.NewEncoder(w).Encode(response)
 }
 ```
@@ -71,7 +71,7 @@ func FullConfigHandler(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "Invalid request", 400)
         return
     }
-    
+
     // 1. Verify user password
     user := GetCurrentUser(r)
     if !auth.VerifyPassword(user.ID, req.Password) {
@@ -80,15 +80,15 @@ func FullConfigHandler(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "Invalid password", 401)
         return
     }
-    
+
     // 2. Rate limiting for password attempts
     if !rateLimiter.Allow("config_access:"+user.ID, 3, time.Hour) {
         http.Error(w, "Too many attempts, try again later", 429)
         return
     }
-    
+
     peerID := mux.Vars(r)["id"]
-    
+
     // 3. Decrypt and generate full config
     peer := db.GetPeer(peerID)
     masterKey := os.Getenv("PRIVYCS_MASTER_KEY")
@@ -97,16 +97,16 @@ func FullConfigHandler(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "Decryption failed", 500)
         return
     }
-    
+
     // 4. Log successful access
     security.LogConfigAccess(user.ID, peerID, r.RemoteAddr, "full_display")
-    
+
     // 5. Generate complete config
     fullConfig := generateCompleteConfig(peer, privateKey, server)
-    
+
     // 6. Clear private key from memory
     clearString(privateKey)
-    
+
     // 7. Return config with expiry timestamp
     response := FullConfigResponse{
         Config:      fullConfig,
@@ -114,7 +114,7 @@ func FullConfigHandler(w http.ResponseWriter, r *http.Request) {
         ExpiresAt:   time.Now().Add(5 * time.Minute), // Auto-hide after 5 min
         PeerName:    peer.Name,
     }
-    
+
     json.NewEncoder(w).Encode(response)
 }
 
@@ -139,21 +139,21 @@ type FullConfigResponse struct {
     <div class="config-preview">
       <h3>Configuration Preview</h3>
       <pre class="config-text">{{ configPreview }}</pre>
-      
+
       <!-- Show Full Config Button -->
       <div class="config-actions">
-        <button 
+        <button
           @click="showPasswordPrompt = true"
           class="btn-primary"
           :disabled="showingFullConfig"
         >
           {{ showingFullConfig ? 'Full Config Displayed' : 'Show Full Config' }}
         </button>
-        
+
         <button @click="downloadConfig" class="btn-secondary">
           Download .conf File
         </button>
-        
+
         <button @click="generateQR" class="btn-secondary">
           Generate QR Code
         </button>
@@ -165,22 +165,22 @@ type FullConfigResponse struct {
       <div class="modal">
         <h3>🔐 Enter Your Password</h3>
         <p>To view the complete configuration with private keys, please enter your account password:</p>
-        
+
         <form @submit.prevent="requestFullConfig">
-          <input 
-            type="password" 
-            v-model="password" 
+          <input
+            type="password"
+            v-model="password"
             placeholder="Your account password"
             class="password-input"
             required
           />
-          
+
           <div class="security-notice">
             <p>⚠️ The full configuration contains sensitive private keys</p>
             <p>✅ Config will auto-hide after 5 minutes</p>
             <p>✅ Only you can see this on your session</p>
           </div>
-          
+
           <div class="modal-actions">
             <button type="submit" class="btn-primary" :disabled="loading">
               {{ loading ? 'Verifying...' : 'Show Full Config' }}
@@ -201,9 +201,9 @@ type FullConfigResponse struct {
           Auto-hiding in {{ timeRemaining }} seconds
         </div>
       </div>
-      
+
       <pre class="config-text sensitive">{{ fullConfig }}</pre>
-      
+
       <div class="config-actions">
         <button @click="copyToClipboard" class="btn-primary">
           📋 Copy to Clipboard
@@ -212,7 +212,7 @@ type FullConfigResponse struct {
           🙈 Hide Config
         </button>
       </div>
-      
+
       <div class="security-footer">
         <p>🔒 This configuration contains your private keys</p>
         <p>⚠️ Do not share or screenshot this content</p>
@@ -258,7 +258,7 @@ async function loadConfigPreview() {
 
 async function requestFullConfig() {
   loading.value = true
-  
+
   try {
     const response = await fetch(`/api/v1/peers/${props.peerId}/config/full`, {
       method: 'POST',
@@ -270,7 +270,7 @@ async function requestFullConfig() {
         password: password.value
       })
     })
-    
+
     if (!response.ok) {
       if (response.status === 401) {
         throw new Error('Invalid password')
@@ -279,18 +279,18 @@ async function requestFullConfig() {
       }
       throw new Error('Failed to load configuration')
     }
-    
+
     const data = await response.json()
     fullConfig.value = data.config
     expiresAt.value = new Date(data.expires_at)
-    
+
     showingFullConfig.value = true
     showPasswordPrompt.value = false
     password.value = ''
-    
+
     // Start auto-hide countdown
     startAutoHide()
-    
+
   } catch (error) {
     alert(error.message)
   } finally {
@@ -304,7 +304,7 @@ function startAutoHide() {
   hideTimer = setTimeout(() => {
     hideFullConfig()
   }, hideDelay)
-  
+
   // Update countdown display
   countdownTimer = setInterval(() => {
     timeRemaining.value = Math.max(0, Math.floor((expiresAt.value.getTime() - Date.now()) / 1000))
@@ -317,7 +317,7 @@ function startAutoHide() {
 function hideFullConfig() {
   showingFullConfig.value = false
   fullConfig.value = ''
-  
+
   if (hideTimer) {
     clearTimeout(hideTimer)
     hideTimer = null
@@ -403,12 +403,12 @@ func ConfigAccessRateLimit(userID string) bool {
     if !rateLimiter.Allow("config_password:"+userID, 3, time.Hour) {
         return false
     }
-    
+
     // Max 10 full config views per day
     if !rateLimiter.Allow("config_view:"+userID, 10, 24*time.Hour) {
         return false
     }
-    
+
     return true
 }
 
@@ -426,18 +426,18 @@ func LogConfigAccess(userID, peerID, ip, action string) {
             "action":     action,
         },
     }
-    
+
     db.SaveAuditLog(log)
 }
 ```
 
 ## Vorteile dieser Lösung:
 
-✅ **User-Friendly**: User können ihre Config sehen und verstehen  
-✅ **Sicher**: Private Keys nur nach Passwort-Eingabe  
-✅ **Auto-Hide**: Config verschwindet automatisch nach 5 Minuten  
-✅ **Rate Limited**: Schutz vor Brute-Force  
-✅ **Audit Trail**: Alle Zugriffe werden protokolliert  
-✅ **Progressive Security**: Gestufte Sicherheitsebenen je nach Sensibilität  
+✅ **User-Friendly**: User können ihre Config sehen und verstehen
+✅ **Sicher**: Private Keys nur nach Passwort-Eingabe
+✅ **Auto-Hide**: Config verschwindet automatisch nach 5 Minuten
+✅ **Rate Limited**: Schutz vor Brute-Force
+✅ **Audit Trail**: Alle Zugriffe werden protokolliert
+✅ **Progressive Security**: Gestufte Sicherheitsebenen je nach Sensibilität
 
 Der User sieht zuerst eine sichere Vorschau, kann aber bei Bedarf (mit Passwort) die vollständige Konfiguration einsehen!

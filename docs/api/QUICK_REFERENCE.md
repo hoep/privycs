@@ -1,7 +1,7 @@
 # Privycs API Gateway - Quick Reference
 
-**Version:** v2.0.1  
-**Generated:** 2025-09-03T19:58:10Z  
+**Version:** v2.0.1
+**Generated:** 2025-09-03T19:58:10Z
 
 ## Essential Endpoints
 
@@ -36,4 +36,3 @@ curl -H "Authorization: Bearer <jwt_token>" /api/v1/admin/users
 | 403 | Forbidden | Insufficient permissions |
 | 429 | Too Many Requests | Rate limit exceeded |
 | 500 | Internal Server Error | Server error |
-

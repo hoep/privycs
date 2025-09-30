@@ -7,19 +7,19 @@
 
 -- Interface Update/Insert basierend auf (agent_id, interface_name)
 INSERT INTO wireguard_interfaces (
-    agent_id, 
-    interface_name, 
-    listen_port, 
-    address, 
-    private_key, 
-    public_key, 
-    dns_servers, 
-    status, 
-    created_at, 
+    agent_id,
+    interface_name,
+    listen_port,
+    address,
+    private_key,
+    public_key,
+    dns_servers,
+    status,
+    created_at,
     updated_at
 ) VALUES (
     $1, -- agent_id
-    $2, -- interface_name  
+    $2, -- interface_name
     $3, -- listen_port
     $4, -- address
     $5, -- private_key
@@ -29,8 +29,8 @@ INSERT INTO wireguard_interfaces (
     CURRENT_TIMESTAMP,
     CURRENT_TIMESTAMP
 )
-ON CONFLICT (agent_id, interface_name) 
-DO UPDATE SET 
+ON CONFLICT (agent_id, interface_name)
+DO UPDATE SET
     listen_port = EXCLUDED.listen_port,
     address = EXCLUDED.address,
     private_key = EXCLUDED.private_key,
@@ -41,7 +41,7 @@ DO UPDATE SET
 RETURNING id, interface_name, status;
 
 -- ===========================================
--- WIREGUARD PEER UPSERT PATTERN  
+-- WIREGUARD PEER UPSERT PATTERN
 -- ===========================================
 
 -- Peer Update/Insert basierend auf (interface_id, public_key)
@@ -71,7 +71,7 @@ INSERT INTO wireguard_peers (
     CURRENT_TIMESTAMP
 )
 ON CONFLICT (interface_id, public_key)
-DO UPDATE SET 
+DO UPDATE SET
     peer_name = EXCLUDED.peer_name,
     preshared_key = EXCLUDED.preshared_key,
     endpoint = EXCLUDED.endpoint,
@@ -88,7 +88,7 @@ RETURNING id, public_key, peer_name, is_connected;
 
 -- Für mehrere Peers gleichzeitig (z.B. Interface-weite Updates)
 WITH peer_updates AS (
-    SELECT 
+    SELECT
         unnest($1::int[]) as interface_id,
         unnest($2::text[]) as public_key,
         unnest($3::text[]) as peer_name,
@@ -100,7 +100,7 @@ INSERT INTO wireguard_peers (interface_id, public_key, peer_name, endpoint, allo
 SELECT interface_id, public_key, peer_name, endpoint, allowed_ips, is_connected, CURRENT_TIMESTAMP
 FROM peer_updates
 ON CONFLICT (interface_id, public_key)
-DO UPDATE SET 
+DO UPDATE SET
     peer_name = EXCLUDED.peer_name,
     endpoint = EXCLUDED.endpoint,
     allowed_ips = EXCLUDED.allowed_ips,
@@ -112,8 +112,8 @@ DO UPDATE SET
 -- ===========================================
 
 -- Entfernt verwaiste Peers (nicht mehr in der neuen Konfiguration)
-DELETE FROM wireguard_peers 
-WHERE interface_id = $1 
+DELETE FROM wireguard_peers
+WHERE interface_id = $1
   AND public_key NOT IN (
     SELECT unnest($2::text[]) -- Array der aktuellen public_keys
   );
@@ -127,7 +127,7 @@ BEISPIEL 1: Interface aktualisieren/erstellen
 */
 -- EXECUTE upsert_interface('agent-privycs-dev', 'wg0', 51820, '10.8.0.1/24', 'priv_key', 'pub_key', '1.1.1.1,8.8.8.8', 'active');
 
-/*  
+/*
 BEISPIEL 2: Peer aktualisieren/erstellen
 */
 -- EXECUTE upsert_peer(1, 'peer_public_key', 'Mobile Client', NULL, '192.168.1.100:51820', '10.8.0.2/32', 25, 'mobile', true);
@@ -136,7 +136,7 @@ BEISPIEL 2: Peer aktualisieren/erstellen
 BEISPIEL 3: Komplette Interface-Konfiguration synchronisieren
 */
 -- 1. Interface upserten
--- 2. Alle Peers des Interfaces upserten  
+-- 2. Alle Peers des Interfaces upserten
 -- 3. Verwaiste Peers entfernen (die nicht mehr in der Config sind)
 
 -- ===========================================

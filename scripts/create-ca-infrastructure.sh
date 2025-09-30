@@ -90,9 +90,9 @@ echo "Gateway certificate created and signed"
 create_agent_cert() {
     local agent_id="$1"
     local agent_hostname="$2"
-    
+
     echo "Creating certificate for Agent: $agent_id ($agent_hostname)"
-    
+
     openssl genrsa -out "$CERTS_DIR/agent-$agent_id.key" 2048
     chmod 600 "$CERTS_DIR/agent-$agent_id.key"
 
@@ -125,13 +125,13 @@ EOF
 
     # Generate Agent CSR
     openssl req -new -key "$CERTS_DIR/agent-$agent_id.key" -out "$CERTS_DIR/agent-$agent_id.csr" -config "$CERTS_DIR/agent-$agent_id.conf"
-    
+
     # Sign Agent Certificate with Root CA
     openssl x509 -req -in "$CERTS_DIR/agent-$agent_id.csr" -CA "$CA_DIR/privycs-root-ca.crt" -CAkey "$CA_DIR/privycs-root-ca.key" -CAcreateserial -out "$CERTS_DIR/agent-$agent_id.crt" -days "$CERT_VALIDITY" -extensions agent_ext -extfile "$CERTS_DIR/agent-$agent_id.conf"
-    
+
     # Cleanup CSR
     rm -f "$CERTS_DIR/agent-$agent_id.csr" "$CERTS_DIR/agent-$agent_id.conf"
-    
+
     echo "Agent certificate created: agent-$agent_id.crt"
 }
 

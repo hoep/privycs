@@ -1,0 +1,149 @@
+package main
+
+import (
+	"context"
+	"os/exec"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// parallelPingWithTimeout - Execute pings in parallel with hard timeout
+func (c *WSMetricsCollector) parallelPingWithTimeout(peers []string) map[string]float64 {
+	results := make(map[string]float64)
+	resultsMu := sync.Mutex{}
+
+	// Limit concurrent pings
+	maxConcurrent := 20
+	if len(peers) < maxConcurrent {
+		maxConcurrent = len(peers)
+	}
+
+	sem := make(chan struct{}, maxConcurrent)
+	var wg sync.WaitGroup
+
+	// Create context with 2 second total timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	for _, peer := range peers {
+		wg.Add(1)
+		go func(ip string) {
+			defer wg.Done()
+
+			// Acquire semaphore
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			// Create ping with 500ms timeout
+			pingCtx, pingCancel := context.WithTimeout(ctx, 500*time.Millisecond)
+			defer pingCancel()
+
+			// Use ping with context
+			cmd := exec.CommandContext(pingCtx, "ping", "-c", "1", "-W", "1", ip)
+			output, err := cmd.Output()
+
+			if err == nil {
+				// Parse latency
+				if latency := c.parseLatencyFromOutput(string(output)); latency > 0 {
+					resultsMu.Lock()
+					results[ip] = latency
+					resultsMu.Unlock()
+				}
+			}
+		}(peer)
+	}
+
+	// Wait for all or timeout
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// All completed
+	case <-ctx.Done():
+		// Timeout reached
+	}
+
+	return results
+}
+
+// parseLatencyFromOutput - Extract latency from ping output
+func (c *WSMetricsCollector) parseLatencyFromOutput(output string) float64 {
+	lines := strings.Split(output, "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
+					return latency
+				}
+			}
+		}
+	}
+	return 0
+}
+
+// collectPeerLatency pings a peer's IP to measure latency
+func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
+	if allowedIPs == "" || allowedIPs == "(none)" {
+		return 0.0
+	}
+
+	// Extract first IP from allowed IPs
+	ips := strings.Split(allowedIPs, ",")
+	for _, ip := range ips {
+		ip = strings.TrimSpace(ip)
+		var targetIP string
+
+		if strings.Contains(ip, "/32") {
+			// Single host IP - use directly
+			targetIP = strings.Split(ip, "/")[0]
+		} else if strings.Contains(ip, "/24") {
+			// Network range - ping gateway (.1)
+			networkIP := strings.Split(ip, "/")[0]
+			if strings.HasSuffix(networkIP, ".0") {
+				targetIP = strings.TrimSuffix(networkIP, ".0") + ".1"
+			}
+		}
+
+		if targetIP != "" {
+			return c.pingIP(targetIP)
+		}
+	}
+
+	return 0.0
+}
+
+// pingIP pings an IP address and returns latency in milliseconds
+func (c *WSMetricsCollector) pingIP(ip string) float64 {
+	cmd := exec.Command("ping", "-c", "1", "-W", "2", ip)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0.0
+	}
+
+	// Parse ping output for latency
+	// Look for "time=X.Xms" pattern
+	outputStr := string(output)
+	lines := strings.Split(outputStr, "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				timeStr = strings.TrimSuffix(timeStr, "ms")
+				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
+					return latency
+				}
+			}
+		}
+	}
+
+	return 0.0
+}

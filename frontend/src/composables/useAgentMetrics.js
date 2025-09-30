@@ -4,7 +4,7 @@ import { apiRequest } from '@/config/api.js'
 /**
  * Vue 3 Composable for database-based agent VPN metrics
  * Provides reactive data for agent summary, VPN aggregated metrics, and agent status
- * 
+ *
  * Implementation features:
  * - HTTP API-based data fetching (not WebSocket)
  * - Configurable auto-refresh intervals
@@ -129,7 +129,7 @@ export function useAgentMetrics(options = {}) {
       // Process results
       results.forEach((result, index) => {
         const key = promiseKeys[index]
-        
+
         if (result.status === 'fulfilled') {
           // Update reactive data based on key
           switch (key) {
@@ -201,7 +201,7 @@ export function useAgentMetrics(options = {}) {
     error.value = null
     isInitialLoad.value = true
     isLoading.value = false
-    
+
     if (config.autoRefresh) {
       startAutoRefresh()
     }
@@ -231,7 +231,7 @@ export function useAgentMetrics(options = {}) {
       wireguard_endpoints: agentSummary.value.wireguard_endpoints || 0,
       openvpn_endpoints: agentSummary.value.openvpn_endpoints || 0,
       last_updated: agentSummary.value.timestamp || null,
-      
+
       // Health indicators
       health: {
         agent_connectivity: (agentSummary.value.total_agents || 0) / Math.max(agentSummary.value.total_agents || 1, 1),
@@ -254,7 +254,7 @@ export function useAgentMetrics(options = {}) {
       peak_connections: 0, // Not available in current API
       availability_percentage: vpnAggregated.value.total_bandwidth_mbps > 0 ? 100 : 0, // Approximate based on bandwidth
       last_updated: vpnAggregated.value.timestamp || null,
-      
+
       // Metrics Flow Information
       metrics_flow: vpnAggregated.value.metrics_flow || {
         status: 'disconnected',
@@ -262,7 +262,7 @@ export function useAgentMetrics(options = {}) {
         seconds_since_update: 0,
         healthy: false
       },
-      
+
       // Formatted values
       formatted: {
         total_throughput: formatThroughput(vpnAggregated.value.total_bandwidth_mbps * 1024 * 1024 / 8), // Convert Mbps to bytes/sec
@@ -288,7 +288,7 @@ export function useAgentMetrics(options = {}) {
       warning_count: 0, // Not available in current API
       critical_count: 0, // Not available in current API
       last_updated: agentStatus.value.timestamp || null,
-      
+
       // Status breakdown
       status_breakdown: {
         online: onlineAgents.length,
@@ -358,8 +358,8 @@ export function useAgentMetrics(options = {}) {
 
     return {
       score: Math.max(0, Math.min(100, healthScore)),
-      status: healthScore > 80 ? 'excellent' : 
-              healthScore > 60 ? 'good' : 
+      status: healthScore > 80 ? 'excellent' :
+              healthScore > 60 ? 'good' :
               healthScore > 40 ? 'warning' : 'critical',
       issues
     }
@@ -385,7 +385,7 @@ export function useAgentMetrics(options = {}) {
   onMounted(() => {
     // Initial data fetch
     fetchAllMetrics()
-    
+
     // Start auto-refresh if enabled
     if (config.autoRefresh) {
       startAutoRefresh()
@@ -400,7 +400,7 @@ export function useAgentMetrics(options = {}) {
   // Helper functions
   function formatThroughput(bytesPerSecond) {
     if (bytesPerSecond === 0) return '0 B/s'
-    
+
     const k = 1024
     const sizes = ['B/s', 'KB/s', 'MB/s', 'GB/s', 'TB/s']
     const i = Math.floor(Math.log(bytesPerSecond) / Math.log(k))
@@ -423,7 +423,7 @@ export function useAgentMetrics(options = {}) {
 
   function formatMetricsFlowStatus(metricsFlow) {
     if (!metricsFlow) return 'Disconnected'
-    
+
     if (metricsFlow.healthy) {
       return `${metricsFlow.seconds_since_update}s`
     } else {

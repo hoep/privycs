@@ -16,7 +16,7 @@ security:
     access_token_expiry: "1h"
     refresh_token_expiry: "168h" # 7 days
     issuer: "privycs-api-gateway"
-    
+
   cors:
     allowed_origins:
       - "http://localhost:3000"
@@ -28,7 +28,7 @@ security:
     expose_headers: ["X-Request-ID"]
     allow_credentials: true
     max_age: 300
-    
+
   rate_limiting:
     enabled: true
     requests_per_minute: 100
@@ -46,7 +46,7 @@ database:
   max_open_conns: 25
   max_idle_conns: 5
   conn_max_lifetime: "1h"
-  
+
 # Cache Configuration
 cache:
   driver: "redis"
@@ -56,20 +56,20 @@ cache:
   db: 0
   max_retries: 3
   pool_size: 10
-  
-# Message Queue Configuration  
+
+# Message Queue Configuration
 message_queue:
   driver: "nats"
   url: "nats://localhost:4222"
   cluster_id: "privycs-cluster"
   client_id: "api-gateway"
-  
+
 # Logging Configuration
 logging:
   level: "debug"
   format: "json"
   output: "stdout"
-  
+
 # Monitoring Configuration
 monitoring:
   enabled: true
@@ -79,34 +79,34 @@ monitoring:
   health_check:
     enabled: true
     path: "/health"
-    
+
 # Services Configuration
 services:
   user_service:
     url: "http://localhost:8081"
     timeout: "10s"
     retries: 3
-    
+
   vpn_service:
-    url: "http://localhost:8082" 
+    url: "http://localhost:8082"
     timeout: "10s"
     retries: 3
-    
+
   security_service:
     url: "http://localhost:8083"
-    timeout: "10s" 
+    timeout: "10s"
     retries: 3
-    
+
   monitoring_service:
     url: "http://localhost:8084"
     timeout: "10s"
     retries: 3
-    
+
   analytics_service:
     url: "http://localhost:8085"
     timeout: "10s"
     retries: 3
-    
+
 # Development Settings
 development:
   auto_migrate: true

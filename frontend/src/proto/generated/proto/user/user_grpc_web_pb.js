@@ -1364,4 +1364,3 @@ proto.privycs.user.v1.UserServicePromiseClient.prototype.healthCheck =
 
 
 module.exports = proto.privycs.user.v1;
-

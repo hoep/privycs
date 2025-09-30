@@ -65,7 +65,7 @@ const emailSent = ref(false)
 
 const handleSubmit = async () => {
   isLoading.value = true
-  
+
   try {
     // TODO: Implement forgot password logic
     await new Promise(resolve => setTimeout(resolve, 1000)) // Mock delay

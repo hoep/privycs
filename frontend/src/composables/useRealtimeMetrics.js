@@ -4,7 +4,7 @@ import { buildWSUrl } from '@/config/api.js'
 /**
  * Vue 3 Composable for real-time metrics via WebSocket
  * Provides reactive system metrics from Agent with automatic reconnection
- * 
+ *
  * Implementation features:
  * - Automatic reconnection with exponential backoff
  * - Error handling and status tracking
@@ -15,7 +15,7 @@ import { buildWSUrl } from '@/config/api.js'
 export function useRealtimeMetrics(options = {}) {
   // NO hardcoded URLs - use dynamic configuration from buildWSUrl
   const wsUrl = buildWSUrl('/ws/metrics')
-  
+
   // Configuration
   const config = {
     url: options.url || wsUrl,
@@ -56,9 +56,9 @@ export function useRealtimeMetrics(options = {}) {
   // Processed metrics - computed for performance
   const metrics = computed(() => {
     if (!gatewaySystemMetrics.value && !networkMetrics.value && !vpnMetrics.value) return null
-    
+
     // Process metrics data
-    
+
     // Structure the metrics properly for the components
     return {
       agent: {
@@ -74,7 +74,7 @@ export function useRealtimeMetrics(options = {}) {
         disk_usage: gatewaySystemMetrics.value.disk_usage || 0,
         load_average: gatewaySystemMetrics.value.load_average || 0,
         uptime_seconds: gatewaySystemMetrics.value.uptime_seconds || 0,
-        
+
         // Structured system properties
         cpu: {
           usage_percent: gatewaySystemMetrics.value.cpu_usage || 0,
@@ -105,26 +105,26 @@ export function useRealtimeMetrics(options = {}) {
           vpn_interfaces: vpnMetrics.value?.vpn_interfaces || [],
           total_traffic: 0,
           performance: {
-            packet_loss_percent: vpnMetrics.value?.packet_loss ? 
-              (typeof vpnMetrics.value.packet_loss === 'string' ? 
-                parseFloat(vpnMetrics.value.packet_loss.replace('%', '')) : 
+            packet_loss_percent: vpnMetrics.value?.packet_loss ?
+              (typeof vpnMetrics.value.packet_loss === 'string' ?
+                parseFloat(vpnMetrics.value.packet_loss.replace('%', '')) :
                 parseFloat(vpnMetrics.value.packet_loss)) : 0,
-            latency_ms: vpnMetrics.value?.latency ? 
-              (typeof vpnMetrics.value.latency === 'string' ? 
-                parseFloat(vpnMetrics.value.latency.replace('ms', '').trim()) : 
+            latency_ms: vpnMetrics.value?.latency ?
+              (typeof vpnMetrics.value.latency === 'string' ?
+                parseFloat(vpnMetrics.value.latency.replace('ms', '').trim()) :
                 parseFloat(vpnMetrics.value.latency)) : 0,
             availability_percent: 100
           },
           traffic: {
-            throughput_value: vpnMetrics.value?.throughput ? 
-              (typeof vpnMetrics.value.throughput === 'string' ? 
-                vpnMetrics.value.throughput.replace('/s', '') : 
+            throughput_value: vpnMetrics.value?.throughput ?
+              (typeof vpnMetrics.value.throughput === 'string' ?
+                vpnMetrics.value.throughput.replace('/s', '') :
                 String(vpnMetrics.value.throughput)) : '0 B',
             throughput_unit: '/s'
           }
         }
       } : null,
-      // Top-level network for DashboardView Statistics Cards compatibility  
+      // Top-level network for DashboardView Statistics Cards compatibility
       network: {
         bytes_received: gatewaySystemMetrics.value?.network_bytes_received || 0,
         bytes_sent: gatewaySystemMetrics.value?.network_bytes_sent || 0,
@@ -167,8 +167,8 @@ export function useRealtimeMetrics(options = {}) {
 
     return {
       score: Math.max(0, Math.min(100, healthScore)),
-      status: healthScore > 80 ? 'excellent' : 
-              healthScore > 60 ? 'good' : 
+      status: healthScore > 80 ? 'excellent' :
+              healthScore > 60 ? 'good' :
               healthScore > 40 ? 'warning' : 'critical',
       issues: getHealthIssues(cpu, memory, vpn)
     }
@@ -191,7 +191,7 @@ export function useRealtimeMetrics(options = {}) {
       },
       network: {
         totalTraffic: formatBytes(
-          (gatewaySystemMetrics.value.network_bytes_received || 0) + 
+          (gatewaySystemMetrics.value.network_bytes_received || 0) +
           (gatewaySystemMetrics.value.network_bytes_sent || 0)
         ),
         interfaces: 0, // SystemMetricsChecker doesn't provide interface count
@@ -209,9 +209,9 @@ export function useRealtimeMetrics(options = {}) {
         // USE REAL VPN METRICS - no fallback to system latency!
         throughput: vpnMetrics.value?.throughput || '0 B/s',
         latency: vpnMetrics.value?.latency || '0.0ms',
-        packetLoss: vpnMetrics.value?.packet_loss ? 
-          (typeof vpnMetrics.value.packet_loss === 'string' ? 
-            String(vpnMetrics.value.packet_loss).replace('%', '') : 
+        packetLoss: vpnMetrics.value?.packet_loss ?
+          (typeof vpnMetrics.value.packet_loss === 'string' ?
+            String(vpnMetrics.value.packet_loss).replace('%', '') :
             String(vpnMetrics.value.packet_loss)) : '0.0',
         availability: '100.00%',
         throughputTrend: (() => {
@@ -253,27 +253,27 @@ export function useRealtimeMetrics(options = {}) {
           const data = JSON.parse(event.data)
           if (data.data) {
           }
-          
+
           if (data.type === 'metrics') {
-            
+
             // ELIMINATED: This path was conflicting with agent_metrics path below
-            
+
             rawMetrics.value = data
             lastUpdate.value = new Date()
-            
+
             // Parse different metric types from the Gateway format
             const metricData = data.data  // Direct access since Gateway sends structured data
             if (metricData) {
               // Handle both direct and nested metric category/type extraction
               let metricCategory = metricData.metric_category
               let metricType = metricData.metric_type
-              
+
               // If not found at first level, check nested data level (for comprehensive Agent metrics)
               if (!metricCategory && metricData.data) {
                 metricCategory = metricData.data.metric_category
                 metricType = metricData.data.metric_type
               }
-              
+
               // COMPREHENSIVE agent_metrics analysis
               if (metricType === 'agent_metrics') {
                 const analysis = {
@@ -290,65 +290,65 @@ export function useRealtimeMetrics(options = {}) {
                   latency: metricData.latency,
                   hasPacketLoss: metricData.packet_loss !== undefined,
                   packetLoss: metricData.packet_loss,
-                  
+
                   // System Fields
                   hasSystem: !!metricData.system,
                   systemFields: metricData.system ? Object.keys(metricData.system) : [],
-                  
+
                   // Meta Fields
                   agentId: metricData.agent_id,
                   location: metricData.location,
                   timestamp: metricData.timestamp?.slice(-12), // last 12 chars
-                  
+
                   // Raw field count
                   totalFields: Object.keys(metricData).length,
                   allFields: Object.keys(metricData)
                 }
-                
-                
+
+
                 // Log interface details if present
                 // Log interface details if present
                 if (metricData.vpn_interfaces?.length > 0) {
                   // Interface details logged for debugging
                 }
               }
-              
+
               // SPECIAL HANDLING FOR AGENT_METRICS - check for VPN data inside
               if (metricType === 'agent_metrics' && !metricCategory) {
                 const hasVpnInterfaces = metricData.vpn_interfaces && Array.isArray(metricData.vpn_interfaces) && metricData.vpn_interfaces.length > 0
                 const hasConnectedPeers = metricData.connected_peers !== undefined && metricData.connected_peers !== null
-                
+
                 if (hasConnectedPeers || hasVpnInterfaces || metricData.throughput || metricData.latency) {
                   metricCategory = 'vpn_metrics'
                   if (hasVpnInterfaces) {
                   }
                 }
               }
-              
+
               // FORCE GATEWAY SYSTEM detection for Gateway's own metrics (has active_connections, hostname, etc.)
               if (!metricCategory && (metricData.active_connections !== undefined || metricData.hostname || metricData.cpu_cores || metricData.timestamp)) {
                 metricCategory = 'system_metrics'
                 metricType = 'gateway_system'
                 // Removed console spam for system metrics
               }
-              
+
               // FORCE VPN detection if we see VPN data but no category AND it's not already agent_metrics
               if (!metricCategory && metricType !== 'agent_metrics' && (metricData.connected_peers !== undefined || metricData.vpn_interfaces || metricData.throughput || metricData.packet_loss || metricData.latency)) {
                 metricCategory = 'vpn_metrics'
                 metricType = 'vpn'
                 // VPN metrics detected (but preserve agent_metrics type)
               }
-              
+
               // ADDITIONAL: Force VPN detection if we see source=agent (but preserve agent_metrics type)
               if (!metricCategory && metricType !== 'agent_metrics' && metricData.source === 'agent') {
                 metricCategory = 'vpn_metrics'
                 metricType = 'vpn'
                 // Agent source VPN metrics detected (but preserve agent_metrics type)
               }
-              
+
               // CONSOLIDATED VPN METRICS HANDLER - SINGLE SOURCE OF TRUTH
               if (metricType === 'agent_metrics' || metricCategory === 'vpn_metrics' || metricType === 'vpn') {
-                
+
                 // Extract agent's own system metrics separately (only for agent_metrics)
                 if (metricType === 'agent_metrics' && metricData.system) {
                   agentSystemMetrics.value = {
@@ -362,11 +362,11 @@ export function useRealtimeMetrics(options = {}) {
                     uptime_seconds: metricData.system.uptime_seconds,
                   }
                 }
-                
+
                 // UNIFIED VPN METRICS EXTRACTION - handles all VPN data sources
                 let vpnSummary = null
                 let vpnInterfaces = []
-                
+
                 // Priority 1: Direct agent_metrics structure
                 if (metricData.vpn && metricData.vpn.summary) {
                   vpnSummary = metricData.vpn.summary
@@ -382,11 +382,11 @@ export function useRealtimeMetrics(options = {}) {
                   vpnSummary = metricData.data.data
                   vpnInterfaces = metricData.data.data.vpn_interfaces || []
                 }
-                
+
                 if (vpnSummary) {
                   // PREVENT OVERWRITING with empty interfaces - only update if we have real interfaces or better data
                   const shouldUpdate = vpnInterfaces.length > 0 || !vpnMetrics.value?.vpn_interfaces?.length
-                  
+
                   if (shouldUpdate) {
                     const newVpnMetrics = {
                       connected_peers: vpnSummary.connected_peers,
@@ -399,26 +399,26 @@ export function useRealtimeMetrics(options = {}) {
                       packet_loss: vpnSummary.packet_loss,
                       latency: vpnSummary.latency
                     }
-                    
+
                     vpnMetrics.value = newVpnMetrics
-                    
+
                     if (vpnInterfaces.length > 0) {
                     }
                   }
                 }
-                
+
               } else {
-              
-              
+
+
               // Handle system metrics (from Gateway's SystemMetricsChecker)
               if (metricCategory === 'system_metrics' || metricType === 'system' || metricType === 'gateway_system') {
                 // Processing gateway system metrics (console spam removed)
-                
+
                 // Gateway system metrics - PRESERVE EXISTING VALUES and only update what's provided
                 if (!gatewaySystemMetrics.value) {
                   gatewaySystemMetrics.value = {}
                 }
-                
+
                 // Only update fields that are actually provided in this message
                 if (metricData.cpu_usage !== undefined) gatewaySystemMetrics.value.cpu_usage = metricData.cpu_usage
                 if (metricData.memory_usage !== undefined) gatewaySystemMetrics.value.memory_usage = metricData.memory_usage
@@ -435,11 +435,11 @@ export function useRealtimeMetrics(options = {}) {
                 if (metricData.network_packets_recv !== undefined) gatewaySystemMetrics.value.network_packets_recv = metricData.network_packets_recv
                 if (metricData.network_packets_sent !== undefined) gatewaySystemMetrics.value.network_packets_sent = metricData.network_packets_sent
                 if (metricData.external_latency !== undefined) gatewaySystemMetrics.value.external_latency = metricData.external_latency
-                
+
                 // Gateway system metrics updated
-                
+
               // ELIMINATED: Third competing VPN path - now handled by UNIFIED VPN HANDLER above
-                
+
               // Handle network interface metrics
               } else if (metricType === 'network') {
                 networkMetrics.value = {
@@ -458,7 +458,7 @@ export function useRealtimeMetrics(options = {}) {
               }
               }
             }
-            
+
           }
         } catch (error) {
           console.error('Error parsing WebSocket message:', error)
@@ -469,7 +469,7 @@ export function useRealtimeMetrics(options = {}) {
         isConnected.value = false
         isConnecting.value = false
         stopHeartbeat()
-        
+
 
         // Auto-reconnect if not intentionally closed (code 1000)
         // With infinite attempts, we keep trying unless explicitly disconnected
@@ -507,7 +507,7 @@ export function useRealtimeMetrics(options = {}) {
     if (reconnectTimer) return
 
     reconnectAttempts.value++
-    
+
     // More aggressive reconnection strategy
     let delay
     if (reconnectAttempts.value <= 3) {
@@ -520,8 +520,8 @@ export function useRealtimeMetrics(options = {}) {
       // After 10 attempts: cap at 30s but keep trying indefinitely
       delay = 30000
     }
-    
-    
+
+
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null
       connect()
@@ -537,15 +537,15 @@ export function useRealtimeMetrics(options = {}) {
 
   const startHeartbeat = () => {
     stopHeartbeat() // Clear any existing timer
-    
+
     // Use different intervals based on page visibility
     const interval = isPageVisible.value ? config.heartbeatInterval : config.backgroundHeartbeatInterval
-    
+
     heartbeatTimer = setInterval(() => {
       if (websocket && websocket.readyState === WebSocket.OPEN) {
         try {
-          websocket.send(JSON.stringify({ 
-            type: 'ping', 
+          websocket.send(JSON.stringify({
+            type: 'ping',
             timestamp: Date.now(),
             visibility: isPageVisible.value ? 'visible' : 'hidden'
           }))
@@ -553,7 +553,7 @@ export function useRealtimeMetrics(options = {}) {
         } catch (error) {
           console.warn('Failed to send heartbeat:', error)
           heartbeatMissedCount++
-          
+
           // If we miss too many heartbeats, force reconnection
           if (heartbeatMissedCount >= 3) {
             console.warn('Too many missed heartbeats, forcing reconnection')
@@ -586,10 +586,10 @@ export function useRealtimeMetrics(options = {}) {
   const handleVisibilityChange = () => {
     const wasVisible = isPageVisible.value
     isPageVisible.value = !document.hidden
-    
+
     if (!wasVisible && isPageVisible.value) {
       // Page became visible
-      
+
       if (wasConnectedBeforeHidden.value && !isConnected.value) {
         // We were connected before going to background but now we're not connected
         clearTimeout(visibilityTimer)
@@ -603,7 +603,7 @@ export function useRealtimeMetrics(options = {}) {
     } else if (wasVisible && !isPageVisible.value) {
       // Page became hidden
       wasConnectedBeforeHidden.value = isConnected.value
-      
+
       if (isConnected.value) {
         // Restart heartbeat with background interval
         startHeartbeat()
@@ -615,7 +615,7 @@ export function useRealtimeMetrics(options = {}) {
   onMounted(() => {
     // Set up Page Visibility API listener
     document.addEventListener('visibilitychange', handleVisibilityChange)
-    
+
     // Initial connection
     connect()
   })
@@ -623,13 +623,13 @@ export function useRealtimeMetrics(options = {}) {
   onUnmounted(() => {
     // Clean up Page Visibility API listener
     document.removeEventListener('visibilitychange', handleVisibilityChange)
-    
+
     // Clean up timers
     if (visibilityTimer) {
       clearTimeout(visibilityTimer)
       visibilityTimer = null
     }
-    
+
     // Disconnect WebSocket
     disconnect()
   })
@@ -637,13 +637,13 @@ export function useRealtimeMetrics(options = {}) {
   // Helper functions
   function getHealthIssues(cpu, memory, vpn) {
     const issues = []
-    
+
     if (cpu?.usage_percent > 90) issues.push('High CPU usage')
     if (memory?.used_percent > 95) issues.push('Critical memory usage')
     if (vpn?.active_connections === 0) issues.push('No VPN connections')
     if (vpn?.performance?.packet_loss_percent > 5) issues.push('High packet loss')
     if (vpn?.performance?.latency_ms > 100) issues.push('High latency')
-    
+
     return issues
   }
 
@@ -669,25 +669,25 @@ export function useRealtimeMetrics(options = {}) {
         if (value > 75) return 'text-yellow-400'   // -15 points
         if (value > 60) return 'text-yellow-400'   // -5 points
         return ''  // normal/no color
-      
+
       case 'memory':
         if (value > 95) return 'text-red-400'      // -25 points
         if (value > 85) return 'text-yellow-400'   // -10 points
         if (value > 75) return 'text-yellow-400'   // -5 points
         return ''  // normal/no color
-      
+
       case 'vpn_connections':
         if (value === 0) return 'text-red-400'     // -20 points
         return ''  // normal/no color
-      
+
       case 'packet_loss':
         if (value > 5) return 'text-red-400'       // -15 points
         return ''  // normal/no color
-      
+
       case 'latency':
         if (value > 100) return 'text-yellow-400'  // -10 points
         return ''  // normal/no color
-      
+
       default:
         return ''  // normal/no color
     }
@@ -703,10 +703,10 @@ export function useRealtimeMetrics(options = {}) {
 
   function formatThroughput(mbps) {
     if (mbps === 0) return '0 B/s'
-    
+
     // Convert Mbps to bytes per second
     const bytesPerSecond = mbps * 1024 * 1024
-    
+
     // Smart unit selection
     if (bytesPerSecond < 1024) {
       return `${Math.round(bytesPerSecond)} B/s`
@@ -721,24 +721,24 @@ export function useRealtimeMetrics(options = {}) {
 
   function formatDynamicThroughput(traffic) {
     if (!traffic) return '0 B/s'
-    
+
     // Use new dynamic fields from backend
     const throughputValue = traffic.throughput_value || 0
     const throughputUnit = traffic.throughput_unit || 'MB/s'
-    
+
     if (throughputValue === 0) return '0 B/s'
-    
+
     // Return formatted value with unit
     return `${throughputValue} ${throughputUnit}`
   }
 
   function calculateNetworkThroughput(network) {
     if (!network?.interfaces?.length) return '0 B/s'
-    
+
     // Real-time throughput calculation based on byte deltas over time
     const currentTime = Date.now()
     const currentTotalBytes = (network.total_rx_bytes || 0) + (network.total_tx_bytes || 0)
-    
+
     // Initialize or get previous measurement from window global storage - separate from DashboardView
     if (!window.realtimeMetricsPrevMeasurement || !window.realtimeMetricsPrevMeasurement.timestamp) {
       window.realtimeMetricsPrevMeasurement = {
@@ -747,21 +747,21 @@ export function useRealtimeMetrics(options = {}) {
       }
       return '0 B/s'
     }
-    
+
     // Calculate deltas
     const byteDelta = currentTotalBytes - window.realtimeMetricsPrevMeasurement.totalBytes
     const timeDelta = (currentTime - window.realtimeMetricsPrevMeasurement.timestamp) / 1000 // seconds
-    
+
     // Update previous measurement for next calculation
     window.realtimeMetricsPrevMeasurement = {
       totalBytes: currentTotalBytes,
       timestamp: currentTime
     }
-    
+
     // Calculate bytes per second (avoid division by zero)
     if (timeDelta <= 0) return '0 B/s'
     const bytesPerSecond = byteDelta / timeDelta
-    
+
     // Format as readable throughput
     return formatBytes(bytesPerSecond) + '/s'
   }
@@ -769,14 +769,14 @@ export function useRealtimeMetrics(options = {}) {
   // Parse throughput string to bytes for trend calculation
   function parseThroughputToBytes(throughputStr) {
     if (!throughputStr || typeof throughputStr !== 'string') return 0
-    
+
     // Extract number and unit from strings like "2.4 KB/s", "228 B/s", etc.
     const match = throughputStr.match(/^([\d.]+)\s*([KMGTPE]?B)\/s$/)
     if (!match) return 0
-    
+
     const value = parseFloat(match[1])
     const unit = match[2]
-    
+
     // Convert to bytes
     const multipliers = {
       'B': 1,
@@ -787,7 +787,7 @@ export function useRealtimeMetrics(options = {}) {
       'PB': 1024 * 1024 * 1024 * 1024 * 1024,
       'EB': 1024 * 1024 * 1024 * 1024 * 1024 * 1024
     }
-    
+
     return Math.round(value * (multipliers[unit] || 1))
   }
 
@@ -795,7 +795,7 @@ export function useRealtimeMetrics(options = {}) {
   function getStableLatency(vpnLatency, systemLatency) {
     // Parse VPN latency if available
     let currentLatency = 0
-    
+
     // Handle different vpnLatency types
     if (vpnLatency !== null && vpnLatency !== undefined) {
       if (typeof vpnLatency === 'string') {
@@ -807,28 +807,28 @@ export function useRealtimeMetrics(options = {}) {
         currentLatency = vpnLatency
       }
     }
-    
+
     // SKIP system latency fallback - it's not real VPN latency
     // Only use real VPN ping measurements from the Agent
-    
+
     // Maintain last known good value to avoid jumping to hardcoded values
     if (!window.lastKnownLatency) {
       window.lastKnownLatency = 0
     }
-    
+
     // Only update if we have a valid VPN latency value (> 0)
     if (currentLatency > 0) {
       window.lastKnownLatency = currentLatency
     }
-    
+
     // Use last known good value if current is 0 or missing
     const finalLatency = currentLatency > 0 ? currentLatency : window.lastKnownLatency
-    
-    // If we have no good latency data yet, show 0ms instead of random values  
+
+    // If we have no good latency data yet, show 0ms instead of random values
     if (finalLatency <= 0) {
       return "0.0ms"
     }
-    
+
     const result = `${finalLatency.toFixed(1)}ms`
     return result
   }
@@ -847,14 +847,14 @@ export function useRealtimeMetrics(options = {}) {
         currentLatency = vpnLatency
       }
     }
-    
+
     // Only update if we have a valid VPN latency value (> 0)
     if (currentLatency > 0) {
       if (!window.lastKnownLatencyValue) window.lastKnownLatencyValue = currentLatency
       window.lastKnownLatencyValue = currentLatency
       return currentLatency
     }
-    
+
     // Return last known value or 0 if none available
     return window.lastKnownLatencyValue || 0
   }
@@ -870,35 +870,35 @@ export function useRealtimeMetrics(options = {}) {
       window.lastKnownThroughput = throughput
       return throughput
     }
-    
+
     // Return last known good value or default
     return window.lastKnownThroughput || '0 B/s'
   }
 
   function calculateVpnThroughputTrend(currentThroughput) {
     if (!window.vpnThroughputTrend) {
-      window.vpnThroughputTrend = { 
-        previous: currentThroughput, 
+      window.vpnThroughputTrend = {
+        previous: currentThroughput,
         lastTrend: null,
-        unchangedCount: 0 
+        unchangedCount: 0
       }
       return { type: 'stable', text: '' }
     }
-    
+
     const previous = window.vpnThroughputTrend.previous
     const change = Math.abs(currentThroughput - previous)
     const direction = currentThroughput - previous
-    
+
     // Very sensitive threshold - even tiny changes show trends
     const threshold = Math.max(0.1, previous * 0.05) // 5% of current value or 0.1 minimum
-    
+
     let newTrend
     if (change >= threshold) {
       // Significant change detected
       newTrend = direction > 0 ? 'increase' : 'decrease'
       window.vpnThroughputTrend.unchangedCount = 0
     } else {
-      // Small or no change - keep showing last trend for continuity  
+      // Small or no change - keep showing last trend for continuity
       if (window.vpnThroughputTrend.lastTrend && window.vpnThroughputTrend.unchangedCount < 3) {
         newTrend = window.vpnThroughputTrend.lastTrend
         window.vpnThroughputTrend.unchangedCount++
@@ -907,44 +907,44 @@ export function useRealtimeMetrics(options = {}) {
         window.vpnThroughputTrend.unchangedCount = 0
       }
     }
-    
+
     window.vpnThroughputTrend.previous = currentThroughput
     window.vpnThroughputTrend.lastTrend = newTrend === 'stable' ? window.vpnThroughputTrend.lastTrend : newTrend
-    
+
     return { type: newTrend, text: '' }
   }
 
   function calculateVpnLatencyTrend(currentLatency) {
     if (!window.vpnLatencyTrend) {
-      window.vpnLatencyTrend = { 
-        previous: currentLatency, 
+      window.vpnLatencyTrend = {
+        previous: currentLatency,
         lastTrend: 'stable',
         unchangedCount: 0,
         trendShowDuration: 5 // Show trend for 5 updates after change
       }
       return { type: 'stable', text: '' }
     }
-    
+
     const previous = window.vpnLatencyTrend.previous
     const change = currentLatency - previous
     const threshold = 0.1 // 0.1ms minimum change threshold
-    
+
     let newTrend = 'stable'
-    
+
     // Determine new trend based on change
     if (Math.abs(change) >= threshold) {
       if (change < 0) {
         newTrend = 'decrease' // Lower latency is better
       } else {
-        newTrend = 'increase' // Higher latency is worse  
+        newTrend = 'increase' // Higher latency is worse
       }
       window.vpnLatencyTrend.lastTrend = newTrend
       window.vpnLatencyTrend.unchangedCount = 0
     } else {
       // No significant change - persist last trend for a few updates
       window.vpnLatencyTrend.unchangedCount++
-      
-      if (window.vpnLatencyTrend.unchangedCount < window.vpnLatencyTrend.trendShowDuration && 
+
+      if (window.vpnLatencyTrend.unchangedCount < window.vpnLatencyTrend.trendShowDuration &&
           window.vpnLatencyTrend.lastTrend !== 'stable') {
         newTrend = window.vpnLatencyTrend.lastTrend // Keep showing previous trend
       } else {
@@ -952,9 +952,9 @@ export function useRealtimeMetrics(options = {}) {
         window.vpnLatencyTrend.unchangedCount = 0
       }
     }
-    
+
     window.vpnLatencyTrend.previous = currentLatency
-    
+
     return { type: newTrend, text: '' }
   }
 
@@ -963,7 +963,7 @@ export function useRealtimeMetrics(options = {}) {
     if (!gatewaySystemMetrics.value) {
       return null
     }
-    
+
     const result = {
       system: {
         // Direct mapping for statistics cards
@@ -983,7 +983,7 @@ export function useRealtimeMetrics(options = {}) {
         total_tx_bytes: gatewaySystemMetrics.value.network_bytes_sent || 0
       }
     }
-    
+
     return result
   })
 
@@ -1010,7 +1010,7 @@ export function useRealtimeMetrics(options = {}) {
     connect,
     disconnect,
     forceReconnect,
-    
+
     // Status helpers
     isHealthy: computed(() => systemHealth.value?.score > 70),
     hasMetrics: computed(() => !!metrics.value),
@@ -1020,7 +1020,7 @@ export function useRealtimeMetrics(options = {}) {
       if (connectionError.value) return 'error'
       return 'disconnected'
     }),
-    
+
     // Helper functions
     getMetricColorClass
   }

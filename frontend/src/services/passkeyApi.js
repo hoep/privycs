@@ -14,7 +14,7 @@ class PasskeyAPI {
   getBrowserCompatibility() {
     const isSupported = this.isWebAuthnSupported()
     const userAgent = navigator.userAgent
-    
+
     let browserInfo = 'Unknown Browser'
     let isCompatible = false
 
@@ -156,7 +156,7 @@ class PasskeyAPI {
       session_id: sessionId,
       credential: credential
     }
-    
+
     if (userIdOrEmail.includes('@')) {
       body.email = userIdOrEmail
     } else {
@@ -214,7 +214,7 @@ class PasskeyAPI {
     try {
       // Step 1: Begin registration
       const beginResponse = await this.beginRegistration()
-      
+
       if (!beginResponse.success) {
         throw new Error(beginResponse.message || 'Failed to start passkey registration')
       }
@@ -351,7 +351,7 @@ class PasskeyAPI {
     try {
       // Step 1: Begin login
       const beginResponse = await this.beginLogin(userIdOrEmail)
-      
+
       if (!beginResponse.success) {
         throw new Error(beginResponse.message || 'Failed to start passkey authentication')
       }
@@ -430,22 +430,22 @@ class PasskeyAPI {
     if (!base64 || typeof base64 !== 'string') {
       throw new Error('Invalid base64 input for ArrayBuffer conversion')
     }
-    
+
     try {
       // Remove padding and convert base64url to base64
       let base64Cleaned = base64.replace(/-/g, '+').replace(/_/g, '/')
-      
+
       // Add padding if needed
       while (base64Cleaned.length % 4) {
         base64Cleaned += '='
       }
-      
+
       const binary = atob(base64Cleaned)
       const bytes = new Uint8Array(binary.length)
       for (let i = 0; i < binary.length; i++) {
         bytes[i] = binary.charCodeAt(i)
       }
-      
+
       return bytes.buffer
     } catch (error) {
       throw new Error(`Failed to convert base64 to ArrayBuffer: ${error.message}`)
@@ -475,7 +475,7 @@ class PasskeyAPI {
   // Guess device type from name and AAGUID
   guessDeviceType(name, aaguid) {
     const nameLower = name.toLowerCase()
-    
+
     if (nameLower.includes('yubikey')) {
       return { type: 'security-key', icon: '🔑', label: 'YubiKey' }
     } else if (nameLower.includes('touch') || nameLower.includes('face')) {

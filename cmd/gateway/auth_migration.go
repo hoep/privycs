@@ -33,12 +33,12 @@ func (m *AuthMigration) RunMigration() error {
 				ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login TIMESTAMP;
 				ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_attempts INTEGER DEFAULT 0;
 				ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMP;
-				
+
 				-- Multi-Factor Authentication fields
 				ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_enabled BOOLEAN DEFAULT false;
 				ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN DEFAULT false;
 				ALTER TABLE users ADD COLUMN IF NOT EXISTS passkey_enabled BOOLEAN DEFAULT false;
-				
+
 				-- Password management fields
 				ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMP;
 				ALTER TABLE users ADD COLUMN IF NOT EXISTS password_reset_token VARCHAR(255);
@@ -93,10 +93,10 @@ func (m *AuthMigration) RunMigration() error {
 					verified BOOLEAN DEFAULT false,
 					created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 					last_used TIMESTAMP,
-					
+
 					UNIQUE(user_id)
 				);
-				
+
 				CREATE INDEX IF NOT EXISTS idx_totp_user_id ON user_totp_secrets(user_id);
 			`,
 		},
@@ -113,10 +113,10 @@ func (m *AuthMigration) RunMigration() error {
 					sign_count BIGINT DEFAULT 0,
 					created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 					last_used TIMESTAMP,
-					
+
 					UNIQUE(credential_id)
 				);
-				
+
 				CREATE INDEX IF NOT EXISTS idx_passkey_user_id ON user_passkeys(user_id);
 				CREATE INDEX IF NOT EXISTS idx_passkey_credential_id ON user_passkeys(credential_id);
 			`,
@@ -137,11 +137,11 @@ func (m *AuthMigration) RunMigration() error {
 					revoked_at TIMESTAMP,
 					created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 					last_activity TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-					
+
 					UNIQUE(session_token),
 					UNIQUE(refresh_token)
 				);
-				
+
 				CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON user_sessions(user_id);
 				CREATE INDEX IF NOT EXISTS idx_sessions_token ON user_sessions(session_token);
 				CREATE INDEX IF NOT EXISTS idx_sessions_refresh_token ON user_sessions(refresh_token);
@@ -204,7 +204,7 @@ func (m *AuthMigration) RunMigration() error {
 					updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 					created_by VARCHAR(255),
 					updated_by VARCHAR(255),
-					
+
 					UNIQUE(name),
 					UNIQUE(client_id)
 				);
@@ -235,7 +235,7 @@ func (m *AuthMigration) RunMigration() error {
 					created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 					expires_at TIMESTAMP NOT NULL,
 					used_at TIMESTAMP,
-					
+
 					UNIQUE(state_token)
 				);
 			`,
@@ -267,7 +267,7 @@ func (m *AuthMigration) RunMigration() error {
 					login_count INTEGER DEFAULT 0,
 					linked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 					updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-					
+
 					UNIQUE(provider_id, provider_user_id),
 					UNIQUE(user_id, provider_id)
 				);
@@ -286,14 +286,14 @@ func (m *AuthMigration) RunMigration() error {
 		{
 			name: "add_provider_name_to_oauth_accounts",
 			sql: `
-				ALTER TABLE user_oauth_accounts 
+				ALTER TABLE user_oauth_accounts
 				ADD COLUMN IF NOT EXISTS provider_name VARCHAR(255);
 			`,
 		},
 		{
 			name: "add_access_token_to_oauth_accounts",
 			sql: `
-				ALTER TABLE user_oauth_accounts 
+				ALTER TABLE user_oauth_accounts
 				ADD COLUMN IF NOT EXISTS access_token TEXT,
 				ADD COLUMN IF NOT EXISTS refresh_token TEXT,
 				ADD COLUMN IF NOT EXISTS token_expires_at TIMESTAMP;
@@ -302,7 +302,7 @@ func (m *AuthMigration) RunMigration() error {
 		{
 			name: "fix_auth_audit_log_event_type",
 			sql: `
-				ALTER TABLE auth_audit_log 
+				ALTER TABLE auth_audit_log
 				ADD COLUMN IF NOT EXISTS event_type VARCHAR(100);
 				UPDATE auth_audit_log SET event_type = action WHERE event_type IS NULL;
 			`,
@@ -310,7 +310,7 @@ func (m *AuthMigration) RunMigration() error {
 		{
 			name: "fix_oauth_accounts_encryption_key_nullable",
 			sql: `
-				ALTER TABLE user_oauth_accounts 
+				ALTER TABLE user_oauth_accounts
 				ALTER COLUMN encryption_key_id DROP NOT NULL;
 			`,
 		},
@@ -318,7 +318,7 @@ func (m *AuthMigration) RunMigration() error {
 			name: "fix_oauth_providers_icon_url_size",
 			sql: `
 				-- Change icon_url from VARCHAR(500) to TEXT to support base64 encoded images
-				ALTER TABLE oauth_providers 
+				ALTER TABLE oauth_providers
 				ALTER COLUMN icon_url TYPE TEXT;
 			`,
 		},

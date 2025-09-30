@@ -11,7 +11,7 @@
         </Transition>
       </RouterView>
     </component>
-    
+
     <!-- Global Toast Container -->
     <ToastContainer />
   </div>
@@ -34,7 +34,7 @@ const authStore = useAuthStore()
 // Initialize theme and inactivity detector on app mount
 onMounted(() => {
   initializeTheme()
-  
+
   // Initialize inactivity detector if user is authenticated
   if (authStore.isAuthenticated) {
     useInactivityDetector()
@@ -55,7 +55,7 @@ watch(
 // Determine which layout to use based on route meta
 const layoutComponent = computed(() => {
   const layout = route.meta.layout as string
-  
+
   switch (layout) {
     case 'auth':
       return AuthLayout

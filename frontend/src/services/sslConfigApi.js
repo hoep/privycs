@@ -265,7 +265,7 @@ class SSLConfigAPI {
    */
   streamDeploymentLogs(domain = 'privycs.com', onMessage, onError) {
     const eventSource = new EventSource(buildApiUrl(`/api/v1/ssl/logs/${domain}/stream`))
-    
+
     eventSource.onmessage = function(event) {
       try {
         const logEntry = JSON.parse(event.data)
@@ -274,12 +274,12 @@ class SSLConfigAPI {
         console.error('Failed to parse log entry:', error)
       }
     }
-    
+
     eventSource.onerror = function(event) {
       console.error('SSL log stream error:', event)
       if (onError) onError(event)
     }
-    
+
     return eventSource
   }
 
@@ -424,7 +424,7 @@ class SSLConfigAPI {
   getCertificateStatusColor(status) {
     const colors = {
       'valid': 'green',
-      'expires_warning': 'yellow', 
+      'expires_warning': 'yellow',
       'expires_soon': 'orange',
       'invalid': 'red',
       'no_certificate': 'gray'
@@ -439,7 +439,7 @@ class SSLConfigAPI {
     if (daysUntilExpiry === null || daysUntilExpiry === undefined) {
       return 'Unknown'
     }
-    
+
     if (daysUntilExpiry < 0) {
       return `Expired ${Math.abs(daysUntilExpiry)} days ago`
     } else if (daysUntilExpiry === 0) {

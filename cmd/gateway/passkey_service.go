@@ -91,9 +91,9 @@ func NewPasskeyService(gateway *Gateway, rpID, rpOrigin string) (*PasskeyService
 // GetUserCredentials retrieves all passkey credentials for a user
 func (ps *PasskeyService) GetUserCredentials(userID string) ([]webauthn.Credential, error) {
 	query := `
-		SELECT credential_id, public_key, aaguid, sign_count 
-		FROM user_passkeys 
-		WHERE user_id = $1 
+		SELECT credential_id, public_key, aaguid, sign_count
+		FROM user_passkeys
+		WHERE user_id = $1
 		ORDER BY created_at ASC
 	`
 
@@ -394,8 +394,8 @@ func (ps *PasskeyService) FinishLogin(userID, sessionID string, r *http.Request)
 func (ps *PasskeyService) ListUserPasskeys(userID string) ([]PasskeyCredential, error) {
 	query := `
 		SELECT id, user_id, credential_id, name, aaguid, sign_count, created_at, last_used
-		FROM user_passkeys 
-		WHERE user_id = $1 
+		FROM user_passkeys
+		WHERE user_id = $1
 		ORDER BY created_at DESC
 	`
 

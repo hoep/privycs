@@ -1,9 +1,9 @@
 # CLAUDE CODE - VERBINDLICHE ENTWICKLUNGSRICHTLINIEN
 
-**Projekt:** Privycs 2.0 - Enterprise VPN Management Platform  
-**Version:** 1.0.0  
-**Datum:** 26. August 2025  
-**Letztes Update:** 09. September 2025 - Marketing-Begriff Verbot implementiert  
+**Projekt:** Privycs 2.0 - Enterprise VPN Management Platform
+**Version:** 1.0.0
+**Datum:** 26. August 2025
+**Letztes Update:** 09. September 2025 - Marketing-Begriff Verbot implementiert
 **Status:** VERBINDLICHE ANWEISUNGEN - ENTERPRISE READY
 
 ---
@@ -40,7 +40,7 @@ refactor: extract service logic into modular architecture
 **ABSOLUT VERBOTEN:**
 ```
 feat: 🚀 add user authentication service with MFA support ✅
-fix: 🔥 resolve database connection pool exhaustion 
+fix: 🔥 resolve database connection pool exhaustion
 docs: 📚 update API documentation for security endpoints
 feat: ULTRATHINK refactor with modular architecture
 refactor: implement MEGATHINK service optimization
@@ -67,7 +67,7 @@ fix: HYPERTHINK performance enhancement completed
 **UNTER KEINEN UMSTÄNDEN** dürfen Pre-commit Hook Limits oder Quality Gates angepasst werden:
 - **NIEMALS** File Size Limits ändern ohne explizite User-Genehmigung
 - **NIEMALS** Test Coverage Limits reduzieren
-- **NIEMALS** Security Check Standards senken  
+- **NIEMALS** Security Check Standards senken
 - **NIEMALS** Code Quality Standards umgehen
 - **ALLE** Quality Gate Änderungen MÜSSEN vom User explizit genehmigt werden
 - **BEI KONFLIKTEN**: User fragen, NIEMALS eigenmächtig anpassen
@@ -122,7 +122,7 @@ git commit -m "feat: implement feature with proper tests and compliance"
 
 **ABSOLUT VERBOTEN:**
 ```bash
-git commit --no-verify -m "feat: implement feature" 
+git commit --no-verify -m "feat: implement feature"
 git commit -n -m "feat: implement feature"
 ```
 
@@ -155,7 +155,7 @@ git commit -n -m "feat: implement feature"
 - **8 Microservices** gemäß SPECIFICATION.md:
   - api-gateway (Zentraler Entry Point)
   - user-service (Authentication, MFA, User Management)
-  - vpn-service (Multi-Protocol VPN Management) 
+  - vpn-service (Multi-Protocol VPN Management)
   - security-service (Zero-Trust, Firewall, ACL)
   - monitoring-service (Real-time Monitoring & Analytics)
   - analytics-service (Traffic Analysis & Reporting)
@@ -309,7 +309,7 @@ git commit -n -m "feat: implement feature"
 
 ### DISASTER RECOVERY
 - **Recovery Time Objective (RTO)**: < 4 Stunden
-- **Recovery Point Objective (RPO)**: < 1 Stunde  
+- **Recovery Point Objective (RPO)**: < 1 Stunde
 - **Backup Testing** wöchentlich
 - **DR Site Testing** monatlich
 
@@ -336,7 +336,7 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
 
 **PHASE 1 FOUNDATION: FULLY COMPLETED ✅**
 - REPO-002: GitHub Branch Protection Strategy COMPLETED ✅
-- INFRA-001: Terraform Infrastructure Foundation COMPLETED ✅  
+- INFRA-001: Terraform Infrastructure Foundation COMPLETED ✅
 - CICD-001: GitHub Actions CI/CD Pipeline COMPLETED ✅
 - 28 Dateien erstellt: 15 Terraform + 8 CI/CD Files + 16 Test Files + 4 Configuration + 1 Documentation
 - 6880+ Zeilen enterprise-grade Code (2376 Terraform + 2365 CI/CD + 2139 Workflow Fixes)
@@ -485,7 +485,7 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
    - [ ] Dependencies korrekt implementiert
    - [ ] Integration Points funktional
 
-2. **QUALITY VERIFICATION** 
+2. **QUALITY VERIFICATION**
    - [ ] Code Quality Gates bestanden (SonarQube A+)
    - [ ] Security Scans ohne HIGH/CRITICAL Issues
    - [ ] Performance Requirements erfüllt
@@ -564,7 +564,7 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
 **SYSTEM INTEGRATION VERIFIED:**
 - [ ] WireGuard Commands: wg genkey, wg pubkey, wg-quick up/down
 - [ ] systemd Integration: systemctl enable/start wg-quick@interface
-- [ ] Firewall Configuration: iptables rules, NAT, MASQUERADE  
+- [ ] Firewall Configuration: iptables rules, NAT, MASQUERADE
 - [ ] System Configuration: sysctl net.ipv4.ip_forward=1
 - [ ] File Management: /etc/wireguard/*.conf creation and parsing
 - [ ] Error Handling: Comprehensive error handling und logging
@@ -578,7 +578,7 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
 
 **DEPLOYMENT STATUS:**
 - [ ] Frontend Running: http://10.100.10.150:3000/ (Port 3000)
-- [ ] Backend Running: http://localhost:8080/ (Port 8080)  
+- [ ] Backend Running: http://localhost:8080/ (Port 8080)
 - [ ] Go 1.23 Installed: /usr/local/go/bin/go operational
 - [ ] Dependencies Resolved: axios, gorilla/mux, cors
 - [ ] Hot Module Replacement: Vite HMR functional
@@ -676,7 +676,7 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
 
 Complete end-to-end WireGuard deployment system mit:
 - Professional-grade frontend wizard interface
-- Enterprise-level backend system integration  
+- Enterprise-level backend system integration
 - Real-time API communication
 - Comprehensive error handling
 - Production-ready architecture
@@ -697,14 +697,14 @@ Complete end-to-end WireGuard deployment system mit:
 
 Complete enterprise-grade user interface enhancements:
 - Toast notification system with global state management
-- Interface icon consistency across all views  
+- Interface icon consistency across all views
 - HTTP-compatible clipboard functionality with fallback
 - Complete peer editing modal with form validation
 - Always-visible peer action buttons for improved UX
 
 **IMPLEMENTATION DETAILS:**
 - `/frontend/src/composables/useToast.js` - Global toast management (68 lines)
-- `/frontend/src/components/ui/ToastContainer.vue` - Toast display component (126 lines) 
+- `/frontend/src/components/ui/ToastContainer.vue` - Toast display component (126 lines)
 - `/frontend/src/views/servers/InterfaceDetail.vue` - Complete peer management (600+ lines)
 - `/frontend/src/views/servers/ServerDetail.vue` - Fixed icon consistency
 - `/frontend/src/App.vue` - Integrated global toast system
@@ -718,7 +718,7 @@ Complete enterprise-grade user interface enhancements:
 
 **DEVELOPMENT STATUS:**
 - Frontend: http://10.100.10.150:3000 - Fully operational
-- Backend: http://localhost:8080 - API endpoints functional  
+- Backend: http://localhost:8080 - API endpoints functional
 - Git Status: eb6d4c3 pushed to origin/main
 - Code Quality: 1,118+ lines added, zero compilation errors
 
@@ -803,10 +803,10 @@ func (s *Service) Create(ctx context.Context, req *CreateRequest) (*domain.Entit
     if err := validator.Validate(req); err != nil {
         return nil, fmt.Errorf("validation failed: %w", err)
     }
-    
+
     // 2. Sanitization
     req.Name = sanitizer.Sanitize(req.Name)
-    
+
     // 3. Business logic
     // ...
 }
@@ -836,7 +836,7 @@ QUALITY_GATES_ENFORCEMENT:
 #### **PERFORMANCE REQUIREMENTS - MANDATORY**
 ```yaml
 PERFORMANCE_REQUIREMENTS:
-  api_response_time: 
+  api_response_time:
     target: "<100ms P95"
     maximum: "<200ms P95"
   database_queries:
@@ -922,13 +922,13 @@ API_RESPONSE_TIMES:
     login: "<200ms"
     token_refresh: "<100ms"
     logout: "<50ms"
-  
+
   crud_operations:
     create: "<300ms"
     read: "<100ms"
     update: "<300ms"
     delete: "<200ms"
-  
+
   complex_operations:
     bulk_operations: "<1000ms"
     report_generation: "<3000ms"
@@ -945,7 +945,7 @@ DATABASE_PERFORMANCE:
       simple_selects: "<10ms"
       complex_joins: "<100ms"
       aggregations: "<500ms"
-    
+
   caching_performance:
     redis_requirements:
       cache_hit_ratio: ">95%"

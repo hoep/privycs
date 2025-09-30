@@ -87,7 +87,7 @@ EXAMPLES:
 CONFIGURATION:
     Configuration is loaded from: $CONFIG_DIR/database.yml
     Environment variables: PRIVYCS_DB_*
-    
+
 For more information, visit: https://github.com/golang-migrate/migrate
 EOF
 }
@@ -104,7 +104,7 @@ check_migrate_installed() {
 # Install golang-migrate CLI
 install_migrate() {
     log_info "Installing golang-migrate CLI..."
-    
+
     # Detect architecture
     ARCH=$(uname -m)
     case $ARCH in
@@ -119,33 +119,33 @@ install_migrate() {
             return 1
             ;;
     esac
-    
+
     # Detect OS
     OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-    
+
     # Get latest version
     MIGRATE_VERSION=$(curl -s https://api.github.com/repos/golang-migrate/migrate/releases/latest | grep tag_name | cut -d '"' -f 4)
     if [[ -z "$MIGRATE_VERSION" ]]; then
         log_warning "Could not fetch latest version, using v4.16.2"
         MIGRATE_VERSION="v4.16.2"
     fi
-    
+
     log_info "Installing migrate $MIGRATE_VERSION for $OS/$ARCH"
-    
+
     # Download and install
     DOWNLOAD_URL="https://github.com/golang-migrate/migrate/releases/download/${MIGRATE_VERSION}/migrate.${OS}-${ARCH}.tar.gz"
     TEMP_DIR=$(mktemp -d)
-    
+
     curl -L "$DOWNLOAD_URL" -o "$TEMP_DIR/migrate.tar.gz"
     tar -xzf "$TEMP_DIR/migrate.tar.gz" -C "$TEMP_DIR"
-    
+
     # Install to system path
     sudo mv "$TEMP_DIR/migrate" /usr/local/bin/migrate
     sudo chmod +x /usr/local/bin/migrate
-    
+
     # Cleanup
     rm -rf "$TEMP_DIR"
-    
+
     # Verify installation
     if migrate -version &> /dev/null; then
         log_success "golang-migrate CLI installed successfully: $(migrate -version)"
@@ -158,7 +158,7 @@ install_migrate() {
 # Load database configuration
 load_db_config() {
     local ENV="${1:-development}"
-    
+
     # Default values
     DB_HOST="${PRIVYCS_DB_HOST:-localhost}"
     DB_PORT="${PRIVYCS_DB_PORT:-5432}"
@@ -166,7 +166,7 @@ load_db_config() {
     DB_USER="${PRIVYCS_DB_USER:-privycs}"
     DB_PASSWORD="${PRIVYCS_DB_PASSWORD:-}"
     DB_SSLMODE="${PRIVYCS_DB_SSLMODE:-disable}"
-    
+
     # Try to load from config file
     local CONFIG_FILE="$CONFIG_DIR/database.yml"
     if [[ -f "$CONFIG_FILE" ]]; then
@@ -182,21 +182,21 @@ load_db_config() {
             log_warning "yq not found, using environment variables or defaults"
         fi
     fi
-    
+
     # Construct database URL
     if [[ -n "$DB_PASSWORD" ]]; then
         DATABASE_URL="postgres://${DB_USER}:${DB_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${DB_SSLMODE}"
     else
         DATABASE_URL="postgres://${DB_USER}@${DB_HOST}:${DB_PORT}/${DB_NAME}?sslmode=${DB_SSLMODE}"
     fi
-    
+
     log_info "Database: $DB_NAME at $DB_HOST:$DB_PORT"
 }
 
 # Test database connection
 test_connection() {
     log_info "Testing database connection..."
-    
+
     if psql "$DATABASE_URL" -c "SELECT 1;" &> /dev/null; then
         log_success "Database connection successful"
         return 0
@@ -218,22 +218,22 @@ ensure_migrations_dir() {
 # Create new migration
 create_migration() {
     local NAME="$1"
-    
+
     if [[ -z "$NAME" ]]; then
         log_error "Migration name is required"
         echo "Usage: $0 create <migration_name>"
         return 1
     fi
-    
+
     ensure_migrations_dir
-    
+
     log_info "Creating migration: $NAME"
-    
+
     # Generate timestamp
     TIMESTAMP=$(date +%Y%m%d%H%M%S)
     UP_FILE="${MIGRATIONS_DIR}/${TIMESTAMP}_${NAME}.up.sql"
     DOWN_FILE="${MIGRATIONS_DIR}/${TIMESTAMP}_${NAME}.down.sql"
-    
+
     # Create up migration file
     cat > "$UP_FILE" << EOF
 -- Migration: $NAME
@@ -252,7 +252,7 @@ BEGIN;
 
 COMMIT;
 EOF
-    
+
     # Create down migration file
     cat > "$DOWN_FILE" << EOF
 -- Rollback: $NAME
@@ -267,7 +267,7 @@ BEGIN;
 
 COMMIT;
 EOF
-    
+
     log_success "Migration files created:"
     log_info "  Up:   $UP_FILE"
     log_info "  Down: $DOWN_FILE"
@@ -279,18 +279,18 @@ EOF
 # Run migrations up
 migrate_up() {
     local STEPS="${1:-}"
-    
+
     ensure_migrations_dir
     test_connection || return 1
-    
+
     log_info "Running migrations up..."
-    
+
     if [[ -n "$STEPS" ]]; then
         migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" up "$STEPS"
     else
         migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" up
     fi
-    
+
     if [[ $? -eq 0 ]]; then
         log_success "Migrations completed successfully"
         show_version
@@ -303,17 +303,17 @@ migrate_up() {
 # Run migrations down
 migrate_down() {
     local STEPS="${1:-1}"
-    
+
     ensure_migrations_dir
     test_connection || return 1
-    
+
     log_warning "Rolling back $STEPS migration(s)..."
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_info "[DRY RUN] Would rollback $STEPS migration(s)"
         return 0
     fi
-    
+
     # Confirmation for production
     if [[ "$ENVIRONMENT" == "production" ]]; then
         read -p "Are you sure you want to rollback in PRODUCTION? (yes/no): " -r
@@ -322,9 +322,9 @@ migrate_down() {
             return 0
         fi
     fi
-    
+
     migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" down "$STEPS"
-    
+
     if [[ $? -eq 0 ]]; then
         log_success "Rollback completed successfully"
         show_version
@@ -338,14 +338,14 @@ migrate_down() {
 migrate_drop() {
     ensure_migrations_dir
     test_connection || return 1
-    
+
     log_warning "This will DROP ALL database objects!"
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_info "[DRY RUN] Would drop all database objects"
         return 0
     fi
-    
+
     # Multiple confirmations for production
     if [[ "$ENVIRONMENT" == "production" ]]; then
         read -p "Are you sure you want to DROP ALL in PRODUCTION? (yes/no): " -r
@@ -353,16 +353,16 @@ migrate_drop() {
             log_info "Drop cancelled"
             return 0
         fi
-        
+
         read -p "Type 'DELETE EVERYTHING' to confirm: " -r
         if [[ "$REPLY" != "DELETE EVERYTHING" ]]; then
             log_info "Drop cancelled - confirmation text mismatch"
             return 0
         fi
     fi
-    
+
     migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" drop
-    
+
     if [[ $? -eq 0 ]]; then
         log_success "Database dropped successfully"
     else
@@ -374,20 +374,20 @@ migrate_drop() {
 # Force migration version
 force_version() {
     local VERSION="$1"
-    
+
     if [[ -z "$VERSION" ]]; then
         log_error "Version is required"
         echo "Usage: $0 force <version>"
         return 1
     fi
-    
+
     ensure_migrations_dir
     test_connection || return 1
-    
+
     log_warning "Forcing migration version to $VERSION (without running migrations)"
-    
+
     migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" force "$VERSION"
-    
+
     if [[ $? -eq 0 ]]; then
         log_success "Version forced to $VERSION"
     else
@@ -400,7 +400,7 @@ force_version() {
 show_version() {
     ensure_migrations_dir
     test_connection || return 1
-    
+
     VERSION=$(migrate -path "$MIGRATIONS_DIR" -database "$DATABASE_URL" version 2>/dev/null)
     if [[ $? -eq 0 ]]; then
         log_info "Current migration version: $VERSION"
@@ -413,18 +413,18 @@ show_version() {
 show_status() {
     ensure_migrations_dir
     test_connection || return 1
-    
+
     log_info "Migration Status:"
     echo "=================="
-    
+
     show_version
-    
+
     # Count migration files
     UP_COUNT=$(find "$MIGRATIONS_DIR" -name "*.up.sql" | wc -l)
     DOWN_COUNT=$(find "$MIGRATIONS_DIR" -name "*.down.sql" | wc -l)
-    
+
     log_info "Migration files: $UP_COUNT up, $DOWN_COUNT down"
-    
+
     # Show latest migration file
     LATEST=$(find "$MIGRATIONS_DIR" -name "*.up.sql" | sort | tail -1)
     if [[ -n "$LATEST" ]]; then
@@ -435,22 +435,22 @@ show_status() {
 # Validate migration files
 validate_migrations() {
     ensure_migrations_dir
-    
+
     log_info "Validating migration files..."
-    
+
     # Check for matching up/down files
     UP_FILES=$(find "$MIGRATIONS_DIR" -name "*.up.sql" | sort)
     VALIDATION_ERRORS=0
-    
+
     for UP_FILE in $UP_FILES; do
         BASENAME=$(basename "$UP_FILE" .up.sql)
         DOWN_FILE="${MIGRATIONS_DIR}/${BASENAME}.down.sql"
-        
+
         if [[ ! -f "$DOWN_FILE" ]]; then
             log_error "Missing down migration for: $UP_FILE"
             VALIDATION_ERRORS=$((VALIDATION_ERRORS + 1))
         fi
-        
+
         # Basic SQL syntax validation
         if [[ "$VERBOSE" == "true" ]]; then
             log_info "Checking SQL syntax for: $(basename "$UP_FILE")"
@@ -459,7 +459,7 @@ validate_migrations() {
             fi
         fi
     done
-    
+
     if [[ $VALIDATION_ERRORS -eq 0 ]]; then
         log_success "All migration files validated successfully"
     else
@@ -472,21 +472,21 @@ validate_migrations() {
 test_migrations() {
     ensure_migrations_dir
     test_connection || return 1
-    
+
     log_info "Testing migrations in transaction (will rollback)..."
-    
+
     # Create backup first
     BACKUP_FILE="/tmp/privycs_migration_test_$(date +%Y%m%d_%H%M%S).sql"
     create_backup "$BACKUP_FILE"
-    
+
     # Run migrations up and then down in transaction
     log_info "Running up migrations..."
     migrate_up
-    
+
     if [[ $? -eq 0 ]]; then
         log_info "Testing rollback..."
         migrate_down $(find "$MIGRATIONS_DIR" -name "*.up.sql" | wc -l)
-        
+
         if [[ $? -eq 0 ]]; then
             log_success "Migration test completed successfully"
         else
@@ -502,15 +502,15 @@ test_migrations() {
 # Create database backup
 create_backup() {
     local BACKUP_FILE="${1:-/var/backups/privycs/privycs_backup_$(date +%Y%m%d_%H%M%S).sql}"
-    
+
     log_info "Creating database backup: $BACKUP_FILE"
-    
+
     # Ensure backup directory exists
     mkdir -p "$(dirname "$BACKUP_FILE")"
-    
+
     # Create backup using pg_dump
     pg_dump "$DATABASE_URL" > "$BACKUP_FILE"
-    
+
     if [[ $? -eq 0 ]]; then
         # Compress backup
         gzip "$BACKUP_FILE"
@@ -525,19 +525,19 @@ create_backup() {
 # Restore from backup
 restore_backup() {
     local BACKUP_FILE="$1"
-    
+
     if [[ -z "$BACKUP_FILE" ]] || [[ ! -f "$BACKUP_FILE" ]]; then
         log_error "Backup file not found: $BACKUP_FILE"
         return 1
     fi
-    
+
     log_warning "Restoring database from: $BACKUP_FILE"
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_info "[DRY RUN] Would restore from: $BACKUP_FILE"
         return 0
     fi
-    
+
     # Confirmation for production
     if [[ "$ENVIRONMENT" == "production" ]]; then
         read -p "Are you sure you want to RESTORE in PRODUCTION? (yes/no): " -r
@@ -546,7 +546,7 @@ restore_backup() {
             return 0
         fi
     fi
-    
+
     # Decompress if needed
     if [[ "$BACKUP_FILE" == *.gz ]]; then
         log_info "Decompressing backup file..."
@@ -554,7 +554,7 @@ restore_backup() {
     else
         psql "$DATABASE_URL" < "$BACKUP_FILE"
     fi
-    
+
     if [[ $? -eq 0 ]]; then
         log_success "Database restored successfully"
     else
@@ -570,7 +570,7 @@ parse_args() {
     DRY_RUN="false"
     VERBOSE="false"
     PROMPT_PASSWORD="false"
-    
+
     while [[ $# -gt 0 ]]; do
         case $1 in
             -e|--env)
@@ -619,7 +619,7 @@ parse_args() {
                 ;;
         esac
     done
-    
+
     if [[ "$PROMPT_PASSWORD" == "true" ]]; then
         read -s -p "Database password: " PRIVYCS_DB_PASSWORD
         echo
@@ -630,24 +630,24 @@ parse_args() {
 main() {
     # Initialize command args array
     COMMAND_ARGS=()
-    
+
     # Parse arguments
     parse_args "$@"
-    
+
     if [[ -z "$COMMAND" ]]; then
         show_help
         exit 1
     fi
-    
+
     # Setup logging directory
     if [[ ! -d "$LOG_DIR" ]]; then
         sudo mkdir -p "$LOG_DIR"
         sudo chown "$(whoami)" "$LOG_DIR"
     fi
-    
+
     # Load database configuration
     load_db_config "$ENVIRONMENT"
-    
+
     # Execute command
     case "$COMMAND" in
         install)

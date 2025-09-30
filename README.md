@@ -1,8 +1,8 @@
 # Privycs - Enterprise VPN Management Platform
 
-**Version:** 0.1.0  
-**Status:** Development Phase 1  
-**Architecture:** Microservices with Agent-based Management  
+**Version:** 0.1.0
+**Status:** Development Phase 1
+**Architecture:** Microservices with Agent-based Management
 
 ## Overview
 

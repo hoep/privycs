@@ -1,8 +1,8 @@
 # Privycs API Gateway API Documentation
 
-**Version:** v2.0.1  
-**Generated:** 2025-09-03T19:58:10Z  
-**Architecture:** Enterprise-grade with bare metal optimizations  
+**Version:** v2.0.1
+**Generated:** 2025-09-03T19:58:10Z
+**Architecture:** Enterprise-grade with bare metal optimizations
 
 ## Overview
 
@@ -114,4 +114,3 @@ All API errors follow a consistent JSON structure:
 ---
 
 *Generated on 2025-09-03 at 19:58:10 UTC by Privycs API Documentation Generator*
-

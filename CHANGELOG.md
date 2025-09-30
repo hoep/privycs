@@ -6,7 +6,7 @@
   - Split dns_config_test.go into 3 focused test files
   - Split interface_manager_test.go into core test file
   - Split ip_pool_manager.go into core and utils files
-  - Split dns_manager.go into core and utils files  
+  - Split dns_manager.go into core and utils files
   - Split ip_pool_test.go and peer_test.go into smaller parts
 
 ### Changed

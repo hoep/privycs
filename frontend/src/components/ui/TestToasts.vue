@@ -46,7 +46,7 @@ const showInfoToast = () => {
 
 const showLongToast = () => {
   showToast(
-    'Very Long Message Test', 
+    'Very Long Message Test',
     'This is a very long toast message to test how the toast system handles text wrapping and longer content. It should properly wrap text and maintain good readability across different screen sizes.',
     'info'
   )

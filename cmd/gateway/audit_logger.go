@@ -280,9 +280,9 @@ func (al *AuditLogger) storeAuditEntry(ctx context.Context, entry *AuditLogEntry
 func (al *AuditLogger) storeInMainDB(ctx context.Context, entry *AuditLogEntry, detailsJSON, flagsJSON, geoJSON []byte) error {
 	query := `
 		INSERT INTO audit_log (
-			id, timestamp, event_type, event_category, severity, user_id, 
-			ip_address, user_agent, request_id, session_id, resource, action, 
-			result, details, compliance_flags, risk_score, geolocation_info, 
+			id, timestamp, event_type, event_category, severity, user_id,
+			ip_address, user_agent, request_id, session_id, resource, action,
+			result, details, compliance_flags, risk_score, geolocation_info,
 			device_fingerprint, created_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW()
@@ -304,9 +304,9 @@ func (al *AuditLogger) storeInMainDB(ctx context.Context, entry *AuditLogEntry, 
 func (al *AuditLogger) storeInComplianceDB(ctx context.Context, entry *AuditLogEntry, detailsJSON, flagsJSON, geoJSON []byte) error {
 	query := `
 		INSERT INTO compliance_audit_log (
-			id, timestamp, event_type, event_category, severity, user_id, 
-			ip_address, user_agent, request_id, session_id, resource, action, 
-			result, details, compliance_flags, risk_score, geolocation_info, 
+			id, timestamp, event_type, event_category, severity, user_id,
+			ip_address, user_agent, request_id, session_id, resource, action,
+			result, details, compliance_flags, risk_score, geolocation_info,
 			device_fingerprint, retention_until, created_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NOW()

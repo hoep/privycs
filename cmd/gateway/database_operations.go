@@ -93,8 +93,8 @@ func (dm *DatabaseManager) WriteNetworkMetrics(agentID string, metrics []Gateway
 
 		_, err := dm.connectionPool.GetDB().Exec(`
 			INSERT INTO network_metrics_timeseries (
-				time, agent_id, interface_name, rx_bytes, tx_bytes, 
-				rx_packets, tx_packets, interface_status, 
+				time, agent_id, interface_name, rx_bytes, tx_bytes,
+				rx_packets, tx_packets, interface_status,
 				interface_speed_mbps, system_uptime_seconds
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		`,
@@ -421,7 +421,7 @@ func (dm *DatabaseManager) parseHandshakeSecondsAgo(handshakeStr string) int {
 // GetLatestMetrics retrieves latest metrics from database
 func (dm *DatabaseManager) GetLatestMetrics(agentID string, limit int) ([]map[string]interface{}, error) {
 	query := `
-		SELECT timestamp, server_id, cpu_usage, memory_usage, memory_total, 
+		SELECT timestamp, server_id, cpu_usage, memory_usage, memory_total,
 		       disk_usage, disk_total, load_average, process_count, uptime_seconds
 		FROM system_metrics_timeseries
 		WHERE ($1 = '' OR server_id = $1)
@@ -491,7 +491,7 @@ func (dm *DatabaseManager) StorePeerTrafficMetrics(
 ) error {
 	query := `
 		INSERT INTO peer_traffic_metrics (
-			agent_id, interface_name, peer_public_key, timestamp, 
+			agent_id, interface_name, peer_public_key, timestamp,
 			rx_bytes, tx_bytes, connected_ip, last_handshake, is_connected
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 	`
@@ -598,7 +598,7 @@ func (dm *DatabaseManager) GetAgentSummary() (*AgentSummary, error) {
 		),
 		wireguard_stats AS (
 			-- Count WireGuard endpoints and connected clients from latest metrics only
-			SELECT 
+			SELECT
 				agent_id,
 				COUNT(DISTINCT interface_name) as wg_interfaces,
 				COALESCE(SUM(connected_peers), 0) as wg_connected_clients,
@@ -606,7 +606,7 @@ func (dm *DatabaseManager) GetAgentSummary() (*AgentSummary, error) {
 			FROM latest_interface_metrics
 			GROUP BY agent_id
 		)
-		SELECT 
+		SELECT
 			COALESCE(COUNT(DISTINCT aa.agent_id), 0) as total_agents,
 			COALESCE(SUM(ws.wg_interfaces), 0) as vpn_endpoints,
 			COALESCE(SUM(ws.wg_connected_clients), 0) as connected_clients,
@@ -646,7 +646,7 @@ func (dm *DatabaseManager) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, err
 		),
 		interface_traffic_deltas AS (
 			-- Calculate bandwidth from consecutive measurements
-			SELECT 
+			SELECT
 				agent_id,
 				interface_name,
 				rx_bytes,
@@ -664,7 +664,7 @@ func (dm *DatabaseManager) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, err
 		),
 		calculated_rates AS (
 			-- Calculate rates in bytes per second from traffic deltas
-			SELECT 
+			SELECT
 				agent_id,
 				interface_name,
 				rx_bytes,
@@ -672,15 +672,15 @@ func (dm *DatabaseManager) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, err
 				latency_ms,
 				packet_loss_percent,
 				time,
-				CASE 
-					WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL 
+				CASE
+					WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
 					AND EXTRACT(EPOCH FROM (time - prev_time)) > 0
 					AND rx_bytes >= prev_rx_bytes  -- Handle counter resets
 					THEN (rx_bytes - prev_rx_bytes) / EXTRACT(EPOCH FROM (time - prev_time))
 					ELSE 0
 				END as rx_rate_bytes_per_sec,
-				CASE 
-					WHEN prev_tx_bytes IS NOT NULL AND prev_time IS NOT NULL 
+				CASE
+					WHEN prev_tx_bytes IS NOT NULL AND prev_time IS NOT NULL
 					AND EXTRACT(EPOCH FROM (time - prev_time)) > 0
 					AND tx_bytes >= prev_tx_bytes  -- Handle counter resets
 					THEN (tx_bytes - prev_tx_bytes) / EXTRACT(EPOCH FROM (time - prev_time))
@@ -703,7 +703,7 @@ func (dm *DatabaseManager) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, err
 			WHERE time >= NOW() - INTERVAL '2 minutes'  -- Only recent metrics
 			ORDER BY agent_id, interface_name, time DESC
 		)
-		SELECT 
+		SELECT
 			COALESCE(SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0), 0) as total_bandwidth_mbps,
 			COALESCE(SUM(rx_bytes + tx_bytes), 0) as total_traffic_bytes,
 			COALESCE(AVG(NULLIF(latency_ms, 0)), 0) as avg_latency_ms,
@@ -735,7 +735,7 @@ func (dm *DatabaseManager) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) 
 	query := `
 		WITH active_agents AS (
 			-- Get agents that have sent metrics in the last 2 minutes
-			SELECT DISTINCT 
+			SELECT DISTINCT
 				agent_id,
 				MAX(time) as last_seen
 			FROM wireguard_metrics_timeseries
@@ -744,7 +744,7 @@ func (dm *DatabaseManager) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) 
 		),
 		latest_system_metrics AS (
 			-- Get the latest system metrics for each active agent
-			SELECT DISTINCT ON (agent_id) 
+			SELECT DISTINCT ON (agent_id)
 				agent_id,
 				vpn_active_connections,
 				vpn_interfaces_count
@@ -755,7 +755,7 @@ func (dm *DatabaseManager) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) 
 		),
 		agent_vpn_metrics AS (
 			-- Get aggregated VPN metrics per agent with calculated rates from timestamps
-			SELECT 
+			SELECT
 				agent_id,
 				SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0) as bandwidth_mbps,
 				SUM(rx_bytes + tx_bytes) as total_traffic_bytes,
@@ -769,26 +769,26 @@ func (dm *DatabaseManager) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) 
 					tx_bytes,
 					connected_peers,
 					-- Calculate rates from consecutive measurements
-					CASE 
-						WHEN LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL 
+					CASE
+						WHEN LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
 						AND LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
 						AND EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time))) > 0
 						AND rx_bytes >= LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)
-						THEN (rx_bytes - LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)) / 
+						THEN (rx_bytes - LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)) /
 							 EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time)))
 						ELSE 0
 					END as rx_rate_bytes_per_sec,
-					CASE 
-						WHEN LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL 
+					CASE
+						WHEN LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
 						AND LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
 						AND EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time))) > 0
 						AND tx_bytes >= LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)
-						THEN (tx_bytes - LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)) / 
+						THEN (tx_bytes - LAG(tx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time)) /
 							 EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time)))
 						ELSE 0
 					END as tx_rate_bytes_per_sec
 				FROM (
-					SELECT 
+					SELECT
 						agent_id,
 						interface_name,
 						time,
@@ -806,9 +806,9 @@ func (dm *DatabaseManager) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) 
 			) latest_interface_metrics
 			GROUP BY agent_id
 		)
-		SELECT 
+		SELECT
 			aa.agent_id,
-			CASE 
+			CASE
 				WHEN aa.last_seen >= NOW() - INTERVAL '2 minutes' THEN 'online'
 				ELSE 'offline'
 			END as status,
@@ -879,7 +879,7 @@ func formatBytes(bytes int64) string {
 // GetLastVPNMetricTime returns the timestamp of the last VPN metric entry
 func (dm *DatabaseManager) GetLastVPNMetricTime() (time.Time, error) {
 	query := `
-		SELECT MAX(time) 
+		SELECT MAX(time)
 		FROM wireguard_metrics_timeseries
 	`
 

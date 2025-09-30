@@ -156,16 +156,16 @@ const loadInterfacesData = async () => {
       peers: iface.peers,
       port: iface.port
     }))
-    
+
     // Calculate real stats from interface data
     activeInterfaces.value = netInterfaces.value.filter((iface: any) => iface.status === 'up').length
-    totalTraffic.value = data.length > 0 ? 
+    totalTraffic.value = data.length > 0 ?
       data.reduce((total: string, iface: any) => iface.traffic || '0 B', '0 B') : '0 B'
-    
+
     // For now, set speeds to 0 - would need real-time monitoring
     uploadSpeed.value = '0 B/s'
     downloadSpeed.value = '0 B/s'
-    
+
   } catch (error) {
     console.error('Failed to load interfaces data:', error)
     // Keep empty arrays if API fails - no fake data fallback

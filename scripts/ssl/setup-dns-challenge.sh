@@ -26,7 +26,7 @@ DNS_PROVIDER="${DNS_PROVIDER:-cloudflare}"
 echo -e "${BLUE}🔒 Privycs DNS Challenge Setup${NC}"
 echo -e "${BLUE}================================${NC}"
 echo "Domain: $DOMAIN"
-echo "Email: $EMAIL" 
+echo "Email: $EMAIL"
 echo "DNS Provider: $DNS_PROVIDER"
 echo ""
 
@@ -43,12 +43,12 @@ mkdir -p "$CONFIG_DIR" "$SSL_DIR"
 # Function to install certbot
 install_certbot() {
     echo -e "${YELLOW}📦 Installing certbot...${NC}"
-    
+
     if command -v certbot &> /dev/null; then
         echo -e "${GREEN}✅ certbot already installed${NC}"
         return 0
     fi
-    
+
     # Detect OS and install certbot
     if [[ -f /etc/debian_version ]]; then
         sudo apt-get update
@@ -64,7 +64,7 @@ install_certbot() {
 # Function to install DNS plugin
 install_dns_plugin() {
     echo -e "${YELLOW}📦 Installing DNS plugin for $DNS_PROVIDER...${NC}"
-    
+
     case "$DNS_PROVIDER" in
         cloudflare)
             if [[ -f /etc/debian_version ]]; then
@@ -98,7 +98,7 @@ install_dns_plugin() {
 # Function to create DNS credentials file
 create_dns_credentials() {
     echo -e "${YELLOW}🔑 Setting up DNS credentials...${NC}"
-    
+
     case "$DNS_PROVIDER" in
         cloudflare)
             local creds_file="$CONFIG_DIR/cloudflare.ini"
@@ -156,7 +156,7 @@ EOF
 # Function to test DNS credentials
 test_dns_credentials() {
     echo -e "${YELLOW}🧪 Testing DNS credentials...${NC}"
-    
+
     case "$DNS_PROVIDER" in
         cloudflare)
             local creds_file="$CONFIG_DIR/cloudflare.ini"
@@ -173,7 +173,7 @@ test_dns_credentials() {
             fi
             ;;
     esac
-    
+
     echo -e "${GREEN}✅ DNS credentials appear to be configured${NC}"
     return 0
 }
@@ -181,10 +181,10 @@ test_dns_credentials() {
 # Function to generate certificate
 generate_certificate() {
     echo -e "${YELLOW}🔒 Generating wildcard certificate...${NC}"
-    
+
     local certbot_cmd="sudo certbot certonly"
     local dns_plugin_args=""
-    
+
     case "$DNS_PROVIDER" in
         cloudflare)
             dns_plugin_args="--dns-cloudflare --dns-cloudflare-credentials $CONFIG_DIR/cloudflare.ini"
@@ -196,7 +196,7 @@ generate_certificate() {
             dns_plugin_args="--dns-digitalocean --dns-digitalocean-credentials $CONFIG_DIR/digitalocean.ini"
             ;;
     esac
-    
+
     # Execute certbot command
     $certbot_cmd \
         $dns_plugin_args \
@@ -206,7 +206,7 @@ generate_certificate() {
         -d "*.$DOMAIN" \
         -d "$DOMAIN" \
         --keep-until-expiring
-        
+
     if [[ $? -eq 0 ]]; then
         echo -e "${GREEN}✅ Certificate generated successfully${NC}"
         return 0
@@ -219,31 +219,31 @@ generate_certificate() {
 # Function to deploy certificate
 deploy_certificate() {
     echo -e "${YELLOW}📋 Deploying certificate to Privycs...${NC}"
-    
+
     local cert_dir="/etc/letsencrypt/live/$DOMAIN"
-    
+
     if [[ ! -d "$cert_dir" ]]; then
         echo -e "${RED}❌ Certificate directory not found: $cert_dir${NC}"
         return 1
     fi
-    
+
     # Copy certificates to SSL directory
     sudo cp "$cert_dir/fullchain.pem" "$SSL_DIR/privycs.crt"
     sudo cp "$cert_dir/privkey.pem" "$SSL_DIR/privycs.key"
     sudo cp "$cert_dir/chain.pem" "$SSL_DIR/privycs-chain.crt" 2>/dev/null || true
-    
+
     # Set appropriate permissions
     sudo chown $(whoami):$(whoami) "$SSL_DIR/privycs.crt" "$SSL_DIR/privycs.key"
     sudo chmod 644 "$SSL_DIR/privycs.crt"
     sudo chmod 600 "$SSL_DIR/privycs.key"
-    
+
     echo -e "${GREEN}✅ Certificate deployed to: $SSL_DIR/${NC}"
-    
+
     # Show certificate info
     echo ""
     echo -e "${BLUE}📋 Certificate Information:${NC}"
     openssl x509 -in "$SSL_DIR/privycs.crt" -text -noout | grep -E "(Subject:|DNS:|Not Before|Not After)"
-    
+
     return 0
 }
 
@@ -251,23 +251,23 @@ deploy_certificate() {
 main() {
     install_certbot
     install_dns_plugin
-    
+
     if ! create_dns_credentials; then
         echo ""
         echo -e "${YELLOW}⏸️  Setup paused - please configure credentials${NC}"
         echo "After configuring credentials, run this script again to continue"
         exit 1
     fi
-    
+
     if ! test_dns_credentials; then
         echo ""
         echo -e "${RED}❌ DNS credentials test failed${NC}"
         exit 1
     fi
-    
+
     generate_certificate
     deploy_certificate
-    
+
     echo ""
     echo -e "${GREEN}🎉 DNS Challenge setup completed successfully!${NC}"
     echo ""

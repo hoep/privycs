@@ -145,7 +145,7 @@ sudo systemctl start privycs-gateway
 #### Frontend Service
 
 ```bash
-# Copy service file  
+# Copy service file
 sudo cp config/systemd/privycs-frontend.service /etc/systemd/system/
 
 # Enable and start
@@ -233,7 +233,7 @@ openssl s509 -in /etc/nginx/ssl/privycs.com.crt -text -noout
 location / {
     # Vue.js SPA - proxy to port 3000
     proxy_pass http://localhost:3000;
-    
+
     # Static assets with long-term caching
     location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
         expires 1y;
@@ -248,7 +248,7 @@ location / {
 location /api/ {
     # Gateway API - proxy to port 8080
     proxy_pass http://localhost:8080;
-    
+
     # Rate limiting for API endpoints
     limit_req zone=api burst=20 nodelay;
 }

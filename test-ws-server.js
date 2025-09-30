@@ -16,7 +16,7 @@ const generateSampleMetrics = () => {
       source: "system_metrics_checker",
       metric_category: "system_metrics",
       metric_type: "system",
-      agent_id: "privycs-server", 
+      agent_id: "privycs-server",
       location: "privycs-frontend-server",
       cpu_usage: Math.random() * 30 + 10, // 10-40%
       memory_usage: Math.random() * 20 + 30, // 30-50%
@@ -43,10 +43,10 @@ const generateSampleMetrics = () => {
 
 wss.on('connection', function connection(ws, req) {
   console.log('Frontend client connected from:', req.socket.remoteAddress);
-  
+
   // Send initial metrics
   ws.send(JSON.stringify(generateSampleMetrics()));
-  
+
   // Send metrics every 5 seconds
   const interval = setInterval(() => {
     if (ws.readyState === WebSocket.OPEN) {
@@ -55,12 +55,12 @@ wss.on('connection', function connection(ws, req) {
       ws.send(JSON.stringify(metrics));
     }
   }, 5000);
-  
+
   ws.on('close', () => {
     console.log('Frontend client disconnected');
     clearInterval(interval);
   });
-  
+
   ws.on('error', (error) => {
     console.error('WebSocket error:', error);
     clearInterval(interval);

@@ -146,8 +146,8 @@ func (ws *MetricsWebSocketService) getCachedGateway(interfaceName, subnetCIDR st
 
 	var gatewayIP string
 	err := ws.db.QueryRow(`
-		SELECT gateway_ip 
-		FROM wireguard_subnet_gateways 
+		SELECT gateway_ip
+		FROM wireguard_subnet_gateways
 		WHERE agent_id = $1 AND interface_name = $2 AND subnet_cidr = $3 AND is_active = true
 	`, ws.agentID, interfaceName, subnetCIDR).Scan(&gatewayIP)
 

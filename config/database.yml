@@ -118,7 +118,7 @@ global:
     timeout: 300 # seconds
     lock_timeout: 60 # seconds
     statement_timeout: 120 # seconds
-  
+
   # Backup settings
   backup:
     enabled: true
@@ -126,7 +126,7 @@ global:
     retention_days: 30
     compression: true
     location: /var/backups/privycs
-  
+
   # Performance settings
   performance:
     shared_buffers: "256MB"
@@ -137,7 +137,7 @@ global:
     default_statistics_target: 100
     random_page_cost: 1.1
     effective_io_concurrency: 200
-  
+
   # Security settings
   security:
     log_statement: "mod" # Log all modifications
@@ -148,7 +148,7 @@ global:
     ssl_cert_file: "/etc/ssl/certs/privycs-server.crt"
     ssl_key_file: "/etc/ssl/private/privycs-server.key"
     ssl_ca_file: "/etc/ssl/certs/privycs-ca.crt"
-  
+
   # Logging configuration
   logging:
     level: info
@@ -159,7 +159,7 @@ global:
     disconnection_log: true
     ddl_log: true
     checkpoint_log: true
-  
+
   # Health checks
   health:
     enabled: true
@@ -171,7 +171,7 @@ global:
         query: "SELECT 1"
       - path: /health/replication
         query: "SELECT * FROM pg_stat_replication"
-  
+
   # Extensions
   extensions:
     required:
@@ -190,14 +190,14 @@ extensions:
     - uuid-ossp
     - pgcrypto
     - pg_stat_statements
-  
+
   staging:
     - uuid-ossp
     - pgcrypto
     - pg_stat_statements
     - pg_trgm
     - pg_partman
-  
+
   production:
     - uuid-ossp
     - pgcrypto

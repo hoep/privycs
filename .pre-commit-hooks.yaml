@@ -18,21 +18,21 @@ repos:
         files: '\.go$'
         pass_filenames: false
         args: ['-threshold=80', '-skip-integration']
-        
+
       - id: go-vet
         name: Go Vet
         entry: go vet
         language: system
         files: '\.go$'
         args: ['./...']
-        
+
       - id: gofmt
         name: Go Format
         entry: gofmt
         language: system
         files: '\.go$'
         args: ['-s', '-w']
-        
+
       - id: go-cyclo
         name: Cyclomatic Complexity Check
         entry: scripts/check-cyclo.sh
@@ -40,7 +40,7 @@ repos:
         files: '\.go$'
         pass_filenames: false
         args: ['-threshold=10']
-        
+
       - id: gosec
         name: Security Check
         entry: gosec

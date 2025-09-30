@@ -172,7 +172,7 @@
           >
             <!-- Animated background gradient -->
             <div class="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-purple-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-            
+
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
                 <div class="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-xl group-hover:bg-blue-200 dark:group-hover:bg-blue-800/40 transition-colors">
@@ -192,7 +192,7 @@
 
           <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
             <div class="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-indigo-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-            
+
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
                 <div class="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-xl group-hover:bg-purple-200 dark:group-hover:bg-purple-800/40 transition-colors">
@@ -212,7 +212,7 @@
 
           <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
             <div class="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-teal-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-            
+
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
                 <div class="p-3 bg-emerald-100 dark:bg-emerald-900/30 rounded-xl group-hover:bg-emerald-200 dark:group-hover:bg-emerald-800/40 transition-colors">
@@ -232,7 +232,7 @@
 
           <button class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative">
             <div class="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-orange-600/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-            
+
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
                 <div class="p-3 bg-amber-100 dark:bg-amber-900/30 rounded-xl group-hover:bg-amber-200 dark:group-hover:bg-amber-800/40 transition-colors">
@@ -268,7 +268,7 @@
               Deploy Server
             </router-link>
           </div>
-          
+
           <div v-else class="space-y-4">
             <div
               v-for="server in servers"
@@ -279,29 +279,29 @@
                 <div class="flex items-center space-x-4">
                   <!-- Agent Status Indicator -->
                   <div class="relative">
-                    <div 
+                    <div
                       :class="[
                         'w-4 h-4 rounded-full border-2 border-white dark:border-gray-800',
                         server.status === 'online' ? 'bg-emerald-500' : 'bg-red-500'
                       ]"
                     ></div>
-                    <div 
+                    <div
                       v-if="server.status === 'online'"
                       class="absolute inset-0 w-4 h-4 rounded-full bg-emerald-500 animate-ping opacity-75"
                     ></div>
                   </div>
-                  
+
                   <!-- Agent Info -->
                   <div class="flex-1">
                     <div class="flex items-center space-x-3">
                       <h4 class="text-lg font-semibold text-gray-900 dark:text-white">
                         {{ server.name }}
                       </h4>
-                      <span 
+                      <span
                         :class="[
                           'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
-                          server.status === 'online' 
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' 
+                          server.status === 'online'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
                             : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
                         ]"
                       >
@@ -313,7 +313,7 @@
                     </p>
                   </div>
                 </div>
-                
+
                 <!-- Agent Metrics -->
                 <div class="flex items-center space-x-6">
                   <!-- Connected Clients -->
@@ -325,7 +325,7 @@
                       Clients
                     </div>
                   </div>
-                  
+
                   <!-- VPN Interfaces -->
                   <div class="text-center">
                     <div class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -335,7 +335,7 @@
                       Interfaces
                     </div>
                   </div>
-                  
+
                   <!-- Bandwidth -->
                   <div class="text-center">
                     <div class="text-lg font-bold text-gray-900 dark:text-white">
@@ -345,7 +345,7 @@
                       Bandwidth
                     </div>
                   </div>
-                  
+
                   <!-- Action Buttons -->
                   <div class="flex space-x-2">
                     <button class="p-2 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
@@ -383,7 +383,7 @@ import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue
 import AreaLineChart from '@/components/charts/AreaLineChart.vue'
 
 // Initialize agent metrics from database for VPN data
-const { 
+const {
   summary: agentSummary,
   aggregatedVpn,
   isLoading: agentLoading,
@@ -398,7 +398,7 @@ const {
 })
 
 // Keep Gateway system metrics on WebSocket for potential future use
-const { 
+const {
   performanceMetrics,
   isConnected: gatewayConnected,
   connect: connectGateway
@@ -418,8 +418,8 @@ const loadServersData = async () => {
       status: server.authenticated ? 'online' : 'offline',
       clients: 0 // Will be loaded from VPN metrics
     }))
-    
-    
+
+
   } catch (error) {
     console.error('Failed to load servers data:', error)
     // Keep empty arrays if API fails - no fake data fallback
@@ -444,11 +444,11 @@ const vpnBreakdown = computed(() => {
   if (!hasAgentData.value && !agentSummary.value) {
     return { total: 0, wireguard: 0, openvpn: 0 }
   }
-  
+
   // Use actual interface breakdown from agent summary
   const wireguardCount = agentSummary.value?.wireguard_endpoints || 0
   const openvpnCount = agentSummary.value?.openvpn_endpoints || 0
-  
+
   return {
     total: wireguardCount + openvpnCount,
     wireguard: wireguardCount,
@@ -459,17 +459,17 @@ const vpnBreakdown = computed(() => {
 // Format bandwidth using same function as chart
 const formatBandwidth = (bytes) => {
   if (bytes === 0) return '0 B/s'
-  
+
   const units = ['B/s', 'KB/s', 'MB/s', 'GB/s']
   const factor = 1024
   let size = Math.abs(bytes)
   let unitIndex = 0
-  
+
   while (size >= factor && unitIndex < units.length - 1) {
     size /= factor
     unitIndex++
   }
-  
+
   const formatted = size.toFixed(size < 10 ? 1 : 0)
   return `${bytes < 0 ? '-' : ''}${formatted} ${units[unitIndex]}`
 }
@@ -479,7 +479,7 @@ const totalBandwidth = computed(() => {
   const uploadBytes = bandwidthState.value.uploadBytes
   const downloadBytes = bandwidthState.value.downloadBytes
   const totalBandwidth = uploadBytes + downloadBytes
-  
+
   return formatBandwidth(totalBandwidth)
 })
 
@@ -488,8 +488,8 @@ const combinedBandwidth = computed(() => {
   const uploadBytes = bandwidthState.value.uploadBytes
   const downloadBytes = bandwidthState.value.downloadBytes
   const totalBandwidth = uploadBytes + downloadBytes
-  
-  
+
+
   return formatBandwidth(totalBandwidth)
 })
 
@@ -512,7 +512,7 @@ const fetchLatestBandwidthData = async () => {
   try {
     bandwidthState.value.isLoading = true
     bandwidthState.value.error = null
-    
+
     const result = await apiRequest('/api/v1/agents/bandwidth/history?limit=1')
     if (result.success && result.data && result.data.length > 0) {
       const latestData = result.data[0]
@@ -532,11 +532,11 @@ const fetchLatestBandwidthData = async () => {
 const bandwidthData = computed(() => {
   const uploadBytes = bandwidthState.value.uploadBytes
   const downloadBytes = bandwidthState.value.downloadBytes
-  
+
   // Dynamic max bandwidth based on actual usage (minimum 10 KB/s)
   const totalUsage = uploadBytes + downloadBytes
   const dynamicMax = Math.max(totalUsage * 3, 10 * 1024) // 10 KB/s minimum
-  
+
   return {
     uploadBytes,
     downloadBytes,
@@ -568,4 +568,3 @@ onUnmounted(() => {
   stopBandwidthRefresh()
 })
 </script>
-

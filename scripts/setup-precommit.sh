@@ -14,7 +14,7 @@ fi
 install_go_tool() {
     local tool=$1
     local package=$2
-    
+
     if ! command -v "$tool" >/dev/null 2>&1; then
         echo "Installing $tool..."
         go install "$package"
@@ -44,7 +44,7 @@ fi
 echo ""
 echo "Pre-commit hooks are now configured with:"
 echo "- Coverage threshold: 75% (adjustable in .pre-commit-config.yaml)"
-echo "- Cyclomatic complexity: ≤15 (adjustable)"  
+echo "- Cyclomatic complexity: ≤15 (adjustable)"
 echo "- Integration tests: Skipped by default"
 echo "- Security scans: High severity only"
 echo ""

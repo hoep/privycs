@@ -204,14 +204,14 @@ func (g *Gateway) handleWebSocketSSL(w http.ResponseWriter, r *http.Request) {
     if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
         // Client Certificate validation
     }
-    
+
     conn, err := g.upgrader.Upgrade(w, r, nil)
     if err != nil {
         log.Printf("WebSocket SSL upgrade failed: %v", err)
         return
     }
     defer conn.Close()
-    
+
     // Handle secure WebSocket connection
     g.handleSecureWebSocket(conn)
 }
@@ -229,12 +229,12 @@ func (a *Agent) connectWebSocketSSL() error {
             // RootCAs: customCertPool,
         },
     }
-    
+
     conn, _, err := dialer.Dial("wss://gateway.privycs.com:8443/ws", nil)
     if err != nil {
         return fmt.Errorf("WSS connection failed: %v", err)
     }
-    
+
     a.wsConn = conn
     return nil
 }
@@ -394,10 +394,10 @@ grpcurl -plaintext -d '{
   "certificate_paths": ["/path/to/gateway/ssl/"]
 }' localhost:9443 certmanager.CertificateManager/RegisterService
 
-# Agent als Service registrieren  
+# Agent als Service registrieren
 grpcurl -plaintext -d '{
   "service_name": "privycs-agent",
-  "service_type": "agent", 
+  "service_type": "agent",
   "endpoint": "http://localhost:9090",
   "preferred_reload_method": "API_CALL"
 }' localhost:9443 certmanager.CertificateManager/RegisterService
@@ -455,9 +455,9 @@ func (g *Gateway) initCertificateManager() {
         log.Printf("Failed to connect to certificate manager: %v", err)
         return
     }
-    
+
     client := pb.NewCertificateManagerClient(conn)
-    
+
     // Register Gateway service
     _, err = client.RegisterService(context.Background(), &pb.RegisterServiceRequest{
         ServiceName: "privycs-gateway",
@@ -466,11 +466,11 @@ func (g *Gateway) initCertificateManager() {
         PreferredReloadMethod: pb.ReloadMethod_HOT_RELOAD,
         CertificatePaths: []string{"/path/to/gateway/ssl/"},
     })
-    
+
     if err != nil {
         log.Printf("Failed to register with certificate manager: %v", err)
     }
-    
+
     g.certManagerClient = client
 }
 
@@ -479,20 +479,20 @@ func (g *Gateway) reloadCertificatesViaManager() error {
     if g.certManagerClient == nil {
         return fmt.Errorf("certificate manager not available")
     }
-    
+
     resp, err := g.certManagerClient.ReloadCertificate(context.Background(), &pb.ReloadCertificateRequest{
         ServiceNames: []string{"privycs-gateway"},
         ForceRestart: false,
     })
-    
+
     if err != nil {
         return err
     }
-    
+
     if !resp.Success {
         return fmt.Errorf("reload failed: %s", resp.Message)
     }
-    
+
     return nil
 }
 ```
@@ -514,7 +514,7 @@ func (g *Gateway) reloadCertificatesViaManager() error {
 # Detaillierte Certificate Info
 curl -s http://localhost:8080/api/v1/admin/cert-status | jq .
 
-# gRPC Certificate Status  
+# gRPC Certificate Status
 grpcurl -plaintext localhost:9443 certmanager.CertificateManager/GetCertificateStatus | jq .
 
 # Health Status aller Services
@@ -544,13 +544,13 @@ scrape_configs:
         "targets": [{"expr": "cert_days_until_expiry"}]
       },
       {
-        "title": "Service Health Status", 
+        "title": "Service Health Status",
         "type": "table",
         "targets": [{"expr": "cert_service_health_status"}]
       },
       {
         "title": "Renewal Operations (24h)",
-        "type": "graph", 
+        "type": "graph",
         "targets": [{"expr": "cert_renewals_last_24h"}]
       }
     ]
@@ -568,7 +568,7 @@ scrape_configs:
 - [x] Gateway SSL-Integration
 - [x] Hot-Reload API implementiert
 
-### **Phase 2: Enterprise Services** ✅  
+### **Phase 2: Enterprise Services** ✅
 - [x] Systemd Services installiert
 - [x] Auto-Renewal Timer aktiv
 - [x] File Watcher Service läuft
@@ -578,7 +578,7 @@ scrape_configs:
 ### **Phase 3: Microservices** ✅
 - [x] gRPC Certificate Manager deployed
 - [x] Gateway Service registriert
-- [x] Agent Service registriert  
+- [x] Agent Service registriert
 - [x] Event Streaming funktional
 - [x] Metrics & Monitoring aktiv
 
@@ -616,7 +616,7 @@ grpcurl -plaintext localhost:9443 certmanager.CertificateManager/GetMetrics
 **Du hast jetzt implementiert:**
 
 1. **🔐 SSL Foundation** - Let's Encrypt DNS Challenge mit Wildcard Zertifikaten
-2. **⚙️ Enterprise Services** - Systemd Services mit Security Hardening  
+2. **⚙️ Enterprise Services** - Systemd Services mit Security Hardening
 3. **🏗️ Microservices** - gRPC Certificate Manager mit Service Registration
 4. **📊 Monitoring** - Health Checks, Metrics, Event Streaming
 5. **🚀 Automation** - Auto-Renewal, Auto-Deployment, Hot-Reload

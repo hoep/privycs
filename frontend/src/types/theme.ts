@@ -102,7 +102,7 @@ export function generateColorShades(baseColor: string): ColorShade {
   // This is a simplified version - in production, use a proper color library
   const rgb = hexToRgb(baseColor)
   const [r, g, b] = rgb.split(' ').map(Number)
-  
+
   return {
     50: `${Math.min(255, r + 100)} ${Math.min(255, g + 100)} ${Math.min(255, b + 100)}`,
     100: `${Math.min(255, r + 80)} ${Math.min(255, g + 80)} ${Math.min(255, b + 80)}`,

@@ -5,28 +5,28 @@
       <div class="flex items-center justify-end mb-1">
         <div v-if="isLoading" class="w-3 h-3 border border-gray-300 border-t-blue-500 rounded-full animate-spin"></div>
       </div>
-      
+
       <!-- Subtitle showing current rates -->
       <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
         <span>Real-time throughput</span>
         <span>
-          ↑{{ formatBandwidth(props.uploadBytes || 0) }} 
+          ↑{{ formatBandwidth(props.uploadBytes || 0) }}
           ↓{{ formatBandwidth(props.downloadBytes || 0) }}
         </span>
       </div>
-      
+
       <!-- Chart Container -->
       <div class="relative h-32 overflow-visible">
         <!-- Error State -->
         <div v-if="error" class="flex items-center justify-center h-full text-red-500 text-xs">
           {{ error }}
         </div>
-        
+
         <!-- Chart -->
         <div v-else class="w-full h-full relative">
-          <svg 
-            :width="chartWidth" 
-            :height="chartHeight" 
+          <svg
+            :width="chartWidth"
+            :height="chartHeight"
             :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
             class="w-full h-full"
           >
@@ -37,7 +37,7 @@
                 <stop offset="0%" :style="`stop-color: ${colors.tx.main}; stop-opacity: 0.6`" />
                 <stop offset="100%" :style="`stop-color: ${colors.tx.main}; stop-opacity: 0.1`" />
               </linearGradient>
-              
+
               <!-- RX (Download) Gradient -->
               <linearGradient id="rxGradient" x1="0%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" :style="`stop-color: ${colors.rx.main}; stop-opacity: 0.1`" />
@@ -63,7 +63,7 @@
               fill="url(#txGradient)"
               opacity="0.8"
             />
-            
+
             <!-- TX (Upload) Line -->
             <path
               v-if="txLinePath"
@@ -82,7 +82,7 @@
               fill="url(#rxGradient)"
               opacity="0.8"
             />
-            
+
             <!-- RX (Download) Line -->
             <path
               v-if="rxLinePath"
@@ -219,7 +219,7 @@ const gridColor = computed(() => props.isDark ? '#374151' : '#E5E7EB')
 // Data processing
 const processedData = computed(() => {
   if (!historyData.value.length) return []
-  
+
   // Sort by timestamp (oldest first for proper line drawing)
   return [...historyData.value].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
 })
@@ -229,24 +229,24 @@ const stats = computed(() => {
   if (!processedData.value.length) {
     return { maxTx: 0, maxRx: 0, maxTotal: 0 }
   }
-  
+
   // Ensure all values are treated as bytes/s (numbers)
   const txValues = processedData.value.map(d => Number(d.tx_bytes_per_sec) || 0)
   const rxValues = processedData.value.map(d => Number(d.rx_bytes_per_sec) || 0)
-  
+
   const maxTx = Math.max(...txValues)
   const maxRx = Math.max(...rxValues)
   const maxTotal = Math.max(maxTx, maxRx)
-  
+
   // Chart stats calculated
-  
+
   return { maxTx, maxRx, maxTotal }
 })
 
 // Scale calculation - unified scale for TX and RX in bytes/s
 const yScale = computed(() => {
   const maxValue = stats.value.maxTotal
-  
+
   // If we have real data, use unified scale for both TX and RX
   if (maxValue > 0) {
     // Use a tighter scale for better visibility of small values
@@ -254,7 +254,7 @@ const yScale = computed(() => {
     // Y-axis scale calculated
     return scale
   }
-  
+
   // Fallback scale in bytes/s
   return 1024 // 1 KB/s minimum scale
 })
@@ -283,28 +283,28 @@ const verticalGridLines = computed(() => {
 // Point calculations with proper bytes/s scaling
 const calculatePoints = (data, valueKey, isNegative = false) => {
   if (!data.length) return []
-  
+
   const xStep = (chartWidth.value - 2 * padding) / Math.max(data.length - 1, 1)
-  
+
   return data.map((point, index) => {
     const x = padding + index * xStep
     let value = Number(point[valueKey]) || 0 // Ensure numeric value in bytes/s
-    
+
     if (isNegative) value = -value
-    
+
     // Scale value to chart coordinates using unified bytes/s scale
     const normalizedValue = value / yScale.value
     // Use FULL available height for each direction (TX below, RX above zero line)
     const halfHeight = chartHeight.value / 2
     // For negative (TX), scale from zero line to bottom; for positive (RX), scale from zero line to top
     const y = zeroLineY.value - (normalizedValue * halfHeight)
-    
+
     // Debug specific problematic values
     const absValue = Math.abs(Number(point[valueKey]))
     if (absValue > 300 && absValue < 400 || absValue > 50000 && absValue < 60000) {
       // Point calculation completed
     }
-    
+
     return {
       x,
       y: Math.max(0, Math.min(chartHeight.value, y)), // No clipping margins for maximum scale
@@ -320,30 +320,30 @@ const rxPoints = computed(() => calculatePoints(processedData.value, 'rx_bytes_p
 // Path generation
 const generateLinePath = (points) => {
   if (!points.length) return ''
-  
+
   let path = `M ${points[0].x} ${points[0].y}`
-  
+
   for (let i = 1; i < points.length; i++) {
     path += ` L ${points[i].x} ${points[i].y}`
   }
-  
+
   return path
 }
 
 const generateAreaPath = (points, isNegative = false) => {
   if (!points.length) return ''
-  
+
   const baseline = zeroLineY.value
   let path = `M ${points[0].x} ${baseline}`
   path += ` L ${points[0].x} ${points[0].y}`
-  
+
   for (let i = 1; i < points.length; i++) {
     path += ` L ${points[i].x} ${points[i].y}`
   }
-  
+
   path += ` L ${points[points.length - 1].x} ${baseline}`
   path += ` Z`
-  
+
   return path
 }
 
@@ -351,11 +351,11 @@ const generateAreaPath = (points, isNegative = false) => {
 const allHoverPoints = computed(() => {
   const combined = []
   const maxLength = Math.max(txPoints.value.length, rxPoints.value.length)
-  
+
   for (let i = 0; i < maxLength; i++) {
     const txPoint = txPoints.value[i]
     const rxPoint = rxPoints.value[i]
-    
+
     if (txPoint && rxPoint) {
       combined.push({
         x: txPoint.x,
@@ -365,7 +365,7 @@ const allHoverPoints = computed(() => {
       })
     }
   }
-  
+
   return combined
 })
 
@@ -377,17 +377,17 @@ const rxAreaPath = computed(() => generateAreaPath(rxPoints.value, false)) // RX
 // Utility functions
 const formatBandwidth = (bytes) => {
   if (bytes === 0) return '0 B/s'
-  
+
   const units = ['B/s', 'KB/s', 'MB/s', 'GB/s']
   const factor = 1024
   let size = Math.abs(bytes)
   let unitIndex = 0
-  
+
   while (size >= factor && unitIndex < units.length - 1) {
     size /= factor
     unitIndex++
   }
-  
+
   const formatted = size.toFixed(size < 10 ? 1 : 0)
   return `${bytes < 0 ? '-' : ''}${formatted} ${units[unitIndex]}`
 }
@@ -417,11 +417,11 @@ const fetchBandwidthHistory = async () => {
       isLoading.value = true
     }
     error.value = null
-    
+
     const data = await apiRequest(`/api/v1/agents/bandwidth/history?limit=${props.dataLimit}`)
-    
+
     const result = data
-    
+
     if (result.success && result.data) {
       historyData.value = result.data
     } else {
@@ -441,7 +441,7 @@ const startAutoRefresh = () => {
   if (refreshTimer.value) {
     clearInterval(refreshTimer.value)
   }
-  
+
   if (props.autoRefresh && props.refreshInterval > 0) {
     refreshTimer.value = setInterval(fetchBandwidthHistory, props.refreshInterval)
   }

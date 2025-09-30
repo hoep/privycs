@@ -42,7 +42,7 @@
           </div>
         </div>
       </div>
-      
+
       <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
@@ -140,7 +140,7 @@
             <Squares2X2Icon class="h-5 w-5" />
           </button>
         </nav>
-        
+
         <div class="relative">
           <input
             type="text"
@@ -153,7 +153,7 @@
             <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
           </div>
         </div>
-        
+
         <Menu as="div" class="relative inline-block">
           <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20">
             {{ roleFilter ? roleFilter.charAt(0).toUpperCase() + roleFilter.slice(1) : 'All Roles' }}
@@ -247,7 +247,7 @@
                   <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
                     <div class="flex items-center">
                       <div class="h-10 w-10 flex-shrink-0">
-                        <UserAvatar 
+                        <UserAvatar
                           :first-name="user.first_name || ''"
                           :last-name="user.last_name || ''"
                           :avatar="user.avatar"
@@ -262,7 +262,7 @@
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
                     <Menu as="div" class="relative inline-block">
-                      <MenuButton 
+                      <MenuButton
                         class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20"
                         :disabled="user.id === currentUserId"
                         :class="user.id === currentUserId ? 'opacity-50 cursor-not-allowed' : ''"
@@ -336,33 +336,33 @@
                     <div class="flex items-center space-x-2 flex-wrap gap-1">
                       <!-- OAuth Provider Badges -->
                       <div v-if="(user as any).oauth_providers && (user as any).oauth_providers.length > 0" class="flex items-center space-x-1">
-                        <span 
-                          v-for="provider in (user as any).oauth_providers" 
+                        <span
+                          v-for="provider in (user as any).oauth_providers"
                           :key="provider.provider_type"
                           class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
                           :class="getOAuthProviderBadgeClass(provider.provider_type)"
                           :title="`${provider.name} - linked ${provider.linked_at}`"
                         >
-                          <img 
-                            v-if="provider.icon_url" 
-                            :src="provider.icon_url" 
+                          <img
+                            v-if="provider.icon_url"
+                            :src="provider.icon_url"
                             :alt="provider.name"
                             class="w-3 h-3 mr-1"
                           />
                           {{ getOAuthProviderDisplayName(provider.provider_type) }}
                         </span>
                       </div>
-                      
+
                       <!-- MFA Badge -->
                       <span v-if="user.mfa_enabled" class="inline-flex items-center rounded-full bg-primary-500/10 px-2.5 py-0.5 text-xs font-medium text-primary-600 ring-1 ring-inset ring-primary-500/20">
                         MFA
                       </span>
-                      
+
                       <!-- Passkey Badge -->
                       <span v-if="user.passkeys_enabled" class="inline-flex items-center rounded-full bg-secondary-500/10 px-2.5 py-0.5 text-xs font-medium text-secondary-600 ring-1 ring-inset ring-secondary-500/20">
                         Passkey
                       </span>
-                      
+
                       <!-- Password Only -->
                       <span v-if="!(user as any).oauth_providers?.length && !user.mfa_enabled && !user.passkeys_enabled" class="text-text-secondary text-xs">
                         Password
@@ -377,12 +377,12 @@
                       <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface/10 px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border/20 hover:bg-surface/20">
                         <EllipsisVerticalIcon class="h-5 w-5" aria-hidden="true" />
                       </MenuButton>
-                      <transition 
-                        enter-active-class="transition ease-out duration-100" 
-                        enter-from-class="transform opacity-0 scale-95" 
-                        enter-to-class="transform scale-100" 
-                        leave-active-class="transition ease-in duration-75" 
-                        leave-from-class="transform scale-100" 
+                      <transition
+                        enter-active-class="transition ease-out duration-100"
+                        enter-from-class="transform opacity-0 scale-95"
+                        enter-to-class="transform scale-100"
+                        leave-active-class="transition ease-in duration-75"
+                        leave-from-class="transform scale-100"
                         leave-to-class="transform opacity-0 scale-95"
                       >
                         <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border/20 rounded-md bg-surface ring-1 ring-border/20 focus:outline-none">
@@ -432,7 +432,7 @@
       <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
         <li v-for="user in users" :key="user.id" class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-surface/50 text-center shadow-sm ring-1 ring-border/10">
           <div class="flex flex-1 flex-col p-8">
-            <UserAvatar 
+            <UserAvatar
               :first-name="user.first_name || ''"
               :last-name="user.last_name || ''"
               :avatar="user.avatar"
@@ -456,16 +456,16 @@
                 </span>
                 <!-- OAuth Provider Badges -->
                 <div v-if="(user as any).oauth_providers && (user as any).oauth_providers.length > 0" class="flex items-center justify-center space-x-1 flex-wrap gap-1">
-                  <span 
-                    v-for="provider in (user as any).oauth_providers" 
+                  <span
+                    v-for="provider in (user as any).oauth_providers"
                     :key="provider.provider_type"
                     class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset"
                     :class="getOAuthProviderBadgeClass(provider.provider_type)"
                     :title="`${provider.name} - linked ${provider.linked_at}`"
                   >
-                    <img 
-                      v-if="provider.icon_url" 
-                      :src="provider.icon_url" 
+                    <img
+                      v-if="provider.icon_url"
+                      :src="provider.icon_url"
                       :alt="provider.name"
                       class="w-3 h-3 mr-1"
                     />
@@ -539,10 +539,10 @@
     <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
       <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
         <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="showEditModal = false"></div>
-        
+
         <!-- This element is to trick the browser into centering the modal contents. -->
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-        
+
         <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle" style="overflow: visible;">
           <div>
             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
@@ -555,7 +555,7 @@
               </div>
             </div>
           </div>
-          
+
           <form class="mt-5 sm:mt-6">
             <div class="space-y-4">
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -572,7 +572,7 @@
                     />
                   </div>
                 </div>
-                
+
                 <div>
                   <label for="last_name" class="block text-sm font-medium text-text">Last name</label>
                   <div class="mt-1">
@@ -587,7 +587,7 @@
                   </div>
                 </div>
               </div>
-              
+
               <div>
                 <label for="email" class="block text-sm font-medium text-text">Email address</label>
                 <div class="mt-1">
@@ -601,7 +601,7 @@
                   />
                 </div>
               </div>
-              
+
               <div>
                 <label class="block text-sm font-medium text-text">
                   Role
@@ -616,7 +616,7 @@
                       <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                     </span>
                   </MenuButton>
-                  
+
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                     <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                       <MenuItem v-slot="{ active }" v-for="role in roleOptions" :key="role.value">
@@ -633,7 +633,7 @@
                               {{ role.label }}
                             </span>
                           </div>
-                          
+
                           <span v-if="editForm.role === role.value" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
                             <CheckIcon class="h-5 w-5" />
                           </span>
@@ -645,7 +645,7 @@
               </div>
             </div>
           </form>
-          
+
           <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
             <button
               type="button"
@@ -670,10 +670,10 @@
     <div v-if="showAddUserModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
       <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
         <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="showAddUserModal = false"></div>
-        
+
         <!-- This element is to trick the browser into centering the modal contents. -->
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-        
+
         <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle" style="overflow: visible;">
           <div>
             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-500/10">
@@ -690,7 +690,7 @@
               </div>
             </div>
           </div>
-          
+
           <form @submit.prevent="saveAddUser" class="mt-5 sm:mt-6">
             <div class="space-y-4">
               <div class="grid grid-cols-2 gap-3">
@@ -719,7 +719,7 @@
                   />
                 </div>
               </div>
-              
+
               <div>
                 <label for="add-email" class="block text-sm font-medium text-text">
                   Email Address
@@ -732,7 +732,7 @@
                   class="mt-1 block w-full rounded-md border-0 py-1.5 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
                 />
               </div>
-              
+
               <div>
                 <label for="add-password" class="block text-sm font-medium text-text">
                   Password
@@ -771,7 +771,7 @@
                   </div>
                 </div>
               </div>
-              
+
               <div>
                 <label for="add-password-confirm" class="block text-sm font-medium text-text">
                   Confirm Password
@@ -788,7 +788,7 @@
                 />
                 <p v-if="addForm.passwordConfirm && !passwordsMatch" class="mt-1 text-xs text-red-600">Passwords do not match</p>
               </div>
-              
+
               <div>
                 <label class="block text-sm font-medium text-text">
                   Role
@@ -803,7 +803,7 @@
                       <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
                     </span>
                   </MenuButton>
-                  
+
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                     <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                       <MenuItem v-slot="{ active }" v-for="role in roleOptions" :key="role.value">
@@ -820,7 +820,7 @@
                               {{ role.label }}
                             </span>
                           </div>
-                          
+
                           <span v-if="addForm.role === role.value" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
                             <CheckIcon class="h-5 w-5" />
                           </span>
@@ -831,7 +831,7 @@
                 </Menu>
               </div>
             </div>
-            
+
             <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
               <button
                 type="submit"
@@ -1044,7 +1044,7 @@ const updateUserRole = async (userId: string, newRole: string) => {
       method: 'PUT',
       body: JSON.stringify({ user_id: userId, role: newRole })
     })
-    
+
     await fetchUsers()
     await fetchStats()
   } catch (error) {
@@ -1058,7 +1058,7 @@ const toggleUserActive = async (userId: string) => {
     const data = await apiRequest(`/api/v1/users/${userId}/toggle-active`, {
       method: 'POST'
     })
-    
+
     await fetchUsers()
     await fetchStats()
   } catch (error) {
@@ -1076,7 +1076,7 @@ const deleteUser = async (userId: string) => {
     const data = await apiRequest(`/api/v1/users/${userId}`, {
       method: 'DELETE'
     })
-    
+
     await fetchUsers()
     await fetchStats()
   } catch (error) {
@@ -1108,7 +1108,7 @@ const saveUserEdit = async () => {
         role: editForm.value.role
       })
     })
-    
+
     showEditModal.value = false
     await fetchUsers()
   } catch (error) {
@@ -1124,12 +1124,12 @@ const saveAddUser = async () => {
       alert('Passwords do not match')
       return
     }
-    
+
     if (!passwordValidation.value.isValid) {
       alert('Password does not meet requirements')
       return
     }
-    
+
     const data = await apiRequest('/api/v1/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1141,7 +1141,7 @@ const saveAddUser = async () => {
         role: addForm.value.role
       })
     })
-    
+
     // Reset form
     addForm.value = {
       first_name: '',
@@ -1151,7 +1151,7 @@ const saveAddUser = async () => {
       passwordConfirm: '',
       role: 'user'
     }
-    
+
     showAddUserModal.value = false
     await fetchUsers()
     await fetchStats() // Refresh stats to show new user count
@@ -1175,7 +1175,7 @@ const formatDate = (dateString: string | null) => {
   const diffMs = now.getTime() - date.getTime()
   const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-  
+
   if (diffHours < 1) return 'Just now'
   if (diffHours < 24) return `${diffHours} hours ago`
   if (diffDays === 1) return 'Yesterday'
@@ -1220,7 +1220,7 @@ const getOAuthProviderBadgeClass = (providerType: string) => {
 const getOAuthProviderDisplayName = (providerType: string) => {
   const names = {
     'github': 'GitHub',
-    'google': 'Google', 
+    'google': 'Google',
     'microsoft': 'Microsoft',
     'authentik': 'Authentik',
     'custom': 'OAuth'

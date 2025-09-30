@@ -250,7 +250,7 @@ PublicKey = test`
 # This is just a comment
 # Another comment
 
-[Peer] 
+[Peer]
 PublicKey = test`
 
 		err = wg.ValidateInterfaceConfig(onlyCommentsConfig)

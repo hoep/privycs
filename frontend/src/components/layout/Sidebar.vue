@@ -20,7 +20,7 @@
           <p class="text-xs" style="color: rgb(0 205 171);">Secure.Private.Simple.</p>
         </div>
       </Transition>
-      
+
       <!-- Toggle Button -->
       <button
         @click="emit('toggle')"
@@ -31,7 +31,7 @@
         <ChevronLeftIcon v-else class="h-5 w-5 text-text-secondary" />
       </button>
     </div>
-    
+
     <!-- Navigation Items -->
     <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
       <router-link
@@ -62,7 +62,7 @@
               {{ item.name }}
             </span>
           </Transition>
-          
+
           <!-- Badge for notifications -->
           <Transition name="fade">
             <span
@@ -75,7 +75,7 @@
         </a>
       </router-link>
     </nav>
-    
+
     <!-- Bottom User Section (Sticky) -->
     <div class="border-t border-border p-2">
       <!-- Server Settings -->
@@ -104,7 +104,7 @@
           </Transition>
         </a>
       </router-link>
-      
+
       <!-- User Profile -->
       <div
         :class="[
@@ -115,7 +115,7 @@
         @click="handleUserProfileClick"
       >
         <div class="flex-shrink-0">
-          <UserAvatar 
+          <UserAvatar
             :first-name="authStore.user?.firstName || authStore.user?.first_name || ''"
             :last-name="authStore.user?.lastName || authStore.user?.last_name || ''"
             :avatar="authStore.user?.avatar || null"
@@ -188,7 +188,7 @@ const loadServerCount = async () => {
   if (!authStore.isAuthenticated) {
     return
   }
-  
+
   try {
     const data = await apiRequest('/api/servers')
     serverCount.value = data.length
@@ -203,7 +203,7 @@ const loadUserCount = async () => {
   if (!authStore.isAuthenticated) {
     return
   }
-  
+
   try {
     const data = await apiRequest('/api/v1/users')
     userCount.value = data.users ? data.users.length : 0
@@ -267,11 +267,11 @@ const navigationItems = computed(() => [
 const userName = computed(() => {
   const user = authStore.user
   if (!user) return 'User'
-  
+
   // Try different naming conventions (camelCase and snake_case)
   const firstName = user.firstName || user.first_name || ''
   const lastName = user.lastName || user.last_name || ''
-  
+
   if (firstName && lastName) {
     return `${firstName} ${lastName}`
   } else if (firstName) {

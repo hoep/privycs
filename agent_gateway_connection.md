@@ -143,7 +143,7 @@ wg-quick up/down interface, wg set interface peer <key>, systemctl enable wg-qui
 ```go
 // Agent hat bereits Command Handler:
 case "update_wireguard_config":        // ✅ Komplette Interface-Konfiguration
-case "add_wireguard_peer":             // ✅ Peer hinzufügen  
+case "add_wireguard_peer":             // ✅ Peer hinzufügen
 case "remove_wireguard_peer":          // ✅ Peer entfernen
 case "restart_wireguard_interface":    // ✅ Interface restart
 ```
@@ -316,7 +316,7 @@ Der Agent verfügt bereits über eine **vollständig implementierte Command-Rece
 func (w *WebSocketAgent) executeCommand(command string, args map[string]interface{}) *CommandResult {
     switch command {
     case "restart_service":               // ✅ IMPLEMENTIERT
-    case "get_status":                    // ✅ IMPLEMENTIERT  
+    case "get_status":                    // ✅ IMPLEMENTIERT
     case "update_config":                 // ✅ IMPLEMENTIERT
     case "update_wireguard_config":       // ✅ IMPLEMENTIERT
     case "add_wireguard_peer":            // ✅ IMPLEMENTIERT
@@ -340,7 +340,7 @@ Das Problem liegt **ausschließlich beim Gateway** - es kann die vorhandenen Age
 ```go
 // FEHLT: Gateway Command Wrapper Functions (~200 Zeilen Code)
 func (g *Gateway) AddWireGuardPeer(agentID, interface, publicKey, allowedIPs string) error
-func (g *Gateway) RemoveWireGuardPeer(agentID, interface, publicKey string) error  
+func (g *Gateway) RemoveWireGuardPeer(agentID, interface, publicKey string) error
 func (g *Gateway) UpdateWireGuardConfig(agentID, interface, config string) error
 func (g *Gateway) RestartWireGuardInterface(agentID, interface string) error
 func (g *Gateway) RestartService(agentID, serviceName string) error

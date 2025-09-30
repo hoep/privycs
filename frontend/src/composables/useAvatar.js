@@ -30,7 +30,7 @@ export function useAvatar() {
     try {
       // Convert file to base64 for database storage
       const base64 = await fileToBase64(file)
-      
+
       // Use authenticated apiRequest (automatically handles JWT and nginx routing)
       const data = await apiRequest('/api/v1/user/avatar', {
         method: 'POST',
@@ -47,7 +47,7 @@ export function useAvatar() {
           // Update localStorage as well
           localStorage.setItem('user', JSON.stringify(authStore.user))
         }
-        
+
         showToast('Avatar updated', 'Your profile picture has been updated successfully', 'success')
         return base64
       } else {
@@ -68,7 +68,7 @@ export function useAvatar() {
       const data = await apiRequest('/api/v1/user/avatar', {
         method: 'DELETE'
       })
-      
+
       if (data.success) {
         // Update auth store
         if (authStore.user) {
@@ -101,10 +101,10 @@ export function useAvatar() {
 
   const generateInitials = (firstName, lastName) => {
     if (!firstName && !lastName) return 'AU'
-    
+
     let first = firstName ? firstName.charAt(0).toUpperCase() : ''
     let last = lastName ? lastName.charAt(0).toUpperCase() : ''
-    
+
     // Ensure we always have 2 characters
     if (first && last) {
       return first + last
@@ -112,7 +112,7 @@ export function useAvatar() {
       // If we only have first name, try to get 2 chars from it
       return first + (firstName.length > 1 ? firstName.charAt(1).toUpperCase() : 'U')
     } else if (last) {
-      // If we only have last name, try to get 2 chars from it  
+      // If we only have last name, try to get 2 chars from it
       return (lastName.length > 1 ? lastName.charAt(0).toUpperCase() + lastName.charAt(1).toUpperCase() : last + 'U')
     } else {
       return 'AU'

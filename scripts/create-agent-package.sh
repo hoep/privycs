@@ -165,8 +165,8 @@ echo "Uninstallation script created"
 cat > "$PACKAGE_DIR/README.md" <<EOF
 # Privycs Agent Deployment Package
 
-**Agent ID:** $AGENT_ID  
-**Gateway Host:** $GATEWAY_HOST  
+**Agent ID:** $AGENT_ID
+**Gateway Host:** $GATEWAY_HOST
 **Package Created:** $(date)
 
 ## Installation

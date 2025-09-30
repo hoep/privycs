@@ -22,8 +22,8 @@
     <div class="border-b border-border bg-surface md:hidden">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="py-4">
-          <select 
-            v-model="activeTab" 
+          <select
+            v-model="activeTab"
             class="block w-full rounded-md bg-background px-3 py-2 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
           >
             <option v-for="tab in settingsTabs" :key="tab.id" :value="tab.id">
@@ -49,14 +49,14 @@
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border-secondary'
             ]"
           >
-            <component 
-              :is="tab.icon" 
+            <component
+              :is="tab.icon"
               :class="[
                 'mr-2 h-5 w-5',
                 activeTab === tab.id
                   ? 'text-primary-500 dark:text-primary-400'
                   : 'text-text-tertiary group-hover:text-text-secondary'
-              ]" 
+              ]"
             />
             {{ tab.name }}
           </button>
@@ -67,7 +67,7 @@
     <!-- Content -->
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       <div class="divide-y divide-border">
-        
+
         <!-- SSL Configuration -->
         <div v-if="activeTab === 'ssl'" class="py-10">
           <SSLConfiguration />
@@ -76,7 +76,7 @@
         <!-- System Configuration with subsections -->
         <div v-if="activeTab === 'system'" class="py-10">
           <div class="space-y-12">
-            
+
             <!-- General System Settings -->
             <div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
               <div class="px-4 sm:px-0">
@@ -87,14 +87,14 @@
               <form @submit.prevent="saveSystemSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
                 <div class="px-4 py-6 sm:p-8">
                   <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                    
+
                     <!-- Environment -->
                     <div class="sm:col-span-3">
                       <label for="environment" class="block text-sm/6 font-medium text-text">Environment</label>
                       <div class="mt-2">
-                        <select 
-                          id="environment" 
-                          name="environment" 
+                        <select
+                          id="environment"
+                          name="environment"
                           v-model="systemConfig.environment"
                           class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         >
@@ -109,12 +109,12 @@
                     <div class="sm:col-span-3">
                       <label for="hostname" class="block text-sm/6 font-medium text-text">Hostname</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          name="hostname" 
-                          id="hostname" 
+                        <input
+                          type="text"
+                          name="hostname"
+                          id="hostname"
                           v-model="systemConfig.system_config.hostname"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -123,12 +123,12 @@
                     <div class="sm:col-span-3">
                       <label for="domain" class="block text-sm/6 font-medium text-text">Domain</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          name="domain" 
-                          id="domain" 
+                        <input
+                          type="text"
+                          name="domain"
+                          id="domain"
                           v-model="systemConfig.system_config.domain"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -137,12 +137,12 @@
                     <div class="sm:col-span-3">
                       <label for="production_domain" class="block text-sm/6 font-medium text-text">Production Domain</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          name="production_domain" 
-                          id="production_domain" 
+                        <input
+                          type="text"
+                          name="production_domain"
+                          id="production_domain"
                           v-model="systemConfig.system_config.production_domain"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -150,8 +150,8 @@
                   </div>
                 </div>
                 <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     :disabled="isSaving"
                     class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
                   >
@@ -171,15 +171,15 @@
               <form @submit.prevent="saveDatabaseSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
                 <div class="px-4 py-6 sm:p-8">
                   <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                    
+
                     <div class="sm:col-span-3">
                       <label for="db_host" class="block text-sm/6 font-medium text-text">Database Host</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          id="db_host" 
+                        <input
+                          type="text"
+                          id="db_host"
                           v-model="systemConfig.database.host"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -187,11 +187,11 @@
                     <div class="sm:col-span-3">
                       <label for="db_port" class="block text-sm/6 font-medium text-text">Database Port</label>
                       <div class="mt-2">
-                        <input 
-                          type="number" 
-                          id="db_port" 
+                        <input
+                          type="number"
+                          id="db_port"
                           v-model.number="systemConfig.database.port"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -199,11 +199,11 @@
                     <div class="sm:col-span-3">
                       <label for="db_name" class="block text-sm/6 font-medium text-text">Database Name</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          id="db_name" 
+                        <input
+                          type="text"
+                          id="db_name"
                           v-model="systemConfig.database.name"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -211,11 +211,11 @@
                     <div class="sm:col-span-3">
                       <label for="db_username" class="block text-sm/6 font-medium text-text">Username</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          id="db_username" 
+                        <input
+                          type="text"
+                          id="db_username"
                           v-model="systemConfig.database.username"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -225,14 +225,14 @@
                       <div class="mt-2">
                         <div class="flex gap-2">
                           <div class="relative flex-1">
-                            <input 
-                              :type="showDatabasePassword ? 'text' : 'password'" 
-                              id="db_password" 
+                            <input
+                              :type="showDatabasePassword ? 'text' : 'password'"
+                              id="db_password"
                               v-model="systemConfig.database.password"
-                              class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                              class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                               placeholder="Enter database password"
                             />
-                            <button 
+                            <button
                               type="button"
                               @click="showDatabasePassword = !showDatabasePassword"
                               class="absolute inset-y-0 right-0 pr-3 flex items-center"
@@ -257,8 +257,8 @@
                     <div class="sm:col-span-3">
                       <label for="db_ssl_mode" class="block text-sm/6 font-medium text-text">SSL Mode</label>
                       <div class="mt-2">
-                        <select 
-                          id="db_ssl_mode" 
+                        <select
+                          id="db_ssl_mode"
                           v-model="systemConfig.database.ssl_mode"
                           class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         >
@@ -273,11 +273,11 @@
                     <div class="sm:col-span-3">
                       <label for="db_max_connections" class="block text-sm/6 font-medium text-text">Max Connections</label>
                       <div class="mt-2">
-                        <input 
-                          type="number" 
-                          id="db_max_connections" 
+                        <input
+                          type="number"
+                          id="db_max_connections"
                           v-model.number="systemConfig.database.max_connections"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -285,8 +285,8 @@
                   </div>
                 </div>
                 <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     :disabled="isSaving"
                     class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
                   >
@@ -306,7 +306,7 @@
               <form @submit.prevent="saveNetworkSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
                 <div class="px-4 py-6 sm:p-8">
                   <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                    
+
                     <!-- Gateway Configuration -->
                     <div class="col-span-full">
                       <h3 class="text-base/7 font-semibold text-text">Gateway Configuration</h3>
@@ -316,11 +316,11 @@
                     <div class="sm:col-span-3">
                       <label for="gateway_host" class="block text-sm/6 font-medium text-text">Gateway Host</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          id="gateway_host" 
+                        <input
+                          type="text"
+                          id="gateway_host"
                           v-model="systemConfig.gateway.host"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -328,11 +328,11 @@
                     <div class="sm:col-span-3">
                       <label for="gateway_port" class="block text-sm/6 font-medium text-text">Gateway Port</label>
                       <div class="mt-2">
-                        <input 
-                          type="number" 
-                          id="gateway_port" 
+                        <input
+                          type="number"
+                          id="gateway_port"
                           v-model.number="systemConfig.gateway.port"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -346,11 +346,11 @@
                     <div class="sm:col-span-3">
                       <label for="frontend_port" class="block text-sm/6 font-medium text-text">Frontend Port</label>
                       <div class="mt-2">
-                        <input 
-                          type="number" 
-                          id="frontend_port" 
+                        <input
+                          type="number"
+                          id="frontend_port"
                           v-model.number="systemConfig.frontend.port"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -358,11 +358,11 @@
                     <div class="sm:col-span-3">
                       <label for="frontend_host" class="block text-sm/6 font-medium text-text">Frontend Host</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          id="frontend_host" 
+                        <input
+                          type="text"
+                          id="frontend_host"
                           v-model="systemConfig.frontend.host"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -370,11 +370,11 @@
                     <div class="col-span-full">
                       <label for="api_base_url" class="block text-sm/6 font-medium text-text">API Base URL</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          id="api_base_url" 
+                        <input
+                          type="text"
+                          id="api_base_url"
                           v-model="systemConfig.frontend.api_base_url"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -382,11 +382,11 @@
                     <div class="col-span-full">
                       <label for="websocket_url" class="block text-sm/6 font-medium text-text">WebSocket URL</label>
                       <div class="mt-2">
-                        <input 
-                          type="text" 
-                          id="websocket_url" 
+                        <input
+                          type="text"
+                          id="websocket_url"
                           v-model="systemConfig.frontend.websocket_url"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         />
                       </div>
                     </div>
@@ -394,8 +394,8 @@
                   </div>
                 </div>
                 <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     :disabled="isSaving"
                     class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
                   >
@@ -413,7 +413,7 @@
         <!-- OAuth Settings -->
         <div v-if="activeTab === 'oauth'" class="py-10">
           <div class="space-y-12">
-            
+
             <!-- OAuth Providers List -->
             <div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
               <div class="px-4 sm:px-0">
@@ -423,7 +423,7 @@
 
               <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
                 <div class="px-4 py-6 sm:p-8">
-                  
+
                   <!-- Add Provider Button -->
                   <div class="flex justify-between items-center mb-6">
                     <h3 class="text-lg font-medium text-text">Configured Providers</h3>
@@ -450,7 +450,7 @@
                     >
                       <div class="flex items-center space-x-4">
                         <div class="flex-shrink-0">
-                          <div 
+                          <div
                             class="w-10 h-10 rounded-full flex items-center justify-center"
                             :style="{ backgroundColor: provider.button_color || '#000000' }"
                           >
@@ -461,7 +461,7 @@
                               :alt="provider.name"
                               class="w-6 h-6 object-contain"
                             />
-                            
+
                             <!-- Google Icon -->
                             <svg
                               v-else-if="provider.provider_type === 'google'"
@@ -473,7 +473,7 @@
                               <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
                               <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                             </svg>
-                            
+
                             <!-- Microsoft Icon -->
                             <svg
                               v-else-if="provider.provider_type === 'microsoft'"
@@ -485,7 +485,7 @@
                               <path fill="#7FBA00" d="M1 13h10v10H1z"/>
                               <path fill="#FFB900" d="M13 13h10v10H13z"/>
                             </svg>
-                            
+
                             <!-- GitHub Icon -->
                             <svg
                               v-else-if="provider.provider_type === 'github'"
@@ -495,7 +495,7 @@
                             >
                               <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
                             </svg>
-                            
+
                             <!-- GitLab Icon -->
                             <svg
                               v-else-if="provider.provider_type === 'gitlab'"
@@ -510,7 +510,7 @@
                               <path fill="#FCA326" d="M22.71 11.76l.54-1.66c.2-.62-.01-1.3-.54-1.66l-1.1-.83-6.08 4.65 7.18 7.5z"/>
                               <path fill="#E24329" d="M22.71 11.76h-7.18l3.06-9.4c.15-.47.73-.47.88 0l3.24 9.4z"/>
                             </svg>
-                            
+
                             <!-- Default fallback icon -->
                             <span
                               v-else
@@ -622,7 +622,7 @@
             <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
               <div class="px-4 py-6 sm:p-8">
                 <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                  
+
                   <!-- Enable Email -->
                   <div class="col-span-full">
                     <div class="flex items-center justify-between">
@@ -809,7 +809,7 @@
               </div>
             </div>
           </div>
-          
+
           <!-- Notification preferences -->
           <div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
             <div class="px-4 sm:px-0">
@@ -820,7 +820,7 @@
             <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
               <div class="px-4 py-6 sm:p-8">
                 <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                  
+
                   <!-- Email Notifications -->
                   <div class="col-span-full">
                     <div class="flex items-center justify-between">
@@ -892,7 +892,7 @@
 
           <!-- Form -->
           <form @submit.prevent="saveProvider" class="mt-6 space-y-6">
-            
+
             <!-- Provider Type -->
             <div>
               <label class="block text-sm font-medium text-text">Provider Type</label>
@@ -902,12 +902,12 @@
                     <!-- Provider Icon -->
                     <span class="inline-flex items-center">
                       <!-- Custom/Upload Icon -->
-                      <EyeIcon 
+                      <EyeIcon
                         v-if="providerForm.provider_type === 'custom'"
-                        class="h-5 w-5 text-text-secondary mr-3" 
-                        aria-hidden="true" 
+                        class="h-5 w-5 text-text-secondary mr-3"
+                        aria-hidden="true"
                       />
-                      
+
                       <!-- Google Icon -->
                       <svg
                         v-else-if="providerForm.provider_type === 'google'"
@@ -919,7 +919,7 @@
                         <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
                         <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                       </svg>
-                      
+
                       <!-- Microsoft Icon -->
                       <svg
                         v-else-if="providerForm.provider_type === 'microsoft'"
@@ -931,7 +931,7 @@
                         <path fill="#7FBA00" d="M1 13h10v10H1z"/>
                         <path fill="#FFB900" d="M13 13h10v10H13z"/>
                       </svg>
-                      
+
                       <!-- GitHub Icon -->
                       <svg
                         v-else-if="providerForm.provider_type === 'github'"
@@ -941,15 +941,15 @@
                       >
                         <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
                       </svg>
-                      
+
                       <!-- Default Key Icon -->
-                      <KeyIcon 
+                      <KeyIcon
                         v-else
-                        class="h-5 w-5 text-text-secondary mr-3" 
-                        aria-hidden="true" 
+                        class="h-5 w-5 text-text-secondary mr-3"
+                        aria-hidden="true"
                       />
                     </span>
-                    
+
                     <span class="block truncate">
                       {{ availableProviderTypes.find(type => type.value === providerForm.provider_type)?.label || 'Select Provider Type' }}
                     </span>
@@ -972,12 +972,12 @@
                         <!-- Provider Type Icons -->
                         <span class="inline-flex items-center">
                           <!-- Custom/Upload Icon -->
-                          <EyeIcon 
+                          <EyeIcon
                             v-if="type.value === 'custom'"
                             :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 mr-3']"
-                            aria-hidden="true" 
+                            aria-hidden="true"
                           />
-                          
+
                           <!-- Google Icon -->
                           <svg
                             v-else-if="type.value === 'google'"
@@ -989,7 +989,7 @@
                             <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
                             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                           </svg>
-                          
+
                           <!-- Microsoft Icon -->
                           <svg
                             v-else-if="type.value === 'microsoft'"
@@ -1001,7 +1001,7 @@
                             <path fill="#7FBA00" d="M1 13h10v10H1z"/>
                             <path fill="#FFB900" d="M13 13h10v10H13z"/>
                           </svg>
-                          
+
                           <!-- GitHub Icon -->
                           <svg
                             v-else-if="type.value === 'github'"
@@ -1011,17 +1011,17 @@
                           >
                             <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
                           </svg>
-                          
+
                           <!-- Default Key Icon -->
-                          <KeyIcon 
+                          <KeyIcon
                             v-else
                             :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 mr-3']"
-                            aria-hidden="true" 
+                            aria-hidden="true"
                           />
                         </span>
-                        
+
                         <span class="block truncate">{{ type.label }}</span>
-                        
+
                         <span v-if="providerForm.provider_type === type.value" class="absolute inset-y-0 right-0 flex items-center pr-4">
                           <CheckIcon :class="[active ? 'text-white' : 'text-primary-600', 'h-5 w-5']" aria-hidden="true" />
                         </span>
@@ -1035,12 +1035,12 @@
             <!-- Provider Name -->
             <div>
               <label for="name" class="block text-sm font-medium text-text">Provider Name *</label>
-              <input 
-                type="text" 
-                id="name" 
+              <input
+                type="text"
+                id="name"
                 v-model="providerForm.name"
                 required
-                class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                 placeholder="e.g., Google, GitHub, Company SSO"
               />
             </div>
@@ -1049,12 +1049,12 @@
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label for="client_id" class="block text-sm font-medium text-text">Client ID *</label>
-                <input 
-                  type="text" 
-                  id="client_id" 
+                <input
+                  type="text"
+                  id="client_id"
                   v-model="providerForm.client_id"
                   required
-                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                   placeholder="OAuth client ID"
                 />
               </div>
@@ -1063,12 +1063,12 @@
                   Client Secret {{ !editingProvider ? '*' : '' }}
                   <span v-if="editingProvider" class="text-text-secondary text-xs">(leave empty to keep current secret)</span>
                 </label>
-                <input 
-                  type="password" 
-                  id="client_secret" 
+                <input
+                  type="password"
+                  id="client_secret"
                   v-model="providerForm.client_secret"
                   :required="!editingProvider"
-                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                   :placeholder="editingProvider ? 'Leave empty to keep current secret' : 'OAuth client secret'"
                 />
               </div>
@@ -1084,7 +1084,7 @@
               </p>
               <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-2">
                 <code class="text-sm text-gray-900 dark:text-gray-100 break-all">
-                  {{ editingProvider?.id 
+                  {{ editingProvider?.id
                     ? `https://app.privycs.com/api/v1/oauth/callback/${editingProvider.id}`
                     : 'https://app.privycs.com/api/v1/oauth/callback/{provider_id}' }}
                 </code>
@@ -1098,34 +1098,34 @@
             <div class="space-y-4">
               <div>
                 <label for="auth_url" class="block text-sm font-medium text-text">Authorization URL *</label>
-                <input 
-                  type="url" 
-                  id="auth_url" 
+                <input
+                  type="url"
+                  id="auth_url"
                   v-model="providerForm.auth_url"
                   required
-                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                   placeholder="https://provider.com/oauth/authorize"
                 />
               </div>
               <div>
                 <label for="token_url" class="block text-sm font-medium text-text">Token URL *</label>
-                <input 
-                  type="url" 
-                  id="token_url" 
+                <input
+                  type="url"
+                  id="token_url"
                   v-model="providerForm.token_url"
                   required
-                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                   placeholder="https://provider.com/oauth/token"
                 />
               </div>
               <div>
                 <label for="user_info_url" class="block text-sm font-medium text-text">User Info URL *</label>
-                <input 
-                  type="url" 
-                  id="user_info_url" 
+                <input
+                  type="url"
+                  id="user_info_url"
                   v-model="providerForm.user_info_url"
                   required
-                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                   placeholder="https://api.provider.com/user"
                 />
               </div>
@@ -1136,11 +1136,11 @@
               <label class="block text-sm font-medium text-text">OAuth Scopes</label>
               <div class="mt-1">
                 <div class="flex items-center space-x-2 mb-2">
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     v-model="newScope"
                     @keyup.enter="addScope"
-                    class="flex-1 focus:ring-primary-500 focus:border-primary-500 block shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                    class="flex-1 focus:ring-primary-500 focus:border-primary-500 block shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                     placeholder="Add scope (e.g., email, profile)"
                   />
                   <button
@@ -1152,8 +1152,8 @@
                   </button>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <span 
-                    v-for="(scope, index) in providerForm.scopes" 
+                  <span
+                    v-for="(scope, index) in providerForm.scopes"
                     :key="scope"
                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-800 dark:bg-primary-900 dark:text-primary-200"
                   >
@@ -1177,21 +1177,21 @@
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label for="button_text" class="block text-sm font-medium text-text">Button Text</label>
-                <input 
-                  type="text" 
-                  id="button_text" 
+                <input
+                  type="text"
+                  id="button_text"
                   v-model="providerForm.button_text"
-                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                  class="mt-1 focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                   placeholder="Sign in with Provider"
                 />
               </div>
               <div>
                 <label for="button_color" class="block text-sm font-medium text-text">Button Color</label>
-                <input 
-                  type="color" 
-                  id="button_color" 
+                <input
+                  type="color"
+                  id="button_color"
                   v-model="providerForm.button_color"
-                  class="mt-1 h-10 w-full border border-border rounded-md cursor-pointer" 
+                  class="mt-1 h-10 w-full border border-border rounded-md cursor-pointer"
                 />
               </div>
             </div>
@@ -1202,7 +1202,7 @@
                 Provider Icon
                 <span v-if="providerForm.provider_type === 'custom'" class="text-text-secondary text-xs ml-2">(URL or upload file)</span>
               </label>
-              
+
               <div v-if="providerForm.provider_type === 'custom'" class="mt-1 space-y-3">
                 <!-- Icon Preview -->
                 <div v-if="providerForm.icon_url" class="flex items-center space-x-3">
@@ -1211,10 +1211,10 @@
                   </div>
                   <span class="text-sm text-text-secondary">Preview</span>
                 </div>
-                
+
                 <!-- Upload Button -->
                 <div class="flex items-center space-x-3">
-                  <input 
+                  <input
                     type="file"
                     accept="image/*"
                     @change="handleIconUpload"
@@ -1230,25 +1230,25 @@
                   </button>
                   <span class="text-sm text-text-secondary">or</span>
                 </div>
-                
+
                 <!-- URL Input -->
-                <input 
-                  type="url" 
-                  id="icon_url" 
+                <input
+                  type="url"
+                  id="icon_url"
                   v-model="providerForm.icon_url"
-                  class="focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2" 
+                  class="focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-background px-3 py-2"
                   placeholder="https://provider.com/icon.png"
                 />
               </div>
-              
+
               <!-- Read-only for predefined providers -->
               <div v-else class="mt-1">
-                <input 
-                  type="url" 
-                  id="icon_url" 
+                <input
+                  type="url"
+                  id="icon_url"
                   v-model="providerForm.icon_url"
                   readonly
-                  class="focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-surface px-3 py-2 text-text-secondary" 
+                  class="focus:ring-primary-500 focus:border-primary-500 block w-full shadow-sm sm:text-sm border border-border rounded-md bg-surface px-3 py-2 text-text-secondary"
                   placeholder="Auto-filled from provider type"
                 />
               </div>
@@ -1416,12 +1416,12 @@ const providerForm = reactive({
 })
 
 const availableProviderTypes = [
-  { 
-    value: 'google', 
-    label: 'Google', 
-    auth_url: 'https://accounts.google.com/o/oauth2/auth', 
-    token_url: 'https://oauth2.googleapis.com/token', 
-    user_info_url: 'https://www.googleapis.com/oauth2/v2/userinfo', 
+  {
+    value: 'google',
+    label: 'Google',
+    auth_url: 'https://accounts.google.com/o/oauth2/auth',
+    token_url: 'https://oauth2.googleapis.com/token',
+    user_info_url: 'https://www.googleapis.com/oauth2/v2/userinfo',
     default_scopes: ['openid', 'email', 'profile'],
     icon_url: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIHZpZXdCb3g9IjAgMCAxOCAxOCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0xNy42NCA5LjIwNWMwLS42MzktLjA1Ny0xLjI1Mi0uMTY0LTEuODQxSDl2My40ODFoNC44NDRjLS4yMDkgMS4xMjUtLjg0MyAyLjA3OC0xLjc5NiAyLjcxN3YyLjI1OWgzLjkzMmMxLjcwNC0xLjU2OCAyLjY4NC00LjA4MSAyLjY4NC02LjY5NnoiIGZpbGw9IiM0Mjg1RjQiLz48cGF0aCBkPSJNOSAxOGMzLjI0IDAgNS45NTUtMS4wNzUgNy45NC0yLjkwNWwtMy45MzItMi4yNTljLTEuMDkzLjczMy0yLjQ4OCAxLjE2Ni00LjAwOCAxLjE2Ni0zLjA3OCAwLTUuNjgtMi4wNzgtNi42MDgtNS4xMjdIMy44NzN2Mi4zMzJDNS44NTQgMTYuMTQzIDcuMjc5IDE4IDkgMTh6IiBmaWxsPSIjMzRBODUzIi8+PHBhdGggZD0iTTIuMzkyIDEwLjQ3NEEzNi40MzYgMTAuNTgzIDEwLjczOCAzLjY1MyAxMC4zODIgMTAuNDc0SDMuODczdjIuMzMyQzMuODczIDEyLjc5IDMuODczIDEyLjc5MSAzLjg3NCAxMi43MTNMMTI5MjAgMTAuNDc0eiIgZmlsbD0iI0ZCQkMwNSIvPjxwYXRoIGQ9Ik05IDcuMjVjLjM3IDAgLjcxNS4xMjYgMS4wODguMzc1bC0uMDEzLjAxM0M5Ljk3NSA3LjU3NSAxMCA3Ljc1IDEwIDhsMS40NDQtMS40NDRDMTAuNjQyIDUuNzU2IDkuODY1IDUuMjUgOSA1LjI1Yy0xLjQzNSAwLTIuNzE2LjczMi0zLjQ1OCAyLjAzNGwzLjA1OCAwYzEuMDkzLS40MzQgMi4zMDktLjMzNCAzLjQzNCAyLjAzNHoiIGZpbGw9IiNFQTQzMzUiLz48L2c+PC9zdmc+',
     button_style: 'google', // Official Google style
@@ -1431,27 +1431,27 @@ const availableProviderTypes = [
       text: '#1F1F1F'
     }
   },
-  { 
-    value: 'github', 
-    label: 'GitHub', 
-    auth_url: 'https://github.com/login/oauth/authorize', 
-    token_url: 'https://github.com/login/oauth/access_token', 
-    user_info_url: 'https://api.github.com/user', 
+  {
+    value: 'github',
+    label: 'GitHub',
+    auth_url: 'https://github.com/login/oauth/authorize',
+    token_url: 'https://github.com/login/oauth/access_token',
+    user_info_url: 'https://api.github.com/user',
     default_scopes: ['user:email'],
     icon_url: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTIgMEMxOC43NTUgMCAyNCA1LjM3NSAyNCAxMmMwIDUuMzAzLTMuNDQxIDkuODI0LTguMjA3IDExLjM4NS0uNi0uMTEtLjgyMy0uMjYxLS44MjMtLjU3NyAwLS4zOTYuMDE0LTEuNDQzLjAxNC0yLjgyNCAwLTEuNTE5LS41MjItMi41LS45ODYtMyAzLjQxMy0uMzc4IDcuMDA2LTEuNjc0IDcuMDA2LTcuNTY3IDAtMS42NzQtLjU5NS0zLjA0Mi0xLjU3NC00LjEwOC4xNTgtLjM4NC43MDEtMS45NDUtLjE1LTQuMDUzIDAtLjAxNy0xLjI4NS0uNDE3LTQuMjEgMS41Ny0xLjIyMy0uMzQxLTIuNTM2LS41MTItMy44MzgtLjUxOEMxNi43OCA3LjI3IDE2LjA3IDcuNzk2IDE0LjkyIDguMThDMTEuNjk0IDYuMTk2IDEwLjQxIDguMiAxMS4yNyA5LjE0OSAxNi4yNyA5LjY3OSAxNS44NCA5Ljk1OCAxNC42NyAxMS4wMTFjMCA0Ljg2NSAzLjU5MiA2LjAwNyA3LjAwNiA2LjM4NS0uNDQzLjM4NC0uODQzIDEuMDU3LS45ODYgMi4wNDctLjg4NC0uNCAxLjkyLS4xNyAyLjE5Ny0zLjU0IDAtLjEwNy0xLjQzMy0yLjI4LTMuMzQyLTIuMjYtLjQyNS0uMDE1LTEuNzIuMTgyLTEuODYgMS4yMjMtLjEyOS45NjctLjE4NSAzLjYwNC0uMTg1IDQuOTQgMCAuMjk4LS4yMjIuNDI5LS44MjMuNTc3QzMuNDQgMjEuODI0IDAgMTcuMzA0IDAgMTJDMCA1LjM3NSA1LjM3MyAwIDEyIDB6IiBmaWxsPSIjMjQyOTJlIi8+PC9zdmc+',
     button_style: 'github', // GitHub standard style
     brand_colors: {
       background: '#24292e',
-      border: '#24292e', 
+      border: '#24292e',
       text: '#FFFFFF'
     }
   },
-  { 
-    value: 'microsoft', 
-    label: 'Microsoft', 
-    auth_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize', 
-    token_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/token', 
-    user_info_url: 'https://graph.microsoft.com/v1.0/me', 
+  {
+    value: 'microsoft',
+    label: 'Microsoft',
+    auth_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    token_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    user_info_url: 'https://graph.microsoft.com/v1.0/me',
     default_scopes: ['openid', 'email', 'profile'],
     icon_url: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGZpbGw9IiNGMjUwMjIiIGQ9Ik0xIDFoOXY5SDF6Ii8+PHBhdGggZmlsbD0iIzdGQkEwMCIgZD0iTTExIDFoOXY5aC05eiIvPjxwYXRoIGZpbGw9IiMwMEE0RUYiIGQ9Ik0xIDExaDl2OWgtOXoiLz48cGF0aCBmaWxsPSIjRkZCOTAwIiBkPSJNMTEgMTFoOXY5aC05eiIvPjwvZz48L3N2Zz4=',
     button_style: 'microsoft', // Microsoft official style
@@ -1504,7 +1504,7 @@ const loadSmtpConfiguration = async () => {
 const saveSmtpConfiguration = async () => {
   smtpLoading.value = true
   smtpMessage.value = ''
-  
+
   try {
     const data = await apiRequest('/api/v1/email/config', {
       method: 'POST',
@@ -1530,7 +1530,7 @@ const saveSmtpConfiguration = async () => {
 const testSmtpConfiguration = async () => {
   smtpTestLoading.value = true
   smtpMessage.value = ''
-  
+
   try {
     const response = await fetch(buildApiUrl('/api/v1/email/test'), {
       method: 'POST',
@@ -1540,9 +1540,9 @@ const testSmtpConfiguration = async () => {
       },
       body: JSON.stringify(smtpConfig)
     })
-    
+
     const data = await response.json()
-    
+
     if (response.ok && data.success) {
       smtpMessage.value = 'Test email sent successfully! Check your inbox.'
       smtpMessageType.value = 'success'
@@ -1656,26 +1656,26 @@ const generatePassword = async () => {
     // Generate a secure password with mixed characters
     const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*'
     let password = ''
-    
+
     // Ensure at least one of each type
     const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
     const lowercase = 'abcdefghijklmnopqrstuvwxyz'
     const numbers = '0123456789'
     const special = '!@#$%^&*'
-    
+
     password += uppercase[Math.floor(Math.random() * uppercase.length)]
     password += lowercase[Math.floor(Math.random() * lowercase.length)]
     password += numbers[Math.floor(Math.random() * numbers.length)]
     password += special[Math.floor(Math.random() * special.length)]
-    
+
     // Fill remaining 12 characters
     for (let i = 4; i < 16; i++) {
       password += charset[Math.floor(Math.random() * charset.length)]
     }
-    
+
     // Shuffle the password
     password = password.split('').sort(() => Math.random() - 0.5).join('')
-    
+
     systemConfig.value.database.password = password
     showToast('Password generated', 'A secure password has been generated', 'success')
   } catch (error) {
@@ -1790,7 +1790,7 @@ const saveProvider = async () => {
     }
 
     const isEditing = editingProvider.value !== null
-    const endpoint = isEditing 
+    const endpoint = isEditing
       ? `/api/v1/oauth/providers/${editingProvider.value.id}`
       : '/api/v1/oauth/providers'
     const method = isEditing ? 'PUT' : 'POST'
@@ -1802,8 +1802,8 @@ const saveProvider = async () => {
 
     if (data.success) {
       showToast(
-        isEditing ? 'Provider updated' : 'Provider created', 
-        data.message || 'OAuth provider has been saved successfully', 
+        isEditing ? 'Provider updated' : 'Provider created',
+        data.message || 'OAuth provider has been saved successfully',
         'success'
       )
       showProviderModal.value = false
@@ -1826,8 +1826,8 @@ const toggleProvider = async (providerId, enabled) => {
 
     if (data.success) {
       showToast(
-        enabled ? 'Provider enabled' : 'Provider disabled', 
-        `OAuth provider has been ${enabled ? 'enabled' : 'disabled'}`, 
+        enabled ? 'Provider enabled' : 'Provider disabled',
+        `OAuth provider has been ${enabled ? 'enabled' : 'disabled'}`,
         'success'
       )
       loadOAuthProviders()
@@ -1843,7 +1843,7 @@ const toggleProvider = async (providerId, enabled) => {
 const testProvider = async (providerId) => {
   testingProvider.value = providerId
   oauthMessage.value = ''
-  
+
   try {
     const data = await apiRequest(`/api/v1/oauth/providers/${providerId}/test`, {
       method: 'POST'
@@ -1894,19 +1894,19 @@ const deleteProvider = async (providerId, providerName) => {
 const handleIconUpload = (event) => {
   const file = event.target.files[0]
   if (!file) return
-  
+
   // Validate file type
   if (!file.type.startsWith('image/')) {
     showToast('Invalid file', 'Please select an image file', 'error')
     return
   }
-  
+
   // Validate file size (max 2MB)
   if (file.size > 2 * 1024 * 1024) {
     showToast('File too large', 'Please select an image smaller than 2MB', 'error')
     return
   }
-  
+
   // Convert to base64 data URL
   const reader = new FileReader()
   reader.onload = (e) => {

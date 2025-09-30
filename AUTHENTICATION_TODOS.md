@@ -1,10 +1,10 @@
 # Privycs 2FA Authentication Implementation TODOs
 
-**Version:** 1.0.0  
-**Date:** September 25, 2025  
-**Status:** Implementation Plan  
-**Security Level:** Enterprise Grade  
-**Implementation Mode**: Zero-Downtime Migration  
+**Version:** 1.0.0
+**Date:** September 25, 2025
+**Status:** Implementation Plan
+**Security Level:** Enterprise Grade
+**Implementation Mode**: Zero-Downtime Migration
 
 ---
 
@@ -19,8 +19,8 @@ Comprehensive Multi-Factor Authentication implementation building on existing JW
 ## PHASE 1: CORE MFA INFRASTRUCTURE PREPARATION
 
 ### DATABASE_001: Verify and Extend MFA Database Schema
-**Priority**: CRITICAL  
-**Duration**: 30 minutes  
+**Priority**: CRITICAL
+**Duration**: 30 minutes
 **Dependencies**: Existing users table
 
 **Tasks:**
@@ -64,14 +64,14 @@ CREATE TABLE IF NOT EXISTS user_passkeys (
 ```
 
 ### BACKEND_001: MFA Service Architecture
-**Priority**: CRITICAL  
-**Duration**: 2 hours  
+**Priority**: CRITICAL
+**Duration**: 2 hours
 **Dependencies**: DATABASE_001
 
 **Tasks:**
 - [ ] Create MFA service package structure (/cmd/gateway/mfa/)
 - [ ] Implement TOTP service with QR code generation
-- [ ] Implement Passkey/WebAuthn service 
+- [ ] Implement Passkey/WebAuthn service
 - [ ] Create MFA middleware for JWT validation
 - [ ] Add MFA claims to JWT token structure
 - [ ] Implement backup code generation and validation
@@ -88,8 +88,8 @@ cmd/gateway/mfa/
 ```
 
 ### BACKEND_002: Enhanced JWT Claims with MFA Support
-**Priority**: CRITICAL  
-**Duration**: 1 hour  
+**Priority**: CRITICAL
+**Duration**: 1 hour
 **Dependencies**: BACKEND_001
 
 **Tasks:**
@@ -107,13 +107,13 @@ type JWTClaims struct {
     Email         string    `json:"email"`
     Role          string    `json:"role"`
     SessionID     string    `json:"session_id"`
-    
+
     // MFA Enhancement
     MFAVerified   bool      `json:"mfa_verified"`
     MFAMethods    []string  `json:"mfa_methods"`     // ["totp", "passkey"]
     PasskeyUsed   bool      `json:"passkey_used"`
     SecurityLevel string    `json:"security_level"`  // "basic", "enhanced", "advanced", "maximum"
-    
+
     jwt.StandardClaims
 }
 ```
@@ -123,8 +123,8 @@ type JWTClaims struct {
 ## PHASE 2: TOTP IMPLEMENTATION WITH QR CODES
 
 ### TOTP_001: TOTP Secret Generation and Management
-**Priority**: HIGH  
-**Duration**: 2 hours  
+**Priority**: HIGH
+**Duration**: 2 hours
 **Dependencies**: BACKEND_001
 
 **Tasks:**
@@ -144,8 +144,8 @@ func GenerateBackupCodes() []string
 ```
 
 ### TOTP_002: TOTP API Endpoints
-**Priority**: HIGH  
-**Duration**: 1.5 hours  
+**Priority**: HIGH
+**Duration**: 1.5 hours
 **Dependencies**: TOTP_001
 
 **Tasks:**
@@ -169,8 +169,8 @@ func GenerateBackupCodes() []string
 ```
 
 ### TOTP_003: TOTP User Interface
-**Priority**: HIGH  
-**Duration**: 3 hours  
+**Priority**: HIGH
+**Duration**: 3 hours
 **Dependencies**: TOTP_002
 
 **Tasks:**
@@ -197,8 +197,8 @@ TOTPLogin.vue            // Login challenge component
 ## PHASE 3: PASSKEY/WEBAUTHN IMPLEMENTATION
 
 ### PASSKEY_001: WebAuthn Server Implementation
-**Priority**: HIGH  
-**Duration**: 3 hours  
+**Priority**: HIGH
+**Duration**: 3 hours
 **Dependencies**: BACKEND_001
 
 **Tasks:**
@@ -222,8 +222,8 @@ TOTPLogin.vue            // Login challenge component
 ```
 
 ### PASSKEY_002: Passkey API Endpoints
-**Priority**: HIGH  
-**Duration**: 2 hours  
+**Priority**: HIGH
+**Duration**: 2 hours
 **Dependencies**: PASSKEY_001
 
 **Tasks:**
@@ -241,13 +241,13 @@ TOTPLogin.vue            // Login challenge component
 POST /api/v1/user/passkey/register/begin
 -> {challenge: "base64...", user: {...}, pubKeyCredParams: [...]}
 
-POST /api/v1/user/passkey/register/finish  
+POST /api/v1/user/passkey/register/finish
 -> {id: "credential-id", rawId: "base64...", response: {...}}
 ```
 
 ### PASSKEY_003: Passkey User Interface
-**Priority**: HIGH  
-**Duration**: 4 hours  
+**Priority**: HIGH
+**Duration**: 4 hours
 **Dependencies**: PASSKEY_002
 
 **Tasks:**
@@ -266,7 +266,7 @@ const credential = await navigator.credentials.create({
     publicKey: credentialCreationOptions
 });
 
-// Authentication  
+// Authentication
 const assertion = await navigator.credentials.get({
     publicKey: credentialRequestOptions
 });
@@ -277,8 +277,8 @@ const assertion = await navigator.credentials.get({
 ## PHASE 4: SECURITY LEVEL ENFORCEMENT
 
 ### SECURITY_001: Multi-Level Authentication Middleware
-**Priority**: HIGH  
-**Duration**: 2 hours  
+**Priority**: HIGH
+**Duration**: 2 hours
 **Dependencies**: TOTP_002, PASSKEY_002
 
 **Tasks:**
@@ -300,8 +300,8 @@ const (
 ```
 
 ### SECURITY_002: API Endpoint Security Classification
-**Priority**: HIGH  
-**Duration**: 1 hour  
+**Priority**: HIGH
+**Duration**: 1 hour
 **Dependencies**: SECURITY_001
 
 **Tasks:**
@@ -332,8 +332,8 @@ POST /api/v1/config/*
 ## PHASE 5: USER EXPERIENCE INTEGRATION
 
 ### UX_001: Enhanced Authentication Flow
-**Priority**: MEDIUM  
-**Duration**: 3 hours  
+**Priority**: MEDIUM
+**Duration**: 3 hours
 **Dependencies**: TOTP_003, PASSKEY_003
 
 **Tasks:**
@@ -355,8 +355,8 @@ POST /api/v1/config/*
 ```
 
 ### UX_002: Security Management Dashboard
-**Priority**: MEDIUM  
-**Duration**: 2 hours  
+**Priority**: MEDIUM
+**Duration**: 2 hours
 **Dependencies**: UX_001
 
 **Tasks:**
@@ -372,8 +372,8 @@ POST /api/v1/config/*
 ## PHASE 6: TESTING AND VALIDATION
 
 ### TEST_001: Comprehensive MFA Testing
-**Priority**: HIGH  
-**Duration**: 3 hours  
+**Priority**: HIGH
+**Duration**: 3 hours
 **Dependencies**: All previous phases
 
 **Tasks:**
@@ -386,8 +386,8 @@ POST /api/v1/config/*
 - [ ] Load testing with MFA enabled
 
 ### TEST_002: Security Penetration Testing
-**Priority**: HIGH  
-**Duration**: 2 hours  
+**Priority**: HIGH
+**Duration**: 2 hours
 **Dependencies**: TEST_001
 
 **Tasks:**
@@ -403,8 +403,8 @@ POST /api/v1/config/*
 ## PHASE 7: DEPLOYMENT AND MONITORING
 
 ### DEPLOY_001: Production Deployment Strategy
-**Priority**: MEDIUM  
-**Duration**: 1 hour  
+**Priority**: MEDIUM
+**Duration**: 1 hour
 **Dependencies**: TEST_002
 
 **Tasks:**
@@ -416,8 +416,8 @@ POST /api/v1/config/*
 - [ ] Setup alerts for MFA failures
 
 ### MONITOR_001: Security Monitoring and Alerting
-**Priority**: MEDIUM  
-**Duration**: 1 hour  
+**Priority**: MEDIUM
+**Duration**: 1 hour
 **Dependencies**: DEPLOY_001
 
 **Tasks:**
@@ -433,15 +433,15 @@ POST /api/v1/config/*
 ## IMPLEMENTATION TIMELINE
 
 ### Critical Path (Core MFA Functionality)
-**Duration**: 8-10 hours  
+**Duration**: 8-10 hours
 **Components**: DATABASE_001 → BACKEND_001,002 → TOTP_001,002 → PASSKEY_001,002
 
 ### Complete Implementation (All Features)
-**Duration**: 20-25 hours  
+**Duration**: 20-25 hours
 **Includes**: Full UI/UX, testing, monitoring, deployment
 
 ### Minimum Viable Product (MVP)
-**Duration**: 6-8 hours  
+**Duration**: 6-8 hours
 **Features**: Basic TOTP with QR codes, simple Passkey registration
 
 ---

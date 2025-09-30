@@ -25,7 +25,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Extract Bearer token from Authorization header
 		authHeader := r.Header.Get("Authorization")
-		log.Printf("DEBUG: RequireAuth - Authorization header: %s", 
+		log.Printf("DEBUG: RequireAuth - Authorization header: %s",
 			func() string {
 				if authHeader == "" {
 					return "(empty)"
@@ -35,7 +35,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 				}
 				return authHeader
 			}())
-		
+
 		if authHeader == "" {
 			log.Printf("DEBUG: RequireAuth - No Authorization header")
 			am.sendUnauthorized(w, "Missing Authorization header")
@@ -65,7 +65,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			am.sendUnauthorized(w, "Invalid or expired token")
 			return
 		}
-		
+
 		log.Printf("DEBUG: RequireAuth - Validation SUCCESS - User: %s (%s)", claims.UserID, claims.Email)
 
 		// Update session activity to reset timeout on user interaction
@@ -153,7 +153,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 
 		// Try Bearer token first
 		authHeader := r.Header.Get("Authorization")
-		log.Printf("DEBUG: OptionalAuth - Authorization header: %s", 
+		log.Printf("DEBUG: OptionalAuth - Authorization header: %s",
 			func() string {
 				if authHeader == "" {
 					return "(empty)"
@@ -163,7 +163,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 				}
 				return authHeader
 			}())
-		
+
 		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			if token != "" {

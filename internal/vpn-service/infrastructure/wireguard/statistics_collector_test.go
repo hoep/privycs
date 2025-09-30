@@ -280,7 +280,7 @@ func TestStatisticsCollector_parseWireGuardOutput(t *testing.T) {
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	// Mock wg show dump output
-	output := `wg0	public-key-interface	51820	
+	output := `wg0	public-key-interface	51820
 wg0	peer1-public-key	preshared1	1.2.3.4:51820	10.0.0.2/32	1609459200	1024	2048	25
 wg0	peer2-public-key		5.6.7.8:51820	10.0.0.3/32	0	0	0	0`
 
@@ -387,9 +387,9 @@ func TestStatisticsCollector_parseAllWireGuardOutput(t *testing.T) {
 	sc := NewStatisticsCollector(30 * time.Second)
 
 	// Mock output for multiple interfaces
-	output := `wg0	interface-public-key-1	51820	
+	output := `wg0	interface-public-key-1	51820
 wg0	peer1-public-key	preshared1	1.2.3.4:51820	10.0.0.2/32	1609459200	1024	2048	25
-wg1	interface-public-key-2	51821	
+wg1	interface-public-key-2	51821
 wg1	peer2-public-key	preshared2	5.6.7.8:51821	10.1.0.2/32	1609459200	512	1024	30`
 
 	allStats, err := sc.parseAllWireGuardOutput(output)

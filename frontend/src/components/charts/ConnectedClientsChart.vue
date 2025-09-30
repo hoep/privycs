@@ -18,7 +18,7 @@
         </button>
       </div>
     </div>
-    
+
     <!-- Subtitle on top -->
     <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
       <span>{{ timeRanges.find(r => r.value === selectedRange)?.description }}</span>
@@ -34,14 +34,14 @@
       <div v-else-if="error" class="h-full flex items-center justify-center">
         <div class="text-red-400 text-sm">{{ error }}</div>
       </div>
-      <v-chart 
+      <v-chart
         v-else
-        :option="chartOption" 
-        :autoresize="true" 
+        :option="chartOption"
+        :autoresize="true"
         class="w-full h-full"
       />
     </div>
-    
+
   </div>
 </template>
 
@@ -93,12 +93,12 @@ const fetchHistoricalData = async (range: string) => {
     isLoading.value = true
   }
   error.value = null
-  
+
   try {
     const data = await apiRequest(`/api/v1/agents/connected-clients/history/${range}`)
-    
+
     chartData.value = data.data_points || []
-    
+
   } catch (err) {
     console.error('Error fetching connected clients history:', err)
     error.value = 'Failed to load historical data'
@@ -211,7 +211,7 @@ watch([() => props.autoRefresh, () => props.refreshInterval], ([autoRefresh, ref
 // Auto-refresh functionality
 const startAutoRefresh = () => {
   if (!props.autoRefresh) return
-  
+
   refreshTimer.value = setInterval(async () => {
     // Only refresh if not currently loading
     if (!isLoading.value) {
@@ -230,15 +230,15 @@ const stopAutoRefresh = () => {
 // Robust mount initialization with auto-refresh
 onMounted(async () => {
   await nextTick()
-  
+
   // First attempt
   await initializeChart()
-  
+
   // Start auto-refresh after initial load
   if (props.autoRefresh) {
     startAutoRefresh()
   }
-  
+
   // Backup retry mechanism with longer timeout
   setTimeout(async () => {
     if (chartData.value.length === 0 && !isLoading.value) {
@@ -246,7 +246,7 @@ onMounted(async () => {
       await initializeChart()
     }
   }, 200)
-  
+
   // Final retry with even longer timeout
   setTimeout(async () => {
     if (chartData.value.length === 0 && !isLoading.value) {

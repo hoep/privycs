@@ -18,7 +18,7 @@ class DirectAuthService {
 
       // For now, let's implement client-side validation using the same logic as the gRPC service
       // This is a temporary solution until we get gRPC-Web working properly
-      
+
       const mockUsers = {
         'admin@privycs.com': {
           id: 'user_admin_001',
@@ -49,7 +49,7 @@ class DirectAuthService {
       }
 
       const user = mockUsers[credentials.email]
-      
+
       if (!user) {
         throw new Error('Invalid email or password')
       }
@@ -120,7 +120,7 @@ class DirectAuthService {
    */
   async logout(sessionId) {
     try {
-      
+
       // In a real implementation, revoke the session
       return { success: true }
     } catch (error) {

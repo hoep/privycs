@@ -58,26 +58,26 @@
   --color-background: 249 250 251; /* gray-50 */
   --color-background-secondary: 243 244 246; /* gray-100 */
   --color-background-tertiary: 229 231 235; /* gray-200 */
-  
+
   --color-surface: 255 255 255; /* white */
   --color-surface-secondary: 249 250 251; /* gray-50 */
   --color-surface-tertiary: 243 244 246; /* gray-100 */
   --color-surface-hover: 243 244 246; /* gray-100 - hover state */
-  
+
   --color-muted: 229 231 235; /* gray-200 - for headers */
-  
+
   --color-text: 17 24 39; /* gray-900 - dark enough for readability */
   --color-text-secondary: 55 65 81; /* gray-700 - darker for better readability */
   --color-text-tertiary: 107 114 128; /* gray-500 - darker than gray-400 */
   --color-text-inverse: 255 255 255; /* white */
-  
+
   --color-border: 229 231 235; /* gray-200 */
   --color-border-secondary: 209 213 219; /* gray-300 */
 
   /* Typography */
   --font-sans: 'Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial';
   --font-mono: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace;
-  
+
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -94,19 +94,19 @@
   --color-background: 17 24 39; /* gray-900 */
   --color-background-secondary: 31 41 55; /* gray-800 */
   --color-background-tertiary: 55 65 81; /* gray-700 */
-  
+
   --color-surface: 31 41 55; /* gray-800 */
   --color-surface-secondary: 55 65 81; /* gray-700 */
   --color-surface-tertiary: 75 85 99; /* gray-600 */
   --color-surface-hover: 55 65 81; /* gray-700 - hover state */
-  
+
   --color-muted: 17 24 39; /* gray-900 - for headers in dark mode */
-  
+
   --color-text: 243 244 246; /* gray-100 */
   --color-text-secondary: 209 213 219; /* gray-300 */
   --color-text-tertiary: 156 163 175; /* gray-400 */
   --color-text-inverse: 17 24 39; /* gray-900 */
-  
+
   --color-border: 55 65 81; /* gray-700 */
   --color-border-secondary: 75 85 99; /* gray-600 */
 }

@@ -27,11 +27,11 @@ echo "Unique JWT token generated for $AGENT_ID"
 
 # 2. CREATE AGENT-SPECIFIC CLIENT CERTIFICATE
 if [[ -f "./ssl/ca/privycs-root-ca.key" ]]; then
-    
+
     # Generate agent private key
     openssl genrsa -out "./ssl/certs/agent-$AGENT_ID.key" 2048
     chmod 600 "./ssl/certs/agent-$AGENT_ID.key"
-    
+
     # Create certificate request
     cat > "/tmp/agent-$AGENT_ID.conf" <<EOF
 [req]
@@ -57,7 +57,7 @@ EOF
 
     # Generate CSR
     openssl req -new -key "./ssl/certs/agent-$AGENT_ID.key" -out "/tmp/agent-$AGENT_ID.csr" -config "/tmp/agent-$AGENT_ID.conf"
-    
+
     # Sign with Root CA
     openssl x509 -req -in "/tmp/agent-$AGENT_ID.csr" \
         -CA "./ssl/ca/privycs-root-ca.crt" \
@@ -67,9 +67,9 @@ EOF
         -days 365 \
         -extensions agent_ext \
         -extfile "/tmp/agent-$AGENT_ID.conf"
-    
+
     rm -f "/tmp/agent-$AGENT_ID.csr" "/tmp/agent-$AGENT_ID.conf"
-    
+
     echo "Agent-specific client certificate created"
     MTLS_ENABLED="true"
     CLIENT_CERT="./agent-$AGENT_ID.crt"
@@ -201,7 +201,7 @@ echo ""
 echo "SECURITY SUMMARY:"
 echo "  - JWT Token: Unique per agent"
 echo "  - mTLS: $(if [[ "$MTLS_ENABLED" == "true" ]]; then echo "Enabled"; else echo "Disabled"; fi)"
-echo "  - Certificate Pinning: Enabled"  
+echo "  - Certificate Pinning: Enabled"
 echo "  - Audit Logging: Enabled"
 echo ""
 echo "DEPLOYMENT:"

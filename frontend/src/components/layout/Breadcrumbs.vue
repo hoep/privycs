@@ -8,7 +8,7 @@
             v-if="index > 0"
             class="h-4 w-4 text-text-tertiary mx-2"
           />
-          
+
           <!-- Breadcrumb item -->
           <router-link
             v-if="index < breadcrumbs.length - 1"
@@ -17,7 +17,7 @@
           >
             {{ crumb.label }}
           </router-link>
-          
+
           <!-- Current page (last item) -->
           <span
             v-else
@@ -49,34 +49,34 @@ const breadcrumbs = computed<Breadcrumb[]>(() => {
   const crumbs: Breadcrumb[] = [
     { label: 'Home', to: '/dashboard' }
   ]
-  
+
   // Parse route path to generate breadcrumbs
   const pathSegments = route.path.split('/').filter(Boolean)
   let currentPath = ''
-  
+
   pathSegments.forEach((segment, index) => {
     currentPath += `/${segment}`
-    
+
     // Skip if it's the dashboard (already added as Home)
     if (segment === 'dashboard') return
-    
+
     // Format segment name
     const label = segment
       .split('-')
       .map(word => word.charAt(0).toUpperCase() + word.slice(1))
       .join(' ')
-    
+
     crumbs.push({
       label,
       to: currentPath,
     })
   })
-  
+
   // Override with route meta if available
   if (route.meta.breadcrumbs) {
     return route.meta.breadcrumbs as Breadcrumb[]
   }
-  
+
   return crumbs
 })
 </script>

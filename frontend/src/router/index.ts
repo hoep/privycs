@@ -47,7 +47,7 @@ const routes: RouteRecordRaw[] = [
       title: 'OAuth Login'
     }
   },
-  
+
   // Protected routes (authentication required)
   {
     path: '/',
@@ -62,7 +62,7 @@ const routes: RouteRecordRaw[] = [
       title: 'Dashboard'
     }
   },
-  
+
   // Server Management
   {
     path: '/servers',
@@ -133,7 +133,7 @@ const routes: RouteRecordRaw[] = [
       title: 'User Settings'
     }
   },
-  
+
   // Error pages
   {
     path: '/403',
@@ -172,18 +172,18 @@ const router = createRouter({
 
 // Navigation guards
 router.beforeEach(async (to, from, next) => {
-  
+
   // Initialize auth store only once
   const authStore = useAuthStore()
   if (!authStore.isInitialized) {
     await authStore.initAuth()
   }
-  
+
   // Check if route requires authentication
   if (to.meta.requiresAuth) {
     // Simple token check - if token exists, allow access
     const hasToken = !!authStore.token || !!localStorage.getItem('auth-token')
-    
+
     if (!hasToken) {
       return next({
         name: 'Login',
@@ -192,7 +192,7 @@ router.beforeEach(async (to, from, next) => {
     } else {
     }
   }
-  
+
   next()
 })
 

@@ -50,7 +50,7 @@ Action Panel: forms/action_panels/with_button_on_right.vue
 ### 🔘 **BUTTONS & ACTIONS**
 ```
 Primary: elements/buttons/primary_buttons.vue
-Secondary: elements/buttons/secondary_buttons.vue  
+Secondary: elements/buttons/secondary_buttons.vue
 With Icons: elements/buttons/buttons_with_leading_icons.vue
 Button Groups: elements/button_grpoups/with_dropdown.vue
 ```
@@ -99,7 +99,7 @@ Progress Steps: navigation/progress_bars/circles_with_text.vue
 ```
 Layout: shells/sidebar_layouts/brand_sidebar_with_header.vue
 + Header: headings/page_headings/with_actions_and_breadcrumbs.vue
-+ Stats: data_display/stats/simple_in_cards.vue  
++ Stats: data_display/stats/simple_in_cards.vue
 + Table: lists/tables/with_checkboxes.vue
 + Modal: overlays/modal_dialogs/centered_with_wide_buttons.vue
 ```
@@ -164,7 +164,7 @@ Add security-focused UI patterns
 
 ### **Enterprise VPN Platform Colors**
 - **Primary:** Blue (#0F172A, #1E40AF, #3B82F6)
-- **Secondary:** Gray (#64748B, #94A3B8, #CBD5E1)  
+- **Secondary:** Gray (#64748B, #94A3B8, #CBD5E1)
 - **Success:** Green (#059669, #10B981)
 - **Warning:** Amber (#D97706, #F59E0B)
 - **Danger:** Red (#DC2626, #EF4444)

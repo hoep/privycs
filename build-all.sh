@@ -28,7 +28,7 @@ build_binary() {
     local name="$1"
     local cmd_path="$2"
     local extra_files="${3:-}"
-    
+
     echo -e "${YELLOW}Building $name...${NC}"
     if [ -n "$extra_files" ]; then
         if go build -o "$BIN_DIR/$name" "$cmd_path" $extra_files; then

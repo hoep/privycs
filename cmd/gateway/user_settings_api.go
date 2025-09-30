@@ -114,7 +114,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 
 	// Query user settings
 	query := `
-		SELECT 
+		SELECT
 			us.id,
 			us.user_id,
 			us.theme,
@@ -179,7 +179,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	if err == sql.ErrNoRows {
 		// Create default settings for user
 		createQuery := `
-			INSERT INTO user_settings (user_id) 
+			INSERT INTO user_settings (user_id)
 			VALUES ($1)
 			RETURNING id, created_at, updated_at
 		`
@@ -270,7 +270,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 
 	// Ensure settings exist for user
 	insertQuery := `
-		INSERT INTO user_settings (user_id) 
+		INSERT INTO user_settings (user_id)
 		VALUES ($1)
 		ON CONFLICT (user_id) DO NOTHING
 	`
@@ -404,7 +404,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 
 	// Ensure settings exist for user
 	insertQuery := `
-		INSERT INTO user_settings (user_id) 
+		INSERT INTO user_settings (user_id)
 		VALUES ($1)
 		ON CONFLICT (user_id) DO NOTHING
 	`
@@ -548,7 +548,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 
 	// Update user profile in database (only fields that exist)
 	query := `
-		UPDATE users 
+		UPDATE users
 		SET first_name = $1, last_name = $2, email = $3, updated_at = NOW()
 		WHERE id = $4
 	`
@@ -652,7 +652,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 
 	// Update password in database with hashed password
 	updateQuery := `
-		UPDATE users 
+		UPDATE users
 		SET password_hash = $1, password_changed_at = NOW(), updated_at = NOW()
 		WHERE id = $2
 	`

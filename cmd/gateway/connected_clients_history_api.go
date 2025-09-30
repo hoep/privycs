@@ -137,7 +137,7 @@ func (dm *DatabaseManager) getRawMaximumConnectedClients(timeWindow time.Duratio
 	query := `
 		WITH interface_metrics AS (
 			-- Get all interface-level metrics in the time window
-			SELECT 
+			SELECT
 				time,
 				agent_id,
 				interface_name,
@@ -149,7 +149,7 @@ func (dm *DatabaseManager) getRawMaximumConnectedClients(timeWindow time.Duratio
 		),
 		agent_totals AS (
 			-- Sum connected_peers per agent per timestamp
-			SELECT 
+			SELECT
 				time,
 				SUM(connected_peers) as total_connected_clients
 			FROM interface_metrics
@@ -180,16 +180,16 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 			WITH time_series AS (
 				-- Generate exactly 20 3-minute intervals aligned with bucketed_data calculation
 				SELECT generate_series(
-					date_trunc('minute', NOW() - INTERVAL '60 minutes') - 
+					date_trunc('minute', NOW() - INTERVAL '60 minutes') -
 					((EXTRACT(MINUTE FROM (NOW() - INTERVAL '60 minutes'))::int % 3) * INTERVAL '1 minute'),
-					date_trunc('minute', NOW()) - 
+					date_trunc('minute', NOW()) -
 					((EXTRACT(MINUTE FROM NOW())::int % 3) * INTERVAL '1 minute'),
 					'3 minutes'::interval
 				) AS bucket
 			),
 			raw_data AS (
 				-- Get ALL raw data points from the last hour with fallback to 0
-				SELECT 
+				SELECT
 					time,
 					COALESCE(SUM(connected_peers), 0) as total_connected
 				FROM wireguard_metrics_timeseries
@@ -200,7 +200,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 			),
 			bucketed_data AS (
 				-- Assign each raw data point to its 3-minute bucket and get MAX
-				SELECT 
+				SELECT
 					date_trunc('minute', time - ((EXTRACT(MINUTE FROM time)::int % 3) * INTERVAL '1 minute')) as bucket,
 					COALESCE(MAX(total_connected), 0) as max_clients
 				FROM raw_data
@@ -209,7 +209,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 			),
 			final_data AS (
 				-- Ensure we always have 20 data points with 0 as fallback
-				SELECT 
+				SELECT
 					ts.bucket as timestamp,
 					COALESCE(bd.max_clients, 0) as active_clients
 				FROM time_series ts
@@ -285,12 +285,12 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 	query = `
 		WITH time_buckets AS (
 			SELECT date_trunc($1, time) as bucket
-			FROM wireguard_metrics_timeseries 
+			FROM wireguard_metrics_timeseries
 			WHERE time >= NOW() - $2::interval
 			GROUP BY bucket
 		),
 		bucketed_metrics AS (
-			SELECT 
+			SELECT
 				date_trunc($1, time) as bucket,
 				agent_id,
 				interface_name,
@@ -302,7 +302,7 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 			  AND connected_peers IS NOT NULL
 		),
 		latest_interface_metrics AS (
-			SELECT 
+			SELECT
 				bucket,
 				agent_id,
 				interface_name,
@@ -310,12 +310,12 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 			FROM bucketed_metrics
 			WHERE rn = 1
 		)
-		SELECT 
+		SELECT
 			tb.bucket as timestamp,
 			COALESCE(SUM(lim.connected_peers), 0) as active_clients
 		FROM time_buckets tb
 		LEFT JOIN latest_interface_metrics lim ON tb.bucket = lim.bucket
-		GROUP BY tb.bucket 
+		GROUP BY tb.bucket
 		ORDER BY tb.bucket ASC
 		LIMIT $3
 	`

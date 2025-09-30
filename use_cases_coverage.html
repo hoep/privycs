@@ -54,45 +54,45 @@
 		<div id="topbar">
 			<div id="nav">
 				<select id="files">
-				
+
 				<option value="file0">github.com/hoep/privycs/internal/user-service/application/use_cases/auth_test_mocks.go (32.5%)</option>
-				
+
 				<option value="file1">github.com/hoep/privycs/internal/user-service/application/use_cases/auth_test_mocks_extended.go (0.0%)</option>
-				
+
 				<option value="file2">github.com/hoep/privycs/internal/user-service/application/use_cases/auth_test_service_mocks.go (16.6%)</option>
-				
+
 				<option value="file3">github.com/hoep/privycs/internal/user-service/application/use_cases/auth_test_session_mocks.go (6.6%)</option>
-				
+
 				<option value="file4">github.com/hoep/privycs/internal/user-service/application/use_cases/auth_use_case.go (36.4%)</option>
-				
+
 				<option value="file5">github.com/hoep/privycs/internal/user-service/application/use_cases/auth_use_case_helpers.go (10.5%)</option>
-				
+
 				<option value="file6">github.com/hoep/privycs/internal/user-service/application/use_cases/role_assignment_helpers.go (0.0%)</option>
-				
+
 				<option value="file7">github.com/hoep/privycs/internal/user-service/application/use_cases/role_creation_helpers.go (0.0%)</option>
-				
+
 				<option value="file8">github.com/hoep/privycs/internal/user-service/application/use_cases/role_management_helpers.go (0.0%)</option>
-				
+
 				<option value="file9">github.com/hoep/privycs/internal/user-service/application/use_cases/role_use_case.go (94.5%)</option>
-				
+
 				<option value="file10">github.com/hoep/privycs/internal/user-service/application/use_cases/user_creation_helpers.go (95.7%)</option>
-				
+
 				<option value="file11">github.com/hoep/privycs/internal/user-service/application/use_cases/user_management_helpers.go (81.4%)</option>
-				
+
 				<option value="file12">github.com/hoep/privycs/internal/user-service/application/use_cases/user_use_case.go (100.0%)</option>
-				
+
 				</select>
 			</div>
 			<div id="legend">
 				<span>not tracked</span>
-			
+
 				<span class="cov0">not covered</span>
 				<span class="cov8">covered</span>
-			
+
 			</div>
 		</div>
 		<div id="content">
-		
+
 		<pre class="file" id="file0" style="display: none">package use_cases
 
 import (
@@ -508,7 +508,7 @@ func (m *MockUserRepository) ArchiveUsers(ctx context.Context, userIDs []string)
 
 // DeleteInactiveUsers deletes inactive users (stub implementation)
 </pre>
-		
+
 		<pre class="file" id="file1" style="display: none">package use_cases
 
 import (
@@ -820,7 +820,7 @@ func (m *MockUserRepository) RestoreArchivedUsers(ctx context.Context, userIDs [
         <span class="cov0" title="0">return nil</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file2" style="display: none">package use_cases
 
 import (
@@ -1342,7 +1342,7 @@ func (m *MockAuditLogRepository) ExportAuditLogs(ctx context.Context, filters re
         <span class="cov0" title="0">return []byte("{}"), nil</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file3" style="display: none">package use_cases
 
 import (
@@ -1866,7 +1866,7 @@ func (m *MockSessionRepository) GetDeviceFingerprint(ctx context.Context, sessio
         <span class="cov0" title="0">return "mock-fingerprint", nil</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file4" style="display: none">package use_cases
 
 import (
@@ -2253,7 +2253,7 @@ func (uc *AuthUseCase) toSessionResponse(session *entities.Session) *SessionResp
 // Note: Helper methods have been moved to auth_use_case_helpers.go
 // All complex authentication logic is now handled by the helpers
 </pre>
-		
+
 		<pre class="file" id="file5" style="display: none">package use_cases
 
 import (
@@ -2692,7 +2692,7 @@ func (h *AuthHelpers) toSessionResponse(session *entities.Session) *SessionRespo
         }
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file6" style="display: none">package use_cases
 
 import (
@@ -2860,7 +2860,7 @@ func (h *RoleAssignmentHelpers) clearUserRoleCaches(ctx context.Context, userID 
         }</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file7" style="display: none">package use_cases
 
 import (
@@ -3013,7 +3013,7 @@ func (h *RoleCreationHelpers) isValidPermission(permission entities.Permission) 
         <span class="cov0" title="0">return parts[0] != "" &amp;&amp; parts[1] != ""</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file8" style="display: none">package use_cases
 
 import (
@@ -3298,7 +3298,7 @@ func (h *RoleManagementHelpers) toRoleResponse(role *entities.Role, userCount in
         }
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file9" style="display: none">package use_cases
 
 import (
@@ -3757,7 +3757,7 @@ func (uc *RoleUseCase) saveUpdatedRole(ctx context.Context, role *entities.Role,
         return nil</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file10" style="display: none">package use_cases
 
 import (
@@ -3942,7 +3942,7 @@ func (h *UserCreationHelpers) toUserResponse(user *entities.User) *UserResponse 
         }
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file11" style="display: none">package use_cases
 
 import (
@@ -4317,7 +4317,7 @@ func (h *UserManagementHelpers) createAuditLog(action entities.AuditAction, reso
         h.auditRepo.Create(context.Background(), auditLog)
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file12" style="display: none">package use_cases
 
 import (
@@ -4476,7 +4476,7 @@ func (rc RequestContext) ToContext() context.Context <span class="cov8" title="1
         return context.Background() // Simplified for this example
 }</span>
 </pre>
-		
+
 		</div>
 	</body>
 	<script>

@@ -141,7 +141,7 @@ func (s *OAuthProviderService) GetProviders(enabledOnly bool) ([]*OAuthProvider,
 
 	query := `
 		SELECT id, name, provider_type, client_id, auth_url, token_url, user_info_url,
-		       scopes, additional_params, button_text, button_color, icon_url, 
+		       scopes, additional_params, button_text, button_color, icon_url,
 		       display_order, enabled, allow_registration, auto_link_accounts,
 		       require_email_verification, pkce_enabled, state_verification,
 		       created_at, updated_at, created_by

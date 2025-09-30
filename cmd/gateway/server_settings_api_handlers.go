@@ -94,7 +94,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 		       security_firewall_enabled, security_auto_updates, security_ssh_key_auth,
 		       backup_automatic_backups, backup_retention, backup_location,
 		       updated_at
-		FROM server_settings 
+		FROM server_settings
 		WHERE id = 1
 	`
 

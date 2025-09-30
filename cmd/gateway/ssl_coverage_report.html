@@ -54,77 +54,77 @@
 		<div id="topbar">
 			<div id="nav">
 				<select id="files">
-				
+
 				<option value="file0">github.com/hoep/privycs/cmd/gateway/agent_connection.go (0.0%)</option>
-				
+
 				<option value="file1">github.com/hoep/privycs/cmd/gateway/alerts_handler.go (0.0%)</option>
-				
+
 				<option value="file2">github.com/hoep/privycs/cmd/gateway/alerts_repository.go (0.0%)</option>
-				
+
 				<option value="file3">github.com/hoep/privycs/cmd/gateway/browser_client.go (0.0%)</option>
-				
+
 				<option value="file4">github.com/hoep/privycs/cmd/gateway/database_operations.go (0.0%)</option>
-				
+
 				<option value="file5">github.com/hoep/privycs/cmd/gateway/gateway_broadcast.go (0.0%)</option>
-				
+
 				<option value="file6">github.com/hoep/privycs/cmd/gateway/gateway_core.go (0.0%)</option>
-				
+
 				<option value="file7">github.com/hoep/privycs/cmd/gateway/gateway_handlers.go (0.0%)</option>
-				
+
 				<option value="file8">github.com/hoep/privycs/cmd/gateway/latency_monitor.go (0.0%)</option>
-				
+
 				<option value="file9">github.com/hoep/privycs/cmd/gateway/main.go (0.0%)</option>
-				
+
 				<option value="file10">github.com/hoep/privycs/cmd/gateway/server_metrics.go (0.0%)</option>
-				
+
 				<option value="file11">github.com/hoep/privycs/cmd/gateway/server_metrics_api.go (0.0%)</option>
-				
+
 				<option value="file12">github.com/hoep/privycs/cmd/gateway/server_metrics_repository.go (0.0%)</option>
-				
+
 				<option value="file13">github.com/hoep/privycs/cmd/gateway/server_settings_api_handlers.go (0.0%)</option>
-				
+
 				<option value="file14">github.com/hoep/privycs/cmd/gateway/ssl_api_handlers.go (0.0%)</option>
-				
+
 				<option value="file15">github.com/hoep/privycs/cmd/gateway/ssl_certificate.go (31.3%)</option>
-				
+
 				<option value="file16">github.com/hoep/privycs/cmd/gateway/ssl_certificate_helpers.go (40.4%)</option>
-				
+
 				<option value="file17">github.com/hoep/privycs/cmd/gateway/ssl_config.go (34.1%)</option>
-				
+
 				<option value="file18">github.com/hoep/privycs/cmd/gateway/ssl_events.go (13.5%)</option>
-				
+
 				<option value="file19">github.com/hoep/privycs/cmd/gateway/ssl_health.go (0.0%)</option>
-				
+
 				<option value="file20">github.com/hoep/privycs/cmd/gateway/ssl_logs.go (0.0%)</option>
-				
+
 				<option value="file21">github.com/hoep/privycs/cmd/gateway/ssl_nginx.go (0.0%)</option>
-				
+
 				<option value="file22">github.com/hoep/privycs/cmd/gateway/ssl_services.go (0.0%)</option>
-				
+
 				<option value="file23">github.com/hoep/privycs/cmd/gateway/ssl_validation.go (0.0%)</option>
-				
+
 				<option value="file24">github.com/hoep/privycs/cmd/gateway/system_alerts_generator.go (0.0%)</option>
-				
+
 				<option value="file25">github.com/hoep/privycs/cmd/gateway/system_metrics_checker.go (0.0%)</option>
-				
+
 				<option value="file26">github.com/hoep/privycs/cmd/gateway/test_upsert_functionality.go (0.0%)</option>
-				
+
 				<option value="file27">github.com/hoep/privycs/cmd/gateway/websocket_agent.go (0.0%)</option>
-				
+
 				<option value="file28">github.com/hoep/privycs/cmd/gateway/wireguard_upsert_operations.go (0.0%)</option>
-				
+
 				</select>
 			</div>
 			<div id="legend">
 				<span>not tracked</span>
-			
+
 				<span class="cov0">not covered</span>
 				<span class="cov8">covered</span>
-			
+
 			</div>
 		</div>
 		<div id="content">
-		
+
 		<pre class="file" id="file0" style="display: none">package main
 
 import (
@@ -268,7 +268,7 @@ func (a *AgentConnection) GetVPNMetrics() map[string]interface{} <span class="co
         return a.VPNMetrics
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file1" style="display: none">package main
 
 import (
@@ -574,7 +574,7 @@ func generateRandomString(length int) string <span class="cov0" title="0">{
         <span class="cov0" title="0">return string(b)</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file2" style="display: none">package main
 
 import (
@@ -682,7 +682,7 @@ func (r *AlertsRepository) CreateAlert(alert *SystemAlert) error <span class="co
 // AcknowledgeAlert marks an alert as acknowledged
 func (r *AlertsRepository) AcknowledgeAlert(alertID string, acknowledgedBy string) error <span class="cov0" title="0">{
         query := `
-                UPDATE system_alerts_history 
+                UPDATE system_alerts_history
                 SET acknowledged_at = CURRENT_TIMESTAMP
                 WHERE alert_id = $1 AND acknowledged_at IS NULL`
 
@@ -706,8 +706,8 @@ func (r *AlertsRepository) AcknowledgeAlert(alertID string, acknowledgedBy strin
 // ResolveAlert marks an alert as resolved
 func (r *AlertsRepository) ResolveAlert(alertID string, method string, resolvedBy string) error <span class="cov0" title="0">{
         query := `
-                UPDATE system_alerts_history 
-                SET 
+                UPDATE system_alerts_history
+                SET
                         resolved = TRUE,
                         resolved_at = CURRENT_TIMESTAMP,
                         resolution_method = $2,
@@ -734,17 +734,17 @@ func (r *AlertsRepository) ResolveAlert(alertID string, method string, resolvedB
 // GetActiveAlerts retrieves all active (unresolved) alerts
 func (r *AlertsRepository) GetActiveAlerts() ([]*SystemAlert, error) <span class="cov0" title="0">{
         query := `
-                SELECT 
+                SELECT
                         id, alert_id, alert_type, severity, category, title, message,
                         metric_value, threshold_value, created_at, acknowledged_at,
                         server_id, agent_id, hostname, actions_available, metadata
                 FROM system_alerts_history
                 WHERE resolved = FALSE
-                ORDER BY 
-                        CASE severity 
-                                WHEN 'critical' THEN 1 
-                                WHEN 'warning' THEN 2 
-                                ELSE 3 
+                ORDER BY
+                        CASE severity
+                                WHEN 'critical' THEN 1
+                                WHEN 'warning' THEN 2
+                                ELSE 3
                         END,
                         created_at DESC`
 
@@ -787,7 +787,7 @@ func (r *AlertsRepository) GetActiveAlerts() ([]*SystemAlert, error) <span class
 // GetAlertHistory retrieves alert history with optional filters
 func (r *AlertsRepository) GetAlertHistory(hours int, category string, severity string) ([]*SystemAlert, error) <span class="cov0" title="0">{
         query := `
-                SELECT 
+                SELECT
                         id, alert_id, alert_type, severity, category, title, message,
                         metric_value, threshold_value, created_at, acknowledged_at,
                         resolved_at, resolved, resolution_method, resolved_by,
@@ -859,7 +859,7 @@ func (r *AlertsRepository) GetAlertHistory(hours int, category string, severity 
 // GetAlertStatistics retrieves aggregated alert statistics
 func (r *AlertsRepository) GetAlertStatistics() (*AlertStatistics, error) <span class="cov0" title="0">{
         query := `
-                SELECT 
+                SELECT
                         last_24h, last_hour, active_critical, active_warning,
                         resolved_24h, total_alerts, active_alerts
                 FROM alert_statistics`
@@ -894,9 +894,9 @@ func (r *AlertsRepository) AutoResolveOldAlerts() error <span class="cov0" title
 // CheckAlertCooldown checks if an alert type is in cooldown
 func (r *AlertsRepository) CheckAlertCooldown(alertType string) (bool, error) <span class="cov0" title="0">{
         query := `
-                SELECT COUNT(*) 
-                FROM system_alerts_history 
-                WHERE alert_type = $1 
+                SELECT COUNT(*)
+                FROM system_alerts_history
+                WHERE alert_type = $1
                 AND cooldown_until &gt; CURRENT_TIMESTAMP
                 AND resolved = FALSE`
 
@@ -909,7 +909,7 @@ func (r *AlertsRepository) CheckAlertCooldown(alertType string) (bool, error) <s
         <span class="cov0" title="0">return count &gt; 0, nil</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file3" style="display: none">package main
 
 import (
@@ -1083,7 +1083,7 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) <span clas
         }</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file4" style="display: none">package main
 
 import (
@@ -1124,7 +1124,7 @@ func NewDatabaseManager(connectionString string) (*DatabaseManager, error) <span
 
         // Initialize server metrics repository
         serverMetricsRepo := NewServerMetricsRepository(db)
-        
+
         // Ensure server metrics table exists
         if err := serverMetricsRepo.EnsureTableExists(); err != nil </span><span class="cov0" title="0">{
                 fmt.Printf("DEBUG: Failed to create server metrics table: %v\n", err)
@@ -1152,8 +1152,8 @@ func (dm *DatabaseManager) WriteNetworkMetrics(agentID string, metrics []Gateway
 
                 <span class="cov0" title="0">_, err := dm.db.Exec(`
                         INSERT INTO network_metrics_timeseries (
-                                time, agent_id, interface_name, rx_bytes, tx_bytes, 
-                                rx_packets, tx_packets, interface_status, 
+                                time, agent_id, interface_name, rx_bytes, tx_bytes,
+                                rx_packets, tx_packets, interface_status,
                                 interface_speed_mbps, system_uptime_seconds
                         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                 `,
@@ -1323,7 +1323,7 @@ func nilIfEmpty(s string) interface{} <span class="cov0" title="0">{
 // GetLatestMetrics retrieves latest metrics from database
 func (dm *DatabaseManager) GetLatestMetrics(agentID string, limit int) ([]map[string]interface{}, error) <span class="cov0" title="0">{
         query := `
-                SELECT timestamp, server_id, cpu_usage, memory_usage, memory_total, 
+                SELECT timestamp, server_id, cpu_usage, memory_usage, memory_total,
                        disk_usage, disk_total, load_average, process_count, uptime_seconds
                 FROM system_metrics_timeseries
                 WHERE ($1 = '' OR server_id = $1)
@@ -1392,15 +1392,15 @@ func (dm *DatabaseManager) WriteServerMetrics(metrics []*ServerMetric) error <sp
         if dm.serverMetricsRepository == nil </span><span class="cov0" title="0">{
                 return fmt.Errorf("server metrics repository not initialized")
         }</span>
-        
+
         <span class="cov0" title="0">if len(metrics) == 0 </span><span class="cov0" title="0">{
                 return nil
         }</span>
-        
+
         <span class="cov0" title="0">if len(metrics) == 1 </span><span class="cov0" title="0">{
                 return dm.serverMetricsRepository.Insert(metrics[0])
         }</span>
-        
+
         <span class="cov0" title="0">return dm.serverMetricsRepository.InsertBatch(metrics)</span>
 }
 
@@ -1409,7 +1409,7 @@ func (dm *DatabaseManager) GetServerMetricsHistory(serverID string, duration tim
         if dm.serverMetricsRepository == nil </span><span class="cov0" title="0">{
                 return nil, nil, fmt.Errorf("server metrics repository not initialized")
         }</span>
-        
+
         <span class="cov0" title="0">return dm.serverMetricsRepository.GetCPUMemoryHistory(serverID, duration, "5s")</span>
 }
 
@@ -1418,7 +1418,7 @@ func (dm *DatabaseManager) GetLatestServerMetric(serverID string) (*ServerMetric
         if dm.serverMetricsRepository == nil </span><span class="cov0" title="0">{
                 return nil, fmt.Errorf("server metrics repository not initialized")
         }</span>
-        
+
         <span class="cov0" title="0">return dm.serverMetricsRepository.GetLatest(serverID)</span>
 }
 
@@ -1427,7 +1427,7 @@ func (dm *DatabaseManager) GetServerMetricTimeSeries(serverID string, metricName
         if dm.serverMetricsRepository == nil </span><span class="cov0" title="0">{
                 return nil, fmt.Errorf("server metrics repository not initialized")
         }</span>
-        
+
         <span class="cov0" title="0">return dm.serverMetricsRepository.GetTimeSeries(serverID, metricName, startTime, endTime)</span>
 }
 
@@ -1439,7 +1439,7 @@ func (dm *DatabaseManager) HealthCheck() bool <span class="cov0" title="0">{
         <span class="cov0" title="0">return dm.db.Ping() == nil</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file5" style="display: none">package main
 
 import (
@@ -1499,7 +1499,7 @@ func (c *BrowserClient) SendMessage(message map[string]interface{}) <span class=
         }</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file6" style="display: none">package main
 
 import (
@@ -1815,12 +1815,12 @@ func (g *Gateway) Start() error <span class="cov0" title="0">{
         serverMetricsAPI.RegisterServerMetricsRoutes(router)
 
         // Alert system API endpoints
-        log.Printf("DEBUG: Checking dbManager for route registration - dbManager=%v, db=%v", 
+        log.Printf("DEBUG: Checking dbManager for route registration - dbManager=%v, db=%v",
                 g.dbManager != nil, g.dbManager != nil &amp;&amp; g.dbManager.db != nil)
-        
+
         if g.dbManager != nil &amp;&amp; g.dbManager.db != nil </span><span class="cov0" title="0">{
                 log.Println("DEBUG: Database is available, registering API endpoints")
-                
+
                 alertsHandler := NewAlertsHandler(g.dbManager.db)
                 alertsHandler.RegisterRoutes(router)
                 log.Println("Alert system endpoints registered")
@@ -1878,12 +1878,12 @@ func (g *Gateway) Start() error <span class="cov0" title="0">{
         }</span> else<span class="cov0" title="0"> {
                 log.Printf("DEBUG: LatencyMonitor started successfully")
         }</span>
-        
+
         <span class="cov0" title="0">log.Printf("DEBUG: About to configure and start HTTP server...")
 
         // Start HTTP server
         log.Printf("Starting HTTP server on %s:%d (TLS: %v)", g.config.Host, g.config.Port, g.config.TLSEnabled)
-        
+
         if g.config.TLSEnabled </span><span class="cov0" title="0">{
                 log.Printf("Starting HTTPS server with cert: %s, key: %s", g.config.CertFile, g.config.KeyFile)
                 return g.httpServer.ListenAndServeTLS(g.config.CertFile, g.config.KeyFile)
@@ -1920,7 +1920,7 @@ func (g *Gateway) Stop() error <span class="cov0" title="0">{
         <span class="cov0" title="0">return nil</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file7" style="display: none">package main
 
 import (
@@ -2149,7 +2149,7 @@ func (h *APIHandlers) HandleCertificateStatus(w http.ResponseWriter, r *http.Req
         <span class="cov0" title="0">h.sendJSON(w, response)</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file8" style="display: none">package main
 
 import (
@@ -2198,10 +2198,10 @@ func NewLatencyMonitor(config *GatewayConfig) *LatencyMonitor <span class="cov0"
         // Default providers if not configured
         providers := map[string]string{
                 "microsoft":  "www.microsoft.com",
-                "google":     "www.google.com", 
+                "google":     "www.google.com",
                 "cloudflare": "1.1.1.1",
         }
-        
+
         // Use config values if available
         if config != nil &amp;&amp; len(config.LatencyProviders) &gt; 0 </span><span class="cov0" title="0">{
                 providers = config.LatencyProviders
@@ -2222,16 +2222,16 @@ func (lm *LatencyMonitor) Start() error <span class="cov0" title="0">{
         if lm.running </span><span class="cov0" title="0">{
                 return nil
         }</span>
-        
+
         <span class="cov0" title="0">lm.running = true
         log.Printf("Starting Latency Monitor with %d providers (5-minute intervals)", len(lm.providers))
-        
+
         // Run initial measurement
         go lm.measureLatencies()
-        
+
         // Start periodic measurements
         go lm.monitoringLoop()
-        
+
         return nil</span>
 }
 
@@ -2240,7 +2240,7 @@ func (lm *LatencyMonitor) Stop() <span class="cov0" title="0">{
         if !lm.running </span><span class="cov0" title="0">{
                 return
         }</span>
-        
+
         <span class="cov0" title="0">lm.running = false
         close(lm.stopCh)
         log.Println("Latency Monitor stopped")</span>
@@ -2250,7 +2250,7 @@ func (lm *LatencyMonitor) Stop() <span class="cov0" title="0">{
 func (lm *LatencyMonitor) monitoringLoop() <span class="cov0" title="0">{
         ticker := time.NewTicker(lm.interval)
         defer ticker.Stop()
-        
+
         for </span><span class="cov0" title="0">{
                 select </span>{
                 case &lt;-ticker.C:<span class="cov0" title="0">
@@ -2264,11 +2264,11 @@ func (lm *LatencyMonitor) monitoringLoop() <span class="cov0" title="0">{
 // measureLatencies performs latency measurements for all providers
 func (lm *LatencyMonitor) measureLatencies() <span class="cov0" title="0">{
         log.Println("Starting latency measurements for all providers...")
-        
+
         var wg sync.WaitGroup
         results := make([]LatencyResult, 0, len(lm.providers))
         resultsCh := make(chan LatencyResult, len(lm.providers))
-        
+
         // Measure latency for each provider concurrently
         for name, host := range lm.providers </span><span class="cov0" title="0">{
                 wg.Add(1)
@@ -2278,18 +2278,18 @@ func (lm *LatencyMonitor) measureLatencies() <span class="cov0" title="0">{
                         resultsCh &lt;- result
                 }</span>(name, host)
         }
-        
+
         // Wait for all measurements to complete
         <span class="cov0" title="0">go func() </span><span class="cov0" title="0">{
                 wg.Wait()
                 close(resultsCh)
         }</span>()
-        
+
         // Collect results
         <span class="cov0" title="0">for result := range resultsCh </span><span class="cov0" title="0">{
                 results = append(results, result)
         }</span>
-        
+
         // Update stored results
         <span class="cov0" title="0">lm.mutex.Lock()
         for _, result := range results </span><span class="cov0" title="0">{
@@ -2301,7 +2301,7 @@ func (lm *LatencyMonitor) measureLatencies() <span class="cov0" title="0">{
                 }</span>
         }
         <span class="cov0" title="0">lm.mutex.Unlock()
-        
+
         log.Printf("Latency measurement completed for %d providers", len(results))</span>
 }
 
@@ -2313,16 +2313,16 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult <span cl
                 Timestamp: time.Now(),
                 Success:   false,
         }
-        
+
         // Build ping command (Linux/Unix style)
         cmd := exec.Command("ping", "-c", strconv.Itoa(lm.pingCount), "-W", "2", host)
-        
+
         output, err := cmd.Output()
         if err != nil </span><span class="cov0" title="0">{
                 result.Error = err.Error()
                 return result
         }</span>
-        
+
         // Parse ping output
         <span class="cov0" title="0">outputStr := string(output)
         if strings.Contains(outputStr, "100% packet loss") </span><span class="cov0" title="0">{
@@ -2330,7 +2330,7 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult <span cl
                 result.PacketLoss = 100.0
                 return result
         }</span>
-        
+
         // Extract latency from ping output
         <span class="cov0" title="0">lines := strings.Split(outputStr, "\n")
         for _, line := range lines </span><span class="cov0" title="0">{
@@ -2349,7 +2349,7 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult <span cl
                         <span class="cov0" title="0">break</span>
                 }
         }
-        
+
         // Extract packet loss percentage
         <span class="cov0" title="0">for _, line := range lines </span><span class="cov0" title="0">{
                 if strings.Contains(line, "% packet loss") </span><span class="cov0" title="0">{
@@ -2366,11 +2366,11 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult <span cl
                         <span class="cov0" title="0">break</span>
                 }
         }
-        
+
         <span class="cov0" title="0">if !result.Success </span><span class="cov0" title="0">{
                 result.Error = "Could not parse ping output"
         }</span>
-        
+
         <span class="cov0" title="0">return result</span>
 }
 
@@ -2378,12 +2378,12 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult <span cl
 func (lm *LatencyMonitor) GetLatestResults() []LatencyResult <span class="cov0" title="0">{
         lm.mutex.RLock()
         defer lm.mutex.RUnlock()
-        
+
         results := make([]LatencyResult, 0, len(lm.lastResults))
         for _, result := range lm.lastResults </span><span class="cov0" title="0">{
                 results = append(results, result)
         }</span>
-        
+
         <span class="cov0" title="0">return results</span>
 }
 
@@ -2394,41 +2394,41 @@ func (lm *LatencyMonitor) HandleLatencyAPI(w http.ResponseWriter, r *http.Reques
         w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
         w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
         w.Header().Set("Content-Type", "application/json")
-        
+
         // Handle preflight OPTIONS request
         if r.Method == "OPTIONS" </span><span class="cov0" title="0">{
                 w.WriteHeader(http.StatusOK)
                 return
         }</span>
-        
+
         <span class="cov0" title="0">if r.Method != "GET" </span><span class="cov0" title="0">{
                 http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
                 return
         }</span>
-        
+
         <span class="cov0" title="0">results := lm.GetLatestResults()
-        
+
         response := LatencyResponse{
                 Results:   results,
                 Timestamp: time.Now(),
                 Status:    "success",
         }
-        
+
         // If no results available yet, return empty results with appropriate status
         if len(results) == 0 </span><span class="cov0" title="0">{
                 response.Status = "no_data"
                 response.Results = []LatencyResult{}
         }</span>
-        
+
         <span class="cov0" title="0">if err := json.NewEncoder(w).Encode(response); err != nil </span><span class="cov0" title="0">{
                 log.Printf("Error encoding latency response: %v", err)
                 http.Error(w, "Internal server error", http.StatusInternalServerError)
                 return
         }</span>
-        
+
         <span class="cov0" title="0">log.Printf("Served latency data: %d results", len(results))</span>
 }</pre>
-		
+
 		<pre class="file" id="file9" style="display: none">package main
 
 import (
@@ -2565,7 +2565,7 @@ func main() <span class="cov0" title="0">{
         }</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file10" style="display: none">package main
 
 import (
@@ -2723,7 +2723,7 @@ const (
         DefaultCollectionInterval = 5 * time.Second
         DefaultRetentionDays     = 30
         MaxMetricsBatchSize      = 1000
-        
+
         // Metric names for time-series queries
         MetricCPUUsage    = "cpu_usage_percent"
         MetricMemoryUsage = "memory_usage_percent"
@@ -2733,7 +2733,7 @@ const (
         MetricVPNThroughput = "vpn_throughput_mb_per_sec"
         MetricVPNLatency  = "vpn_latency_ms"
 )</pre>
-		
+
 		<pre class="file" id="file11" style="display: none">package main
 
 import (
@@ -2760,7 +2760,7 @@ func NewServerMetricsAPIHandler(gateway *Gateway) *ServerMetricsAPIHandler <span
 func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
         vars := mux.Vars(r)
         serverID := vars["serverID"]
-        
+
         if serverID == "" </span><span class="cov0" title="0">{
                 serverID = "privycs-server"
         }</span>
@@ -2784,7 +2784,7 @@ func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWrite
 func (h *ServerMetricsAPIHandler) HandleServerMetricsHistory(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
         vars := mux.Vars(r)
         serverID := vars["serverID"]
-        
+
         if serverID == "" </span><span class="cov0" title="0">{
                 serverID = "privycs-server"
         }</span>
@@ -2825,7 +2825,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
         vars := mux.Vars(r)
         serverID := vars["serverID"]
         metricName := vars["metricName"]
-        
+
         if serverID == "" </span><span class="cov0" title="0">{
                 serverID = "privycs-server"
         }</span>
@@ -2833,7 +2833,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
         // Parse time range parameters
         <span class="cov0" title="0">startTimeStr := r.URL.Query().Get("start")
         endTimeStr := r.URL.Query().Get("end")
-        
+
         var startTime, endTime time.Time
         var err error
 
@@ -2961,17 +2961,17 @@ func (h *ServerMetricsAPIHandler) RegisterServerMetricsRoutes(router *mux.Router
         router.HandleFunc("/api/v1/servers/{serverID}/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
         router.HandleFunc("/api/v1/servers/{serverID}/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
         router.HandleFunc("/api/v1/servers/{serverID}/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
-        
+
         // Default server endpoints (privycs-server)
         router.HandleFunc("/api/v1/server/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
         router.HandleFunc("/api/v1/server/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
         router.HandleFunc("/api/v1/server/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
-        
+
         // Server management endpoints
         router.HandleFunc("/api/v1/servers", h.HandleServersList).Methods("GET")
         router.HandleFunc("/api/v1/servers/metrics/cleanup", h.HandleServerMetricsCleanup).Methods("POST")
 }</pre>
-		
+
 		<pre class="file" id="file12" style="display: none">package main
 
 import (
@@ -3000,13 +3000,13 @@ func (r *ServerMetricsRepository) EnsureTableExists() error <span class="cov0" t
                         server_id VARCHAR(255) NOT NULL DEFAULT 'localhost',
                         hostname VARCHAR(255) NOT NULL DEFAULT 'unknown',
                         agent_id VARCHAR(255) NOT NULL,
-                        
+
                         cpu_usage_percent DECIMAL(5,2) NOT NULL DEFAULT 0.0 CHECK (cpu_usage_percent &gt;= 0 AND cpu_usage_percent &lt;= 100),
                         cpu_cores INTEGER NOT NULL DEFAULT 1,
                         cpu_load_avg_1m DECIMAL(6,2) DEFAULT 0.0,
                         cpu_load_avg_5m DECIMAL(6,2) DEFAULT 0.0,
                         cpu_load_avg_15m DECIMAL(6,2) DEFAULT 0.0,
-                        
+
                         memory_usage_percent DECIMAL(5,2) NOT NULL DEFAULT 0.0 CHECK (memory_usage_percent &gt;= 0 AND memory_usage_percent &lt;= 100),
                         memory_total_mb BIGINT NOT NULL DEFAULT 0,
                         memory_used_mb BIGINT NOT NULL DEFAULT 0,
@@ -3014,41 +3014,41 @@ func (r *ServerMetricsRepository) EnsureTableExists() error <span class="cov0" t
                         memory_free_mb BIGINT DEFAULT 0,
                         memory_cached_mb BIGINT DEFAULT 0,
                         memory_buffers_mb BIGINT DEFAULT 0,
-                        
+
                         disk_usage_percent DECIMAL(5,2) DEFAULT 0.0 CHECK (disk_usage_percent &gt;= 0 AND disk_usage_percent &lt;= 100),
                         disk_total_gb BIGINT DEFAULT 0,
                         disk_used_gb BIGINT DEFAULT 0,
                         disk_available_gb BIGINT DEFAULT 0,
                         disk_io_read_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
                         disk_io_write_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
-                        
+
                         network_rx_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
                         network_tx_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
                         network_total_connections INTEGER DEFAULT 0,
                         network_established_connections INTEGER DEFAULT 0,
-                        
+
                         processes_total INTEGER DEFAULT 0,
                         processes_running INTEGER DEFAULT 0,
                         processes_sleeping INTEGER DEFAULT 0,
                         system_uptime_seconds BIGINT DEFAULT 0,
-                        
+
                         vpn_active_connections INTEGER DEFAULT 0,
                         vpn_total_peers INTEGER DEFAULT 0,
                         vpn_throughput_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
                         vpn_latency_ms DECIMAL(8,2) DEFAULT 0.0,
-                        
+
                         collection_source VARCHAR(50) DEFAULT 'agent',
                         data_quality_score DECIMAL(3,2) DEFAULT 1.0 CHECK (data_quality_score &gt;= 0 AND data_quality_score &lt;= 1.0),
-                        
+
                         PRIMARY KEY (timestamp, server_id, agent_id)
                 );
-                
-                CREATE INDEX IF NOT EXISTS idx_server_metrics_latest 
+
+                CREATE INDEX IF NOT EXISTS idx_server_metrics_latest
                         ON server_metrics_timeseries (server_id, timestamp DESC);
-                
-                CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range 
+
+                CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range
                         ON server_metrics_timeseries (timestamp DESC, server_id);`
-        
+
         _, err := r.db.Exec(query)
         return err
 }</span>
@@ -3217,13 +3217,13 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
                            processes_total, processes_running, processes_sleeping, system_uptime_seconds,
                            vpn_active_connections, vpn_total_peers, vpn_throughput_mb_per_sec, vpn_latency_ms,
                            collection_source, data_quality_score
-                FROM server_metrics_timeseries 
-                WHERE server_id = $1 
-                ORDER BY timestamp DESC 
+                FROM server_metrics_timeseries
+                WHERE server_id = $1
+                ORDER BY timestamp DESC
                 LIMIT 1`
 
         row := r.db.QueryRow(query, serverID)
-        
+
         metric := &amp;ServerMetric{}
         err := row.Scan(
                 &amp;metric.Timestamp, &amp;metric.ServerID, &amp;metric.Hostname, &amp;metric.AgentID,
@@ -3238,11 +3238,11 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
                 &amp;metric.VPNActiveConnections, &amp;metric.VPNTotalPeers, &amp;metric.VPNThroughputMBPerSec, &amp;metric.VPNLatencyMS,
                 &amp;metric.CollectionSource, &amp;metric.DataQualityScore,
         )
-        
+
         if err != nil </span><span class="cov0" title="0">{
                 return nil, err
         }</span>
-        
+
         <span class="cov0" title="0">return metric, nil</span>
 }
 
@@ -3250,7 +3250,7 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
 func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration time.Duration, interval string) ([]*ServerMetricPoint, []*ServerMetricPoint, error) <span class="cov0" title="0">{
         query := `
                 SELECT timestamp, cpu_usage_percent, memory_usage_percent
-                FROM server_metrics_timeseries 
+                FROM server_metrics_timeseries
                 WHERE server_id = $1 AND timestamp &gt;= $2
                 ORDER BY timestamp ASC`
 
@@ -3296,7 +3296,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
         // Map metric name to database column
         columnMap := map[string]string{
                 MetricCPUUsage:       "cpu_usage_percent",
-                MetricMemoryUsage:    "memory_usage_percent", 
+                MetricMemoryUsage:    "memory_usage_percent",
                 MetricDiskUsage:      "disk_usage_percent",
                 MetricNetworkRX:      "network_rx_mb_per_sec",
                 MetricNetworkTX:      "network_tx_mb_per_sec",
@@ -3311,7 +3311,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 
         <span class="cov0" title="0">query := fmt.Sprintf(`
                 SELECT timestamp, %s
-                FROM server_metrics_timeseries 
+                FROM server_metrics_timeseries
                 WHERE server_id = $1 AND timestamp BETWEEN $2 AND $3
                 ORDER BY timestamp ASC`, column)
 
@@ -3366,7 +3366,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 // CleanupOldMetrics removes old metrics data based on retention policy
 func (r *ServerMetricsRepository) CleanupOldMetrics(retentionDays int) (int, error) <span class="cov0" title="0">{
         query := `
-                DELETE FROM server_metrics_timeseries 
+                DELETE FROM server_metrics_timeseries
                 WHERE timestamp &lt; NOW() - INTERVAL '%d days'`
 
         result, err := r.db.Exec(fmt.Sprintf(query, retentionDays))
@@ -3381,7 +3381,7 @@ func (r *ServerMetricsRepository) CleanupOldMetrics(retentionDays int) (int, err
 
         <span class="cov0" title="0">return int(rowsAffected), nil</span>
 }</pre>
-		
+
 		<pre class="file" id="file13" style="display: none">package main
 
 import (
@@ -3453,7 +3453,7 @@ func (h *ServerSettingsAPIHandler) RegisterServerSettingsRoutes(router *mux.Rout
         // Main settings endpoints
         router.HandleFunc("/api/v1/server/settings", h.GetSettings).Methods("GET")
         router.HandleFunc("/api/v1/server/settings", h.SaveAllSettings).Methods("POST")
-        
+
         // Individual category endpoints
         router.HandleFunc("/api/v1/server/settings/system", h.SaveSystemSettings).Methods("POST")
         router.HandleFunc("/api/v1/server/settings/network", h.SaveNetworkSettings).Methods("POST")
@@ -3471,14 +3471,14 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
         }</span>
 
         <span class="cov0" title="0">settings := &amp;ServerSettings{}
-        
+
         query := `
                 SELECT id, system_hostname, system_timezone, system_log_level,
                        network_primary_dns, network_secondary_dns, network_default_gateway,
                        security_firewall_enabled, security_auto_updates, security_ssh_key_auth,
                        backup_automatic_backups, backup_retention, backup_location,
                        updated_at
-                FROM server_settings 
+                FROM server_settings
                 WHERE id = 1
         `
 
@@ -3589,7 +3589,7 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
                         updated_at = EXCLUDED.updated_at
         `
 
-        _, err := h.db.Exec(query, request.Settings.Hostname, request.Settings.Timezone, 
+        _, err := h.db.Exec(query, request.Settings.Hostname, request.Settings.Timezone,
                 request.Settings.LogLevel, time.Now())
 
         if err != nil </span><span class="cov0" title="0">{
@@ -3635,7 +3635,7 @@ func (h *ServerSettingsAPIHandler) SaveNetworkSettings(w http.ResponseWriter, r 
                         updated_at = EXCLUDED.updated_at
         `
 
-        _, err := h.db.Exec(query, request.Settings.PrimaryDNS, request.Settings.SecondaryDNS, 
+        _, err := h.db.Exec(query, request.Settings.PrimaryDNS, request.Settings.SecondaryDNS,
                 request.Settings.DefaultGateway, time.Now())
 
         if err != nil </span><span class="cov0" title="0">{
@@ -3681,7 +3681,7 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
                         updated_at = EXCLUDED.updated_at
         `
 
-        _, err := h.db.Exec(query, request.Settings.FirewallEnabled, request.Settings.AutoSecurityUpdates, 
+        _, err := h.db.Exec(query, request.Settings.FirewallEnabled, request.Settings.AutoSecurityUpdates,
                 request.Settings.SSHKeyAuthentication, time.Now())
 
         if err != nil </span><span class="cov0" title="0">{
@@ -3727,7 +3727,7 @@ func (h *ServerSettingsAPIHandler) SaveBackupSettings(w http.ResponseWriter, r *
                         updated_at = EXCLUDED.updated_at
         `
 
-        _, err := h.db.Exec(query, request.Settings.AutomaticBackups, request.Settings.BackupRetention, 
+        _, err := h.db.Exec(query, request.Settings.AutomaticBackups, request.Settings.BackupRetention,
                 request.Settings.BackupLocation, time.Now())
 
         if err != nil </span><span class="cov0" title="0">{
@@ -3819,7 +3819,7 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
                 backupLocation = request.Backup.BackupLocation
         }</span>
 
-        <span class="cov0" title="0">_, err = tx.Exec(query, 
+        <span class="cov0" title="0">_, err = tx.Exec(query,
                 systemHostname, systemTimezone, systemLogLevel,
                 networkPrimaryDNS, networkSecondaryDNS, networkDefaultGateway,
                 securityFirewallEnabled, securityAutoUpdates, securitySSHKeyAuth,
@@ -3896,7 +3896,7 @@ func (h *ServerSettingsAPIHandler) sendError(w http.ResponseWriter, message stri
                 "message": message,
         })
 }</pre>
-		
+
 		<pre class="file" id="file14" style="display: none">package main
 
 import (
@@ -4001,7 +4001,7 @@ func (h *SSLAPIHandler) TestConfiguration(w http.ResponseWriter, r *http.Request
         })</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file15" style="display: none">package main
 
 import (
@@ -4065,7 +4065,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
         }</span>
 
         // Build certbot command using helper
-        <span class="cov8" title="1">cmdArgs := helper.buildCertbotCommand(domain, request.Email, cloudflareIniPath, 
+        <span class="cov8" title="1">cmdArgs := helper.buildCertbotCommand(domain, request.Email, cloudflareIniPath,
                 certbotConfigDir, certbotWorkDir, certbotLogsDir, request.Force, request.DryRun)
 
         cmd := exec.Command("sudo", cmdArgs...)
@@ -4386,7 +4386,7 @@ func (h *SSLAPIHandler) executeWithStreaming(w http.ResponseWriter, cmd *exec.Cm
                 f.Flush()
         }</span>
 }</pre>
-		
+
 		<pre class="file" id="file16" style="display: none">package main
 
 import (
@@ -4450,7 +4450,7 @@ func (h *SSLCertificateHelper) createWorkingDirectories() (string, string, strin
         if err != nil </span><span class="cov0" title="0">{
                 return "", "", "", fmt.Errorf("failed to load config: %w", err)
         }</span>
-        
+
         <span class="cov8" title="1">certbotWorkDir := config.SSL.Certbot.WorkDir
         certbotConfigDir := config.SSL.Certbot.ConfigDir
         certbotLogsDir := config.SSL.Certbot.LogsDir
@@ -4472,7 +4472,7 @@ func (h *SSLCertificateHelper) createCloudflareConfig(apiToken string) (string, 
         if err != nil </span><span class="cov0" title="0">{
                 return "", fmt.Errorf("failed to load config: %w", err)
         }</span>
-        
+
         <span class="cov8" title="1">configDir := config.SSL.ConfigPath
         cloudflareIniPath := filepath.Join(configDir, "cloudflare.ini")
 
@@ -4559,10 +4559,10 @@ func (h *SSLCertificateHelper) getCertificatePath(domain string) string <span cl
                 // Fallback to default path if config loading fails
                 return fmt.Sprintf("/home/privycs/projects/privycs/scripts/ssl/certbot/config/live/%s/cert.pem", domain)
         }</span>
-        
+
         <span class="cov0" title="0">return filepath.Join(config.SSL.Certbot.LiveDir, domain, "cert.pem")</span>
 }</pre>
-		
+
 		<pre class="file" id="file17" style="display: none">package main
 
 import (
@@ -4654,7 +4654,7 @@ func getHostname() string <span class="cov8" title="1">{
         if hostname := os.Getenv("PRIVYCS_HOSTNAME"); hostname != "" </span><span class="cov0" title="0">{
                 return hostname
         }</span>
-        
+
         // Try hostname command
         <span class="cov8" title="1">if cmd := exec.Command("hostname"); cmd != nil </span><span class="cov8" title="1">{
                 if output, err := cmd.Output(); err == nil </span><span class="cov8" title="1">{
@@ -4663,7 +4663,7 @@ func getHostname() string <span class="cov8" title="1">{
                         }</span>
                 }
         }
-        
+
         // Fallback to localhost
         <span class="cov0" title="0">return "localhost"</span>
 }
@@ -4688,7 +4688,7 @@ func getEnvOrDefaultPath(key, basePath, relativePath string) string <span class=
 func getDefaultSSLConfig() SSLConfig <span class="cov8" title="1">{
         basePath := getEnvOrDefault("PRIVYCS_BASE_PATH", "/home/privycs/projects/privycs")
         scriptsPath := getEnvOrDefaultPath("PRIVYCS_SSL_SCRIPTS_PATH", basePath, "scripts/ssl")
-        
+
         return SSLConfig{
                 BasePath:    basePath,
                 ScriptsPath: scriptsPath,
@@ -4719,7 +4719,7 @@ func getDefaultSSLConfig() SSLConfig <span class="cov8" title="1">{
 func getDefaultServicesConfig() ServicesConfig <span class="cov8" title="1">{
         var config ServicesConfig
         config.Proxy.BackendHost = getEnvOrDefault("PRIVYCS_BACKEND_HOST", "localhost")
-        
+
         // Parse backend port
         if portStr := os.Getenv("PRIVYCS_BACKEND_PORT"); portStr != "" </span><span class="cov0" title="0">{
                 if port, err := strconv.Atoi(portStr); err == nil &amp;&amp; port &gt; 0 </span><span class="cov0" title="0">{
@@ -4730,7 +4730,7 @@ func getDefaultServicesConfig() ServicesConfig <span class="cov8" title="1">{
         } else<span class="cov8" title="1"> {
                 config.Proxy.BackendPort = 8090
         }</span>
-        
+
         <span class="cov8" title="1">return config</span>
 }
 
@@ -4772,11 +4772,11 @@ func loadPrivycsConfig() (*PrivycsConfig, error) <span class="cov8" title="1">{
         <span class="cov8" title="1">if hostname := getHostname(); hostname != "localhost" || os.Getenv("PRIVYCS_HOSTNAME") != "" </span><span class="cov8" title="1">{
                 config.SystemConfig.Hostname = hostname
         }</span>
-        
+
         <span class="cov8" title="1">if domain := os.Getenv("PRIVYCS_DOMAIN"); domain != "" </span><span class="cov0" title="0">{
                 config.SystemConfig.Domain = domain
         }</span>
-        
+
         <span class="cov8" title="1">if prodDomain := os.Getenv("PRIVYCS_PRODUCTION_DOMAIN"); prodDomain != "" </span><span class="cov0" title="0">{
                 config.SystemConfig.ProductionDomain = prodDomain
         }</span>
@@ -4786,7 +4786,7 @@ func loadPrivycsConfig() (*PrivycsConfig, error) <span class="cov8" title="1">{
                 config.SSL = getDefaultSSLConfig()
         }</span>
 
-        // Ensure Services config exists, use defaults if missing  
+        // Ensure Services config exists, use defaults if missing
         <span class="cov8" title="1">if config.Services.Proxy.BackendHost == "" </span><span class="cov0" title="0">{
                 config.Services = getDefaultServicesConfig()
         }</span>
@@ -4863,13 +4863,13 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 
         // Try to get the most recent configuration
         query := `
-                SELECT domain, email, dns_provider, 
+                SELECT domain, email, dns_provider,
                        COALESCE(dns_credentials-&gt;&gt;'apiToken', '') as api_token,
                        COALESCE(dns_credentials-&gt;&gt;'accountId', '') as account_id,
                        auto_renewal, wildcard, certificate_type, key_size
-                FROM ssl_configurations 
-                WHERE is_active = true 
-                ORDER BY updated_at DESC 
+                FROM ssl_configurations
+                WHERE is_active = true
+                ORDER BY updated_at DESC
                 LIMIT 1
         `
 
@@ -4986,7 +4986,7 @@ func (h *SSLAPIHandler) UpdateConfiguration(w http.ResponseWriter, r *http.Reque
         h.SaveConfiguration(w, r) // Reuse save logic with ON CONFLICT
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file18" style="display: none">package main
 
 import (
@@ -5125,7 +5125,7 @@ func (h *SSLAPIHandler) getConfigID(domain string) int <span class="cov8" title=
         return id
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file19" style="display: none">package main
 
 import (
@@ -5320,7 +5320,7 @@ func (h *SSLAPIHandler) storeHealthMetric(domain, metricName string, metricValue
         h.db.Exec(query, configID, metricName, metricValue, metricUnit, metricStatus)</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file20" style="display: none">package main
 
 import (
@@ -5525,7 +5525,7 @@ func (h *SSLAPIHandler) StreamDeploymentLogs(w http.ResponseWriter, r *http.Requ
         }
 }
 </pre>
-		
+
 		<pre class="file" id="file21" style="display: none">package main
 
 import (
@@ -5603,7 +5603,7 @@ func (h *SSLAPIHandler) generateNginxConfig(domain string, config *PrivycsConfig
 server {
     listen 80;
     server_name %s %s.%s %s.%s *.%s;
-    
+
     # Always redirect HTTP to HTTPS
     return 301 https://$server_name$request_uri;
 }
@@ -5613,37 +5613,37 @@ server {
 server {
     listen 443 ssl http2;
     server_name %s.%s;
-    
+
     # SSL Certificate Configuration
     ssl_certificate %s;
     ssl_certificate_key %s;
-    
+
     # Modern SSL Configuration
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
     ssl_prefer_server_ciphers off;
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 10m;
-    
+
     # Security Headers
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
     add_header X-Frame-Options DENY always;
     add_header X-Content-Type-Options nosniff always;
     add_header X-XSS-Protection "1; mode=block" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    
+
     # Frontend Static Files (Vue.js application)
     location / {
         root %s;
         try_files $uri $uri/ /index.html;
-        
+
         # Cache static assets
         location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
             expires 1y;
             add_header Cache-Control "public, immutable";
         }
     }
-    
+
     # API Reverse Proxy to Gateway
     location /api/ {
         proxy_pass http://%s:%d;
@@ -5657,7 +5657,7 @@ server {
         proxy_cache_bypass $http_upgrade;
         proxy_buffering off;
     }
-    
+
     # WebSocket support for real-time features
     location /ws/ {
         proxy_pass http://%s:%d;
@@ -5678,29 +5678,29 @@ server {
 server {
     listen 443 ssl http2;
     server_name %s.%s;
-    
+
     # SSL Certificate Configuration
     ssl_certificate %s;
     ssl_certificate_key %s;
-    
+
     # Modern SSL Configuration
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
     ssl_prefer_server_ciphers off;
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 10m;
-    
+
     # Security Headers for API
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
-    
+
     # CORS Headers for API access
     add_header Access-Control-Allow-Origin https://%s.%s always;
     add_header Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS" always;
     add_header Access-Control-Allow-Headers "Authorization, Content-Type, Accept" always;
     add_header Access-Control-Allow-Credentials true always;
-    
+
     # Handle preflight requests
     location ~ ^/api/ {
         if ($request_method = 'OPTIONS') {
@@ -5712,7 +5712,7 @@ server {
             add_header Content-Type text/plain;
             return 204;
         }
-        
+
         # Direct API proxy to Gateway
         proxy_pass http://%s:%d;
         proxy_http_version 1.1;
@@ -5725,7 +5725,7 @@ server {
         proxy_cache_bypass $http_upgrade;
         proxy_buffering off;
     }
-    
+
     # WebSocket support for Gateway API
     location /ws/ {
         proxy_pass http://%s:%d;
@@ -5740,12 +5740,12 @@ server {
         proxy_send_timeout 86400;
         proxy_connect_timeout 86400;
     }
-    
+
     # Root redirects to API documentation
     location = / {
         return 301 https://%s.%s/docs;
     }
-    
+
     # API Documentation
     location /docs {
         return 200 '{"message": "Privycs Gateway API", "version": "v1", "endpoints": "/api/v1/*", "domain": "%s"}';
@@ -5757,18 +5757,18 @@ server {
 server {
     listen 443 ssl http2;
     server_name %s;
-    
+
     # SSL Certificate Configuration
     ssl_certificate %s;
     ssl_certificate_key %s;
-    
+
     # Modern SSL Configuration
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
     ssl_prefer_server_ciphers off;
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 10m;
-    
+
     # Redirect to app subdomain
     return 301 https://%s.%s$request_uri;
 }
@@ -5777,18 +5777,18 @@ server {
 server {
     listen 443 ssl http2;
     server_name *.%s;
-    
+
     # SSL Certificate Configuration
     ssl_certificate %s;
     ssl_certificate_key %s;
-    
+
     # Modern SSL Configuration
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
     ssl_prefer_server_ciphers off;
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 10m;
-    
+
     # Catch-all for undefined subdomains
     location / {
         return 200 '{"error": "Subdomain not configured", "available": ["%s.%s", "%s.%s"], "domain": "%s"}';
@@ -5819,7 +5819,7 @@ server {
                 appSubdomain, domain, gatewaySubdomain, domain, domain) // fallback content
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file22" style="display: none">package main
 
 import (
@@ -5992,7 +5992,7 @@ func (h *SSLAPIHandler) GetAvailableServices(w http.ResponseWriter, r *http.Requ
         json.NewEncoder(w).Encode(services)
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file23" style="display: none">package main
 
 import (
@@ -6192,7 +6192,7 @@ func (h *SSLAPIHandler) testDigitalOceanConfig(credentials json.RawMessage) (boo
         return true, "DigitalOcean configuration test successful"
 }</span>
 </pre>
-		
+
 		<pre class="file" id="file24" style="display: none">package main
 
 import (
@@ -6478,7 +6478,7 @@ func (sag *SystemAlertsGenerator) GetAgentConnectionStatus() map[string]interfac
         }</span>
 }
 </pre>
-		
+
 		<pre class="file" id="file25" style="display: none">package main
 
 import (
@@ -6644,7 +6644,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() <span class="cov0" titl
         <span class="cov0" title="0">if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil </span><span class="cov0" title="0">{
                 systemData.MemoryUsage = memInfo.UsedPercent
                 systemData.MemoryTotal = int64(memInfo.Total)
-                
+
                 // Convert to ServerMetric format (MB)
                 serverMetric.MemoryUsagePercent = memInfo.UsedPercent
                 serverMetric.MemoryTotalMB = int64(memInfo.Total / (1024 * 1024))
@@ -6659,7 +6659,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() <span class="cov0" titl
         <span class="cov0" title="0">if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil </span><span class="cov0" title="0">{
                 systemData.DiskUsage = diskInfo.UsedPercent
                 systemData.DiskTotal = int64(diskInfo.Total)
-                
+
                 // Convert to ServerMetric format (GB)
                 serverMetric.DiskUsagePercent = diskInfo.UsedPercent
                 serverMetric.DiskTotalGB = int64(diskInfo.Total / (1024 * 1024 * 1024))
@@ -6685,7 +6685,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() <span class="cov0" titl
         smc.connectedAgentsMu.RLock()
         systemData.ConnectedAgents = smc.connectedAgents
         smc.connectedAgentsMu.RUnlock()
-        
+
         // Map connected agents to VPN metrics
         serverMetric.VPNActiveConnections = smc.connectedAgents
         serverMetric.VPNTotalPeers = smc.connectedAgents
@@ -6711,7 +6711,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() <span class="cov0" titl
                         systemData.NetworkBytesSent = eth0Stats.BytesSent
                         systemData.NetworkPacketsRecv = eth0Stats.PacketsRecv
                         systemData.NetworkPacketsSent = eth0Stats.PacketsSent
-                        
+
                         // Convert to ServerMetric format (MB/s - requires rate calculation)
                         // For now, store raw bytes and calculate rates in database
                         serverMetric.NetworkRXMBPerSec = float64(eth0Stats.BytesRecv) / (1024 * 1024)
@@ -6912,7 +6912,7 @@ func (smc *SystemMetricsChecker) getVPNPeerCountFromAgents() int {
 }
 */
 </pre>
-		
+
 		<pre class="file" id="file26" style="display: none">package main
 
 import (
@@ -6967,7 +6967,7 @@ func TestUpsertFunctionality() error <span class="cov0" title="0">{
         if err != nil </span><span class="cov0" title="0">{
                 return fmt.Errorf("failed to update interface: %w", err)
         }</span>
-        <span class="cov0" title="0">log.Printf("✅ Interface updated: ID=%d (same as before), Port=%d, Address=%s", 
+        <span class="cov0" title="0">log.Printf("✅ Interface updated: ID=%d (same as before), Port=%d, Address=%s",
                 result2.ID, testInterface.ListenPort, testInterface.Address)
 
         // Verify no duplicate was created
@@ -7006,7 +7006,7 @@ func TestUpsertFunctionality() error <span class="cov0" title="0">{
                 if err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("failed to create peer %d: %w", i+1, err)
                 }</span>
-                <span class="cov0" title="0">log.Printf("✅ Peer %d created: ID=%d, Name=%s, Connected=%t", 
+                <span class="cov0" title="0">log.Printf("✅ Peer %d created: ID=%d, Name=%s, Connected=%t",
                         i+1, peerResult.ID, peerResult.PeerName, peerResult.IsConnected)</span>
         }
 
@@ -7022,7 +7022,7 @@ func TestUpsertFunctionality() error <span class="cov0" title="0">{
                 if err != nil </span><span class="cov0" title="0">{
                         return fmt.Errorf("failed to update peer %d: %w", i+1, err)
                 }</span>
-                <span class="cov0" title="0">log.Printf("✅ Peer %d updated: ID=%d, Name=%s, Connected=%t, Endpoint=%s", 
+                <span class="cov0" title="0">log.Printf("✅ Peer %d updated: ID=%d, Name=%s, Connected=%t, Endpoint=%s",
                         i+1, peerResult.ID, peerResult.PeerName, peerResult.IsConnected, peer.Endpoint)</span>
         }
 
@@ -7152,7 +7152,7 @@ func RunUpsertTests() <span class="cov0" title="0">{
 
         <span class="cov0" title="0">fmt.Println("🎉 All UPSERT tests passed successfully!")</span>
 }</pre>
-		
+
 		<pre class="file" id="file27" style="display: none">package main
 
 import (
@@ -7909,7 +7909,7 @@ func (g *Gateway) validateJWTToken(token string) bool <span class="cov0" title="
 }</span>
 
 </pre>
-		
+
 		<pre class="file" id="file28" style="display: none">package main
 
 import (
@@ -7955,15 +7955,15 @@ type WireGuardPeer struct {
 func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (*WireGuardInterface, error) <span class="cov0" title="0">{
         query := `
                 INSERT INTO wireguard_interfaces (
-                        agent_id, interface_name, listen_port, address, 
-                        private_key, public_key, dns_servers, status, 
+                        agent_id, interface_name, listen_port, address,
+                        private_key, public_key, dns_servers, status,
                         created_at, updated_at
                 ) VALUES (
-                        $1, $2, $3, $4, $5, $6, $7, $8, 
+                        $1, $2, $3, $4, $5, $6, $7, $8,
                         CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
                 )
-                ON CONFLICT (agent_id, interface_name) 
-                DO UPDATE SET 
+                ON CONFLICT (agent_id, interface_name)
+                DO UPDATE SET
                         listen_port = EXCLUDED.listen_port,
                         address = EXCLUDED.address,
                         private_key = EXCLUDED.private_key,
@@ -8005,15 +8005,15 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardPeer, error) <span class="cov0" title="0">{
         query := `
                 INSERT INTO wireguard_peers (
-                        interface_id, public_key, peer_name, preshared_key, 
-                        endpoint, allowed_ips, persistent_keepalive, peer_type, 
+                        interface_id, public_key, peer_name, preshared_key,
+                        endpoint, allowed_ips, persistent_keepalive, peer_type,
                         is_connected, created_at, updated_at
                 ) VALUES (
                         $1, $2, $3, $4, $5, $6, $7, $8, $9,
                         CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
                 )
                 ON CONFLICT (interface_id, public_key)
-                DO UPDATE SET 
+                DO UPDATE SET
                         peer_name = EXCLUDED.peer_name,
                         preshared_key = EXCLUDED.preshared_key,
                         endpoint = EXCLUDED.endpoint,
@@ -8127,15 +8127,15 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
         // Build placeholders for IN clause
         <span class="cov0" title="0">placeholders := make([]string, len(currentPeerKeys))
         args := []interface{}{interfaceID}
-        
+
         for i, key := range currentPeerKeys </span><span class="cov0" title="0">{
                 placeholders[i] = fmt.Sprintf("$%d", i+2)
                 args = append(args, key)
         }</span>
 
         <span class="cov0" title="0">query := fmt.Sprintf(`
-                DELETE FROM wireguard_peers 
-                WHERE interface_id = $1 
+                DELETE FROM wireguard_peers
+                WHERE interface_id = $1
                   AND public_key NOT IN (%s)
                 RETURNING public_key`,
                 string(placeholders[0]))
@@ -8170,9 +8170,9 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 // GetWireGuardInterface retrieves a WireGuard interface by agent and name
 func (dm *DatabaseManager) GetWireGuardInterface(agentID, interfaceName string) (*WireGuardInterface, error) <span class="cov0" title="0">{
         query := `
-                SELECT id, agent_id, interface_name, listen_port, address, 
+                SELECT id, agent_id, interface_name, listen_port, address,
                            public_key, dns_servers, status, created_at, updated_at
-                FROM wireguard_interfaces 
+                FROM wireguard_interfaces
                 WHERE agent_id = $1 AND interface_name = $2`
 
         var iface WireGuardInterface
@@ -8202,11 +8202,11 @@ func (dm *DatabaseManager) GetWireGuardInterface(agentID, interfaceName string) 
 // GetWireGuardPeers retrieves all peers for a WireGuard interface
 func (dm *DatabaseManager) GetWireGuardPeers(interfaceID int) ([]WireGuardPeer, error) <span class="cov0" title="0">{
         query := `
-                SELECT id, interface_id, public_key, peer_name, endpoint, 
+                SELECT id, interface_id, public_key, peer_name, endpoint,
                            allowed_ips, persistent_keepalive, peer_type, is_connected,
                            created_at, updated_at
-                FROM wireguard_peers 
-                WHERE interface_id = $1 
+                FROM wireguard_peers
+                WHERE interface_id = $1
                 ORDER BY created_at ASC`
 
         rows, err := dm.db.Query(query, interfaceID)
@@ -8290,7 +8290,7 @@ func (dm *DatabaseManager) SyncWireGuardConfigurationWithPeers(agentID string, i
         <span class="cov0" title="0">log.Printf("WireGuard configuration sync completed for agent: %s", agentID)
         return nil</span>
 }</pre>
-		
+
 		</div>
 	</body>
 	<script>

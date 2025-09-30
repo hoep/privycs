@@ -31,9 +31,9 @@
                 <p class="text-sm" :class="toast.title ? 'text-gray-400' : 'font-medium text-white'">{{ toast.message }}</p>
               </div>
               <div class="ml-4 flex shrink-0">
-                <button 
-                  type="button" 
-                  @click="removeToast(toast.id)" 
+                <button
+                  type="button"
+                  @click="removeToast(toast.id)"
                   class="inline-flex rounded-md text-gray-400 hover:text-white focus:outline-2 focus:outline-offset-2 focus:outline-indigo-500"
                 >
                   <span class="sr-only">Close</span>
@@ -60,4 +60,3 @@ import { useToast } from '@/composables/useToast'
 
 const { toasts, removeToast } = useToast()
 </script>
-

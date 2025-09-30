@@ -8,7 +8,7 @@
     <form class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
       <div class="px-4 py-6 sm:p-8">
         <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-          
+
           <!-- SSL Status Section -->
           <div class="col-span-full">
             <h3 class="text-base/7 font-semibold text-text">Certificate Status</h3>
@@ -26,7 +26,7 @@
                   </span>
                   <span class="text-sm text-text-secondary">{{ expiryDate || 'No certificate configured' }}</span>
                 </div>
-                <button @click="refreshStatus" 
+                <button @click="refreshStatus"
                         :disabled="isLoading"
                         class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-tertiary disabled:opacity-50">
                   <ArrowPathIcon class="w-4 h-4 mr-1.5 inline" />
@@ -45,12 +45,12 @@
           <div class="sm:col-span-3">
             <label for="domain" class="block text-sm/6 font-medium text-text">Domain Name</label>
             <div class="mt-2">
-              <input 
-                type="text" 
+              <input
+                type="text"
                 id="domain"
                 v-model="config.domain"
                 class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                placeholder="privycs.com" 
+                placeholder="privycs.com"
               />
             </div>
           </div>
@@ -58,12 +58,12 @@
           <div class="sm:col-span-3">
             <label for="email" class="block text-sm/6 font-medium text-text">Contact Email</label>
             <div class="mt-2">
-              <input 
-                type="email" 
+              <input
+                type="email"
                 id="email"
                 v-model="config.email"
                 class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                placeholder="admin@privycs.com" 
+                placeholder="admin@privycs.com"
               />
             </div>
           </div>
@@ -77,9 +77,9 @@
           <div class="sm:col-span-3">
             <label for="dns_provider" class="block text-sm/6 font-medium text-text">DNS Provider</label>
             <div class="mt-2">
-              <select 
+              <select
                 id="dns_provider"
-                v-model="config.dnsProvider" 
+                v-model="config.dnsProvider"
                 class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
               >
                 <option value="">Select DNS Provider</option>
@@ -93,12 +93,12 @@
           <div v-if="config.dnsProvider" class="sm:col-span-3">
             <label for="api_token" class="block text-sm/6 font-medium text-text">API Token</label>
             <div class="mt-2 relative">
-              <input 
-                :type="showApiToken ? 'text' : 'password'" 
+              <input
+                :type="showApiToken ? 'text' : 'password'"
                 id="api_token"
                 v-model="config.apiToken"
                 class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                placeholder="Enter API token" 
+                placeholder="Enter API token"
               />
               <button
                 type="button"
@@ -114,12 +114,12 @@
           <div v-if="config.dnsProvider === 'cloudflare'" class="col-span-full">
             <label for="account_id" class="block text-sm/6 font-medium text-text">Account ID</label>
             <div class="mt-2">
-              <input 
-                type="text" 
+              <input
+                type="text"
                 id="account_id"
                 v-model="config.accountId"
                 class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
-                placeholder="Enter Cloudflare Account ID" 
+                placeholder="Enter Cloudflare Account ID"
               />
             </div>
           </div>
@@ -133,12 +133,12 @@
           <div class="sm:col-span-6">
             <div class="flex items-start">
               <div class="flex h-6 items-center">
-                <input 
-                  id="auto_renewal" 
-                  type="checkbox" 
+                <input
+                  id="auto_renewal"
+                  type="checkbox"
                   v-model="config.autoRenewal"
                   @change="updateAutoRenewal"
-                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600" 
+                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
                 />
               </div>
               <div class="ml-3">
@@ -151,11 +151,11 @@
           <div class="sm:col-span-6">
             <div class="flex items-start">
               <div class="flex h-6 items-center">
-                <input 
-                  id="wildcard" 
-                  type="checkbox" 
+                <input
+                  id="wildcard"
+                  type="checkbox"
                   v-model="config.wildcard"
-                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600" 
+                  class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
                 />
               </div>
               <div class="ml-3">
@@ -168,9 +168,9 @@
           <div class="sm:col-span-3">
             <label for="key_size" class="block text-sm/6 font-medium text-text">Key Size</label>
             <div class="mt-2">
-              <select 
+              <select
                 id="key_size"
-                v-model="config.keySize" 
+                v-model="config.keySize"
                 class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
               >
                 <option value="2048">2048 bits</option>
@@ -188,10 +188,10 @@
           <div class="sm:col-span-6">
             <div class="flex items-start">
               <div class="flex h-6 items-center">
-                <input 
-                  id="dry_run" 
-                  v-model="dryRun" 
-                  type="checkbox" 
+                <input
+                  id="dry_run"
+                  v-model="dryRun"
+                  type="checkbox"
                   class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
                 />
               </div>
@@ -205,10 +205,10 @@
           <div class="sm:col-span-6">
             <div class="flex items-start">
               <div class="flex h-6 items-center">
-                <input 
-                  id="force_creation" 
-                  v-model="forceCreation" 
-                  type="checkbox" 
+                <input
+                  id="force_creation"
+                  v-model="forceCreation"
+                  type="checkbox"
                   :disabled="dryRun"
                   class="h-4 w-4 rounded border-border text-warning-600 focus:ring-warning-600 disabled:opacity-50"
                 />
@@ -223,26 +223,26 @@
         </div>
       </div>
       <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-        <button 
+        <button
           type="button"
-          @click="testConfiguration" 
-          :disabled="isTesting || !config.domain || !config.dnsProvider" 
+          @click="testConfiguration"
+          :disabled="isTesting || !config.domain || !config.dnsProvider"
           class="rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-tertiary disabled:opacity-50"
         >
           {{ isTesting ? 'Testing...' : 'Test Configuration' }}
         </button>
-        <button 
+        <button
           type="button"
-          @click="saveConfiguration" 
+          @click="saveConfiguration"
           :disabled="isSaving"
           class="rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-tertiary disabled:opacity-50"
         >
           {{ isSaving ? 'Saving...' : 'Save Configuration' }}
         </button>
-        <button 
+        <button
           type="button"
-          @click="generateCertificate" 
-          :disabled="isGenerating || !config.domain || !config.dnsProvider" 
+          @click="generateCertificate"
+          :disabled="isGenerating || !config.domain || !config.dnsProvider"
           class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
         >
           <LockClosedIcon class="w-4 h-4 mr-2 inline" />
@@ -293,7 +293,7 @@
                     <div>
                       <span :class="[
                         'h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-background',
-                        activity.type === 'success' ? 'bg-green-500' : 
+                        activity.type === 'success' ? 'bg-green-500' :
                         activity.type === 'error' ? 'bg-red-500' : 'bg-blue-500'
                       ]">
                         <CheckCircleIcon v-if="activity.type === 'success'" class="h-5 w-5 text-white" />
@@ -313,7 +313,7 @@
                   <div>
                     <span :class="[
                       'h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-background',
-                      activity.type === 'success' ? 'bg-green-500' : 
+                      activity.type === 'success' ? 'bg-green-500' :
                       activity.type === 'error' ? 'bg-red-500' : 'bg-blue-500'
                     ]">
                       <CheckCircleIcon v-if="activity.type === 'success'" class="h-5 w-5 text-white" />
@@ -450,7 +450,7 @@ const addActivity = (type, message) => {
     message,
     timestamp: 'Just now'
   })
-  
+
   // Keep only last 10 activities
   if (recentActivity.value.length > 10) {
     recentActivity.value = recentActivity.value.slice(0, 10)
@@ -475,11 +475,11 @@ const refreshStatus = async () => {
     addToast('Domain required', 'Please configure a domain first', 'warning')
     return
   }
-  
+
   isLoading.value = true
   try {
     const response = await axios.get(buildApiUrl(API_ENDPOINTS.SSL_CERTIFICATE_STATUS(config.value.domain)))
-    
+
     if (response.data.exists && response.data.isValid) {
       certificateStatus.value = response.data.daysLeft > 30 ? 'Valid' : 'Expiring'
       expiryDate.value = response.data.notAfter || null
@@ -527,7 +527,7 @@ const saveConfiguration = async () => {
       wildcard: config.value.wildcard,
       keySize: parseInt(config.value.keySize)
     })
-    
+
     if (response.data.success) {
       addToast('Configuration saved', 'SSL configuration saved successfully', 'success')
       addActivity('success', 'SSL configuration saved')
@@ -549,7 +549,7 @@ const testConfiguration = async () => {
     addToast('Configuration incomplete', 'Please fill in domain, DNS provider, and API token', 'warning')
     return
   }
-  
+
   isTesting.value = true
   try {
     let dnsCredentials = {}
@@ -568,14 +568,14 @@ const testConfiguration = async () => {
         token: config.value.apiToken
       }
     }
-    
+
     const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_TEST), {
       domain: config.value.domain,
       dnsProvider: config.value.dnsProvider,
       dnsCredentials: dnsCredentials,
       email: config.value.email
     })
-    
+
     if (response.data.success) {
       addToast('Configuration valid', 'DNS provider configuration is working', 'success')
       addActivity('success', `Configuration test successful for ${config.value.dnsProvider}`)
@@ -598,17 +598,17 @@ const generateCertificate = async () => {
     addToast('Configuration incomplete', 'Please complete the configuration and test it first', 'warning')
     return
   }
-  
+
   isGenerating.value = true
   showLiveOutput.value = true
   liveOutput.value = []
-  
+
   try {
     const action = dryRun.value ? 'Testing certificate configuration' : 'Generating SSL certificate'
     addToast('Operation started', action, 'info')
     addOutputLine(`Starting ${action.toLowerCase()}...`)
     addActivity('info', action)
-    
+
     let dnsCredentials = {}
     if (config.value.dnsProvider === 'cloudflare') {
       dnsCredentials = {
@@ -641,16 +641,16 @@ const generateCertificate = async () => {
       dryRun: false,
       force: forceCreation.value
     }
-    
-    const endpoint = dryRun.value 
+
+    const endpoint = dryRun.value
       ? API_ENDPOINTS.SSL_TEST
       : API_ENDPOINTS.SSL_CERTIFICATE_GENERATE(config.value.domain)
-    
+
     addOutputLine('Contacting certificate authority...')
     addOutputLine('Validating domain ownership...')
-    
+
     const response = await axios.post(buildApiUrl(endpoint), certData)
-    
+
     let finalResult = response.data
     if (typeof response.data === 'string') {
       const lines = response.data.trim().split('\n')
@@ -671,10 +671,10 @@ const generateCertificate = async () => {
         }
       }
     }
-    
+
     if (finalResult.success || finalResult.type === 'success' || finalResult.type === 'info') {
       let message, toastType, operation, outputIcon
-      
+
       if (dryRun.value) {
         message = finalResult.message || 'Certificate test completed successfully'
         toastType = 'success'
@@ -699,11 +699,11 @@ const generateCertificate = async () => {
           outputIcon = '✓'
         }
       }
-      
+
       addToast(operation, message, toastType)
       addOutputLine(`${outputIcon} ${message}`)
       addActivity(toastType, message)
-      
+
       if (!dryRun.value && finalResult.type !== 'info' && !message.includes('not yet due for renewal')) {
         certificateStatus.value = 'Valid'
         expiryDate.value = response.data.expiryDate || '90 days from now'
@@ -734,14 +734,14 @@ const updateAutoRenewal = async () => {
     config.value.autoRenewal = false
     return
   }
-  
+
   try {
     const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_AUTO_RENEWAL_CONFIGURE), {
       domain: config.value.domain,
       enabled: config.value.autoRenewal,
       schedule: autoRenewalStatus.value.schedule
     })
-    
+
     if (response.data.success) {
       autoRenewalStatus.value.enabled = config.value.autoRenewal
       const action = config.value.autoRenewal ? 'enabled' : 'disabled'

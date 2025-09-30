@@ -241,7 +241,7 @@ const handleTOTPInput = (event: Event) => {
   // Only allow numbers
   input.value = input.value.replace(/[^0-9]/g, '')
   totpCode.value = input.value
-  
+
   // Auto-submit when 6 digits entered
   if (input.value.length === 6) {
     handleSubmit()
@@ -250,19 +250,19 @@ const handleTOTPInput = (event: Event) => {
 
 const handleSubmit = () => {
   if (!canSubmit.value || props.isLoading) return
-  
+
   if (selectedMethod.value === 'passkey') {
     handlePasskeyAuth()
     return
   }
-  
+
   const code = selectedMethod.value === 'totp' ? totpCode.value : backupCode.value
-  
+
   if (!code) {
     emit('error', 'Please enter a code')
     return
   }
-  
+
   emit('submit', {
     method: selectedMethod.value,
     code
@@ -288,7 +288,7 @@ const handlePasskeyAuth = async () => {
 onMounted(async () => {
   // Initialize the selected method first
   initializeSelectedMethod()
-  
+
   await nextTick()
   if (selectedMethod.value === 'totp' && totpInput.value) {
     totpInput.value.focus()

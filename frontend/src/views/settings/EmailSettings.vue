@@ -41,7 +41,7 @@
                 <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500 text-white text-sm font-semibold">
                   <EnvelopeIcon class="h-5 w-5" />
                 </div>
-                
+
                 <!-- Server Info -->
                 <div>
                   <h3 class="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-2">
@@ -57,11 +57,11 @@
               </div>
 
               <!-- Status Badge -->
-              <span 
+              <span
                 :class="[
                   'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
-                  config.enabled 
-                    ? (config.test_status === 'success' 
+                  config.enabled
+                    ? (config.test_status === 'success'
                         ? 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-400/10 dark:text-green-400 dark:ring-green-400/20'
                         : config.test_status === 'failed'
                         ? 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/20'
@@ -112,7 +112,7 @@
                 <CheckCircleIcon v-else class="w-3 h-3 mr-1" />
                 Test
               </button>
-              
+
               <button
                 @click="editSMTPConfig(config)"
                 class="flex-1 inline-flex justify-center items-center px-3 py-2 text-xs font-medium rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:bg-indigo-900/20 dark:text-indigo-400 dark:hover:bg-indigo-900/30"
@@ -120,7 +120,7 @@
                 <PencilIcon class="w-3 h-3 mr-1" />
                 Edit
               </button>
-              
+
               <button
                 @click="confirmDeleteSMTPConfig(config)"
                 class="inline-flex justify-center items-center px-3 py-2 text-xs font-medium rounded-md text-red-700 bg-red-50 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30"
@@ -185,7 +185,7 @@
                       <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
                         {{ isEditMode ? 'Edit SMTP Configuration' : 'Add SMTP Server' }}
                       </DialogTitle>
-                      
+
                       <div class="mt-6 space-y-6">
                         <!-- Configuration Name -->
                         <div>
@@ -217,7 +217,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
-                          
+
                           <div>
                             <label for="smtp-port" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                               Port
@@ -269,7 +269,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
-                          
+
                           <div>
                             <label for="password" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                               Password / App Password
@@ -309,7 +309,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
-                          
+
                           <div>
                             <label for="from-name" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                               From Name
@@ -353,7 +353,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
-                          
+
                           <div>
                             <label for="emails-per-day" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                               Max Emails per Day
@@ -384,7 +384,7 @@
                                 Enabled
                               </label>
                             </div>
-                            
+
                             <div class="flex items-center">
                               <input
                                 id="is-default"
@@ -396,7 +396,7 @@
                                 Set as default SMTP configuration
                               </label>
                             </div>
-                            
+
                             <div class="flex items-center">
                               <input
                                 id="verify-ssl"
@@ -408,7 +408,7 @@
                                 Verify SSL certificates (recommended)
                               </label>
                             </div>
-                            
+
                             <div class="flex items-center">
                               <input
                                 id="test-mode"
@@ -425,7 +425,7 @@
                       </div>
                     </div>
                   </div>
-                  
+
                   <!-- Modal Actions -->
                   <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
                     <button
@@ -552,7 +552,7 @@
                       <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
                         Send Test Email
                       </DialogTitle>
-                      
+
                       <div class="mt-6 space-y-4">
                         <div>
                           <label for="test-email" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
@@ -567,7 +567,7 @@
                             class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                           />
                         </div>
-                        
+
                         <div>
                           <label for="test-subject" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                             Subject
@@ -580,7 +580,7 @@
                             class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                           />
                         </div>
-                        
+
                         <div>
                           <label for="test-message" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                             Message
@@ -596,7 +596,7 @@
                       </div>
                     </div>
                   </div>
-                  
+
                   <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
                     <button
                       type="submit"
@@ -692,7 +692,7 @@ const testEmailForm = reactive({
 const loadSMTPConfigs = async () => {
   try {
     const data = await apiRequest('/api/v1/email/smtp')
-    
+
     if (data.success) {
       smtpConfigs.value = data.configurations || []
     } else {
@@ -716,8 +716,8 @@ const createSMTPConfig = async () => {
       method: 'POST',
       body: JSON.stringify(smtpForm)
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -725,7 +725,7 @@ const createSMTPConfig = async () => {
         message: 'SMTP configuration created successfully',
         duration: 5000
       })
-      
+
       await loadSMTPConfigs()
       closeModal()
     } else {
@@ -749,8 +749,8 @@ const updateSMTPConfig = async () => {
       method: 'PUT',
       body: JSON.stringify(smtpForm)
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -758,7 +758,7 @@ const updateSMTPConfig = async () => {
         message: 'SMTP configuration updated successfully',
         duration: 5000
       })
-      
+
       await loadSMTPConfigs()
       closeModal()
     } else {
@@ -778,7 +778,7 @@ const updateSMTPConfig = async () => {
 // Save SMTP configuration (create or update)
 const saveSMTPConfig = async () => {
   isSaving.value = true
-  
+
   try {
     if (isEditMode.value) {
       await updateSMTPConfig()
@@ -794,7 +794,7 @@ const saveSMTPConfig = async () => {
 const editSMTPConfig = (config) => {
   isEditMode.value = true
   showEditModal.value = true
-  
+
   // Copy config data to form
   Object.assign(smtpForm, {
     ...config,
@@ -810,15 +810,15 @@ const confirmDeleteSMTPConfig = (config) => {
 
 const deleteSMTPConfig = async () => {
   if (!configToDelete.value) return
-  
+
   isDeleting.value = true
-  
+
   try {
     const data = await apiRequest(`/api/v1/email/smtp/${configToDelete.value.id}`, {
       method: 'DELETE'
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -826,7 +826,7 @@ const deleteSMTPConfig = async () => {
         message: 'SMTP configuration deleted successfully',
         duration: 5000
       })
-      
+
       await loadSMTPConfigs()
       showDeleteModal.value = false
       configToDelete.value = null
@@ -849,13 +849,13 @@ const deleteSMTPConfig = async () => {
 // Test SMTP configuration
 const testSMTPConfig = async (config) => {
   isTestingSMTP.value = true
-  
+
   try {
     const data = await apiRequest(`/api/v1/email/smtp/${config.id}/test`, {
       method: 'POST'
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -863,7 +863,7 @@ const testSMTPConfig = async (config) => {
         message: 'SMTP configuration is working correctly',
         duration: 5000
       })
-      
+
       // Show test email modal
       configToTest.value = config
       showTestEmailModal.value = true
@@ -875,7 +875,7 @@ const testSMTPConfig = async (config) => {
         duration: 5000
       })
     }
-    
+
     // Reload configs to update test status
     await loadSMTPConfigs()
   } catch (error) {
@@ -894,16 +894,16 @@ const testSMTPConfig = async (config) => {
 // Send test email
 const sendTestEmail = async () => {
   if (!configToTest.value) return
-  
+
   isSendingTestEmail.value = true
-  
+
   try {
     const data = await apiRequest(`/api/v1/email/smtp/${configToTest.value.id}/send-test`, {
       method: 'POST',
       body: JSON.stringify(testEmailForm)
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -911,7 +911,7 @@ const sendTestEmail = async () => {
         message: `Test email sent successfully to ${testEmailForm.to_email}`,
         duration: 5000
       })
-      
+
       showTestEmailModal.value = false
       configToTest.value = null
     } else {
@@ -936,7 +936,7 @@ const closeModal = () => {
   showEditModal.value = false
   isEditMode.value = false
   showPassword.value = false
-  
+
   // Reset form
   Object.assign(smtpForm, {
     id: '',

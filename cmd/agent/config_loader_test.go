@@ -5,6 +5,7 @@ import (
 	"io/ioutil"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -169,10 +170,11 @@ func TestGetConfigPath(t *testing.T) {
 		os.Unsetenv("PRIVYCS_CONFIG_PATH")
 
 		path := getConfigPath()
-		expectedDefault := "config/privycs.json"
 
-		if path != expectedDefault {
-			t.Errorf("Expected default path %s, got %s", expectedDefault, path)
+		// Check if path ends with the expected relative path since getConfigPath may return absolute path
+		expectedSuffix := "config/privycs.json"
+		if !strings.HasSuffix(path, expectedSuffix) {
+			t.Errorf("Expected path to end with %s, got %s", expectedSuffix, path)
 		}
 	})
 

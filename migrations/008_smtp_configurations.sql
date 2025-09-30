@@ -5,47 +5,47 @@
 CREATE TABLE IF NOT EXISTS smtp_configurations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(100) NOT NULL UNIQUE, -- Configuration name (e.g., "Production SMTP", "Development")
-    
+
     -- SMTP Server Settings
     smtp_host VARCHAR(255) NOT NULL, -- SMTP server hostname
     smtp_port INTEGER NOT NULL DEFAULT 587, -- SMTP port (25, 465, 587, 2525)
     security_type VARCHAR(20) NOT NULL DEFAULT 'STARTTLS', -- NONE, SSL, STARTTLS
-    
+
     -- Authentication
     username VARCHAR(255), -- SMTP username (usually email address)
     password_encrypted TEXT, -- AES-256-GCM encrypted password
     encryption_key_id VARCHAR(100), -- Key ID for password decryption
-    
+
     -- Email Settings
     from_email VARCHAR(255) NOT NULL, -- Default sender email address
     from_name VARCHAR(255), -- Default sender name
     reply_to_email VARCHAR(255), -- Reply-to email address
-    
+
     -- Connection Settings
     connection_timeout INTEGER DEFAULT 30, -- Connection timeout in seconds
     read_timeout INTEGER DEFAULT 30, -- Read timeout in seconds
     max_connections INTEGER DEFAULT 10, -- Maximum concurrent connections
-    
+
     -- Rate Limiting
     max_emails_per_hour INTEGER DEFAULT 100, -- Hourly email limit
     max_emails_per_day INTEGER DEFAULT 1000, -- Daily email limit
-    
+
     -- Configuration Flags
     enabled BOOLEAN DEFAULT true, -- Is this configuration enabled
     is_default BOOLEAN DEFAULT false, -- Is this the default configuration
     verify_ssl BOOLEAN DEFAULT true, -- Verify SSL certificates
     test_mode BOOLEAN DEFAULT false, -- Test mode (logs but doesn't send)
-    
+
     -- Metadata
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_by VARCHAR(255), -- Compatible with existing users.id
-    
+
     -- Testing Status
     last_tested_at TIMESTAMPTZ, -- When this configuration was last tested
     test_status VARCHAR(20), -- success, failed, pending
     test_error_message TEXT, -- Error message from last test
-    
+
     -- Constraints
     CONSTRAINT smtp_port_valid CHECK (smtp_port > 0 AND smtp_port <= 65535),
     CONSTRAINT security_type_valid CHECK (security_type IN ('NONE', 'SSL', 'STARTTLS')),
@@ -56,15 +56,15 @@ CREATE TABLE IF NOT EXISTS smtp_configurations (
 
 -- Default SMTP Configuration (disabled by default for security)
 INSERT INTO smtp_configurations (
-    name, smtp_host, smtp_port, security_type, username, password_encrypted, 
+    name, smtp_host, smtp_port, security_type, username, password_encrypted,
     encryption_key_id, from_email, from_name, reply_to_email,
-    connection_timeout, read_timeout, max_connections, max_emails_per_hour, 
+    connection_timeout, read_timeout, max_connections, max_emails_per_hour,
     max_emails_per_day, enabled, is_default, verify_ssl, test_mode
 ) VALUES (
     'Default SMTP',
     'localhost',
     587,
-    'STARTTLS', 
+    'STARTTLS',
     'noreply@privycs.com',
     'ENCRYPTED_PLACEHOLDER',
     'default',
@@ -110,11 +110,11 @@ BEGIN
     -- If this configuration is being set as default
     IF NEW.is_default = true THEN
         -- Set all other configurations to not default
-        UPDATE smtp_configurations 
-        SET is_default = false 
+        UPDATE smtp_configurations
+        SET is_default = false
         WHERE id != NEW.id AND is_default = true;
     END IF;
-    
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

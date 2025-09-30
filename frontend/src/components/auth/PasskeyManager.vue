@@ -168,7 +168,7 @@
     <div v-if="passkeyToDelete" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
         <div class="fixed inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-sm transition-opacity" @click="passkeyToDelete = null"></div>
-        
+
         <div class="inline-block align-bottom bg-surface dark:bg-surface rounded-lg text-left overflow-hidden shadow-xl border border-border dark:border-border transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
           <div class="bg-surface dark:bg-surface px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
             <div class="sm:flex sm:items-start">
@@ -276,28 +276,28 @@ async function addPasskey() {
   try {
     registering.value = true
     registrationError.value = ''
-    
+
     await passkeyApi.registerPasskey(newPasskeyName.value.trim())
-    
+
     addToast({
       type: 'success',
       title: 'Passkey Added',
       message: `"${newPasskeyName.value}" has been successfully added to your account`,
       duration: 5000
     })
-    
+
     closeAddPasskey()
     await loadPasskeys()
   } catch (error) {
     console.error('Failed to register passkey:', error)
-    console.error('Error details:', { 
-      name: error.name, 
-      message: error.message, 
-      stack: error.stack 
+    console.error('Error details:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack
     })
-    
+
     let errorMessage = 'Failed to register passkey'
-    
+
     if (error.message.includes('cancelled by user')) {
       errorMessage = 'Passkey registration was cancelled. Please try again.'
     } else if (error.message.includes('not supported')) {
@@ -311,7 +311,7 @@ async function addPasskey() {
     } else if (error.message) {
       errorMessage = error.message
     }
-    
+
     registrationError.value = errorMessage
     addToast({
       type: 'error',
@@ -351,14 +351,14 @@ async function confirmDelete() {
   try {
     deleting.value = true
     await passkeyApi.deletePasskey(passkeyToDelete.value.id)
-    
+
     addToast({
       type: 'success',
       title: 'Passkey Deleted',
       message: `"${passkeyToDelete.value.name}" has been removed from your account`,
       duration: 5000
     })
-    
+
     passkeyToDelete.value = null
     await loadPasskeys()
   } catch (error) {

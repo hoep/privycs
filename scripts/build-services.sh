@@ -26,7 +26,7 @@ readonly PARALLEL_BUILDS="${PARALLEL_BUILDS:-3}"
 # Services to build
 readonly SERVICES=(
     "api-gateway"
-    "user-service" 
+    "user-service"
     "security-service"
     "orchestrator-service"
     "monitoring-service"
@@ -64,11 +64,11 @@ build_service() {
     local end_time
     local build_duration
     local image_size
-    
+
     start_time=$(date +%s)
-    
+
     log_info "Building ${service}..."
-    
+
     # Build with optimizations
     if docker build \
         --no-cache \
@@ -79,13 +79,13 @@ build_service() {
         --tag "${REGISTRY}/${service}:latest" \
         --file "./services/${service}/Dockerfile" \
         . > "/tmp/${service}_build.log" 2>&1; then
-        
+
         end_time=$(date +%s)
         build_duration=$((end_time - start_time))
         image_size=$(docker images --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}" | grep "${REGISTRY}/${service}:${VERSION}" | awk '{print $2}')
-        
+
         log_success "${service} built in ${build_duration}s | Size: ${image_size}"
-        
+
         # Verify size compliance (< 100MB)
         size_mb=$(docker inspect "${REGISTRY}/${service}:${VERSION}" --format='{{.Size}}' | awk '{print int($1/1024/1024)}')
         if [ "${size_mb}" -gt 100 ]; then
@@ -93,7 +93,7 @@ build_service() {
         else
             log_success "${service} meets size target: ${size_mb}MB"
         fi
-        
+
     else
         log_error "${service} build failed! Check /tmp/${service}_build.log"
         return 1
@@ -105,9 +105,9 @@ build_parallel() {
     local pids=()
     local failed_services=()
     local successful_services=()
-    
+
     log_header "Starting parallel builds (max ${PARALLEL_BUILDS} concurrent)"
-    
+
     for service in "${SERVICES[@]}"; do
         # Limit concurrent builds
         while [ ${#pids[@]} -ge "${PARALLEL_BUILDS}" ]; do
@@ -125,17 +125,17 @@ build_parallel() {
             pids=("${pids[@]}")  # Reindex array
             sleep 1
         done
-        
+
         # Start build in background
         build_service "${service}" &
         pids+=($!)
     done
-    
+
     # Wait for remaining builds
     for pid in "${pids[@]}"; do
         wait "${pid}"
     done
-    
+
     # Report results
     log_header "Build Summary"
     log_success "Successfully built: ${#successful_services[@]} services"
@@ -148,10 +148,10 @@ build_parallel() {
 # Security scan function
 security_scan() {
     log_header "Running security scans on built images"
-    
+
     for service in "${SERVICES[@]}"; do
         log_info "Scanning ${service}..."
-        
+
         # Use Trivy for vulnerability scanning
         if command -v trivy &> /dev/null; then
             trivy image --exit-code 1 --severity HIGH,CRITICAL "${REGISTRY}/${service}:${VERSION}" || {
@@ -173,38 +173,38 @@ cleanup() {
 # Main execution
 main() {
     cd "${PROJECT_ROOT}"
-    
+
     log_header "Privycs MEGATHINK Container Build System"
     log_info "Project: ${PROJECT_ROOT}"
     log_info "Version: ${VERSION}"
     log_info "Registry: ${REGISTRY}"
     log_info "Services: ${#SERVICES[@]}"
-    
+
     # Pre-build checks
     if ! command -v docker &> /dev/null; then
         log_error "Docker not found! Install Docker first."
         exit 1
     fi
-    
+
     # Build services
     if build_parallel; then
         log_success "All services built successfully!"
-        
+
         # Security scanning
         security_scan
-        
+
         # Generate build report
         log_header "Build Report"
         docker images --format "table {{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}" | grep "${REGISTRY}/"
-        
+
         log_success "MEGATHINK build completed! 🚀"
-        
+
     else
         log_error "Some builds failed!"
         cleanup
         exit 1
     fi
-    
+
     cleanup
 }
 

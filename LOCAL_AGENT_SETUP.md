@@ -100,7 +100,7 @@ cat /etc/privycs/agent.conf
 # Lokale Entwicklung
 export CONTROL_PLANE_URL="ws://localhost:9090/agent/ws"
 
-# Production 
+# Production
 export CONTROL_PLANE_URL="wss://control.privycs.com:8443/api/v1/agent/ws"
 
 # Agent mit neuer URL starten
@@ -125,7 +125,7 @@ URL: http://localhost:3000/servers
 
 **Features testen:**
 - Server Registration (4-step wizard)
-- Agent Status monitoring  
+- Agent Status monitoring
 - Interface Management
 - Agent Command execution
 - Real-time health updates
@@ -143,7 +143,7 @@ ws.onmessage = (event) => console.log('Agent message:', JSON.parse(event.data))
 
 ### Scenario 1: Agent Development Testing
 ```bash
-# Terminal 1: Test Control Plane 
+# Terminal 1: Test Control Plane
 go run test-websocket.go server
 
 # Terminal 2: Agent
@@ -174,7 +174,7 @@ npm run dev
 ```bash
 # Start 3 agents on different ports (different servers simuliert)
 sudo ./build/privycs-agent ws://localhost:9090/agent/ws server-001-agent
-sudo ./build/privycs-agent ws://localhost:9090/agent/ws server-002-agent  
+sudo ./build/privycs-agent ws://localhost:9090/agent/ws server-002-agent
 sudo ./build/privycs-agent ws://localhost:9090/agent/ws server-003-agent
 ```
 
@@ -187,7 +187,7 @@ sudo ./build/privycs-agent ws://localhost:9090/agent/ws server-003-agent
 curl -X POST http://localhost:9090/agent/command \
   -d '{"agentId":"local-agent","type":"CREATE_INTERFACE","params":{"name":"wg0","port":51820,"address":"10.8.0.1/24"}}'
 
-# GET_STATUS 
+# GET_STATUS
 curl -X POST http://localhost:9090/agent/command \
   -d '{"agentId":"local-agent","type":"GET_STATUS","params":{}}'
 
@@ -244,5 +244,5 @@ sudo wg genkey | sudo wg pubkey
 ---
 
 **AGENT READY FOR DEPLOYMENT**
-**Frontend: http://localhost:3000/servers**  
+**Frontend: http://localhost:3000/servers**
 **Test Commands: Ready for Agent communication testing**

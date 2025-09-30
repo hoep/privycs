@@ -264,7 +264,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 	// Get user's session timeout preference from user_settings (no hardcoded defaults)
 	var sessionTimeout sql.NullInt32
 	timeoutErr := as.getDB().QueryRow(`
-		SELECT us.session_timeout 
+		SELECT us.session_timeout
 		FROM user_settings us
 		WHERE us.user_id = $1
 	`, user.ID).Scan(&sessionTimeout)
@@ -273,7 +273,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
 		// Create default settings for user if they don't exist
 		_, err := as.getDB().Exec(`
-			INSERT INTO user_settings (user_id, session_timeout) 
+			INSERT INTO user_settings (user_id, session_timeout)
 			VALUES ($1, $2)
 			ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
 			WHERE user_settings.session_timeout IS NULL
@@ -423,7 +423,7 @@ func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, 
 
 	// Update password in database
 	query := `
-		UPDATE users 
+		UPDATE users
 		SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $2
 	`
@@ -443,8 +443,8 @@ func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, 
 func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent string) error {
 	// Revoke the session
 	query := `
-		UPDATE user_sessions 
-		SET revoked = true, revoked_at = CURRENT_TIMESTAMP 
+		UPDATE user_sessions
+		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE session_token = $1 OR id::text = $1
 	`
 

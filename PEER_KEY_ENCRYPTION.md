@@ -99,24 +99,24 @@ export PRIVYCS_ENCRYPTION_KEY="base64-encoded-32-byte-key"
 func CreatePeerWithEncryption(peerName string) (*Peer, error) {
     // 1. Generate WireGuard keys
     privateKey, publicKey := GenerateWireGuardKeys()
-    
+
     // 2. Encrypt private key before storage
     masterKey := GetMasterKeyFromEnv()
     encryptedPrivateKey, err := EncryptPrivateKey(privateKey, masterKey)
     if err != nil {
         return nil, err
     }
-    
+
     // 3. Store in database
     peer := &Peer{
         PublicKey:           publicKey,
         PrivateKeyEncrypted: encryptedPrivateKey,
         EncryptionMethod:    "aes-256-gcm",
     }
-    
+
     // 4. Save to database
     db.Save(peer)
-    
+
     return peer, nil
 }
 ```
@@ -127,14 +127,14 @@ func CreatePeerWithEncryption(peerName string) (*Peer, error) {
 func GenerateQRCode(peerID int) ([]byte, error) {
     // 1. Fetch peer from database
     peer := db.GetPeer(peerID)
-    
+
     // 2. Decrypt private key
     masterKey := GetMasterKeyFromEnv()
     privateKey, err := DecryptPrivateKey(peer.PrivateKeyEncrypted, masterKey)
     if err != nil {
         return nil, err
     }
-    
+
     // 3. Generate config
     config := fmt.Sprintf(`[Interface]
 PrivateKey = %s
@@ -156,7 +156,7 @@ PersistentKeepalive = %d`,
         "0.0.0.0/0",
         peer.PersistentKeepalive,
     )
-    
+
     // 4. Generate QR code
     qr, err := qrcode.Encode(config, qrcode.Medium, 256)
     return qr, err
@@ -175,7 +175,7 @@ PersistentKeepalive = %d`,
 
 ```sql
 -- For existing peers without private keys
-UPDATE wireguard_peers 
+UPDATE wireguard_peers
 SET private_key_encrypted = NULL,
     encryption_method = 'not-available'
 WHERE private_key_encrypted IS NULL;
@@ -193,14 +193,14 @@ async function generatePeerQRCode(peerId: number) {
                 'X-Admin-Action': 'generate-qr-code'
             }
         });
-        
+
         if (!response.ok) {
             throw new Error('Insufficient privileges');
         }
-        
+
         const blob = await response.blob();
         const url = URL.createObjectURL(blob);
-        
+
         // Display QR code
         showQRCodeModal(url);
     } catch (error) {

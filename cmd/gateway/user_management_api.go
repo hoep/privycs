@@ -191,8 +191,8 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 
 	// Build query
 	query := `
-		SELECT 
-			u.id, u.email, u.first_name, u.last_name, u.role, 
+		SELECT
+			u.id, u.email, u.first_name, u.last_name, u.role,
 			u.is_active, u.is_verified, u.mfa_enabled,
 			u.created_at, u.updated_at, u.last_login_at, u.login_count,
 			u.avatar, u.mime_type,
@@ -203,9 +203,9 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 				CASE WHEN EXISTS (
 					SELECT 1 FROM user_sessions WHERE user_id = u.id AND expires_at > NOW()
 					UNION
-					SELECT 1 FROM auth_audit_log 
-					WHERE user_id = u.id AND action = 'login' 
-					AND success = true 
+					SELECT 1 FROM auth_audit_log
+					WHERE user_id = u.id AND action = 'login'
+					AND success = true
 					AND created_at > NOW() - INTERVAL '72 hours'
 				) THEN true ELSE false END
 			) as is_online
@@ -220,8 +220,8 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 	if searchTerm != "" {
 		argCount++
 		query += fmt.Sprintf(` AND (
-			LOWER(u.email) LIKE LOWER($%d) OR 
-			LOWER(u.first_name) LIKE LOWER($%d) OR 
+			LOWER(u.email) LIKE LOWER($%d) OR
+			LOWER(u.first_name) LIKE LOWER($%d) OR
 			LOWER(u.last_name) LIKE LOWER($%d)
 		)`, argCount, argCount, argCount)
 		args = append(args, "%"+searchTerm+"%")
@@ -303,8 +303,8 @@ func (api *UserManagementAPI) GetUsers(w http.ResponseWriter, r *http.Request) {
 	countQuery := `SELECT COUNT(*) FROM users u WHERE 1=1`
 	if searchTerm != "" {
 		countQuery += ` AND (
-			LOWER(u.email) LIKE LOWER($1) OR 
-			LOWER(u.first_name) LIKE LOWER($1) OR 
+			LOWER(u.email) LIKE LOWER($1) OR
+			LOWER(u.first_name) LIKE LOWER($1) OR
 			LOWER(u.last_name) LIKE LOWER($1)
 		)`
 	}
@@ -349,8 +349,8 @@ func (api *UserManagementAPI) GetUser(w http.ResponseWriter, r *http.Request) {
 	userID := vars["id"]
 
 	query := `
-		SELECT 
-			u.id, u.email, u.first_name, u.last_name, u.role, 
+		SELECT
+			u.id, u.email, u.first_name, u.last_name, u.role,
 			u.is_active, u.is_verified, u.mfa_enabled,
 			u.created_at, u.updated_at, u.last_login_at, u.login_count,
 			u.avatar, u.mime_type,
@@ -639,9 +639,9 @@ func (api *UserManagementAPI) GetUserStats(w http.ResponseWriter, r *http.Reques
 		SELECT COUNT(DISTINCT user_id) FROM (
 			SELECT user_id FROM user_sessions WHERE expires_at > NOW()
 			UNION
-			SELECT user_id FROM auth_audit_log 
-			WHERE action = 'login' 
-			AND success = true 
+			SELECT user_id FROM auth_audit_log
+			WHERE action = 'login'
+			AND success = true
 			AND created_at > NOW() - INTERVAL '72 hours'
 		) as online_user_ids
 	`).Scan(&onlineUsers)
@@ -789,11 +789,11 @@ func (api *UserManagementAPI) CreateUser(w http.ResponseWriter, r *http.Request)
 	// Insert new user
 	query := `
 		INSERT INTO users (
-			id, email, password_hash, role, first_name, last_name, 
+			id, email, password_hash, role, first_name, last_name,
 			is_active, mfa_enabled, totp_enabled, passkey_enabled,
 			failed_attempts, password_changed_at, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, true, false, false, false, 0, 
+			$1, $2, $3, $4, $5, $6, true, false, false, false, 0,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		)
 	`
@@ -807,7 +807,7 @@ func (api *UserManagementAPI) CreateUser(w http.ResponseWriter, r *http.Request)
 
 	// Create default user settings with 5 minute session timeout for new users
 	settingsQuery := `
-		INSERT INTO user_settings (user_id, session_timeout) 
+		INSERT INTO user_settings (user_id, session_timeout)
 		VALUES ($1, $2)
 		ON CONFLICT (user_id) DO NOTHING
 	`

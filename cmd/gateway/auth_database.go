@@ -16,7 +16,7 @@ func (as *AuthService) GetUserByEmail(email string) (*User, error) {
 		SELECT id, email, password_hash, role, first_name, last_name, avatar, is_active,
 		       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
 		       locked_until, password_changed_at, created_at, updated_at
-		FROM users 
+		FROM users
 		WHERE email = $1
 	`
 
@@ -70,7 +70,7 @@ func (as *AuthService) GetUserByID(userID string) (*User, error) {
 		SELECT id, email, password_hash, role, first_name, last_name, avatar, is_active,
 		       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
 		       locked_until, password_changed_at, created_at, updated_at
-		FROM users 
+		FROM users
 		WHERE id = $1
 	`
 
@@ -131,7 +131,7 @@ func (as *AuthService) CreateUser(email, password, role, firstName, lastName str
 	}
 
 	query := `
-		INSERT INTO users (id, email, password_hash, role, first_name, last_name, 
+		INSERT INTO users (id, email, password_hash, role, first_name, last_name,
 		                   is_active, password_changed_at, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		RETURNING created_at, updated_at
@@ -161,9 +161,9 @@ func (as *AuthService) CreateUser(email, password, role, firstName, lastName str
 // IncrementFailedAttempts increments the failed login attempts for a user
 func (as *AuthService) IncrementFailedAttempts(userID string) error {
 	query := `
-		UPDATE users 
+		UPDATE users
 		SET failed_attempts = failed_attempts + 1,
-		    locked_until = CASE 
+		    locked_until = CASE
 		        WHEN failed_attempts + 1 >= $1 THEN CURRENT_TIMESTAMP + INTERVAL '%d minutes'
 		        ELSE locked_until
 		    END,
@@ -185,7 +185,7 @@ func (as *AuthService) IncrementFailedAttempts(userID string) error {
 // ResetFailedAttempts resets the failed login attempts for a user
 func (as *AuthService) ResetFailedAttempts(userID string) error {
 	query := `
-		UPDATE users 
+		UPDATE users
 		SET failed_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1
 	`
@@ -201,8 +201,8 @@ func (as *AuthService) ResetFailedAttempts(userID string) error {
 // UpdateLastLogin updates the last login timestamp for a user
 func (as *AuthService) UpdateLastLogin(userID string) error {
 	query := `
-		UPDATE users 
-		SET last_login_at = CURRENT_TIMESTAMP, 
+		UPDATE users
+		SET last_login_at = CURRENT_TIMESTAMP,
 		    login_count = COALESCE(login_count, 0) + 1,
 		    updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1
@@ -227,7 +227,7 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 	// Get user's session timeout preference from user_settings (no hardcoded defaults)
 	var sessionTimeout sql.NullInt32
 	timeoutErr := as.getDB().QueryRow(`
-		SELECT us.session_timeout 
+		SELECT us.session_timeout
 		FROM user_settings us
 		WHERE us.user_id = $1
 	`, userID).Scan(&sessionTimeout)
@@ -236,7 +236,7 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
 		// Create default settings for user if they don't exist
 		_, err := as.getDB().Exec(`
-			INSERT INTO user_settings (user_id, session_timeout) 
+			INSERT INTO user_settings (user_id, session_timeout)
 			VALUES ($1, $2)
 			ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
 			WHERE user_settings.session_timeout IS NULL
@@ -276,10 +276,10 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 // IsSessionValid checks if a session is valid and not expired
 func (as *AuthService) IsSessionValid(sessionID string) bool {
 	query := `
-		SELECT COUNT(*) 
-		FROM user_sessions 
-		WHERE (id::text = $1 OR session_token = $1) 
-		  AND revoked = false 
+		SELECT COUNT(*)
+		FROM user_sessions
+		WHERE (id::text = $1 OR session_token = $1)
+		  AND revoked = false
 		  AND expires_at > CURRENT_TIMESTAMP
 	`
 
@@ -295,7 +295,7 @@ func (as *AuthService) IsSessionValid(sessionID string) bool {
 // RevokeSession revokes a specific session
 func (as *AuthService) RevokeSession(sessionID string) error {
 	query := `
-		UPDATE user_sessions 
+		UPDATE user_sessions
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE id::text = $1 OR session_token = $1
 	`
@@ -311,7 +311,7 @@ func (as *AuthService) RevokeSession(sessionID string) error {
 // RevokeAllUserSessions revokes all sessions for a user
 func (as *AuthService) RevokeAllUserSessions(userID string) error {
 	query := `
-		UPDATE user_sessions 
+		UPDATE user_sessions
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE user_id = $1 AND revoked = false
 	`
@@ -332,8 +332,8 @@ func (as *AuthService) RefreshSession(refreshToken, ipAddress, userAgent string)
 		       u.mfa_enabled, u.totp_enabled, u.passkey_enabled
 		FROM user_sessions s
 		JOIN users u ON s.user_id = u.id
-		WHERE s.refresh_token = $1 
-		  AND s.revoked = false 
+		WHERE s.refresh_token = $1
+		  AND s.revoked = false
 		  AND s.refresh_expires_at > CURRENT_TIMESTAMP
 		  AND u.is_active = true
 	`
@@ -423,8 +423,8 @@ func (as *AuthService) LogAuthEvent(userID, email, action, ipAddress, userAgent 
 // CleanupExpiredSessions removes expired sessions from the database
 func (as *AuthService) CleanupExpiredSessions() error {
 	query := `
-		DELETE FROM user_sessions 
-		WHERE expires_at < CURRENT_TIMESTAMP 
+		DELETE FROM user_sessions
+		WHERE expires_at < CURRENT_TIMESTAMP
 		   OR refresh_expires_at < CURRENT_TIMESTAMP
 	`
 
@@ -445,7 +445,7 @@ func (as *AuthService) CleanupExpiredSessions() error {
 func (as *AuthService) GetUserSessions(userID string) ([]map[string]interface{}, error) {
 	query := `
 		SELECT id, ip_address, user_agent, created_at, last_activity, expires_at
-		FROM user_sessions 
+		FROM user_sessions
 		WHERE user_id = $1 AND revoked = false AND expires_at > CURRENT_TIMESTAMP
 		ORDER BY last_activity DESC
 	`
@@ -487,8 +487,8 @@ func (as *AuthService) GetUserSessions(userID string) ([]map[string]interface{},
 // UpdateSessionActivity updates the last_activity timestamp for a session
 func (as *AuthService) UpdateSessionActivity(sessionID string) error {
 	query := `
-		UPDATE user_sessions 
-		SET last_activity = CURRENT_TIMESTAMP 
+		UPDATE user_sessions
+		SET last_activity = CURRENT_TIMESTAMP
 		WHERE (id::text = $1 OR session_token = $1) AND expires_at > CURRENT_TIMESTAMP
 	`
 

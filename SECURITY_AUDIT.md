@@ -1,7 +1,7 @@
 # SECURITY AUDIT REPORT - CRITICAL VULNERABILITIES
 
-**Date:** 31. August 2025  
-**Severity:** CRITICAL  
+**Date:** 31. August 2025
+**Severity:** CRITICAL
 **Status:** IMMEDIATE ACTION REQUIRED
 
 ---
@@ -18,7 +18,7 @@ The following fields are stored WITHOUT encryption despite having "_encrypted" s
 -- vpn_schema.interfaces
 private_key_encrypted TEXT      -- STORED AS PLAINTEXT!
 
--- vpn_schema.peers  
+-- vpn_schema.peers
 preshared_key_encrypted TEXT    -- STORED AS PLAINTEXT!
 
 -- servers table
@@ -89,7 +89,7 @@ Multiple endpoints accept unvalidated input:
 ## DATA AT RISK
 
 - All WireGuard private keys
-- All preshared keys  
+- All preshared keys
 - SSH credentials for all servers
 - JWT secrets
 - User sessions

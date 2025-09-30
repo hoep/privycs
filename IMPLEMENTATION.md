@@ -1,9 +1,9 @@
 # PRIVYCS 2.0 - WORLD-CLASS IMPLEMENTATION PLAN
 
-**Project:** Privycs 2.0 - Enterprise VPN Management Platform with Agent Architecture  
-**Version:** 2.0.0 - CONTROL PLANE + AGENT IMPLEMENTATION  
-**Date:** 28. August 2025  
-**Status:** AGENT ARCHITECTURE REDESIGN - ULTRATHINK  
+**Project:** Privycs 2.0 - Enterprise VPN Management Platform with Agent Architecture
+**Version:** 2.0.0 - CONTROL PLANE + AGENT IMPLEMENTATION
+**Date:** 28. August 2025
+**Status:** AGENT ARCHITECTURE REDESIGN - ULTRATHINK
 **Based on:** SPECIFICATION.md v2.0.0 with FR-0 Control Plane + Agent
 
 ---
@@ -12,7 +12,7 @@
 
 ### **CRITICAL DESIGN CHANGE: CONTROL PLANE + AGENT ARCHITECTURE**
 
-**PROBLEM IDENTIFIED:** 
+**PROBLEM IDENTIFIED:**
 The original monolithic server approach cannot scale to enterprise multi-server VPN management. Direct SSH/root access to hundreds of VPN servers is a massive security risk and operational nightmare.
 
 **SOLUTION IMPLEMENTED:**
@@ -25,7 +25,7 @@ NEW_ARCHITECTURE:
     components: ["Web UI", "API Gateway", "Orchestrator", "Database"]
     responsibilities: ["UI/UX", "Orchestration", "Monitoring", "Configuration"]
     access: "No direct server access needed"
-    
+
   Privycs_Agent:
     location: "Each VPN server"
     size: "~10MB Go binary"
@@ -39,7 +39,7 @@ ORCHESTRATION_CAPABILITIES:
   - Load balancing across server fleet
   - Geographic traffic optimization
   - Automatic failover handling
-  
+
 SECURITY_BENEFITS:
   - No SSH keys or direct access needed
   - Each agent authenticated independently
@@ -56,7 +56,7 @@ Complete greenfield implementation of Privycs 2.0 - a next-generation enterprise
 
 ### **KEY OBJECTIVES**
 - ✅ **Cloud-Native Architecture**: 8 microservices with auto-scaling for 10,000+ concurrent users
-- ✅ **Modern Frontend**: Vue 3 + TypeScript + Tailwind UI Pro with PWA capabilities  
+- ✅ **Modern Frontend**: Vue 3 + TypeScript + Tailwind UI Pro with PWA capabilities
 - ✅ **Enterprise Security**: A+ security grade with zero-trust architecture
 - ✅ **Regulatory Compliance**: GDPR, SOC 2 Type II, ISO 27001 ready from day 1
 - ✅ **Performance Excellence**: P95 < 300ms response times, 99.9% uptime
@@ -79,14 +79,14 @@ AGILE_FRAMEWORK:
   sprint_duration: "2 weeks"
   planning_increment: "4 weeks (2 sprints)"
   release_cadence: "Monthly releases with continuous deployment"
-  
+
 TEAM_STRUCTURE:
   scrum_teams:
     backend_team: "4 Go engineers + 1 architect"
     frontend_team: "3 Vue/TypeScript engineers + 1 UX designer"
     platform_team: "2 DevOps engineers + 1 security engineer"
     qa_team: "2 test engineers (automation + performance)"
-  
+
 QUALITY_GATES:
   code_quality: "SonarQube analysis with A+ rating required"
   test_coverage: "80%+ coverage mandatory before merge"
@@ -100,22 +100,22 @@ gantt
     title Privycs 2.0 Implementation Timeline
     dateFormat  X
     axisFormat %s
-    
+
     section Infrastructure
     Project Setup           :infra1, 0, 4w
     CI/CD Pipeline         :infra2, 2w, 6w
     Monitoring Setup       :infra3, 10w, 14w
-    
+
     section Backend
     Core Services          :back1, 4w, 12w
-    API Implementation     :back2, 8w, 16w  
+    API Implementation     :back2, 8w, 16w
     Security Integration   :back3, 12w, 20w
-    
+
     section Frontend
     Foundation Setup       :front1, 6w, 10w
     Component Development  :front2, 10w, 18w
     Integration Testing    :front3, 16w, 22w
-    
+
     section Deployment
     Staging Deployment     :deploy1, 18w, 20w
     Production Release     :deploy2, 22w, 24w
@@ -147,7 +147,7 @@ gantt
   ```yaml
   Deliverables:
     - .github/workflows/backend-ci.yml
-    - .github/workflows/frontend-ci.yml  
+    - .github/workflows/frontend-ci.yml
     - .github/workflows/security-scan.yml
     - .github/workflows/deploy-staging.yml
     - .github/workflows/deploy-production.yml
@@ -173,7 +173,7 @@ gantt
   ├── auth/           # JWT, MFA, session management
   ├── database/       # PostgreSQL connection pooling, migrations
   ├── events/         # NATS JetStream event bus
-  ├── security/       # Encryption, zero-trust utilities  
+  ├── security/       # Encryption, zero-trust utilities
   ├── monitoring/     # OpenTelemetry tracing, metrics
   └── protocols/      # WireGuard, OpenVPN abstractions
   ```
@@ -221,7 +221,7 @@ gantt
   ```sql
   -- Create schemas
   CREATE SCHEMA users_schema;
-  CREATE SCHEMA vpn_schema; 
+  CREATE SCHEMA vpn_schema;
   CREATE SCHEMA security_schema;
   CREATE SCHEMA monitoring_schema;
   ```
@@ -230,7 +230,7 @@ gantt
   Deliverables:
     - shared/database/migrations/
     - Migration versioning system
-    - Rollback capabilities  
+    - Rollback capabilities
     - Schema validation
   ```
 - [ ] **DB-003**: Setup connection pooling and read replicas
@@ -247,7 +247,7 @@ gantt
   ```go
   Features:
     - Rate limiting (1000 req/min per user)
-    - JWT authentication middleware  
+    - JWT authentication middleware
     - Request/response logging
     - CORS configuration
     - Service discovery integration
@@ -284,7 +284,7 @@ gantt
   ```yaml
   Repository Methods:
     - Create(ctx, user) (*User, error)
-    - GetByID(ctx, id) (*User, error) 
+    - GetByID(ctx, id) (*User, error)
     - GetByUsername(ctx, username) (*User, error)
     - Update(ctx, user) (*User, error)
     - Delete(ctx, id) error
@@ -332,7 +332,7 @@ gantt
   ```yaml
   Endpoints:
     - POST /api/v1/auth/login
-    - POST /api/v1/auth/logout  
+    - POST /api/v1/auth/logout
     - POST /api/v1/auth/refresh
     - GET  /api/v1/auth/me
     - POST /api/v1/auth/change-password
@@ -614,19 +614,19 @@ gantt
       - Application shell with sidebar
       - Navigation bars with dropdowns
       - Breadcrumb navigation
-    
+
     Layout:
       - Dashboard layouts
       - Card layouts with stats
       - Modal dialogs
       - Slide-over panels
-    
+
     Forms:
       - Form layouts with validation
       - Input groups with icons
       - Select menus and comboboxes
       - Toggle switches and checkboxes
-    
+
     Data Display:
       - Table layouts with sorting
       - Metric cards and KPIs
@@ -652,7 +652,7 @@ gantt
     disabled?: boolean
     loading?: boolean
   }
-  
+
   interface ButtonEmits {
     click: [event: MouseEvent]
   }
@@ -1362,7 +1362,7 @@ Continuous Deployment:
     development: "All CI checks passed"
     staging: "Manual approval + CI checks"
     production: "Staging validation + executive approval"
-  
+
   rollback_strategy:
     automatic: "Health check failures trigger auto-rollback"
     manual: "One-click rollback within 24 hours"

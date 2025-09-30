@@ -5,39 +5,39 @@
 CREATE TABLE smtp_configurations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name VARCHAR(100) NOT NULL UNIQUE, -- Configuration name (e.g., "Primary SMTP", "Backup SMTP")
-    
+
     -- SMTP Server Settings
     smtp_host VARCHAR(255) NOT NULL,
     smtp_port INTEGER NOT NULL DEFAULT 587,
     security_type VARCHAR(10) NOT NULL DEFAULT 'starttls', -- none, ssl, starttls
-    
+
     -- Authentication
     username VARCHAR(255),
     password_encrypted TEXT, -- AES-256-GCM encrypted password
     encryption_key_id VARCHAR(100) NOT NULL DEFAULT 'default',
-    
+
     -- Sender Configuration
     from_email VARCHAR(255) NOT NULL,
     from_name VARCHAR(255) NOT NULL DEFAULT 'Privycs',
     reply_to_email VARCHAR(255),
-    
+
     -- Connection Settings
     connection_timeout INTEGER DEFAULT 30, -- seconds
     read_timeout INTEGER DEFAULT 60, -- seconds
     max_connections INTEGER DEFAULT 10,
-    
+
     -- Rate Limiting
     max_emails_per_hour INTEGER DEFAULT 100,
     max_emails_per_day INTEGER DEFAULT 1000,
-    
+
     -- Feature Flags
     enabled BOOLEAN DEFAULT true,
     is_default BOOLEAN DEFAULT false, -- Only one can be default
     verify_ssl BOOLEAN DEFAULT true,
-    
+
     -- Testing
     test_mode BOOLEAN DEFAULT false, -- When true, emails are logged but not sent
-    
+
     -- Metadata
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
@@ -53,23 +53,23 @@ CREATE TABLE email_templates (
     template_key VARCHAR(100) NOT NULL UNIQUE, -- Unique identifier (e.g., 'welcome_email', 'password_reset')
     name VARCHAR(255) NOT NULL, -- Human readable name
     description TEXT,
-    
+
     -- Template Content
     subject VARCHAR(255) NOT NULL,
     html_content TEXT NOT NULL, -- HTML email content with placeholders
     text_content TEXT, -- Plain text fallback
-    
+
     -- Template Variables
     required_variables JSONB, -- JSON array of required placeholder variables
     optional_variables JSONB, -- JSON array of optional placeholder variables
-    
+
     -- Template Configuration
     category VARCHAR(50) DEFAULT 'general', -- auth, notification, alert, marketing, system
     priority INTEGER DEFAULT 5, -- 1-10, higher = more important
-    
+
     -- Feature Flags
     enabled BOOLEAN DEFAULT true,
-    
+
     -- Metadata
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
@@ -80,46 +80,46 @@ CREATE TABLE email_templates (
 -- Email Queue Table
 CREATE TABLE email_queue (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    
+
     -- Email Details
     smtp_config_id UUID REFERENCES smtp_configurations(id),
     template_id UUID REFERENCES email_templates(id),
-    
+
     -- Recipients
     to_email VARCHAR(255) NOT NULL,
     to_name VARCHAR(255),
     cc_emails TEXT, -- JSON array of CC emails
     bcc_emails TEXT, -- JSON array of BCC emails
-    
+
     -- Content
     subject VARCHAR(255) NOT NULL,
     html_content TEXT,
     text_content TEXT,
-    
+
     -- Template Variables
     template_variables JSONB, -- Variables used to render template
-    
+
     -- Delivery Settings
     priority INTEGER DEFAULT 5, -- 1-10, higher = more important
     send_after TIMESTAMPTZ DEFAULT NOW(), -- Schedule email for later
     max_attempts INTEGER DEFAULT 3,
     attempt_count INTEGER DEFAULT 0,
-    
+
     -- Status Tracking
     status VARCHAR(20) DEFAULT 'pending', -- pending, sending, sent, failed, cancelled
     sent_at TIMESTAMPTZ,
     failed_at TIMESTAMPTZ,
     error_message TEXT,
-    
+
     -- Delivery Tracking
     message_id VARCHAR(255), -- SMTP message ID
     delivery_status VARCHAR(20), -- delivered, bounced, rejected, deferred
     delivery_details JSONB, -- Additional delivery information
-    
+
     -- User Context
     user_id UUID REFERENCES users(id), -- Associated user (if any)
     context VARCHAR(100), -- Context identifier (e.g., 'password_reset', 'welcome')
-    
+
     -- Metadata
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -129,26 +129,26 @@ CREATE TABLE email_queue (
 CREATE TABLE email_delivery_log (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     queue_id UUID REFERENCES email_queue(id) ON DELETE SET NULL,
-    
+
     -- Delivery Attempt
     attempt_number INTEGER NOT NULL,
     smtp_config_id UUID REFERENCES smtp_configurations(id),
-    
+
     -- Attempt Details
     started_at TIMESTAMPTZ DEFAULT NOW(),
     completed_at TIMESTAMPTZ,
     status VARCHAR(20) NOT NULL, -- success, failed, timeout
-    
+
     -- Error Information
     error_code VARCHAR(50),
     error_message TEXT,
     smtp_response TEXT,
-    
+
     -- Performance Metrics
     connection_time_ms INTEGER,
     send_time_ms INTEGER,
     total_time_ms INTEGER,
-    
+
     -- Delivery Information
     message_id VARCHAR(255), -- SMTP message ID
     delivery_receipt JSONB -- Any delivery status notifications
@@ -158,32 +158,32 @@ CREATE TABLE email_delivery_log (
 CREATE TABLE email_statistics (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     smtp_config_id UUID REFERENCES smtp_configurations(id),
-    
+
     -- Time Period
     date_hour TIMESTAMPTZ NOT NULL, -- Truncated to hour for aggregation
-    
+
     -- Counters
     emails_sent INTEGER DEFAULT 0,
     emails_failed INTEGER DEFAULT 0,
     emails_bounced INTEGER DEFAULT 0,
     total_send_time_ms BIGINT DEFAULT 0,
-    
+
     -- Constraints
     UNIQUE(smtp_config_id, date_hour)
 );
 
 -- Default Email Templates
-INSERT INTO email_templates (template_key, name, description, subject, html_content, text_content, required_variables, category) VALUES 
+INSERT INTO email_templates (template_key, name, description, subject, html_content, text_content, required_variables, category) VALUES
 
 -- Welcome Email
-('welcome_email', 'Welcome Email', 'Welcome new users to Privycs', 
+('welcome_email', 'Welcome Email', 'Welcome new users to Privycs',
  'Welcome to {{app_name}}!',
  '<h1>Welcome to {{app_name}}!</h1><p>Hello {{user_name}},</p><p>Thank you for joining Privycs. Your account has been successfully created.</p><p>You can now log in to your account and start managing your VPN infrastructure.</p><p>If you have any questions, please contact our support team.</p><p>Best regards,<br>The Privycs Team</p>',
  'Welcome to {{app_name}}!\n\nHello {{user_name}},\n\nThank you for joining Privycs. Your account has been successfully created.\n\nYou can now log in to your account and start managing your VPN infrastructure.\n\nIf you have any questions, please contact our support team.\n\nBest regards,\nThe Privycs Team',
  '["app_name", "user_name"]', 'auth'),
 
 -- Password Reset
-('password_reset', 'Password Reset', 'Password reset instructions', 
+('password_reset', 'Password Reset', 'Password reset instructions',
  'Reset your {{app_name}} password',
  '<h1>Password Reset Request</h1><p>Hello {{user_name}},</p><p>You requested a password reset for your {{app_name}} account.</p><p><a href="{{reset_link}}" style="background-color: #00cdab; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Reset Password</a></p><p>This link will expire in {{expiry_hours}} hours.</p><p>If you did not request this password reset, please ignore this email.</p><p>Best regards,<br>The Privycs Team</p>',
  'Password Reset Request\n\nHello {{user_name}},\n\nYou requested a password reset for your {{app_name}} account.\n\nPlease click the following link to reset your password:\n{{reset_link}}\n\nThis link will expire in {{expiry_hours}} hours.\n\nIf you did not request this password reset, please ignore this email.\n\nBest regards,\nThe Privycs Team',
@@ -258,8 +258,8 @@ CREATE OR REPLACE FUNCTION ensure_single_default_smtp()
 RETURNS TRIGGER AS $$
 BEGIN
     IF NEW.is_default = true THEN
-        UPDATE smtp_configurations 
-        SET is_default = false 
+        UPDATE smtp_configurations
+        SET is_default = false
         WHERE id != NEW.id AND is_default = true;
     END IF;
     RETURN NEW;
@@ -277,16 +277,16 @@ DECLARE
     deleted_count INTEGER;
 BEGIN
     -- Delete delivery logs older than 30 days
-    DELETE FROM email_delivery_log 
+    DELETE FROM email_delivery_log
     WHERE started_at < NOW() - INTERVAL '30 days';
-    
+
     GET DIAGNOSTICS deleted_count = ROW_COUNT;
-    
+
     -- Delete sent emails older than 7 days from queue
-    DELETE FROM email_queue 
-    WHERE status = 'sent' 
+    DELETE FROM email_queue
+    WHERE status = 'sent'
     AND sent_at < NOW() - INTERVAL '7 days';
-    
+
     RETURN deleted_count;
 END;
 $$ LANGUAGE plpgsql;
@@ -304,7 +304,7 @@ DECLARE
     current_hour TIMESTAMPTZ;
 BEGIN
     current_hour := date_trunc('hour', NOW());
-    
+
     INSERT INTO email_statistics (smtp_config_id, date_hour, emails_sent, emails_failed, emails_bounced, total_send_time_ms)
     VALUES (config_id, current_hour, emails_sent_count, emails_failed_count, emails_bounced_count, send_time_ms)
     ON CONFLICT (smtp_config_id, date_hour)

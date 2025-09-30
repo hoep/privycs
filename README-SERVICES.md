@@ -52,7 +52,7 @@ All ports are configured in `frontend/public/config.json`:
 ### Backend Services
 ```bash
 curl http://localhost:8080/health  # Data Service
-curl http://localhost:8082/health  # Config Server  
+curl http://localhost:8082/health  # Config Server
 curl http://localhost:8081/health  # WireGuard Deploy
 ```
 

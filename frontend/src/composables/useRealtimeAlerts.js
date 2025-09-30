@@ -4,7 +4,7 @@ import { useToast } from '@/composables/useToast'
 /**
  * Vue 3 Composable for real-time system alerts
  * Monitors metrics and generates alerts based on thresholds
- * 
+ *
  * Implementation features:
  * - Configurable alert thresholds
  * - Rate limiting to prevent spam
@@ -20,11 +20,11 @@ export function useRealtimeAlerts(options = {}) {
     // CPU thresholds
     cpuWarningThreshold: options.cpuWarningThreshold || 75,
     cpuCriticalThreshold: options.cpuCriticalThreshold || 90,
-    
+
     // Memory thresholds
     memoryWarningThreshold: options.memoryWarningThreshold || 85,
     memoryCriticalThreshold: options.memoryCriticalThreshold || 95,
-    
+
     // VPN thresholds
     vpnLatencyWarningThreshold: options.vpnLatencyWarningThreshold || 100,
     vpnLatencyCriticalThreshold: options.vpnLatencyCriticalThreshold || 200,
@@ -32,13 +32,13 @@ export function useRealtimeAlerts(options = {}) {
     vpnPacketLossCriticalThreshold: options.vpnPacketLossCriticalThreshold || 5,
     vpnAvailabilityWarningThreshold: options.vpnAvailabilityWarningThreshold || 98,
     vpnAvailabilityCriticalThreshold: options.vpnAvailabilityCriticalThreshold || 95,
-    
+
     // Alert rate limiting (minimum time between same alert type)
     alertCooldown: options.alertCooldown || 300000, // 5 minutes
-    
+
     // Maximum alerts to keep in history
     maxAlertHistory: options.maxAlertHistory || 100,
-    
+
     ...options
   }
 
@@ -53,7 +53,7 @@ export function useRealtimeAlerts(options = {}) {
     const now = Date.now()
     const last24h = alerts.value.filter(alert => now - alert.timestamp < 24 * 60 * 60 * 1000)
     const lastHour = alerts.value.filter(alert => now - alert.timestamp < 60 * 60 * 1000)
-    
+
     return {
       total: alerts.value.length,
       last24h: last24h.length,
@@ -81,18 +81,18 @@ export function useRealtimeAlerts(options = {}) {
     if (!metrics?.system) return
 
     const timestamp = Date.now()
-    
+
     // Monitor CPU
     monitorCPU(metrics.system.cpu, timestamp)
-    
+
     // Monitor Memory
     monitorMemory(metrics.system.memory, timestamp)
-    
+
     // Monitor VPN
     if (metrics.system.vpn) {
       monitorVPN(metrics.system.vpn, timestamp)
     }
-    
+
     // Monitor Network
     if (metrics.system.network) {
       monitorNetwork(metrics.system.network, timestamp)
@@ -292,7 +292,7 @@ export function useRealtimeAlerts(options = {}) {
     // Monitor for network interface down
     if (network.interfaces) {
       const downInterfaces = network.interfaces.filter(iface => iface.status !== 'up')
-      
+
       if (downInterfaces.length > 0) {
         downInterfaces.forEach(iface => {
           createAlert({
@@ -362,9 +362,9 @@ export function useRealtimeAlerts(options = {}) {
       const alert = activeAlerts.value.get(type)
       alert.resolved = true
       alert.resolvedAt = Date.now()
-      
+
       activeAlerts.value.delete(type)
-      
+
       // Show resolution toast for critical alerts
       if (alert.severity === 'critical') {
         addToast({
@@ -414,7 +414,7 @@ export function useRealtimeAlerts(options = {}) {
 
   function showToastNotification(alert) {
     const toastType = alert.severity === 'critical' ? 'error' : 'warning'
-    
+
     addToast({
       type: toastType,
       title: alert.title,
@@ -473,13 +473,13 @@ export function useRealtimeAlerts(options = {}) {
 
     // Configuration
     config,
-    
+
     // Status helpers
     hasActiveAlerts: computed(() => activeAlerts.value.size > 0),
-    criticalAlertCount: computed(() => 
+    criticalAlertCount: computed(() =>
       Array.from(activeAlerts.value.values()).filter(alert => alert.severity === 'critical').length
     ),
-    warningAlertCount: computed(() => 
+    warningAlertCount: computed(() =>
       Array.from(activeAlerts.value.values()).filter(alert => alert.severity === 'warning').length
     )
   }

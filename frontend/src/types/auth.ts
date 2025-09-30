@@ -85,25 +85,25 @@ export enum Permission {
   SERVERS_READ = 'servers:read',
   SERVERS_WRITE = 'servers:write',
   SERVERS_DELETE = 'servers:delete',
-  
+
   // Interface management
   INTERFACES_READ = 'interfaces:read',
   INTERFACES_WRITE = 'interfaces:write',
   INTERFACES_DELETE = 'interfaces:delete',
-  
+
   // User management
   USERS_READ = 'users:read',
   USERS_WRITE = 'users:write',
   USERS_DELETE = 'users:delete',
-  
+
   // Security
   SECURITY_READ = 'security:read',
   SECURITY_WRITE = 'security:write',
   AUDIT_READ = 'audit:read',
-  
+
   // Analytics
   ANALYTICS_READ = 'analytics:read',
-  
+
   // Settings
   SETTINGS_READ = 'settings:read',
   SETTINGS_WRITE = 'settings:write',

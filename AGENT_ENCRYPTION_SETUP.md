@@ -44,17 +44,17 @@ func main() {
     if encKey == "" {
         log.Fatal("PRIVYCS_AGENT_ENCRYPTION_KEY environment variable required")
     }
-    
+
     // Initialize WireGuard monitor with encryption
     monitor, err := wireguard.NewWireGuardMonitor(
-        dbConnString, 
-        os.Getenv("PRIVYCS_AGENT_ID"), 
+        dbConnString,
+        os.Getenv("PRIVYCS_AGENT_ID"),
         5*time.Minute,
     )
     if err != nil {
         log.Fatal("Failed to initialize WireGuard monitor:", err)
     }
-    
+
     // Start monitoring
     monitor.Start()
 }
@@ -66,10 +66,10 @@ func main() {
 // cmd/gateway/main.go
 func main() {
     router := mux.NewRouter()
-    
+
     // Add WireGuard sync endpoints
     addWireGuardSyncRoutes(router)
-    
+
     // Start server
     log.Println("Gateway listening on :8080")
     http.ListenAndServe(":8080", router)
@@ -145,12 +145,12 @@ INSERT INTO wireguard_peers (
 
 ## Security Benefits
 
-✅ **Private Keys never stored in plaintext**  
-✅ **Agent encrypts before sending**  
-✅ **Gateway receives already encrypted**  
-✅ **Database only stores encrypted data**  
-✅ **Keys cleared from memory after encryption**  
-✅ **Separate encryption per agent**  
+✅ **Private Keys never stored in plaintext**
+✅ **Agent encrypts before sending**
+✅ **Gateway receives already encrypted**
+✅ **Database only stores encrypted data**
+✅ **Keys cleared from memory after encryption**
+✅ **Separate encryption per agent**
 
 ## Testing
 

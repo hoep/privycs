@@ -1,9 +1,9 @@
 <template>
   <div class="relative w-full h-48 flex items-center justify-center">
     <!-- SVG Container for Dual Rings -->
-    <svg 
-      :width="size" 
-      :height="size" 
+    <svg
+      :width="size"
+      :height="size"
       class="transform -rotate-90"
       viewBox="0 0 200 200"
     >
@@ -14,7 +14,7 @@
           <stop offset="0%" :style="`stop-color: ${colors.upload.start}; stop-opacity: 1`" />
           <stop offset="100%" :style="`stop-color: ${colors.upload.end}; stop-opacity: 1`" />
         </linearGradient>
-        
+
         <!-- Download (RX) Gradient -->
         <linearGradient id="downloadGradient" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" :style="`stop-color: ${colors.download.start}; stop-opacity: 1`" />
@@ -24,21 +24,21 @@
         <!-- Glow filters -->
         <filter id="uploadGlow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-          <feMerge> 
+          <feMerge>
             <feMergeNode in="coloredBlur"/>
             <feMergeNode in="SourceGraphic"/>
           </feMerge>
         </filter>
-        
+
         <filter id="downloadGlow" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="2" result="coloredBlur"/>
-          <feMerge> 
+          <feMerge>
             <feMergeNode in="coloredBlur"/>
             <feMergeNode in="SourceGraphic"/>
           </feMerge>
         </filter>
       </defs>
-      
+
       <!-- Background circles -->
       <circle
         :cx="centerX"
@@ -100,7 +100,7 @@
         :fill="colors.download.end"
         class="animate-pulse"
       />
-      
+
       <circle
         v-if="uploadPercentage > 0"
         :cx="centerX + innerRadius * Math.cos(uploadAngle)"
@@ -120,11 +120,11 @@
       <div class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">
         {{ formattedTotalBandwidth.unit }}
       </div>
-      
+
       <!-- TX/RX Labels -->
       <div class="mt-2 space-y-1">
         <div class="flex items-center space-x-2 text-xs">
-          <div 
+          <div
             class="w-2 h-2 rounded-full"
             :style="`background: ${colors.upload.end}`"
           ></div>
@@ -133,7 +133,7 @@
           </span>
         </div>
         <div class="flex items-center space-x-2 text-xs">
-          <div 
+          <div
             class="w-2 h-2 rounded-full"
             :style="`background: ${colors.download.end}`"
           ></div>
@@ -200,12 +200,12 @@ const colors = computed(() => ({
     end: props.isDark ? '#DC2626' : '#EF4444'    // Red
   },
   download: {
-    start: props.isDark ? '#3B82F6' : '#60A5FA', // Blue  
+    start: props.isDark ? '#3B82F6' : '#60A5FA', // Blue
     end: props.isDark ? '#1D4ED8' : '#2563EB'    // Darker Blue
   }
 }))
 
-const backgroundStroke = computed(() => 
+const backgroundStroke = computed(() =>
   props.isDark ? '#374151' : '#E5E7EB'
 )
 
@@ -217,17 +217,17 @@ const innerCircumference = computed(() => circumference(innerRadius))
 // Bandwidth formatting
 const formatBandwidth = (bytes: number) => {
   if (bytes === 0) return { value: '0', unit: 'B/s' }
-  
+
   const units = ['B/s', 'KB/s', 'MB/s', 'GB/s']
   const factor = 1024
   let size = bytes
   let unitIndex = 0
-  
+
   while (size >= factor && unitIndex < units.length - 1) {
     size /= factor
     unitIndex++
   }
-  
+
   return {
     value: size.toFixed(size < 10 ? 1 : 0),
     unit: units[unitIndex]
@@ -236,34 +236,34 @@ const formatBandwidth = (bytes: number) => {
 
 const formattedUpload = computed(() => formatBandwidth(props.uploadBytes))
 const formattedDownload = computed(() => formatBandwidth(props.downloadBytes))
-const formattedTotalBandwidth = computed(() => 
+const formattedTotalBandwidth = computed(() =>
   formatBandwidth(props.uploadBytes + props.downloadBytes)
 )
 
 // Percentage calculations for ring progress
-const uploadPercentage = computed(() => 
+const uploadPercentage = computed(() =>
   Math.min((props.uploadBytes / props.maxBandwidth) * 100, 100)
 )
 
-const downloadPercentage = computed(() => 
+const downloadPercentage = computed(() =>
   Math.min((props.downloadBytes / props.maxBandwidth) * 100, 100)
 )
 
 // Dash offset calculations (reverse direction for progress)
-const innerDashOffset = computed(() => 
+const innerDashOffset = computed(() =>
   innerCircumference.value - (innerCircumference.value * uploadPercentage.value) / 100
 )
 
-const outerDashOffset = computed(() => 
+const outerDashOffset = computed(() =>
   outerCircumference.value - (outerCircumference.value * downloadPercentage.value) / 100
 )
 
 // Animation angles for pulse dots
-const uploadAngle = computed(() => 
+const uploadAngle = computed(() =>
   (currentTime.value * 0.002 * (1 + uploadPercentage.value / 50)) % (2 * Math.PI)
 )
 
-const downloadAngle = computed(() => 
+const downloadAngle = computed(() =>
   (currentTime.value * -0.003 * (1 + downloadPercentage.value / 50)) % (2 * Math.PI)
 )
 
@@ -292,7 +292,7 @@ watch([() => props.autoRefresh], ([autoRefresh]) => {
     cancelAnimationFrame(animationFrame.value)
     animationFrame.value = null
   }
-  
+
   if (autoRefresh) {
     animate()
   }

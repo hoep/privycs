@@ -90,11 +90,11 @@ func (s *AuthSeeder) createNewUser(id, email, password, role, firstName, lastNam
 
 	query := `
 		INSERT INTO users (
-			id, email, password_hash, role, first_name, last_name, 
+			id, email, password_hash, role, first_name, last_name,
 			is_active, mfa_enabled, totp_enabled, passkey_enabled,
 			failed_attempts, password_changed_at, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, false, false, false, 0, 
+			$1, $2, $3, $4, $5, $6, $7, false, false, false, 0,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		)
 	`
@@ -116,8 +116,8 @@ func (s *AuthSeeder) updateExistingUser(userID, password, role, firstName, lastN
 	// to preserve user-changed passwords across gateway restarts
 
 	query := `
-		UPDATE users 
-		SET role = $1, first_name = $2, last_name = $3, 
+		UPDATE users
+		SET role = $1, first_name = $2, last_name = $3,
 		    is_active = $4, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $5
 	`
@@ -277,7 +277,7 @@ func (s *AuthSeeder) CreateTestSession() (*LoginResponse, error) {
 // CleanupOldAuditLogs removes old audit log entries to prevent database bloat
 func (s *AuthSeeder) CleanupOldAuditLogs() error {
 	query := `
-		DELETE FROM auth_audit_log 
+		DELETE FROM auth_audit_log
 		WHERE created_at < CURRENT_TIMESTAMP - INTERVAL '90 days'
 	`
 
@@ -316,10 +316,10 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 
 	// Users by role
 	roleQuery := `
-		SELECT role, COUNT(*) as count 
-		FROM users 
-		WHERE is_active = true 
-		GROUP BY role 
+		SELECT role, COUNT(*) as count
+		FROM users
+		WHERE is_active = true
+		GROUP BY role
 		ORDER BY count DESC
 	`
 
@@ -351,10 +351,10 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 	// Recent logins (last 24 hours)
 	var recentLogins int
 	err = s.getDB().QueryRow(`
-		SELECT COUNT(DISTINCT user_id) 
-		FROM auth_audit_log 
-		WHERE action = 'login' 
-		  AND success = true 
+		SELECT COUNT(DISTINCT user_id)
+		FROM auth_audit_log
+		WHERE action = 'login'
+		  AND success = true
 		  AND created_at > CURRENT_TIMESTAMP - INTERVAL '24 hours'
 	`).Scan(&recentLogins)
 	if err != nil {
@@ -381,9 +381,9 @@ func (s *AuthSeeder) RunDailyMaintenance() error {
 
 	// Reset daily failed attempts for locked accounts older than lockout duration
 	unlockQuery := `
-		UPDATE users 
-		SET failed_attempts = 0, locked_until = NULL 
-		WHERE locked_until IS NOT NULL 
+		UPDATE users
+		SET failed_attempts = 0, locked_until = NULL
+		WHERE locked_until IS NOT NULL
 		  AND locked_until < CURRENT_TIMESTAMP
 	`
 

@@ -1,0 +1,186 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// RegisterAgent adds a new agent connection
+func (g *Gateway) RegisterAgent(agent *AgentConnection) {
+	g.agentsMutex.Lock()
+	defer g.agentsMutex.Unlock()
+	g.agents[agent.ID] = agent
+
+	// Enhanced event logging for agent registration
+	logger.LogAgentConnected(agent.ID, agent.Location, "unknown")
+	logger.Debug("Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
+
+	// Update SystemMetricsChecker with new agent count
+	if g.systemMetricsChecker != nil {
+		g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
+	}
+
+	// Distribute encryption key to newly registered agent
+	go g.distributeEncryptionKeyToAgent(agent)
+}
+
+// distributeEncryptionKeyToAgent sends the agent-specific encryption key via WebSocket
+func (g *Gateway) distributeEncryptionKeyToAgent(agent *AgentConnection) {
+	// Get or generate encryption key for this agent
+	encryptionKey, err := g.agentKeyManager.GetOrGenerateAgentKey(agent.ID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get encryption key for agent %s: %v", agent.ID, err)
+		return
+	}
+
+	// Create encryption key distribution message
+	keyMessage := GatewayMessage{
+		Type:      "encryption_key",
+		AgentID:   agent.ID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"encryption_key": encryptionKey,
+			"distributed_at": time.Now().Unix(),
+		},
+	}
+
+	// Send key to agent via WebSocket
+	err = agent.SendMessage(keyMessage)
+	if err != nil {
+		log.Printf("ERROR: Failed to send encryption key to agent %s: %v", agent.ID, err)
+		return
+	}
+
+	log.Printf("SUCCESS: Distributed encryption key to agent %s", agent.ID)
+}
+
+// UnregisterAgent removes an agent connection
+func (g *Gateway) UnregisterAgent(agentID string) {
+	g.agentsMutex.Lock()
+	defer g.agentsMutex.Unlock()
+
+	if agent, exists := g.agents[agentID]; exists {
+		// Calculate connection duration
+		connectedDuration := time.Since(agent.ConnectedAt)
+
+		// Enhanced event logging for agent disconnection
+		logger.LogAgentDisconnected(agent.ID, "unregistered", connectedDuration)
+		logger.Debug("Agent unregistered - ID=%s, Total agents=%d", agentID, len(g.agents)-1)
+
+		// Flush any remaining metrics
+		metrics := agent.GetAndClearMetrics()
+		g.flushMetrics(agentID, metrics)
+		delete(g.agents, agentID)
+
+		// Update SystemMetricsChecker with new agent count
+		if g.systemMetricsChecker != nil {
+			g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
+		}
+	}
+}
+
+// SendCommandToAgent sends a command to a specific agent
+func (g *Gateway) SendCommandToAgent(agentID string, command map[string]interface{}) error {
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		return ErrAgentNotFound
+	}
+
+	msg := GatewayMessage{
+		Type:      MessageTypeCommand,
+		Timestamp: time.Now(),
+		Data:      command,
+		RequestID: fmt.Sprintf("cmd-%d", time.Now().UnixNano()),
+	}
+
+	return agent.SendCommand(msg)
+}
+
+// GetConnectedAgents returns list of connected agents
+func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
+	g.agentsMutex.RLock()
+	defer g.agentsMutex.RUnlock()
+
+	// GetConnectedAgents called
+
+	agents := make([]map[string]interface{}, 0, len(g.agents))
+	for _, agent := range g.agents {
+		agents = append(agents, map[string]interface{}{
+			"id":             agent.ID,
+			"location":       agent.Location,
+			"connected_at":   agent.ConnectedAt,
+			"last_heartbeat": agent.LastHeartbeat,
+			"authenticated":  agent.Authenticated,
+			"remote_addr":    agent.RemoteAddr,
+		})
+	}
+	// Returning connected agents
+	return agents
+}
+
+// isProductionAgent determines if an agent is a production agent (not a test agent)
+func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
+	id, ok := agent["id"].(string)
+	if !ok {
+		return false
+	}
+
+	location, ok := agent["location"].(string)
+	if !ok {
+		return false
+	}
+
+	// Filter out test agents by ID patterns
+	testIDPatterns := []string{
+		"test-", "lifecycle-", "agent-00", "location-", "error-",
+		"enterprise-location", "custom-location", "privycs-frontend-server",
+	}
+
+	for _, pattern := range testIDPatterns {
+		if strings.Contains(id, pattern) {
+
+			return false
+		}
+	}
+
+	// Filter out test agents by location patterns
+	testLocationPatterns := []string{
+		"test-location", "location-1", "location-2", "custom-location",
+		"privycs-frontend-server", "test-", "lifecycle-",
+	}
+
+	for _, pattern := range testLocationPatterns {
+		if strings.Contains(location, pattern) {
+
+			return false
+		}
+	}
+
+	// Only allow agents with realistic production patterns
+	// Allow: agent-<hostname>, <hostname>-agent, or direct hostname
+	productionPatterns := []string{
+		"agent-privycs", "privycs-", "-dev", "-prod", "-staging",
+	}
+
+	isProduction := false
+	for _, pattern := range productionPatterns {
+		if strings.Contains(id, pattern) || strings.Contains(location, pattern) {
+			isProduction = true
+			break
+		}
+	}
+
+	if isProduction {
+
+		return true
+	}
+
+	return false
+}

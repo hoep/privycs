@@ -45,7 +45,7 @@ print_info() {
 # Function to check for hardcoded values (ABSOLUTE PROHIBITION)
 check_hardcoded_values() {
     echo -e "${PURPLE}🔍 CLAUDE.md Compliance: Checking hardcoded values...${NC}"
-    
+
     # Check for hardcoded IPs in Go files
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
     if [ -n "$go_files" ]; then
@@ -56,7 +56,7 @@ check_hardcoded_values() {
             echo "   Files: $hardcoded_ips"
             return 1
         fi
-        
+
         # Check for hardcoded secrets/passwords
         secrets_pattern="password.*=.*['\"][^'\"]*['\"]|secret.*=.*['\"][^'\"]*['\"]|token.*=.*['\"][^'\"]*['\"]|key.*=.*['\"][^'\"]*['\"]"
         for file in $go_files; do
@@ -66,7 +66,7 @@ check_hardcoded_values() {
                 return 1
             fi
         done
-        
+
         # Check for hardcoded hostnames
         hardcoded_hosts=$(echo "$go_files" | xargs grep -l "localhost\|example\.com" 2>/dev/null || true)
         if [ -n "$hardcoded_hosts" ]; then
@@ -74,7 +74,7 @@ check_hardcoded_values() {
             echo "   Consider using configuration or hostname command"
         fi
     fi
-    
+
     print_status 0 "No hardcoded values (CLAUDE.md compliant)"
     return 0
 }
@@ -88,17 +88,17 @@ check_marketing_terms() {
         print_status 0 "No marketing terms (CLAUDE.md compliant)"
         return 0
     fi
-    
+
     echo -e "${PURPLE}🔍 CLAUDE.md Compliance: Checking marketing terms prohibition...${NC}"
-    
+
     # Define prohibited marketing terms
     term1="ULTRA""THINK"
-    term2="MEGA""THINK" 
+    term2="MEGA""THINK"
     term3="HYPER""THINK"
     term4="GIGA""THINK"
     term5="SUPER""THINK"
     prohibited_terms="$term1|$term2|$term3|$term4|$term5"
-    
+
     # Check commit message for marketing terms
     if [ -n "$1" ]; then
         commit_message="$1"
@@ -109,7 +109,7 @@ check_marketing_terms() {
             return 1
         fi
     fi
-    
+
     # Check staged files for marketing terms
     staged_files=$(git diff --cached --name-only --diff-filter=ACM)
     if [ -n "$staged_files" ]; then
@@ -118,7 +118,7 @@ check_marketing_terms() {
             if [[ "$file" == *"pre-commit"* ]]; then
                 continue
             fi
-            
+
             if git diff --cached "$file" | grep -E "^\\+.*($prohibited_terms)" >/dev/null 2>&1; then
                 echo -e "${RED}❌ CLAUDE.md VIOLATION: Marketing terms in $file!${NC}"
                 echo "   ABSOLUTE PROHIBITION: Remove all marketing terms from code"
@@ -127,7 +127,7 @@ check_marketing_terms() {
             fi
         done
     fi
-    
+
     print_status 0 "No marketing terms (CLAUDE.md compliant)"
     return 0
 }
@@ -136,20 +136,20 @@ check_marketing_terms() {
 check_commit_message() {
     if [ -n "$1" ]; then
         commit_msg=$(cat "$1" 2>/dev/null || echo "")
-        
+
         # Check for emojis (CLAUDE.md absolute prohibition)
         if echo "$commit_msg" | grep -E "[\U0001F600-\U0001F64F]|[\U0001F300-\U0001F5FF]|[\U0001F680-\U0001F6FF]|[\U0001F1E0-\U0001F1FF]|[\U0001F900-\U0001F9FF]|🚀|✅|🔥|📚|⚡|🎉|🔧|🐛|✨|🔒|📊" > /dev/null; then
             echo -e "${RED}❌ CLAUDE.md VIOLATION: No emojis allowed in commit messages!${NC}"
             echo "   ABSOLUTE PROHIBITION: Remove ALL emojis from commit message"
             return 1
         fi
-        
+
         # Check conventional commit format
         if ! echo "$commit_msg" | head -1 | grep -E "^(feat|fix|docs|style|refactor|perf|test|chore|build|ci)(\(.+\))?: .+" > /dev/null; then
             print_warning "Commit message should follow conventional format: type(scope): description"
         fi
     fi
-    
+
     return 0
 }
 
@@ -158,51 +158,51 @@ check_commit_message() {
 # Function to check Go coding standards
 check_go_coding_standards() {
     echo -e "${PURPLE}🏗️  Coding Guidelines: Go standards...${NC}"
-    
+
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
     if [ -z "$go_files" ]; then
         print_info "No Go files to check"
         return 0
     fi
-    
+
     violations=0
-    
+
     # Check for proper error handling
     for file in $go_files; do
         # Check for ignored errors
         ignored_errors=$(grep -c "_, err := " "$file" 2>/dev/null || echo "0")
         handled_errors=$(grep -c "if err != nil" "$file" 2>/dev/null || echo "0")
-        
+
         if [ "$ignored_errors" -gt 0 ] && [ "$handled_errors" -eq 0 ]; then
             print_warning "File $file may have unhandled errors"
         fi
-        
+
         # Check for TODO comments without JIRA references
         todos_without_jira=$(grep -n "TODO\|FIXME\|HACK" "$file" 2>/dev/null | grep -v -E "TODO: [A-Z]+-[0-9]+" || true)
         if [ -n "$todos_without_jira" ]; then
             print_warning "TODO comments in $file should reference JIRA tickets"
             echo "   Example: TODO: PRIV-123 Implement caching"
         fi
-        
+
         # Check for proper logging
         if grep -q "fmt\.Print\|log\.Print" "$file" 2>/dev/null; then
             print_warning "File $file uses fmt.Print/log.Print instead of structured logging"
         fi
-        
+
         # Check for SQL injection prevention
         if grep -q "fmt\.Sprintf.*Query\|fmt\.Sprintf.*Exec" "$file" 2>/dev/null; then
             echo -e "${RED}❌ Potential SQL injection in $file${NC}"
             echo "   Use parameterized queries instead of string formatting"
             violations=$((violations + 1))
         fi
-        
+
         # Check for context usage in functions
         if grep -q "func.*http\.ResponseWriter\|func.*Request" "$file" 2>/dev/null; then
             if ! grep -q "context\.Context" "$file" 2>/dev/null; then
                 print_warning "HTTP handlers in $file should use context.Context"
             fi
         fi
-        
+
         # Check for proper struct tags
         if grep -q "type.*struct" "$file" 2>/dev/null; then
             if ! grep -q "json:\|yaml:\|db:" "$file" 2>/dev/null; then
@@ -210,12 +210,12 @@ check_go_coding_standards() {
             fi
         fi
     done
-    
+
     if [ "$violations" -gt 0 ]; then
         echo -e "${RED}❌ $violations critical coding violations found${NC}"
         return 1
     fi
-    
+
     print_status 0 "Go coding standards check passed"
     return 0
 }
@@ -223,30 +223,30 @@ check_go_coding_standards() {
 # Function to check file size limits (prevent spaghetti code)
 check_file_size_limits() {
     echo -e "${PURPLE}📏 File Size Guidelines: Checking file sizes...${NC}"
-    
+
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
     if [ -z "$go_files" ]; then
         return 0
     fi
-    
+
     violations=0
-    
+
     # File size limits based on Clean Architecture principles
     MAX_LINES_GENERAL=500      # General Go files
     MAX_LINES_MAIN=300         # main.go files
     MAX_LINES_HANDLER=400      # HTTP handlers
     MAX_LINES_REPOSITORY=600   # Repository implementations
     MAX_LINES_TEST=800         # Test files
-    
+
     for file in $go_files; do
         if [ -f "$file" ]; then
             lines=$(wc -l < "$file" 2>/dev/null || echo "0")
             filename=$(basename "$file")
-            
+
             # Determine appropriate limit based on file type and location
             limit=$MAX_LINES_GENERAL
             file_type="general"
-            
+
             if echo "$filename" | grep -q "main\.go$"; then
                 limit=$MAX_LINES_MAIN
                 file_type="main"
@@ -260,7 +260,7 @@ check_file_size_limits() {
                 limit=$MAX_LINES_REPOSITORY
                 file_type="repository"
             fi
-            
+
             if [ "$lines" -gt "$limit" ]; then
                 echo -e "${RED}❌ File size violation: $file${NC}"
                 echo "   Lines: $lines (limit: $limit for $file_type files)"
@@ -272,7 +272,7 @@ check_file_size_limits() {
             fi
         fi
     done
-    
+
     if [ "$violations" -gt 0 ]; then
         echo -e "${RED}❌ $violations file size violations found${NC}"
         echo -e "${BLUE}💡 Refactoring suggestions:${NC}"
@@ -282,7 +282,7 @@ check_file_size_limits() {
         echo "   • Use composition over large implementations"
         return 1
     fi
-    
+
     print_status 0 "File size guidelines compliance check passed"
     return 0
 }
@@ -290,23 +290,23 @@ check_file_size_limits() {
 # Function to check function complexity (prevent spaghetti functions)
 check_function_complexity() {
     echo -e "${PURPLE}🧮 Function Complexity: Checking function sizes...${NC}"
-    
+
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | grep -v "_test\.go$" | tr '\n' ' ')
     if [ -z "$go_files" ]; then
         return 0
     fi
-    
+
     violations=0
     MAX_FUNCTION_LINES=50  # Maximum lines per function
     MAX_CYCLOMATIC_COMPLEXITY=10  # Maximum cyclomatic complexity
-    
+
     for file in $go_files; do
         if [ -f "$file" ]; then
             # Extract functions and check their size
-            awk '/^func / { start=NR; fname=$2; } /^}$/ && start { 
-                if (NR-start > '$MAX_FUNCTION_LINES') 
+            awk '/^func / { start=NR; fname=$2; } /^}$/ && start {
+                if (NR-start > '$MAX_FUNCTION_LINES')
                     print FILENAME ":" start ":" fname ":" (NR-start) " lines"
-                start=0 
+                start=0
             }' "$file" | while IFS=':' read -r filepath linenum funcname linecount; do
                 if [ -n "$linecount" ]; then
                     echo -e "${RED}❌ Function too long: $funcname in $file${NC}"
@@ -315,12 +315,12 @@ check_function_complexity() {
                     violations=$((violations + 1))
                 fi
             done
-            
+
             # Check for deeply nested code (complexity indicator)
             deep_nesting=$(grep -o '{' "$file" | wc -l)
             closing_braces=$(grep -o '}' "$file" | wc -l)
             max_nesting=0
-            
+
             # Simple nesting level check
             current_nesting=0
             while IFS= read -r line; do
@@ -331,7 +331,7 @@ check_function_complexity() {
                     max_nesting=$current_nesting
                 fi
             done < "$file"
-            
+
             if [ "$max_nesting" -gt 6 ]; then
                 echo -e "${RED}❌ Deep nesting detected in $file${NC}"
                 echo "   Maximum nesting level: $max_nesting (recommended: ≤6)"
@@ -340,15 +340,15 @@ check_function_complexity() {
             elif [ "$max_nesting" -gt 4 ]; then
                 print_warning "File $file has nesting level $max_nesting (consider refactoring)"
             fi
-            
+
             # Check for too many parameters
             grep -n "^func " "$file" | while IFS=':' read -r linenum line; do
                 param_count=$(echo "$line" | grep -o ',' | wc -l)
                 param_count=$((param_count + 1))  # Add 1 for the last parameter
-                
+
                 # Extract function name
                 func_name=$(echo "$line" | sed 's/^func[[:space:]]*\([^(]*\).*/\1/')
-                
+
                 if [ "$param_count" -gt 5 ]; then
                     echo -e "${RED}❌ Too many parameters: $func_name in $file${NC}"
                     echo "   Parameters: $param_count (recommended: ≤5)"
@@ -360,7 +360,7 @@ check_function_complexity() {
             done
         fi
     done
-    
+
     # Use gocyclo if available for more accurate complexity analysis
     if command -v gocyclo > /dev/null; then
         echo -e "${BLUE}🔍 Running gocyclo for cyclomatic complexity...${NC}"
@@ -373,12 +373,12 @@ check_function_complexity() {
     else
         print_info "Install gocyclo for detailed complexity analysis: go install github.com/fzipp/gocyclo/cmd/gocyclo@latest"
     fi
-    
+
     if [ "$violations" -gt 0 ]; then
         echo -e "${RED}❌ $violations function complexity violations found${NC}"
         return 1
     fi
-    
+
     print_status 0 "Function complexity check passed"
     return 0
 }
@@ -386,26 +386,26 @@ check_function_complexity() {
 # Function to check Clean Architecture compliance
 check_clean_architecture() {
     echo -e "${PURPLE}🏛️  Architecture Guidelines: Clean Architecture...${NC}"
-    
+
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
     if [ -z "$go_files" ]; then
         return 0
     fi
-    
+
     violations=0
-    
+
     for file in $go_files; do
         # Check if file is in services directory
         if echo "$file" | grep -q "^services/"; then
             service_name=$(echo "$file" | cut -d'/' -f2)
-            
+
             # Check for proper directory structure
             if echo "$file" | grep -q "$service_name/.*\.go$"; then
                 if ! echo "$file" | grep -E "domain/|application/|infrastructure/|cmd/" > /dev/null; then
                     print_warning "File $file should be in domain/application/infrastructure/cmd directory"
                 fi
             fi
-            
+
             # Check for dependency rule violations
             if echo "$file" | grep -q "domain/"; then
                 # Domain should not depend on application or infrastructure
@@ -415,7 +415,7 @@ check_clean_architecture() {
                     violations=$((violations + 1))
                 fi
             fi
-            
+
             if echo "$file" | grep -q "application/"; then
                 # Application should not depend on infrastructure
                 if grep -q "infrastructure/" "$file" 2>/dev/null; then
@@ -425,7 +425,7 @@ check_clean_architecture() {
                 fi
             fi
         fi
-        
+
         # Check for god objects (structs with too many fields)
         struct_field_count=$(grep -A 20 "type.*struct" "$file" 2>/dev/null | grep -c "^[[:space:]]*[A-Za-z]" || echo "0")
         if [ "$struct_field_count" -gt 15 ]; then
@@ -435,7 +435,7 @@ check_clean_architecture() {
             echo "   Consider breaking into smaller, focused structs"
             violations=$((violations + 1))
         fi
-        
+
         # Check for interface segregation
         interface_method_count=$(grep -A 10 "type.*interface" "$file" 2>/dev/null | grep -c "^[[:space:]]*[A-Za-z].*(" || echo "0")
         if [ "$interface_method_count" -gt 5 ]; then
@@ -443,12 +443,12 @@ check_clean_architecture() {
             print_warning "Interface $interface_name in $file has $interface_method_count methods (consider splitting)"
         fi
     done
-    
+
     if [ "$violations" -gt 0 ]; then
         echo -e "${RED}❌ $violations Clean Architecture violations found${NC}"
         return 1
     fi
-    
+
     print_status 0 "Clean Architecture compliance check passed"
     return 0
 }
@@ -456,14 +456,14 @@ check_clean_architecture() {
 # Function to check security compliance
 check_security_compliance() {
     echo -e "${PURPLE}🔒 Security Guidelines: Security compliance...${NC}"
-    
+
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
     if [ -z "$go_files" ]; then
         return 0
     fi
-    
+
     violations=0
-    
+
     for file in $go_files; do
         # Check for weak crypto
         if grep -E "md5\.|sha1\.|des\.|rc4" "$file" 2>/dev/null; then
@@ -471,26 +471,26 @@ check_security_compliance() {
             echo "   Use AES-256-GCM, SHA-256, or stronger algorithms"
             violations=$((violations + 1))
         fi
-        
+
         # Check for insecure HTTP usage
         if grep -q "http://" "$file" 2>/dev/null; then
             print_warning "HTTP usage in $file (consider HTTPS for production)"
         fi
-        
+
         # Check for proper input validation
         if grep -q "http\.Request\|gin\.Context" "$file" 2>/dev/null; then
             if ! grep -q "validator\.\|validation" "$file" 2>/dev/null; then
                 print_warning "HTTP handlers in $file should implement input validation"
             fi
         fi
-        
+
         # Check for secure headers
         if grep -q "http\.ResponseWriter" "$file" 2>/dev/null; then
             if ! grep -q "X-Content-Type-Options\|X-Frame-Options\|X-XSS-Protection" "$file" 2>/dev/null; then
                 print_warning "HTTP responses in $file should include security headers"
             fi
         fi
-        
+
         # Check for GDPR compliance patterns
         if grep -q "user.*data\|personal.*info" "$file" 2>/dev/null; then
             if ! grep -q "encrypt\|hash\|anonymize" "$file" 2>/dev/null; then
@@ -498,12 +498,12 @@ check_security_compliance() {
             fi
         fi
     done
-    
+
     if [ "$violations" -gt 0 ]; then
         echo -e "${RED}❌ $violations critical security violations found${NC}"
         return 1
     fi
-    
+
     print_status 0 "Security compliance check passed"
     return 0
 }
@@ -511,32 +511,32 @@ check_security_compliance() {
 # Function to check performance guidelines
 check_performance_guidelines() {
     echo -e "${PURPLE}⚡ Performance Guidelines: Performance checks...${NC}"
-    
+
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
     if [ -z "$go_files" ]; then
         return 0
     fi
-    
+
     for file in $go_files; do
         # Check for inefficient string concatenation
         if grep -q "for.*range.*+=\|for.*{.*+=.*string" "$file" 2>/dev/null; then
             print_warning "Inefficient string concatenation in $file (use strings.Builder)"
         fi
-        
+
         # Check for missing database connection pooling
         if grep -q "sql\.Open\|gorm\.Open" "$file" 2>/dev/null; then
             if ! grep -q "SetMaxOpenConns\|SetMaxIdleConns" "$file" 2>/dev/null; then
                 print_warning "Database connections in $file should configure connection pooling"
             fi
         fi
-        
+
         # Check for missing context timeouts
         if grep -q "http\.Client\|grpc\.Dial" "$file" 2>/dev/null; then
             if ! grep -q "context\.WithTimeout\|context\.WithDeadline" "$file" 2>/dev/null; then
                 print_warning "Network operations in $file should use context with timeout"
             fi
         fi
-        
+
         # Check for goroutine leaks
         if grep -q "go func" "$file" 2>/dev/null; then
             if ! grep -q "defer\|context\.Done" "$file" 2>/dev/null; then
@@ -544,7 +544,7 @@ check_performance_guidelines() {
             fi
         fi
     done
-    
+
     print_status 0 "Performance guidelines check completed"
     return 0
 }
@@ -552,12 +552,12 @@ check_performance_guidelines() {
 # Function to check documentation compliance
 check_documentation_compliance() {
     echo -e "${PURPLE}📚 Documentation Guidelines: Documentation checks...${NC}"
-    
+
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
     if [ -z "$go_files" ]; then
         return 0
     fi
-    
+
     for file in $go_files; do
         # Check for public function documentation
         public_functions=$(grep -c "^func [A-Z]" "$file" 2>/dev/null || echo "0")
@@ -567,7 +567,7 @@ check_documentation_compliance() {
                 print_warning "Public functions in $file need godoc comments"
             fi
         fi
-        
+
         # Check for struct documentation
         public_structs=$(grep -c "^type [A-Z].*struct" "$file" 2>/dev/null || echo "0")
         if [ "$public_structs" -gt 0 ]; then
@@ -577,7 +577,7 @@ check_documentation_compliance() {
             fi
         fi
     done
-    
+
     print_status 0 "Documentation compliance check completed"
     return 0
 }
@@ -585,32 +585,32 @@ check_documentation_compliance() {
 # Function to run Go formatting and linting
 run_go_format_and_lint() {
     echo -e "${PURPLE}🔧 Code Formatting: Running Go format and lint...${NC}"
-    
+
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
     if [ -z "$go_files" ]; then
         return 0
     fi
-    
+
     # Format code
     if command -v gofmt > /dev/null; then
         gofmt -s -w $go_files
         print_status 0 "Go formatting applied"
     fi
-    
+
     if command -v goimports > /dev/null; then
         goimports -w $go_files 2>/dev/null || true
         print_status 0 "Go imports organized"
     fi
-    
+
     # Add formatted files back to staging
     git add $go_files
-    
+
     # Run go vet
     if command -v go > /dev/null; then
         go vet ./...
         print_status $? "Go vet"
     fi
-    
+
     # Run golangci-lint if available
     if command -v golangci-lint > /dev/null; then
         golangci-lint run --timeout=5m ./...
@@ -618,14 +618,14 @@ run_go_format_and_lint() {
     else
         print_warning "golangci-lint not found (recommended for enhanced linting)"
     fi
-    
+
     return 0
 }
 
 # Function to run security scans
 run_security_scans() {
     echo -e "${PURPLE}🔒 Security Scanning: Running security tools...${NC}"
-    
+
     # Run gosec if available
     if command -v gosec > /dev/null; then
         gosec -quiet ./...
@@ -633,7 +633,7 @@ run_security_scans() {
     else
         print_warning "gosec not found (install: go install github.com/securecodewarrior/gosec/v2/cmd/gosec@latest)"
     fi
-    
+
     # Run govulncheck if available
     if command -v govulncheck > /dev/null; then
         govulncheck ./...
@@ -641,19 +641,19 @@ run_security_scans() {
     else
         print_warning "govulncheck not found (install: go install golang.org/x/vuln/cmd/govulncheck@latest)"
     fi
-    
+
     return 0
 }
 
 # Function to validate Go modules
 validate_go_modules() {
     echo -e "${PURPLE}📦 Module Validation: Checking Go modules...${NC}"
-    
+
     if command -v go > /dev/null; then
         go mod tidy
         go mod verify
         print_status $? "Go modules validation"
-        
+
         # Check if go.mod or go.sum changed
         if git diff --name-only | grep -E "go\.(mod|sum)$" > /dev/null; then
             git add go.mod go.sum
@@ -662,35 +662,35 @@ validate_go_modules() {
     else
         print_warning "Go not found - module validation skipped"
     fi
-    
+
     return 0
 }
 
 # Function to check test coverage compliance
 check_test_coverage() {
     echo -e "${PURPLE}📊 Test Coverage: Checking coverage compliance...${NC}"
-    
+
     go_files_in_commit=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | grep -v "_test\.go$" | wc -l)
     test_files_exist=$(find . -name "*_test.go" -not -path "./vendor/*" | wc -l)
-    
+
     # CRITICAL: Don't skip coverage check - enforce 80% minimum
     if ! command -v go > /dev/null; then
         echo -e "${RED}❌ Go not available - cannot verify test coverage requirement${NC}"
         echo "   CLAUDE.md requires ≥80% test coverage verification"
         return 1
     fi
-    
+
     if [ "$go_files_in_commit" -eq 0 ]; then
         print_info "No Go files in commit - coverage check skipped"
         return 0
     fi
-    
+
     violations=0
-    
+
     # CLAUDE.md requirement: 80% coverage minimum
     MIN_COVERAGE=80
     TARGET_COVERAGE=90
-    
+
     # Check if new Go files have corresponding test files
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | grep -v "_test\.go$")
     for file in $go_files; do
@@ -699,12 +699,12 @@ check_test_coverage() {
             dir=$(dirname "$file")
             basename_no_ext=$(basename "$file" .go)
             test_file="$dir/${basename_no_ext}_test.go"
-            
+
             if [ ! -f "$test_file" ]; then
                 print_warning "Missing test file for $file (expected: $test_file)"
                 echo "   CLAUDE.md requires comprehensive test coverage"
             fi
-            
+
             # Check for benchmark tests in performance-critical files
             if echo "$file" | grep -q "handler\|service\|repository\|cache"; then
                 if [ -f "$test_file" ] && ! grep -q "func Benchmark" "$test_file" 2>/dev/null; then
@@ -713,22 +713,22 @@ check_test_coverage() {
             fi
         fi
     done
-    
+
     # Run coverage analysis if tests exist
     if [ "$test_files_exist" -gt 0 ]; then
         echo -e "${BLUE}🔍 Running test coverage analysis...${NC}"
-        
+
         # Run tests with coverage
         coverage_output=$(go test -short -race -coverprofile=temp_coverage.out ./... 2>&1)
         test_result=$?
-        
+
         if [ $test_result -eq 0 ] && [ -f temp_coverage.out ]; then
             # Calculate overall coverage
             total_coverage=$(go tool cover -func=temp_coverage.out | grep total | awk '{print $3}' | sed 's/%//')
-            
+
             if [ -n "$total_coverage" ]; then
                 coverage_int=$(echo "$total_coverage" | cut -d'.' -f1)
-                
+
                 if [ "$coverage_int" -lt "$MIN_COVERAGE" ]; then
                     echo -e "${RED}❌ Test coverage too low: ${total_coverage}%${NC}"
                     echo "   CLAUDE.md requirement: minimum ${MIN_COVERAGE}% coverage"
@@ -740,13 +740,13 @@ check_test_coverage() {
                 else
                     echo -e "${GREEN}✅ Excellent test coverage: ${total_coverage}%${NC}"
                 fi
-                
+
                 # Show per-package coverage for files being committed
                 echo -e "${BLUE}📋 Coverage by package:${NC}"
                 go tool cover -func=temp_coverage.out | grep -v total | while read -r line; do
                     file_path=$(echo "$line" | awk '{print $1}')
                     coverage_percent=$(echo "$line" | awk '{print $3}')
-                    
+
                     # Check if this file is being committed
                     if echo "$go_files" | grep -q "$(basename "$file_path" .go)"; then
                         coverage_num=$(echo "$coverage_percent" | sed 's/%//' | cut -d'.' -f1)
@@ -760,7 +760,7 @@ check_test_coverage() {
                     fi
                 done
             fi
-            
+
             # Clean up temporary coverage file
             rm -f temp_coverage.out
         else
@@ -768,34 +768,34 @@ check_test_coverage() {
             echo "$coverage_output"
             violations=$((violations + 1))
         fi
-        
+
         # Check for test quality indicators
         echo -e "${BLUE}🔍 Checking test quality...${NC}"
-        
+
         # Check for table-driven tests
         table_driven_tests=$(find . -name "*_test.go" -not -path "./vendor/*" -exec grep -l "[]struct{" {} \; | wc -l)
         total_test_files=$(find . -name "*_test.go" -not -path "./vendor/*" | wc -l)
-        
+
         if [ "$total_test_files" -gt 0 ]; then
             table_driven_ratio=$((table_driven_tests * 100 / total_test_files))
             if [ "$table_driven_ratio" -lt 30 ]; then
                 print_warning "Low table-driven test usage (${table_driven_ratio}%). Consider using table-driven tests for better coverage"
             fi
         fi
-        
+
         # Check for integration tests
         integration_tests=$(find . -name "*_test.go" -not -path "./vendor/*" -exec grep -l "Integration\|integration" {} \; | wc -l)
         if [ "$integration_tests" -eq 0 ] && [ "$go_files_in_commit" -gt 5 ]; then
             print_warning "No integration tests found. Consider adding integration tests for comprehensive testing"
         fi
-        
+
         # Check for mock usage in tests
         mock_usage=$(find . -name "*_test.go" -not -path "./vendor/*" -exec grep -l "mock\|Mock\|stub\|Stub" {} \; | wc -l)
         if [ "$mock_usage" -eq 0 ] && [ "$total_test_files" -gt 3 ]; then
             print_warning "No mock usage detected. Consider using mocks for isolated unit testing"
         fi
     fi
-    
+
     if [ "$violations" -gt 0 ]; then
         echo -e "${RED}❌ $violations test coverage violations found${NC}"
         echo -e "${BLUE}💡 Improve coverage by:${NC}"
@@ -806,7 +806,7 @@ check_test_coverage() {
         echo "   • Testing error paths and boundary conditions"
         return 1
     fi
-    
+
     print_status 0 "Test coverage compliance check passed"
     return 0
 }
@@ -814,18 +814,18 @@ check_test_coverage() {
 # Function to run tests if available
 run_tests() {
     echo -e "${PURPLE}🧪 Testing: Running available tests...${NC}"
-    
+
     # Only run tests if there are Go files in the commit and test files exist
     go_files_in_commit=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | wc -l)
     test_files_exist=$(find . -name "*_test.go" -not -path "./vendor/*" | wc -l)
-    
+
     if [ "$go_files_in_commit" -gt 0 ] && [ "$test_files_exist" -gt 0 ] && command -v go > /dev/null; then
         # Run short tests only (for faster commits)
         echo -e "${BLUE}🏃 Running unit tests...${NC}"
         go test -short -race ./...
         test_result=$?
         print_status $test_result "Unit tests"
-        
+
         if [ $test_result -ne 0 ]; then
             echo -e "${RED}❌ Tests failed. Commit rejected.${NC}"
             return 1
@@ -833,7 +833,7 @@ run_tests() {
     else
         print_info "No tests to run or Go not available"
     fi
-    
+
     return 0
 }
 
@@ -843,32 +843,32 @@ main() {
     echo -e "${BLUE}🚀 Enhanced Privycs Quality Gates Enforcement${NC}"
     echo -e "${BLUE}==============================================${NC}"
     echo ""
-    
+
     # CLAUDE.md Compliance Checks (MANDATORY)
     check_hardcoded_values || exit 1
-    
+
     # Format and validate modules first
     validate_go_modules || exit 1
     run_go_format_and_lint || exit 1
-    
+
     # Anti-Spaghetti Code Checks (NEW)
     check_file_size_limits || exit 1
     check_function_complexity || exit 1
-    
+
     # Coding Guidelines Checks
     check_go_coding_standards || exit 1
     check_clean_architecture || exit 1
     check_security_compliance || exit 1
     check_performance_guidelines
     check_documentation_compliance
-    
+
     # Testing and Coverage (CLAUDE.md 80% requirement)
     check_test_coverage || exit 1
     run_tests || exit 1
-    
+
     # Security Scanning
     run_security_scans
-    
+
     echo ""
     echo -e "${GREEN}🎉 All enhanced quality gates passed!${NC}"
     echo -e "${GREEN}✅ CLAUDE.md compliance verified${NC}"

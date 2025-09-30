@@ -17,10 +17,10 @@
             Secure.Private.Simple.
           </p>
         </div>
-        
+
         <!-- Content slot for auth forms -->
         <slot />
-        
+
         <!-- Footer -->
         <div class="mt-8 text-center">
           <p class="text-xs text-text-tertiary">
@@ -29,7 +29,7 @@
         </div>
       </div>
     </div>
-    
+
     <!-- Right side - Background image -->
     <div class="hidden lg:block relative w-0 flex-1">
       <img
@@ -38,7 +38,7 @@
         class="absolute inset-0 h-full w-full object-cover"
       />
       <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
-      
+
     </div>
   </div>
 </template>

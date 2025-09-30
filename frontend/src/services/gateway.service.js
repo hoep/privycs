@@ -16,7 +16,7 @@ class GatewayService {
    */
   async makeRequest(endpoint, options = {}) {
     const url = `${this.baseURL}${endpoint}`
-    
+
     const config = {
       headers: {
         'Content-Type': 'application/json',
@@ -33,12 +33,12 @@ class GatewayService {
 
     try {
       const response = await fetch(url, config)
-      
+
       const contentType = response.headers.get('content-type')
       if (contentType && contentType.includes('application/json')) {
         return data
       }
-      
+
       return await response.text()
     } catch (error) {
       console.error(`Gateway API request failed: ${endpoint}`, error)
@@ -60,7 +60,7 @@ class GatewayService {
     const params = new URLSearchParams()
     if (agentId) params.append('agent_id', agentId)
     if (limit) params.append('limit', limit.toString())
-    
+
     return await this.makeRequest(`/metrics?${params}`)
   }
 
@@ -117,17 +117,17 @@ class GatewayService {
    */
   createWebSocket(endpoint = '/metrics') {
     const wsUrl = `${this.wsURL}${endpoint}`
-    
+
     try {
       const ws = new WebSocket(wsUrl)
-      
+
       ws.onopen = () => {
       }
-      
+
       ws.onerror = (error) => {
         console.error('Gateway WebSocket error:', error)
       }
-      
+
       return ws
     } catch (error) {
       console.error('Failed to create WebSocket connection:', error)

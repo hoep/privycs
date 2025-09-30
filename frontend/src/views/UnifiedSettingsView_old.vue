@@ -33,14 +33,14 @@
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border-secondary'
             ]"
           >
-            <component 
-              :is="tab.icon" 
+            <component
+              :is="tab.icon"
               :class="[
                 'mr-2 h-5 w-5',
                 activeTab === tab.id
                   ? 'text-primary-500 dark:text-primary-400'
                   : 'text-text-tertiary group-hover:text-text-secondary'
-              ]" 
+              ]"
             />
             {{ tab.name }}
           </button>
@@ -51,7 +51,7 @@
     <!-- Content -->
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       <div class="divide-y divide-border">
-        
+
         <!-- General Settings -->
         <div v-if="activeTab === 'general'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
           <div class="px-4 sm:px-0">
@@ -62,7 +62,7 @@
           <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Theme Toggle -->
                 <div class="col-span-full">
                   <label class="block text-sm/6 font-medium text-text mb-4">Theme</label>
@@ -87,8 +87,8 @@
                 <div class="sm:col-span-3">
                   <label for="language" class="block text-sm/6 font-medium text-text">Language</label>
                   <div class="mt-2">
-                    <select 
-                      id="language" 
+                    <select
+                      id="language"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     >
                       <option value="en">English</option>
@@ -102,8 +102,8 @@
                 <div class="sm:col-span-3">
                   <label for="timezone" class="block text-sm/6 font-medium text-text">Timezone</label>
                   <div class="mt-2">
-                    <select 
-                      id="timezone" 
+                    <select
+                      id="timezone"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     >
                       <option value="UTC">UTC</option>
@@ -128,16 +128,16 @@
           <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Full Name -->
                 <div class="col-span-full">
                   <label for="fullname" class="block text-sm/6 font-medium text-text">Full Name</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="fullname" 
+                    <input
+                      type="text"
+                      id="fullname"
                       :value="user?.firstName + ' ' + user?.lastName"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -146,11 +146,11 @@
                 <div class="col-span-full">
                   <label for="email" class="block text-sm/6 font-medium text-text">Email Address</label>
                   <div class="mt-2">
-                    <input 
-                      type="email" 
-                      id="email" 
+                    <input
+                      type="email"
+                      id="email"
                       :value="user?.email"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -159,11 +159,11 @@
                 <div class="col-span-full">
                   <label for="username" class="block text-sm/6 font-medium text-text">Username</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="username" 
+                    <input
+                      type="text"
+                      id="username"
                       :value="user?.username"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -194,7 +194,7 @@
           <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Enable Email -->
                 <div class="col-span-full">
                   <div class="flex items-center justify-between">
@@ -397,14 +397,14 @@
           <form @submit.prevent="saveSystemSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Environment -->
                 <div class="sm:col-span-3">
                   <label for="environment" class="block text-sm/6 font-medium text-text">Environment</label>
                   <div class="mt-2">
-                    <select 
-                      id="environment" 
-                      name="environment" 
+                    <select
+                      id="environment"
+                      name="environment"
                       v-model="systemConfig.environment"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     >
@@ -419,12 +419,12 @@
                 <div class="sm:col-span-3">
                   <label for="hostname" class="block text-sm/6 font-medium text-text">Hostname</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="hostname" 
-                      id="hostname" 
+                    <input
+                      type="text"
+                      name="hostname"
+                      id="hostname"
                       v-model="systemConfig.system_config.hostname"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -433,12 +433,12 @@
                 <div class="sm:col-span-3">
                   <label for="domain" class="block text-sm/6 font-medium text-text">Domain</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="domain" 
-                      id="domain" 
+                    <input
+                      type="text"
+                      name="domain"
+                      id="domain"
                       v-model="systemConfig.system_config.domain"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -447,12 +447,12 @@
                 <div class="sm:col-span-3">
                   <label for="production_domain" class="block text-sm/6 font-medium text-text">Production Domain</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="production_domain" 
-                      id="production_domain" 
+                    <input
+                      type="text"
+                      name="production_domain"
+                      id="production_domain"
                       v-model="systemConfig.system_config.production_domain"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -460,8 +460,8 @@
               </div>
             </div>
             <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 :disabled="isSaving"
                 class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
               >
@@ -481,7 +481,7 @@
           <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Two-Factor Authentication -->
                 <div class="col-span-full">
                   <div class="flex items-center justify-between">
@@ -535,7 +535,7 @@
           <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Email Notifications -->
                 <div class="col-span-full">
                   <div class="flex items-center justify-between">
@@ -674,7 +674,7 @@ const loadSmtpConfiguration = async () => {
 const saveSmtpConfiguration = async () => {
   smtpLoading.value = true
   smtpMessage.value = ''
-  
+
   try {
     const data = await apiRequest('/api/v1/email/config', {
       method: 'POST',
@@ -700,7 +700,7 @@ const saveSmtpConfiguration = async () => {
 const testSmtpConfiguration = async () => {
   smtpTestLoading.value = true
   smtpMessage.value = ''
-  
+
   try {
     const response = await fetch(buildApiUrl('/api/v1/email/test'), {
       method: 'POST',
@@ -710,9 +710,9 @@ const testSmtpConfiguration = async () => {
       },
       body: JSON.stringify(smtpConfig)
     })
-    
+
     const data = data
-    
+
     if (response.ok && data.success) {
       smtpMessage.value = 'Test email sent successfully! Check your inbox.'
       smtpMessageType.value = 'success'

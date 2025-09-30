@@ -14,20 +14,20 @@ service CertificateManager {
   rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse);
   rpc DeployCertificate(DeployCertificateRequest) returns (DeployCertificateResponse);
   rpc ReloadCertificate(ReloadCertificateRequest) returns (ReloadCertificateResponse);
-  
+
   // Health and monitoring
   rpc HealthCheck(google.protobuf.Empty) returns (HealthResponse);
   rpc GetMetrics(google.protobuf.Empty) returns (MetricsResponse);
-  
+
   // Service management
   rpc RegisterService(RegisterServiceRequest) returns (RegisterServiceResponse);
   rpc UnregisterService(UnregisterServiceRequest) returns (google.protobuf.Empty);
   rpc ListServices(google.protobuf.Empty) returns (ListServicesResponse);
-  
+
   // Configuration management
   rpc GetConfig(google.protobuf.Empty) returns (ConfigResponse);
   rpc UpdateConfig(UpdateConfigRequest) returns (google.protobuf.Empty);
-  
+
   // Event streaming
   rpc WatchCertificateEvents(WatchEventsRequest) returns (stream CertificateEvent);
 }

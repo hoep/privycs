@@ -449,7 +449,7 @@ const loadSmtpConfiguration = async () => {
 const saveSmtpConfiguration = async () => {
   smtpLoading.value = true
   smtpMessage.value = ''
-  
+
   try {
     const response = await axios.post('/api/v1/email/config', smtpConfig)
     if (response.data.success) {
@@ -472,7 +472,7 @@ const saveSmtpConfiguration = async () => {
 const testSmtpConfiguration = async () => {
   smtpTestLoading.value = true
   smtpMessage.value = ''
-  
+
   try {
     const response = await axios.post('/api/v1/email/test', smtpConfig)
     if (response.data.success) {

@@ -26,16 +26,16 @@
               <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
-            <button 
+            <button
               @click="refreshAllData"
               :disabled="isRefreshing"
               class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               :title="isRefreshing ? 'Refreshing...' : 'Refresh all data'"
             >
-              <svg 
-                :class="['w-5 h-5', isRefreshing ? 'animate-spin' : '']" 
-                fill="none" 
-                stroke="currentColor" 
+              <svg
+                :class="['w-5 h-5', isRefreshing ? 'animate-spin' : '']"
+                fill="none"
+                stroke="currentColor"
                 viewBox="0 0 24 24"
               >
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
@@ -57,13 +57,13 @@
           <!-- Header with icon, title and trend badge -->
           <div class="flex items-start justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div 
+              <div
                 :class="[
                   'p-3 rounded-xl transition-all duration-300 group-hover:scale-110',
-                  index === 0 ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white' : 
-                  index === 1 ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white' : 
-                  index === 2 ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-white' : 
-                  index === 3 ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white' : 
+                  index === 0 ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white' :
+                  index === 1 ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white' :
+                  index === 2 ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-white' :
+                  index === 3 ? 'bg-gradient-to-br from-purple-500 to-purple-600 text-white' :
                   'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
                 ]"
               >
@@ -75,7 +75,7 @@
                 </p>
               </div>
             </div>
-            
+
             <!-- Trend indicator moved to top right -->
             <div v-if="stat.change" class="flex-shrink-0">
               <div
@@ -96,14 +96,14 @@
             <!-- System Health Detailed View -->
             <div v-if="index === 2 && stat.healthDetails">
               <div class="space-y-1">
-                <div 
-                  v-for="detail in stat.healthDetails" 
+                <div
+                  v-for="detail in stat.healthDetails"
                   :key="detail.name"
                   class="flex items-center justify-between py-0.5"
                 >
                   <div class="flex items-center space-x-1.5">
                     <!-- Status Icon -->
-                    <div 
+                    <div
                       :class="[
                         'w-3 h-3 rounded-full flex items-center justify-center text-white text-xs font-bold',
                         detail.status === 'good' ? 'bg-emerald-500' : '',
@@ -125,7 +125,7 @@
                     </span>
                   </div>
                   <!-- Status Value -->
-                  <span 
+                  <span
                     :class="[
                       'text-xs font-medium',
                       detail.status === 'good' ? 'text-emerald-600 dark:text-emerald-400' : '',
@@ -173,7 +173,7 @@
                   {{ stat.vpnEndpoints }}
                 </p>
               </div>
-              
+
               <!-- WireGuard/OpenVPN Mini Cards directly under VPN Endpoints -->
               <div v-if="stat.vpnBreakdown && stat.vpnBreakdown.total > 0" class="grid grid-cols-2 gap-3">
                 <!-- WireGuard -->
@@ -184,7 +184,7 @@
                     <p class="text-sm font-bold text-blue-900 dark:text-blue-100">{{ stat.vpnBreakdown.wireguard }}</p>
                   </div>
                 </div>
-                
+
                 <!-- OpenVPN -->
                 <div class="flex items-center space-x-2 p-2 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg">
                   <div class="w-2 h-2 bg-emerald-500 rounded-full"></div>
@@ -194,7 +194,7 @@
                   </div>
                 </div>
               </div>
-              
+
               <!-- Connected Users Row - now at the bottom -->
               <div class="flex items-center space-x-3">
                 <UsersIcon class="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
@@ -209,12 +209,12 @@
               {{ stat.value }}
             </p>
           </div>
-          
+
           <!-- Latency Providers (only for Network card) -->
           <div v-if="stat.latencyProviders" class="mb-4">
             <div class="grid grid-cols-3 gap-2">
-              <div 
-                v-for="provider in stat.latencyProviders" 
+              <div
+                v-for="provider in stat.latencyProviders"
                 :key="provider.name"
                 class="flex flex-col items-center p-2 bg-gray-50/80 dark:bg-gray-700/50 rounded-lg"
               >
@@ -249,7 +249,7 @@
               </div>
             </div>
           </div>
-          
+
           <!-- Progress bar at bottom spanning full width (skip VPN Status card) -->
           <div v-if="stat.progress !== undefined && stat.name !== 'VPN Status'">
             <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
@@ -295,7 +295,7 @@
               </div>
             </div>
           </div>
-          
+
           <div class="p-6">
             <div v-if="recentServers.length === 0" class="text-center py-12">
               <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
@@ -311,7 +311,7 @@
                 Deploy Server
               </router-link>
             </div>
-            
+
             <div v-else class="space-y-4">
               <div
                 v-for="server in recentServers"
@@ -323,8 +323,8 @@
                     <div
                       :class="[
                         'h-3 w-3 rounded-full',
-                        server.status === 'online' 
-                          ? 'bg-emerald-500 shadow-lg shadow-emerald-500/50' 
+                        server.status === 'online'
+                          ? 'bg-emerald-500 shadow-lg shadow-emerald-500/50'
                           : 'bg-red-500 shadow-lg shadow-red-500/50'
                       ]"
                     ></div>
@@ -345,7 +345,7 @@
                     </p>
                   </div>
                 </div>
-                
+
                 <div class="flex items-center space-x-6">
                   <div class="text-center">
                     <div class="text-lg font-bold text-gray-900 dark:text-white">
@@ -363,8 +363,8 @@
                         <div
                           :class="[
                             'h-2 rounded-full transition-all duration-500',
-                            server.load > 80 ? 'bg-gradient-to-r from-red-500 to-red-600' : 
-                            server.load > 60 ? 'bg-gradient-to-r from-amber-500 to-amber-600' : 
+                            server.load > 80 ? 'bg-gradient-to-r from-red-500 to-red-600' :
+                            server.load > 60 ? 'bg-gradient-to-r from-amber-500 to-amber-600' :
                             'bg-gradient-to-r from-emerald-500 to-emerald-600'
                           ]"
                           :style="{ width: `${Math.min(server.load, 100)}%` }"
@@ -376,7 +376,7 @@
                 </div>
               </div>
             </div>
-            
+
             <div v-if="recentServers.length > 0" class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/50">
               <router-link
                 to="/servers"
@@ -397,7 +397,7 @@
               <span>Live Activity</span>
             </h3>
           </div>
-          
+
           <div class="p-6">
             <div v-if="networkActivity.length === 0" class="text-center py-8">
               <GlobeAltIcon class="mx-auto h-8 w-8 text-gray-400" />
@@ -405,7 +405,7 @@
                 No recent activity
               </p>
             </div>
-            
+
             <div v-else class="space-y-4">
               <div
                 v-for="activity in networkActivity"
@@ -529,11 +529,11 @@ import sslConfigAPI from '@/services/sslConfigApi'
 
 // Initialize hybrid metrics (Gateway WebSocket + Agent Database)
 // This provides the best of both data sources:
-// - Gateway WebSocket: Real-time system metrics (CPU, Memory, Network) 
+// - Gateway WebSocket: Real-time system metrics (CPU, Memory, Network)
 // - Agent Database: Aggregated VPN metrics (endpoints, clients, bandwidth)
 // - Seamless fallback and intelligent data prioritization
-const { 
-  metrics: currentMetrics, 
+const {
+  metrics: currentMetrics,
   performanceMetrics,
   vpnMetrics, // Gateway VPN data (for interface info)
   isConnected,
@@ -572,7 +572,7 @@ const stats = ref([
     icon: ServerIcon
   },
   {
-    name: 'VPN Status', 
+    name: 'VPN Status',
     // Show both VPN Endpoints and Connected Users (using hybrid metrics)
     vpnEndpoints: computed(() => {
       // Prioritize Agent database data for accurate endpoint count
@@ -580,7 +580,7 @@ const stats = ref([
       if (agentSummary?.total_interfaces !== undefined) {
         return agentSummary.total_interfaces
       }
-      
+
       // Fallback to Gateway WebSocket data
       const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
       return gatewayVpnInterfaces.length
@@ -591,7 +591,7 @@ const stats = ref([
       if (agentSummary?.connected_peers !== undefined) {
         return agentSummary.connected_peers
       }
-      
+
       // Fallback to Gateway/performance metrics
       return performanceMetrics.value?.vpn?.connections || vpnMetrics.value?.connected_peers || 0
     }),
@@ -603,7 +603,7 @@ const stats = ref([
         const wireguardCount = agentSummary.wireguard_endpoints || 0
         const openvpnCount = agentSummary.openvpn_endpoints || 0
         const total = wireguardCount + openvpnCount
-        
+
         if (total > 0) {
           return {
             total: total,
@@ -612,7 +612,7 @@ const stats = ref([
           }
         }
       }
-      
+
       // Fallback to Gateway data only
       const gatewayVpnInterfaces = vpnMetrics.value?.vpn_interfaces || vpnMetrics.value?.interfaces || []
       if (gatewayVpnInterfaces && Array.isArray(gatewayVpnInterfaces) && gatewayVpnInterfaces.length > 0) {
@@ -622,7 +622,7 @@ const stats = ref([
           openvpn: gatewayVpnInterfaces.filter(i => i.name?.startsWith('tun')).length
         }
       }
-      
+
       return { total: 0, wireguard: 0, openvpn: 0 }
     }),
     change: null,
@@ -636,23 +636,23 @@ const stats = ref([
       if (systemHealth.value?.score !== undefined) {
         return `${systemHealth.value.score}%`
       }
-      
+
       // Fallback to basic Gateway metrics if hybrid unavailable
       if (currentMetrics.value?.system) {
         // Calculate health score based on CPU, Memory, and SSL status
         const cpu = currentMetrics.value.system.cpu_usage || 0
         const memory = currentMetrics.value.system.memory_usage || 0
         let healthScore = 100
-        
+
         // Deduct points for high resource usage
         if (cpu > 90) healthScore -= 30
         else if (cpu > 75) healthScore -= 15
         else if (cpu > 60) healthScore -= 5
-        
+
         if (memory > 95) healthScore -= 25
         else if (memory > 85) healthScore -= 10
         else if (memory > 75) healthScore -= 5
-        
+
         // Deduct points for SSL certificate issues
         const sslStatus = sslHealth.value
         if (sslStatus === 'invalid' || sslStatus === 'no_certificate') {
@@ -662,7 +662,7 @@ const stats = ref([
         } else if (sslStatus === 'expires_warning') {
           healthScore -= 5
         }
-        
+
         return `${Math.max(0, healthScore)}%`
       }
       return '0%'
@@ -672,21 +672,21 @@ const stats = ref([
       if (systemHealth.value?.score !== undefined) {
         return systemHealth.value.score
       }
-      
+
       // Fallback to basic Gateway metrics calculation
       if (currentMetrics.value?.system) {
         const cpu = currentMetrics.value.system.cpu_usage || 0
         const memory = currentMetrics.value.system.memory_usage || 0
         let healthScore = 100
-        
+
         if (cpu > 90) healthScore -= 30
         else if (cpu > 75) healthScore -= 15
         else if (cpu > 60) healthScore -= 5
-        
+
         if (memory > 95) healthScore -= 25
         else if (memory > 85) healthScore -= 10
         else if (memory > 75) healthScore -= 5
-        
+
         return Math.max(0, healthScore)
       }
       return 0
@@ -702,27 +702,27 @@ const stats = ref([
           { name: 'Metrics Flow', status: 'unknown', value: 'N/A' }
         ]
       }
-      
+
       const cpu = currentMetrics.value.system.cpu_usage || 0
       const memory = currentMetrics.value.system.memory_usage || 0
       const sslStatus = sslHealth.value
-      
+
       const details = []
-      
+
       // CPU Health
       details.push({
         name: 'CPU Usage',
         status: cpu <= 60 ? 'good' : cpu <= 75 ? 'warning' : cpu <= 90 ? 'critical' : 'error',
         value: `${cpu.toFixed(1)}%`
       })
-      
-      // Memory Health  
+
+      // Memory Health
       details.push({
         name: 'Memory Usage',
         status: memory <= 75 ? 'good' : memory <= 85 ? 'warning' : memory <= 95 ? 'critical' : 'error',
         value: `${memory.toFixed(1)}%`
       })
-      
+
       // SSL Health
       let sslStatusText = 'Valid'
       let sslHealthStatus = 'good'
@@ -736,21 +736,21 @@ const stats = ref([
         sslStatusText = 'Expires Warning'
         sslHealthStatus = 'warning'
       }
-      
+
       details.push({
         name: 'SSL Certificate',
         status: sslHealthStatus,
         value: sslStatusText
       })
-      
+
       // VPN Service Health (based on active interfaces)
       const agentSummary = agentMetrics.value?.summary?.value
       const connectedAgents = currentMetrics.value.system.connected_agents || 0
       const totalInterfaces = agentSummary?.total_interfaces || 0
-      
+
       let vpnStatus = 'good'
       let vpnValue = 'Active'
-      
+
       if (connectedAgents === 0) {
         vpnStatus = 'critical'
         vpnValue = 'Inactive'
@@ -761,22 +761,22 @@ const stats = ref([
         vpnStatus = 'good'
         vpnValue = 'Active'
       }
-      
+
       details.push({
         name: 'VPN Service',
         status: vpnStatus,
         value: vpnValue
       })
-      
+
       // Metrics Flow Health
       const vpnAggregated = agentMetrics.value?.aggregatedVpn?.value
       let metricsFlowStatus = 'unknown'
       let metricsFlowValue = 'N/A'
-      
+
       if (vpnAggregated?.metrics_flow) {
         const secondsSince = vpnAggregated.metrics_flow.seconds_since_update
         const isHealthy = vpnAggregated.metrics_flow.healthy
-        
+
         if (isHealthy && secondsSince <= 30) {
           metricsFlowStatus = 'good'
           metricsFlowValue = `${secondsSince}s ago`
@@ -785,13 +785,13 @@ const stats = ref([
           metricsFlowValue = 'Disconnected'
         }
       }
-      
+
       details.push({
         name: 'Metrics Flow',
         status: metricsFlowStatus,
         value: metricsFlowValue
       })
-      
+
       return details
     }),
     change: null,
@@ -835,7 +835,7 @@ const getLatencyApiUrl = () => {
 const updateLatencyData = async () => {
   try {
     const data = await apiRequest('/api/v1/latency')
-      
+
       // New API structure: { results: [...], timestamp: ..., status: "success" }
       if (data.status === 'success' && data.results) {
         // Update latency providers in Network card (index 3)
@@ -844,12 +844,12 @@ const updateLatencyData = async () => {
             // Map provider icon names to provider names from the API
             const providerMap = {
               'microsoft': 'microsoft',
-              'google': 'google', 
+              'google': 'google',
               'cloudflare': 'cloudflare'
             }
             const providerName = providerMap[provider.icon]
             const result = data.results.find(r => r.provider === providerName)
-            
+
             if (result && result.success) {
               provider.latency = `${Math.round(result.latency_ms)}ms`
               provider.loading = false
@@ -883,24 +883,24 @@ const updateLatencyData = async () => {
 // Refresh all dashboard data
 const refreshAllData = async () => {
   if (isRefreshing.value) return
-  
+
   isRefreshing.value = true
-  
+
   try {
     // Refresh latency data
     await updateLatencyData()
-    
+
     // Reset network measurement for fresh calculation
     if (window.previousNetworkMeasurement) {
       delete window.previousNetworkMeasurement
     }
-    
+
     // Trigger a fresh metrics update
     // The useRealtimeMetrics composable will automatically refresh WebSocket data
-    
+
     // Small delay to show the refresh animation
     await new Promise(resolve => setTimeout(resolve, 500))
-    
+
   } catch (error) {
     console.error('Failed to refresh dashboard data:', error)
   } finally {
@@ -912,10 +912,10 @@ const refreshAllData = async () => {
 onMounted(() => {
   // Initial fetch
   updateLatencyData()
-  
+
   // Update every 60 seconds
   const latencyInterval = setInterval(updateLatencyData, 300000) // 5 minutes to match backend
-  
+
   // Cleanup on unmount
   onUnmounted(() => {
     clearInterval(latencyInterval)
@@ -928,10 +928,10 @@ watch(currentMetrics, (newMetrics) => {
     // Update system health
     const healthScore = calculateHealthScore(newMetrics.system)
     // No need to manually update stats - computed properties handle this automatically
-    
+
     // Update server list with real-time data
     updateServerListFromMetrics(newMetrics)
-    
+
     // Byte formatting function - define at scope accessible to all network metric calculations
     const formatBytes = (bytes) => {
       if (bytes < 1024) return `${bytes} B`
@@ -939,12 +939,12 @@ watch(currentMetrics, (newMetrics) => {
       if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
       return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
     }
-    
+
     // Update network throughput from real-time delta calculations
     if (newMetrics.system.network?.total_rx_bytes && newMetrics.system.network?.total_tx_bytes) {
       const currentTotalBytes = newMetrics.system.network.total_rx_bytes + newMetrics.system.network.total_tx_bytes
       const currentTime = new Date()
-      
+
       // Store previous measurement for delta calculation
       if (!window.previousNetworkMeasurement) {
         window.previousNetworkMeasurement = {
@@ -957,22 +957,22 @@ watch(currentMetrics, (newMetrics) => {
         // Calculate delta
         const byteDelta = currentTotalBytes - window.previousNetworkMeasurement.totalBytes
         const timeDelta = (currentTime - window.previousNetworkMeasurement.timestamp) / 1000 // seconds
-        
+
         if (timeDelta > 0 && byteDelta >= 0) {
           const bytesPerSecond = byteDelta / timeDelta
-          
+
           stats.value[3].splitData.rx = formatBytes(newMetrics.system.network.total_rx_bytes)
           stats.value[3].splitData.tx = formatBytes(newMetrics.system.network.total_tx_bytes)
-          
+
           // Store network throughput data for trend calculation in RealtimeMetricsPanel
           window.networkTrendData = {
             currentThroughput: bytesPerSecond,
             previousThroughput: window.lastThroughput
           }
-          
+
           window.lastThroughput = bytesPerSecond
         }
-        
+
         // Update previous measurement
         window.previousNetworkMeasurement = {
           totalBytes: currentTotalBytes,
@@ -980,7 +980,7 @@ watch(currentMetrics, (newMetrics) => {
         }
       }
     }
-    
+
     // Connected users are handled by computed properties in stats array
   }
 }, { deep: true })
@@ -990,16 +990,16 @@ const updateServerListFromMetrics = (newMetrics: any) => {
   if (recentServers.value.length === 0 || !newMetrics.system) {
     return
   }
-  
+
   // Update existing server with hybrid data (Agent VPN data + Gateway system data)
   const server = recentServers.value.find(s => s.id.includes('privycs-dev') || s.name.includes('privycs-dev'))
   if (server) {
     server.status = 'online' // If we're getting metrics, server is online
-    
+
     // Use Agent data for VPN connections (more accurate)
     const agentSummary = agentMetrics.value?.summary?.value
     server.users = agentSummary?.connected_peers || performanceMetrics.value?.vpn?.connections || 0
-    
+
     // Use Gateway data for system load (real-time)
     server.load = Math.round(newMetrics.system.cpu_usage || 0)
     server.lastSeen = new Date().toISOString()
@@ -1008,24 +1008,24 @@ const updateServerListFromMetrics = (newMetrics: any) => {
 
 // Calculate system health score
 const calculateHealthScore = (systemData: any) => {
-  
+
   let score = 100
-  
+
   // CPU impact
   if (systemData.cpu?.usage > 90) score -= 30
   else if (systemData.cpu?.usage > 75) score -= 15
   else if (systemData.cpu?.usage > 60) score -= 5
-  
+
   // Memory impact
   if (systemData.memory?.used_percent > 95) score -= 25
   else if (systemData.memory?.used_percent > 85) score -= 10
   else if (systemData.memory?.used_percent > 75) score -= 5
-  
+
   // VPN impact
   if (systemData.vpn?.active_connections === 0) score -= 10
   else if (systemData.vpn?.performance?.packet_loss_percent > 5) score -= 15
   else if (systemData.vpn?.performance?.latency_ms > 100) score -= 10
-  
+
   return Math.max(0, Math.min(100, Math.round(score)))
 }
 
@@ -1037,9 +1037,9 @@ const updateNetworkActivityFallback = () => {
   if (currentMetrics.value?.system) {
     const newActivity = []
     const timestamp = new Date().toLocaleTimeString()
-    
+
     // Add activity based on real metrics
-    
+
     if (currentMetrics.value.system.vpn?.active_connections > 0) {
       newActivity.push({
         id: Date.now(),
@@ -1048,7 +1048,7 @@ const updateNetworkActivityFallback = () => {
         time: timestamp
       })
     }
-    
+
     if (currentMetrics.value.system.cpu?.usage > 80) {
       newActivity.push({
         id: Date.now() + 1,
@@ -1057,7 +1057,7 @@ const updateNetworkActivityFallback = () => {
         time: timestamp
       })
     }
-    
+
     if (currentMetrics.value.system.memory?.used_percent > 90) {
       newActivity.push({
         id: Date.now() + 2,
@@ -1066,7 +1066,7 @@ const updateNetworkActivityFallback = () => {
         time: timestamp
       })
     }
-    
+
     networkActivity.value = newActivity.slice(0, 3) // Keep only last 3
   }
 }
@@ -1078,7 +1078,7 @@ const updateNetworkActivityFallback = () => {
 const loadDashboardStats = async () => {
   try {
     const data = await apiRequest('/api/dashboard/stats')
-    
+
     // Update stats with real data from API
     if (data.totalServers !== undefined) {
       // Computed properties handle server count automatically
@@ -1094,7 +1094,7 @@ const loadDashboardStats = async () => {
     if (data.totalTraffic) {
       // Computed properties handle traffic data automatically
     }
-    
+
   } catch (error) {
     console.warn('Failed to load dashboard stats from API, using metrics:', error)
   }
@@ -1129,15 +1129,15 @@ const loadSSLHealth = async () => {
 const loadServersData = async () => {
   try {
     const data = await apiRequest('/api/agents')
-    
+
     // Transform agent data to server format using hybrid metrics
     if (Array.isArray(data) && data.length > 0) {
       recentServers.value = data.map((agent: any) => {
         // Use Agent database data for VPN connections when available
         const agentSummary = agentMetrics.value?.summary?.value
-        const vpnConnections = agentSummary?.connected_peers || 
+        const vpnConnections = agentSummary?.connected_peers ||
                              currentMetrics.value?.vpn?.active_connections || 0
-        
+
         return {
           id: agent.id,
           name: agent.location || agent.id,
@@ -1152,19 +1152,19 @@ const loadServersData = async () => {
     } else {
       console.warn('No agents returned from Gateway API')
     }
-    
+
   } catch (error) {
     console.warn('Failed to load agents data from API:', error)
     // Only fallback if no servers were already loaded from API
     if (recentServers.value.length === 0 && currentMetrics.value?.system) {
       // Use hybrid metrics for fallback server data
       const agentSummary = agentMetrics.value?.summary?.value
-      const vpnConnections = agentSummary?.connected_peers || 
+      const vpnConnections = agentSummary?.connected_peers ||
                            performanceMetrics.value?.vpn?.connections || 0
-      
+
       recentServers.value = [{
         id: 'privycs-dev',
-        name: 'privycs-dev',  
+        name: 'privycs-dev',
         location: 'Development Server',
         status: 'online',
         users: vpnConnections,
@@ -1180,25 +1180,25 @@ onMounted(() => {
   if (!isConnected.value) {
     connect()
   }
-  
+
   // Load real data from API Gateway
   loadDashboardStats()
   loadServersData()
-  
+
   // Load SSL health status
   loadSSLHealth()
-  
+
   // Update server list every 30 seconds with hybrid data
   setInterval(() => {
     if (currentMetrics.value?.system) {
       updateServerListFromMetrics(currentMetrics.value)
     }
   }, 30000)
-  
+
   // Initialize network activity with system data
   updateNetworkActivityFallback()
   setInterval(updateNetworkActivityFallback, 30000)
-  
+
 })
 </script>
 

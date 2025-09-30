@@ -1,19 +1,19 @@
 <template>
-  <div 
+  <div
     :class="[
       'flex items-center justify-center rounded-full overflow-hidden',
       sizeClasses,
       avatarUrl ? 'bg-transparent' : 'bg-primary-500'
     ]"
   >
-    <img 
-      v-if="avatarUrl" 
-      :src="avatarUrl" 
+    <img
+      v-if="avatarUrl"
+      :src="avatarUrl"
       :alt="`${firstName} ${lastName}`"
       class="w-full h-full object-cover"
     />
-    <span 
-      v-else 
+    <span
+      v-else
       :class="[
         'font-medium text-white',
         textSizeClasses
@@ -56,7 +56,7 @@ const initials = computed(() => generateInitials(props.firstName, props.lastName
 const sizeClasses = computed(() => {
   const sizes = {
     xs: 'h-6 w-6',
-    sm: 'h-8 w-8', 
+    sm: 'h-8 w-8',
     md: 'h-12 w-12',
     lg: 'h-16 w-16',
     xl: 'h-20 w-20'

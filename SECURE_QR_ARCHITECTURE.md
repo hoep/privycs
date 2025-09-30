@@ -7,8 +7,8 @@
 ```
 Frontend                    Backend                     Agent
 --------                    -------                     -----
-                                                    
-[Generate QR]  ------>   /api/v1/peers/{id}/qr    
+
+[Generate QR]  ------>   /api/v1/peers/{id}/qr
                          1. Decrypt private key
                          2. Generate config
                          3. Create QR image
@@ -33,17 +33,17 @@ func SyncWireGuardConfigs() error {
     if err != nil {
         return err
     }
-    
+
     for _, config := range configs {
         // Extract private key from [Interface] section
         privateKey := config.Interface.PrivateKey
-        
+
         // Encrypt using agent's encryption key
         encryptedKey, err := encryption.EncryptWithAgentKey(privateKey)
         if err != nil {
             return err
         }
-        
+
         // Send to backend
         payload := PeerSyncPayload{
             InterfaceName:       config.Name,
@@ -52,13 +52,13 @@ func SyncWireGuardConfigs() error {
             Address:            config.Interface.Address,
             Peers:              config.Peers,
         }
-        
+
         err = SendToBackend("/api/v1/agent/sync", payload)
         if err != nil {
             return err
         }
     }
-    
+
     return nil
 }
 
@@ -67,7 +67,7 @@ func ReadWireGuardConfigs(dir string) ([]WgConfig, error) {
     if err != nil {
         return nil, err
     }
-    
+
     var configs []WgConfig
     for _, file := range files {
         if strings.HasSuffix(file.Name(), ".conf") {
@@ -78,7 +78,7 @@ func ReadWireGuardConfigs(dir string) ([]WgConfig, error) {
             configs = append(configs, config)
         }
     }
-    
+
     return configs, nil
 }
 ```
@@ -95,12 +95,12 @@ func GenerateQRCodeHandler(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "Unauthorized", 401)
         return
     }
-    
+
     peerID := mux.Vars(r)["id"]
-    
+
     // 2. Get peer from database
     peer := db.GetPeer(peerID)
-    
+
     // 3. Decrypt private key ON SERVER ONLY
     masterKey := os.Getenv("PRIVYCS_MASTER_KEY")
     privateKey, err := encryption.Decrypt(peer.PrivateKeyEncrypted, masterKey)
@@ -110,23 +110,23 @@ func GenerateQRCodeHandler(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "Decryption failed", 500)
         return
     }
-    
+
     // Log successful decryption for audit
     security.LogDecryptionAttempt(r.RemoteAddr, peerID, true)
-    
+
     // 4. Generate WireGuard config
     config := generateWireGuardConfig(peer, privateKey)
-    
+
     // 5. Clear private key from memory immediately
     clearString(privateKey)
-    
+
     // 6. Generate QR code as PNG image
     qrPNG, err := qrcode.Encode(config, qrcode.Medium, 256)
     if err != nil {
         http.Error(w, "QR generation failed", 500)
         return
     }
-    
+
     // 7. Return PNG image (NOT the config text!)
     w.Header().Set("Content-Type", "image/png")
     w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
@@ -140,12 +140,12 @@ func DownloadConfigHandler(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "Unauthorized", 401)
         return
     }
-    
+
     peerID := mux.Vars(r)["id"]
-    
+
     // 2. Get peer from database
     peer := db.GetPeer(peerID)
-    
+
     // 3. Decrypt private key ON SERVER ONLY
     masterKey := os.Getenv("PRIVYCS_MASTER_KEY")
     privateKey, err := encryption.Decrypt(peer.PrivateKeyEncrypted, masterKey)
@@ -154,10 +154,10 @@ func DownloadConfigHandler(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "Decryption failed", 500)
         return
     }
-    
+
     // Log successful decryption for audit
     security.LogDecryptionAttempt(r.RemoteAddr, peerID, true)
-    
+
     // 4. Generate WireGuard config
     config := fmt.Sprintf(`[Interface]
 PrivateKey = %s
@@ -185,17 +185,17 @@ PersistentKeepalive = %d
         time.Now().Format(time.RFC3339),
         peer.Name,
     )
-    
+
     // 5. Clear private key from memory immediately
     clearString(privateKey)
-    
+
     // 6. Return as downloadable .conf file
     filename := fmt.Sprintf("wg-client-%s.conf", peer.Name)
     w.Header().Set("Content-Type", "text/plain; charset=utf-8")
     w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filename))
     w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, private")
     w.Header().Set("X-Content-Type-Options", "nosniff")
-    
+
     w.Write([]byte(config))
 }
 ```
@@ -208,19 +208,19 @@ PersistentKeepalive = %d
   <div v-if="showQR" class="qr-modal">
     <div class="qr-container">
       <h3>Scan QR Code with WireGuard App</h3>
-      
+
       <!-- QR Code as image from backend -->
       <img :src="qrImageUrl" alt="WireGuard Config QR" />
-      
+
       <!-- Security notice -->
       <p class="security-notice">
-        🔒 This QR code contains sensitive credentials. 
+        🔒 This QR code contains sensitive credentials.
         Do not share or screenshot.
       </p>
-      
+
       <!-- Auto-close timer -->
       <p>Auto-closing in {{ countdown }} seconds...</p>
-      
+
       <!-- Alternative download option -->
       <button @click="downloadConfig">
         Download .conf file instead
@@ -249,19 +249,19 @@ async function generateQR() {
         'Authorization': `Bearer ${token}`,
       }
     })
-    
+
     if (!response.ok) {
       throw new Error('Failed to generate QR code')
     }
-    
+
     // Create blob URL for the image
     const blob = await response.blob()
     qrImageUrl.value = URL.createObjectURL(blob)
     showQR.value = true
-    
+
     // Auto-close after 60 seconds for security
     startCountdown()
-    
+
   } catch (error) {
     console.error('QR generation failed:', error)
   }
@@ -275,14 +275,14 @@ async function downloadConfig() {
         'Authorization': `Bearer ${token}`,
       }
     })
-    
+
     if (!response.ok) {
       throw new Error('Failed to generate config file')
     }
-    
+
     // Get the .conf file as blob
     const blob = await response.blob()
-    
+
     // Extract filename from Content-Disposition header if available
     const contentDisposition = response.headers.get('Content-Disposition')
     let filename = `peer-${props.peerId}.conf`
@@ -292,23 +292,23 @@ async function downloadConfig() {
         filename = match[1]
       }
     }
-    
+
     // Create download link
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
     a.download = filename
     a.click()
-    
+
     // Clean up
     URL.revokeObjectURL(url)
-    
+
     // Log download for user feedback
     console.log(`Config file downloaded: ${filename}`)
-    
+
     // Optional: Show success notification
     showNotification('Config file downloaded successfully', 'success')
-    
+
   } catch (error) {
     console.error('Config download failed:', error)
     showNotification('Failed to download config file', 'error')
@@ -362,9 +362,9 @@ CREATE TABLE security_audit_log (
 );
 
 -- Log every QR/config generation
-INSERT INTO security_audit_log 
+INSERT INTO security_audit_log
 (user_id, action, resource_type, resource_id, ip_address, success)
-VALUES 
+VALUES
 (?, 'generate_qr_code', 'peer', ?, ?, true);
 ```
 
@@ -374,13 +374,13 @@ VALUES
 func RequireRecentAuth(next http.HandlerFunc) http.HandlerFunc {
     return func(w http.ResponseWriter, r *http.Request) {
         session := GetSession(r)
-        
+
         // Require auth within last 15 minutes for QR generation
         if time.Since(session.LastAuth) > 15*time.Minute {
             http.Error(w, "Please re-authenticate", 401)
             return
         }
-        
+
         next(w, r)
     }
 }
@@ -392,10 +392,10 @@ func RequireRecentAuth(next http.HandlerFunc) http.HandlerFunc {
 // Agent reads configs every 5 minutes
 func (a *Agent) StartConfigSync() {
     ticker := time.NewTicker(5 * time.Minute)
-    
+
     for range ticker.C {
         configs := ReadWireGuardConfigs("/etc/wireguard")
-        
+
         for _, config := range configs {
             // Only sync if changed
             hash := HashConfig(config)

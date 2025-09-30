@@ -113,5 +113,5 @@ dev/
 # UI Templates (commercial license - not to be committed)
 ui-templates/
 
-# Deprecated codebase - moved from active development  
+# Deprecated codebase - moved from active development
 .deprecated/

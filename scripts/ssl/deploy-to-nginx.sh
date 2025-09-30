@@ -59,13 +59,13 @@ NGINX_CONFIG="/etc/nginx/sites-available/privycs"
 if [[ -f "$NGINX_CONFIG" ]]; then
     # Create backup
     sudo cp "$NGINX_CONFIG" "$NGINX_CONFIG.backup.$(date +%s)"
-    
+
     # Update certificate paths in Nginx config
     sudo sed -i \
         -e "s|ssl_certificate .*|ssl_certificate $NGINX_CERT_DIR/$DOMAIN.crt;|" \
         -e "s|ssl_certificate_key .*|ssl_certificate_key $NGINX_CERT_DIR/$DOMAIN.key;|" \
         "$NGINX_CONFIG"
-    
+
     log "Nginx configuration updated"
 else
     log "WARNING: Nginx configuration file not found at $NGINX_CONFIG"
@@ -87,7 +87,7 @@ if command -v openssl >/dev/null 2>&1; then
     CERT_INFO=$(sudo openssl x509 -in "$NGINX_CERT_DIR/$DOMAIN.crt" -text -noout)
     EXPIRY_DATE=$(echo "$CERT_INFO" | grep "Not After" | cut -d: -f2- | xargs)
     SUBJECT=$(echo "$CERT_INFO" | grep "Subject:" | cut -d: -f2- | xargs)
-    
+
     log "Certificate deployed successfully!"
     log "Subject: $SUBJECT"
     log "Expires: $EXPIRY_DATE"

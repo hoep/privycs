@@ -3,7 +3,7 @@
     <MenuButton
       class="flex items-center gap-2 p-2 rounded-md hover:bg-surface-secondary/80 dark:hover:bg-white/10 transition-colors"
     >
-      <UserAvatar 
+      <UserAvatar
         :first-name="authStore.user?.firstName || authStore.user?.first_name || ''"
         :last-name="authStore.user?.lastName || authStore.user?.last_name || ''"
         :avatar="authStore.user?.avatar || null"
@@ -11,7 +11,7 @@
       />
       <ChevronDownIcon class="h-4 w-4 text-text-secondary" />
     </MenuButton>
-    
+
     <Transition
       enter-active-class="transition ease-out duration-100"
       enter-from-class="transform opacity-0 scale-95"
@@ -27,7 +27,7 @@
           <p class="text-sm font-medium text-text">{{ userName }}</p>
           <p class="text-xs text-text-secondary truncate">{{ userEmail }}</p>
         </div>
-        
+
         <div class="py-1">
           <MenuItem v-slot="{ active }">
             <button
@@ -41,7 +41,7 @@
               User Settings
             </button>
           </MenuItem>
-          
+
           <MenuItem v-slot="{ active }">
             <button
               @click="() => { toggleTheme(); close(); }"
@@ -56,7 +56,7 @@
             </button>
           </MenuItem>
         </div>
-        
+
         <div class="py-1">
           <MenuItem v-slot="{ active }">
             <button
@@ -100,11 +100,11 @@ const { isDark, toggleTheme } = useTheme()
 const userName = computed(() => {
   const user = authStore.user
   if (!user) return 'User'
-  
+
   // Try different naming conventions (camelCase and snake_case)
   const firstName = user.firstName || user.first_name || ''
   const lastName = user.lastName || user.last_name || ''
-  
+
   if (firstName && lastName) {
     return `${firstName} ${lastName}`
   } else if (firstName) {

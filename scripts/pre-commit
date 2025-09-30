@@ -31,10 +31,10 @@ print_status() {
 # Function to check for hardcoded values (CLAUDE.md compliance)
 check_hardcoded_values() {
     echo "🔍 Checking for CLAUDE.md hardcoding violations..."
-    
+
     local violations=0
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
-    
+
     if [ -n "$go_files" ]; then
         # CLAUDE.md Critical Patterns
         declare -A critical_patterns=(
@@ -46,12 +46,12 @@ check_hardcoded_values() {
             ["192\.168\.|10\.[0-9]+\.|172\.16\."]="private IP ranges"
             ["\"0\.0\.0\.0\""]="bind-all addresses"
         )
-        
+
         # Check each critical pattern
         for pattern in "${!critical_patterns[@]}"; do
             description="${critical_patterns[$pattern]}"
             violating_files=$(echo $go_files | xargs grep -l -E "$pattern" 2>/dev/null || true)
-            
+
             if [ -n "$violating_files" ]; then
                 echo -e "${RED}❌ CLAUDE.md VIOLATION: $description${NC}"
                 for file in $violating_files; do
@@ -64,7 +64,7 @@ check_hardcoded_values() {
                 echo ""
             fi
         done
-        
+
         # Check for hardcoded passwords/secrets
         secrets_pattern="password.*=.*['\"][^'\"]*['\"]|secret.*=.*['\"][^'\"]*['\"]|token.*=.*['\"][^'\"]*['\"]"
         for file in $go_files; do
@@ -73,7 +73,7 @@ check_hardcoded_values() {
                 violations=$((violations + 1))
             fi
         done
-        
+
         # Show remediation guidance if violations found
         if [ $violations -gt 0 ]; then
             echo -e "${YELLOW}📋 REMEDIATION GUIDANCE:${NC}"
@@ -85,7 +85,7 @@ check_hardcoded_values() {
             return 1
         fi
     fi
-    
+
     echo -e "${GREEN}✅ No CLAUDE.md hardcoding violations found${NC}"
     return 0
 }
@@ -94,33 +94,33 @@ check_hardcoded_values() {
 check_commit_message() {
     # Get the commit message
     commit_msg=$(cat "$1" 2>/dev/null || echo "")
-    
+
     # Check for emojis (CLAUDE.md absolute prohibition)
     if echo "$commit_msg" | grep -E "[\U0001F600-\U0001F64F]|[\U0001F300-\U0001F5FF]|[\U0001F680-\U0001F6FF]|[\U0001F1E0-\U0001F1FF]|[\U0001F900-\U0001F9FF]|[\U0001F018-\U0001F270]|🚀|✅|🔥|📚" > /dev/null; then
         echo -e "${RED}❌ CLAUDE.md VIOLATION: No emojis allowed in commit messages!${NC}"
         echo "Current commit message contains prohibited emojis."
         return 1
     fi
-    
+
     return 0
 }
 
 # Function to run Go formatting
 run_go_format() {
     echo "🔧 Formatting Go code..."
-    
+
     # Get list of Go files to check
     go_files=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | tr '\n' ' ')
-    
+
     if [ -n "$go_files" ]; then
         # Format code
         gofmt -s -w $go_files
         goimports -w $go_files 2>/dev/null || true
-        
+
         # Add formatted files back to staging
         git add $go_files
     fi
-    
+
     return 0
 }
 
@@ -129,7 +129,7 @@ run_linting() {
     echo "🔍 Running Go vet..."
     go vet ./...
     print_status $? "Go vet"
-    
+
     # Run golangci-lint if available
     if command -v golangci-lint > /dev/null; then
         echo "🔍 Running golangci-lint..."
@@ -143,7 +143,7 @@ run_linting() {
 # Function to run security scan
 run_security_scan() {
     echo "🔒 Running security scan..."
-    
+
     # Run gosec if available
     if command -v gosec > /dev/null; then
         gosec -quiet ./...
@@ -151,7 +151,7 @@ run_security_scan() {
     else
         echo -e "${YELLOW}⚠️  gosec not found. Install with: go install github.com/securecodewarrior/gosec/v2/cmd/gosec@latest${NC}"
     fi
-    
+
     # Run govulncheck if available
     if command -v govulncheck > /dev/null; then
         govulncheck ./...
@@ -164,30 +164,30 @@ run_security_scan() {
 # Function to run tests
 run_tests() {
     echo "🧪 Running tests..."
-    
+
     # Run unit tests with coverage
     go test -short -race ./...
     test_result=$?
     print_status $test_result "Unit tests"
-    
+
     if [ $test_result -ne 0 ]; then
         echo -e "${RED}❌ Tests failed. Commit aborted.${NC}"
         return 1
     fi
-    
+
     return 0
 }
 
 # Function to check test coverage
 check_coverage() {
     echo "📊 Checking test coverage..."
-    
+
     # Run tests with coverage
     go test -short -race -coverprofile=temp_coverage.out ./... > /dev/null 2>&1
     if [ -f temp_coverage.out ]; then
         coverage=$(go tool cover -func=temp_coverage.out | grep total | awk '{print $3}' | sed 's/%//')
         rm temp_coverage.out
-        
+
         # CLAUDE.md requirement: 80% coverage minimum
         if (( $(echo "$coverage < 80" | bc -l) )); then
             echo -e "${RED}❌ Test coverage is $coverage% (minimum 80% required by CLAUDE.md)${NC}"
@@ -196,18 +196,18 @@ check_coverage() {
             echo -e "${GREEN}✅ Test coverage: $coverage%${NC}"
         fi
     fi
-    
+
     return 0
 }
 
 # Function to validate Go modules
 validate_modules() {
     echo "📦 Validating Go modules..."
-    
+
     go mod tidy
     go mod verify
     print_status $? "Go modules validation"
-    
+
     # Check if go.mod or go.sum changed
     if git diff --name-only | grep -E "go\.(mod|sum)$" > /dev/null; then
         git add go.mod go.sum
@@ -218,15 +218,15 @@ validate_modules() {
 # Function to check for TODO comments with JIRA tickets (CLAUDE.md compliance)
 check_todos() {
     echo "📝 Checking TODO comments..."
-    
+
     # Find TODO comments without JIRA references
     todos_without_jira=$(git diff --cached | grep -E "TODO|FIXME|HACK" | grep -v -E "TODO: [A-Z]+-[0-9]+" | head -3)
-    
+
     if [ -n "$todos_without_jira" ]; then
         echo -e "${YELLOW}⚠️  Warning: TODO comments should reference JIRA tickets (TODO: PRIV-123)${NC}"
         echo "$todos_without_jira"
     fi
-    
+
     return 0
 }
 
@@ -234,32 +234,32 @@ check_todos() {
 main() {
     echo "🚀 Privycs Quality Gates Enforcement"
     echo "=====================================\n"
-    
+
     # Check hardcoded values (CLAUDE.md compliance)
     check_hardcoded_values || exit 1
-    
+
     # Format Go code
     run_go_format || exit 1
-    
+
     # Validate modules
     validate_modules || exit 1
-    
+
     # Run linting
     run_linting || exit 1
-    
+
     # Run security scan
     run_security_scan || exit 1
-    
+
     # Check TODO comments
     check_todos
-    
+
     # Run tests (only if there are Go files in the commit)
     go_files_in_commit=$(git diff --cached --name-only --diff-filter=ACM | grep '\.go$' | wc -l)
     if [ "$go_files_in_commit" -gt 0 ]; then
         run_tests || exit 1
         check_coverage || exit 1
     fi
-    
+
     echo ""
     echo -e "${GREEN}🎉 All quality gates passed! Commit allowed.${NC}"
     echo -e "${GREEN}✅ CLAUDE.md compliance verified${NC}"

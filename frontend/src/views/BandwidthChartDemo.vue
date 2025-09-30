@@ -3,7 +3,7 @@
     <h1 class="text-3xl font-bold text-gray-900 dark:text-white">
       Dual-Ring Bandwidth Chart Demo
     </h1>
-    
+
     <!-- Theme Toggle -->
     <div class="flex items-center space-x-4">
       <button
@@ -12,7 +12,7 @@
       >
         {{ isDark ? '☀️ Light Mode' : '🌙 Dark Mode' }}
       </button>
-      
+
       <button
         @click="toggleAnimation"
         class="px-4 py-2 rounded-lg bg-blue-200 dark:bg-blue-700 text-blue-900 dark:text-blue-100"
@@ -23,7 +23,7 @@
 
     <!-- Demo Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      
+
       <!-- Low Traffic -->
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
         <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
@@ -117,7 +117,7 @@
       <h3 class="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
         Traffic Controls
       </h3>
-      
+
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Upload Control -->
         <div>
@@ -214,18 +214,18 @@ let animationInterval: number | null = null
 
 const startRealtimeSimulation = () => {
   if (!isAnimated.value) return
-  
+
   animationInterval = setInterval(() => {
     const time = Date.now() / 1000
-    
+
     // Simulate varying traffic with sine waves
     realtimeTraffic.upload = Math.abs(
-      Math.sin(time * 0.5) * 20 * 1024 * 1024 + 
+      Math.sin(time * 0.5) * 20 * 1024 * 1024 +
       Math.sin(time * 1.2) * 5 * 1024 * 1024
     )
-    
+
     realtimeTraffic.download = Math.abs(
-      Math.cos(time * 0.3) * 60 * 1024 * 1024 + 
+      Math.cos(time * 0.3) * 60 * 1024 * 1024 +
       Math.sin(time * 0.8) * 20 * 1024 * 1024
     )
   }, 100) // Update every 100ms
@@ -260,17 +260,17 @@ const toggleAnimation = () => {
 
 const formatBytes = (bytes: number): string => {
   if (bytes === 0) return '0 B/s'
-  
+
   const units = ['B/s', 'KB/s', 'MB/s', 'GB/s']
   const factor = 1024
   let size = bytes
   let unitIndex = 0
-  
+
   while (size >= factor && unitIndex < units.length - 1) {
     size /= factor
     unitIndex++
   }
-  
+
   return `${size.toFixed(1)} ${units[unitIndex]}`
 }
 
@@ -279,7 +279,7 @@ onMounted(() => {
   // Check for system dark mode preference
   isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches
   toggleDarkMode()
-  
+
   if (isAnimated.value) {
     startRealtimeSimulation()
   }

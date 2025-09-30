@@ -33,14 +33,14 @@
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border-secondary'
             ]"
           >
-            <component 
-              :is="tab.icon" 
+            <component
+              :is="tab.icon"
               :class="[
                 'mr-2 h-5 w-5',
                 activeTab === tab.id
                   ? 'text-primary-500 dark:text-primary-400'
                   : 'text-text-tertiary group-hover:text-text-secondary'
-              ]" 
+              ]"
             />
             {{ tab.name }}
           </button>
@@ -51,7 +51,7 @@
     <!-- Content -->
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       <div class="divide-y divide-border">
-        
+
         <!-- Profile Settings -->
         <div v-if="activeTab === 'profile'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
           <div class="px-4 sm:px-0">
@@ -62,27 +62,27 @@
           <form @submit.prevent="saveProfile" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Avatar Section -->
                 <div class="col-span-full">
                   <label class="block text-sm/6 font-medium text-text">Photo</label>
                   <div class="mt-2 flex items-center gap-x-3">
-                    <UserAvatar 
-                      :first-name="user?.firstName" 
-                      :last-name="user?.lastName" 
+                    <UserAvatar
+                      :first-name="user?.firstName"
+                      :last-name="user?.lastName"
                       :avatar="user?.avatar || null"
                       size="md"
                     />
                     <div class="flex gap-x-2">
-                      <input 
-                        ref="fileInput" 
-                        type="file" 
-                        accept="image/*" 
-                        @change="handleFileSelect" 
+                      <input
+                        ref="fileInput"
+                        type="file"
+                        accept="image/*"
+                        @change="handleFileSelect"
                         class="hidden"
                       />
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         @click="$refs.fileInput.click()"
                         :disabled="isUploading"
                         class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
@@ -90,9 +90,9 @@
                         <span v-if="isUploading">Uploading...</span>
                         <span v-else>{{ avatarUrl ? 'Change' : 'Upload' }}</span>
                       </button>
-                      <button 
+                      <button
                         v-if="avatarUrl"
-                        type="button" 
+                        type="button"
                         @click="handleRemoveAvatar"
                         class="rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-tertiary"
                       >
@@ -107,13 +107,13 @@
                 <div class="sm:col-span-3">
                   <label for="first-name" class="block text-sm/6 font-medium text-text">First name</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="first-name" 
-                      id="first-name" 
-                      autocomplete="given-name" 
+                    <input
+                      type="text"
+                      name="first-name"
+                      id="first-name"
+                      autocomplete="given-name"
                       v-model="profileForm.firstName"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -122,13 +122,13 @@
                 <div class="sm:col-span-3">
                   <label for="last-name" class="block text-sm/6 font-medium text-text">Last name</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="last-name" 
-                      id="last-name" 
-                      autocomplete="family-name" 
+                    <input
+                      type="text"
+                      name="last-name"
+                      id="last-name"
+                      autocomplete="family-name"
                       v-model="profileForm.lastName"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -137,13 +137,13 @@
                 <div class="sm:col-span-4">
                   <label for="email" class="block text-sm/6 font-medium text-text">Email address</label>
                   <div class="mt-2">
-                    <input 
-                      id="email" 
-                      name="email" 
-                      type="email" 
-                      autocomplete="email" 
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      autocomplete="email"
                       v-model="profileForm.email"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -171,7 +171,7 @@
           <form @submit.prevent class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="max-w-2xl space-y-8">
-                
+
                 <!-- OAuth Notice -->
                 <div v-if="(user as any)?.oauth_enabled" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
                   <div class="flex">
@@ -196,15 +196,15 @@
                     <div>
                       <label for="current-password" class="block text-sm/6 font-medium text-text">Current password</label>
                       <div class="mt-2 relative">
-                        <input 
-                          :type="showCurrentPassword ? 'text' : 'password'" 
-                          name="current-password" 
+                        <input
+                          :type="showCurrentPassword ? 'text' : 'password'"
+                          name="current-password"
                           id="current-password"
                           v-model="currentPassword"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                           placeholder="Enter current password to enable changes"
                         />
-                        <button 
+                        <button
                           type="button"
                           @click="showCurrentPassword = !showCurrentPassword"
                           class="absolute inset-y-0 right-0 pr-3 flex items-center"
@@ -215,22 +215,22 @@
                       </div>
                       <p class="mt-1 text-xs text-text-secondary">Required to authorize password changes</p>
                     </div>
-                    
+
                     <!-- New Password -->
                     <div>
                       <label for="new-password" class="block text-sm/6 font-medium text-text">New password</label>
                       <div class="mt-2 flex gap-2">
                         <div class="relative flex-1">
-                          <input 
-                            :type="showNewPassword ? 'text' : 'password'" 
-                            name="new-password" 
+                          <input
+                            :type="showNewPassword ? 'text' : 'password'"
+                            name="new-password"
                             id="new-password"
                             v-model="newPassword"
                             :disabled="!currentPassword"
-                            class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed" 
+                            class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed"
                             placeholder="Enter new password"
                           />
-                          <button 
+                          <button
                             type="button"
                             @click="showNewPassword = !showNewPassword"
                             class="absolute inset-y-0 right-0 pr-3 flex items-center"
@@ -250,27 +250,27 @@
                       </div>
                       <p class="mt-1 text-xs text-text-secondary">Click "Check" to verify security against known breaches</p>
                     </div>
-                    
+
                     <!-- Confirm New Password -->
                     <div>
                       <label for="confirm-password" class="block text-sm/6 font-medium text-text">Confirm new password</label>
                       <div class="mt-2 flex gap-2">
                         <div class="relative flex-1">
-                          <input 
-                            :type="showConfirmPassword ? 'text' : 'password'" 
-                            name="confirm-password" 
+                          <input
+                            :type="showConfirmPassword ? 'text' : 'password'"
+                            name="confirm-password"
                             id="confirm-password"
                             v-model="confirmPassword"
                             :disabled="!currentPassword"
                             :class="[
                               'block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border placeholder:text-text-tertiary focus:outline-none focus:ring-2 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed',
-                              passwordsMatch ? 'border-green-500 focus:ring-green-500 focus:border-green-500' : 
+                              passwordsMatch ? 'border-green-500 focus:ring-green-500 focus:border-green-500' :
                               (confirmPassword && newPassword && !passwordsMatch) ? 'border-red-500 focus:ring-red-500 focus:border-red-500' :
                               'border-border focus:ring-primary-500 focus:border-primary-500'
                             ]"
                             placeholder="Confirm new password"
                           />
-                          <button 
+                          <button
                             type="button"
                             @click="showConfirmPassword = !showConfirmPassword"
                             class="absolute inset-y-0 right-0 pr-3 flex items-center"
@@ -285,12 +285,12 @@
                         </div>
                       </div>
                       <p class="mt-1 text-xs" :class="passwordsMatch && confirmPassword && newPassword ? 'text-green-600' : (confirmPassword && newPassword && !passwordsMatch) ? 'text-red-600' : 'text-text-secondary'">
-                        {{ passwordsMatch && confirmPassword && newPassword ? 'Passwords match' : 
-                           (confirmPassword && newPassword && !passwordsMatch) ? 'Passwords do not match' : 
+                        {{ passwordsMatch && confirmPassword && newPassword ? 'Passwords match' :
+                           (confirmPassword && newPassword && !passwordsMatch) ? 'Passwords do not match' :
                            'Re-enter your new password' }}
                       </p>
                     </div>
-                    
+
                     <!-- Save Button -->
                     <div class="pt-4">
                       <button
@@ -309,7 +309,7 @@
                 <div v-if="!(user as any)?.oauth_enabled">
                   <h3 class="text-sm/6 font-semibold text-text">Two-Factor Authentication (TOTP)</h3>
                   <p class="mt-1 text-sm/6 text-text-secondary">Add an extra layer of security using Google Authenticator or similar TOTP apps</p>
-                  
+
                   <!-- TOTP Status -->
                   <div v-if="!showTOTPSetup" class="mt-4 p-4 rounded-lg border" :class="totpStatus.enabled ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800' : 'bg-yellow-50 border-yellow-200 dark:bg-yellow-900/20 dark:border-yellow-800'">
                     <div class="flex">
@@ -373,7 +373,7 @@
                         <span class="flex items-center justify-center w-6 h-6 rounded-full bg-primary-600 text-white text-xs font-medium">1</span>
                         <span>Scan QR Code with your authenticator app</span>
                       </div>
-                      
+
                       <div v-if="totpSetupData" class="text-center">
                         <div class="mb-4 flex justify-center">
                           <img :src="totpSetupData.qr_code_url" alt="TOTP QR Code" class="w-48 h-48 border border-border rounded-lg" />
@@ -561,7 +561,7 @@
           <form class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="max-w-2xl space-y-8">
-                
+
                 <!-- Theme -->
                 <div class="flex items-center justify-between">
                   <div>
@@ -652,7 +652,7 @@
           <form class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="max-w-2xl space-y-10">
-                
+
                 <!-- Email Notifications -->
                 <fieldset>
                   <legend class="text-sm/6 font-semibold text-text">By Email</legend>
@@ -671,7 +671,7 @@
                         <p class="text-text-secondary">Important security events and login attempts</p>
                       </div>
                     </div>
-                    
+
                     <div class="flex gap-3">
                       <div class="flex h-6 shrink-0 items-center">
                         <div class="group grid size-4 grid-cols-1">
@@ -758,13 +758,13 @@
     <!-- Password Security Check Modal -->
     <TransitionRoot as="template" :show="showPasswordModal">
       <Dialog class="relative z-50" @close="showPasswordModal = false">
-        <TransitionChild 
-          as="template" 
-          enter="ease-out duration-300" 
-          enter-from="opacity-0" 
-          enter-to="" 
-          leave="ease-in duration-200" 
-          leave-from="" 
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to=""
+          leave="ease-in duration-200"
+          leave-from=""
           leave-to="opacity-0"
         >
           <div class="fixed inset-0 bg-gray-900/50 transition-opacity" />
@@ -772,13 +772,13 @@
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
-            <TransitionChild 
-              as="template" 
-              enter="ease-out duration-300" 
-              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" 
-              enter-to=" translate-y-0 sm:scale-100" 
-              leave="ease-in duration-200" 
-              leave-from=" translate-y-0 sm:scale-100" 
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to=" translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from=" translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
@@ -804,16 +804,16 @@
                   </div>
                 </div>
                 <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
-                  <button 
-                    type="button" 
-                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 sm:col-start-2" 
+                  <button
+                    type="button"
+                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 sm:col-start-2"
                     @click="showPasswordModal = false"
                   >
                     Got it
                   </button>
-                  <button 
-                    type="button" 
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text ring-1 ring-border hover:bg-surface-tertiary sm:col-start-1 sm:mt-0" 
+                  <button
+                    type="button"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text ring-1 ring-border hover:bg-surface-tertiary sm:col-start-1 sm:mt-0"
                     @click="showPasswordModal = false"
                   >
                     Close
@@ -905,7 +905,7 @@ const isSaving = ref(false)
 // Timezone modal state
 const showTimezoneModal = ref(false)
 
-// Password change state  
+// Password change state
 const currentPassword = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
@@ -923,9 +923,9 @@ const passwordsMatch = computed(() => {
 })
 
 const canChangePassword = computed(() => {
-  return currentPassword.value && 
-         newPassword.value && 
-         confirmPassword.value && 
+  return currentPassword.value &&
+         newPassword.value &&
+         confirmPassword.value &&
          passwordsMatch.value &&
          !isChangingPassword.value
 })
@@ -946,18 +946,18 @@ const loadSettings = async () => {
   isLoading.value = true
   try {
     const data = await apiRequest('/api/v1/user/settings')
-    
+
     if (data.success && data.settings) {
       // Merge API settings with defaults
       Object.assign(settings.value, data.settings)
-      
+
       // Sync session timeout with localStorage for inactivity detector
       if (settings.value.session_timeout !== null) {
         localStorage.setItem('session-timeout', settings.value.session_timeout.toString())
       } else {
         localStorage.setItem('session-timeout', 'never')
       }
-      
+
       // Restart inactivity timer with loaded timeout
       if (window.restartInactivityTimer) {
         window.restartInactivityTimer()
@@ -983,7 +983,7 @@ const saveSettings = async (updates) => {
       method: 'PATCH',
       body: JSON.stringify(updates)
     })
-    
+
     if (data.success) {
       // Update localStorage for session timeout if changed
       if (updates.session_timeout !== undefined) {
@@ -992,13 +992,13 @@ const saveSettings = async (updates) => {
         } else {
           localStorage.setItem('session-timeout', 'never')
         }
-        
+
         // Restart inactivity timer
         if (window.restartInactivityTimer) {
           window.restartInactivityTimer()
         }
       }
-      
+
       addToast({
         type: 'success',
         title: 'Settings Saved',
@@ -1025,7 +1025,7 @@ const saveAllSettings = async () => {
       method: 'PUT',
       body: JSON.stringify(settings.value)
     })
-    
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -1069,19 +1069,19 @@ const checkNewPasswordSecurity = async () => {
     const hashBuffer = await crypto.subtle.digest('SHA-1', data)
     const hashArray = new Uint8Array(hashBuffer)
     const hashHex = Array.from(hashArray).map(byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase()
-    
+
     // Use k-anonymity: send only first 5 characters of hash
     const prefix = hashHex.substring(0, 5)
     const suffix = hashHex.substring(5)
-    
+
     // Call HaveIBeenPwned API
     const response = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`)
     const text = await response.text()
-    
+
     // Check if our password hash suffix appears in the results
     const lines = text.split('\n')
     let breachCount = 0
-    
+
     for (const line of lines) {
       const [hashSuffix, count] = line.trim().split(':')
       if (hashSuffix === suffix) {
@@ -1089,11 +1089,11 @@ const checkNewPasswordSecurity = async () => {
         break
       }
     }
-    
+
     passwordCheckResult.value = {
       secure: breachCount === 0,
       breachCount,
-      message: breachCount === 0 
+      message: breachCount === 0
         ? 'Great! This password has not been found in any known data breaches.'
         : `Warning! This password has been compromised in data breaches.`
     }
@@ -1136,7 +1136,7 @@ const changePassword = async () => {
       currentPassword.value = ''
       newPassword.value = ''
       confirmPassword.value = ''
-      
+
       addToast({
         type: 'success',
         title: 'Password Changed',
@@ -1186,7 +1186,7 @@ const verificationLoading = ref(false)
 const loadTOTPStatus = async () => {
   try {
     const data = await apiRequest('/api/v1/user/mfa/totp/status')
-    
+
     if (data.success) {
       totpStatus.value = {
         enabled: data.totp_enabled || false,
@@ -1214,8 +1214,8 @@ const generateTOTPSecret = async () => {
         email: user?.email || profileForm.value.email
       })
     })
-    
-    
+
+
     if (data.success) {
       totpSetupData.value = data
       addToast({
@@ -1259,8 +1259,8 @@ const verifyTOTPSetup = async () => {
         code: totpVerificationCode.value
       })
     })
-    
-    
+
+
     if (data.success) {
       totpSetupStep.value = 3
       await loadTOTPStatus()
@@ -1309,8 +1309,8 @@ const disableTOTP = async () => {
     const data = await apiRequest('/api/v1/user/mfa/totp/disable', {
       method: 'POST'
     })
-    
-    
+
+
     if (data.success) {
       await loadTOTPStatus()
       addToast({
@@ -1336,7 +1336,7 @@ const disableTOTP = async () => {
 const showBackupCodes = async () => {
   try {
     const data = await apiRequest('/api/v1/user/mfa/backup-codes')
-    
+
     if (data.success && data.backup_codes) {
       // Show backup codes in a modal or dedicated view
       const codes = data.backup_codes.join('\n')
@@ -1358,7 +1358,7 @@ const showBackupCodes = async () => {
 const downloadBackupCodes = () => {
   if (totpSetupData.value && totpSetupData.value.backup_codes) {
     const codes = totpSetupData.value.backup_codes.join('\n')
-    const blob = new Blob([`Privycs Backup Codes\nGenerated: ${new Date().toISOString()}\n\n${codes}\n\nImportant: Store these codes securely. Each code can only be used once.`], 
+    const blob = new Blob([`Privycs Backup Codes\nGenerated: ${new Date().toISOString()}\n\n${codes}\n\nImportant: Store these codes securely. Each code can only be used once.`],
       { type: 'text/plain' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -1368,7 +1368,7 @@ const downloadBackupCodes = () => {
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
-    
+
     addToast({
       type: 'success',
       title: 'Backup Codes Downloaded',
@@ -1383,13 +1383,13 @@ const downloadBackupCodes = () => {
 const loadProfile = async () => {
   try {
     const data = await apiRequest('/api/v1/user/profile')
-    
+
     if (data.success && data.profile) {
       // Update form with actual backend data
       profileForm.value.firstName = data.profile.firstName || data.profile.first_name || ''
       profileForm.value.lastName = data.profile.lastName || data.profile.last_name || ''
       profileForm.value.email = data.profile.email || ''
-      
+
       // Also update auth store with fresh data
       const updatedUser = {
         ...authStore.user,
@@ -1420,19 +1420,19 @@ const saveProfile = async () => {
       method: 'PUT',
       body: JSON.stringify(profileForm.value)
     })
-    
+
     if (data.success) {
       // Update auth store with new user data (both formats for compatibility)
       const updatedUser = {
         ...authStore.user,
         firstName: profileForm.value.firstName,
-        lastName: profileForm.value.lastName, 
+        lastName: profileForm.value.lastName,
         first_name: profileForm.value.firstName,
         last_name: profileForm.value.lastName,
         email: profileForm.value.email
       }
       authStore.updateUser(updatedUser)
-      
+
       addToast({
         type: 'success',
         title: 'Profile Updated',
@@ -1486,7 +1486,7 @@ const handleFileSelect = async (event) => {
   }
 }
 
-// Avatar removal handler  
+// Avatar removal handler
 const handleRemoveAvatar = async () => {
   await removeAvatar()
 }

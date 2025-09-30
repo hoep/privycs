@@ -33,7 +33,7 @@ log_message() {
     local level=$1
     local message=$2
     local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
-    
+
     case $level in
         "INFO")
             echo -e "${BLUE}[INFO]${NC} $message"
@@ -58,11 +58,11 @@ log_message() {
 send_notification() {
     local subject=$1
     local message=$2
-    
+
     if [[ -n "$NOTIFICATION_EMAIL" ]] && command -v mail >/dev/null 2>&1; then
         echo "$message" | mail -s "$subject" "$NOTIFICATION_EMAIL"
     fi
-    
+
     # Also log to syslog
     logger -t "privycs-backup" "$subject: $message"
 }
@@ -70,7 +70,7 @@ send_notification() {
 # Function to setup directories and logging
 setup_environment() {
     log_message "INFO" "Setting up backup environment..."
-    
+
     # Create backup directory
     if [[ ! -d "$BACKUP_DIR" ]]; then
         sudo mkdir -p "$BACKUP_DIR"
@@ -78,14 +78,14 @@ setup_environment() {
         sudo chmod 755 "$BACKUP_DIR"
         log_message "INFO" "Created backup directory: $BACKUP_DIR"
     fi
-    
+
     # Create log directory
     local log_dir=$(dirname "$LOG_FILE")
     if [[ ! -d "$log_dir" ]]; then
         sudo mkdir -p "$log_dir"
         sudo chmod 755 "$log_dir"
     fi
-    
+
     # Ensure log file exists and is writable
     if [[ ! -f "$LOG_FILE" ]]; then
         sudo touch "$LOG_FILE"
@@ -107,7 +107,7 @@ load_credentials() {
 # Function to test database connection
 test_database_connection() {
     log_message "INFO" "Testing database connection..."
-    
+
     export PGPASSWORD="$DB_PASSWORD"
     if pg_isready -h localhost -p 5432 -U "$DB_USER" -d "$DB_NAME" >/dev/null 2>&1; then
         log_message "SUCCESS" "Database connection test successful"
@@ -123,12 +123,12 @@ create_full_backup() {
     local backup_date=$(date '+%Y%m%d_%H%M%S')
     local backup_file="$BACKUP_DIR/privycs_full_$backup_date.sql"
     local compressed_backup="$backup_file.gz"
-    
+
     log_message "INFO" "Starting full database backup..."
     log_message "INFO" "Backup file: $compressed_backup"
-    
+
     export PGPASSWORD="$DB_PASSWORD"
-    
+
     # Create backup with custom format for better performance and features
     if pg_dump -h localhost -p 5432 -U "$DB_USER" \
         --verbose \
@@ -138,9 +138,9 @@ create_full_backup() {
         --compress=9 \
         --file="$backup_file.custom" \
         "$DB_NAME" 2>/dev/null; then
-        
+
         log_message "SUCCESS" "Custom format backup created successfully"
-        
+
         # Also create SQL backup for easier inspection
         if pg_dump -h localhost -p 5432 -U "$DB_USER" \
             --verbose \
@@ -149,23 +149,23 @@ create_full_backup() {
             --no-privileges \
             --inserts \
             "$DB_NAME" 2>/dev/null | gzip > "$compressed_backup"; then
-            
+
             log_message "SUCCESS" "SQL backup created and compressed successfully"
-            
+
             # Get backup size
             local backup_size=$(du -h "$compressed_backup" | cut -f1)
             local custom_size=$(du -h "$backup_file.custom" | cut -f1)
-            
+
             log_message "INFO" "Backup sizes - SQL: $backup_size, Custom: $custom_size"
-            
+
             # Verify backup integrity
             if verify_backup "$backup_file.custom"; then
                 log_message "SUCCESS" "Backup verification successful"
-                
+
                 # Update latest backup symlink
                 ln -sf "$compressed_backup" "$BACKUP_DIR/privycs_latest.sql.gz"
                 ln -sf "$backup_file.custom" "$BACKUP_DIR/privycs_latest.custom"
-                
+
                 return 0
             else
                 log_message "ERROR" "Backup verification failed"
@@ -184,9 +184,9 @@ create_full_backup() {
 # Function to verify backup integrity
 verify_backup() {
     local backup_file=$1
-    
+
     log_message "INFO" "Verifying backup integrity..."
-    
+
     # Use pg_restore to verify the backup without actually restoring
     if pg_restore --list "$backup_file" >/dev/null 2>&1; then
         log_message "SUCCESS" "Backup integrity verification passed"
@@ -200,23 +200,23 @@ verify_backup() {
 # Function to cleanup old backups
 cleanup_old_backups() {
     log_message "INFO" "Cleaning up backups older than $BACKUP_RETENTION_DAYS days..."
-    
+
     local deleted_count=0
-    
+
     # Find and delete old backup files
     while IFS= read -r -d '' file; do
         rm "$file"
         ((deleted_count++))
         log_message "INFO" "Deleted old backup: $(basename "$file")"
     done < <(find "$BACKUP_DIR" -name "privycs_full_*.sql.gz" -type f -mtime +$BACKUP_RETENTION_DAYS -print0 2>/dev/null)
-    
+
     # Also cleanup custom format backups
     while IFS= read -r -d '' file; do
         rm "$file"
         ((deleted_count++))
         log_message "INFO" "Deleted old backup: $(basename "$file")"
     done < <(find "$BACKUP_DIR" -name "privycs_full_*.custom" -type f -mtime +$BACKUP_RETENTION_DAYS -print0 2>/dev/null)
-    
+
     if [[ $deleted_count -gt 0 ]]; then
         log_message "SUCCESS" "Cleaned up $deleted_count old backup files"
     else
@@ -229,11 +229,11 @@ generate_backup_report() {
     local backup_status=$1
     local start_time=$2
     local end_time=$3
-    
+
     local duration=$((end_time - start_time))
     local backup_count=$(find "$BACKUP_DIR" -name "privycs_full_*.sql.gz" -type f | wc -l)
     local total_size=$(du -sh "$BACKUP_DIR" | cut -f1)
-    
+
     local report="Privycs Database Backup Report
 ========================
 
@@ -249,7 +249,7 @@ Log File: $LOG_FILE"
 
     echo "$report"
     log_message "INFO" "Backup completed in ${duration} seconds"
-    
+
     if [[ "$backup_status" == "SUCCESS" ]]; then
         send_notification "Privycs Backup Successful" "$report"
     else
@@ -261,27 +261,27 @@ Log File: $LOG_FILE"
 main() {
     local start_time=$(date +%s)
     local backup_status="FAILED"
-    
+
     log_message "INFO" "=== Privycs Database Backup Started ==="
-    
+
     # Setup environment
     if ! setup_environment; then
         log_message "ERROR" "Environment setup failed"
         exit 1
     fi
-    
+
     # Load credentials
     if ! load_credentials; then
         log_message "ERROR" "Failed to load database credentials"
         exit 1
     fi
-    
+
     # Test database connection
     if ! test_database_connection; then
         log_message "ERROR" "Database connection failed"
         exit 1
     fi
-    
+
     # Create backup
     if create_full_backup; then
         log_message "SUCCESS" "Database backup completed successfully"
@@ -290,13 +290,13 @@ main() {
         log_message "ERROR" "Database backup failed"
         exit 1
     fi
-    
+
     # Cleanup old backups
     cleanup_old_backups
-    
+
     local end_time=$(date +%s)
     generate_backup_report "$backup_status" "$start_time" "$end_time"
-    
+
     log_message "INFO" "=== Privycs Database Backup Completed ==="
 }
 

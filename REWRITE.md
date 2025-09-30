@@ -1,9 +1,9 @@
 # PRIVYCS 2.0 - CRITICAL REWRITE PLAN
 
-**Project:** Privycs Complete Architecture Rewrite  
-**Version:** 2.0.0 - ULTRATHINK COMPLIANCE  
-**Date:** 31. August 2025  
-**Status:** MANDATORY REWRITE - PRODUCTION BLOCKED  
+**Project:** Privycs Complete Architecture Rewrite
+**Version:** 2.0.0 - ULTRATHINK COMPLIANCE
+**Date:** 31. August 2025
+**Status:** MANDATORY REWRITE - PRODUCTION BLOCKED
 **Severity:** CRITICAL - SECURITY VULNERABILITIES PRESENT
 
 ---
@@ -66,19 +66,19 @@ TO:   Distributed Microservices
 MIGRATION MAP:
   Server Management (Lines 386-680):
     → services/server-registry/
-    
+
   Interface Management (Lines 1188-1817):
     → services/vpn-service/
-    
+
   Peer Management (Lines 1254-1511):
     → services/vpn-service/
-    
+
   Agent Communication (Lines 2264-2303):
     → services/agent-service/
-    
+
   SSH Deployment (Lines 2547-3156):
     → services/deployment-service/
-    
+
   System Monitoring (Lines 2304-2366):
     → services/monitoring-service/
 ```
@@ -156,10 +156,10 @@ func (e *EncryptionService) EncryptField(plaintext string) (string, error) {
     key := e.vault.GetDataEncryptionKey()
     block, _ := aes.NewCipher(key)
     gcm, _ := cipher.NewGCM(block)
-    
+
     nonce := make([]byte, gcm.NonceSize())
     io.ReadFull(rand.Reader, nonce)
-    
+
     ciphertext := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
     return base64.StdEncoding.EncodeToString(ciphertext), nil
 }
@@ -181,19 +181,19 @@ Security Implementation:
   1. mTLS between services:
      - Service mesh (Istio/Linkerd)
      - Certificate rotation
-     
+
   2. JWT + MFA:
      - TOTP implementation
      - WebAuthn/FIDO2 support
-     
+
   3. API Rate Limiting:
      - Per-user limits
      - DDoS protection
-     
+
   4. Input Validation:
      - Request validation middleware
      - SQL injection prevention
-     
+
   5. Audit Logging:
      - All security events
      - GDPR compliance logs
@@ -252,7 +252,7 @@ type PostgresServerRepository struct {
 func (r *PostgresServerRepository) Create(ctx context.Context, server *entities.Server) error {
     // Encrypt sensitive fields before storage
     encryptedSSHKey, _ := r.encryptionService.EncryptField(server.SSHKey)
-    
+
     query := `
         INSERT INTO servers (id, name, hostname, ssh_key_encrypted)
         VALUES ($1, $2, $3, $4)
@@ -276,17 +276,17 @@ Test Strategy:
     - All business logic
     - Domain entities
     - Use cases
-    
+
   Integration Tests:
     - Database operations
     - Service communication
     - API endpoints
-    
+
   E2E Tests:
     - Critical user flows
     - Security scenarios
     - Performance tests
-    
+
   Security Tests:
     - Penetration testing
     - OWASP Top 10
@@ -302,18 +302,18 @@ func TestServerUseCase_CreateServer(t *testing.T) {
     mockRepo := mocks.NewMockServerRepository()
     mockEncryption := mocks.NewMockEncryptionService()
     useCase := NewServerUseCase(mockRepo, mockEncryption)
-    
+
     server := &entities.Server{
         Name: "Test Server",
         Hostname: "test.example.com",
     }
-    
+
     mockRepo.On("Create", mock.Anything, server).Return(nil)
     mockEncryption.On("EncryptField", mock.Anything).Return("encrypted", nil)
-    
+
     // Act
     err := useCase.CreateServer(context.Background(), server)
-    
+
     // Assert
     assert.NoError(t, err)
     mockRepo.AssertExpectations(t)
@@ -343,12 +343,12 @@ jobs:
         run: |
           golangci-lint run
           # MUST PASS - no warnings allowed
-          
+
       - name: Security Scan
         run: |
           gosec ./...
           # ZERO high/critical vulnerabilities
-          
+
       - name: Test Coverage
         run: |
           go test -coverprofile=coverage.out ./...
@@ -357,7 +357,7 @@ jobs:
             echo "Coverage $coverage% is below 80%"
             exit 1
           fi
-          
+
       - name: Build
         run: |
           make build-all
@@ -371,12 +371,12 @@ Deployment Strategy:
   Development:
     - Automatic on main branch
     - Rollback on failure
-    
+
   Staging:
     - Manual approval required
     - Full integration tests
     - Performance tests
-    
+
   Production:
     - Two-person approval
     - Blue-green deployment
@@ -396,7 +396,7 @@ Deployment Strategy:
 BEGIN TRANSACTION;
 
 -- Add new encrypted columns
-ALTER TABLE vpn_schema.interfaces 
+ALTER TABLE vpn_schema.interfaces
   ADD COLUMN private_key_aes256 TEXT;
 
 ALTER TABLE vpn_schema.peers
@@ -406,7 +406,7 @@ ALTER TABLE vpn_schema.peers
 -- (Run through application layer with encryption service)
 
 -- Drop old unencrypted columns
-ALTER TABLE vpn_schema.interfaces 
+ALTER TABLE vpn_schema.interfaces
   DROP COLUMN private_key_encrypted;
 
 ALTER TABLE vpn_schema.peers
@@ -463,19 +463,19 @@ Pre-Production Checklist:
     - [ ] mTLS between services
     - [ ] Rate limiting active
     - [ ] WAF configured
-    
+
   Testing:
     - [ ] 80%+ test coverage
     - [ ] All integration tests passing
     - [ ] Performance benchmarks met
     - [ ] Security scan clean
-    
+
   Monitoring:
     - [ ] Prometheus metrics
     - [ ] Grafana dashboards
     - [ ] Alert rules configured
     - [ ] Log aggregation working
-    
+
   Documentation:
     - [ ] API documentation complete
     - [ ] Runbook created
@@ -496,13 +496,13 @@ GDPR Compliance:
   - [ ] Data portability API
   - [ ] Consent management
   - [ ] Audit logging
-  
+
 SOC 2 Type II:
   - [ ] Security controls documented
   - [ ] Access control matrix
   - [ ] Change management process
   - [ ] Incident response plan
-  
+
 ISO 27001:
   - [ ] ISMS implementation
   - [ ] Risk assessment
@@ -550,13 +550,13 @@ Go-Live Criteria:
 
 1. **Data Loss During Migration**
    - Mitigation: Complete backups, staged migration
-   
+
 2. **Service Communication Issues**
    - Mitigation: Extensive integration testing
-   
+
 3. **Performance Degradation**
    - Mitigation: Load testing, performance benchmarks
-   
+
 4. **Security Vulnerabilities**
    - Mitigation: Security-first development, penetration testing
 
@@ -610,6 +610,6 @@ Dieser Rewrite ist **NICHT OPTIONAL** sondern **MANDATORY** für Production-Read
 
 ---
 
-*Document Version: 1.0.0*  
-*Last Updated: 31. August 2025*  
+*Document Version: 1.0.0*
+*Last Updated: 31. August 2025*
 *Author: ULTRATHINK Architecture Team*

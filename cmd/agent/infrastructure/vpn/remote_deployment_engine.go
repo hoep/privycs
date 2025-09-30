@@ -2,6 +2,7 @@ package vpn
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"time"
 )
@@ -168,6 +169,12 @@ func generateDeploymentID() string {
 
 // generateAuthToken generates an authentication token
 func generateAuthToken() string {
-	// In production, this would be a secure random token
-	return fmt.Sprintf("token-%d", time.Now().Unix())
+	// Generate a secure random token
+	bytes := make([]byte, 16)
+	_, err := rand.Read(bytes)
+	if err != nil {
+		// Fallback to timestamp with nanoseconds for uniqueness
+		return fmt.Sprintf("token-%d", time.Now().UnixNano())
+	}
+	return fmt.Sprintf("token-%x", bytes)
 }

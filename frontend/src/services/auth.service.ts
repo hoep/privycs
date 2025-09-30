@@ -1,11 +1,11 @@
 // Auth Service - Privycs 2.0
 // gRPC-based authentication service
 
-import type { 
-  LoginCredentials, 
-  RegisterData, 
-  AuthResponse, 
-  User 
+import type {
+  LoginCredentials,
+  RegisterData,
+  AuthResponse,
+  User
 } from '@/types/auth'
 import { apiRequest } from '../config/api.js'
 

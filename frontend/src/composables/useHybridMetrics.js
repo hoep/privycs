@@ -5,7 +5,7 @@ import { useAgentMetrics } from './useAgentMetrics.js'
 /**
  * Vue 3 Composable for hybrid metrics combining Gateway WebSocket and Agent database data
  * Provides unified reactive data interface for dashboard components
- * 
+ *
  * Implementation features:
  * - Gateway system metrics (CPU, Memory, Network) from WebSocket
  * - Agent VPN metrics (endpoints, clients, bandwidth) from Database
@@ -19,7 +19,7 @@ export function useHybridMetrics(options = {}) {
   const config = {
     enableGatewayMetrics: options.enableGatewayMetrics !== false, // Default: true
     enableAgentMetrics: options.enableAgentMetrics !== false,     // Default: true
-    
+
     // Gateway WebSocket options
     gatewayOptions: {
       reconnectInterval: 3000,
@@ -27,7 +27,7 @@ export function useHybridMetrics(options = {}) {
       heartbeatInterval: 15000,
       ...options.gatewayOptions
     },
-    
+
     // Agent API options
     agentOptions: {
       autoRefresh: true,
@@ -37,21 +37,21 @@ export function useHybridMetrics(options = {}) {
       enableAgentStatus: true,
       ...options.agentOptions
     },
-    
+
     // Data prioritization
     preferAgentVpnData: options.preferAgentVpnData !== false, // Prefer Agent VPN data over Gateway
     fallbackToGatewayData: options.fallbackToGatewayData !== false, // Fallback if Agent unavailable
-    
+
     ...options
   }
 
   // Initialize underlying composables
-  const gatewayMetrics = config.enableGatewayMetrics ? 
-    useRealtimeMetrics(config.gatewayOptions) : 
+  const gatewayMetrics = config.enableGatewayMetrics ?
+    useRealtimeMetrics(config.gatewayOptions) :
     createNullMetrics()
-    
-  const agentMetrics = config.enableAgentMetrics ? 
-    useAgentMetrics(config.agentOptions) : 
+
+  const agentMetrics = config.enableAgentMetrics ?
+    useAgentMetrics(config.agentOptions) :
     createNullMetrics()
 
   // Hybrid state tracking
@@ -97,11 +97,11 @@ export function useHybridMetrics(options = {}) {
   const lastUpdate = computed(() => {
     const gatewayTime = hybridState.value.lastGatewayUpdate
     const agentTime = hybridState.value.lastAgentUpdate
-    
+
     if (!gatewayTime && !agentTime) return null
     if (!gatewayTime) return agentTime
     if (!agentTime) return gatewayTime
-    
+
     return gatewayTime > agentTime ? gatewayTime : agentTime
   })
 
@@ -110,7 +110,7 @@ export function useHybridMetrics(options = {}) {
     const gateway = gatewayMetrics.metrics?.value
     const agent = agentMetrics.summary?.value
     const vpnAggregated = agentMetrics.aggregatedVpn?.value
-    
+
     if (!gateway && !agent) return null
 
     // Build combined metrics structure
@@ -131,7 +131,7 @@ export function useHybridMetrics(options = {}) {
         disk_usage: gateway.system.disk_usage || 0,
         load_average: gateway.system.load_average || 0,
         uptime_seconds: gateway.system.uptime_seconds || 0,
-        
+
         // Structured system properties
         cpu: gateway.system.cpu || {
           usage_percent: gateway.system.cpu_usage || 0,
@@ -176,7 +176,7 @@ export function useHybridMetrics(options = {}) {
   const systemHealth = computed(() => {
     const gatewayHealth = gatewayMetrics.systemHealth?.value
     const agentHealth = agentMetrics.overallHealth?.value
-    
+
     if (!gatewayHealth && !agentHealth) return null
 
     // Combine health scores with intelligent weighting
@@ -197,8 +197,8 @@ export function useHybridMetrics(options = {}) {
 
     return {
       score: Math.round(combinedScore),
-      status: combinedScore > 80 ? 'excellent' : 
-              combinedScore > 60 ? 'good' : 
+      status: combinedScore > 80 ? 'excellent' :
+              combinedScore > 60 ? 'good' :
               combinedScore > 40 ? 'warning' : 'critical',
       issues: [...new Set(issues)], // Remove duplicates
       sources: {
@@ -213,7 +213,7 @@ export function useHybridMetrics(options = {}) {
     const gatewayPerf = gatewayMetrics.performanceMetrics?.value
     const agentSummary = agentMetrics.summary?.value
     const vpnAggregated = agentMetrics.aggregatedVpn?.value
-    
+
     if (!gatewayPerf && !agentSummary) return null
 
     return {
@@ -234,7 +234,7 @@ export function useHybridMetrics(options = {}) {
         connections: 0,
         throughput: '0 B/s'
       },
-      
+
       // VPN performance from Agent database (aggregated)
       vpn: buildHybridVpnPerformance(gatewayPerf?.vpn, agentSummary, vpnAggregated)
     }
@@ -244,7 +244,7 @@ export function useHybridMetrics(options = {}) {
   const currentMetrics = computed(() => {
     const base = gatewayMetrics.currentMetrics?.value
     const agent = agentMetrics.summary?.value
-    
+
     if (!base && !agent) return null
 
     return {
@@ -294,15 +294,15 @@ export function useHybridMetrics(options = {}) {
   // Control methods
   const refresh = async () => {
     const promises = []
-    
+
     if (gatewayMetrics.forceReconnect) {
       promises.push(Promise.resolve(gatewayMetrics.forceReconnect()))
     }
-    
+
     if (agentMetrics.refresh) {
       promises.push(agentMetrics.refresh())
     }
-    
+
     await Promise.allSettled(promises)
   }
 
@@ -310,7 +310,7 @@ export function useHybridMetrics(options = {}) {
     if (gatewayMetrics.disconnect) {
       gatewayMetrics.disconnect()
     }
-    
+
     if (agentMetrics.stopAutoRefresh) {
       agentMetrics.stopAutoRefresh()
     }
@@ -320,7 +320,7 @@ export function useHybridMetrics(options = {}) {
     if (gatewayMetrics.connect) {
       gatewayMetrics.connect()
     }
-    
+
     if (agentMetrics.startAutoRefresh) {
       agentMetrics.startAutoRefresh()
     }
@@ -337,17 +337,17 @@ export function useHybridMetrics(options = {}) {
   function getConnectedAgents() {
     const agentSummary = agentMetrics.summary?.value
     const gatewayData = gatewayMetrics.metrics?.value
-    
+
     // Prioritize Agent database data for accurate agent count
     if (agentSummary?.active_agents !== undefined) {
       return agentSummary.active_agents
     }
-    
+
     // Fallback to Gateway data
     if (gatewayData?.system?.connected_agents !== undefined) {
       return gatewayData.system.connected_agents
     }
-    
+
     return 0
   }
 
@@ -359,19 +359,19 @@ export function useHybridMetrics(options = {}) {
       connected_peers: agentSummary?.connected_peers || gatewayVpn?.connected_peers || 0,
       vpn_interfaces: gatewayVpn?.vpn_interfaces || [],
       total_traffic: vpnAggregated?.total_throughput_rx + vpnAggregated?.total_throughput_tx || 0,
-      
+
       performance: {
         packet_loss_percent: vpnAggregated?.total_packet_loss || gatewayVpn?.performance?.packet_loss_percent || 0,
         latency_ms: vpnAggregated?.average_latency || gatewayVpn?.performance?.latency_ms || 0,
         availability_percent: vpnAggregated?.availability_percentage || gatewayVpn?.performance?.availability_percent || 100
       },
-      
+
       traffic: {
         throughput_value: vpnAggregated?.formatted?.total_throughput || gatewayVpn?.traffic?.throughput_value || '0 B',
         throughput_unit: '/s'
       }
     }
-    
+
     return baseMetrics
   }
 
@@ -380,13 +380,13 @@ export function useHybridMetrics(options = {}) {
       connections: agentSummary?.connected_peers || gatewayVpn?.connections || 0,
       peers: agentSummary?.total_peers || gatewayVpn?.peers || 0,
       interfaces: gatewayVpn?.interfaces || [],
-      
+
       // Performance metrics prioritizing Agent data
       throughput: vpnAggregated?.formatted?.total_throughput || gatewayVpn?.throughput || '0 B/s',
       latency: vpnAggregated?.formatted?.average_latency || gatewayVpn?.latency || '0.0ms',
       packetLoss: vpnAggregated?.formatted?.packet_loss || gatewayVpn?.packetLoss || '0.0',
       availability: vpnAggregated?.formatted?.availability || gatewayVpn?.availability || '100.0%',
-      
+
       // Trends from Gateway (real-time calculation)
       throughputTrend: gatewayVpn?.throughputTrend || 'stable',
       latencyTrend: gatewayVpn?.latencyTrend || 'stable'
@@ -445,7 +445,7 @@ export function useHybridMetrics(options = {}) {
     disconnect,
     forceReconnect: refresh,
     refresh,
-    
+
     // Status helpers (hybrid)
     isHealthy: computed(() => systemHealth.value?.score > 70),
     hasMetrics: computed(() => !!metrics.value),
@@ -455,18 +455,18 @@ export function useHybridMetrics(options = {}) {
       if (connectionError.value) return 'error'
       return 'disconnected'
     }),
-    
+
     // Hybrid-specific features
     dataSourceInfo,
     hybridState: computed(() => hybridState.value),
-    
+
     // Individual source access
     gatewayMetrics: computed(() => gatewayMetrics),
     agentMetrics: computed(() => agentMetrics),
-    
+
     // Configuration
     config: computed(() => ({ ...config })),
-    
+
     // Helper functions
     getMetricColorClass: gatewayMetrics.getMetricColorClass || (() => '')
   }

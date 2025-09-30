@@ -135,15 +135,15 @@
     @apply flex flex-col w-64;
     @apply transition-all duration-300 ease-in-out;
   }
-  
+
   .sidebar {
     @apply bg-slate-100 border-r border-slate-300;
   }
-  
+
   .dark .sidebar {
     @apply bg-slate-900 border-slate-700;
   }
-  
+
   /* Mobile sidebar positioning */
   .sidebar.mobile-sidebar {
     transform: translateX(-100%);
@@ -181,11 +181,11 @@
     @apply text-slate-600 hover:text-slate-900 dark:text-text-secondary dark:hover:text-text;
     @apply transition-colors duration-200;
   }
-  
+
   .sidebar-item:hover {
     @apply bg-slate-200;
   }
-  
+
   .dark .sidebar-item:hover {
     @apply bg-slate-800;
   }
@@ -193,7 +193,7 @@
   .sidebar-item.active {
     @apply bg-primary-50 text-primary-600 border-l-4 border-primary-500;
   }
-  
+
   .dark .sidebar-item.active {
     @apply bg-primary-900 text-primary-400 border-l-4 border-primary-500;
   }

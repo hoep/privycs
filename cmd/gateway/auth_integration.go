@@ -135,7 +135,7 @@ func (am *AuthManager) invalidateAllSessions(reason string) error {
 	}
 
 	query := `
-		UPDATE user_sessions 
+		UPDATE user_sessions
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE revoked = false
 	`
@@ -329,9 +329,9 @@ func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
 	// and JWTManager only for OAuth tokens
 
 	// DEBUG: Log token validation attempt
-	log.Printf("DEBUG: ValidateAuthToken called with token: %s...%s (length: %d)", 
-		tokenString[:min(10, len(tokenString))], 
-		tokenString[max(0, len(tokenString)-10):], 
+	log.Printf("DEBUG: ValidateAuthToken called with token: %s...%s (length: %d)",
+		tokenString[:min(10, len(tokenString))],
+		tokenString[max(0, len(tokenString)-10):],
 		len(tokenString))
 
 	// Try AuthService first (local authentication tokens)

@@ -155,7 +155,7 @@ async function authenticateWithPasskey() {
 
     if (response.success) {
       success.value = 'Authentication successful! Signing you in...'
-      
+
       // Emit success event with login data
       emit('success', {
         token: response.token,
@@ -170,10 +170,10 @@ async function authenticateWithPasskey() {
     }
   } catch (err) {
     console.error('Passkey authentication error:', err)
-    
+
     // Enhanced error handling for different scenarios
     let errorMessage = 'Failed to authenticate with passkey'
-    
+
     if (err.message.includes('cancelled by user')) {
       errorMessage = 'Passkey authentication was cancelled. Please try again.'
     } else if (err.message.includes('not support')) {
@@ -191,7 +191,7 @@ async function authenticateWithPasskey() {
     } else if (err.message) {
       errorMessage = err.message
     }
-    
+
     error.value = errorMessage
     emit('error', error.value)
   } finally {

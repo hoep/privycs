@@ -1,8 +1,8 @@
 <template>
   <div class="dual-metric-chart" :style="{ height: height }">
-    <v-chart 
+    <v-chart
       ref="chartRef"
-      :option="chartOption" 
+      :option="chartOption"
       :autoresize="true"
       :theme="isDark ? 'dark' : ''"
     />
@@ -67,7 +67,7 @@ const processedThroughputData = computed(() => {
 })
 
 const processedLatencyData = computed(() => {
-  // Return raw data - let parent component manage trimming  
+  // Return raw data - let parent component manage trimming
   return [...props.latencyData]
 })
 
@@ -77,7 +77,7 @@ const generateTimeLabels = (count: number) => {
   const now = new Date()
   for (let i = count - 1; i >= 0; i--) {
     const time = new Date(now.getTime() - i * 5000) // 5 second intervals
-    labels.push(time.toLocaleTimeString('en-US', { 
+    labels.push(time.toLocaleTimeString('en-US', {
       hour12: false,
       hour: '2-digit',
       minute: '2-digit',
@@ -90,7 +90,7 @@ const generateTimeLabels = (count: number) => {
 // Chart configuration
 const chartOption = computed(() => {
   const currentBackground = isDark.value ? props.backgroundColorDark : props.backgroundColor
-  
+
   return {
     backgroundColor: currentBackground,
     grid: {
@@ -114,28 +114,28 @@ const chartOption = computed(() => {
       extraCssText: 'z-index: 9999 !important; pointer-events: none;',
       formatter: (params: any) => {
         if (!params || params.length === 0) return ''
-        
+
         // Get time from first parameter
         const timeLabel = params[0]?.name || ''
         const dataIndex = params[0]?.dataIndex
-        
+
         let tooltipContent = ''
-        
+
         // Time display at top (like Memory Usage chart)
         if (timeLabel) {
           tooltipContent += `<div style="font-size: 11px; opacity: 0.7; margin-bottom: 4px;">${timeLabel}</div>`
         }
-        
+
         // Metrics with color indicators and same styling as Memory Usage
         params.forEach((param: any, index: number) => {
           if (param && param.value !== null && param.value !== undefined) {
             // Color circle indicator based on series
             let colorCircle = ''
             let formattedValue = ''
-            
+
             if (param.seriesName === 'Throughput') {
               colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.throughputColor}; margin-right: 6px;"></span>`
-              
+
               // Use original value if available, otherwise format from bytes
               if (props.throughputOriginal && props.throughputOriginal[dataIndex]) {
                 formattedValue = props.throughputOriginal[dataIndex]
@@ -156,7 +156,7 @@ const chartOption = computed(() => {
               colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.latencyColor}; margin-right: 6px;"></span>`
               formattedValue = `${param.value.toFixed(1)} ${props.latencyUnit}`
             }
-            
+
             // Add metric line with same styling as Memory Usage chart
             tooltipContent += `
               <div style="font-weight: 600; margin-top: 2px;">
@@ -165,7 +165,7 @@ const chartOption = computed(() => {
             `
           }
         })
-        
+
         return tooltipContent
       }
     },

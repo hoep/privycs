@@ -87,9 +87,9 @@
             class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-border rounded"
           />
           <span class="ml-2 block text-sm text-text-secondary">
-            I agree to the 
+            I agree to the
             <a href="#" class="text-primary-600 hover:text-primary-500">Terms of Service</a>
-            and 
+            and
             <a href="#" class="text-primary-600 hover:text-primary-500">Privacy Policy</a>
           </span>
         </label>

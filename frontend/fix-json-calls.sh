@@ -5,7 +5,7 @@ echo "Fixing .json() calls in all Vue, JS and TS files..."
 
 # Pattern 1: const response = await apiRequest(...) followed by const data = await response.json()
 find src -type f \( -name "*.vue" -o -name "*.js" -o -name "*.ts" \) -exec sed -i \
-  -e '/const response = await apiRequest/,/const data = await response\.json()/{ 
+  -e '/const response = await apiRequest/,/const data = await response\.json()/{
     s/const response = await apiRequest/const data = await apiRequest/
     /const data = await response\.json()/d
   }' {} \;

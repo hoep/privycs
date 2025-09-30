@@ -8,7 +8,7 @@ repos:
       - id: check-added-large-files
         args: ['--maxkb=1000']
       - id: check-merge-conflict
-        
+
   - repo: local
     hooks:
       - id: go-format
@@ -17,7 +17,7 @@ repos:
         language: system
         files: '\.go$'
         args: ['-c', 'gofmt -l . | grep -q . && echo "Files not formatted. Run: gofmt -s -w ." && exit 1 || exit 0']
-        
+
       - id: go-vet
         name: Go Vet
         entry: go
@@ -25,7 +25,7 @@ repos:
         files: '\.go$'
         args: ['vet', './...']
         pass_filenames: false
-        
+
       - id: go-test-coverage
         name: Go Test Coverage
         entry: ./scripts/check-coverage.sh
@@ -33,7 +33,7 @@ repos:
         files: '\.go$'
         pass_filenames: false
         args: ['-threshold=75', '-skip-integration']
-        
+
       - id: go-cyclo
         name: Cyclomatic Complexity
         entry: ./scripts/check-cyclo.sh
@@ -41,7 +41,7 @@ repos:
         files: '\.go$'
         pass_filenames: false
         args: ['-threshold=15']
-        
+
       - id: go-security
         name: Security Check (gosec)
         entry: bash

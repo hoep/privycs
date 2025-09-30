@@ -6,12 +6,12 @@ quality_gates:
   go_format:
     enabled: true
     description: "All Go files must be properly formatted with gofmt"
-    
+
   # Static analysis
   go_vet:
     enabled: true
     description: "Go vet must pass without errors"
-    
+
   # Cyclomatic complexity
   cyclomatic_complexity:
     enabled: true
@@ -20,7 +20,7 @@ quality_gates:
     exclude_patterns:
       - "*_test.go"
       - "vendor/*"
-    
+
   # Test coverage
   test_coverage:
     enabled: true
@@ -28,26 +28,26 @@ quality_gates:
     description: "Test coverage must be ≥ 60%"
     skip_integration: true
     environment_resilient: true
-    
+
   # Security scanning
   security_scan:
     enabled: true
     severity: "high"
     description: "No high-severity security issues allowed"
     tool: "gosec"
-    
+
   # File size limits
   file_size:
     enabled: true
     max_size_kb: 1000
     description: "Individual files must be ≤ 1000KB"
-    
+
 # Environment configuration
 environment:
   skip_system_tests: true
   install_missing_tools: true
   graceful_degradation: true
-  
+
 # Bypass options (use with caution)
 bypass:
   environment_variable: "SKIP_QUALITY_GATES"
@@ -55,7 +55,7 @@ bypass:
     - "emergency_hotfix"
     - "ci_system_failure"
     - "dependency_unavailability"
-    
+
 # Notification settings
 notifications:
   success_message: "🎉 All quality gates passed! Commit allowed."

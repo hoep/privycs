@@ -9,32 +9,32 @@ CREATE TABLE IF NOT EXISTS oauth_providers (
     client_id VARCHAR(255) NOT NULL,
     client_secret_encrypted TEXT NOT NULL, -- AES-256-GCM encrypted
     encryption_key_id VARCHAR(100) NOT NULL, -- Key ID for decryption
-    
+
     -- OAuth Endpoints
     auth_url VARCHAR(500) NOT NULL, -- Authorization endpoint
     token_url VARCHAR(500) NOT NULL, -- Token endpoint
     user_info_url VARCHAR(500) NOT NULL, -- User info endpoint
-    
+
     -- OAuth Configuration
     scopes TEXT NOT NULL, -- JSON array of requested scopes
     additional_params TEXT, -- JSON object for additional OAuth parameters
-    
+
     -- UI Configuration
     button_text VARCHAR(100) NOT NULL, -- Button text (e.g., "Sign in with Google")
     button_color VARCHAR(7) DEFAULT '#000000', -- Hex color for button
     icon_url VARCHAR(500), -- URL to provider icon
     display_order INTEGER DEFAULT 0, -- Display order on login page
-    
+
     -- Feature Flags
     enabled BOOLEAN DEFAULT true,
     allow_registration BOOLEAN DEFAULT true, -- Allow new user registration via this provider
     auto_link_accounts BOOLEAN DEFAULT false, -- Auto-link accounts with same email
     require_email_verification BOOLEAN DEFAULT true,
-    
+
     -- Security Settings
     pkce_enabled BOOLEAN DEFAULT true, -- Use PKCE for security
     state_verification BOOLEAN DEFAULT true, -- Verify state parameter
-    
+
     -- Metadata
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
@@ -47,33 +47,33 @@ CREATE TABLE IF NOT EXISTS user_oauth_accounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id VARCHAR(255) NOT NULL REFERENCES users(id) ON DELETE CASCADE, -- Compatible with existing users.id
     provider_id UUID NOT NULL REFERENCES oauth_providers(id) ON DELETE CASCADE,
-    
+
     -- OAuth Account Information
     provider_user_id VARCHAR(255) NOT NULL, -- User ID from OAuth provider
     provider_username VARCHAR(255), -- Username from provider (if available)
     provider_email VARCHAR(255), -- Email from provider
     provider_display_name VARCHAR(255), -- Display name from provider
     provider_avatar_url VARCHAR(500), -- Avatar URL from provider
-    
+
     -- OAuth Tokens (encrypted)
     access_token_encrypted TEXT, -- AES-256-GCM encrypted access token
     refresh_token_encrypted TEXT, -- AES-256-GCM encrypted refresh token
     token_expires_at TIMESTAMPTZ, -- Access token expiration
     encryption_key_id VARCHAR(100) NOT NULL, -- Key ID for token decryption
-    
+
     -- Additional Provider Data
     provider_data JSONB, -- Additional data from provider (profile info, etc.)
-    
+
     -- Account Status
     account_status VARCHAR(20) DEFAULT 'active', -- active, suspended, revoked
     last_login_at TIMESTAMPTZ,
     login_count INTEGER DEFAULT 0,
-    
+
     -- Metadata
     linked_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     last_used_at TIMESTAMPTZ,
-    
+
     -- Constraints
     UNIQUE(provider_id, provider_user_id), -- One account per provider per external user
     UNIQUE(user_id, provider_id) -- One link per provider per internal user
@@ -84,17 +84,17 @@ CREATE TABLE IF NOT EXISTS oauth_states (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     state_token VARCHAR(255) NOT NULL UNIQUE,
     provider_id UUID NOT NULL REFERENCES oauth_providers(id) ON DELETE CASCADE,
-    
+
     -- PKCE Parameters
     code_verifier VARCHAR(255), -- PKCE code verifier
     code_challenge VARCHAR(255), -- PKCE code challenge
     code_challenge_method VARCHAR(10) DEFAULT 'S256', -- PKCE challenge method
-    
+
     -- Request Context
     original_url VARCHAR(1000), -- URL to redirect after successful auth
     user_agent TEXT, -- User agent for security verification
     ip_address INET, -- IP address for security verification
-    
+
     -- State Management
     created_at TIMESTAMPTZ DEFAULT NOW(),
     expires_at TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '10 minutes'), -- States expire after 10 minutes
@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS oauth_states (
 INSERT INTO oauth_providers (
     name, provider_type, client_id, client_secret_encrypted, encryption_key_id,
     auth_url, token_url, user_info_url, scopes, button_text, button_color, enabled
-) VALUES 
+) VALUES
 -- Google OAuth 2.0
 ('Google', 'google', 'CONFIGURE_IN_SETTINGS', 'ENCRYPTED_PLACEHOLDER', 'default',
  'https://accounts.google.com/o/oauth2/v2/auth',
@@ -186,10 +186,10 @@ RETURNS INTEGER AS $$
 DECLARE
     deleted_count INTEGER;
 BEGIN
-    DELETE FROM oauth_states 
-    WHERE expires_at < NOW() 
+    DELETE FROM oauth_states
+    WHERE expires_at < NOW()
     AND used_at IS NULL;
-    
+
     GET DIAGNOSTICS deleted_count = ROW_COUNT;
     RETURN deleted_count;
 END;

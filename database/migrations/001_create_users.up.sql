@@ -17,21 +17,21 @@ CREATE TABLE users (
     is_active BOOLEAN DEFAULT true,
     is_verified BOOLEAN DEFAULT false,
     role VARCHAR(50) DEFAULT 'user',
-    
+
     -- MFA fields
     mfa_enabled BOOLEAN DEFAULT false,
     mfa_secret TEXT,
     backup_codes TEXT[],
-    
+
     -- Audit fields
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     last_login_at TIMESTAMP WITH TIME ZONE,
     login_count INTEGER DEFAULT 0,
-    
+
     -- Field-level encryption placeholder (encrypted fields)
     encrypted_data JSONB DEFAULT '{}'::jsonb,
-    
+
     CONSTRAINT users_email_check CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
     CONSTRAINT users_role_check CHECK (role IN ('admin', 'manager', 'user', 'viewer'))
 );
@@ -47,7 +47,7 @@ CREATE TABLE user_sessions (
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     revoked_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    
+
     CONSTRAINT user_sessions_token_hash_unique UNIQUE(token_hash)
 );
 
@@ -62,7 +62,7 @@ CREATE TABLE audit_logs (
     ip_address INET,
     user_agent TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    
+
     -- Partition key for performance
     partition_date DATE GENERATED ALWAYS AS (created_at::date) STORED
 );
@@ -75,7 +75,7 @@ CREATE TABLE password_reset_tokens (
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     used_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    
+
     CONSTRAINT password_reset_tokens_token_hash_unique UNIQUE(token_hash)
 );
 
@@ -87,7 +87,7 @@ CREATE TABLE email_verification_tokens (
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     verified_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    
+
     CONSTRAINT email_verification_tokens_token_hash_unique UNIQUE(token_hash)
 );
 
@@ -124,8 +124,8 @@ END;
 $$ language 'plpgsql';
 
 -- Create trigger for users table
-CREATE TRIGGER update_users_updated_at 
-    BEFORE UPDATE ON users 
+CREATE TRIGGER update_users_updated_at
+    BEFORE UPDATE ON users
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- Create function to clean expired tokens
@@ -134,15 +134,15 @@ RETURNS void AS $$
 BEGIN
     -- Clean expired sessions
     DELETE FROM user_sessions WHERE expires_at < NOW();
-    
+
     -- Clean expired password reset tokens
     DELETE FROM password_reset_tokens WHERE expires_at < NOW();
-    
+
     -- Clean expired email verification tokens (keep for 7 days after expiry for audit)
     DELETE FROM email_verification_tokens WHERE expires_at < NOW() - INTERVAL '7 days';
-    
+
     -- Log cleanup
-    INSERT INTO audit_logs (action, resource_type, details) 
+    INSERT INTO audit_logs (action, resource_type, details)
     VALUES ('cleanup_expired_tokens', 'system', jsonb_build_object('timestamp', NOW()));
 END;
 $$ LANGUAGE plpgsql;
@@ -150,11 +150,11 @@ $$ LANGUAGE plpgsql;
 -- Create default admin user (password will be set via environment)
 -- This is just a placeholder - actual password should be set via application
 INSERT INTO users (
-    email, 
-    password_hash, 
-    first_name, 
-    last_name, 
-    role, 
+    email,
+    password_hash,
+    first_name,
+    last_name,
+    role,
     is_verified
 ) VALUES (
     'admin@privycs.local',

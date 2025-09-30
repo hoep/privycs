@@ -45,11 +45,11 @@ log_message() {
     local level="$1"
     local message="$2"
     local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
-    
+
     # Create log directory if it doesn't exist
     sudo mkdir -p "$LOG_DIR" 2>/dev/null || mkdir -p "$LOG_DIR" 2>/dev/null || true
     echo "[$timestamp] [$level] $message" >> "$LOG_DIR/pipeline-test-$(date +%Y%m%d).log" 2>/dev/null || true
-    
+
     case "$level" in
         "INFO")
             echo -e "${BLUE}ℹ️  $message${NC}"
@@ -73,10 +73,10 @@ log_message() {
 run_test() {
     local test_name="$1"
     local test_function="$2"
-    
+
     ((TESTS_TOTAL++))
     log_message "TEST" "Running: $test_name"
-    
+
     if $test_function; then
         ((TESTS_PASSED++))
         log_message "SUCCESS" "PASSED: $test_name"
@@ -96,19 +96,19 @@ test_script_existence() {
         "$SCRIPT_DIR/deploy-certificates.sh"
         "$SCRIPT_DIR/install-systemd-services.sh"
     )
-    
+
     for script in "${scripts[@]}"; do
         if [[ ! -f "$script" ]]; then
             log_message "ERROR" "Script not found: $script"
             return 1
         fi
-        
+
         if [[ ! -x "$script" ]]; then
             log_message "ERROR" "Script not executable: $script"
             return 1
         fi
     done
-    
+
     return 0
 }
 
@@ -122,14 +122,14 @@ test_directory_structure() {
         "$PROJECT_ROOT/cmd/gateway"
         "$PROJECT_ROOT/cmd/agent"
     )
-    
+
     for dir in "${directories[@]}"; do
         if [[ ! -d "$dir" ]]; then
             log_message "ERROR" "Directory not found: $dir"
             return 1
         fi
     done
-    
+
     return 0
 }
 
@@ -140,19 +140,19 @@ test_dependencies() {
         "curl"
         "systemctl"
     )
-    
+
     # Check for certbot only if not in test mode
     if [[ "$TEST_MODE" != "dry-run" ]]; then
         dependencies+=("certbot")
     fi
-    
+
     for dep in "${dependencies[@]}"; do
         if ! command -v "$dep" &> /dev/null; then
             log_message "ERROR" "Missing dependency: $dep"
             return 1
         fi
     done
-    
+
     return 0
 }
 
@@ -165,7 +165,7 @@ test_dns_credentials() {
                 log_message "WARNING" "Cloudflare credentials file not found: $creds_file"
                 return 0  # Not critical for dry-run tests
             fi
-            
+
             if grep -q "YOUR_CLOUDFLARE_API_TOKEN_HERE" "$creds_file" 2>/dev/null; then
                 log_message "WARNING" "Cloudflare credentials not configured"
                 return 0  # Not critical for dry-run tests
@@ -185,7 +185,7 @@ test_dns_credentials() {
             fi
             ;;
     esac
-    
+
     return 0
 }
 
@@ -195,53 +195,53 @@ test_ssl_directory() {
         log_message "ERROR" "SSL directory not found: $SSL_DIR"
         return 1
     fi
-    
+
     # Check for existing certificates (optional)
     local cert_files=(
         "$SSL_DIR/privycs.crt"
         "$SSL_DIR/privycs.key"
     )
-    
+
     local existing_certs=0
     for cert_file in "${cert_files[@]}"; do
         if [[ -f "$cert_file" ]]; then
             ((existing_certs++))
-            
+
             # Validate certificate format
             if ! openssl x509 -in "$cert_file" -noout -text >/dev/null 2>&1; then
                 log_message "WARNING" "Invalid certificate format: $cert_file"
             fi
         fi
     done
-    
+
     if [[ $existing_certs -gt 0 ]]; then
         log_message "INFO" "Found $existing_certs existing certificate files"
     fi
-    
+
     return 0
 }
 
 # Test 6: Gateway Configuration
 test_gateway_config() {
     local gateway_config="$PROJECT_ROOT/cmd/gateway/gateway_core.go"
-    
+
     if [[ ! -f "$gateway_config" ]]; then
         log_message "ERROR" "Gateway configuration not found: $gateway_config"
         return 1
     fi
-    
+
     # Check for TLS configuration
     if ! grep -q "TLSConfig\|tlsConfig" "$gateway_config"; then
         log_message "WARNING" "TLS configuration not found in Gateway"
         return 1
     fi
-    
+
     # Check for reload endpoints
     if ! grep -q "reload-certs\|HandleReloadCertificates" "$gateway_config"; then
         log_message "WARNING" "Certificate reload endpoint not found in Gateway"
         return 1
     fi
-    
+
     return 0
 }
 
@@ -251,110 +251,110 @@ test_systemd_services() {
         "$PROJECT_ROOT/systemd/privycs-cert-renewal.service"
         "$PROJECT_ROOT/systemd/privycs-cert-renewal.timer"
     )
-    
+
     for service_file in "${service_files[@]}"; do
         if [[ ! -f "$service_file" ]]; then
             log_message "ERROR" "Systemd service file not found: $service_file"
             return 1
         fi
-        
+
         # Basic syntax validation
         if ! grep -q "\[Unit\]" "$service_file"; then
             log_message "ERROR" "Invalid systemd service format: $service_file"
             return 1
         fi
     done
-    
+
     return 0
 }
 
 # Test 8: DNS Challenge Script (Dry Run)
 test_dns_challenge_script() {
     log_message "INFO" "Testing DNS challenge setup script..."
-    
+
     # Create temporary config directory for testing
     local temp_config_dir="/tmp/privycs-test-config"
     mkdir -p "$temp_config_dir"
-    
+
     # Set environment variables for test
     export DNS_PROVIDER="$DNS_PROVIDER"
     export PRIVYCS_DOMAIN="test.example.com"  # Use a test domain
     export PRIVYCS_EMAIL="test@example.com"
-    
+
     # Test script help
     if ! "$SCRIPT_DIR/setup-dns-challenge.sh" --help >/dev/null 2>&1; then
         log_message "WARNING" "DNS challenge script help not available"
     fi
-    
+
     # Clean up
     rm -rf "$temp_config_dir"
-    
+
     return 0
 }
 
 # Test 9: Certificate Renewal Script (Dry Run)
 test_renewal_script() {
     log_message "INFO" "Testing certificate renewal script..."
-    
+
     # Test dry run
     if ! DRY_RUN=true "$SCRIPT_DIR/renew-certificates.sh" --dry-run >/dev/null 2>&1; then
         log_message "WARNING" "Certificate renewal dry run failed (expected in test environment)"
         return 0  # Not critical in test environment
     fi
-    
+
     # Test help
     if ! "$SCRIPT_DIR/renew-certificates.sh" --help >/dev/null 2>&1; then
         log_message "WARNING" "Renewal script help not available"
     fi
-    
+
     return 0
 }
 
 # Test 10: Certificate Deployment Script (Dry Run)
 test_deployment_script() {
     log_message "INFO" "Testing certificate deployment script..."
-    
+
     # Test dry run
     if ! DRY_RUN=true "$SCRIPT_DIR/deploy-certificates.sh" --dry-run >/dev/null 2>&1; then
         log_message "WARNING" "Certificate deployment dry run failed (expected without certificates)"
         return 0  # Not critical without actual certificates
     fi
-    
+
     # Test help
     if ! "$SCRIPT_DIR/deploy-certificates.sh" --help >/dev/null 2>&1; then
         log_message "WARNING" "Deployment script help not available"
     fi
-    
+
     return 0
 }
 
 # Test 11: Gateway API Endpoints
 test_gateway_api() {
     log_message "INFO" "Testing Gateway API endpoints..."
-    
+
     # Check if Gateway is running
     if ! curl -s -f --max-time 5 "http://localhost:$GATEWAY_PORT/health" >/dev/null 2>&1; then
         log_message "WARNING" "Gateway not running on port $GATEWAY_PORT"
         return 0  # Not critical for pipeline test
     fi
-    
+
     # Test certificate status endpoint
     if curl -s -f --max-time 5 "http://localhost:$GATEWAY_PORT/api/v1/admin/cert-status" >/dev/null 2>&1; then
         log_message "SUCCESS" "Certificate status endpoint responsive"
     else
         log_message "WARNING" "Certificate status endpoint not responsive"
     fi
-    
+
     return 0
 }
 
 # Test 12: End-to-End Integration
 test_integration() {
     log_message "INFO" "Testing end-to-end integration..."
-    
+
     # Test the complete pipeline in dry-run mode
     local temp_log="/tmp/privycs-integration-test.log"
-    
+
     # 1. Test DNS challenge setup (with test domain)
     log_message "INFO" "Testing DNS challenge integration..."
     if PRIVYCS_DOMAIN="test.example.com" DRY_RUN=true "$SCRIPT_DIR/setup-dns-challenge.sh" >/dev/null 2>&1; then
@@ -362,7 +362,7 @@ test_integration() {
     else
         log_message "WARNING" "DNS challenge integration test failed (expected in test environment)"
     fi
-    
+
     # 2. Test renewal process
     log_message "INFO" "Testing renewal integration..."
     if DRY_RUN=true "$SCRIPT_DIR/renew-certificates.sh" --dry-run >/dev/null 2>&1; then
@@ -370,7 +370,7 @@ test_integration() {
     else
         log_message "WARNING" "Renewal integration test failed (expected without certificates)"
     fi
-    
+
     # 3. Test deployment process
     log_message "INFO" "Testing deployment integration..."
     if DRY_RUN=true "$SCRIPT_DIR/deploy-certificates.sh" --dry-run >/dev/null 2>&1; then
@@ -378,14 +378,14 @@ test_integration() {
     else
         log_message "WARNING" "Deployment integration test failed (expected without certificates)"
     fi
-    
+
     return 0
 }
 
 # Function to generate test report
 generate_test_report() {
     local report_file="$LOG_DIR/pipeline-test-report-$(date +%Y%m%d-%H%M%S).txt"
-    
+
     cat > "$report_file" << EOF
 Privycs Certificate Pipeline Test Report
 =========================================
@@ -430,7 +430,7 @@ Report File: $report_file
 EOF
 
     log_message "SUCCESS" "Test report generated: $report_file"
-    
+
     # Display summary
     echo ""
     echo -e "${BLUE}📊 Test Summary:${NC}"
@@ -440,7 +440,7 @@ EOF
 # Main test execution
 main() {
     log_message "INFO" "Starting certificate pipeline integration test..."
-    
+
     # Run all tests
     run_test "Script Existence and Permissions" test_script_existence
     run_test "Directory Structure" test_directory_structure
@@ -454,10 +454,10 @@ main() {
     run_test "Certificate Deployment Script" test_deployment_script
     run_test "Gateway API Endpoints" test_gateway_api
     run_test "End-to-End Integration" test_integration
-    
+
     # Generate test report
     generate_test_report
-    
+
     echo ""
     if [[ $TESTS_FAILED -eq 0 ]]; then
         log_message "SUCCESS" "All tests passed! Certificate pipeline is ready for production."
@@ -471,7 +471,7 @@ main() {
         echo -e "${YELLOW}⚠️  $TESTS_PASSED/$TESTS_TOTAL tests passed, $TESTS_FAILED failed${NC}"
         echo -e "${YELLOW}⚠️  Review failed tests before production deployment${NC}"
     fi
-    
+
     echo ""
     echo -e "${BLUE}Next Steps:${NC}"
     if [[ "$TEST_MODE" == "dry-run" ]]; then
@@ -485,7 +485,7 @@ main() {
         echo "3. Monitor logs: sudo journalctl -u privycs-cert-renewal.service -f"
     fi
     echo ""
-    
+
     return $TESTS_FAILED
 }
 

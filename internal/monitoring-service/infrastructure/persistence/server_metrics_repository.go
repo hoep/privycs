@@ -183,7 +183,7 @@ func (r *PostgreSQLServerMetricRepository) GetLatest(serverID string) (*entities
 // GetLatestForAllServers retrieves the latest metrics summary for all servers
 func (r *PostgreSQLServerMetricRepository) GetLatestForAllServers() ([]*entities.ServerMetricSummary, error) {
 	query := `
-		SELECT server_id, hostname, timestamp, 
+		SELECT server_id, hostname, timestamp,
 			   cpu_usage_percent, memory_usage_percent, disk_usage_percent,
 			   (network_rx_mb_per_sec + network_tx_mb_per_sec) as network_total_mb_per_sec,
 			   vpn_active_connections,
@@ -238,8 +238,8 @@ func (r *PostgreSQLServerMetricRepository) GetTimeSeries(serverID string, metric
 	query := fmt.Sprintf(`
 		SELECT timestamp, %s
 		FROM server_metrics_timeseries
-		WHERE server_id = $1 
-		  AND timestamp >= $2 
+		WHERE server_id = $1
+		  AND timestamp >= $2
 		  AND timestamp <= $3
 		  AND %s IS NOT NULL
 		ORDER BY timestamp ASC
@@ -386,7 +386,7 @@ func (r *PostgreSQLServerMetricRepository) GetCPUMemoryHistory(serverID string, 
 // CleanupOldMetrics removes old metric data based on retention policy
 func (r *PostgreSQLServerMetricRepository) CleanupOldMetrics(retentionDays int) (int, error) {
 	query := `
-		DELETE FROM server_metrics_timeseries 
+		DELETE FROM server_metrics_timeseries
 		WHERE timestamp < NOW() - ($1 || ' days')::INTERVAL
 	`
 
@@ -408,7 +408,7 @@ func (r *PostgreSQLServerMetricRepository) GetDataQualityReport(serverID string,
 	startTime := time.Now().Add(-duration)
 
 	query := `
-		SELECT 
+		SELECT
 			AVG(data_quality_score) as avg_quality,
 			MIN(data_quality_score) as min_quality,
 			MAX(data_quality_score) as max_quality,

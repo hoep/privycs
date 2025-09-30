@@ -12,7 +12,7 @@ export function useToast() {
   const addToast = (...args) => {
     const id = ++toastId
     let options = {}
-    
+
     // Support both API styles:
     // addToast(title, message, type) - shorthand
     // addToast(options) - full object
@@ -27,7 +27,7 @@ export function useToast() {
     } else {
       options = { message: args[0] || '', type: 'info' }
     }
-    
+
     const toast = {
       id,
       type: options.type || 'info',

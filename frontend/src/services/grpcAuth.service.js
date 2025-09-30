@@ -23,14 +23,14 @@ class GRPCAuthService {
   async login(credentials) {
     try {
       const request = new proto.privycs.user.v1.LoginRequest()
-      
+
       // Set request metadata
       const metadata = new proto.privycs.common.v1.RequestMetadata()
       metadata.setRequestId(this.generateRequestId())
       metadata.setTimestamp(new Date().toISOString())
       metadata.setClientInfo('Privycs-Web-Frontend-v1.0')
       request.setMetadata(metadata)
-      
+
       // Set login credentials
       request.setEmail(credentials.email)
       request.setPassword(credentials.password)
@@ -71,7 +71,7 @@ class GRPCAuthService {
       }
     } catch (error) {
       console.error('Authentication failed:', error)
-      
+
       // Handle different error types
       if (error.code === 16) { // UNAUTHENTICATED
         throw new Error('Invalid email or password')
@@ -80,7 +80,7 @@ class GRPCAuthService {
       } else if (error.code === 14) { // UNAVAILABLE
         throw new Error('Authentication service is currently unavailable')
       }
-      
+
       throw new Error(error.message || 'Login failed')
     }
   }
@@ -91,7 +91,7 @@ class GRPCAuthService {
   async refreshToken(refreshToken) {
     try {
       const request = new proto.privycs.user.v1.RefreshTokenRequest()
-      
+
       const metadata = new proto.privycs.common.v1.RequestMetadata()
       metadata.setRequestId(this.generateRequestId())
       metadata.setTimestamp(new Date().toISOString())
@@ -125,7 +125,7 @@ class GRPCAuthService {
   async logout(sessionId) {
     try {
       const request = new proto.privycs.user.v1.LogoutRequest()
-      
+
       const metadata = new proto.privycs.common.v1.RequestMetadata()
       metadata.setRequestId(this.generateRequestId())
       metadata.setTimestamp(new Date().toISOString())
@@ -155,7 +155,7 @@ class GRPCAuthService {
   async validateToken(token) {
     try {
       const request = new proto.privycs.user.v1.ValidateTokenRequest()
-      
+
       const metadata = new proto.privycs.common.v1.RequestMetadata()
       metadata.setRequestId(this.generateRequestId())
       metadata.setTimestamp(new Date().toISOString())
@@ -210,7 +210,7 @@ class GRPCAuthService {
     try {
       const request = new proto.privycs.common.v1.HealthCheckRequest()
       request.setService('user-service')
-      
+
       const response = await new Promise((resolve, reject) => {
         this.client.healthCheck(request, {}, (err, response) => {
           if (err) {

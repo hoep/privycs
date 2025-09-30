@@ -19,7 +19,7 @@ The previous approach of using workarounds like `--no-verify` and temporary hook
 - Documentation of all checks performed
 
 ### 3. Helper Scripts
-**Files**: 
+**Files**:
 - `scripts/check-coverage.sh` - Smart test coverage with system dependency handling
 - `scripts/check-cyclo.sh` - Cyclomatic complexity checking with auto-installation
 - `scripts/setup-precommit.sh` - One-time setup script for the entire system
@@ -36,7 +36,7 @@ The previous approach of using workarounds like `--no-verify` and temporary hook
 - **Requirement**: All Go files must be properly formatted
 - **Fix**: `gofmt -s -w .`
 
-### ✅ Go Vet Check  
+### ✅ Go Vet Check
 - **Tool**: `go vet`
 - **Requirement**: Static analysis must pass
 - **Fix**: Address specific vet issues
@@ -85,7 +85,7 @@ The previous approach of using workarounds like `--no-verify` and temporary hook
 $ .git/hooks/pre-commit
 Running pre-commit checks...
 ✅ Go Format Check
-✅ Go Vet Check  
+✅ Go Vet Check
 ✅ Cyclomatic Complexity Check (≤15)
 ✅ Test Coverage Check (≥60%)
 ✅ Security Check (Optional)
@@ -126,7 +126,7 @@ Edit `.quality-gates.yaml` to modify thresholds:
 ```yaml
 cyclomatic_complexity:
   threshold: 15  # Adjust as needed
-  
+
 test_coverage:
   threshold: 60  # Adjust as needed
 ```

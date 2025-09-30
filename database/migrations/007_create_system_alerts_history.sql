@@ -11,46 +11,46 @@ CREATE TABLE system_alerts_history (
     -- Primary identification
     id BIGSERIAL PRIMARY KEY,
     alert_id VARCHAR(100) UNIQUE NOT NULL,
-    
+
     -- Alert classification
     alert_type VARCHAR(100) NOT NULL, -- cpu_usage, memory_usage, vpn_high_latency, etc.
     severity VARCHAR(20) NOT NULL CHECK (severity IN ('info', 'warning', 'critical')),
     category VARCHAR(50) NOT NULL, -- system, vpn, network, security, etc.
-    
+
     -- Alert details
     title VARCHAR(255) NOT NULL,
     message TEXT NOT NULL,
-    
+
     -- Metrics at time of alert
     metric_value DECIMAL(10,2),
     threshold_value DECIMAL(10,2),
-    
+
     -- Timestamps
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     acknowledged_at TIMESTAMP WITH TIME ZONE,
     resolved_at TIMESTAMP WITH TIME ZONE,
-    
+
     -- Resolution details
     resolved BOOLEAN DEFAULT FALSE,
     resolution_method VARCHAR(50), -- auto, manual, timeout
     resolved_by VARCHAR(100), -- username or 'system'
-    
+
     -- Additional context
     server_id VARCHAR(100),
     agent_id VARCHAR(100),
     hostname VARCHAR(255),
-    
+
     -- Actions taken
     actions_available JSONB, -- [{label: "View Details", action: "view_cpu"}]
     actions_taken JSONB, -- [{action: "restart_service", timestamp: "...", user: "..."}]
-    
+
     -- Alert metadata
     metadata JSONB, -- Additional flexible data storage
-    
+
     -- For tracking and compliance
     cooldown_until TIMESTAMP WITH TIME ZONE,
     notification_sent BOOLEAN DEFAULT FALSE,
-    
+
     -- Indexing for performance
     INDEX idx_alerts_created_at (created_at DESC),
     INDEX idx_alerts_severity (severity),
@@ -66,11 +66,11 @@ CREATE OR REPLACE FUNCTION auto_resolve_old_alerts()
 RETURNS void AS $$
 BEGIN
     UPDATE system_alerts_history
-    SET 
+    SET
         resolved = TRUE,
         resolved_at = CURRENT_TIMESTAMP,
         resolution_method = 'timeout'
-    WHERE 
+    WHERE
         resolved = FALSE
         AND created_at < CURRENT_TIMESTAMP - INTERVAL '24 hours'
         AND severity != 'critical';
@@ -79,7 +79,7 @@ $$ LANGUAGE plpgsql;
 
 -- Create alert statistics view for dashboard
 CREATE OR REPLACE VIEW alert_statistics AS
-SELECT 
+SELECT
     COUNT(*) FILTER (WHERE created_at > CURRENT_TIMESTAMP - INTERVAL '24 hours') as last_24h,
     COUNT(*) FILTER (WHERE created_at > CURRENT_TIMESTAMP - INTERVAL '1 hour') as last_hour,
     COUNT(*) FILTER (WHERE severity = 'critical' AND resolved = FALSE) as active_critical,
@@ -91,7 +91,7 @@ FROM system_alerts_history;
 
 -- Create alert frequency analysis view
 CREATE OR REPLACE VIEW alert_frequency_analysis AS
-SELECT 
+SELECT
     alert_type,
     severity,
     COUNT(*) as occurrence_count,

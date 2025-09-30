@@ -2,7 +2,7 @@
   <!-- Compact OAuth Status Overlay -->
   <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-surface rounded-lg shadow-xl border border-border max-w-sm w-full mx-auto">
-      
+
       <!-- Loading State -->
       <div v-if="isLoading" class="p-6 text-center">
         <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500 mx-auto mb-4"></div>
@@ -13,7 +13,7 @@
           Verifying authentication...
         </p>
       </div>
-      
+
       <!-- Error State -->
       <div v-else-if="error" class="p-6 text-center">
         <div class="mx-auto mb-4 w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
@@ -53,7 +53,7 @@
           <div class="bg-green-500 h-1 rounded-full animate-pulse" :style="{ width: '100%' }"></div>
         </div>
       </div>
-      
+
     </div>
   </div>
 </template>
@@ -76,45 +76,45 @@ const redirectToLogin = () => {
 }
 
 onMounted(async () => {
-  
+
   try {
     // Debug: Log all query parameters
-    
+
     // Get token from URL parameters (Backend should pass this as query param)
     const token = route.query.token as string
     const authMethod = route.query.auth_method as string || 'oauth'
     const errorParam = route.query.error as string
-    
+
     // Also check URL hash for token (some OAuth implementations use hash)
     const hashParams = new URLSearchParams(window.location.hash.substring(1))
     const hashToken = hashParams.get('token') || hashParams.get('access_token')
-    
-    
+
+
     if (errorParam) {
       throw new Error(decodeURIComponent(errorParam))
     }
-    
+
     const finalToken = token || hashToken
     if (!finalToken) {
       throw new Error('No authentication token received from OAuth provider. Check backend OAuth callback implementation.')
     }
-    
+
     // Use existing auth store methods to handle the token
     // This preserves all existing authentication logic
     localStorage.setItem('auth-token', finalToken)
     localStorage.setItem('auth-method', authMethod)
-    
+
     // Load user profile using existing auth store method
     await authStore.loadUserFromToken()
-    
+
     success.value = true
-    
+
     // Redirect to dashboard after successful login
     setTimeout(() => {
       const redirectTo = (route.query.redirect as string) || '/dashboard'
       router.push(redirectTo)
     }, 1500)
-    
+
   } catch (err) {
     console.error('OAuth callback error:', err)
     error.value = err.message || 'Failed to complete OAuth login'

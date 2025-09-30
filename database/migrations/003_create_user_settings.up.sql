@@ -7,7 +7,7 @@
 CREATE TABLE IF NOT EXISTS user_settings (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id VARCHAR(255) NOT NULL,
-    
+
     -- Display Preferences
     theme VARCHAR(20) DEFAULT 'system',
     language VARCHAR(10) DEFAULT 'en',
@@ -15,12 +15,12 @@ CREATE TABLE IF NOT EXISTS user_settings (
     time_format VARCHAR(20) DEFAULT '24h',
     timezone VARCHAR(100) DEFAULT 'UTC',
     week_start VARCHAR(10) DEFAULT 'monday',
-    
+
     -- Security Preferences
     session_timeout INTEGER DEFAULT 5, -- minutes, NULL = never
     two_factor_enabled BOOLEAN DEFAULT false,
     login_notifications BOOLEAN DEFAULT true,
-    
+
     -- Notification Preferences
     email_notifications JSONB DEFAULT '{
         "security_alerts": true,
@@ -29,29 +29,29 @@ CREATE TABLE IF NOT EXISTS user_settings (
         "maintenance": true,
         "frequency": "immediate"
     }'::jsonb,
-    
+
     desktop_notifications BOOLEAN DEFAULT true,
     sound_enabled BOOLEAN DEFAULT false,
-    
-    -- UI Preferences  
+
+    -- UI Preferences
     sidebar_collapsed BOOLEAN DEFAULT false,
     dashboard_layout VARCHAR(50) DEFAULT 'default',
     table_density VARCHAR(20) DEFAULT 'normal',
     items_per_page INTEGER DEFAULT 20,
-    
+
     -- VPN Preferences
     default_vpn_protocol VARCHAR(20) DEFAULT 'wireguard',
     auto_connect BOOLEAN DEFAULT false,
     kill_switch BOOLEAN DEFAULT false,
-    
+
     -- Privacy Preferences
     telemetry_enabled BOOLEAN DEFAULT false,
     analytics_enabled BOOLEAN DEFAULT false,
-    
+
     -- Metadata
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    
+
     -- Constraints
     CONSTRAINT user_settings_user_id_unique UNIQUE(user_id),
     CONSTRAINT user_settings_theme_check CHECK (theme IN ('light', 'dark', 'system')),
@@ -68,8 +68,8 @@ CREATE INDEX idx_user_settings_user_id ON user_settings(user_id);
 CREATE INDEX idx_user_settings_created_at ON user_settings(created_at);
 
 -- Create trigger for updated_at
-CREATE TRIGGER update_user_settings_updated_at 
-    BEFORE UPDATE ON user_settings 
+CREATE TRIGGER update_user_settings_updated_at
+    BEFORE UPDATE ON user_settings
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- Insert default settings for existing users
@@ -107,7 +107,7 @@ RETURNS TABLE (
 ) AS $$
 BEGIN
     RETURN QUERY
-    SELECT 
+    SELECT
         COALESCE(us.theme, 'system'::VARCHAR),
         COALESCE(us.language, 'en'::VARCHAR),
         COALESCE(us.date_format, 'YYYY-MM-DD'::VARCHAR),
@@ -151,9 +151,9 @@ BEGIN
     INSERT INTO user_settings (user_id)
     VALUES (p_user_id)
     ON CONFLICT (user_id) DO NOTHING;
-    
+
     UPDATE user_settings
-    SET 
+    SET
         theme = COALESCE((p_settings->>'theme')::VARCHAR, theme),
         language = COALESCE((p_settings->>'language')::VARCHAR, language),
         date_format = COALESCE((p_settings->>'date_format')::VARCHAR, date_format),
@@ -177,7 +177,7 @@ BEGIN
         analytics_enabled = COALESCE((p_settings->>'analytics_enabled')::BOOLEAN, analytics_enabled),
         updated_at = NOW()
     WHERE user_id = p_user_id;
-    
+
     RETURN true;
 END;
 $$ LANGUAGE plpgsql;

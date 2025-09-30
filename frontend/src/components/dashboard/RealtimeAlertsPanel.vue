@@ -113,7 +113,7 @@
                     </span>
                   </div>
                 </div>
-                
+
                 <!-- Alert Actions -->
                 <div class="flex items-center space-x-1 ml-4">
                   <button
@@ -298,7 +298,7 @@ function formatAlertTime(timestamp) {
   const date = new Date(timestamp)
   const now = new Date()
   const diffInSeconds = Math.floor((now - date) / 1000)
-  
+
   if (diffInSeconds < 60) return `${diffInSeconds}s ago`
   if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`
   if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`
@@ -307,7 +307,7 @@ function formatAlertTime(timestamp) {
 
 function formatAlertValue(alert) {
   if (alert.value === undefined) return ''
-  
+
   if (alert.type.includes('cpu') || alert.type.includes('memory')) {
     return `${alert.value.toFixed(1)}%`
   } else if (alert.type.includes('latency')) {
@@ -317,12 +317,12 @@ function formatAlertValue(alert) {
   } else if (alert.type.includes('availability')) {
     return `${alert.value.toFixed(2)}%`
   }
-  
+
   return alert.value.toString()
 }
 
 function handleAlertAction(action, alert) {
-  
+
   // Handle predefined actions
   switch (action.action) {
     case 'view_processes':

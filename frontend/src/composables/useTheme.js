@@ -6,14 +6,14 @@ const isDark = ref(false)
 // Initialize theme from localStorage or system preference
 const initializeTheme = () => {
   const savedTheme = localStorage.getItem('privycs-theme')
-  
+
   if (savedTheme) {
     isDark.value = savedTheme === 'dark'
   } else {
     // Check system preference
     isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches
   }
-  
+
   // Apply theme to document
   applyTheme()
 }
@@ -21,7 +21,7 @@ const initializeTheme = () => {
 // Apply theme classes to document
 const applyTheme = () => {
   const root = document.documentElement
-  
+
   if (isDark.value) {
     root.classList.add('dark')
     root.classList.remove('light')
@@ -48,13 +48,13 @@ export function useTheme() {
   const toggleTheme = () => {
     isDark.value = !isDark.value
   }
-  
+
   const setTheme = (theme) => {
     isDark.value = theme === 'dark'
   }
-  
+
   const currentTheme = computed(() => isDark.value ? 'dark' : 'light')
-  
+
   return {
     isDark: computed(() => isDark.value),
     currentTheme,

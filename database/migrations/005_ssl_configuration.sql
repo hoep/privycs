@@ -174,7 +174,7 @@ BEGIN
             )
         );
     END IF;
-    
+
     -- Create event when certificate is about to expire
     IF TG_OP = 'UPDATE' AND NEW.days_until_expiry <= 7 AND (OLD.days_until_expiry IS NULL OR OLD.days_until_expiry > 7) THEN
         INSERT INTO ssl_events (configuration_id, certificate_id, event_type, event_level, event_message, event_data)
@@ -191,7 +191,7 @@ BEGIN
             )
         );
     END IF;
-    
+
     RETURN NEW;
 END;
 $$ language 'plpgsql';
@@ -203,7 +203,7 @@ CREATE TRIGGER ssl_certificate_status_events AFTER INSERT OR UPDATE ON ssl_certi
 
 -- SSL Dashboard View
 CREATE OR REPLACE VIEW ssl_dashboard AS
-SELECT 
+SELECT
     c.id as configuration_id,
     c.domain,
     c.auto_renewal,
@@ -213,7 +213,7 @@ SELECT
     cert.days_until_expiry,
     cert.not_after as expires_at,
     cert.issuer,
-    CASE 
+    CASE
         WHEN cert.days_until_expiry IS NULL THEN 'no_certificate'
         WHEN NOT cert.is_valid THEN 'invalid'
         WHEN cert.days_until_expiry <= 7 THEN 'expires_soon'
@@ -222,14 +222,14 @@ SELECT
     END as certificate_status,
     (
         SELECT COUNT(*)
-        FROM ssl_service_deployments sd 
-        WHERE sd.certificate_id = cert.id 
+        FROM ssl_service_deployments sd
+        WHERE sd.certificate_id = cert.id
         AND sd.deployment_status = 'deployed'
     ) as deployed_services,
     (
         SELECT COUNT(*)
-        FROM ssl_deployment_logs dl 
-        WHERE dl.configuration_id = c.id 
+        FROM ssl_deployment_logs dl
+        WHERE dl.configuration_id = c.id
         AND dl.operation_type = 'renewal'
         AND dl.operation_status = 'completed'
         AND dl.created_at > CURRENT_TIMESTAMP - INTERVAL '30 days'
@@ -237,18 +237,18 @@ SELECT
     c.updated_at as last_config_update,
     cert.last_validated
 FROM ssl_configurations c
-LEFT JOIN ssl_certificates cert ON cert.configuration_id = c.id 
+LEFT JOIN ssl_certificates cert ON cert.configuration_id = c.id
     AND cert.id = (
-        SELECT id FROM ssl_certificates 
-        WHERE configuration_id = c.id 
-        ORDER BY created_at DESC 
+        SELECT id FROM ssl_certificates
+        WHERE configuration_id = c.id
+        ORDER BY created_at DESC
         LIMIT 1
     )
 WHERE c.is_active = true;
 
 -- SSL Service Health View
 CREATE OR REPLACE VIEW ssl_service_health AS
-SELECT 
+SELECT
     sd.service_name,
     sd.service_type,
     sd.deployment_status,
@@ -266,7 +266,7 @@ WHERE c.is_active = true;
 
 -- Recent SSL Events View
 CREATE OR REPLACE VIEW ssl_recent_events AS
-SELECT 
+SELECT
     e.id,
     e.event_type,
     e.event_level,
@@ -285,10 +285,10 @@ ORDER BY e.created_at DESC;
 
 -- Insert default SSL configuration
 INSERT INTO ssl_configurations (
-    domain, 
-    email, 
-    certificate_type, 
-    dns_provider, 
+    domain,
+    email,
+    certificate_type,
+    dns_provider,
     dns_credentials,
     auto_renewal,
     renewal_frequency,

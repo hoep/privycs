@@ -26,7 +26,7 @@
           <h3 class="text-lg font-semibold text-text mb-2">Welcome back!</h3>
           <p class="text-sm text-text-secondary">Sign in with your passkey or password</p>
         </div>
-        
+
         <button
           type="button"
           @click="handleUsernamelessPasskey"
@@ -97,7 +97,7 @@
                   :alt="provider.name"
                   class="h-5 w-5 object-contain"
                 />
-                
+
                 <!-- GitHub Icon -->
                 <svg
                   v-else-if="provider.provider_type === 'github'"
@@ -107,7 +107,7 @@
                 >
                   <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
                 </svg>
-                
+
                 <!-- Google Icon -->
                 <svg
                   v-else-if="provider.provider_type === 'google'"
@@ -119,7 +119,7 @@
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                 </svg>
-                
+
                 <!-- Microsoft Icon -->
                 <svg
                   v-else-if="provider.provider_type === 'microsoft'"
@@ -131,7 +131,7 @@
                   <path fill="#7FBA00" d="M1 13h10v10H1z"/>
                   <path fill="#FFB900" d="M13 13h10v10H13z"/>
                 </svg>
-                
+
                 <!-- Generic fallback icon -->
                 <svg
                   v-else
@@ -146,7 +146,7 @@
             </button>
           </div>
         </div>
-        
+
         <div class="relative my-6">
           <div class="absolute inset-0 flex items-center">
             <div class="w-full border-t border-border"></div>
@@ -328,7 +328,7 @@ onMounted(async () => {
     window.focus()
     document.body.focus()
   }, 100)
-  
+
   // Load OAuth providers - with fallback to empty array if not available
   try {
     const data = await apiRequest('/api/v1/oauth/providers?enabled_only=true')
@@ -352,34 +352,34 @@ const errors = reactive({
 const validateForm = () => {
   errors.email = ''
   errors.password = ''
-  
+
   if (!form.email) {
     errors.email = 'Email is required'
     return false
   }
-  
+
   if (!form.email.includes('@')) {
     errors.email = 'Please enter a valid email'
     return false
   }
-  
+
   if (!form.password) {
     errors.password = 'Password is required'
     return false
   }
-  
+
   if (form.password.length < 6) {
     errors.password = 'Password must be at least 6 characters'
     return false
   }
-  
+
   return true
 }
 
 // Handle form submission
 const handleSubmit = async () => {
   if (!validateForm()) return
-  
+
   try {
     await authStore.login(form)
   } catch (error) {
@@ -404,19 +404,19 @@ const handleMFAError = (error: string) => {
 // Handle usernameless passkey login - completely inline to preserve user activation
 const handleUsernamelessPasskey = async (event) => {
   if (passkeyLoading.value) return
-  
+
   // Don't prevent default - let browser handle user activation naturally
-  
+
   passkeyLoading.value = true
   authStore.error = ''
-  
+
   try {
     // Import API inline to minimize delay
     const { passkeyApi } = await import('@/services/passkeyApi.js')
-    
+
     // Call WebAuthn API directly in the same stack as user interaction
     const response = await passkeyApi.authenticateWithUsernamelessPasskey()
-    
+
     if (response.success) {
       // Complete login with the authenticated user
       await authStore.loginWithPasskey(response)
@@ -426,12 +426,12 @@ const handleUsernamelessPasskey = async (event) => {
   } catch (error) {
     console.error('Usernameless passkey login error:', error)
     let errorMessage = 'Passkey authentication failed'
-    
+
     // Handle specific WebAuthn errors
     if (error.name === 'NotAllowedError') {
       errorMessage = 'Passkey authentication was cancelled or blocked'
     }
-    
+
     if (error.message.includes('cancelled') || error.message.includes('abort')) {
       errorMessage = 'Passkey authentication was cancelled'
     } else if (error.message.includes('not supported')) {
@@ -443,7 +443,7 @@ const handleUsernamelessPasskey = async (event) => {
     } else if (error.message) {
       errorMessage = error.message
     }
-    
+
     authStore.error = errorMessage
   } finally {
     passkeyLoading.value = false
@@ -468,19 +468,19 @@ const getProviderButtonClass = (provider) => {
     case 'google':
       // Google Identity Platform brand guidelines - white button with subtle border
       return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2'
-    
+
     case 'github':
       // GitHub brand guidelines - dark button for light mode, lighter for dark mode
       return 'border-gray-800 dark:border-gray-500 text-white dark:text-gray-100 bg-gray-900 dark:bg-gray-700 hover:bg-gray-800 dark:hover:bg-gray-600 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2'
-    
+
     case 'microsoft':
       // Microsoft brand guidelines - clean white button with blue accent
       return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2'
-    
+
     case 'authentik':
       // Authentik brand - orange accent
       return 'border-orange-400 dark:border-orange-500 text-white bg-orange-500 dark:bg-orange-600 hover:bg-orange-600 dark:hover:bg-orange-700 focus:ring-2 focus:ring-orange-500 focus:ring-offset-2'
-    
+
     default:
       // Custom providers use neutral styling
       return 'border-gray-300 dark:border-gray-500 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'

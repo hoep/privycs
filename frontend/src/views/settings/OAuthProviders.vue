@@ -37,19 +37,19 @@
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-3">
                 <!-- Provider Icon -->
-                <div 
+                <div
                   class="flex h-10 w-10 items-center justify-center rounded-lg text-white text-sm font-semibold"
                   :style="{ backgroundColor: provider.button_color }"
                 >
-                  <img 
-                    v-if="provider.icon_url" 
-                    :src="provider.icon_url" 
+                  <img
+                    v-if="provider.icon_url"
+                    :src="provider.icon_url"
                     :alt="provider.name"
                     class="h-6 w-6 rounded"
                   >
                   <span v-else>{{ provider.name.charAt(0) }}</span>
                 </div>
-                
+
                 <!-- Provider Info -->
                 <div>
                   <h3 class="text-sm font-medium text-gray-900 dark:text-white">
@@ -62,10 +62,10 @@
               </div>
 
               <!-- Status Badge -->
-              <span 
+              <span
                 :class="[
                   'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
-                  provider.enabled 
+                  provider.enabled
                     ? 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-400/10 dark:text-green-400 dark:ring-green-400/20'
                     : 'bg-gray-50 text-gray-600 ring-gray-500/10 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20'
                 ]"
@@ -119,7 +119,7 @@
                 <CheckCircleIcon v-else class="w-3 h-3 mr-1" />
                 Test
               </button>
-              
+
               <button
                 @click="editProvider(provider)"
                 class="flex-1 inline-flex justify-center items-center px-3 py-2 text-xs font-medium rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:bg-indigo-900/20 dark:text-indigo-400 dark:hover:bg-indigo-900/30"
@@ -127,7 +127,7 @@
                 <PencilIcon class="w-3 h-3 mr-1" />
                 Edit
               </button>
-              
+
               <button
                 @click="confirmDeleteProvider(provider)"
                 class="inline-flex justify-center items-center px-3 py-2 text-xs font-medium rounded-md text-red-700 bg-red-50 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30"
@@ -192,7 +192,7 @@
                       <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
                         {{ isEditMode ? 'Edit OAuth Provider' : 'Add OAuth Provider' }}
                       </DialogTitle>
-                      
+
                       <div class="mt-6 space-y-6">
                         <!-- Provider Type -->
                         <div>
@@ -245,7 +245,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                             />
                           </div>
-                          
+
                           <div>
                             <label for="client-secret" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                               Client Secret
@@ -281,7 +281,7 @@
                           </p>
                           <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-2">
                             <code class="text-sm text-gray-900 dark:text-gray-100 break-all">
-                              {{ isEditMode && providerForm.id 
+                              {{ isEditMode && providerForm.id
                                 ? `https://app.privycs.com/api/v1/oauth/callback/${providerForm.id}`
                                 : 'https://app.privycs.com/api/v1/oauth/callback/{provider_id}' }}
                             </code>
@@ -306,7 +306,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
-                          
+
                           <div>
                             <label for="token-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                               Token URL
@@ -320,7 +320,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
-                          
+
                           <div>
                             <label for="user-info-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                               User Info URL
@@ -334,7 +334,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
-                          
+
                           <div>
                             <label for="scopes" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                               OAuth Scopes
@@ -366,7 +366,7 @@
                               class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600 dark:placeholder:text-gray-500"
                             />
                           </div>
-                          
+
                           <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                             <div>
                               <label for="button-color" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
@@ -379,7 +379,7 @@
                                 class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
                               />
                             </div>
-                            
+
                             <div>
                               <label for="display-order" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                                 Display Order
@@ -410,7 +410,7 @@
                                 Enabled
                               </label>
                             </div>
-                            
+
                             <div class="flex items-center">
                               <input
                                 id="allow-registration"
@@ -422,7 +422,7 @@
                                 Allow new user registration
                               </label>
                             </div>
-                            
+
                             <div class="flex items-center">
                               <input
                                 id="auto-link"
@@ -434,7 +434,7 @@
                                 Auto-link accounts with same email
                               </label>
                             </div>
-                            
+
                             <div class="flex items-center">
                               <input
                                 id="pkce-enabled"
@@ -451,7 +451,7 @@
                       </div>
                     </div>
                   </div>
-                  
+
                   <!-- Modal Actions -->
                   <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
                     <button
@@ -669,7 +669,7 @@ watch(() => providerForm.provider_type, (newType) => {
 const loadProviders = async () => {
   try {
     const data = await apiRequest('/api/v1/oauth/providers/config')
-    
+
     if (data.success) {
       providers.value = data.providers || []
     } else {
@@ -693,8 +693,8 @@ const createProvider = async () => {
       method: 'POST',
       body: JSON.stringify(providerForm)
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -702,7 +702,7 @@ const createProvider = async () => {
         message: 'OAuth provider created successfully',
         duration: 5000
       })
-      
+
       await loadProviders()
       closeModal()
     } else {
@@ -726,8 +726,8 @@ const updateProvider = async () => {
       method: 'PUT',
       body: JSON.stringify(providerForm)
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -735,7 +735,7 @@ const updateProvider = async () => {
         message: 'OAuth provider updated successfully',
         duration: 5000
       })
-      
+
       await loadProviders()
       closeModal()
     } else {
@@ -755,7 +755,7 @@ const updateProvider = async () => {
 // Save provider (create or update)
 const saveProvider = async () => {
   isSaving.value = true
-  
+
   try {
     if (isEditMode.value) {
       await updateProvider()
@@ -771,7 +771,7 @@ const saveProvider = async () => {
 const editProvider = (provider) => {
   isEditMode.value = true
   showEditModal.value = true
-  
+
   // Copy provider data to form
   Object.assign(providerForm, {
     ...provider,
@@ -787,15 +787,15 @@ const confirmDeleteProvider = (provider) => {
 
 const deleteProvider = async () => {
   if (!providerToDelete.value) return
-  
+
   isDeleting.value = true
-  
+
   try {
     const data = await apiRequest(`/api/v1/oauth/providers/${providerToDelete.value.id}`, {
       method: 'DELETE'
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -803,7 +803,7 @@ const deleteProvider = async () => {
         message: 'OAuth provider deleted successfully',
         duration: 5000
       })
-      
+
       await loadProviders()
       showDeleteModal.value = false
       providerToDelete.value = null
@@ -826,13 +826,13 @@ const deleteProvider = async () => {
 // Test provider
 const testProvider = async (provider) => {
   isTestingProvider.value = true
-  
+
   try {
     const data = await apiRequest(`/api/v1/oauth/providers/${provider.id}/test`, {
       method: 'POST'
     })
-    
-    
+
+
     if (data.success) {
       addToast({
         type: 'success',
@@ -867,7 +867,7 @@ const closeModal = () => {
   showEditModal.value = false
   isEditMode.value = false
   showClientSecret.value = false
-  
+
   // Reset form
   Object.assign(providerForm, {
     id: '',

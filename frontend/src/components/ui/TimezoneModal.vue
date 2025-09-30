@@ -154,7 +154,7 @@ const selectedTimezone = ref(props.currentTimezone)
 const geographicAreas = [
   'Africa',
   'America',
-  'Antarctica', 
+  'Antarctica',
   'Asia',
   'Atlantic',
   'Australia',
@@ -257,7 +257,7 @@ const availableTimezones = computed(() => {
 
 const currentTimeInTimezone = computed(() => {
   if (!selectedTimezone.value) return ''
-  
+
   try {
     const now = new Date()
     const formatter = new Intl.DateTimeFormat('en-US', {
@@ -298,7 +298,7 @@ watch(
   () => props.currentTimezone,
   (newTimezone) => {
     selectedTimezone.value = newTimezone
-    
+
     // Auto-select area based on timezone
     if (newTimezone) {
       for (const [area, timezones] of Object.entries(timezoneData)) {
@@ -318,7 +318,7 @@ watch(
   (isOpen) => {
     if (isOpen) {
       selectedTimezone.value = props.currentTimezone
-      
+
       // Auto-select area based on current timezone
       if (props.currentTimezone) {
         for (const [area, timezones] of Object.entries(timezoneData)) {

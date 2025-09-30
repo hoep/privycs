@@ -29,8 +29,8 @@ window.PRIVYCS_CONFIG = {
 };
 
 // Immediately dispatch config loaded event
-window.dispatchEvent(new CustomEvent('privycs-config-loaded', { 
-  detail: window.PRIVYCS_CONFIG 
+window.dispatchEvent(new CustomEvent('privycs-config-loaded', {
+  detail: window.PRIVYCS_CONFIG
 }));
 
 console.log('Simple Privycs configuration loaded successfully');

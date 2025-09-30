@@ -133,12 +133,12 @@
 -- Agent Summary Query
 WITH active_agents AS (
     SELECT DISTINCT agent_id, MAX(time) as last_seen
-    FROM wireguard_metrics_timeseries 
+    FROM wireguard_metrics_timeseries
     WHERE time >= NOW() - INTERVAL '5 minutes'
     GROUP BY agent_id
     HAVING MAX(time) >= NOW() - INTERVAL '2 minutes'
 )
-SELECT 
+SELECT
     COUNT(DISTINCT w.agent_id) as total_agents,
     SUM(w.connected_peers) as total_vpn_clients,
     SUM(w.rx_rate_bytes_per_sec + w.tx_rate_bytes_per_sec) as total_bandwidth_bps,
@@ -175,17 +175,17 @@ WHERE w.time >= NOW() - INTERVAL '2 minutes';
 export function useHybridMetrics() {
     // Gateway WebSocket (unchanged)
     const { performanceMetrics, systemMetrics } = useRealtimeMetrics()
-    
+
     // Agent Database (new)
     const { agentSummary, vpnAggregated } = useAgentMetrics()
-    
+
     return {
         // Gateway data (WebSocket)
         gatewayCpu: performanceMetrics.cpu_usage,
         gatewayMemory: performanceMetrics.memory_usage,
         gatewayNetwork: systemMetrics.network,
-        
-        // Agent data (Database)  
+
+        // Agent data (Database)
         totalAgents: agentSummary.total_agents,
         totalVpnClients: agentSummary.total_vpn_clients,
         totalBandwidth: vpnAggregated.bandwidth_mbps
@@ -198,7 +198,7 @@ export function useHybridMetrics() {
 ## **⏱️ ESTIMATED TIMELINE**
 
 - **Backend (Tasks 1-6)**: 2-3 hours
-- **Frontend (Tasks 7-12)**: 2-3 hours  
+- **Frontend (Tasks 7-12)**: 2-3 hours
 - **Testing & Config (Tasks 13-18)**: 1-2 hours
 - **Total Estimated**: 5-8 hours
 

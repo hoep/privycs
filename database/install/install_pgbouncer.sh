@@ -57,7 +57,7 @@ detect_os() {
         print_error "Cannot detect operating system"
         exit 1
     fi
-    
+
     print_status "Detected OS: $OS $VERSION"
 }
 
@@ -76,31 +76,31 @@ load_db_credentials() {
 # Function to install PgBouncer on Ubuntu/Debian
 install_pgbouncer_ubuntu() {
     print_status "Installing PgBouncer on Ubuntu/Debian..."
-    
+
     sudo apt-get update -qq
     sudo apt-get install -y pgbouncer
-    
+
     print_success "PgBouncer installed successfully"
 }
 
 # Function to install PgBouncer on CentOS/RHEL
 install_pgbouncer_centos() {
     print_status "Installing PgBouncer on CentOS/RHEL..."
-    
+
     # Install from EPEL or PostgreSQL repository
     if command -v dnf &> /dev/null; then
         sudo dnf install -y pgbouncer
     else
         sudo yum install -y pgbouncer
     fi
-    
+
     print_success "PgBouncer installed successfully"
 }
 
 # Function to configure PgBouncer
 configure_pgbouncer() {
     print_status "Configuring PgBouncer..."
-    
+
     # Generate PgBouncer password if not provided
     if [[ -z "$PGBOUNCER_PASSWORD" ]]; then
         PGBOUNCER_PASSWORD=$(openssl rand -base64 24)
@@ -108,10 +108,10 @@ configure_pgbouncer() {
         echo "PgBouncer Password: $PGBOUNCER_PASSWORD" >> ~/.privycs_db_credentials
         chmod 600 ~/.privycs_db_credentials
     fi
-    
+
     # Create PgBouncer configuration directory
     sudo mkdir -p /etc/pgbouncer
-    
+
     # Create pgbouncer.ini configuration
     print_status "Creating PgBouncer configuration..."
     sudo tee /etc/pgbouncer/pgbouncer.ini > /dev/null <<EOF
@@ -162,30 +162,30 @@ EOF
 
     # Create user authentication file
     print_status "Creating user authentication file..."
-    
+
     # Generate MD5 hash for database user
     DB_MD5_HASH=$(echo -n "$DB_PASSWORD$DB_USER" | md5sum | cut -d' ' -f1)
-    
+
     # Generate MD5 hash for PgBouncer admin user
     PGBOUNCER_MD5_HASH=$(echo -n "$PGBOUNCER_PASSWORD$PGBOUNCER_USER" | md5sum | cut -d' ' -f1)
-    
+
     sudo tee /etc/pgbouncer/userlist.txt > /dev/null <<EOF
 "$DB_USER" "md5$DB_MD5_HASH"
 "$PGBOUNCER_USER" "md5$PGBOUNCER_MD5_HASH"
 EOF
-    
+
     # Set proper permissions
     sudo chmod 640 /etc/pgbouncer/pgbouncer.ini
     sudo chmod 640 /etc/pgbouncer/userlist.txt
     sudo chown -R pgbouncer:pgbouncer /etc/pgbouncer/
-    
+
     print_success "PgBouncer configuration created"
 }
 
 # Function to create systemd service
 create_systemd_service() {
     print_status "Creating PgBouncer systemd service..."
-    
+
     sudo tee /etc/systemd/system/pgbouncer.service > /dev/null <<EOF
 [Unit]
 Description=PgBouncer connection pooler for Privycs
@@ -215,23 +215,23 @@ CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 [Install]
 WantedBy=multi-user.target
 EOF
-    
+
     # Reload systemd and enable service
     sudo systemctl daemon-reload
     sudo systemctl enable pgbouncer
-    
+
     print_success "PgBouncer systemd service created"
 }
 
 # Function to start and verify PgBouncer
 start_pgbouncer() {
     print_status "Starting PgBouncer service..."
-    
+
     sudo systemctl start pgbouncer
-    
+
     # Wait for service to start
     sleep 2
-    
+
     # Check service status
     if systemctl is-active --quiet pgbouncer; then
         print_success "PgBouncer service is running"
@@ -245,12 +245,12 @@ start_pgbouncer() {
 # Function to test connection
 test_connection() {
     print_status "Testing PgBouncer connection..."
-    
+
     # Test connection through PgBouncer
     export PGPASSWORD="$DB_PASSWORD"
     if psql -h localhost -p $PGBOUNCER_PORT -U "$DB_USER" -d "$DB_NAME" -c "SELECT 'PgBouncer connection successful' as status;" > /dev/null 2>&1; then
         print_success "PgBouncer connection test successful"
-        
+
         # Display pool statistics
         print_status "PgBouncer pool statistics:"
         export PGPASSWORD="$PGBOUNCER_PASSWORD"
@@ -264,7 +264,7 @@ test_connection() {
 # Function to create monitoring script
 create_monitoring_script() {
     print_status "Creating PgBouncer monitoring script..."
-    
+
     mkdir -p ~/.local/bin
     cat > ~/.local/bin/privycs-pgbouncer-status <<'EOF'
 #!/bin/bash
@@ -280,7 +280,7 @@ systemctl is-active pgbouncer && echo "  PgBouncer service is running" || echo "
 # Load credentials
 if [[ -f ~/.privycs_db_credentials ]]; then
     PGBOUNCER_PASSWORD=$(grep "PgBouncer Password:" ~/.privycs_db_credentials | cut -d' ' -f3 2>/dev/null || echo "")
-    
+
     if [[ -n "$PGBOUNCER_PASSWORD" ]]; then
         echo ""
         echo "Connection Pool Stats:"
@@ -302,7 +302,7 @@ echo "Connection Info:"
 echo "  Application connection: postgresql://privycs:PASSWORD@localhost:6432/privycs"
 echo "  Direct PostgreSQL: postgresql://privycs:PASSWORD@localhost:5432/privycs"
 EOF
-    
+
     chmod +x ~/.local/bin/privycs-pgbouncer-status
     print_success "Monitoring script created: ~/.local/bin/privycs-pgbouncer-status"
 }
@@ -313,11 +313,11 @@ main() {
     echo "Privycs PgBouncer Installation"
     echo "================================="
     echo ""
-    
+
     check_root
     detect_os
     load_db_credentials
-    
+
     # Install PgBouncer based on OS
     case "$OS" in
         ubuntu|debian)
@@ -331,13 +331,13 @@ main() {
             exit 1
             ;;
     esac
-    
+
     configure_pgbouncer
     create_systemd_service
     start_pgbouncer
     test_connection
     create_monitoring_script
-    
+
     echo ""
     print_success "PgBouncer bare metal installation completed!"
     echo ""

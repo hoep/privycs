@@ -61,12 +61,12 @@ CERTBOT_EXIT_CODE=$?
 
 if [ $CERTBOT_EXIT_CODE -eq 0 ]; then
     log "Certbot renew completed successfully"
-    
+
     # Check if any certificates were actually renewed
     RENEWED_CERTS=$(grep "renewed" "$LOG_FILE" | tail -1)
     if [ -n "$RENEWED_CERTS" ]; then
         log "Certificates renewed: $RENEWED_CERTS"
-        
+
         # Reload Nginx if certificates were renewed
         if command -v nginx >/dev/null 2>&1; then
             log "Reloading Nginx configuration..."
@@ -78,7 +78,7 @@ if [ $CERTBOT_EXIT_CODE -eq 0 ]; then
                 log "ERROR: Nginx configuration test failed"
             fi
         fi
-        
+
         # Optionally notify Gateway about renewal
         if pgrep -f "gateway" >/dev/null; then
             log "Notifying Gateway about certificate renewal..."

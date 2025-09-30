@@ -105,7 +105,7 @@ func (r *AlertsRepository) CreateAlert(alert *SystemAlert) error {
 // AcknowledgeAlert marks an alert as acknowledged
 func (r *AlertsRepository) AcknowledgeAlert(alertID string, acknowledgedBy string) error {
 	query := `
-		UPDATE system_alerts_history 
+		UPDATE system_alerts_history
 		SET acknowledged_at = CURRENT_TIMESTAMP
 		WHERE alert_id = $1 AND acknowledged_at IS NULL`
 
@@ -129,8 +129,8 @@ func (r *AlertsRepository) AcknowledgeAlert(alertID string, acknowledgedBy strin
 // ResolveAlert marks an alert as resolved
 func (r *AlertsRepository) ResolveAlert(alertID string, method string, resolvedBy string) error {
 	query := `
-		UPDATE system_alerts_history 
-		SET 
+		UPDATE system_alerts_history
+		SET
 			resolved = TRUE,
 			resolved_at = CURRENT_TIMESTAMP,
 			resolution_method = $2,
@@ -157,17 +157,17 @@ func (r *AlertsRepository) ResolveAlert(alertID string, method string, resolvedB
 // GetActiveAlerts retrieves all active (unresolved) alerts
 func (r *AlertsRepository) GetActiveAlerts() ([]*SystemAlert, error) {
 	query := `
-		SELECT 
+		SELECT
 			id, alert_id, alert_type, severity, category, title, message,
 			metric_value, threshold_value, created_at, acknowledged_at,
 			server_id, agent_id, hostname, actions_available, metadata
 		FROM system_alerts_history
 		WHERE resolved = FALSE
-		ORDER BY 
-			CASE severity 
-				WHEN 'critical' THEN 1 
-				WHEN 'warning' THEN 2 
-				ELSE 3 
+		ORDER BY
+			CASE severity
+				WHEN 'critical' THEN 1
+				WHEN 'warning' THEN 2
+				ELSE 3
 			END,
 			created_at DESC`
 
@@ -210,7 +210,7 @@ func (r *AlertsRepository) GetActiveAlerts() ([]*SystemAlert, error) {
 // GetAlertHistory retrieves alert history with optional filters
 func (r *AlertsRepository) GetAlertHistory(hours int, category string, severity string) ([]*SystemAlert, error) {
 	query := `
-		SELECT 
+		SELECT
 			id, alert_id, alert_type, severity, category, title, message,
 			metric_value, threshold_value, created_at, acknowledged_at,
 			resolved_at, resolved, resolution_method, resolved_by,
@@ -282,7 +282,7 @@ func (r *AlertsRepository) GetAlertHistory(hours int, category string, severity 
 // GetAlertStatistics retrieves aggregated alert statistics
 func (r *AlertsRepository) GetAlertStatistics() (*AlertStatistics, error) {
 	query := `
-		SELECT 
+		SELECT
 			last_24h, last_hour, active_critical, active_warning,
 			resolved_24h, total_alerts, active_alerts
 		FROM alert_statistics`
@@ -317,9 +317,9 @@ func (r *AlertsRepository) AutoResolveOldAlerts() error {
 // CheckAlertCooldown checks if an alert type is in cooldown
 func (r *AlertsRepository) CheckAlertCooldown(alertType string) (bool, error) {
 	query := `
-		SELECT COUNT(*) 
-		FROM system_alerts_history 
-		WHERE alert_type = $1 
+		SELECT COUNT(*)
+		FROM system_alerts_history
+		WHERE alert_type = $1
 		AND cooldown_until > CURRENT_TIMESTAMP
 		AND resolved = FALSE`
 

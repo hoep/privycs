@@ -8,7 +8,7 @@ on:
 
 env:
   GO_VERSION: '1.19'
-  
+
 jobs:
   test-and-build:
     name: Test and Build
@@ -16,17 +16,17 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
-      
+
     - name: Setup Go
       uses: actions/setup-go@v4
       with:
         go-version: ${{ env.GO_VERSION }}
-        
+
     - name: Download dependencies
       run: |
         go mod download
         go mod verify
-        
+
     - name: Run go fmt
       run: |
         if [ "$(gofmt -s -l . | wc -l)" -gt 0 ]; then
@@ -34,12 +34,12 @@ jobs:
           gofmt -s -l .
           exit 1
         fi
-        
+
     - name: Run go vet
       run: go vet ./...
-        
+
     - name: Run tests
       run: go test -v ./...
-        
+
     - name: Build all services
       run: go build -v ./...

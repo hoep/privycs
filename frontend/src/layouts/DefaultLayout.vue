@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-screen overflow-hidden">
     <!-- Mobile backdrop -->
-    <div 
+    <div
       v-if="!sidebarCollapsed && isMobile"
       @click="toggleSidebar"
       class="fixed inset-0 bg-black bg-opacity-50 z-20 lg:hidden"
@@ -13,9 +13,9 @@
       :is-mobile="isMobile"
       @toggle="toggleSidebar"
     />
-    
+
     <!-- Main Content Area -->
-    <div 
+    <div
       class="flex-1 flex flex-col overflow-hidden transition-all duration-300 ease-in-out"
       :class="{
         'ml-0': isMobile,
@@ -37,10 +37,10 @@
             >
               <Bars3Icon class="h-5 w-5 text-text-secondary" />
             </button>
-            
+
             <Breadcrumbs />
           </div>
-          
+
           <!-- Right side - User menu and theme toggle -->
           <div class="flex items-center gap-4">
             <!-- Theme Toggle -->
@@ -52,7 +52,7 @@
               <SunIcon v-if="isDark" class="h-5 w-5 text-text-secondary" />
               <MoonIcon v-else class="h-5 w-5 text-text-secondary" />
             </button>
-            
+
             <!-- Notifications -->
             <button
               class="p-2 rounded-md hover:bg-surface-secondary transition-colors relative"
@@ -61,13 +61,13 @@
               <BellIcon class="h-5 w-5 text-text-secondary" />
               <span class="absolute top-1 right-1 h-2 w-2 bg-danger-500 rounded-full"></span>
             </button>
-            
+
             <!-- User Menu -->
             <UserMenu />
           </div>
         </div>
       </header>
-      
+
       <!-- Page Content -->
       <main class="flex-1 overflow-auto bg-background">
         <div class="container mx-auto px-6 py-8">
@@ -80,11 +80,11 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { 
-  Bars3Icon, 
-  SunIcon, 
-  MoonIcon, 
-  BellIcon 
+import {
+  Bars3Icon,
+  SunIcon,
+  MoonIcon,
+  BellIcon
 } from '@heroicons/vue/24/outline'
 import Sidebar from '@/components/layout/Sidebar.vue'
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
@@ -116,7 +116,7 @@ const checkMobile = () => {
 // Toggle sidebar
 const toggleSidebar = () => {
   sidebarCollapsed.value = !sidebarCollapsed.value
-  
+
   // Save preference to localStorage only on desktop
   if (!isMobile.value) {
     localStorage.setItem('privycs-sidebar-collapsed', String(sidebarCollapsed.value))
@@ -127,7 +127,7 @@ const toggleSidebar = () => {
 onMounted(() => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
-  
+
   // Load sidebar preference on desktop only
   if (!isMobile.value) {
     const savedSidebarState = localStorage.getItem('privycs-sidebar-collapsed')

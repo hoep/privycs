@@ -90,14 +90,14 @@ func (dm *DatabaseManager) GetCurrentBandwidth() (*BandwidthData, error) {
 	query := `
 		WITH interface_totals AS (
 			-- Sum rx_bytes and tx_bytes per timestamp across all interfaces
-			SELECT 
+			SELECT
 				time,
 				SUM(rx_bytes) as total_rx_bytes,
 				SUM(tx_bytes) as total_tx_bytes
 			FROM wireguard_metrics_timeseries
 			WHERE peer_public_key IS NULL  -- Interface-level metrics only
 			  AND time >= NOW() - INTERVAL '10 minutes'  -- Last 10 minutes
-			  AND rx_bytes IS NOT NULL 
+			  AND rx_bytes IS NOT NULL
 			  AND tx_bytes IS NOT NULL
 			GROUP BY time
 			ORDER BY time DESC
@@ -105,7 +105,7 @@ func (dm *DatabaseManager) GetCurrentBandwidth() (*BandwidthData, error) {
 		),
 		rate_calculation AS (
 			-- Calculate bytes per second from the last two measurements
-			SELECT 
+			SELECT
 				t1.time as latest_time,
 				t2.time as previous_time,
 				t1.total_rx_bytes as latest_rx,
@@ -118,15 +118,15 @@ func (dm *DatabaseManager) GetCurrentBandwidth() (*BandwidthData, error) {
 			WHERE t1.time > t2.time
 			LIMIT 1
 		)
-		SELECT 
+		SELECT
 			latest_time,
-			CASE 
-				WHEN time_diff_seconds > 0 AND latest_rx >= previous_rx THEN 
+			CASE
+				WHEN time_diff_seconds > 0 AND latest_rx >= previous_rx THEN
 					ROUND((latest_rx - previous_rx) / time_diff_seconds)
 				ELSE 0
 			END as rx_bytes_per_sec,
-			CASE 
-				WHEN time_diff_seconds > 0 AND latest_tx >= previous_tx THEN 
+			CASE
+				WHEN time_diff_seconds > 0 AND latest_tx >= previous_tx THEN
 					ROUND((latest_tx - previous_tx) / time_diff_seconds)
 				ELSE 0
 			END as tx_bytes_per_sec,
@@ -165,14 +165,14 @@ func (dm *DatabaseManager) GetBandwidthHistory(limit int) ([]BandwidthHistoryPoi
 	query := `
 		WITH interface_totals AS (
 			-- Sum rx_bytes and tx_bytes per timestamp across all interfaces
-			SELECT 
+			SELECT
 				time,
 				SUM(rx_bytes) as total_rx_bytes,
 				SUM(tx_bytes) as total_tx_bytes
 			FROM wireguard_metrics_timeseries
 			WHERE peer_public_key IS NULL  -- Interface-level metrics only
 			  AND time >= NOW() - INTERVAL '1 hour'  -- Last hour for performance
-			  AND rx_bytes IS NOT NULL 
+			  AND rx_bytes IS NOT NULL
 			  AND tx_bytes IS NOT NULL
 			GROUP BY time
 			ORDER BY time DESC
@@ -180,26 +180,26 @@ func (dm *DatabaseManager) GetBandwidthHistory(limit int) ([]BandwidthHistoryPoi
 		),
 		rate_calculations AS (
 			-- Calculate bytes per second between consecutive measurements
-			SELECT 
+			SELECT
 				t1.time,
-				CASE 
-					WHEN EXTRACT(EPOCH FROM (t1.time - t2.time)) > 0 
-					  AND t1.total_rx_bytes >= t2.total_rx_bytes THEN 
-						ROUND((t1.total_rx_bytes - t2.total_rx_bytes) / 
+				CASE
+					WHEN EXTRACT(EPOCH FROM (t1.time - t2.time)) > 0
+					  AND t1.total_rx_bytes >= t2.total_rx_bytes THEN
+						ROUND((t1.total_rx_bytes - t2.total_rx_bytes) /
 							  EXTRACT(EPOCH FROM (t1.time - t2.time)))
 					ELSE 0
 				END as rx_bytes_per_sec,
-				CASE 
-					WHEN EXTRACT(EPOCH FROM (t1.time - t2.time)) > 0 
-					  AND t1.total_tx_bytes >= t2.total_tx_bytes THEN 
-						ROUND((t1.total_tx_bytes - t2.total_tx_bytes) / 
+				CASE
+					WHEN EXTRACT(EPOCH FROM (t1.time - t2.time)) > 0
+					  AND t1.total_tx_bytes >= t2.total_tx_bytes THEN
+						ROUND((t1.total_tx_bytes - t2.total_tx_bytes) /
 							  EXTRACT(EPOCH FROM (t1.time - t2.time)))
 					ELSE 0
 				END as tx_bytes_per_sec
 			FROM interface_totals t1
 			JOIN interface_totals t2 ON t2.time < t1.time
 			WHERE NOT EXISTS (
-				SELECT 1 FROM interface_totals t3 
+				SELECT 1 FROM interface_totals t3
 				WHERE t3.time > t2.time AND t3.time < t1.time
 			)
 		)

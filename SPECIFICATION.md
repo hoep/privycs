@@ -1,8 +1,8 @@
 # PRIVYCS - COMPREHENSIVE SOFTWARE REQUIREMENTS SPECIFICATION (SRS)
-**Project:** Privycs - Enterprise VPN Management & Automation Platform  
-**Version:** 2.0.0 - COMPREHENSIVE ENTERPRISE SOLUTION  
-**Date:** 25. August 2025 - 18:00 CET  
-**Status:** COMPLETE REQUIREMENTS SPECIFICATION - ULTRATHINK  
+**Project:** Privycs - Enterprise VPN Management & Automation Platform
+**Version:** 2.0.0 - COMPREHENSIVE ENTERPRISE SOLUTION
+**Date:** 25. August 2025 - 18:00 CET
+**Status:** COMPLETE REQUIREMENTS SPECIFICATION - ULTRATHINK
 **Compliance:** CODING_GUIDELINES.md - A+ Security Grade Target
 
 ---
@@ -14,7 +14,7 @@ This Software Requirements Specification defines the comprehensive requirements 
 
 ### **INTENDED AUDIENCE**
 - Development Team & Technical Leads
-- System Architects & Security Engineers  
+- System Architects & Security Engineers
 - Product Management & Stakeholders
 - DevOps & Infrastructure Teams
 - Compliance & Audit Teams
@@ -46,7 +46,7 @@ Privycs 2.0 shall be the definitive enterprise-grade VPN management platform, pr
 CURRENT_LIMITATIONS:
   architecture: "Monolithic design with partial Clean Architecture refactoring"
   database: "SQLite - inadequate for enterprise concurrent access (max 1 writer)"
-  scalability: "Single binary deployment, no horizontal scaling capability" 
+  scalability: "Single binary deployment, no horizontal scaling capability"
   protocol_support: "WireGuard only, no multi-protocol abstraction"
   security_model: "Basic JWT + RBAC, missing zero-trust architecture"
   deployment_model: "Traditional server deployment, not cloud-native"
@@ -72,7 +72,7 @@ REWRITE_RATIONALE:
   technical_debt: "Zero technical debt with modern patterns"
   scalability_native: "Built for 10,000+ concurrent users from start"
   security_first: "Zero-trust architecture integrated from foundation"
-  
+
 GREENFIELD_ADVANTAGES:
   - Modern Go 1.21+ with generics and latest ecosystem
   - Cloud-native microservices architecture (Docker + Kubernetes)
@@ -103,7 +103,7 @@ RATIONALE:
 privycs-control-plane/
 ├── 🎯 services/
 │   ├── api-gateway/           # API Gateway & Load Balancer
-│   ├── user-service/          # Authentication, MFA, User Management  
+│   ├── user-service/          # Authentication, MFA, User Management
 │   ├── orchestrator-service/  # Multi-Server VPN Orchestration (NEW)
 │   ├── agent-registry/        # Agent Registration & Health (NEW)
 │   ├── security-service/      # Zero-Trust, Firewall, ACL
@@ -156,7 +156,7 @@ CORE_TECHNOLOGIES:
   caching: "Redis Cluster for distributed caching"
   message_queue: "NATS JetStream for event-driven architecture"
   search_analytics: "OpenSearch for log analytics and full-text search"
-  
+
 CLOUD_NATIVE_STACK:
   containerization: "Docker with multi-stage builds"
   orchestration: "Kubernetes with custom operators"
@@ -165,7 +165,7 @@ CLOUD_NATIVE_STACK:
   monitoring: "Prometheus + Grafana + Jaeger distributed tracing"
   logging: "Fluentd + OpenSearch for centralized logging"
   secrets: "HashiCorp Vault for secret and key management"
-  
+
 SECURITY_TECHNOLOGIES:
   authentication: "OAuth2/OIDC with WebAuthn/FIDO2 support"
   authorization: "Open Policy Agent (OPA) for fine-grained policies"
@@ -185,19 +185,19 @@ DATABASE_CLUSTERS:
     replicas: "3 read replicas for geographic distribution"
     backup: "Point-in-time recovery with 7-year retention"
     encryption: "TDE + field-level encryption for PII"
-    
-  vpn_cluster: 
+
+  vpn_cluster:
     primary: "PostgreSQL 16+ with interfaces, peers, configurations"
     replicas: "2 read replicas + 1 analytics replica"
     backup: "Continuous WAL shipping + daily snapshots"
     partitioning: "Time-based partitioning for traffic logs"
-    
+
   analytics_cluster:
     timeseries: "TimescaleDB for time-series metrics"
     aggregation: "ClickHouse for OLAP analytics queries"
     search: "OpenSearch for log analytics and full-text search"
     backup: "Automated archival to object storage"
-    
+
   monitoring_cluster:
     metrics: "InfluxDB for real-time metrics collection"
     events: "PostgreSQL for audit logs and events"
@@ -245,21 +245,21 @@ HIERARCHY:
     - Provider (AWS, Azure, DigitalOcean, On-Premise)
     - System resources (CPU, RAM, Network)
     - Hosts Privycs Agent
-    
+
   Privycs_Agent:
     - Lightweight Go binary (~10MB)
     - WebSocket/gRPC connection to Control Plane
     - Local system privileges
     - Executes WireGuard/iptables commands
     - Reports metrics and health
-    
+
   WireGuard_Interface:
     - Named configuration (wg0, wg1, etc.)
     - Belongs to specific server
     - Type: Server|Client|Site-to-Site|Overlay
     - Network configuration (IP range, port)
     - Contains multiple peers
-    
+
   Peer:
     - Individual VPN connection
     - Belongs to specific interface
@@ -273,19 +273,19 @@ CONTROL_TO_AGENT_COMMANDS:
   CREATE_INTERFACE:
     params: {name, type, port, address, dns}
     execution: "wg-quick up {name}"
-    
+
   DELETE_INTERFACE:
     params: {name}
     execution: "wg-quick down {name}"
-    
+
   ADD_PEER:
     params: {interface, publicKey, allowedIPs}
     execution: "wg set {interface} peer {publicKey}"
-    
+
   UPDATE_FIREWALL:
     params: {rules}
     execution: "iptables {rules}"
-    
+
   COLLECT_METRICS:
     params: {interface}
     execution: "wg show {interface}"
@@ -303,12 +303,12 @@ AUTHENTICATION:
   - mTLS certificate per agent
   - Unique agent ID and token
   - Automatic certificate rotation
-  
+
 AUTHORIZATION:
   - Agent-specific permissions
   - Command signing (HMAC-SHA256)
   - Rate limiting per agent
-  
+
 ENCRYPTION:
   - TLS 1.3 for transport
   - Optional payload encryption
@@ -442,7 +442,7 @@ CONFIGURATION:
   geographic_preferences:
     - region: "eu"
       weight: 70
-    - region: "us"  
+    - region: "us"
       weight: 30
 ```
 
@@ -497,7 +497,7 @@ SECURITY FEATURES:
   - Port knocking support
   - Honeypot integration
   - Failed authentication blocking
-  - Behavioral anomaly detection  
+  - Behavioral anomaly detection
   - Compliance policy enforcement
   - Audit trail generation
 ```
@@ -838,7 +838,7 @@ ACCESS_POLICIES:
       time_restrictions: "business_hours"
       bandwidth_limit: "50mbps"
   peer_policies:
-    - peer_id: "peer456" 
+    - peer_id: "peer456"
       egress_rules:
         - protocol: "https"
           destinations: ["*.company.com"]
@@ -1111,7 +1111,7 @@ USER_INTERFACE_FEATURES:
     - Test authentication before activation
     - Backup code generation and download
     - Setup completion verification
-    
+
   device_management:
     - Named device registration
     - Device usage history and last seen
@@ -1180,7 +1180,7 @@ METRICS_COLLECTION:
 DESCRIPTION: Geographic analytics with interactive visualization
 CAPABILITIES:
   - Real-time geographic mapping
-  - Traffic flow visualization  
+  - Traffic flow visualization
   - Regional performance analysis
   - Geolocation-based routing optimization
   - Compliance zone monitoring
@@ -1266,7 +1266,7 @@ SSL_AUTOMATION:
     - route53: "AWS DNS integration"
   certificate_types:
     - single_domain: "Individual domain certificates"
-    - multi_domain_san: "Subject Alternative Name certificates"  
+    - multi_domain_san: "Subject Alternative Name certificates"
     - wildcard: "Wildcard domain certificates"
 ```
 
@@ -1301,17 +1301,17 @@ func (gw *APIGateway) setupRoutes(app *fiber.App) {
     userGroup := app.Group("/api/v1/users")
     userGroup.Use(gw.authMiddleware)
     userGroup.All("/*", gw.proxyToService("user-service"))
-    
-    // VPN Management Routes  
+
+    // VPN Management Routes
     vpnGroup := app.Group("/api/v1/vpn")
     vpnGroup.Use(gw.authMiddleware, gw.rateLimitMiddleware(1000)) // 1000 req/min
     vpnGroup.All("/*", gw.proxyToService("vpn-service"))
-    
+
     // Security & Firewall Routes
-    securityGroup := app.Group("/api/v1/security") 
+    securityGroup := app.Group("/api/v1/security")
     securityGroup.Use(gw.authMiddleware, gw.adminOnlyMiddleware)
     securityGroup.All("/*", gw.proxyToService("security-service"))
-    
+
     // Real-time WebSocket scaling
     app.Get("/ws/*", gw.websocketProxy)
 }
@@ -1323,7 +1323,7 @@ func (gw *APIGateway) proxyToService(serviceName string) fiber.Handler {
         if err != nil || len(services) == 0 {
             return c.Status(503).JSON(fiber.Map{"error": "Service unavailable"})
         }
-        
+
         // Load balancing with health checks
         target := gw.selectHealthyInstance(services)
         return proxy.Balancer(proxy.Config{
@@ -1357,7 +1357,7 @@ import (
     "crypto/aes"
     "crypto/cipher"
     "encoding/base32"
-    
+
     "github.com/go-webauthn/webauthn/webauthn"
     "github.com/pquerna/otp/totp"
     "github.com/hashicorp/vault/api"
@@ -1378,13 +1378,13 @@ func (us *UserService) SetupTOTP(ctx context.Context, userID int) (*TOTPSetupRes
     if _, err := rand.Read(secret); err != nil {
         return nil, err
     }
-    
+
     // Encrypt TOTP secret with AES-256-GCM
     encryptedSecret, err := us.encryptTOTPSecret(secret)
     if err != nil {
         return nil, err
     }
-    
+
     // Store in database with encryption
     totpDevice := &TOTPDevice{
         UserID:    userID,
@@ -1392,11 +1392,11 @@ func (us *UserService) SetupTOTP(ctx context.Context, userID int) (*TOTPSetupRes
         CreatedAt: time.Now(),
         Enabled:   false, // Requires verification first
     }
-    
+
     if err := us.db.CreateTOTPDevice(ctx, totpDevice); err != nil {
         return nil, err
     }
-    
+
     // Generate QR code with time-limited URL
     issuer := "Privycs VPN"
     accountName := fmt.Sprintf("user-%d@privycs.com", userID)
@@ -1408,10 +1408,10 @@ func (us *UserService) SetupTOTP(ctx context.Context, userID int) (*TOTPSetupRes
             Algorithm:   otp.AlgorithmSHA256,
         }).URL(),
     )
-    
+
     // Generate time-limited QR code (expires in 5 minutes)
     qrCode, err := us.generateQRCodeWithExpiry(key.String(), 5*time.Minute)
-    
+
     return &TOTPSetupResponse{
         Secret:    base32.StdEncoding.EncodeToString(secret),
         QRCode:    qrCode,
@@ -1425,7 +1425,7 @@ func (us *UserService) BeginPasskeyRegistration(ctx context.Context, userID int)
     if err != nil {
         return nil, err
     }
-    
+
     // WebAuthn credential creation options
     creation, session, err := us.webauthn.BeginRegistration(
         &WebAuthnUser{
@@ -1441,12 +1441,12 @@ func (us *UserService) BeginPasskeyRegistration(ctx context.Context, userID int)
     if err != nil {
         return nil, err
     }
-    
+
     // Store session for verification
     if err := us.storeWebAuthnSession(ctx, userID, session); err != nil {
         return nil, err
     }
-    
+
     return creation, nil
 }
 
@@ -1454,16 +1454,16 @@ func (us *UserService) BeginPasskeyRegistration(ctx context.Context, userID int)
 func (us *UserService) encryptTOTPSecret(secret []byte) ([]byte, error) {
     // Use Vault's transit engine for encryption
     logical := us.vault.Logical()
-    
+
     data := map[string]interface{}{
         "plaintext": base64.StdEncoding.EncodeToString(secret),
     }
-    
+
     response, err := logical.Write("transit/encrypt/totp-secrets", data)
     if err != nil {
         return nil, err
     }
-    
+
     ciphertext := response.Data["ciphertext"].(string)
     return []byte(ciphertext), nil
 }
@@ -1477,7 +1477,7 @@ package main
 import (
     "context"
     "net"
-    
+
     "privycs/internal/protocols"
 )
 
@@ -1495,7 +1495,7 @@ func (vs *VPNService) CreateInterface(ctx context.Context, req *CreateInterfaceR
     if err != nil {
         return nil, fmt.Errorf("unsupported protocol: %w", err)
     }
-    
+
     // Generate protocol-specific configuration
     config, err := protocol.GenerateConfig(&protocols.ConfigParams{
         Type:        req.Type,        // server, routing, vpn_client, overlay
@@ -1508,7 +1508,7 @@ func (vs *VPNService) CreateInterface(ctx context.Context, req *CreateInterfaceR
     if err != nil {
         return nil, err
     }
-    
+
     // Create interface in database
     interface := &Interface{
         Name:         req.Name,
@@ -1522,32 +1522,32 @@ func (vs *VPNService) CreateInterface(ctx context.Context, req *CreateInterfaceR
         Enabled:      true,
         CreatedAt:    time.Now(),
     }
-    
+
     if err := vs.db.CreateInterface(ctx, interface); err != nil {
         return nil, err
     }
-    
+
     // Configure system networking
     if err := protocol.ApplyConfiguration(config); err != nil {
         // Rollback database changes
         vs.db.DeleteInterface(ctx, interface.ID)
         return nil, fmt.Errorf("failed to apply configuration: %w", err)
     }
-    
+
     // Configure automatic firewall rules
     if req.FirewallEnabled {
         if err := vs.configureFirewallRules(ctx, interface); err != nil {
             vs.logger.Warn("Failed to configure firewall rules", "error", err)
         }
     }
-    
+
     // Publish event for other services
     vs.eventBus.Publish("interface.created", &InterfaceCreatedEvent{
         InterfaceID: interface.ID,
         Type:        interface.Type,
         Protocol:    interface.Protocol,
     })
-    
+
     return interface, nil
 }
 
@@ -1574,7 +1574,7 @@ func (wg *WireGuardProtocol) GenerateConfig(params *ConfigParams) (*ProtocolConf
     if err != nil {
         return nil, err
     }
-    
+
     config := &WireGuardConfig{
         Interface: WireGuardInterface{
             PrivateKey: privateKey,
@@ -1585,7 +1585,7 @@ func (wg *WireGuardProtocol) GenerateConfig(params *ConfigParams) (*ProtocolConf
         PostUp: wg.generatePostUpRules(params),
         PostDown: wg.generatePostDownRules(params),
     }
-    
+
     return &ProtocolConfig{
         Type:   "wireguard",
         Data:   config,
@@ -1596,15 +1596,15 @@ func (wg *WireGuardProtocol) GenerateConfig(params *ConfigParams) (*ProtocolConf
 // IPv6 Support with NAT66
 func (wg *WireGuardProtocol) generatePostUpRules(params *ConfigParams) []string {
     rules := []string{}
-    
+
     // IPv4 NAT rules
     if params.NATEnabled {
-        rules = append(rules, 
+        rules = append(rules,
             fmt.Sprintf("iptables -A FORWARD -i %s -j ACCEPT", params.InterfaceName),
             fmt.Sprintf("iptables -t nat -A POSTROUTING -s %s -o eth0 -j MASQUERADE", params.AddressIPv4),
         )
     }
-    
+
     // IPv6 NAT66 rules (for internal networks)
     if params.NAT66 && params.AddressIPv6 != "" {
         rules = append(rules,
@@ -1612,7 +1612,7 @@ func (wg *WireGuardProtocol) generatePostUpRules(params *ConfigParams) []string 
             fmt.Sprintf("ip6tables -t nat -A POSTROUTING -s %s -o eth0 -j MASQUERADE", params.AddressIPv6),
         )
     }
-    
+
     return rules
 }
 ```
@@ -1625,7 +1625,7 @@ package main
 import (
     "context"
     "net"
-    
+
     "github.com/open-policy-agent/opa/rego"
 )
 
@@ -1649,18 +1649,18 @@ func (ss *SecurityService) EvaluateAccess(ctx context.Context, req *AccessReques
         Port:          req.Port,
         Timestamp:     time.Now(),
     }
-    
+
     // Enrich context with additional data
     if err := ss.enrichAccessContext(ctx, context); err != nil {
         return nil, err
     }
-    
+
     // Evaluate against zero-trust policies using OPA
     decision, err := ss.evaluateOPAPolicies(ctx, context)
     if err != nil {
         return nil, err
     }
-    
+
     // Log access decision for audit
     auditLog := &AccessAuditLog{
         UserID:      context.UserID,
@@ -1671,11 +1671,11 @@ func (ss *SecurityService) EvaluateAccess(ctx context.Context, req *AccessReques
         Timestamp:   time.Now(),
         Context:     context,
     }
-    
+
     if err := ss.db.CreateAccessAuditLog(ctx, auditLog); err != nil {
         ss.logger.Error("Failed to create audit log", "error", err)
     }
-    
+
     return decision, nil
 }
 
@@ -1685,7 +1685,7 @@ func (ss *SecurityService) CreateFirewallRule(ctx context.Context, req *CreateFi
     if err := ss.validateFirewallRule(req); err != nil {
         return nil, err
     }
-    
+
     rule := &FirewallRule{
         InterfaceID: req.InterfaceID,
         UserID:      req.UserID,
@@ -1699,26 +1699,26 @@ func (ss *SecurityService) CreateFirewallRule(ctx context.Context, req *CreateFi
         Enabled:     true,
         CreatedAt:   time.Now(),
     }
-    
+
     // Store in database
     if err := ss.db.CreateFirewallRule(ctx, rule); err != nil {
         return nil, err
     }
-    
+
     // Apply rule to system firewall (iptables/ufw)
     if err := ss.applyFirewallRule(rule); err != nil {
         // Rollback database changes
         ss.db.DeleteFirewallRule(ctx, rule.ID)
         return nil, fmt.Errorf("failed to apply firewall rule: %w", err)
     }
-    
+
     // Publish event for other services
     ss.eventBus.Publish("firewall.rule.created", &FirewallRuleCreatedEvent{
         RuleID:      rule.ID,
         InterfaceID: rule.InterfaceID,
         Action:      rule.Action,
     })
-    
+
     return rule, nil
 }
 
@@ -1733,7 +1733,7 @@ func (ss *SecurityService) enrichAccessContext(ctx context.Context, accessCtx *A
         accessCtx.Region = geoInfo.Region
         accessCtx.City = geoInfo.City
     }
-    
+
     // Get user risk score
     riskScore, err := ss.calculateUserRiskScore(ctx, accessCtx.UserID, accessCtx.SourceIP)
     if err != nil {
@@ -1741,7 +1741,7 @@ func (ss *SecurityService) enrichAccessContext(ctx context.Context, accessCtx *A
     } else {
         accessCtx.RiskScore = riskScore
     }
-    
+
     // Check for unusual access patterns
     isUnusual, err := ss.detectUnusualAccess(ctx, accessCtx)
     if err != nil {
@@ -1749,7 +1749,7 @@ func (ss *SecurityService) enrichAccessContext(ctx context.Context, accessCtx *A
     } else {
         accessCtx.IsUnusualAccess = isUnusual
     }
-    
+
     return nil
 }
 
@@ -1768,22 +1768,22 @@ func (ss *SecurityService) evaluateOPAPolicies(ctx context.Context, accessCtx *A
         "time_of_day":       accessCtx.Timestamp.Hour(),
         "day_of_week":       int(accessCtx.Timestamp.Weekday()),
     }
-    
+
     // Query OPA for access decision
     rs, err := ss.opa.Eval(ctx, rego.EvalInput(input))
     if err != nil {
         return nil, fmt.Errorf("OPA evaluation failed: %w", err)
     }
-    
+
     if len(rs) == 0 || len(rs[0].Expressions) == 0 {
         return &AccessDecision{
             Decision: "deny",
             Reason:   "No policy matched",
         }, nil
     }
-    
+
     result := rs[0].Expressions[0].Value.(map[string]interface{})
-    
+
     return &AccessDecision{
         Decision: result["decision"].(string),
         Reason:   result["reason"].(string),
@@ -1810,7 +1810,7 @@ info:
   version: "2.0.0"
   description: "Complete API specification for cloud-native VPN management platform"
   contact:
-    name: "Privycs Development Team" 
+    name: "Privycs Development Team"
     url: "https://github.com/hoep/privycs"
   license:
     name: "MIT"
@@ -1819,7 +1819,7 @@ info:
 servers:
   - url: "https://api.privycs.com/v1"
     description: "Production API Server"
-  - url: "https://staging-api.privycs.com/v1" 
+  - url: "https://staging-api.privycs.com/v1"
     description: "Staging API Server"
   - url: "http://localhost:8080/api/v1"
     description: "Local Development Server"
@@ -1847,7 +1847,7 @@ components:
       type: object
       required: [id, username, email, role, enabled]
       properties:
-        id: 
+        id:
           type: integer
           format: int64
           example: 12345
@@ -1877,7 +1877,7 @@ components:
           example: "2024-01-15T09:00:00Z"
         updated_at:
           type: string
-          format: date-time  
+          format: date-time
           example: "2024-08-25T10:30:00Z"
         settings:
           $ref: '#/components/schemas/UserSettings'
@@ -1901,7 +1901,7 @@ components:
           type: string
           pattern: '^[a-z]{2}$'
           default: "en"
-          example: "en" 
+          example: "en"
         timezone:
           type: string
           example: "Europe/Berlin"
@@ -2234,7 +2234,7 @@ components:
           format: date-time
           readOnly: true
 
-    # Monitoring & Analytics Models  
+    # Monitoring & Analytics Models
     TrafficStats:
       type: object
       properties:
@@ -2524,7 +2524,7 @@ components:
           type: object
           nullable: true
           description: "Additional error details"
-          example: 
+          example:
             field: "username"
             value: "ab"
             constraint: "minLength: 3"
@@ -2750,7 +2750,7 @@ paths:
                 properties:
                   secret: {type: string}
                   qr_code: {type: string, format: uri}
-                  backup_codes: 
+                  backup_codes:
                     type: array
                     items: {type: string}
 
@@ -3103,7 +3103,7 @@ paths:
                 properties:
                   deleted_count: {type: integer}
                   failed_count: {type: integer}
-                  errors: 
+                  errors:
                     type: array
                     items:
                       type: object
@@ -3112,7 +3112,7 @@ paths:
                         error: {type: string}
 ```
 
-##### **🔗 VPN Interface Management (15 Endpoints)**  
+##### **🔗 VPN Interface Management (15 Endpoints)**
 ```yaml
   /interfaces:
     get:
@@ -3436,7 +3436,7 @@ paths:
   /interfaces/bulk:
     delete:
       summary: "Bulk delete interfaces"
-      operationId: "bulkDeleteInterfaces" 
+      operationId: "bulkDeleteInterfaces"
       tags: [Interfaces]
       requestBody:
         required: true
@@ -3446,7 +3446,7 @@ paths:
               type: object
               required: [interface_ids]
               properties:
-                interface_ids: 
+                interface_ids:
                   type: array
                   items: {type: integer, format: int64}
                 force: {type: boolean, default: false}
@@ -3469,22 +3469,22 @@ CREATE TABLE users_schema.users (
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     role user_role_enum NOT NULL DEFAULT 'user',
-    
+
     -- MFA Fields
     totp_enabled BOOLEAN DEFAULT FALSE,
     webauthn_id UUID UNIQUE,
     passkeys_enabled BOOLEAN DEFAULT FALSE,
-    
+
     -- Security & Audit
     failed_login_attempts INTEGER DEFAULT 0,
     locked_until TIMESTAMPTZ,
     last_login TIMESTAMPTZ,
     last_password_change TIMESTAMPTZ DEFAULT NOW(),
-    
+
     -- Timestamps
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    
+
     -- Constraints
     CONSTRAINT users_username_length CHECK (char_length(username) >= 3),
     CONSTRAINT users_email_format CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
@@ -3500,7 +3500,7 @@ CREATE TABLE users_schema.totp_devices (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     last_used TIMESTAMPTZ,
     enabled BOOLEAN DEFAULT FALSE,
-    
+
     UNIQUE(user_id, device_name)
 );
 
@@ -3515,7 +3515,7 @@ CREATE TABLE users_schema.passkey_credentials (
     sign_count BIGINT DEFAULT 0,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     last_used TIMESTAMPTZ,
-    
+
     UNIQUE(user_id, device_name)
 );
 
@@ -3526,30 +3526,30 @@ CREATE SCHEMA vpn_schema;
 CREATE TABLE vpn_schema.interfaces (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(50) UNIQUE NOT NULL,
-    
+
     -- Multi-Protocol Support
     interface_type interface_type_enum NOT NULL DEFAULT 'server', -- server, routing, vpn_client, overlay
     protocol vpn_protocol_enum NOT NULL DEFAULT 'wireguard',     -- wireguard, openvpn, ipsec, sstp
     mode interface_mode_enum NOT NULL DEFAULT 'server',          -- server, client
-    
+
     -- Network Configuration
     address_ipv4 CIDR,
     address_ipv6 CIDR,
     port INTEGER,
-    
+
     -- Advanced Features
     nat_enabled BOOLEAN DEFAULT TRUE,
     nat66_enabled BOOLEAN DEFAULT FALSE,
     firewall_enabled BOOLEAN DEFAULT TRUE,
-    
+
     -- Protocol-Specific Configuration (JSON)
     config JSONB NOT NULL DEFAULT '{}',
-    
+
     -- Status & Metadata
     enabled BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    
+
     -- Constraints
     CONSTRAINT interfaces_port_range CHECK (port > 0 AND port <= 65535)
 );
@@ -3559,34 +3559,34 @@ CREATE TABLE vpn_schema.peers (
     id BIGSERIAL PRIMARY KEY,
     interface_id BIGINT NOT NULL REFERENCES vpn_schema.interfaces(id) ON DELETE CASCADE,
     user_id BIGINT REFERENCES users_schema.users(id) ON DELETE SET NULL,
-    
+
     name VARCHAR(100) NOT NULL,
     public_key VARCHAR(255) NOT NULL,
     private_key_encrypted BYTEA, -- Encrypted with Vault
     preshared_key_encrypted BYTEA,
-    
+
     -- Network Configuration
     allowed_ips CIDR[] NOT NULL DEFAULT '{}',
     endpoint VARCHAR(255),
     persistent_keepalive INTEGER,
-    
+
     -- IPv6 Support
     allowed_ips_v6 INET[] DEFAULT '{}',
-    
+
     -- User Restrictions & Policies
     bandwidth_limit BIGINT, -- bytes per second
     data_limit BIGINT,      -- total bytes allowed
     expires_at TIMESTAMPTZ,
-    
+
     -- Status & Monitoring
     enabled BOOLEAN DEFAULT TRUE,
     last_handshake TIMESTAMPTZ,
     rx_bytes BIGINT DEFAULT 0,
     tx_bytes BIGINT DEFAULT 0,
-    
+
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    
+
     UNIQUE(interface_id, public_key),
     UNIQUE(interface_id, name)
 );
@@ -3600,25 +3600,25 @@ CREATE TABLE security_schema.firewall_rules (
     interface_id BIGINT REFERENCES vpn_schema.interfaces(id) ON DELETE CASCADE,
     user_id BIGINT REFERENCES users_schema.users(id) ON DELETE CASCADE,
     peer_id BIGINT REFERENCES vpn_schema.peers(id) ON DELETE CASCADE,
-    
+
     rule_type firewall_rule_type_enum NOT NULL, -- interface, user, peer, global
     protocol VARCHAR(20) NOT NULL,              -- tcp, udp, icmp, any
-    
+
     -- Network Matching
     source_cidr CIDR,
     dest_cidr CIDR,
     port_range INT4RANGE,
-    
+
     action firewall_action_enum NOT NULL, -- allow, deny, drop, reject
     priority INTEGER NOT NULL DEFAULT 100,
-    
+
     -- Time-based Rules
     time_restrictions JSONB, -- JSON with time/date rules
-    
+
     -- Geolocation Rules
     allowed_countries VARCHAR(2)[],  -- ISO country codes
     blocked_countries VARCHAR(2)[],
-    
+
     enabled BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -3629,15 +3629,15 @@ CREATE TABLE security_schema.access_control_lists (
     id BIGSERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     description TEXT,
-    
+
     -- Scope
     user_id BIGINT REFERENCES users_schema.users(id) ON DELETE CASCADE,
     peer_id BIGINT REFERENCES vpn_schema.peers(id) ON DELETE CASCADE,
     interface_id BIGINT REFERENCES vpn_schema.interfaces(id) ON DELETE CASCADE,
-    
+
     -- ACL Rules (JSON Array)
     rules JSONB NOT NULL DEFAULT '[]',
-    
+
     enabled BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -3662,11 +3662,11 @@ ALTER TABLE users_schema.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vpn_schema.peers ENABLE ROW LEVEL SECURITY;
 
 -- Users can only see their own data
-CREATE POLICY user_isolation_policy ON users_schema.users FOR ALL 
+CREATE POLICY user_isolation_policy ON users_schema.users FOR ALL
 TO app_user USING (id = current_setting('app.user_id')::BIGINT);
 
 -- Peers visibility based on user association
-CREATE POLICY peer_user_policy ON vpn_schema.peers FOR ALL 
+CREATE POLICY peer_user_policy ON vpn_schema.peers FOR ALL
 TO app_user USING (user_id = current_setting('app.user_id')::BIGINT OR current_setting('app.user_role') = 'admin');
 ```
 
@@ -3682,26 +3682,26 @@ ARCHITECTURE_ENFORCEMENT:
   compliance_level: "MANDATORY - Zero exceptions allowed"
   architecture_pattern: "Clean Architecture with Domain-Driven Design"
   dependency_rule: "Dependencies point inward only (Presentation → Application → Domain → Infrastructure)"
-  
+
 LAYER_STRUCTURE:
   presentation_layer:
     path: "internal/api/handlers/"
     responsibility: "HTTP handlers, API endpoints, request/response mapping"
     dependencies: "Application layer services only"
     restriction: "No direct database or domain access"
-    
+
   application_layer:
     path: "internal/core/services/"
     responsibility: "Use cases, business services, orchestration"
     dependencies: "Domain entities, repository interfaces"
     restriction: "No infrastructure dependencies, no HTTP concerns"
-    
+
   domain_layer:
     path: "internal/core/domain/"
     responsibility: "Business logic, entities, value objects, domain errors"
     dependencies: "Standard library only"
     restriction: "Completely isolated - no external dependencies"
-    
+
   infrastructure_layer:
     path: "internal/infrastructure/"
     responsibility: "Database, external APIs, file system, network"
@@ -3714,7 +3714,7 @@ DEPENDENCY_VALIDATION:
     - "Application → Presentation imports (NEVER allowed)"
     - "Direct database access from handlers (NEVER allowed)"
     - "Business logic in handlers (NEVER allowed)"
-    
+
   mandatory_patterns:
     - "Handler → Service → Repository (always this flow)"
     - "Interface-based dependency injection (all layers)"
@@ -3771,17 +3771,17 @@ func (s *NotificationService) Create(ctx context.Context, req *CreateNotificatio
     if err := req.Validate(); err != nil {
         return nil, domain.NewValidationError("request", err.Error(), req)
     }
-    
+
     // Step 2: ALWAYS sanitize inputs
     req.Title = strings.TrimSpace(req.Title)
     req.Message = html.EscapeString(req.Message)
-    
+
     // Step 3: ALWAYS check authorization
     user := auth.GetUserFromContext(ctx)
     if user == nil || !user.HasPermission("notification:create") {
         return nil, domain.NewUnauthorizedError("notification", "create")
     }
-    
+
     // Step 4: Business logic
     notification := &domain.Notification{
         ID:        uuid.New().String(),
@@ -3790,23 +3790,23 @@ func (s *NotificationService) Create(ctx context.Context, req *CreateNotificatio
         UserID:    user.ID,
         CreatedAt: time.Now(),
     }
-    
+
     return s.repo.Create(ctx, notification)
 }
 
 // MANDATORY: SQL Injection Prevention
 func (r *NotificationRepository) GetByUserID(ctx context.Context, userID int) ([]*domain.Notification, error) {
     // ✅ ALWAYS use parameterized queries
-    query := `SELECT id, title, message, user_id, created_at 
-              FROM notifications 
+    query := `SELECT id, title, message, user_id, created_at
+              FROM notifications
               WHERE user_id = ? AND deleted_at IS NULL`
-    
+
     rows, err := r.db.QueryContext(ctx, query, userID) // Parameters prevent SQL injection
     if err != nil {
         return nil, fmt.Errorf("failed to query notifications: %w", err)
     }
     defer rows.Close()
-    
+
     // Continue with scanning...
 }
 
@@ -3828,7 +3828,7 @@ func (h *NotificationHandler) Create(w http.ResponseWriter, r *http.Request) {
         }
         return
     }
-    
+
     // Return success response
     w.Header().Set("Content-Type", "application/json")
     json.NewEncoder(w).Encode(notification)
@@ -3841,7 +3841,7 @@ func (h *NotificationHandler) Create(w http.ResponseWriter, r *http.Request) {
 func TestNotificationService_Create(t *testing.T) {
     suite := mocks.NewTestSuite()
     service := NewNotificationService(suite.NotificationRepo, suite.Logger)
-    
+
     tests := []struct {
         name          string
         request       *CreateNotificationRequest
@@ -3867,7 +3867,7 @@ func TestNotificationService_Create(t *testing.T) {
                 assert.Equal(t, "123", notification.ID)
             },
         },
-        
+
         // ✅ ERROR CASES (MANDATORY - Must test all error scenarios)
         {
             name: "returns validation error for empty title",
@@ -3893,15 +3893,15 @@ func TestNotificationService_Create(t *testing.T) {
             expectedError: "database connection failed",
         },
     }
-    
+
     for _, tt := range tests {
         t.Run(tt.name, func(t *testing.T) {
             if tt.setupMocks != nil {
                 tt.setupMocks()
             }
-            
+
             result, err := service.Create(context.Background(), tt.request)
-            
+
             if tt.expectedError != "" {
                 assert.Error(t, err)
                 assert.Contains(t, err.Error(), tt.expectedError)
@@ -3921,19 +3921,19 @@ func TestNotificationService_Create(t *testing.T) {
 func BenchmarkNotificationService_Create(b *testing.B) {
     suite := mocks.NewTestSuite()
     service := NewNotificationService(suite.NotificationRepo, suite.Logger)
-    
+
     // Setup mock to return success for all calls
     suite.NotificationRepo.EXPECT().
         Create(gomock.Any(), gomock.Any()).
         Return(&domain.Notification{ID: "123"}, nil).
         Times(b.N)
-    
+
     req := &CreateNotificationRequest{
         Title:   "Benchmark Test",
         Message: "Performance test message",
         Type:    domain.NotificationTypeInfo,
     }
-    
+
     b.ResetTimer()
     for i := 0; i < b.N; i++ {
         _, err := service.Create(context.Background(), req)
@@ -3973,12 +3973,12 @@ GIT_WORKFLOW:
     - "bugfix/notification-validation (bug fixes)"
     - "hotfix/security-vulnerability (critical fixes)"
     - "refactor/notification-cleanup (code improvements)"
-  
+
   commit_message_format: |
     feat(notifications): add user notification system with email delivery
 
     - Implement notification domain entity with validation
-    - Add notification service with email delivery integration  
+    - Add notification service with email delivery integration
     - Create REST API endpoints for notification management
     - Add comprehensive tests with 95% coverage
     - Include security validation and input sanitization
@@ -3989,21 +3989,21 @@ GIT_WORKFLOW:
 #### **DEV-QA.2: Performance Standards (MANDATORY)**
 ```yaml
 PERFORMANCE_REQUIREMENTS:
-  api_response_time: 
+  api_response_time:
     target: "<100ms P95"
     maximum: "<200ms P95"
     measurement: "All API endpoints under load"
-    
+
   database_query_time:
     simple_queries: "<25ms average"
     complex_queries: "<50ms average"
     measurement: "Database operation timing"
-    
+
   memory_usage:
     per_1k_entities: "<50MB heap usage"
     garbage_collection: "GC pauses <5ms P95"
     leak_detection: "Memory usage stable over 24h"
-    
+
   concurrent_performance:
     concurrent_users: "500+ simultaneous operations"
     error_rate: "<0.1% of requests"
@@ -4028,12 +4028,12 @@ type SecurityValidation struct {
     if user == nil {
         return domain.NewUnauthorizedError("resource", "action")
     }
-    
+
     // RBAC permission check
     if !user.HasPermission("resource:action") {
         return domain.NewForbiddenError("resource", "action")
     }
-    
+
     // Resource ownership check (when applicable)
     if resource.UserID != user.ID && !user.IsAdmin() {
         return domain.NewForbiddenError("resource", "access")
@@ -4044,14 +4044,14 @@ type SecurityValidation struct {
 func sanitizeInput(input string) string {
     // HTML escape for XSS prevention
     input = html.EscapeString(input)
-    
+
     // SQL injection character filtering
     input = strings.ReplaceAll(input, "'", "''")
     input = strings.ReplaceAll(input, "\\", "\\\\")
-    
+
     // Trim whitespace
     input = strings.TrimSpace(input)
-    
+
     return input
 }
 
@@ -4059,16 +4059,16 @@ func sanitizeInput(input string) string {
 func (s *UserService) UpdatePassword(ctx context.Context, userID int, newPassword string) error {
     // ✅ CORRECT: Log operation without sensitive data
     s.logger.Info("password update requested", "user_id", userID, "timestamp", time.Now())
-    
+
     // ❌ FORBIDDEN: Never log passwords, tokens, or personal data
     // s.logger.Info("password update", "user_id", userID, "password", newPassword) // NEVER!
-    
+
     hashedPassword, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
     if err != nil {
         s.logger.Error("password hashing failed", "user_id", userID, "error", err)
         return err
     }
-    
+
     return s.repo.UpdatePassword(ctx, userID, string(hashedPassword))
 }
 ```
@@ -4079,55 +4079,55 @@ func (s *UserService) UpdatePassword(ctx context.Context, userID int, newPasswor
 func TestNotificationService_Security(t *testing.T) {
     suite := mocks.NewTestSuite()
     service := NewNotificationService(suite.NotificationRepo, suite.Logger)
-    
+
     t.Run("prevents SQL injection in title", func(t *testing.T) {
         maliciousTitle := "'; DROP TABLE notifications; --"
         req := &CreateNotificationRequest{
             Title:   maliciousTitle,
             Message: "Test message",
         }
-        
+
         notification, err := service.Create(context.Background(), req)
-        
+
         // Should sanitize the input and not cause SQL injection
         assert.NoError(t, err)
         assert.NotContains(t, notification.Title, "DROP TABLE")
         assert.NotContains(t, notification.Title, "--")
     })
-    
+
     t.Run("prevents XSS in message content", func(t *testing.T) {
         xssPayload := "<script>alert('xss')</script>"
         req := &CreateNotificationRequest{
             Title:   "Test",
             Message: xssPayload,
         }
-        
+
         notification, err := service.Create(context.Background(), req)
-        
+
         // Should escape HTML tags
         assert.NoError(t, err)
         assert.NotContains(t, notification.Message, "<script>")
         assert.Contains(t, notification.Message, "&lt;script&gt;")
     })
-    
+
     t.Run("enforces authorization for user access", func(t *testing.T) {
         // Test without authenticated user
         req := &CreateNotificationRequest{Title: "Test", Message: "Test"}
-        
+
         _, err := service.Create(context.Background(), req) // No user in context
-        
+
         assert.Error(t, err)
         assert.True(t, domain.IsUnauthorizedError(err))
     })
-    
+
     t.Run("prevents unauthorized resource access", func(t *testing.T) {
         // Test user accessing another user's resource
         otherUser := &domain.User{ID: 999, Role: domain.UserRoleUser}
         ctx := auth.SetUserInContext(context.Background(), otherUser)
-        
+
         // Try to access notification belonging to user ID 123
         _, err := service.GetByID(ctx, "notification-123-user-different")
-        
+
         assert.Error(t, err)
         assert.True(t, domain.IsForbiddenError(err))
     })
@@ -4171,7 +4171,7 @@ API_PROTECTION:
 
 SECURE_DEVELOPMENT:
   code_signing: "All binaries and releases"
-  dependency_scanning: "Automated vulnerability checks"  
+  dependency_scanning: "Automated vulnerability checks"
   sast_integration: "Static analysis in CI/CD"
   dast_integration: "Dynamic analysis in testing"
   penetration_testing: "Quarterly professional testing"
@@ -4205,7 +4205,7 @@ CONCURRENT_USERS:
   connections_per_interface: 1000
   new_connections_per_second: 100
   connection_establishment_time: "<500ms"
-  
+
 THROUGHPUT_REQUIREMENTS:
   aggregate_bandwidth: "10Gbps+"
   per_connection_bandwidth: "1Gbps max"
@@ -4301,7 +4301,7 @@ INSTALLATION_SCRIPT:
   #!/bin/bash
   # Privycs Enterprise Installation Script
   # Automatically installs all dependencies and configures system
-  
+
   detect_system_type()
   configure_repositories()
   install_dependencies()
@@ -4473,7 +4473,7 @@ ROADMAP_TIMELINE: "Q2 2026"
 DESCRIPTION: "Software-Defined Wide Area Network functionality"
 CAPABILITIES:
   - Intelligent path selection
-  - Application-aware routing  
+  - Application-aware routing
   - WAN optimization techniques
   - Multi-link aggregation
   - Dynamic bandwidth allocation
@@ -4700,13 +4700,13 @@ TOOL_INTEGRATIONS:
     - Health check automation and failover
     - SSL termination and certificate management
     - Advanced load balancing algorithms
-    
+
   nginx_proxy_manager:
     - NPM integration for web service proxying
     - Automatic SSL certificate provisioning
     - Domain-based routing configuration
     - Access control and authentication integration
-    
+
   traefik_integration:
     - Dynamic service discovery and routing
     - Container orchestration integration
@@ -4891,13 +4891,13 @@ FRONTEND_REWRITE_RATIONALE:
   current_limitations:
     technology_stack: "Legacy Vue 2.x + JavaScript + Webpack"
     architecture_pattern: "Monolithic components with mixed patterns"
-    state_management: "Basic Vuex with inconsistent patterns" 
+    state_management: "Basic Vuex with inconsistent patterns"
     api_integration: "Manual API calls without type safety"
     responsive_design: "Partial mobile support with inconsistencies"
     test_coverage: "<30% with outdated testing patterns"
     performance_bottlenecks: "Large bundle size, slow loading times"
     maintainability: "High technical debt, difficult feature additions"
-    
+
   enterprise_requirements_gap:
     modern_framework: "Vue 3 Composition API required for scalability"
     typescript_coverage: "100% TypeScript for enterprise reliability"
@@ -4917,7 +4917,7 @@ GREENFIELD_ADVANTAGES:
   - Real-time features with WebSocket integration
   - Comprehensive testing infrastructure (Vitest + Playwright)
   - Modern build pipeline with Vite for optimal performance
-  
+
 DEVELOPMENT_EFFICIENCY:
   timeline_comparison:
     legacy_refactoring: "22-26 weeks with constraints and technical debt"
@@ -4933,7 +4933,7 @@ frontend-architecture/
 ├── 🎨 presentation/
 │   ├── components/
 │   │   ├── ui/                    # Tailwind UI Pro Components
-│   │   ├── forms/                 # Reusable Form Components  
+│   │   ├── forms/                 # Reusable Form Components
 │   │   ├── charts/                # Dashboard Visualization
 │   │   ├── layout/                # Layout & Navigation
 │   │   └── domain/                # Domain-Specific Components
@@ -4975,7 +4975,7 @@ frontend-architecture/
 ```json
 {
   "framework": "Vue 3.4+ (Composition API)",
-  "language": "TypeScript 5.0+", 
+  "language": "TypeScript 5.0+",
   "build_tool": "Vite 5.0+",
   "package_manager": "npm (Node.js 18+)",
   "ui_framework": "Tailwind CSS 3.4+",
@@ -5000,7 +5000,7 @@ TAILWIND_UI_PRO_WORKFLOW:
   access_method: "Tailwind UI Pro web interface (license available)"
   implementation_strategy: "Manual copy-paste of selected Vue 3 components"
   adaptation_process: "TypeScript conversion + customization for Privycs theming"
-  
+
 ui-components-integration/
 ├── 📱 application-ui/
 │   ├── forms/                     # Hand-selected Form Components (copy-paste from Tailwind UI)
@@ -5041,7 +5041,7 @@ COPY_PASTE_DEVELOPMENT_WORKFLOW:
     - "Table and list components for data display"
     - "Modal and overlay patterns"
     - "Notification and alert systems"
-  
+
   adaptation_process:
     step_1: "Copy HTML/CSS from Tailwind UI Pro web interface"
     step_2: "Convert to Vue 3 Single File Components (.vue)"
@@ -5049,7 +5049,7 @@ COPY_PASTE_DEVELOPMENT_WORKFLOW:
     step_4: "Integrate with Privycs color system (CSS variables)"
     step_5: "Add accessibility attributes and ARIA labels"
     step_6: "Create Storybook documentation for component library"
-    
+
   component_customization:
     theming: "Replace Tailwind default colors with Privycs CSS variables"
     typescript: "Add comprehensive TypeScript interfaces for all props"
@@ -5096,7 +5096,7 @@ PHASE_1_FOUNDATION: # Weeks 1-2
       - openapi.yaml (comprehensive API specification)
       - Postman collection for API testing
       - API documentation portal setup
-      
+
   week_2:
     deliverable: "TypeScript Code Generation & Project Setup"
     scope:
@@ -5116,7 +5116,7 @@ PHASE_2_ARCHITECTURE: # Weeks 3-4
     scope:
       - Clean Architecture pattern implementation
       - State management with Pinia setup
-      - Vue Query for server state management  
+      - Vue Query for server state management
       - Routing and navigation structure
     technical_output:
       - Folder structure with Clean Architecture
@@ -5137,7 +5137,7 @@ PHASE_2_ARCHITECTURE: # Weeks 3-4
       - Chart.js + Vue-ChartJS setup
       - Vitest + Playwright testing configuration
 
-PHASE_3_AUTHENTICATION: # Weeks 5-6  
+PHASE_3_AUTHENTICATION: # Weeks 5-6
   week_5:
     deliverable: "Authentication System Implementation"
     scope:
@@ -5290,7 +5290,7 @@ PHASE_8_BACKUP_SYSTEM: # Weeks 15-16
     deliverable: "System Logs & Diagnostics"
     scope:
       - Real-time log viewer with filtering
-      - System diagnostics tools  
+      - System diagnostics tools
       - Performance monitoring
       - Network diagnostics integration
     technical_output:
@@ -5433,22 +5433,22 @@ const props = withDefaults(defineProps<ButtonProps>(), {
 
 const buttonClasses = computed(() => {
   const base = 'inline-flex items-center font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors'
-  
+
   const variants = {
     primary: 'bg-blue-600 hover:bg-blue-700 text-white focus:ring-blue-500',
     secondary: 'bg-gray-200 hover:bg-gray-300 text-gray-900 focus:ring-gray-500',
     danger: 'bg-red-600 hover:bg-red-700 text-white focus:ring-red-500',
     ghost: 'hover:bg-gray-100 text-gray-700 focus:ring-gray-500'
   }
-  
+
   const sizes = {
     sm: 'px-3 py-2 text-sm',
-    md: 'px-4 py-2 text-sm', 
+    md: 'px-4 py-2 text-sm',
     lg: 'px-6 py-3 text-base'
   }
-  
+
   const disabled = props.loading || props.disabled ? 'opacity-50 cursor-not-allowed' : ''
-  
+
   return `${base} ${variants[props.variant]} ${sizes[props.size]} ${disabled}`
 })
 </script>
@@ -5485,10 +5485,10 @@ const buttonClasses = computed(() => {
         <StatItem label="Connected Peers" :value="interface.connectedPeers" />
         <StatItem label="Data Transfer" :value="formatBytes(interface.totalTransfer)" />
       </div>
-      
+
       <!-- Real-time Traffic Chart -->
-      <MiniLineChart 
-        :data="trafficData" 
+      <MiniLineChart
+        :data="trafficData"
         :height="60"
         :options="{ responsive: true, maintainAspectRatio: false }"
       />
@@ -5555,14 +5555,14 @@ PERFORMANCE_TARGETS:
     time_to_interactive: "<3.0 seconds"
     cumulative_layout_shift: "<0.1"
     first_input_delay: "<100 milliseconds"
-    
+
   bundle_optimization:
     total_bundle_size: "<2MB gzipped"
     initial_chunk_size: "<500KB gzipped"
     vendor_chunk_size: "<1MB gzipped"
     code_splitting_coverage: ">80% of routes lazy-loaded"
     tree_shaking_efficiency: ">95% unused code eliminated"
-    
+
   runtime_performance:
     component_render_time: "<16ms per frame (60 FPS)"
     api_response_handling: "<100ms processing time"
@@ -5576,13 +5576,13 @@ OPTIMIZATION_STRATEGIES:
     - Component-based splitting for heavy features
     - Dynamic imports for chart libraries
     - Separate chunks for admin-only features
-    
+
   asset_optimization:
     - WebP/AVIF images with fallbacks
     - SVG icon sprites for optimal loading
     - CSS purging to remove unused styles
     - Font subsetting for reduced payload
-    
+
   caching_strategies:
     - Service worker caching for static assets
     - API response caching with Vue Query
@@ -5600,7 +5600,7 @@ BUILD_OPTIMIZATION:
             ui: ["@headlessui/vue", "@heroicons/vue"]
             charts: ["chart.js", "vue-chartjs"]
             maps: ["ol"]
-    
+
   pwa_optimization:
     workbox:
       runtimeCaching:
@@ -5621,12 +5621,12 @@ TESTING_COVERAGE_TARGETS:
     composables: ">95% coverage"
     utilities: "100% coverage"
     stores: ">90% coverage"
-    
+
   integration_tests:
     user_workflows: "100% critical paths covered"
     api_integration: ">80% endpoint interactions"
     error_scenarios: ">70% error cases covered"
-    
+
   e2e_tests:
     user_journeys: "100% primary user flows"
     cross_browser: "Chrome, Firefox, Safari, Edge"
@@ -5638,12 +5638,12 @@ CODE_QUALITY_STANDARDS:
     strict_mode: "enabled"
     no_any_types: "100% compliance"
     type_coverage: ">95%"
-    
+
   linting:
     eslint: "TypeScript + Vue 3 + Prettier rules"
     vue_linting: "Vue 3 composition API best practices"
     accessibility: "@vue/accessibility linting rules"
-    
+
   security:
     dependency_audit: "Zero high/critical vulnerabilities"
     xss_prevention: "Template sanitization verification"
@@ -5657,7 +5657,7 @@ ACCESSIBILITY_COMPLIANCE:
     screen_reader: "Full compatibility with NVDA/JAWS/VoiceOver"
     color_contrast: "4.5:1 minimum ratio for normal text"
     focus_management: "Logical focus order and visible indicators"
-    
+
   semantic_html:
     landmarks: "Proper ARIA landmarks and roles"
     headings: "Hierarchical heading structure"
@@ -5675,7 +5675,7 @@ api-integration/
 ├── 🔄 generated/                  # Auto-Generated TypeScript Clients
 │   ├── apis/
 │   │   ├── AuthenticationApi.ts   # 8 auth endpoints
-│   │   ├── InterfaceApi.ts        # 12 interface management endpoints  
+│   │   ├── InterfaceApi.ts        # 12 interface management endpoints
 │   │   ├── PeerApi.ts             # 15 peer management endpoints
 │   │   ├── UserApi.ts             # 10 user management endpoints
 │   │   ├── SystemApi.ts           # 20 system management endpoints
@@ -5701,7 +5701,7 @@ export class PrivycsApiClient {
   private authApi: AuthenticationApi
   private interfaceApi: InterfaceApi
   private peerApi: PeerApi
-  
+
   constructor() {
     this.config = new Configuration({
       basePath: import.meta.env.VITE_API_BASE_URL,
@@ -5713,13 +5713,13 @@ export class PrivycsApiClient {
         }
       ]
     })
-    
+
     // Initialize all API services
     this.authApi = new AuthenticationApi(this.config)
     this.interfaceApi = new InterfaceApi(this.config)
     this.peerApi = new PeerApi(this.config)
   }
-  
+
   // JWT Token Management
   private getAuthToken(): string | undefined {
     const token = localStorage.getItem('privycs_auth_token')
@@ -5729,15 +5729,15 @@ export class PrivycsApiClient {
     this.handleTokenExpiration()
     return undefined
   }
-  
+
   // Request Interceptor with Auth & Retry Logic
   private async requestInterceptor(context: RequestContext): Promise<void> {
     // Add correlation ID for request tracking
     context.setHeaderParam('X-Request-ID', generateRequestId())
-    
+
     // Add timestamp for request timing
     context.setHeaderParam('X-Request-Timestamp', Date.now().toString())
-    
+
     // Ensure fresh token for authenticated requests
     if (context.url.includes('/api/v1/') && !context.url.includes('/auth/')) {
       const token = this.getAuthToken()
@@ -5746,7 +5746,7 @@ export class PrivycsApiClient {
       }
     }
   }
-  
+
   // Response Interceptor with Error Handling
   private async responseInterceptor(context: ResponseContext): Promise<void> {
     // Handle rate limiting
@@ -5754,13 +5754,13 @@ export class PrivycsApiClient {
       const retryAfter = context.response.headers.get('Retry-After')
       throw new RateLimitError(`Rate limited. Retry after ${retryAfter} seconds`)
     }
-    
+
     // Handle authentication errors
     if (context.response.status === 401) {
       this.handleTokenExpiration()
       throw new UnauthorizedError('Authentication failed')
     }
-    
+
     // Log API response metrics
     this.logApiMetrics(context)
   }
@@ -5770,7 +5770,7 @@ export class PrivycsApiClient {
 // composables/useInterfaceQuery.ts
 export function useInterfaceQuery() {
   const apiClient = useApiClient()
-  
+
   // List interfaces with caching and real-time updates
   const interfaceListQuery = useQuery({
     queryKey: ['interfaces'],
@@ -5786,24 +5786,24 @@ export function useInterfaceQuery() {
       return false
     }
   })
-  
+
   // Interface creation with optimistic updates
   const createInterfaceMutation = useMutation({
-    mutationFn: (newInterface: CreateInterfaceRequest) => 
+    mutationFn: (newInterface: CreateInterfaceRequest) =>
       apiClient.interface.createInterface(newInterface),
     onMutate: async (newInterface) => {
       // Cancel outgoing refetches
       await queryClient.cancelQueries({ queryKey: ['interfaces'] })
-      
+
       // Snapshot previous value
       const previousInterfaces = queryClient.getQueryData(['interfaces'])
-      
+
       // Optimistically update cache
       queryClient.setQueryData(['interfaces'], (old: WireGuardInterface[]) => [
         ...old,
         { ...newInterface, id: `temp-${Date.now()}`, status: 'creating' }
       ])
-      
+
       return { previousInterfaces }
     },
     onError: (error, newInterface, context) => {
@@ -5815,7 +5815,7 @@ export function useInterfaceQuery() {
       queryClient.invalidateQueries({ queryKey: ['interfaces'] })
     }
   })
-  
+
   return {
     interfaces: computed(() => interfaceListQuery.data.value ?? []),
     isLoading: interfaceListQuery.isLoading,
@@ -5835,39 +5835,39 @@ export function useRealtimeData() {
   const reconnectAttempts = ref(0)
   const maxReconnectAttempts = 10
   const reconnectDelay = ref(1000)
-  
+
   let ws: WebSocket | null = null
-  
+
   const connect = () => {
     const wsUrl = `${import.meta.env.VITE_WS_URL}/api/v1/ws`
     const token = localStorage.getItem('privycs_auth_token')
-    
+
     ws = new WebSocket(`${wsUrl}?token=${token}`)
-    
+
     ws.onopen = () => {
       console.log('WebSocket connected')
       isConnected.value = true
       reconnectAttempts.value = 0
       reconnectDelay.value = 1000
     }
-    
+
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data)
       handleRealtimeUpdate(data)
     }
-    
+
     ws.onclose = () => {
       console.log('WebSocket disconnected')
       isConnected.value = false
       attemptReconnect()
     }
-    
+
     ws.onerror = (error) => {
       console.error('WebSocket error:', error)
       ws?.close()
     }
   }
-  
+
   const attemptReconnect = () => {
     if (reconnectAttempts.value < maxReconnectAttempts) {
       setTimeout(() => {
@@ -5877,34 +5877,34 @@ export function useRealtimeData() {
       }, reconnectDelay.value)
     }
   }
-  
+
   const handleRealtimeUpdate = (data: RealtimeUpdate) => {
     const queryClient = useQueryClient()
-    
+
     switch (data.type) {
       case 'interface_status':
         queryClient.setQueryData(['interfaces'], (old: WireGuardInterface[]) =>
-          old.map(iface => 
-            iface.id === data.interfaceId 
+          old.map(iface =>
+            iface.id === data.interfaceId
               ? { ...iface, status: data.status, lastActivity: data.timestamp }
               : iface
           )
         )
         break
-        
+
       case 'peer_traffic':
         queryClient.setQueryData(['peer-traffic', data.peerId], data.trafficData)
         break
-        
+
       case 'system_stats':
         queryClient.setQueryData(['dashboard-stats'], data.systemStats)
         break
     }
   }
-  
+
   onMounted(connect)
   onUnmounted(() => ws?.close())
-  
+
   return {
     isConnected: readonly(isConnected),
     reconnectAttempts: readonly(reconnectAttempts)
@@ -5915,7 +5915,7 @@ export function useRealtimeData() {
 // composables/useDashboardData.ts
 export function useDashboardData() {
   const { isConnected } = useRealtimeData()
-  
+
   // System statistics with real-time updates
   const { data: dashboardStats, refetch } = useQuery({
     queryKey: ['dashboard-stats'],
@@ -5923,7 +5923,7 @@ export function useDashboardData() {
     refetchInterval: isConnected.value ? 0 : 30000, // Only poll if WS disconnected
     refetchIntervalInBackground: false
   })
-  
+
   // Traffic data with high-frequency updates
   const { data: trafficData } = useQuery({
     queryKey: ['real-time-traffic'],
@@ -5931,7 +5931,7 @@ export function useDashboardData() {
     refetchInterval: isConnected.value ? 0 : 5000, // 5-second polling fallback
     refetchIntervalInBackground: true
   })
-  
+
   // Most active peers with smart caching
   const { data: activePeers } = useQuery({
     queryKey: ['most-active-peers-24h'],
@@ -5939,7 +5939,7 @@ export function useDashboardData() {
     refetchInterval: 60000, // Update every minute
     staleTime: 30000
   })
-  
+
   return {
     dashboardStats: computed(() => dashboardStats.value || {}),
     trafficData: computed(() => trafficData.value || []),
@@ -5964,8 +5964,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
-        'favicon.ico', 
-        'apple-touch-icon.png', 
+        'favicon.ico',
+        'apple-touch-icon.png',
         'masked-icon.svg'
       ],
       manifest: {
@@ -5988,7 +5988,7 @@ export default defineConfig({
           },
           {
             src: '/pwa-icons/pwa-512x512.png',
-            sizes: '512x512', 
+            sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable'
           }
@@ -6063,16 +6063,16 @@ export default defineConfig({
 export function useOfflineSupport() {
   const isOnline = ref(navigator.onLine)
   const offlineActions = ref<OfflineAction[]>([])
-  
+
   // Network status monitoring
   const updateOnlineStatus = () => {
     isOnline.value = navigator.onLine
-    
+
     if (isOnline.value) {
       syncOfflineActions()
     }
   }
-  
+
   // Queue actions while offline
   const queueOfflineAction = (action: OfflineAction) => {
     if (!isOnline.value) {
@@ -6081,17 +6081,17 @@ export function useOfflineSupport() {
         timestamp: Date.now(),
         retryCount: 0
       })
-      
+
       // Persist to localStorage for recovery
       localStorage.setItem('offline_actions', JSON.stringify(offlineActions.value))
     }
   }
-  
+
   // Sync queued actions when back online
   const syncOfflineActions = async () => {
     const actions = [...offlineActions.value]
     offlineActions.value = []
-    
+
     for (const action of actions) {
       try {
         await executeAction(action)
@@ -6103,10 +6103,10 @@ export function useOfflineSupport() {
         }
       }
     }
-    
+
     localStorage.setItem('offline_actions', JSON.stringify(offlineActions.value))
   }
-  
+
   // Restore queued actions from localStorage
   const restoreOfflineActions = () => {
     const saved = localStorage.getItem('offline_actions')
@@ -6114,18 +6114,18 @@ export function useOfflineSupport() {
       offlineActions.value = JSON.parse(saved)
     }
   }
-  
+
   onMounted(() => {
     restoreOfflineActions()
     window.addEventListener('online', updateOnlineStatus)
     window.addEventListener('offline', updateOnlineStatus)
   })
-  
+
   onUnmounted(() => {
     window.removeEventListener('online', updateOnlineStatus)
     window.removeEventListener('offline', updateOnlineStatus)
   })
-  
+
   return {
     isOnline: readonly(isOnline),
     queueOfflineAction,
@@ -6146,16 +6146,16 @@ export function useOfflineSupport() {
         <button @click="toggleSidebar" class="p-2 rounded-md lg:hidden">
           <Bars3Icon class="h-6 w-6" />
         </button>
-        
+
         <h1 class="text-lg font-semibold truncate">{{ pageTitle }}</h1>
-        
+
         <div class="flex items-center space-x-2">
           <NotificationBell />
           <ConnectionStatus />
         </div>
       </div>
     </header>
-    
+
     <!-- Mobile Navigation Overlay -->
     <Transition
       enter-active-class="transition-opacity duration-300"
@@ -6171,7 +6171,7 @@ export function useOfflineSupport() {
         @click="sidebarOpen = false"
       />
     </Transition>
-    
+
     <!-- Slide-out Navigation -->
     <Transition
       enter-active-class="transition-transform duration-300"
@@ -6188,18 +6188,18 @@ export function useOfflineSupport() {
         <MobileSidebarContent @navigate="sidebarOpen = false" />
       </nav>
     </Transition>
-    
+
     <!-- Main Content Area -->
     <main class="pb-20"> <!-- Bottom padding for mobile nav -->
       <router-view />
     </main>
-    
+
     <!-- Bottom Navigation (Mobile) -->
     <BottomNavigation class="lg:hidden" />
-    
+
     <!-- Offline Indicator -->
     <OfflineIndicator />
-    
+
     <!-- Install Prompt -->
     <PWAInstallPrompt />
   </div>
@@ -6289,7 +6289,7 @@ const isActiveRoute = (path: string) => {
           <h3 class="font-semibold">Install Privycs App</h3>
           <p class="text-sm opacity-90">Get the full app experience</p>
         </div>
-        
+
         <div class="flex space-x-2">
           <button
             @click="installPWA"
@@ -6354,7 +6354,7 @@ import type { WireGuardInterface } from '@/api/generated/models'
 
 const createWrapper = (props: { interface: WireGuardInterface }) => {
   const pinia = createPinia()
-  
+
   return mount(InterfaceCard, {
     props,
     global: {
@@ -6386,7 +6386,7 @@ describe('InterfaceCard', () => {
 
   it('renders interface information correctly', () => {
     const wrapper = createWrapper({ interface: mockInterface })
-    
+
     expect(wrapper.text()).toContain('wg0')
     expect(wrapper.text()).toContain('10.0.0.1/24')
     expect(wrapper.text()).toContain('5') // connected peers
@@ -6395,7 +6395,7 @@ describe('InterfaceCard', () => {
 
   it('displays correct status indicator for active interface', () => {
     const wrapper = createWrapper({ interface: mockInterface })
-    
+
     const statusIndicator = wrapper.find('[data-testid="status-indicator"]')
     expect(statusIndicator.classes()).toContain('bg-green-500')
   })
@@ -6403,25 +6403,25 @@ describe('InterfaceCard', () => {
   it('displays correct status indicator for inactive interface', () => {
     const inactiveInterface = { ...mockInterface, enabled: false, status: 'inactive' }
     const wrapper = createWrapper({ interface: inactiveInterface })
-    
+
     const statusIndicator = wrapper.find('[data-testid="status-indicator"]')
     expect(statusIndicator.classes()).toContain('bg-gray-400')
   })
 
   it('emits edit event when edit action is clicked', async () => {
     const wrapper = createWrapper({ interface: mockInterface })
-    
+
     await wrapper.find('[data-testid="edit-action"]').trigger('click')
-    
+
     expect(wrapper.emitted()).toHaveProperty('edit')
     expect(wrapper.emitted('edit')?.[0]).toEqual([mockInterface])
   })
 
   it('emits toggle event when toggle action is clicked', async () => {
     const wrapper = createWrapper({ interface: mockInterface })
-    
+
     await wrapper.find('[data-testid="toggle-action"]').trigger('click')
-    
+
     expect(wrapper.emitted()).toHaveProperty('toggle')
     expect(wrapper.emitted('toggle')?.[0]).toEqual([mockInterface])
   })
@@ -6431,7 +6431,7 @@ describe('InterfaceCard', () => {
       ...mockInterface,
       totalTransfer: 1024 * 1024 * 1024 * 2.5 // 2.5 GB
     }
-    
+
     const wrapper = createWrapper({ interface: largeTransferInterface })
     expect(wrapper.text()).toContain('2.5 GB')
   })
@@ -6441,7 +6441,7 @@ describe('InterfaceCard', () => {
       ...mockInterface,
       lastActivity: new Date(Date.now() - 5 * 60 * 1000).toISOString() // 5 minutes ago
     }
-    
+
     const wrapper = createWrapper({ interface: recentInterface })
     expect(wrapper.text()).toMatch(/5 minutes? ago/)
   })
@@ -6476,7 +6476,7 @@ describe('InterfacesView Integration', () => {
       routes: [{ path: '/interfaces', component: InterfacesView }]
     })
     pinia = createPinia()
-    
+
     // Mock successful API responses
     vi.mocked(apiClient.interfacesApi.getInterfaces).mockResolvedValue([
       {
@@ -6506,11 +6506,11 @@ describe('InterfacesView Integration', () => {
         plugins: [router, pinia]
       }
     })
-    
+
     // Wait for API call to resolve
     await wrapper.vm.$nextTick()
     await new Promise(resolve => setTimeout(resolve, 100))
-    
+
     expect(apiClient.interfacesApi.getInterfaces).toHaveBeenCalled()
     expect(wrapper.text()).toContain('wg0')
     expect(wrapper.text()).toContain('wg1')
@@ -6543,7 +6543,7 @@ describe('InterfacesView Integration', () => {
 
     // Submit form
     await wrapper.find('[data-testid="interface-form"]').trigger('submit')
-    
+
     expect(apiClient.interfacesApi.createInterface).toHaveBeenCalledWith({
       name: 'wg2',
       address: '10.2.0.1/24'
@@ -6580,7 +6580,7 @@ test.describe('Interface Management', () => {
     await page.fill('[data-testid="username-input"]', 'admin')
     await page.fill('[data-testid="password-input"]', 'admin123')
     await page.click('[data-testid="login-button"]')
-    
+
     // Navigate to interfaces page
     await page.goto('/interfaces')
     await page.waitForSelector('[data-testid="interfaces-view"]')
@@ -6589,11 +6589,11 @@ test.describe('Interface Management', () => {
   test('displays interfaces list correctly', async ({ page }) => {
     // Wait for interfaces to load
     await page.waitForSelector('[data-testid="interface-card"]')
-    
+
     // Check that interface cards are displayed
     const interfaceCards = await page.locator('[data-testid="interface-card"]').count()
     expect(interfaceCards).toBeGreaterThan(0)
-    
+
     // Verify interface information is displayed
     await expect(page.locator('[data-testid="interface-name"]').first()).toBeVisible()
     await expect(page.locator('[data-testid="interface-address"]').first()).toBeVisible()
@@ -6603,19 +6603,19 @@ test.describe('Interface Management', () => {
   test('creates new interface successfully', async ({ page }) => {
     // Click create button
     await page.click('[data-testid="create-interface-button"]')
-    
+
     // Fill interface form
     await page.waitForSelector('[data-testid="interface-modal"]')
     await page.fill('[data-testid="interface-name-input"]', 'wg-test')
     await page.fill('[data-testid="interface-address-input"]', '10.99.0.1/24')
     await page.fill('[data-testid="interface-port-input"]', '51820')
-    
+
     // Submit form
     await page.click('[data-testid="interface-save-button"]')
-    
+
     // Wait for modal to close and interface to appear
     await page.waitForSelector('[data-testid="interface-modal"]', { state: 'hidden' })
-    
+
     // Verify new interface appears in list
     await expect(page.locator('text=wg-test')).toBeVisible()
     await expect(page.locator('text=10.99.0.1/24')).toBeVisible()
@@ -6624,10 +6624,10 @@ test.describe('Interface Management', () => {
   test('validates interface form correctly', async ({ page }) => {
     await page.click('[data-testid="create-interface-button"]')
     await page.waitForSelector('[data-testid="interface-modal"]')
-    
+
     // Try to submit empty form
     await page.click('[data-testid="interface-save-button"]')
-    
+
     // Check validation errors
     await expect(page.locator('[data-testid="name-error"]')).toContainText('Name is required')
     await expect(page.locator('[data-testid="address-error"]')).toContainText('Address is required')
@@ -6636,15 +6636,15 @@ test.describe('Interface Management', () => {
   test('edits existing interface', async ({ page }) => {
     // Click edit on first interface
     await page.locator('[data-testid="interface-edit-button"]').first().click()
-    
+
     await page.waitForSelector('[data-testid="interface-modal"]')
-    
+
     // Modify interface details
     await page.fill('[data-testid="interface-name-input"]', 'wg-modified')
-    
+
     // Save changes
     await page.click('[data-testid="interface-save-button"]')
-    
+
     // Verify changes
     await page.waitForSelector('[data-testid="interface-modal"]', { state: 'hidden' })
     await expect(page.locator('text=wg-modified')).toBeVisible()
@@ -6654,13 +6654,13 @@ test.describe('Interface Management', () => {
     // Get current status
     const statusBadge = page.locator('[data-testid="interface-status-badge"]').first()
     const initialStatus = await statusBadge.textContent()
-    
+
     // Click toggle button
     await page.locator('[data-testid="interface-toggle-button"]').first().click()
-    
+
     // Wait for status to change
     await page.waitForTimeout(1000)
-    
+
     // Verify status changed
     const newStatus = await statusBadge.textContent()
     expect(newStatus).not.toBe(initialStatus)
@@ -6669,14 +6669,14 @@ test.describe('Interface Management', () => {
   test('searches interfaces by name', async ({ page }) => {
     // Enter search term
     await page.fill('[data-testid="interface-search-input"]', 'wg0')
-    
+
     // Wait for search results
     await page.waitForTimeout(500)
-    
+
     // Check that only matching interfaces are shown
     const visibleCards = await page.locator('[data-testid="interface-card"]:visible').count()
     const cardNames = await page.locator('[data-testid="interface-name"]:visible').allTextContents()
-    
+
     cardNames.forEach(name => {
       expect(name.toLowerCase()).toContain('wg0')
     })
@@ -6685,15 +6685,15 @@ test.describe('Interface Management', () => {
   test('handles interface deletion with confirmation', async ({ page }) => {
     // Open delete confirmation
     await page.locator('[data-testid="interface-delete-button"]').first().click()
-    
+
     // Verify confirmation dialog
     await expect(page.locator('[data-testid="delete-confirmation-modal"]')).toBeVisible()
     await expect(page.locator('text=Are you sure you want to delete')).toBeVisible()
-    
+
     // Cancel deletion
     await page.click('[data-testid="cancel-delete-button"]')
     await expect(page.locator('[data-testid="delete-confirmation-modal"]')).toBeHidden()
-    
+
     // Interface should still exist
     const interfaceExists = await page.locator('[data-testid="interface-card"]').first().isVisible()
     expect(interfaceExists).toBe(true)
@@ -6702,11 +6702,11 @@ test.describe('Interface Management', () => {
   test('responsive design works on mobile', async ({ page }) => {
     // Set mobile viewport
     await page.setViewportSize({ width: 375, height: 667 })
-    
+
     // Check mobile-specific elements
     await expect(page.locator('[data-testid="mobile-interface-card"]')).toBeVisible()
     await expect(page.locator('[data-testid="desktop-interface-table"]')).toBeHidden()
-    
+
     // Test mobile navigation
     await page.click('[data-testid="mobile-menu-button"]')
     await expect(page.locator('[data-testid="mobile-sidebar"]')).toBeVisible()
@@ -6775,7 +6775,7 @@ jobs:
         run: |
           cd web
           pnpm run test:unit --coverage
-          
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
         with:
@@ -6890,7 +6890,7 @@ jobs:
         run: |
           cd web
           pnpm run analyze
-          
+
       - name: Bundle size analysis
         uses: preactjs/compressed-size-action@v2
         with:
@@ -6971,7 +6971,7 @@ jobs:
   }
 }
 
-# Bundle Analysis Configuration  
+# Bundle Analysis Configuration
 # web/vite.config.ts (Analysis Mode)
 export default defineConfig(({ mode }) => ({
   plugins: [
@@ -6984,7 +6984,7 @@ export default defineConfig(({ mode }) => ({
       brotliSize: true
     })
   ].filter(Boolean),
-  
+
   build: {
     rollupOptions: {
       output: {
@@ -6994,7 +6994,7 @@ export default defineConfig(({ mode }) => ({
           'ui-vendor': ['@headlessui/vue', '@heroicons/vue'],
           'chart-vendor': ['chart.js', 'vue-chartjs'],
           'api-vendor': ['@tanstack/vue-query'],
-          
+
           // Feature-based chunks
           'admin-features': [
             './src/views/users/UsersView.vue',
@@ -7007,7 +7007,7 @@ export default defineConfig(({ mode }) => ({
         }
       }
     },
-    
+
     // Performance optimization
     minify: 'terser',
     terserOptions: {
@@ -7026,21 +7026,21 @@ export default defineConfig(({ mode }) => ({
 ```yaml
 CORE_PERFORMANCE_KPI:
   loading_performance:
-    first_contentful_paint: 
+    first_contentful_paint:
       target: "<1.5 seconds"
       measurement: "Lighthouse CI automated testing"
       current_benchmark: "N/A (new implementation)"
-      
+
     largest_contentful_paint:
-      target: "<2.5 seconds"  
+      target: "<2.5 seconds"
       measurement: "Real User Monitoring (RUM)"
       critical_threshold: "3.0 seconds (performance budget alert)"
-      
+
     time_to_interactive:
       target: "<3.0 seconds"
       measurement: "Synthetic monitoring every 5 minutes"
       user_impact: "Directly affects user engagement metrics"
-      
+
     cumulative_layout_shift:
       target: "<0.1"
       measurement: "Core Web Vitals monitoring"
@@ -7055,12 +7055,12 @@ CORE_PERFORMANCE_KPI:
         - "Tree shaking unused dependencies"
         - "Dynamic imports for heavy features"
         - "Vendor chunk separation"
-        
+
     initial_chunk_size:
       target: "<500KB gzipped"
       critical_path: "Auth, routing, core UI components only"
       lazy_loading_coverage: ">80% non-critical routes"
-      
+
     cache_hit_ratio:
       target: ">85%"
       measurement: "Service worker cache analytics"
@@ -7071,12 +7071,12 @@ CORE_PERFORMANCE_KPI:
       target: "<16ms per frame (60 FPS)"
       measurement: "Vue DevTools performance profiling"
       optimization: "Virtual scrolling for large datasets"
-      
+
     memory_usage:
       target: "<50MB heap size after 2 hours usage"
       memory_leak_prevention: "Automated cleanup of listeners/subscriptions"
       profiling_schedule: "Weekly performance audits"
-      
+
     api_response_processing:
       target: "<100ms client-side processing"
       measurement: "API client interceptor timing"
@@ -7089,16 +7089,16 @@ USER_EXPERIENCE_METRICS:
     screen_reader_compatibility: "NVDA, JAWS, VoiceOver certified"
     color_contrast_ratio: "4.5:1 minimum for normal text"
     focus_management: "Logical focus order with visible indicators"
-    
+
   mobile_responsiveness:
     breakpoint_coverage:
       - "320px (iPhone SE)"
-      - "768px (iPad)"  
+      - "768px (iPad)"
       - "1024px (Desktop)"
       - "1440px (Large Desktop)"
     touch_target_size: "44px minimum (iOS Human Interface Guidelines)"
     mobile_performance: "Same performance targets as desktop"
-    
+
   real_time_features:
     websocket_connection_reliability: ">99% uptime"
     data_freshness: "<5 seconds for critical updates"
@@ -7112,12 +7112,12 @@ BUSINESS_IMPACT_METRICS:
       interface_management: ">70% weekly usage"
       peer_management: ">60% weekly usage"
       settings: ">40% monthly usage"
-      
+
     task_completion_rate:
       interface_creation: ">95% completion rate"
       peer_configuration: ">90% completion rate"
       user_management: ">85% completion rate (admin users)"
-      
+
     user_satisfaction:
       system_usability_scale: ">80 SUS score"
       task_success_rate: ">90% first-attempt success"
@@ -7129,7 +7129,7 @@ BUSINESS_IMPACT_METRICS:
       lead_time_for_changes: "<2 hours (feature to production)"
       mean_time_to_recovery: "<15 minutes for rollbacks"
       change_failure_rate: "<5% of deployments require rollback"
-      
+
     development_velocity:
       feature_development_cycle: "2-week sprints"
       bug_fix_resolution_time: "<24 hours for critical issues"
@@ -7140,21 +7140,21 @@ QUALITY_ASSURANCE_METRICS:
   code_quality:
     test_coverage:
       unit_tests: ">90% statement coverage"
-      integration_tests: ">80% user workflow coverage"  
+      integration_tests: ">80% user workflow coverage"
       e2e_tests: "100% critical user journeys"
-      
+
     code_maintainability:
       typescript_coverage: "100% (zero any types)"
       eslint_violations: "Zero warnings in production code"
       code_duplication: "<3% duplicated code blocks"
       cyclomatic_complexity: "<10 average function complexity"
-      
+
   security_metrics:
     vulnerability_count:
       critical: "Zero tolerance"
       high: "<2 (with immediate remediation plan)"
       medium: "<10 (remediated within 30 days)"
-      
+
     security_scanning:
       dependency_audit_frequency: "Daily automated scans"
       static_code_analysis: "Every commit via SARIF integration"
@@ -7166,18 +7166,18 @@ MONITORING_AND_ALERTING:
       javascript_error_rate: "<0.1% of user sessions"
       api_error_rate: "<1% of API requests"
       unhandled_promise_rejections: "Zero tolerance"
-      
+
     performance_alerting:
       core_web_vitals_degradation: "Alert if >10% regression"
       bundle_size_increase: "Alert if >5% size increase"
       lighthouse_score_drop: "Alert if score drops below 90"
-      
+
   analytics_dashboard:
     user_behavior_tracking:
       page_view_analytics: "Google Analytics 4 + privacy compliance"
       feature_usage_heatmaps: "Hotjar integration for UX insights"
       conversion_funnel_analysis: "User journey optimization"
-      
+
     business_intelligence:
       user_engagement_metrics: "Daily active users, session duration"
       feature_adoption_rates: "Feature usage trends and patterns"
@@ -7189,12 +7189,12 @@ SUCCESS_CRITERIA_DEFINITION:
     accessibility_gate: "WCAG 2.1 AA compliance verification"
     security_gate: "Zero critical/high security vulnerabilities"
     functionality_gate: "100% critical user journeys passing E2E tests"
-    
+
   post_launch_success:
     month_1: "90% user adoption of new UI, <5% support tickets"
     month_3: "95% feature utilization, >4.5/5 user satisfaction"
     month_6: "Legacy UI deprecation complete, 50% reduced maintenance overhead"
-    
+
   long_term_objectives:
     year_1: "Platform foundation for advanced features (AI, ML integration)"
     year_2: "Market leadership in VPN management UI/UX standards"
@@ -7207,13 +7207,13 @@ SUCCESS_CRITERIA_DEFINITION:
 ```yaml
 PARALLEL_DEVELOPMENT_STRATEGY:
   development_approach: "Parallel Frontend + Backend Development with API-First Design"
-  
+
   timeline_coordination:
     backend_microservices: "32-36 weeks (Months 1-9)"
     frontend_greenfield: "16-20 weeks (Months 4-8)"
     overlap_period: "Months 4-8 (20 weeks parallel development)"
     integration_testing: "Months 7-8 (8 weeks intensive integration)"
-    
+
   dependency_resolution:
     openapi_specification: "Backend Week 1-2 → Frontend dependency Week 1"
     authentication_system: "Backend Month 1 → Frontend Week 5-6"
@@ -7226,7 +7226,7 @@ CRITICAL_SUCCESS_FACTORS:
     - Contract-first development ensures frontend can begin immediately
     - Mock API server for frontend development until backend completion
     - Automated contract testing ensures API compatibility
-    
+
   communication_protocol:
     - Weekly integration sync meetings between frontend/backend teams
     - Shared OpenAPI specification as single source of truth
@@ -7245,22 +7245,22 @@ INTEGRATION_MILESTONES:
 ```typescript
 // Complete API Integration Specification
 BACKEND_TO_FRONTEND_CONTRACT:
-  
+
   // Authentication Flow Integration
   authentication_endpoints:
     - POST /api/v1/auth/login
-    - POST /api/v1/auth/refresh  
+    - POST /api/v1/auth/refresh
     - POST /api/v1/auth/logout
     - POST /api/v1/auth/mfa/setup
     - POST /api/v1/auth/mfa/verify
-    
+
   // Real-time WebSocket Channels
   websocket_channels:
     - /api/v1/ws/dashboard (system stats, interface status)
     - /api/v1/ws/traffic (real-time traffic data)
     - /api/v1/ws/notifications (alerts, system events)
     - /api/v1/ws/peers (peer connection status changes)
-    
+
   // Core Business Logic APIs (95 endpoints total)
   endpoint_categories:
     interface_management: "12 endpoints (CRUD + status + traffic)"
@@ -7273,7 +7273,7 @@ BACKEND_TO_FRONTEND_CONTRACT:
     security_audit: "8 endpoints (audit logs, compliance, MFA)"
 
 FRONTEND_TO_BACKEND_REQUIREMENTS:
-  
+
   // Frontend Performance Requirements for Backend
   api_response_times:
     authentication: "<200ms for login/logout operations"
@@ -7281,14 +7281,14 @@ FRONTEND_TO_BACKEND_REQUIREMENTS:
     dashboard_stats: "<1000ms for dashboard data aggregation"
     search_filtering: "<300ms for search and filter operations"
     file_operations: "<2000ms for backup/restore operations"
-    
+
   // Real-time Data Requirements
   websocket_specifications:
     connection_handling: "Auto-reconnection with exponential backoff"
     message_format: "JSON with type discrimination for frontend routing"
     heartbeat_interval: "30 seconds to maintain connection"
     data_freshness: "<5 seconds for critical system updates"
-    
+
   // Data Format Standardization
   response_standards:
     pagination: "Cursor-based pagination for large datasets"
@@ -7297,17 +7297,17 @@ FRONTEND_TO_BACKEND_REQUIREMENTS:
     locale_support: "i18n-ready response messages"
 
 INTEGRATION_TESTING_STRATEGY:
-  
+
   contract_testing:
     tool: "Pact Consumer/Provider testing"
     frequency: "Every API change triggers contract validation"
     coverage: "100% of API endpoints covered by contract tests"
-    
+
   end_to_end_integration:
     environment: "Staging environment with full backend services"
     test_scope: "Critical user journeys with real API calls"
     performance_validation: "Response time and load testing"
-    
+
   development_workflow:
     mock_strategy: "MSW (Mock Service Worker) for frontend development"
     api_versioning: "Semantic versioning with backward compatibility"
@@ -7323,14 +7323,14 @@ COORDINATED_DEPLOYMENT_STRATEGY:
     frontend_application: "Static hosting with API proxy"
     integration_validation: "Automated E2E test suite execution"
     performance_monitoring: "Full observability stack (Prometheus/Grafana)"
-    
+
   production_rollout:
     phase_1: "Backend microservices deployment (Zero-downtime)"
     phase_2: "Frontend progressive deployment (Feature flags)"
     phase_3: "Legacy system parallel operation (4 weeks)"
     phase_4: "Traffic migration (10% → 50% → 100%)"
     phase_5: "Legacy system deprecation (Monitored sunset)"
-    
+
   rollback_procedures:
     frontend_rollback: "Instant CDN cache invalidation to previous version"
     backend_rollback: "Blue-green deployment with service mesh routing"
@@ -7338,18 +7338,18 @@ COORDINATED_DEPLOYMENT_STRATEGY:
     coordination_protocol: "Shared incident management with automated alerting"
 
 MONITORING_AND_OBSERVABILITY:
-  
+
   full_stack_monitoring:
     frontend_metrics: "Core Web Vitals, User Experience, Error Rates"
     backend_metrics: "Service Performance, Database Health, Queue Status"
     integration_metrics: "API Response Times, WebSocket Health, Error Correlation"
     business_metrics: "User Engagement, Feature Adoption, Task Completion"
-    
+
   alerting_strategy:
     severity_levels: "Critical (5min), High (15min), Medium (1hr), Low (24hr)"
     escalation_paths: "Frontend Team → Backend Team → DevOps → Management"
     cross_team_coordination: "Shared incident response playbooks"
-    
+
   continuous_improvement:
     performance_reviews: "Weekly cross-team performance analysis"
     architecture_evolution: "Monthly architecture review sessions"
@@ -7357,13 +7357,13 @@ MONITORING_AND_OBSERVABILITY:
     technology_updates: "Quarterly technology stack evaluation"
 
 SUCCESS_METRICS_ALIGNMENT:
-  
+
   shared_kpis:
     system_availability: "99.99% uptime (both frontend and backend)"
     user_satisfaction: ">4.5/5 rating (full stack experience)"
     performance_standards: "<3s page load, <500ms API response"
     security_compliance: "Zero critical vulnerabilities (full stack)"
-    
+
   integration_specific_metrics:
     api_reliability: ">99.5% API success rate"
     websocket_stability: ">98% connection uptime"
@@ -7387,35 +7387,35 @@ type ErrorType string
 const (
     // Business Logic Errors (2000-2999)
     ErrorValidation        ErrorType = "VALIDATION_ERROR"         // 2001-2099
-    ErrorBusinessRule      ErrorType = "BUSINESS_RULE_ERROR"     // 2100-2199  
+    ErrorBusinessRule      ErrorType = "BUSINESS_RULE_ERROR"     // 2100-2199
     ErrorResourceConflict  ErrorType = "RESOURCE_CONFLICT"       // 2200-2299
     ErrorQuotaExceeded     ErrorType = "QUOTA_EXCEEDED"         // 2300-2399
-    
+
     // Authentication & Authorization Errors (4000-4999)
     ErrorAuthentication    ErrorType = "AUTHENTICATION_ERROR"    // 4001-4099
     ErrorAuthorization     ErrorType = "AUTHORIZATION_ERROR"     // 4100-4199
     ErrorSessionExpired    ErrorType = "SESSION_EXPIRED"         // 4200-4299
     ErrorMFARequired       ErrorType = "MFA_REQUIRED"           // 4300-4399
-    
+
     // System & Infrastructure Errors (5000-5999)
     ErrorDatabaseConnection ErrorType = "DATABASE_ERROR"         // 5001-5099
     ErrorNetworkFailure    ErrorType = "NETWORK_ERROR"          // 5100-5199
     ErrorFileSystem        ErrorType = "FILESYSTEM_ERROR"       // 5200-5299
     ErrorExternalService   ErrorType = "EXTERNAL_SERVICE_ERROR" // 5300-5399
     ErrorConfiguration     ErrorType = "CONFIGURATION_ERROR"    // 5400-5499
-    
+
     // VPN-Specific Errors (6000-6999)
     ErrorWireGuardConfig   ErrorType = "WIREGUARD_CONFIG_ERROR"  // 6001-6099
     ErrorPeerConnection    ErrorType = "PEER_CONNECTION_ERROR"   // 6100-6199
     ErrorInterfaceCreate   ErrorType = "INTERFACE_ERROR"        // 6200-6299
     ErrorFirewallRule      ErrorType = "FIREWALL_ERROR"         // 6300-6399
     ErrorIPAllocation      ErrorType = "IP_ALLOCATION_ERROR"    // 6400-6499
-    
+
     // Rate Limiting & Security Errors (7000-7999)
     ErrorRateLimit         ErrorType = "RATE_LIMIT_EXCEEDED"     // 7001-7099
     ErrorSecurityViolation ErrorType = "SECURITY_VIOLATION"     // 7100-7199
     ErrorMaliciousRequest  ErrorType = "MALICIOUS_REQUEST"      // 7200-7299
-    
+
     // Client & Frontend Errors (8000-8999)
     ErrorClientTimeout     ErrorType = "CLIENT_TIMEOUT"         // 8001-8099
     ErrorInvalidRequest    ErrorType = "INVALID_REQUEST"        // 8100-8199
@@ -7464,48 +7464,48 @@ ERROR_CODE_MAPPING:
   201: "Resource created successfully"
   202: "Request accepted for processing"
   204: "Request successful, no content"
-  
+
   # 4xx Client Errors
   400: # Bad Request
     VALIDATION_ERROR: "Invalid input data"
     INVALID_REQUEST: "Malformed request"
     BUSINESS_RULE_ERROR: "Business rule violation"
-    
-  401: # Unauthorized  
+
+  401: # Unauthorized
     AUTHENTICATION_ERROR: "Authentication required"
     SESSION_EXPIRED: "Session has expired"
     MFA_REQUIRED: "Multi-factor authentication required"
-    
+
   403: # Forbidden
     AUTHORIZATION_ERROR: "Insufficient permissions"
     SECURITY_VIOLATION: "Security policy violation"
-    
+
   404: # Not Found
     RESOURCE_NOT_FOUND: "Requested resource not found"
-    
+
   409: # Conflict
     RESOURCE_CONFLICT: "Resource already exists"
     IP_ALLOCATION_ERROR: "IP address conflict"
-    
+
   422: # Unprocessable Entity
     VALIDATION_ERROR: "Request validation failed"
     WIREGUARD_CONFIG_ERROR: "Invalid WireGuard configuration"
-    
+
   429: # Too Many Requests
     RATE_LIMIT_EXCEEDED: "Rate limit exceeded"
-    
+
   # 5xx Server Errors
   500: # Internal Server Error
     SYSTEM_ERROR: "Internal system error"
     CONFIGURATION_ERROR: "System configuration error"
-    
+
   502: # Bad Gateway
     EXTERNAL_SERVICE_ERROR: "External service unavailable"
-    
+
   503: # Service Unavailable
     DATABASE_ERROR: "Database service unavailable"
     NETWORK_ERROR: "Network service unavailable"
-    
+
   504: # Gateway Timeout
     CLIENT_TIMEOUT: "Request timeout"
 ```
@@ -7580,7 +7580,7 @@ type RecoveryAction struct {
 type RecoveryType string
 const (
     RecoveryRetry       RecoveryType = "retry"
-    RecoveryFallback    RecoveryType = "fallback" 
+    RecoveryFallback    RecoveryType = "fallback"
     RecoveryUserInput   RecoveryType = "user_input"
     RecoveryRedirect    RecoveryType = "redirect"
     RecoveryEscalate    RecoveryType = "escalate"
@@ -7638,14 +7638,14 @@ ERROR_TRACKING_SYSTEM:
     implementation: "OpenTelemetry with Jaeger"
     trace_correlation: "Automatic trace ID propagation across microservices"
     context_preservation: "Error context maintained across service boundaries"
-    
+
   error_aggregation:
     time_windows: ["1min", "5min", "1hour", "1day"]
     grouping_rules:
       - "error_type + service + endpoint"
       - "user_id + error_type (for user-specific patterns)"
       - "ip_address + error_type (for attack detection)"
-    
+
   alerting_thresholds:
     error_rate:
       warning: ">1% within 5 minutes"
@@ -7653,7 +7653,7 @@ ERROR_TRACKING_SYSTEM:
     new_error_types:
       alert: "Immediately for unknown error patterns"
     user_impact:
-      warning: ">10 users affected within 10 minutes" 
+      warning: ">10 users affected within 10 minutes"
       critical: ">100 users affected within 10 minutes"
 
 ERROR_NOTIFICATION_CHANNELS:
@@ -7661,14 +7661,14 @@ ERROR_NOTIFICATION_CHANNELS:
     critical_errors: "#alerts-critical"
     warning_errors: "#alerts-warning"
     new_deployments: "#deployments"
-    
+
   pagerduty:
     critical_only: true
     escalation_rules:
       - "Frontend team for 4xx errors"
       - "Backend team for 5xx errors"
       - "DevOps team for infrastructure errors"
-    
+
   email:
     daily_digest: true
     error_summary: true
@@ -7686,10 +7686,10 @@ ERROR_NOTIFICATION_CHANNELS:
 API_RESPONSE_TIMES:
   authentication_endpoints:
     p50: "<100ms"
-    p95: "<300ms" 
+    p95: "<300ms"
     p99: "<500ms"
     timeout: "5s"
-    
+
   crud_operations:
     simple_queries:
       p50: "<50ms"
@@ -7703,7 +7703,7 @@ API_RESPONSE_TIMES:
       p50: "<100ms"
       p95: "<400ms"
       p99: "<1s"
-      
+
   vpn_operations:
     interface_creation:
       p50: "<500ms"
@@ -7717,13 +7717,13 @@ API_RESPONSE_TIMES:
       p50: "<50ms"
       p95: "<200ms"
       p99: "<500ms"
-      
+
   real_time_operations:
     websocket_connections:
       connection_time: "<100ms"
       message_latency: "<10ms"
       max_concurrent: "10,000 connections per instance"
-    
+
   file_operations:
     config_file_generation:
       small_configs: "<100ms"
@@ -7743,12 +7743,12 @@ FRONTEND_PERFORMANCE:
     navigation:
       route_transitions: "<200ms"
       data_updates: "<300ms"
-      
+
   bundle_sizes:
     initial_bundle: "<250KB gzipped"
     route_chunks: "<100KB gzipped each"
     vendor_bundle: "<150KB gzipped"
-    
+
   runtime_performance:
     memory_usage: "<100MB for typical session"
     cpu_utilization: "<5% idle, <30% under load"
@@ -7760,11 +7760,11 @@ CONCURRENT_USER_TARGETS:
   development_environment:
     max_users: "100 concurrent users"
     response_degradation: "<10% at 80 users"
-    
-  staging_environment:  
+
+  staging_environment:
     max_users: "1,000 concurrent users"
     response_degradation: "<15% at 800 users"
-    
+
   production_environment:
     max_users: "10,000+ concurrent users"
     response_degradation: "<20% at 8,000 users"
@@ -7779,7 +7779,7 @@ DATABASE_PERFORMANCE:
       write_operations: "<50ms"
     concurrent_writes: "1,000 writes/second sustained"
     read_replicas: "3-5 read replicas for scaling"
-    
+
   caching_performance:
     redis_requirements:
       cache_hit_ratio: ">95%"
@@ -7794,7 +7794,7 @@ INFRASTRUCTURE_SCALING:
       cpu: "60-80% target utilization"
       memory: "70-85% target utilization"
       network: "<80% bandwidth utilization"
-      
+
   load_balancer_performance:
     request_distribution: "Weighted round-robin with health checks"
     failover_time: "<5s"
@@ -7815,12 +7815,12 @@ VPN_PERFORMANCE_REQUIREMENTS:
     connection_establishment:
       handshake_time: "<100ms"
       reconnection_time: "<5s"
-      
+
   peer_management:
     max_peers_per_interface: "1,000 peers"
     peer_addition_time: "<200ms"
     configuration_propagation: "<1s"
-    
+
   monitoring_performance:
     metric_collection_interval: "30s"
     alert_response_time: "<30s"
@@ -7835,14 +7835,14 @@ LOAD_TESTING_MATRIX:
     concurrent_users: 500
     operations:
       - "70% read operations (dashboards, configs)"
-      - "20% write operations (peer creation, updates)" 
+      - "20% write operations (peer creation, updates)"
       - "10% admin operations (user management)"
     duration: "1 hour"
     success_criteria:
       - "p95 response time <300ms"
       - "0 errors"
       - "CPU <70%, Memory <80%"
-      
+
   scenario_2_peak_traffic:
     description: "Peak usage simulation"
     concurrent_users: 2000
@@ -7855,7 +7855,7 @@ LOAD_TESTING_MATRIX:
       - "p95 response time <500ms"
       - "<0.1% error rate"
       - "Automatic scaling triggered"
-      
+
   scenario_3_burst_traffic:
     description: "Sudden traffic spike"
     concurrent_users: "500 → 5000 over 2 minutes"
@@ -7868,7 +7868,7 @@ LOAD_TESTING_MATRIX:
       - "Service remains available"
       - "p99 response time <2s"
       - "Error rate <1%"
-      
+
   scenario_4_stress_testing:
     description: "Breaking point identification"
     concurrent_users: "Ramp up until failure"
@@ -7890,7 +7890,7 @@ PERFORMANCE_MONITORING:
       - "Active connections"
       - "Database performance"
       - "Cache hit ratios"
-      
+
   alerting_rules:
     response_time_degradation:
       warning: "p95 > 500ms for 2 minutes"
@@ -7919,11 +7919,11 @@ BACKUP_ARCHITECTURE:
       continuous_wal_archiving: "Real-time to S3/MinIO"
       retention_policy:
         daily_backups: "30 days"
-        weekly_backups: "12 weeks" 
+        weekly_backups: "12 weeks"
         monthly_backups: "12 months"
         yearly_backups: "7 years"
       encryption: "AES-256-GCM with customer-managed keys"
-      
+
   application_data:
     configuration_files:
       backup_frequency: "Before every change + daily"
@@ -7935,7 +7935,7 @@ BACKUP_ARCHITECTURE:
     certificates:
       backup_frequency: "Immediately after generation/renewal"
       secure_storage: "Hardware Security Module (HSM) or Vault"
-      
+
   system_state:
     container_images:
       registry_replication: "Multi-region container registries"
@@ -7951,7 +7951,7 @@ BACKUP_TESTING:
     partial_recovery_test: "Weekly"
     point_in_time_recovery: "Bi-weekly"
     cross_region_recovery: "Quarterly"
-    
+
   automated_backup_verification:
     backup_integrity_checks: "Daily"
     restoration_dry_runs: "Weekly"
@@ -7964,14 +7964,14 @@ BACKUP_TESTING:
 HIGH_AVAILABILITY_DESIGN:
   multi_region_deployment:
     primary_region: "EU-Central-1 (Frankfurt)"
-    secondary_regions: 
+    secondary_regions:
       - "US-East-1 (N. Virginia)"
       - "AP-Southeast-1 (Singapore)"
     data_replication:
       database: "PostgreSQL streaming replication with <1s lag"
       file_storage: "Multi-region object storage sync"
       configuration: "Git-based config replication"
-      
+
   load_balancing:
     global_load_balancer: "AWS Route 53 / Cloudflare"
     regional_load_balancers: "Application Load Balancer per region"
@@ -7979,14 +7979,14 @@ HIGH_AVAILABILITY_DESIGN:
       endpoint_monitoring: "30-second intervals"
       deep_health_checks: "Database connectivity, API responsiveness"
       failover_triggers: "2 consecutive failures"
-      
+
   database_clustering:
     postgresql_cluster:
       primary_node: "Write operations"
       read_replicas: "3 replicas for read scaling"
       automatic_failover: "Patroni/etcd for leader election"
       connection_pooling: "PgBouncer for connection management"
-      
+
   microservices_resilience:
     circuit_breakers: "Prevent cascade failures"
     bulkheads: "Isolate resource pools"
@@ -8000,12 +8000,12 @@ FAILOVER_PROCEDURES:
     failover_execution: "<2 minutes"
     dns_propagation: "<5 minutes"
     full_service_restoration: "<10 minutes"
-    
+
   manual_failover:
     decision_escalation: "24/7 on-call engineering team"
     execution_time: "<15 minutes"
     rollback_capability: "Blue-green deployments for quick rollback"
-    
+
   recovery_procedures:
     service_health_monitoring: "Continuous health checks"
     automatic_recovery: "Self-healing where possible"
@@ -8026,7 +8026,7 @@ RTO_RPO_TARGETS:
     real_time_monitoring:
       rto: "15 minutes"
       rpo: "5 minutes"
-      
+
   standard_services:
     user_interface:
       rto: "20 minutes"
@@ -8037,7 +8037,7 @@ RTO_RPO_TARGETS:
     backup_services:
       rto: "2 hours"
       rpo: "1 hour"
-      
+
   recovery_validation:
     data_integrity_verification: "Automated checksums and business logic validation"
     functional_testing: "Automated smoke tests post-recovery"
@@ -8053,7 +8053,7 @@ DISASTER_SCENARIOS:
       - "Real-time data replication"
       - "Automated DNS failover"
     recovery_time: "10 minutes"
-    
+
   scenario_2_database_corruption:
     probability: "Medium"
     impact: "High"
@@ -8062,9 +8062,9 @@ DISASTER_SCENARIOS:
       - "Read replicas for continued read operations"
       - "Backup validation procedures"
     recovery_time: "30 minutes"
-    
+
   scenario_3_cyber_attack:
-    probability: "Medium" 
+    probability: "Medium"
     impact: "Critical"
     mitigation:
       - "Immutable backups in air-gapped storage"
@@ -8072,7 +8072,7 @@ DISASTER_SCENARIOS:
       - "Incident response procedures"
       - "Clean room recovery environment"
     recovery_time: "4-8 hours"
-    
+
   scenario_4_human_error:
     probability: "High"
     impact: "Medium"
@@ -8099,20 +8099,20 @@ OBSERVABILITY_ARCHITECTURE:
       scrape_intervals: "15s application metrics, 30s system metrics"
       high_cardinality_support: "VictoriaMetrics for user-specific metrics"
       alert_rules: "200+ pre-configured alerting rules"
-      
+
   distributed_tracing:
     jaeger:
       sampling_strategy: "Adaptive sampling (100% for errors, 1% for success)"
       retention: "7 days detailed traces, 30 days sampled"
       trace_context_propagation: "OpenTelemetry standards"
-      
+
   log_aggregation:
     elk_stack:
       elasticsearch: "Multi-node cluster with 90-day retention"
       logstash: "Real-time log processing and enrichment"
       kibana: "Advanced visualization and alerting"
       log_levels: "DEBUG/INFO/WARN/ERROR/CRITICAL with structured JSON"
-      
+
   custom_dashboards:
     grafana:
       business_metrics: "User growth, feature usage, revenue impact"
@@ -8132,7 +8132,7 @@ MONITORING_DOMAINS:
         - "API Overview Dashboard"
         - "Endpoint Performance Deep-dive"
         - "Error Analysis Dashboard"
-        
+
   infrastructure_monitoring:
     kubernetes_cluster:
       metrics:
@@ -8144,7 +8144,7 @@ MONITORING_DOMAINS:
         - "Pod crash looping"
         - "Node resource exhaustion"
         - "Storage capacity thresholds"
-        
+
   business_monitoring:
     user_experience:
       metrics:
@@ -8170,7 +8170,7 @@ ALERTING_FRAMEWORK:
         - "Total API failure (>50% error rate)"
         - "Database unavailable"
         - "Security breach detected"
-        
+
     p2_major:
       description: "Significant service degradation"
       response_time: "1 hour"
@@ -8179,7 +8179,7 @@ ALERTING_FRAMEWORK:
         - "API response time >1s consistently"
         - "High error rate (>5%)"
         - "Regional service outage"
-        
+
     p3_minor:
       description: "Service impact with workaround available"
       response_time: "Next business day"
@@ -8188,7 +8188,7 @@ ALERTING_FRAMEWORK:
         - "Non-critical feature unavailable"
         - "Performance degradation <20%"
         - "Certificate expiring in 7 days"
-        
+
     p4_warning:
       description: "Potential future issue"
       response_time: "Weekly review"
@@ -8207,15 +8207,15 @@ ALERT_ROUTING:
         - "UI/UX issues"
         - "Frontend performance"
         - "Client-side errors"
-        
+
     backend_team:
       primary_contact: "Backend Lead"
-      backup_contact: "Senior Backend Developer" 
+      backup_contact: "Senior Backend Developer"
       responsibilities:
         - "API failures"
         - "Database issues"
         - "Business logic errors"
-        
+
     devops_team:
       primary_contact: "DevOps Lead"
       backup_contact: "Infrastructure Engineer"
@@ -8223,7 +8223,7 @@ ALERT_ROUTING:
         - "Infrastructure failures"
         - "Deployment issues"
         - "Security incidents"
-        
+
     security_team:
       primary_contact: "Security Officer"
       backup_contact: "Principal Engineer"
@@ -8238,14 +8238,14 @@ NOTIFICATION_CHANNELS:
     warning_alerts: "#alerts-general (batched every 5 minutes)"
     deployment_notifications: "#deployments"
     security_alerts: "#security-incidents"
-    
+
   pagerduty_integration:
     escalation_policies:
       - "Level 1: On-call engineer (immediate)"
       - "Level 2: Team lead (after 15 minutes)"
       - "Level 3: Engineering manager (after 30 minutes)"
       - "Level 4: CTO (after 1 hour)"
-    
+
   email_notifications:
     daily_digest: "Executive team"
     weekly_reports: "All engineering teams"
@@ -8261,24 +8261,24 @@ ANALYTICS_CAPABILITIES:
       feature_usage: "Live feature adoption metrics"
       geographic_distribution: "User location analytics"
       session_analytics: "Duration, bounce rate, conversion"
-      
+
     system_performance:
       response_time_trends: "P50/P95/P99 over time"
       error_rate_analysis: "Error patterns and root causes"
       resource_utilization: "CPU, memory, disk, network trends"
       capacity_planning: "Growth projections and scaling recommendations"
-      
+
   predictive_analytics:
     capacity_forecasting:
       algorithm: "Time series analysis with seasonal adjustments"
       prediction_horizon: "3-month capacity requirements"
       accuracy_target: ">90% accuracy for resource planning"
-      
+
     failure_prediction:
       anomaly_detection: "Machine learning models for unusual patterns"
       early_warning_system: "Predict issues 30-60 minutes before occurrence"
       preventive_actions: "Automated scaling and maintenance scheduling"
-      
+
     user_experience_optimization:
       performance_impact_analysis: "Correlate performance with user satisfaction"
       feature_success_metrics: "A/B testing framework integration"
@@ -8291,13 +8291,13 @@ CUSTOM_METRICS:
       session_duration: "Average time spent in application"
       feature_adoption: "Percentage of users using new features"
       user_retention: "7-day, 30-day, 90-day retention rates"
-      
+
     operational_efficiency:
       deployment_frequency: "Releases per week"
       lead_time: "Code commit to production deployment"
       mttr: "Mean time to resolution for incidents"
       change_failure_rate: "Percentage of deployments causing incidents"
-      
+
     security_metrics:
       failed_login_attempts: "Authentication failure patterns"
       security_scan_results: "Vulnerability detection and remediation time"
@@ -8310,17 +8310,17 @@ REPORTING_AUTOMATION:
       recipients: "Engineering managers"
       content: "System health, incident summary, performance metrics"
       delivery_time: "08:00 local time"
-      
+
     weekly_business_review:
       recipients: "Executive team, product managers"
       content: "User growth, feature usage, revenue impact, SLA compliance"
       delivery_time: "Monday 09:00"
-      
+
     monthly_security_assessment:
       recipients: "Security team, compliance officers"
       content: "Security incident summary, vulnerability status, compliance report"
       delivery_time: "1st of month"
-      
+
   ad_hoc_reporting:
     incident_post_mortems: "Automated generation after P1/P2 incidents"
     performance_deep_dives: "On-demand analysis of performance issues"
@@ -8341,35 +8341,35 @@ GDPR_COMPLIANCE_REQUIREMENTS:
     data_minimization: "Collect only necessary data for service provision"
     purpose_limitation: "Data used only for specified, legitimate purposes"
     storage_limitation: "Automatic data retention and deletion policies"
-    
+
   lawful_basis_for_processing:
     legitimate_interest: "Service provision and security monitoring"
     consent: "Explicit consent for marketing and analytics"
     contract: "Data processing necessary for service delivery"
     legal_obligation: "Compliance with applicable laws and regulations"
-    
+
   data_subject_rights:
     right_of_access:
       implementation: "API endpoint /api/v1/users/{id}/data-export"
       response_time: "Within 30 days of request"
       data_format: "Structured JSON or PDF report"
-      
+
     right_to_rectification:
       implementation: "Self-service user profile updates + admin corrections"
       verification: "Email verification for critical data changes"
       audit_trail: "Complete change history with timestamps"
-      
+
     right_to_erasure:
       implementation: "API endpoint /api/v1/users/{id}/delete-account"
       data_anonymization: "Replace PII with anonymous identifiers"
       retention_exceptions: "Legal requirements and security logs (6 months)"
       cascade_deletion: "Remove all associated user data across microservices"
-      
+
     right_to_data_portability:
       export_formats: ["JSON", "CSV", "XML"]
       included_data: "All user-generated content and configurations"
       encryption: "Password-protected archives for sensitive data"
-      
+
     right_to_object:
       opt_out_mechanisms: "Granular privacy controls in user settings"
       marketing_unsubscribe: "One-click unsubscribe with immediate effect"
@@ -8382,19 +8382,19 @@ GDPR_TECHNICAL_IMPLEMENTATION:
       granularity: "Feature-specific consent (analytics, marketing, functional)"
       withdrawal: "Easy withdrawal mechanisms with immediate data processing halt"
       proof_of_consent: "Timestamped consent records with IP and user agent"
-      
+
   privacy_by_default:
     default_settings: "Most privacy-protective settings by default"
     opt_in_required: "Explicit opt-in for non-essential data processing"
     clear_notifications: "Plain language privacy notices during onboarding"
-    
+
   data_breach_response:
     detection_systems: "Automated anomaly detection for data access patterns"
-    notification_timeline: 
+    notification_timeline:
       dpa_notification: "Within 72 hours to supervisory authority"
       user_notification: "Without undue delay if high risk to individuals"
     incident_documentation: "Detailed breach register with impact assessment"
-    
+
   international_transfers:
     adequacy_decisions: "Transfers only to countries with adequacy decisions"
     standard_contractual_clauses: "EU SCCs for transfers to third countries"
@@ -8406,17 +8406,17 @@ GDPR_ORGANIZATIONAL_MEASURES:
     appointment: "Mandatory DPO for systematic monitoring activities"
     contact_details: "Published DPO contact information (privacy@privycs.com)"
     reporting: "Direct reporting line to highest management level"
-    
+
   privacy_impact_assessments:
     triggers: "Required for high-risk processing activities"
     methodology: "ISO 29134 compliant PIA framework"
     documentation: "Comprehensive risk assessment and mitigation measures"
-    
+
   data_processing_records:
     controller_records: "Article 30 compliant processing register"
     processor_records: "Sub-processor agreements with data protection clauses"
     regular_updates: "Quarterly review and update of processing records"
-    
+
   staff_training:
     privacy_awareness: "Annual GDPR training for all staff"
     role_specific_training: "Specialized training for engineers and support staff"
@@ -8432,53 +8432,53 @@ SOC2_COMPLIANCE_FRAMEWORK:
       role_based_access: "Principle of least privilege with regular access reviews"
       privileged_access: "Just-in-time access for production systems"
       access_termination: "Automated access removal upon employee departure"
-      
+
     logical_security:
       network_segmentation: "Zero-trust network architecture with micro-segmentation"
       intrusion_detection: "Real-time monitoring with automated response"
       vulnerability_management: "Monthly vulnerability scans with immediate patching"
       secure_development: "SAST/DAST integration in CI/CD pipeline"
-      
+
     physical_security:
       data_center_controls: "SOC 2 certified cloud providers (AWS/Azure/GCP)"
       environmental_monitoring: "Redundant power and cooling systems"
       access_logging: "Physical access logs with video surveillance"
-      
+
   availability_principle:
     system_monitoring:
       uptime_targets: "99.9% availability with automated failover"
       capacity_management: "Proactive scaling based on demand forecasting"
       incident_response: "24/7 monitoring with escalation procedures"
       disaster_recovery: "RTO <4 hours, RPO <1 hour for critical systems"
-      
+
     change_management:
       approval_process: "Multi-level approval for production changes"
       testing_procedures: "Comprehensive testing in staging environments"
       rollback_capability: "Automated rollback procedures for failed deployments"
       documentation: "Complete change documentation with risk assessment"
-      
+
   processing_integrity_principle:
     data_validation:
       input_validation: "Comprehensive input sanitization and validation"
       processing_controls: "Checksums and integrity verification for data processing"
       error_handling: "Graceful error handling with detailed logging"
-      
+
     system_integrity:
       code_integrity: "Signed commits and container image verification"
       configuration_management: "Infrastructure as Code with version control"
       backup_integrity: "Regular backup testing and restoration verification"
-      
+
   confidentiality_principle:
     data_encryption:
       encryption_at_rest: "AES-256 encryption for all stored data"
       encryption_in_transit: "TLS 1.3 for all data transmission"
       key_management: "Hardware Security Modules (HSM) for key storage"
-      
+
     information_classification:
       data_labeling: "Automated data classification based on sensitivity"
       handling_procedures: "Role-based access to classified information"
       retention_policies: "Automated deletion based on classification levels"
-      
+
   privacy_principle:
     personal_data_protection:
       data_inventory: "Complete inventory of personal data processing"
@@ -8493,30 +8493,30 @@ SOC2_CONTROL_ACTIVITIES:
       log_integrity: "Tamper-evident logging with centralized collection"
       real_time_monitoring: "Automated alerting for suspicious activities"
       log_retention: "7-year log retention for audit purposes"
-      
+
     security_incident_monitoring:
       incident_detection: "Automated threat detection with machine learning"
       response_procedures: "Documented incident response playbooks"
       forensic_capabilities: "Digital forensics tools for incident investigation"
       reporting: "Regular incident reports to management and customers"
-      
+
   logical_access_controls:
     user_provisioning:
       onboarding_process: "Automated account provisioning with manager approval"
       access_certification: "Quarterly access reviews with attestation"
       privileged_access: "Separate privileged accounts with additional controls"
-      
+
     authentication_controls:
       password_policy: "Complex passwords with regular rotation requirements"
       multi_factor_authentication: "MFA required for all administrative access"
       session_management: "Automatic session timeout with re-authentication"
-      
+
   change_management_controls:
     development_lifecycle:
       secure_coding: "Secure coding standards with automated enforcement"
       code_review: "Peer review required for all code changes"
       testing_procedures: "Automated security testing in development pipeline"
-      
+
     production_changes:
       change_approval: "Change Advisory Board approval for critical changes"
       emergency_changes: "Documented emergency change procedures"
@@ -8527,12 +8527,12 @@ SOC2_AUDIT_PREPARATION:
     control_documentation: "Complete documentation of all SOC 2 controls"
     operating_effectiveness: "Evidence of control operation throughout audit period"
     management_assertions: "Written assertions about control design and operation"
-    
+
   third_party_management:
     vendor_assessments: "SOC 2 reports from all critical service providers"
     contract_provisions: "Data protection clauses in vendor agreements"
     ongoing_monitoring: "Regular vendor security assessments"
-    
+
   continuous_compliance:
     internal_audits: "Quarterly internal SOC 2 readiness assessments"
     gap_remediation: "Formal remediation plans for identified gaps"
@@ -8548,52 +8548,52 @@ ISO27001_IMPLEMENTATION:
       acceptable_use_policy: "Clear guidelines for system and data usage"
       incident_response_policy: "Comprehensive incident management procedures"
       business_continuity_policy: "Disaster recovery and continuity planning"
-      
+
     policy_communication:
       staff_awareness: "Annual security awareness training for all employees"
       policy_acknowledgment: "Signed acknowledgment of policy understanding"
       regular_updates: "Policy updates communicated within 30 days"
-      
+
   risk_management:
     risk_assessment_methodology:
       asset_identification: "Complete inventory of information assets"
       threat_analysis: "Regular threat landscape assessment"
       vulnerability_assessment: "Quarterly vulnerability scanning and assessment"
       risk_calculation: "Quantitative risk assessment with business impact"
-      
+
     risk_treatment:
       risk_treatment_plans: "Formal plans for all identified high and medium risks"
       control_implementation: "Implementation of controls based on Annex A"
       residual_risk_acceptance: "Formal acceptance of residual risks by management"
-      
+
   asset_management:
     asset_inventory:
       hardware_assets: "Complete inventory of all IT hardware"
       software_assets: "Software license management and vulnerability tracking"
       information_assets: "Classification and handling of information assets"
-      
+
     asset_classification:
       classification_scheme: "Public, Internal, Confidential, Restricted categories"
       handling_requirements: "Specific handling procedures for each classification"
       labeling_requirements: "Automated labeling of electronic documents"
-      
+
   access_control:
     access_control_policy:
       access_provisioning: "Formal access request and approval process"
       access_review: "Quarterly access reviews with manager attestation"
       access_revocation: "Immediate access removal upon termination"
-      
+
     privileged_access_management:
       privileged_accounts: "Separate accounts for administrative access"
       just_in_time_access: "Time-limited privileged access with approval"
       session_recording: "Recording of all privileged access sessions"
-      
+
   cryptography:
     encryption_policy:
       encryption_standards: "AES-256 for data at rest, TLS 1.3 for data in transit"
       key_management: "Hardware Security Modules for key generation and storage"
       certificate_management: "Automated certificate lifecycle management"
-      
+
     cryptographic_controls:
       data_at_rest: "Full disk encryption and database-level encryption"
       data_in_transit: "End-to-end encryption for all data transmission"
@@ -8605,12 +8605,12 @@ ISO27001_ANNEX_A_CONTROLS:
     a6_organization_of_information_security: "Clear roles and responsibilities"
     a7_human_resource_security: "Background checks and security training"
     a8_asset_management: "Complete asset inventory and classification"
-    
+
   people_controls:
     a9_access_control: "Role-based access with principle of least privilege"
     a10_cryptography: "Strong encryption for all sensitive data"
     a11_physical_security: "SOC 2 certified data centers with environmental controls"
-    
+
   technological_controls:
     a12_operations_security: "Secure operations with change management"
     a13_communications_security: "Secure network architecture and monitoring"
@@ -8625,12 +8625,12 @@ ISO27001_AUDIT_READINESS:
     isms_scope: "Clearly defined scope covering all critical business processes"
     management_commitment: "Documented commitment from senior management"
     continual_improvement: "Regular management reviews and improvement actions"
-    
+
   documentation_requirements:
     documented_information: "All mandatory procedures documented and controlled"
     records_management: "Systematic record keeping for all security activities"
     document_control: "Version control and access restrictions for documents"
-    
+
   internal_audit_program:
     audit_schedule: "Annual internal audit covering all ISMS requirements"
     competent_auditors: "Trained internal auditors with relevant certifications"
@@ -8645,28 +8645,28 @@ ADDITIONAL_COMPLIANCE:
       consumer_rights: "Right to know, delete, opt-out, and non-discrimination"
       business_practices: "Transparent privacy practices with clear disclosures"
       data_broker_registration: "Registration if applicable to business model"
-      
+
     pipeda_canada:
       consent_requirements: "Meaningful consent for data collection and use"
       breach_notification: "Notification to Privacy Commissioner and individuals"
       cross_border_transfers: "Comparable protection for international transfers"
-      
+
     lei_geral_brazil:
       data_protection_officer: "DPO designation for high-risk processing"
       legal_basis: "Clear legal basis for all data processing activities"
       international_transfers: "Adequate safeguards for data transfers"
-      
+
   industry_specific:
     pci_dss:
       applicability: "If processing payment card information"
       requirements: "Secure cardholder data environment with regular testing"
       compliance_validation: "Annual assessment by Qualified Security Assessor"
-      
+
     hipaa_healthcare:
       applicability: "If processing healthcare information"
       safeguards: "Administrative, physical, and technical safeguards"
       business_associates: "HIPAA compliance requirements for vendors"
-      
+
     ferpa_education:
       applicability: "If processing educational records"
       consent_requirements: "Parental consent for students under 18"
@@ -8677,12 +8677,12 @@ COMPLIANCE_MONITORING:
     automated_compliance_checks: "Daily automated compliance validation"
     compliance_dashboards: "Real-time compliance status monitoring"
     violation_alerting: "Immediate alerts for compliance violations"
-    
+
   regular_assessments:
     quarterly_reviews: "Comprehensive quarterly compliance assessments"
     annual_audits: "Independent third-party compliance audits"
     gap_analysis: "Regular gap analysis against evolving regulations"
-    
+
   compliance_reporting:
     management_reporting: "Monthly compliance reports to senior management"
     regulatory_reporting: "Timely submissions to regulatory authorities"
@@ -8703,52 +8703,52 @@ CONTAINER_IMAGE_HARDENING:
       preferred_images: "Distroless, Alpine, or scratch images"
       image_selection_criteria: "Minimal attack surface, regular updates, security patches"
       vulnerability_scanning: "Pre-deployment scanning with <HIGH severity threshold"
-      
+
     image_provenance:
       trusted_registries: "Only approved container registries (Harbor, ECR, GCR)"
       image_signing: "Cosign signatures for all production images"
       supply_chain_verification: "SLSA Level 3 supply chain attestation"
-      
+
     image_composition:
       layered_architecture: "Multi-stage builds to minimize final image size"
       secrets_exclusion: "Zero secrets in container images (use external secrets)"
       unnecessary_components: "Remove package managers, shells, debug tools in production"
-      
+
   dockerfile_security:
     secure_practices:
       non_root_user: "All containers run as non-root user (UID > 999)"
       read_only_filesystem: "Root filesystem mounted read-only where possible"
       specific_versions: "Pin all package versions to prevent supply chain attacks"
-      
+
     security_scanning:
       static_analysis: "Dockerfile linting with security rules (hadolint)"
       vulnerability_scanning: "Image scanning with Trivy/Clair/Snyk in CI/CD"
       malware_detection: "Anti-malware scanning of container images"
-      
+
 CONTAINER_RUNTIME_SECURITY:
   runtime_configuration:
     security_profiles:
       seccomp_profiles: "Custom seccomp profiles limiting system calls"
       apparmor_selinux: "Mandatory access controls (AppArmor on Ubuntu, SELinux on RHEL)"
       capabilities_dropping: "Drop all capabilities except required minimum"
-      
+
     resource_constraints:
       cpu_limits: "CPU limits to prevent resource exhaustion attacks"
       memory_limits: "Memory limits with OOMKilled monitoring"
       pid_limits: "Process limits to prevent fork bombs"
       network_policies: "Kubernetes NetworkPolicies for micro-segmentation"
-      
+
     runtime_protection:
       read_only_containers: "Application containers with read-only filesystems"
       temporary_filesystems: "tmpfs for writable directories"
       no_new_privileges: "Prevent privilege escalation within containers"
-      
+
   container_monitoring:
     runtime_detection:
       behavioral_monitoring: "Falco rules for anomalous container behavior"
       process_monitoring: "Monitor process creation and file access patterns"
       network_monitoring: "Detect unexpected network connections"
-      
+
     incident_response:
       automated_quarantine: "Automatic isolation of compromised containers"
       forensic_collection: "Container state preservation for analysis"
@@ -8761,23 +8761,23 @@ KUBERNETES_SECURITY:
       admission_controllers: "Pod Security Policy and Open Policy Agent (OPA)"
       audit_logging: "Comprehensive API server audit logging"
       encryption_at_rest: "etcd encryption with external KMS integration"
-      
+
     node_security:
       node_hardening: "CIS Kubernetes Benchmark compliance"
       kernel_hardening: "grsecurity/PaX or similar kernel hardening"
       container_runtime: "Hardened container runtime (gVisor, Kata Containers)"
-      
+
     network_security:
       network_policies: "Default-deny network policies with explicit allow rules"
       service_mesh: "Istio/Linkerd for encrypted inter-service communication"
       ingress_security: "WAF integration with rate limiting and DDoS protection"
-      
+
   pod_security:
     security_contexts:
       pod_security_standards: "Kubernetes Pod Security Standards (Restricted level)"
       security_context: "Mandatory security context for all pods"
       service_account_tokens: "Limited-scope service account tokens"
-      
+
     workload_isolation:
       namespace_isolation: "Strict namespace boundaries with resource quotas"
       multi_tenancy: "Virtual clusters or node isolation for tenant separation"
@@ -8789,12 +8789,12 @@ CONTAINER_SUPPLY_CHAIN_SECURITY:
       pipeline_as_code: "All build pipelines defined in version-controlled code"
       signed_commits: "GPG-signed commits with verified author identity"
       build_attestation: "SLSA BuildAttestation for all container builds"
-      
+
     dependency_management:
       vulnerability_scanning: "Dependency scanning with automated updates"
       license_compliance: "Open source license compliance scanning"
       sbom_generation: "Software Bill of Materials (SBOM) for all images"
-      
+
     artifact_integrity:
       image_signing: "Cosign signatures with keyless signing"
       provenance_attestation: "Build provenance with SLSA attestation"
@@ -8806,12 +8806,12 @@ CONTAINER_SECRETS_MANAGEMENT:
       secret_stores: "HashiCorp Vault, AWS Secrets Manager, Azure Key Vault"
       rotation_policies: "Automatic secret rotation with zero-downtime updates"
       access_policies: "Identity-based secret access with audit trails"
-      
+
     kubernetes_secrets:
       encryption_at_rest: "Kubernetes secrets encrypted with external KMS"
       secret_scanning: "Prevention of secrets in source code and images"
       secret_rotation: "Automated secret rotation for service accounts"
-      
+
     application_integration:
       secret_injection: "Runtime secret injection (not environment variables)"
       secret_masking: "Automatic masking of secrets in logs and debugging"
@@ -8822,13 +8822,13 @@ CONTAINER_COMPLIANCE_MONITORING:
     cis_benchmarks: "CIS Docker Benchmark and CIS Kubernetes Benchmark compliance"
     nist_framework: "NIST Container Security framework implementation"
     pci_dss_containers: "PCI DSS requirements for containerized environments"
-    
+
   continuous_monitoring:
     security_scanning:
       image_scanning: "Daily vulnerability scanning of all deployed images"
       configuration_drift: "Detection of security configuration changes"
       compliance_reporting: "Automated compliance report generation"
-      
+
     threat_detection:
       runtime_protection: "Real-time threat detection with ML-based anomaly detection"
       behavioral_analysis: "Container behavior baseline with deviation alerts"
@@ -8840,12 +8840,12 @@ CONTAINER_INCIDENT_RESPONSE:
       event_correlation: "Security event correlation across container infrastructure"
       automated_response: "Automated containment and remediation procedures"
       forensic_capabilities: "Container forensics with memory and filesystem analysis"
-      
+
     recovery_procedures:
       container_isolation: "Immediate isolation of compromised containers"
       clean_deployment: "Automated clean container deployment from trusted images"
       data_integrity: "Verification of data integrity after security incidents"
-      
+
   lessons_learned:
     post_incident_analysis: "Comprehensive analysis of security incidents"
     security_improvements: "Implementation of security improvements from incidents"

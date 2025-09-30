@@ -33,14 +33,14 @@
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border-secondary'
             ]"
           >
-            <component 
-              :is="tab.icon" 
+            <component
+              :is="tab.icon"
               :class="[
                 'mr-2 h-5 w-5',
                 activeTab === tab.id
                   ? 'text-primary-500 dark:text-primary-400'
                   : 'text-text-tertiary group-hover:text-text-secondary'
-              ]" 
+              ]"
             />
             {{ tab.name }}
           </button>
@@ -51,7 +51,7 @@
     <!-- Content -->
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       <div class="divide-y divide-border">
-        
+
         <!-- SSL Configuration -->
         <div v-if="activeTab === 'ssl'" class="py-10">
           <SSLConfiguration />
@@ -67,14 +67,14 @@
           <form @submit.prevent="saveSystemSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Environment -->
                 <div class="sm:col-span-3">
                   <label for="environment" class="block text-sm/6 font-medium text-text">Environment</label>
                   <div class="mt-2">
-                    <select 
-                      id="environment" 
-                      name="environment" 
+                    <select
+                      id="environment"
+                      name="environment"
                       v-model="systemConfig.environment"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     >
@@ -89,12 +89,12 @@
                 <div class="sm:col-span-3">
                   <label for="hostname" class="block text-sm/6 font-medium text-text">Hostname</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="hostname" 
-                      id="hostname" 
+                    <input
+                      type="text"
+                      name="hostname"
+                      id="hostname"
                       v-model="systemConfig.system_config.hostname"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -103,12 +103,12 @@
                 <div class="sm:col-span-3">
                   <label for="domain" class="block text-sm/6 font-medium text-text">Domain</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="domain" 
-                      id="domain" 
+                    <input
+                      type="text"
+                      name="domain"
+                      id="domain"
                       v-model="systemConfig.system_config.domain"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -117,12 +117,12 @@
                 <div class="sm:col-span-3">
                   <label for="production_domain" class="block text-sm/6 font-medium text-text">Production Domain</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      name="production_domain" 
-                      id="production_domain" 
+                    <input
+                      type="text"
+                      name="production_domain"
+                      id="production_domain"
                       v-model="systemConfig.system_config.production_domain"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -137,9 +137,9 @@
                 <div class="sm:col-span-3">
                   <label for="log_level" class="block text-sm/6 font-medium text-text">Log Level</label>
                   <div class="mt-2">
-                    <select 
-                      id="log_level" 
-                      name="log_level" 
+                    <select
+                      id="log_level"
+                      name="log_level"
                       v-model="systemConfig.logging.level"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     >
@@ -155,9 +155,9 @@
                 <div class="sm:col-span-3">
                   <label for="log_format" class="block text-sm/6 font-medium text-text">Log Format</label>
                   <div class="mt-2">
-                    <select 
-                      id="log_format" 
-                      name="log_format" 
+                    <select
+                      id="log_format"
+                      name="log_format"
                       v-model="systemConfig.logging.format"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     >
@@ -171,12 +171,12 @@
                 <div class="sm:col-span-6">
                   <div class="flex items-start">
                     <div class="flex h-6 items-center">
-                      <input 
-                        id="enable_debug" 
-                        name="enable_debug" 
-                        type="checkbox" 
+                      <input
+                        id="enable_debug"
+                        name="enable_debug"
+                        type="checkbox"
                         v-model="systemConfig.logging.enable_debug"
-                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600" 
+                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
                       />
                     </div>
                     <div class="ml-3">
@@ -189,8 +189,8 @@
               </div>
             </div>
             <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 :disabled="isSaving"
                 class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
               >
@@ -210,7 +210,7 @@
           <form @submit.prevent="saveNetworkSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- Gateway Configuration -->
                 <div class="col-span-full">
                   <h3 class="text-base/7 font-semibold text-text">Gateway Configuration</h3>
@@ -220,11 +220,11 @@
                 <div class="sm:col-span-3">
                   <label for="gateway_host" class="block text-sm/6 font-medium text-text">Gateway Host</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="gateway_host" 
+                    <input
+                      type="text"
+                      id="gateway_host"
                       v-model="systemConfig.gateway.host"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -232,11 +232,11 @@
                 <div class="sm:col-span-3">
                   <label for="gateway_port" class="block text-sm/6 font-medium text-text">Gateway Port</label>
                   <div class="mt-2">
-                    <input 
-                      type="number" 
-                      id="gateway_port" 
+                    <input
+                      type="number"
+                      id="gateway_port"
                       v-model.number="systemConfig.gateway.port"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -250,11 +250,11 @@
                 <div class="sm:col-span-3">
                   <label for="frontend_port" class="block text-sm/6 font-medium text-text">Frontend Port</label>
                   <div class="mt-2">
-                    <input 
-                      type="number" 
-                      id="frontend_port" 
+                    <input
+                      type="number"
+                      id="frontend_port"
                       v-model.number="systemConfig.frontend.port"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -262,11 +262,11 @@
                 <div class="sm:col-span-3">
                   <label for="frontend_host" class="block text-sm/6 font-medium text-text">Frontend Host</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="frontend_host" 
+                    <input
+                      type="text"
+                      id="frontend_host"
                       v-model="systemConfig.frontend.host"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -274,11 +274,11 @@
                 <div class="col-span-full">
                   <label for="api_base_url" class="block text-sm/6 font-medium text-text">API Base URL</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="api_base_url" 
+                    <input
+                      type="text"
+                      id="api_base_url"
                       v-model="systemConfig.frontend.api_base_url"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -286,11 +286,11 @@
                 <div class="col-span-full">
                   <label for="websocket_url" class="block text-sm/6 font-medium text-text">WebSocket URL</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="websocket_url" 
+                    <input
+                      type="text"
+                      id="websocket_url"
                       v-model="systemConfig.frontend.websocket_url"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -298,8 +298,8 @@
               </div>
             </div>
             <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 :disabled="isSaving"
                 class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
               >
@@ -319,7 +319,7 @@
           <form @submit.prevent="saveSecuritySettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <!-- JWT Secret -->
                 <div class="col-span-full">
                   <div class="flex items-center gap-2 mb-2">
@@ -340,14 +340,14 @@
                   </div>
                   <div class="mt-2 flex gap-2">
                     <div class="relative flex-1">
-                      <input 
-                        :type="showJwtSecret ? 'text' : 'password'" 
-                        id="jwt_secret" 
+                      <input
+                        :type="showJwtSecret ? 'text' : 'password'"
+                        id="jwt_secret"
                         v-model="systemConfig.security.jwt_secret"
-                        class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                        class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                         placeholder="Enter secure JWT secret (min 32 characters)"
                       />
-                      <button 
+                      <button
                         type="button"
                         @click="showJwtSecret = !showJwtSecret"
                         class="absolute inset-y-0 right-0 pr-3 flex items-center"
@@ -372,11 +372,11 @@
                 <div class="sm:col-span-6">
                   <div class="flex items-start">
                     <div class="flex h-6 items-center">
-                      <input 
-                        id="csrf_enabled" 
-                        type="checkbox" 
+                      <input
+                        id="csrf_enabled"
+                        type="checkbox"
                         v-model="systemConfig.security.csrf_enabled"
-                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600" 
+                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
                       />
                     </div>
                     <div class="ml-3">
@@ -395,11 +395,11 @@
                 <div class="sm:col-span-6">
                   <div class="flex items-start">
                     <div class="flex h-6 items-center">
-                      <input 
-                        id="rate_limiting_enabled" 
-                        type="checkbox" 
+                      <input
+                        id="rate_limiting_enabled"
+                        type="checkbox"
                         v-model="systemConfig.security.rate_limiting.enabled"
-                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600" 
+                        class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600"
                       />
                     </div>
                     <div class="ml-3">
@@ -412,11 +412,11 @@
                 <div v-if="systemConfig.security.rate_limiting.enabled" class="sm:col-span-3">
                   <label for="requests_per_minute" class="block text-sm/6 font-medium text-text">Requests Per Minute</label>
                   <div class="mt-2">
-                    <input 
-                      type="number" 
-                      id="requests_per_minute" 
+                    <input
+                      type="number"
+                      id="requests_per_minute"
                       v-model.number="systemConfig.security.rate_limiting.requests_per_minute"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -424,8 +424,8 @@
               </div>
             </div>
             <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 :disabled="isSaving"
                 class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
               >
@@ -445,15 +445,15 @@
           <form @submit.prevent="saveDatabaseSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
             <div class="px-4 py-6 sm:p-8">
               <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
-                
+
                 <div class="sm:col-span-3">
                   <label for="db_host" class="block text-sm/6 font-medium text-text">Database Host</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="db_host" 
+                    <input
+                      type="text"
+                      id="db_host"
                       v-model="systemConfig.database.host"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -461,11 +461,11 @@
                 <div class="sm:col-span-3">
                   <label for="db_port" class="block text-sm/6 font-medium text-text">Database Port</label>
                   <div class="mt-2">
-                    <input 
-                      type="number" 
-                      id="db_port" 
+                    <input
+                      type="number"
+                      id="db_port"
                       v-model.number="systemConfig.database.port"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -473,11 +473,11 @@
                 <div class="sm:col-span-3">
                   <label for="db_name" class="block text-sm/6 font-medium text-text">Database Name</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="db_name" 
+                    <input
+                      type="text"
+                      id="db_name"
                       v-model="systemConfig.database.name"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -485,11 +485,11 @@
                 <div class="sm:col-span-3">
                   <label for="db_username" class="block text-sm/6 font-medium text-text">Username</label>
                   <div class="mt-2">
-                    <input 
-                      type="text" 
-                      id="db_username" 
+                    <input
+                      type="text"
+                      id="db_username"
                       v-model="systemConfig.database.username"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -499,15 +499,15 @@
                   <div class="mt-2 space-y-3">
                     <div class="flex gap-2">
                       <div class="relative flex-1">
-                        <input 
-                          :type="showDatabasePassword ? 'text' : 'password'" 
-                          id="db_password" 
+                        <input
+                          :type="showDatabasePassword ? 'text' : 'password'"
+                          id="db_password"
                           v-model="systemConfig.database.password"
                           @input="validatePassword"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                          class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                           placeholder="Enter database password"
                         />
-                        <button 
+                        <button
                           type="button"
                           @click="showDatabasePassword = !showDatabasePassword"
                           class="absolute inset-y-0 right-0 pr-3 flex items-center"
@@ -526,12 +526,12 @@
                         Generate
                       </button>
                     </div>
-                    
+
                     <!-- Password Strength Indicator -->
                     <div v-if="passwordValidation && systemConfig.database.password" class="space-y-2">
                       <div class="flex items-center space-x-2">
                         <div class="flex-1 bg-gray-200 rounded-full h-2">
-                          <div 
+                          <div
                             :class="[
                               'h-2 rounded-full transition-all duration-300',
                               passwordValidation.strength === 'weak' ? 'bg-red-500 w-1/4' :
@@ -541,7 +541,7 @@
                             ]"
                           ></div>
                         </div>
-                        <span 
+                        <span
                           :class="[
                             'text-xs font-medium',
                             passwordValidation.strength === 'weak' ? 'text-red-600' :
@@ -553,7 +553,7 @@
                           {{ passwordValidation.strength.toUpperCase() }} ({{ passwordValidation.score }}/100)
                         </span>
                       </div>
-                      
+
                       <!-- Validation Errors -->
                       <div v-if="passwordValidation.errors.length > 0" class="space-y-1">
                         <div v-for="error in passwordValidation.errors" :key="error" class="flex items-start space-x-2">
@@ -561,7 +561,7 @@
                           <span class="text-xs text-red-600">{{ error }}</span>
                         </div>
                       </div>
-                      
+
                       <!-- Requirements Checklist -->
                       <div class="grid grid-cols-2 gap-2 text-xs">
                         <div class="flex items-center space-x-2">
@@ -602,8 +602,8 @@
                 <div class="sm:col-span-3">
                   <label for="db_ssl_mode" class="block text-sm/6 font-medium text-text">SSL Mode</label>
                   <div class="mt-2">
-                    <select 
-                      id="db_ssl_mode" 
+                    <select
+                      id="db_ssl_mode"
                       v-model="systemConfig.database.ssl_mode"
                       class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     >
@@ -618,11 +618,11 @@
                 <div class="sm:col-span-3">
                   <label for="db_max_connections" class="block text-sm/6 font-medium text-text">Max Connections</label>
                   <div class="mt-2">
-                    <input 
-                      type="number" 
-                      id="db_max_connections" 
+                    <input
+                      type="number"
+                      id="db_max_connections"
                       v-model.number="systemConfig.database.max_connections"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6" 
+                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -630,8 +630,8 @@
               </div>
             </div>
             <div class="flex items-center justify-end gap-x-6 border-t border-border px-4 py-4 sm:px-8">
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 :disabled="isSaving"
                 class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50"
               >
@@ -787,7 +787,7 @@ const loadConfiguration = async () => {
       // The apiRequest function will handle the redirect
       return
     }
-    
+
     console.warn('Could not load privycs.json configuration:', error)
     showToast('Configuration Load Failed', 'Could not load server configuration. Using defaults.', 'warning')
     // Fail silently - use defaults
@@ -860,7 +860,7 @@ const saveSecuritySettings = async () => {
         'WARNING: Changing the JWT secret will log out all users immediately. ' +
         'All active sessions will be invalidated. Do you want to continue?'
       )
-      
+
       if (!confirmed) {
         isSaving.value = false
         return
@@ -873,7 +873,7 @@ const saveSecuritySettings = async () => {
           new_secret: systemConfig.value.security.jwt_secret
         })
       })
-      
+
       const jwtData = await jwtResponse.json()
       if (!jwtData.success) {
         showToast('JWT rotation failed', jwtData.message || 'Failed to rotate JWT secret', 'error')
@@ -887,28 +887,28 @@ const saveSecuritySettings = async () => {
       }
 
       showToast('JWT Secret Rotated', 'All sessions invalidated. You will be redirected to login.', 'success')
-      
+
       // Don't try to save other settings when JWT was rotated - session is invalidated
       // Give the user a moment to see the success message before redirect
       setTimeout(() => {
         // Clear auth state and redirect to login (silent - no API call since token is already invalidated)
         authStore.silentLogout()
       }, 2000)
-      
+
       isSaving.value = false
       return
     }
 
     // Save other security settings (only if JWT secret was NOT rotated)
     const securityConfig = { ...systemConfig.value.security }
-    
+
     const data = await apiRequest('/api/v1/config/privycs/security', {
       method: 'POST',
       body: JSON.stringify({
         security: securityConfig
       })
     })
-    
+
     if (data.success) {
       showToast('Security settings saved', 'Security configuration has been saved successfully', 'success')
     } else {
@@ -916,14 +916,14 @@ const saveSecuritySettings = async () => {
     }
   } catch (error) {
     console.error('Security settings save error:', error)
-    
+
     // Handle authentication errors
     if (error.status === 401 || error.isAuthError) {
       showToast('Session Expired', 'Please log in again to save settings', 'warning')
       // The apiRequest function will handle the redirect
       return
     }
-    
+
     showToast('Save failed', 'Could not save security settings', 'error')
   } finally {
     isSaving.value = false
@@ -944,7 +944,7 @@ const saveDatabaseSettings = async () => {
         'WARNING: Changing the database password will temporarily affect database connectivity. ' +
         'The system will attempt to update the connection pool automatically. Do you want to continue?'
       )
-      
+
       if (!confirmed) {
         isSaving.value = false
         return
@@ -958,7 +958,7 @@ const saveDatabaseSettings = async () => {
           new_password: systemConfig.value.database.password
         })
       })
-      
+
       const dbData = await dbResponse.json()
       if (!dbData.success) {
         showToast('Database password rotation failed', dbData.message || 'Failed to rotate database password', 'error')
@@ -983,7 +983,7 @@ const saveDatabaseSettings = async () => {
           database: systemConfig.value.database
         })
       })
-      
+
       if (data.success) {
         showToast('Database settings saved', 'Database configuration has been saved successfully', 'success')
       } else {
@@ -1004,22 +1004,22 @@ const generateSecureJwtSecret = () => {
   // Generate cryptographically secure random bytes
   const array = new Uint8Array(64) // 64 bytes = 512 bits
   crypto.getRandomValues(array)
-  
+
   // Convert to base64 and make URL-safe
   const base64 = btoa(String.fromCharCode.apply(null, array))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '') // Remove padding
-  
+
   // Take first 64 characters for consistent length
   const secureSecret = base64.substring(0, 64)
-  
+
   // Update the JWT secret field
   systemConfig.value.security.jwt_secret = secureSecret
-  
+
   // Show the secret by default when generated
   showJwtSecret.value = true
-  
+
   // Show success message
   showToast('JWT Secret Generated', 'New secure JWT secret generated with high entropy', 'success')
 }
@@ -1140,33 +1140,33 @@ const generatePassword = async () => {
     if (response.ok) {
       systemConfig.value.database.password = data.password
       passwordValidation.value = data.validation
-      
+
       // Show the password
       showDatabasePassword.value = true
-      
+
       showToast('Password Generated', `Secure password generated (Strength: ${data.validation.strength.toUpperCase()})`, 'success')
     } else {
       // Fallback to client-side generation
       const password = generateClientSidePassword()
       systemConfig.value.database.password = password
       showDatabasePassword.value = true
-      
+
       // Validate the generated password
       await validatePassword()
-      
+
       showToast('Password Generated', 'Secure password generated (fallback method)', 'success')
     }
   } catch (error) {
     console.warn('Password generation API failed, using fallback:', error)
-    
+
     // Client-side fallback
     const password = generateClientSidePassword()
     systemConfig.value.database.password = password
     showDatabasePassword.value = true
-    
+
     // Validate the generated password
     await validatePassword()
-    
+
     showToast('Password Generated', 'Secure password generated (fallback method)', 'success')
   } finally {
     generatingPassword.value = false
@@ -1180,20 +1180,20 @@ const generateClientSidePassword = () => {
   const numbers = '0123456789'
   const symbols = '!@#$%^&*()_+-=[]{}|;:,.<>?'
   const allChars = lowercase + uppercase + numbers + symbols
-  
+
   let password = ''
-  
+
   // Ensure at least one from each category
   password += lowercase[Math.floor(Math.random() * lowercase.length)]
   password += uppercase[Math.floor(Math.random() * uppercase.length)]
   password += numbers[Math.floor(Math.random() * numbers.length)]
   password += symbols[Math.floor(Math.random() * symbols.length)]
-  
+
   // Fill the rest randomly
   for (let i = 4; i < 16; i++) {
     password += allChars[Math.floor(Math.random() * allChars.length)]
   }
-  
+
   // Shuffle the password
   return password.split('').sort(() => Math.random() - 0.5).join('')
 }
@@ -1208,7 +1208,7 @@ const loadOriginalConfig = async () => {
     if (error.status === 401 || error.isAuthError) {
       return null
     }
-    
+
     console.warn('Could not load original configuration for comparison:', error)
     return null
   }

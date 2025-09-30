@@ -298,13 +298,13 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 
 	// Try to get the most recent configuration
 	query := `
-		SELECT domain, email, dns_provider, 
+		SELECT domain, email, dns_provider,
 		       COALESCE(dns_credentials->>'apiToken', '') as api_token,
 		       COALESCE(dns_credentials->>'accountId', '') as account_id,
 		       auto_renewal, wildcard, certificate_type, key_size
-		FROM ssl_configurations 
-		WHERE is_active = true 
-		ORDER BY updated_at DESC 
+		FROM ssl_configurations
+		WHERE is_active = true
+		ORDER BY updated_at DESC
 		LIMIT 1
 	`
 

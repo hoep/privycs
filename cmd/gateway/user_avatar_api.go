@@ -177,7 +177,7 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 
 	// Update existing user avatar only
 	query := `
-		UPDATE users 
+		UPDATE users
 		SET avatar = $2, mime_type = $3, updated_at = $4
 		WHERE id = $1
 	`

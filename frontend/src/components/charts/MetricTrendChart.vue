@@ -1,8 +1,8 @@
 <template>
   <div class="metric-trend-chart" :style="{ height: height }">
-    <v-chart 
+    <v-chart
       ref="chartRef"
-      :option="chartOption" 
+      :option="chartOption"
       :autoresize="true"
       :theme="isDark ? 'dark' : ''"
     />
@@ -76,7 +76,7 @@ const generateTimeLabels = (points: number) => {
   const now = new Date()
   for (let i = points - 1; i >= 0; i--) {
     const time = new Date(now.getTime() - i * 5000) // 5 second intervals
-    labels.push(time.toLocaleTimeString('en-US', { 
+    labels.push(time.toLocaleTimeString('en-US', {
       hour12: false,
       hour: '2-digit',
       minute: '2-digit',
@@ -107,9 +107,9 @@ const getColorForValue = (value: number) => {
 const chartOption = computed(() => {
   const latestValue = chartData.value[chartData.value.length - 1] || 0
   const lineColor = getColorForValue(latestValue)
-  
+
   const currentBackground = isDark.value ? props.backgroundColorDark : props.backgroundColor
-  
+
   return {
     backgroundColor: currentBackground,
     grid: {
@@ -216,10 +216,10 @@ const chartOption = computed(() => {
 const addDataPoint = (value: number) => {
   const chart = chartRef.value?.chart
   if (!chart) return
-  
+
   // Shift and add new data
   const newData = [...chartData.value.slice(1), value]
-  
+
   // Update chart efficiently
   chart.setOption({
     xAxis: {

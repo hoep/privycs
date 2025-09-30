@@ -31,7 +31,7 @@ fi
 log_message() {
     local level="$1"
     local message="$2"
-    
+
     case "$level" in
         "INFO")
             echo -e "${BLUE}ℹ️  $message${NC}"
@@ -51,32 +51,32 @@ log_message() {
 # Function to validate systemd files
 validate_systemd_files() {
     log_message "INFO" "Validating systemd service files..."
-    
+
     local service_file="$SYSTEMD_DIR/privycs-cert-renewal.service"
     local timer_file="$SYSTEMD_DIR/privycs-cert-renewal.timer"
-    
+
     if [[ ! -f "$service_file" ]]; then
         log_message "ERROR" "Service file not found: $service_file"
         return 1
     fi
-    
+
     if [[ ! -f "$timer_file" ]]; then
         log_message "ERROR" "Timer file not found: $timer_file"
         return 1
     fi
-    
+
     # Check if renewal script exists and is executable
     local renewal_script="$PROJECT_ROOT/scripts/ssl/renew-certificates.sh"
     if [[ ! -f "$renewal_script" ]]; then
         log_message "ERROR" "Renewal script not found: $renewal_script"
         return 1
     fi
-    
+
     if [[ ! -x "$renewal_script" ]]; then
         log_message "WARNING" "Making renewal script executable: $renewal_script"
         chmod +x "$renewal_script"
     fi
-    
+
     log_message "SUCCESS" "Systemd files validation passed"
     return 0
 }
@@ -84,14 +84,14 @@ validate_systemd_files() {
 # Function to install systemd service files
 install_service_files() {
     log_message "INFO" "Installing systemd service files..."
-    
+
     local service_files=(
         "$SYSTEMD_DIR/privycs-cert-renewal.service"
         "$SYSTEMD_DIR/privycs-cert-renewal.timer"
         "$SYSTEMD_DIR/privycs-cert-watcher.service"
         "$SYSTEMD_DIR/privycs-cert-management.target"
     )
-    
+
     for service_file in "${service_files[@]}"; do
         if [[ -f "$service_file" ]]; then
             local filename=$(basename "$service_file")
@@ -102,32 +102,32 @@ install_service_files() {
             log_message "WARNING" "Service file not found: $service_file"
         fi
     done
-    
+
     log_message "SUCCESS" "Service files installed successfully"
 }
 
 # Function to compile certificate watcher
 compile_cert_watcher() {
     log_message "INFO" "Compiling certificate watcher..."
-    
+
     local watcher_dir="$PROJECT_ROOT/cmd/cert-watcher"
     local bin_dir="$PROJECT_ROOT/bin"
-    
+
     if [[ ! -d "$watcher_dir" ]]; then
         log_message "WARNING" "Certificate watcher source not found: $watcher_dir"
         return 1
     fi
-    
+
     # Create bin directory
     mkdir -p "$bin_dir"
-    
+
     # Create privycs user if it doesn't exist
     if ! id "privycs" &>/dev/null; then
         log_message "INFO" "Creating privycs user..."
         useradd -r -s /bin/false -d /home/privycs/projects/privycs privycs
         usermod -a -G privycs $(logname) 2>/dev/null || true
     fi
-    
+
     # Compile cert-watcher
     cd "$watcher_dir"
     if command -v go &> /dev/null; then
@@ -141,7 +141,7 @@ compile_cert_watcher() {
         log_message "ERROR" "Go compiler not found - cannot build certificate watcher"
         return 1
     fi
-    
+
     cd "$PROJECT_ROOT"
     return 0
 }
@@ -150,26 +150,26 @@ compile_cert_watcher() {
 enable_services() {
     log_message "INFO" "Reloading systemd daemon..."
     systemctl daemon-reload
-    
+
     log_message "INFO" "Enabling certificate management target..."
     systemctl enable privycs-cert-management.target
-    
+
     log_message "INFO" "Enabling certificate renewal timer..."
     systemctl enable privycs-cert-renewal.timer
-    
+
     log_message "INFO" "Enabling certificate watcher service..."
     systemctl enable privycs-cert-watcher.service
-    
+
     log_message "INFO" "Starting certificate management target..."
     systemctl start privycs-cert-management.target
-    
+
     log_message "SUCCESS" "All certificate management services enabled and started"
 }
 
 # Function to test the service
 test_service() {
     log_message "INFO" "Testing certificate renewal service..."
-    
+
     # Run a dry-run test
     log_message "INFO" "Running dry-run test..."
     if DRY_RUN=true /home/privycs/projects/privycs/scripts/ssl/renew-certificates.sh --dry-run; then
@@ -178,7 +178,7 @@ test_service() {
         log_message "WARNING" "Dry-run test failed - check configuration"
         return 1
     fi
-    
+
     # Test systemd service syntax
     log_message "INFO" "Validating systemd service syntax..."
     if systemctl --dry-run start privycs-cert-renewal.service >/dev/null 2>&1; then
@@ -187,7 +187,7 @@ test_service() {
         log_message "ERROR" "Systemd service syntax validation failed"
         return 1
     fi
-    
+
     return 0
 }
 
@@ -196,14 +196,14 @@ show_status() {
     echo ""
     echo -e "${BLUE}📊 Service Status:${NC}"
     echo ""
-    
+
     echo -e "${BLUE}Timer Status:${NC}"
     systemctl status privycs-cert-renewal.timer --no-pager -l
-    
+
     echo ""
     echo -e "${BLUE}Next Scheduled Runs:${NC}"
     systemctl list-timers privycs-cert-renewal.timer --no-pager
-    
+
     echo ""
     echo -e "${BLUE}Service Logs (last 10 lines):${NC}"
     journalctl -u privycs-cert-renewal.service -n 10 --no-pager || echo "No logs yet"
@@ -212,21 +212,21 @@ show_status() {
 # Function to create log directory
 create_log_directory() {
     log_message "INFO" "Creating log directory..."
-    
+
     mkdir -p /var/log/privycs
     chown privycs:privycs /var/log/privycs 2>/dev/null || chown $(logname):$(logname) /var/log/privycs 2>/dev/null || true
     chmod 755 /var/log/privycs
-    
+
     log_message "SUCCESS" "Log directory created: /var/log/privycs"
 }
 
 # Function to setup environment file
 setup_environment() {
     log_message "INFO" "Setting up environment configuration..."
-    
+
     local env_file="/etc/privycs/cert-renewal.conf"
     mkdir -p /etc/privycs
-    
+
     if [[ ! -f "$env_file" ]]; then
         cat > "$env_file" << EOF
 # Privycs Certificate Renewal Configuration
@@ -250,7 +250,7 @@ GATEWAY_RELOAD_URL=http://localhost:8080/api/v1/admin/reload-certs
 DRY_RUN=false
 FORCE_RENEW=false
 EOF
-        
+
         chmod 600 "$env_file"
         log_message "SUCCESS" "Environment configuration created: $env_file"
         log_message "WARNING" "Please review and customize the configuration in $env_file"
@@ -262,36 +262,36 @@ EOF
 # Main installation process
 main() {
     log_message "INFO" "Starting systemd service installation..."
-    
+
     # Validate systemd files
     if ! validate_systemd_files; then
         log_message "ERROR" "Systemd files validation failed"
         exit 1
     fi
-    
+
     # Create log directory
     create_log_directory
-    
+
     # Setup environment configuration
     setup_environment
-    
+
     # Compile certificate watcher
     compile_cert_watcher
-    
+
     # Install service files
     install_service_files
-    
+
     # Enable and start services
     enable_services
-    
+
     # Test the service
     if ! test_service; then
         log_message "WARNING" "Service test failed - review configuration before production use"
     fi
-    
+
     # Show status
     show_status
-    
+
     echo ""
     echo -e "${GREEN}🎉 Certificate auto-renewal setup completed successfully!${NC}"
     echo ""

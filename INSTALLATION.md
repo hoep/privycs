@@ -83,7 +83,7 @@ Password: [as configured in setup]
 
 ### **MINIMUM REQUIREMENTS:**
 - **OS:** Ubuntu 20.04+, Debian 11+, RHEL 8+, CentOS 8+, Fedora 35+
-- **Architecture:** x86_64, aarch64 
+- **Architecture:** x86_64, aarch64
 - **Memory:** 512MB RAM (2GB+ recommended)
 - **Storage:** 1GB free space (10GB+ for logs and data)
 - **Network:** Static IP address recommended
@@ -141,7 +141,7 @@ The `prepare_system.sh` script installs system-level dependencies:
 /usr/bin/privycs                    # CLI management tool
 /usr/sbin/privycs-api-gateway       # API Gateway service
 /usr/sbin/privycs-user-service      # User management
-/usr/sbin/privycs-vpn-service       # VPN protocol management  
+/usr/sbin/privycs-vpn-service       # VPN protocol management
 /usr/sbin/privycs-security-service  # Firewall & security
 /usr/sbin/privycs-monitoring        # System monitoring
 /usr/sbin/privycs-analytics         # Traffic analytics
@@ -172,7 +172,7 @@ The `prepare_system.sh` script installs system-level dependencies:
 /etc/systemd/system/privycs-vpn-service.service     # VPN management
 /etc/systemd/system/privycs-security-service.service # Security management
 /etc/systemd/system/privycs-monitoring.service      # Monitoring
-/etc/systemd/system/privycs-analytics.service       # Analytics  
+/etc/systemd/system/privycs-analytics.service       # Analytics
 /etc/systemd/system/privycs-notifications.service   # Notifications
 /etc/systemd/system/privycs-worker.service         # Background worker
 ```
@@ -206,14 +206,14 @@ server:
   bind_address: "0.0.0.0"
   web_port: 8443
   api_port: 8080
-  
+
 database:
   host: "localhost"
   port: 5432
   name: "privycs"
   user: "privycs"
   password: "auto-generated"
-  
+
 protocols:
   wireguard:
     enabled: true
@@ -231,12 +231,12 @@ dns:
   port: 53
   upstream: ["1.1.1.1", "8.8.8.8"]
   split_dns: true
-  
+
 security:
   firewall_enabled: true
   fail2ban_enabled: true
   rate_limiting: true
-  
+
 logging:
   level: "info"
   file: "/var/log/privycs/privycs.log"
@@ -408,7 +408,7 @@ sudo privycs database reset --confirm
 ### **LOG LOCATIONS:**
 ```
 /var/log/privycs/api-gateway.log      # API Gateway logs
-/var/log/privycs/vpn-service.log      # VPN service logs  
+/var/log/privycs/vpn-service.log      # VPN service logs
 /var/log/privycs/security-service.log # Firewall logs
 /var/log/privycs/system.log          # System events
 /var/log/privycs/audit.log           # Security audit log
@@ -416,7 +416,7 @@ sudo privycs database reset --confirm
 
 ### **SUPPORT:**
 - **Documentation:** https://docs.privycs.com
-- **Community Forum:** https://community.privycs.com  
+- **Community Forum:** https://community.privycs.com
 - **Issue Tracker:** https://github.com/hoep/privycs/issues
 - **Enterprise Support:** support@privycs.com
 

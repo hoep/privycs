@@ -4,7 +4,7 @@
 
 **HYBRID ARCHITECTURE**: Agent VPN metrics aggregated via PostgreSQL TimeSeries, Gateway system metrics remain WebSocket for real-time performance.
 
-**CRITICAL DESIGN DECISION**: 
+**CRITICAL DESIGN DECISION**:
 - **AGENT DATA** (Multi-Agent VPN) → PostgreSQL Database
 - **GATEWAY DATA** (Single Gateway System) → WebSocket (unchanged)
 
@@ -31,7 +31,7 @@ Agent-3 ──WebSocket──┘   System              │
          │                       │
     Multi-Agent VPN          Single Gateway
     - VPN Endpoints          - System CPU/Memory
-    - Connected Clients      - Network Interfaces  
+    - Connected Clients      - Network Interfaces
     - VPN Bandwidth          - Gateway Performance
     - Agent Status           - Live Connections
          │                       │
@@ -62,17 +62,17 @@ GET /api/v1/agents/status            // Per-agent status breakdown
 ### **2. CORE AGGREGATION QUERIES**
 
 #### **A) Agent VPN Summary (Database)**
-```sql  
+```sql
 -- /api/v1/agents/summary - ONLY Agent VPN Data
 WITH active_agents AS (
     SELECT DISTINCT agent_id, MAX(time) as last_seen
-    FROM wireguard_metrics_timeseries 
+    FROM wireguard_metrics_timeseries
     WHERE time >= NOW() - INTERVAL '5 minutes'
     GROUP BY agent_id
     HAVING MAX(time) >= NOW() - INTERVAL '2 minutes'  -- Only active agents
 ),
 vpn_summary AS (
-    SELECT 
+    SELECT
         COUNT(DISTINCT w.agent_id) as active_agents,
         SUM(w.connected_peers) as total_connected_clients,
         SUM(w.rx_rate_bytes_per_sec + w.tx_rate_bytes_per_sec) as total_bandwidth_bps,
@@ -86,7 +86,7 @@ vpn_summary AS (
     INNER JOIN active_agents a ON w.agent_id = a.agent_id
     WHERE w.time >= NOW() - INTERVAL '5 minutes'
 )
-SELECT 
+SELECT
     active_agents,
     total_connected_clients,
     ROUND((total_bandwidth_bps * 8.0 / 1024 / 1024)::NUMERIC, 2) as bandwidth_mbps,
@@ -111,13 +111,13 @@ WITH time_buckets AS (
 ),
 active_agents AS (
     SELECT DISTINCT agent_id
-    FROM wireguard_metrics_timeseries 
+    FROM wireguard_metrics_timeseries
     WHERE time >= NOW() - INTERVAL '5 minutes'
     GROUP BY agent_id
     HAVING MAX(time) >= NOW() - INTERVAL '2 minutes'
 ),
 aggregated_metrics AS (
-    SELECT 
+    SELECT
         time_bucket('5 seconds', w.time) as bucket,
         SUM(w.rx_rate_bytes_per_sec + w.tx_rate_bytes_per_sec) as total_throughput,
         AVG(w.latency_ms) as avg_latency
@@ -127,7 +127,7 @@ aggregated_metrics AS (
     GROUP BY bucket
     ORDER BY bucket
 )
-SELECT 
+SELECT
     t.bucket_time,
     COALESCE(m.total_throughput, 0) as throughput_bps,
     COALESCE(m.avg_latency, 0) as latency_ms
@@ -140,23 +140,23 @@ ORDER BY t.bucket_time;
 ```sql
 -- /api/v1/servers/summary
 WITH agent_breakdown AS (
-    SELECT 
+    SELECT
         w.agent_id,
         COUNT(DISTINCT w.interface_name) as vpn_endpoints,
         SUM(w.connected_peers) as connected_clients,
         SUM(w.rx_rate_bytes_per_sec + w.tx_rate_bytes_per_sec) as bandwidth_bps,
         SUM(w.rx_bytes + w.tx_bytes) as total_traffic_bytes,
         MAX(w.time) as last_seen,
-        CASE 
+        CASE
             WHEN MAX(w.time) >= NOW() - INTERVAL '2 minutes' THEN 'online'
-            WHEN MAX(w.time) >= NOW() - INTERVAL '5 minutes' THEN 'warning' 
+            WHEN MAX(w.time) >= NOW() - INTERVAL '5 minutes' THEN 'warning'
             ELSE 'offline'
         END as status
     FROM wireguard_metrics_timeseries w
     WHERE w.time >= NOW() - INTERVAL '10 minutes'
     GROUP BY w.agent_id
 )
-SELECT 
+SELECT
     agent_id,
     vpn_endpoints,
     connected_clients,
@@ -185,7 +185,7 @@ func (h *DashboardMetricsHandler) HandleRealtimeSummary(w http.ResponseWriter, r
     // Execute aggregation query
     summary, err := h.gateway.dbManager.GetDashboardSummary()
     if err != nil {
-        http.Error(w, fmt.Sprintf("Failed to get dashboard summary: %v", err), 
+        http.Error(w, fmt.Sprintf("Failed to get dashboard summary: %v", err),
                    http.StatusInternalServerError)
         return
     }
@@ -202,10 +202,10 @@ func (h *DashboardMetricsHandler) HandleRealtimeSummary(w http.ResponseWriter, r
 func (h *DashboardMetricsHandler) HandleTimeSeries(w http.ResponseWriter, r *http.Request) {
     vars := mux.Vars(r)
     metricType := vars["metric"] // throughput, latency, memory
-    
+
     timeseries, err := h.gateway.dbManager.GetTimeSeriesData(metricType)
     if err != nil {
-        http.Error(w, fmt.Sprintf("Failed to get timeseries: %v", err), 
+        http.Error(w, fmt.Sprintf("Failed to get timeseries: %v", err),
                    http.StatusInternalServerError)
         return
     }
@@ -214,7 +214,7 @@ func (h *DashboardMetricsHandler) HandleTimeSeries(w http.ResponseWriter, r *htt
     json.NewEncoder(w).Encode(map[string]interface{}{
         "metric": metricType,
         "data_points": len(timeseries),
-        "interval": "5 seconds", 
+        "interval": "5 seconds",
         "timeseries": timeseries
     })
 }
@@ -236,7 +236,7 @@ export function useDatabaseMetrics(updateInterval = 5000) {
     const serverSummary = ref([])
     const isLoading = ref(false)
     const lastUpdate = ref(null)
-    
+
     let updateTimer = null
 
     const fetchDashboardSummary = async () => {
@@ -297,7 +297,7 @@ export function useDatabaseMetrics(updateInterval = 5000) {
         fetchTimeSeries('throughput')
         fetchTimeSeries('latency')
         fetchServerSummary()
-        
+
         // Start auto-updates
         startAutoUpdate()
     })
@@ -474,7 +474,7 @@ const formatTime = (timestamp) => {
           <div class="stat-label">Active Servers</div>
         </div>
       </div>
-      
+
       <!-- VPN Endpoints -->
       <div class="stat-card">
         <div class="stat-icon bg-purple-100 text-purple-600">
@@ -598,19 +598,19 @@ const getBadgeClass = (status) => {
 export function useUserSettings() {
     const updateInterval = ref(5000) // Default 5 seconds
     const autoRefresh = ref(true)
-    
+
     const loadSettings = async () => {
         try {
             const response = await fetch('/api/v1/settings/user-preferences')
             const settings = await response.json()
-            
+
             updateInterval.value = settings.dashboard_update_interval || 5000
             autoRefresh.value = settings.dashboard_auto_refresh !== false
         } catch (error) {
             console.error('Failed to load user settings:', error)
         }
     }
-    
+
     const saveSettings = async () => {
         try {
             await fetch('/api/v1/settings/user-preferences', {
@@ -625,7 +625,7 @@ export function useUserSettings() {
             console.error('Failed to save user settings:', error)
         }
     }
-    
+
     return {
         updateInterval,
         autoRefresh,
@@ -642,7 +642,7 @@ export function useUserSettings() {
 <template>
   <div class="settings-section">
     <h3 class="settings-title">Dashboard Preferences</h3>
-    
+
     <div class="setting-item">
       <label class="setting-label">Update Interval</label>
       <select v-model="updateInterval" @change="saveSettings" class="setting-select">
@@ -653,13 +653,13 @@ export function useUserSettings() {
         <option :value="30000">30 Seconds (Battery Saving)</option>
       </select>
     </div>
-    
+
     <div class="setting-item">
       <label class="setting-label">Auto Refresh</label>
-      <input 
-        v-model="autoRefresh" 
+      <input
+        v-model="autoRefresh"
         @change="saveSettings"
-        type="checkbox" 
+        type="checkbox"
         class="setting-checkbox"
       />
     </div>
@@ -721,21 +721,21 @@ describe('Database Metrics', () => {
             { agent_id: 'agent-2', connected_peers: 15, bandwidth: 75 },
             { agent_id: 'agent-3', connected_peers: 20, bandwidth: 100 }
         ])
-        
+
         const summary = await fetchDashboardSummary()
-        
+
         expect(summary.active_agents).toBe(3)
         expect(summary.total_connected_clients).toBe(45)
         expect(summary.bandwidth_mbps).toBe(225)
     })
-    
+
     test('excludes disconnected agents', async () => {
         // Insert old data (>5 minutes ago)
         await insertTestMetrics([
             { agent_id: 'agent-old', time: '5 minutes ago' },
             { agent_id: 'agent-active', time: '1 minute ago' }
         ])
-        
+
         const summary = await fetchDashboardSummary()
         expect(summary.active_agents).toBe(1)
     })
@@ -751,19 +751,19 @@ describe('Database Metrics', () => {
 #### **Database Optimization**
 ```sql
 -- Indexes for fast aggregation queries
-CREATE INDEX idx_wireguard_metrics_agent_time_active 
-ON wireguard_metrics_timeseries (agent_id, time DESC) 
+CREATE INDEX idx_wireguard_metrics_agent_time_active
+ON wireguard_metrics_timeseries (agent_id, time DESC)
 WHERE time >= NOW() - INTERVAL '10 minutes';
 
 -- Materialized views for common aggregations
 CREATE MATERIALIZED VIEW dashboard_metrics_5min
 WITH (timescaledb.continuous) AS
-SELECT 
+SELECT
     time_bucket('5 minutes', time) AS bucket,
     COUNT(DISTINCT agent_id) as active_agents,
     SUM(connected_peers) as total_clients,
     SUM(rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) as total_bandwidth
-FROM wireguard_metrics_timeseries 
+FROM wireguard_metrics_timeseries
 WHERE time >= NOW() - INTERVAL '24 hours'
 GROUP BY bucket;
 ```
@@ -784,17 +784,17 @@ func (c *MetricsCache) GetDashboardSummary() (*DashboardSummary, error) {
         json.Unmarshal([]byte(cached), &summary)
         return &summary, nil
     }
-    
+
     // Fallback to database
     summary, err := c.queryDatabase()
     if err != nil {
         return nil, err
     }
-    
+
     // Cache result
     data, _ := json.Marshal(summary)
     c.redis.Set("dashboard:summary", data, c.ttl)
-    
+
     return summary, nil
 }
 ```

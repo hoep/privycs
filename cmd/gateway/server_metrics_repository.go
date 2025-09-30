@@ -26,13 +26,13 @@ func (r *ServerMetricsRepository) EnsureTableExists() error {
 			server_id VARCHAR(255) NOT NULL DEFAULT 'localhost',
 			hostname VARCHAR(255) NOT NULL DEFAULT 'unknown',
 			agent_id VARCHAR(255) NOT NULL,
-			
+
 			cpu_usage_percent DECIMAL(5,2) NOT NULL DEFAULT 0.0 CHECK (cpu_usage_percent >= 0 AND cpu_usage_percent <= 100),
 			cpu_cores INTEGER NOT NULL DEFAULT 1,
 			cpu_load_avg_1m DECIMAL(6,2) DEFAULT 0.0,
 			cpu_load_avg_5m DECIMAL(6,2) DEFAULT 0.0,
 			cpu_load_avg_15m DECIMAL(6,2) DEFAULT 0.0,
-			
+
 			memory_usage_percent DECIMAL(5,2) NOT NULL DEFAULT 0.0 CHECK (memory_usage_percent >= 0 AND memory_usage_percent <= 100),
 			memory_total_mb BIGINT NOT NULL DEFAULT 0,
 			memory_used_mb BIGINT NOT NULL DEFAULT 0,
@@ -40,39 +40,39 @@ func (r *ServerMetricsRepository) EnsureTableExists() error {
 			memory_free_mb BIGINT DEFAULT 0,
 			memory_cached_mb BIGINT DEFAULT 0,
 			memory_buffers_mb BIGINT DEFAULT 0,
-			
+
 			disk_usage_percent DECIMAL(5,2) DEFAULT 0.0 CHECK (disk_usage_percent >= 0 AND disk_usage_percent <= 100),
 			disk_total_gb BIGINT DEFAULT 0,
 			disk_used_gb BIGINT DEFAULT 0,
 			disk_available_gb BIGINT DEFAULT 0,
 			disk_io_read_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
 			disk_io_write_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
-			
+
 			network_rx_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
 			network_tx_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
 			network_total_connections INTEGER DEFAULT 0,
 			network_established_connections INTEGER DEFAULT 0,
-			
+
 			processes_total INTEGER DEFAULT 0,
 			processes_running INTEGER DEFAULT 0,
 			processes_sleeping INTEGER DEFAULT 0,
 			system_uptime_seconds BIGINT DEFAULT 0,
-			
+
 			vpn_active_connections INTEGER DEFAULT 0,
 			vpn_total_peers INTEGER DEFAULT 0,
 			vpn_throughput_mb_per_sec DECIMAL(10,3) DEFAULT 0.0,
 			vpn_latency_ms DECIMAL(8,2) DEFAULT 0.0,
-			
+
 			collection_source VARCHAR(50) DEFAULT 'agent',
 			data_quality_score DECIMAL(3,2) DEFAULT 1.0 CHECK (data_quality_score >= 0 AND data_quality_score <= 1.0),
-			
+
 			PRIMARY KEY (timestamp, server_id, agent_id)
 		);
-		
-		CREATE INDEX IF NOT EXISTS idx_server_metrics_latest 
+
+		CREATE INDEX IF NOT EXISTS idx_server_metrics_latest
 			ON server_metrics_timeseries (server_id, timestamp DESC);
-		
-		CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range 
+
+		CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range
 			ON server_metrics_timeseries (timestamp DESC, server_id);`
 
 	_, err := r.getDB().Exec(query)
@@ -243,9 +243,9 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
 			   processes_total, processes_running, processes_sleeping, system_uptime_seconds,
 			   vpn_active_connections, vpn_total_peers, vpn_throughput_mb_per_sec, vpn_latency_ms,
 			   collection_source, data_quality_score
-		FROM server_metrics_timeseries 
-		WHERE server_id = $1 
-		ORDER BY timestamp DESC 
+		FROM server_metrics_timeseries
+		WHERE server_id = $1
+		ORDER BY timestamp DESC
 		LIMIT 1`
 
 	row := r.getDB().QueryRow(query, serverID)
@@ -276,7 +276,7 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
 func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration time.Duration, interval string) ([]*ServerMetricPoint, []*ServerMetricPoint, error) {
 	query := `
 		SELECT timestamp, cpu_usage_percent, memory_usage_percent
-		FROM server_metrics_timeseries 
+		FROM server_metrics_timeseries
 		WHERE server_id = $1 AND timestamp >= $2
 		ORDER BY timestamp ASC`
 
@@ -337,7 +337,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 
 	query := fmt.Sprintf(`
 		SELECT timestamp, %s
-		FROM server_metrics_timeseries 
+		FROM server_metrics_timeseries
 		WHERE server_id = $1 AND timestamp BETWEEN $2 AND $3
 		ORDER BY timestamp ASC`, column)
 
@@ -392,7 +392,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 // CleanupOldMetrics removes old metrics data based on retention policy
 func (r *ServerMetricsRepository) CleanupOldMetrics(retentionDays int) (int, error) {
 	query := `
-		DELETE FROM server_metrics_timeseries 
+		DELETE FROM server_metrics_timeseries
 		WHERE timestamp < NOW() - INTERVAL '%d days'`
 
 	result, err := r.getDB().Exec(fmt.Sprintf(query, retentionDays))

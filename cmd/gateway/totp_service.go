@@ -251,8 +251,8 @@ func (ts *TOTPService) storeTOTPSecret(userID, secret string, backupCodes []stri
 	query := `
 		INSERT INTO user_totp_secrets (user_id, secret_key, backup_codes, verified, created_at)
 		VALUES ($1, $2, $3, false, CURRENT_TIMESTAMP)
-		ON CONFLICT (user_id) 
-		DO UPDATE SET 
+		ON CONFLICT (user_id)
+		DO UPDATE SET
 			secret_key = EXCLUDED.secret_key,
 			backup_codes = EXCLUDED.backup_codes,
 			verified = false,

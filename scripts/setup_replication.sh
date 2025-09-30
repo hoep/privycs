@@ -136,19 +136,19 @@ generate_replication_password() {
 # Setup master server for replication
 setup_master() {
     log_info "Setting up PostgreSQL master server for replication..."
-    
+
     check_postgresql || return 1
     generate_replication_password
-    
+
     # Backup original postgresql.conf
     if [[ ! -f "${PG_CONFIG_DIR}/postgresql.conf.backup" ]]; then
         sudo cp "${PG_CONFIG_DIR}/postgresql.conf" "${PG_CONFIG_DIR}/postgresql.conf.backup"
         log_info "Backed up original postgresql.conf"
     fi
-    
+
     # Configure master server
     log_info "Configuring master server settings..."
-    
+
     # Create master configuration
     cat << EOF | sudo tee "${PG_CONFIG_DIR}/postgresql.conf.replication" > /dev/null
 # PostgreSQL Master Configuration for Replication
@@ -204,20 +204,20 @@ ssl_cert_file = 'server.crt'
 ssl_key_file = 'server.key'
 ssl_ca_file = 'ca.crt'
 EOF
-    
+
     # Append replication config to main config
     sudo cat "${PG_CONFIG_DIR}/postgresql.conf.backup" "${PG_CONFIG_DIR}/postgresql.conf.replication" > "${PG_CONFIG_DIR}/postgresql.conf.tmp"
     sudo mv "${PG_CONFIG_DIR}/postgresql.conf.tmp" "${PG_CONFIG_DIR}/postgresql.conf"
-    
+
     # Configure pg_hba.conf for replication
     log_info "Configuring pg_hba.conf for replication access..."
-    
+
     # Backup original pg_hba.conf
     if [[ ! -f "${PG_CONFIG_DIR}/pg_hba.conf.backup" ]]; then
         sudo cp "${PG_CONFIG_DIR}/pg_hba.conf" "${PG_CONFIG_DIR}/pg_hba.conf.backup"
         log_info "Backed up original pg_hba.conf"
     fi
-    
+
     # Add replication entries
     cat << EOF | sudo tee -a "${PG_CONFIG_DIR}/pg_hba.conf" > /dev/null
 
@@ -231,12 +231,12 @@ local   replication     ${REPLICATION_USER}                             scram-sh
 host    ${PRIVYCS_DB_NAME}    privycs            ${SLAVE_HOST:-0.0.0.0/0}      scram-sha-256
 host    ${PRIVYCS_DB_NAME}    privycs            ::1/128                 scram-sha-256
 EOF
-    
+
     # Create archive directory
     sudo mkdir -p /var/lib/postgresql/archive
     sudo chown postgres:postgres /var/lib/postgresql/archive
     sudo chmod 700 /var/lib/postgresql/archive
-    
+
     log_success "Master server configuration completed"
     log_info "Please restart PostgreSQL service and run 'create-replica' command"
 }
@@ -244,13 +244,13 @@ EOF
 # Create replication user and slot
 create_replica() {
     log_info "Creating replication user and slot..."
-    
+
     check_postgresql || return 1
     generate_replication_password
-    
+
     # Create replication user
     log_info "Creating replication user: $REPLICATION_USER"
-    
+
     sudo -u postgres psql << EOF
 -- Create replication user
 CREATE USER ${REPLICATION_USER} REPLICATION LOGIN CONNECTION LIMIT 5 PASSWORD '${REPL_PASSWORD}';
@@ -264,7 +264,7 @@ SELECT pg_create_physical_replication_slot('privycs_replica_slot');
 -- Show replication settings
 SELECT name, setting FROM pg_settings WHERE name IN ('wal_level', 'max_wal_senders', 'max_replication_slots');
 EOF
-    
+
     if [[ $? -eq 0 ]]; then
         log_success "Replication user and slot created successfully"
         log_info "Replication password: $REPL_PASSWORD"
@@ -278,44 +278,44 @@ EOF
 # Setup slave server
 setup_slave() {
     local MASTER_HOST="$1"
-    
+
     if [[ -z "$MASTER_HOST" ]]; then
         log_error "Master host is required for slave setup"
         return 1
     fi
-    
+
     log_info "Setting up PostgreSQL slave server..."
     log_info "Master host: $MASTER_HOST"
-    
+
     check_postgresql || return 1
     generate_replication_password
-    
+
     # Stop PostgreSQL service
     log_info "Stopping PostgreSQL service..."
     sudo systemctl stop postgresql
-    
+
     # Backup existing data directory
     if [[ -d "$PG_DATA_DIR" ]]; then
         sudo mv "$PG_DATA_DIR" "${PG_DATA_DIR}.backup.$(date +%Y%m%d_%H%M%S)"
         log_info "Backed up existing data directory"
     fi
-    
+
     # Create base backup from master
     log_info "Creating base backup from master server..."
-    
+
     sudo -u postgres pg_basebackup -h "$MASTER_HOST" -D "$PG_DATA_DIR" -U "$REPLICATION_USER" -W -v -P -R
-    
+
     if [[ $? -ne 0 ]]; then
         log_error "Failed to create base backup from master"
         return 1
     fi
-    
+
     # Configure slave server
     log_info "Configuring slave server settings..."
-    
+
     # Create standby.signal file
     sudo -u postgres touch "${PG_DATA_DIR}/standby.signal"
-    
+
     # Configure postgresql.conf for slave
     sudo -u postgres tee "${PG_DATA_DIR}/postgresql.auto.conf" << EOF
 # Standby server configuration
@@ -326,15 +326,15 @@ max_standby_streaming_delay = 30s
 max_standby_archive_delay = 60s
 hot_standby_feedback = on
 EOF
-    
+
     # Set proper permissions
     sudo chown -R postgres:postgres "$PG_DATA_DIR"
     sudo chmod 700 "$PG_DATA_DIR"
-    
+
     # Start PostgreSQL service
     log_info "Starting PostgreSQL service..."
     sudo systemctl start postgresql
-    
+
     if [[ $? -eq 0 ]]; then
         log_success "Slave server setup completed successfully"
         log_info "Slave is now streaming from master: $MASTER_HOST"
@@ -347,92 +347,92 @@ EOF
 # Start replication
 start_replication() {
     log_info "Starting replication process..."
-    
+
     check_postgresql || return 1
-    
+
     # Check if this is master or slave
     if sudo -u postgres psql -t -c "SELECT pg_is_in_recovery();" | grep -q "t"; then
         log_info "This is a slave server - replication should start automatically"
-        
+
         # Start streaming if not already started
         sudo systemctl restart postgresql
-        
+
         sleep 5
-        
+
         # Check replication status
         show_status
     else
         log_info "This is a master server - ensuring replication slots are active"
-        
+
         # Show active replication connections
         sudo -u postgres psql -c "SELECT client_addr, state, sent_lsn, write_lsn, flush_lsn, replay_lsn FROM pg_stat_replication;"
     fi
-    
+
     log_success "Replication process started"
 }
 
 # Stop replication
 stop_replication() {
     log_warning "Stopping replication process..."
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_info "[DRY RUN] Would stop replication process"
         return 0
     fi
-    
+
     # Check if this is a slave
     if sudo -u postgres psql -t -c "SELECT pg_is_in_recovery();" | grep -q "t"; then
         log_warning "This is a slave server - stopping will break replication!"
-        
+
         read -p "Are you sure you want to stop replication? (yes/no): " -r
         if [[ ! $REPLY =~ ^yes$ ]]; then
             log_info "Operation cancelled"
             return 0
         fi
-        
+
         # Stop PostgreSQL service
         sudo systemctl stop postgresql
-        
+
         # Remove standby.signal to promote to standalone
         sudo rm -f "${PG_DATA_DIR}/standby.signal"
-        
+
         log_warning "Slave has been stopped and promoted to standalone server"
     else
         log_info "This is a master server - stopping PostgreSQL will break replication for all slaves"
-        
+
         read -p "Are you sure you want to stop the master server? (yes/no): " -r
         if [[ ! $REPLY =~ ^yes$ ]]; then
             log_info "Operation cancelled"
             return 0
         fi
-        
+
         sudo systemctl stop postgresql
         log_warning "Master server stopped - all slaves will disconnect"
     fi
-    
+
     log_success "Replication stopped"
 }
 
 # Show replication status
 show_status() {
     log_info "Checking replication status..."
-    
+
     check_postgresql || return 1
-    
+
     echo "=================="
     echo "REPLICATION STATUS"
     echo "=================="
-    
+
     # Check if this is master or slave
     if sudo -u postgres psql -t -c "SELECT pg_is_in_recovery();" | grep -q "t"; then
         echo "Server Role: SLAVE (Standby)"
         echo
-        
+
         # Show slave status
         echo "Replication Status:"
         sudo -u postgres psql -c "
-            SELECT 
-                CASE 
+            SELECT
+                CASE
                     WHEN pg_is_in_recovery() THEN 'Standby'
                     ELSE 'Master'
                 END AS server_status,
@@ -441,23 +441,23 @@ show_status() {
                 pg_last_wal_replay_lsn() AS replay_lsn,
                 pg_last_xact_replay_timestamp() AS last_replay_timestamp;
         "
-        
+
         echo
         echo "Replication Lag:"
         sudo -u postgres psql -c "
-            SELECT 
+            SELECT
                 EXTRACT(EPOCH FROM (now() - pg_last_xact_replay_timestamp()))::INT AS lag_seconds,
                 pg_size_pretty(pg_wal_lsn_diff(pg_last_wal_receive_lsn(), pg_last_wal_replay_lsn())) AS lag_bytes;
         "
-        
+
     else
         echo "Server Role: MASTER (Primary)"
         echo
-        
+
         # Show master status
         echo "Connected Slaves:"
         sudo -u postgres psql -c "
-            SELECT 
+            SELECT
                 client_addr,
                 application_name,
                 state,
@@ -468,11 +468,11 @@ show_status() {
                 sync_state
             FROM pg_stat_replication;
         "
-        
+
         echo
         echo "Replication Slots:"
         sudo -u postgres psql -c "
-            SELECT 
+            SELECT
                 slot_name,
                 slot_type,
                 active,
@@ -480,27 +480,27 @@ show_status() {
                 safe_wal_size
             FROM pg_replication_slots;
         "
-        
+
         echo
         echo "WAL Status:"
         sudo -u postgres psql -c "
-            SELECT 
+            SELECT
                 pg_current_wal_lsn() AS current_wal_lsn,
                 pg_walfile_name(pg_current_wal_lsn()) AS current_wal_file;
         "
     fi
-    
+
     echo
     echo "PostgreSQL Version:"
     sudo -u postgres psql -c "SELECT version();"
-    
+
     echo
     echo "Database Size:"
     sudo -u postgres psql -c "
-        SELECT 
+        SELECT
             datname,
             pg_size_pretty(pg_database_size(datname)) AS size
-        FROM pg_database 
+        FROM pg_database
         WHERE datname = '${PRIVYCS_DB_NAME}';
     "
 }
@@ -508,49 +508,49 @@ show_status() {
 # Emergency failover
 failover() {
     log_warning "EMERGENCY FAILOVER: Promoting slave to master"
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_info "[DRY RUN] Would perform emergency failover"
         return 0
     fi
-    
+
     # Check if this is a slave
     if ! sudo -u postgres psql -t -c "SELECT pg_is_in_recovery();" | grep -q "t"; then
         log_error "This server is not a slave - failover not applicable"
         return 1
     fi
-    
+
     log_warning "This will promote the slave to master and break replication!"
     read -p "Are you sure you want to proceed with failover? (yes/no): " -r
     if [[ ! $REPLY =~ ^yes$ ]]; then
         log_info "Failover cancelled"
         return 0
     fi
-    
+
     read -p "Type 'PROMOTE TO MASTER' to confirm: " -r
     if [[ "$REPLY" != "PROMOTE TO MASTER" ]]; then
         log_info "Failover cancelled - confirmation text mismatch"
         return 0
     fi
-    
+
     # Promote slave to master
     log_info "Promoting slave to master..."
-    
+
     sudo -u postgres psql -c "SELECT pg_promote();"
-    
+
     if [[ $? -eq 0 ]]; then
         # Remove standby.signal file
         sudo rm -f "${PG_DATA_DIR}/standby.signal"
-        
+
         # Restart PostgreSQL to complete promotion
         sudo systemctl restart postgresql
-        
+
         sleep 5
-        
+
         log_success "Slave promoted to master successfully"
         log_warning "Please update application configurations to point to this server"
         log_warning "Please setup new slaves if high availability is required"
-        
+
         # Show new master status
         show_status
     else
@@ -562,17 +562,17 @@ failover() {
 # Test replication functionality
 test_replication() {
     log_info "Testing replication functionality..."
-    
+
     check_postgresql || return 1
-    
+
     if sudo -u postgres psql -t -c "SELECT pg_is_in_recovery();" | grep -q "t"; then
         log_error "This is a slave server - tests must be run from master"
         return 1
     fi
-    
+
     # Create test table and data
     log_info "Creating test data on master..."
-    
+
     sudo -u postgres psql -d "$PRIVYCS_DB_NAME" << EOF
 -- Create test table for replication testing
 CREATE TABLE IF NOT EXISTS replication_test (
@@ -582,7 +582,7 @@ CREATE TABLE IF NOT EXISTS replication_test (
 );
 
 -- Insert test data
-INSERT INTO replication_test (test_data) VALUES 
+INSERT INTO replication_test (test_data) VALUES
     ('Replication test 1 - $(date)'),
     ('Replication test 2 - $(date)'),
     ('Replication test 3 - $(date)');
@@ -590,10 +590,10 @@ INSERT INTO replication_test (test_data) VALUES
 -- Show inserted data
 SELECT COUNT(*) as test_rows FROM replication_test WHERE test_data LIKE 'Replication test%';
 EOF
-    
+
     log_info "Test data created on master"
     log_info "Please verify the data appears on slave servers within a few seconds"
-    
+
     # Show replication lag
     show_status
 }
@@ -602,39 +602,39 @@ EOF
 monitor_replication() {
     log_info "Starting continuous replication monitoring..."
     log_info "Press Ctrl+C to stop monitoring"
-    
+
     while true; do
         clear
         echo "Privycs Replication Monitor - $(date)"
         echo "========================================"
-        
+
         if sudo -u postgres psql -t -c "SELECT pg_is_in_recovery();" | grep -q "t"; then
             # Slave monitoring
             echo "Mode: SLAVE MONITORING"
             echo
-            
+
             sudo -u postgres psql -c "
-                SELECT 
+                SELECT
                     'Lag (seconds)' AS metric,
                     COALESCE(EXTRACT(EPOCH FROM (now() - pg_last_xact_replay_timestamp()))::INT, 0) AS value
                 UNION ALL
-                SELECT 
+                SELECT
                     'Lag (bytes)' AS metric,
                     COALESCE(pg_wal_lsn_diff(pg_last_wal_receive_lsn(), pg_last_wal_replay_lsn())::BIGINT, 0) AS value
                 UNION ALL
-                SELECT 
+                SELECT
                     'Last Replay' AS metric,
                     EXTRACT(EPOCH FROM (now() - COALESCE(pg_last_xact_replay_timestamp(), now())))::INT AS value;
             " -t
-            
+
         else
             # Master monitoring
             echo "Mode: MASTER MONITORING"
             echo
-            
+
             echo "Active Slaves:"
             sudo -u postgres psql -c "
-                SELECT 
+                SELECT
                     client_addr,
                     application_name,
                     state,
@@ -642,7 +642,7 @@ monitor_replication() {
                 FROM pg_stat_replication;
             " -t
         fi
-        
+
         sleep 5
     done
 }
@@ -655,7 +655,7 @@ parse_args() {
     REPL_PASSWORD=""
     DRY_RUN="false"
     VERBOSE="false"
-    
+
     while [[ $# -gt 0 ]]; do
         case $1 in
             --master-host)
@@ -712,21 +712,21 @@ parse_args() {
 main() {
     # Initialize command args array
     COMMAND_ARGS=()
-    
+
     # Parse arguments
     parse_args "$@"
-    
+
     if [[ -z "$COMMAND" ]]; then
         show_help
         exit 1
     fi
-    
+
     # Setup logging directory
     if [[ ! -d "$LOG_DIR" ]]; then
         sudo mkdir -p "$LOG_DIR"
         sudo chown "$(whoami)" "$LOG_DIR"
     fi
-    
+
     # Execute command
     case "$COMMAND" in
         setup-master)

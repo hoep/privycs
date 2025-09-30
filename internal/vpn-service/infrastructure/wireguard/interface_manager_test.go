@@ -417,7 +417,7 @@ func TestInterfaceManager_parseInterfaceStats(t *testing.T) {
 peer: peer1-public-key
   allowed ips: 10.0.0.2/32
 
-peer: peer2-public-key  
+peer: peer2-public-key
   allowed ips: 10.0.0.3/32`
 
 	stats, err := im.parseInterfaceStats(output)

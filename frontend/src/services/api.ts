@@ -10,11 +10,11 @@ class ApiService {
 
   async request(endpoint: string, options: RequestInit = {}): Promise<any> {
     const authStore = useAuthStore()
-    
+
     // Prepare headers
     const headers = new Headers(options.headers)
     headers.set('Content-Type', 'application/json')
-    
+
     // Add Authorization header if token exists
     if (authStore.token) {
       headers.set('Authorization', `Bearer ${authStore.token}`)
@@ -30,18 +30,18 @@ class ApiService {
     if (response.status === 401 && authStore.token) {
       try {
         await authStore.refreshAccessToken()
-        
+
         // Retry request with new token
         headers.set('Authorization', `Bearer ${authStore.token}`)
         const retryResponse = await fetch(`${this.baseURL}${endpoint}`, {
           ...options,
           headers
         })
-        
+
         if (!retryResponse.ok) {
           throw new Error(`API Error: ${retryResponse.status}`)
         }
-        
+
         return retryResponse.json()
       } catch (error) {
         // Refresh failed, redirect to login

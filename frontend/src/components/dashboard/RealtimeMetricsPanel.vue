@@ -122,7 +122,7 @@
               <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Network</span>
             </div>
             <!-- Network Trend Badge -->
-            <div v-if="networkTrendBadge" 
+            <div v-if="networkTrendBadge"
               :class="[
                 'flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium',
                 networkTrendBadge.type === 'increase' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
@@ -192,7 +192,7 @@
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Throughput</div>
                 <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
-                <div v-if="vpnAggregated?.total_bandwidth_mbps && vpnAggregated.total_bandwidth_mbps > 0" 
+                <div v-if="vpnAggregated?.total_bandwidth_mbps && vpnAggregated.total_bandwidth_mbps > 0"
                   class="absolute top-1 right-1 text-emerald-600 dark:text-emerald-400">
                   <ArrowUpIcon class="h-4 w-4" />
                 </div>
@@ -200,7 +200,7 @@
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Latency</div>
                 <div :class="['text-sm font-bold', getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || 'text-gray-900 dark:text-slate-100']">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</div>
-                <div v-if="vpnAggregated?.average_latency && vpnAggregated.average_latency < 50" 
+                <div v-if="vpnAggregated?.average_latency && vpnAggregated.average_latency < 50"
                   class="absolute top-1 right-1 text-emerald-600 dark:text-emerald-400">
                   <ArrowDownIcon class="h-4 w-4" />
                 </div>
@@ -241,8 +241,8 @@
               <div
                 :class="[
                   'w-3 h-3 rounded-full shadow-md',
-                  networkInterface.status === 'up' 
-                    ? 'bg-emerald-500 animate-pulse shadow-emerald-500/50' 
+                  networkInterface.status === 'up'
+                    ? 'bg-emerald-500 animate-pulse shadow-emerald-500/50'
                     : 'bg-red-500 shadow-red-500/50'
                 ]"
               ></div>
@@ -334,7 +334,7 @@ const { showToast } = useToast()
 const {
   metrics,
   currentMetrics,
-  performanceMetrics, 
+  performanceMetrics,
   systemHealth,
   isConnected,
   isConnecting,
@@ -386,24 +386,24 @@ watch(performanceMetrics, (newMetrics) => {
   if (newMetrics?.vpn?.throughput !== undefined) {
     // Parse throughput with unit and convert to bytes/second for consistent charting
     const throughputStr = newMetrics.vpn.throughput.toString()
-    
+
     // Store original string for display
     throughputOriginalValues.value.push(throughputStr)
-    
+
     // Ensure we never exceed maxHistoryPoints
     while (throughputOriginalValues.value.length > maxHistoryPoints) {
       throughputOriginalValues.value.shift() // Remove first (oldest) element
     }
-    
+
     // More flexible regex to handle various formats: "7 MB/s", "400KB/s", "321 B/s"
     const throughputMatch = throughputStr.match(/([\d.]+)\s*([KMGT]?B)(\/s)?/i)
     if (throughputMatch) {
       const value = parseFloat(throughputMatch[1]) || 0
       const unit = throughputMatch[2] // e.g., "B", "KB", "MB", "GB"
-      
+
       // Convert all values to bytes/second for consistent chart scaling
       let bytesPerSecond = value
-      
+
       // Check unit (case insensitive) and convert to bytes
       const unitUpper = unit.toUpperCase()
       if (unitUpper === 'KB') {
@@ -416,7 +416,7 @@ watch(performanceMetrics, (newMetrics) => {
         bytesPerSecond = value * 1024 * 1024 * 1024 * 1024
       }
       // If unit is just 'B', value is already in bytes
-      
+
       // Store in bytes/second for chart
       addToHistory(throughputHistory, bytesPerSecond)
       currentThroughputUnit.value = 'B/s' // Chart always uses bytes/second internally
@@ -446,16 +446,16 @@ watch(vpnAggregated, (newVpnData) => {
   if (newVpnData?.total_bandwidth_mbps !== undefined) {
     // Convert Mbps to bytes/second for consistent charting
     const bytesPerSecond = newVpnData.total_bandwidth_mbps * 1024 * 1024 / 8
-    
+
     // Store original throughput string for display
     const throughputStr = newVpnData.formatted?.total_throughput || `${(bytesPerSecond / 1024).toFixed(1)} KB/s`
     vpnThroughputOriginalValues.value.push(throughputStr)
-    
+
     // Ensure we never exceed maxHistoryPoints
     while (vpnThroughputOriginalValues.value.length > maxHistoryPoints) {
       vpnThroughputOriginalValues.value.shift()
     }
-    
+
     // Update unit for display
     if (bytesPerSecond >= 1024 * 1024) {
       vpnThroughputUnit.value = 'MB/s'
@@ -464,23 +464,23 @@ watch(vpnAggregated, (newVpnData) => {
     } else {
       vpnThroughputUnit.value = 'B/s'
     }
-    
+
     addToHistory(vpnThroughputHistory, bytesPerSecond)
   }
-  
+
   if (newVpnData?.average_latency !== undefined) {
     vpnLatencyUnit.value = 'ms'
     addToHistory(vpnLatencyHistory, newVpnData.average_latency)
   }
 }, { deep: true })
 
-// Helper function to add data points to history  
+// Helper function to add data points to history
 function addToHistory(historyRef: any, value: number) {
   const history = historyRef.value
-  
+
   // Add new point
   history.push(value)
-  
+
   // Ensure we never exceed maxHistoryPoints by removing from the beginning
   while (history.length > maxHistoryPoints) {
     history.shift() // Remove first (oldest) element
@@ -553,11 +553,11 @@ function calculateRxTxRates(network) {
   if (!network) {
     return { rxRate: '0 B/s', txRate: '0 B/s' }
   }
-  
+
   const currentTime = Date.now()
   const currentRxBytes = network.total_rx_bytes || 0
   const currentTxBytes = network.total_tx_bytes || 0
-  
+
   // Initialize or get previous measurement for RX/TX
   if (!window.rxTxPrevMeasurement) {
     window.rxTxPrevMeasurement = {
@@ -567,47 +567,47 @@ function calculateRxTxRates(network) {
     }
     return { rxRate: '0 B/s', txRate: '0 B/s' }
   }
-  
+
   // Calculate deltas
   const rxDelta = currentRxBytes - window.rxTxPrevMeasurement.rxBytes
   const txDelta = currentTxBytes - window.rxTxPrevMeasurement.txBytes
   const timeDelta = (currentTime - window.rxTxPrevMeasurement.timestamp) / 1000 // seconds
-  
+
   // Update previous measurement
   window.rxTxPrevMeasurement = {
     rxBytes: currentRxBytes,
     txBytes: currentTxBytes,
     timestamp: currentTime
   }
-  
+
   // Calculate rates (avoid division by zero)
   if (timeDelta <= 0.1) { // Require at least 100ms
     return { rxRate: '0 B/s', txRate: '0 B/s' }
   }
-  
+
   const rxBytesPerSecond = Math.max(0, rxDelta / timeDelta)
   const txBytesPerSecond = Math.max(0, txDelta / timeDelta)
-  
+
   // Format as readable rates
   const rxRate = formatBytes(rxBytesPerSecond) + '/s'
   const txRate = formatBytes(txBytesPerSecond) + '/s'
-  
+
   return { rxRate, txRate }
 }
 
 // Network trend badge - trend of RX+TX rates (speeds)
 const networkTrendBadge = computed(() => {
   if (!networkRates.value) return null
-  
+
   // Get current combined rate from the already calculated RX+TX rates
   const rxRateText = networkRates.value.rxRate || '0 B/s'
   const txRateText = networkRates.value.txRate || '0 B/s'
-  
+
   // Convert rate text back to bytes per second for calculation
   const rxBytesPerSecond = parseRateToBytes(rxRateText)
   const txBytesPerSecond = parseRateToBytes(txRateText)
   const currentCombinedRate = rxBytesPerSecond + txBytesPerSecond
-  
+
   // Initialize rate tracking
   if (!window.networkRateComparison) {
     window.networkRateComparison = {
@@ -618,43 +618,43 @@ const networkTrendBadge = computed(() => {
       text: '+0.0%'
     }
   }
-  
+
   const tracker = window.networkRateComparison
-  
+
   // Calculate rate change percentage
   let percentChange = 0
   if (tracker.previousRate > 0) {
     percentChange = ((currentCombinedRate - tracker.previousRate) / tracker.previousRate) * 100
   }
-  
+
   // Always show badge with current rate change
   const badge = {
     type: currentCombinedRate >= tracker.previousRate ? 'increase' : 'decrease',
     text: `${currentCombinedRate >= tracker.previousRate ? '+' : ''}${percentChange.toFixed(1)}%`
   }
-  
+
   // Update previous rate for next comparison
   tracker.previousRate = currentCombinedRate
-  
+
   return badge
 })
 
 // Helper function to convert rate string back to bytes per second
 function parseRateToBytes(rateText) {
   if (!rateText || rateText === '0 B/s') return 0
-  
+
   const match = rateText.match(/([0-9.]+)\s*([KMGT]?B)\/s/)
   if (!match) return 0
-  
+
   const value = parseFloat(match[1])
   const unit = match[2]
-  
+
   switch (unit) {
     case 'TB': return value * 1024 * 1024 * 1024 * 1024
     case 'GB': return value * 1024 * 1024 * 1024
     case 'MB': return value * 1024 * 1024
     case 'KB': return value * 1024
-    case 'B': 
+    case 'B':
     default: return value
   }
 }
@@ -664,7 +664,7 @@ const networkRates = computed(() => {
   if (!currentMetrics.value?.network) {
     return { rxRate: '0 B/s', txRate: '0 B/s' }
   }
-  
+
   return calculateRxTxRates(currentMetrics.value.network)
 })
 
@@ -706,7 +706,7 @@ onMounted(() => {
   const timer = setInterval(() => {
     currentTime.value = new Date()
   }, 1000)
-  
+
   onUnmounted(() => {
     clearInterval(timer)
   })
@@ -714,11 +714,11 @@ onMounted(() => {
 
 const timeAgo = (date: Date) => {
   if (!date) return 'never'
-  
+
   const now = currentTime.value
   const diffMs = now.getTime() - date.getTime()
   const diffSecs = Math.floor(diffMs / 1000)
-  
+
   if (diffSecs < 0) return 'now'
   if (diffSecs < 60) return `${diffSecs}s ago`
   if (diffSecs < 3600) return `${Math.floor(diffSecs / 60)}m ago`

@@ -46,7 +46,7 @@ log_message() {
     local message="$2"
     local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
     echo "[$timestamp] [$level] $message" | sudo tee -a "$LOG_FILE" >/dev/null
-    
+
     case "$level" in
         "INFO")
             echo -e "${BLUE}ℹ️  $message${NC}"
@@ -66,22 +66,22 @@ log_message() {
 # Function to check certificate expiry
 check_certificate_expiry() {
     log_message "INFO" "Checking certificate expiry..."
-    
+
     local cert_file="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
-    
+
     if [[ ! -f "$cert_file" ]]; then
         log_message "WARNING" "Certificate file not found: $cert_file"
         return 1
     fi
-    
+
     # Get certificate expiry date
     local expiry_date=$(openssl x509 -in "$cert_file" -noout -enddate | cut -d= -f2)
     local expiry_epoch=$(date -d "$expiry_date" +%s)
     local current_epoch=$(date +%s)
     local days_until_expiry=$(( (expiry_epoch - current_epoch) / 86400 ))
-    
+
     log_message "INFO" "Certificate expires in $days_until_expiry days"
-    
+
     if [[ $days_until_expiry -le 30 ]]; then
         log_message "WARNING" "Certificate expires in $days_until_expiry days - renewal needed"
         return 0
@@ -97,10 +97,10 @@ check_certificate_expiry() {
 # Function to backup current certificates
 backup_certificates() {
     log_message "INFO" "Backing up current certificates..."
-    
+
     local backup_dir="$SSL_DIR/backup/$(date +%Y%m%d-%H%M%S)"
     sudo mkdir -p "$backup_dir"
-    
+
     if [[ -f "$SSL_DIR/privycs.crt" ]]; then
         sudo cp "$SSL_DIR/privycs.crt" "$backup_dir/"
         sudo cp "$SSL_DIR/privycs.key" "$backup_dir/"
@@ -114,10 +114,10 @@ backup_certificates() {
 # Function to renew certificate
 renew_certificate() {
     log_message "INFO" "Starting certificate renewal..."
-    
+
     local certbot_cmd="sudo certbot renew"
     local dns_plugin_args=""
-    
+
     case "$DNS_PROVIDER" in
         cloudflare)
             dns_plugin_args="--dns-cloudflare --dns-cloudflare-credentials $CONFIG_DIR/cloudflare.ini"
@@ -129,21 +129,21 @@ renew_certificate() {
             dns_plugin_args="--dns-digitalocean --dns-digitalocean-credentials $CONFIG_DIR/digitalocean.ini"
             ;;
     esac
-    
+
     # Add dry run flag if requested
     if [[ "$DRY_RUN" == "true" ]]; then
         certbot_cmd="$certbot_cmd --dry-run"
         log_message "INFO" "Running in dry-run mode"
     fi
-    
+
     # Add force renew flag if requested
     if [[ "$FORCE_RENEW" == "true" ]]; then
         certbot_cmd="$certbot_cmd --force-renewal"
     fi
-    
+
     # Execute certbot renewal
     log_message "INFO" "Executing: $certbot_cmd $dns_plugin_args"
-    
+
     if $certbot_cmd $dns_plugin_args --non-interactive --quiet; then
         if [[ "$DRY_RUN" == "true" ]]; then
             log_message "SUCCESS" "Dry run completed successfully - renewal would work"
@@ -164,32 +164,32 @@ deploy_certificates() {
         log_message "INFO" "Skipping certificate deployment (dry run mode)"
         return 0
     fi
-    
+
     log_message "INFO" "Deploying renewed certificates..."
-    
+
     local cert_dir="/etc/letsencrypt/live/$DOMAIN"
-    
+
     if [[ ! -d "$cert_dir" ]]; then
         log_message "ERROR" "Certificate directory not found: $cert_dir"
         return 1
     fi
-    
+
     # Copy certificates to SSL directory
     sudo cp "$cert_dir/fullchain.pem" "$SSL_DIR/privycs.crt"
     sudo cp "$cert_dir/privkey.pem" "$SSL_DIR/privycs.key"
     sudo cp "$cert_dir/chain.pem" "$SSL_DIR/privycs-chain.crt" 2>/dev/null || true
-    
+
     # Set appropriate permissions
     sudo chown $(whoami):$(whoami) "$SSL_DIR/privycs.crt" "$SSL_DIR/privycs.key"
     sudo chmod 644 "$SSL_DIR/privycs.crt"
     sudo chmod 600 "$SSL_DIR/privycs.key"
-    
+
     log_message "SUCCESS" "Certificates deployed to: $SSL_DIR/"
-    
+
     # Verify certificate
     local cert_info=$(openssl x509 -in "$SSL_DIR/privycs.crt" -text -noout | grep -E "(Subject:|DNS:|Not Before|Not After)")
     log_message "INFO" "Certificate verification:\n$cert_info"
-    
+
     return 0
 }
 
@@ -199,9 +199,9 @@ reload_gateway() {
         log_message "INFO" "Skipping Gateway reload (dry run mode)"
         return 0
     fi
-    
+
     log_message "INFO" "Reloading Gateway with new certificates..."
-    
+
     # Try API endpoint first
     if command -v curl &> /dev/null; then
         if curl -s -f -X POST "$GATEWAY_RELOAD_URL" -H "Content-Type: application/json" >/dev/null 2>&1; then
@@ -211,7 +211,7 @@ reload_gateway() {
             log_message "WARNING" "Gateway API reload failed, trying systemd..."
         fi
     fi
-    
+
     # Fallback to systemd restart
     if sudo systemctl is-active --quiet privycs-gateway; then
         sudo systemctl reload privycs-gateway || sudo systemctl restart privycs-gateway
@@ -225,12 +225,12 @@ reload_gateway() {
 send_notification() {
     local status="$1"
     local message="$2"
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_message "INFO" "Notification (dry run): $status - $message"
         return 0
     fi
-    
+
     # Try to send via notification service if available
     if command -v curl &> /dev/null && [[ -n "${WEBHOOK_URL:-}" ]]; then
         curl -s -X POST "$WEBHOOK_URL" \
@@ -238,19 +238,19 @@ send_notification() {
             -d "{\"status\":\"$status\",\"message\":\"$message\",\"timestamp\":\"$(date -Iseconds)\",\"domain\":\"$DOMAIN\"}" \
             >/dev/null 2>&1 || true
     fi
-    
+
     # Log to syslog
     logger -t privycs-cert-renewal "$status: $message"
-    
+
     log_message "INFO" "Notification sent: $status - $message"
 }
 
 # Function to cleanup old backups
 cleanup_old_backups() {
     log_message "INFO" "Cleaning up old certificate backups..."
-    
+
     local backup_base="$SSL_DIR/backup"
-    
+
     if [[ -d "$backup_base" ]]; then
         # Keep only last 10 backups
         sudo find "$backup_base" -maxdepth 1 -type d -name "20*" | sort | head -n -10 | sudo xargs rm -rf 2>/dev/null || true
@@ -261,31 +261,31 @@ cleanup_old_backups() {
 # Function to test certificate
 test_certificate() {
     log_message "INFO" "Testing certificate functionality..."
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_message "INFO" "Skipping certificate test (dry run mode)"
         return 0
     fi
-    
+
     local cert_file="$SSL_DIR/privycs.crt"
     local key_file="$SSL_DIR/privycs.key"
-    
+
     if [[ ! -f "$cert_file" || ! -f "$key_file" ]]; then
         log_message "ERROR" "Certificate or key file not found"
         return 1
     fi
-    
+
     # Test certificate and key match
     local cert_modulus=$(openssl x509 -noout -modulus -in "$cert_file" | openssl md5)
     local key_modulus=$(openssl rsa -noout -modulus -in "$key_file" | openssl md5)
-    
+
     if [[ "$cert_modulus" == "$key_modulus" ]]; then
         log_message "SUCCESS" "Certificate and key match"
     else
         log_message "ERROR" "Certificate and key do not match"
         return 1
     fi
-    
+
     # Test certificate validity
     if openssl x509 -in "$cert_file" -noout -checkend 86400 >/dev/null 2>&1; then
         log_message "SUCCESS" "Certificate is valid for at least 24 hours"
@@ -293,14 +293,14 @@ test_certificate() {
         log_message "ERROR" "Certificate expires within 24 hours"
         return 1
     fi
-    
+
     return 0
 }
 
 # Main renewal process
 main() {
     log_message "INFO" "Starting certificate renewal process"
-    
+
     # Check if renewal is needed
     if ! check_certificate_expiry; then
         log_message "INFO" "Certificate renewal not needed"
@@ -308,48 +308,48 @@ main() {
             exit 0
         fi
     fi
-    
+
     # Backup current certificates
     backup_certificates
-    
+
     # Renew certificate
     if ! renew_certificate; then
         send_notification "ERROR" "Certificate renewal failed for $DOMAIN"
         log_message "ERROR" "Certificate renewal process failed"
         exit 1
     fi
-    
+
     if [[ "$DRY_RUN" == "true" ]]; then
         log_message "SUCCESS" "Dry run completed successfully"
         send_notification "SUCCESS" "Certificate renewal dry run completed for $DOMAIN"
         exit 0
     fi
-    
+
     # Deploy certificates
     if ! deploy_certificates; then
         send_notification "ERROR" "Certificate deployment failed for $DOMAIN"
         log_message "ERROR" "Certificate deployment failed"
         exit 1
     fi
-    
+
     # Test certificate
     if ! test_certificate; then
         send_notification "ERROR" "Certificate validation failed for $DOMAIN"
         log_message "ERROR" "Certificate validation failed"
         exit 1
     fi
-    
+
     # Reload Gateway
     reload_gateway
-    
+
     # Cleanup old backups
     cleanup_old_backups
-    
+
     # Send success notification
     send_notification "SUCCESS" "Certificate renewal completed successfully for $DOMAIN"
-    
+
     log_message "SUCCESS" "Certificate renewal process completed successfully"
-    
+
     echo ""
     echo -e "${GREEN}🎉 Certificate renewal completed successfully!${NC}"
     echo ""

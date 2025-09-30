@@ -101,7 +101,7 @@ For security vulnerabilities, please contact:
 Security Testing Pipeline:
   SAST Analysis:        ✅ CodeQL + Semgrep + GoSec
   Dependency Scanning:  ✅ Snyk + GovulnCheck + OSV
-  Secret Detection:     ✅ GitLeaks + TruffleHog + Custom patterns  
+  Secret Detection:     ✅ GitLeaks + TruffleHog + Custom patterns
   License Compliance:   ✅ Go-licenses + NPM license checker
   Container Security:   ✅ Trivy + Grype + Docker Scout
   Infrastructure:       ✅ Checkov + TFSec + Terraform validation
@@ -139,17 +139,17 @@ Minimum Security Requirements:
     - MFA required for all administrative access
     - Password minimum length: 12 characters
     - Session timeout: 15 minutes for admin, 4 hours for users
-    
+
   Network Security:
     - TLS 1.3 minimum for all connections
     - Certificate pinning enabled
     - HSTS headers with 1-year max-age
-    
+
   Data Protection:
     - PII encrypted with AES-256-GCM
     - Encryption keys rotated every 90 days
     - Data retention policies enforced
-    
+
   Monitoring:
     - All authentication events logged
     - Failed login attempts monitored
@@ -182,6 +182,6 @@ Minimum Security Requirements:
 
 ---
 
-**Last Updated:** August 27, 2025  
-**Next Security Review:** September 27, 2025  
+**Last Updated:** August 27, 2025
+**Next Security Review:** September 27, 2025
 **Security Grade:** A+ Enterprise Level

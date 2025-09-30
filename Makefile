@@ -69,7 +69,7 @@ dev: ## Start development environment
 	@echo "Development environment started"
 	@echo "Services available at:"
 	@echo "  PostgreSQL: localhost:5432"
-	@echo "  Redis: localhost:6379"  
+	@echo "  Redis: localhost:6379"
 	@echo "  NATS: localhost:4222"
 	@echo "  Prometheus: http://localhost:9090"
 	@echo "  Grafana: http://localhost:3001 (admin/admin_dev_password)"
@@ -88,27 +88,27 @@ proto: ## Generate Go code from proto files
 	@mkdir -p pkg/proto/user/v1
 	@mkdir -p pkg/proto/security/v1
 	@mkdir -p pkg/proto/worker/v1
-	
+
 	@protoc --go_out=. --go_opt=paths=source_relative \
 		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
 		-I. -Iproto \
 		proto/common/common.proto
-	
+
 	@protoc --go_out=. --go_opt=paths=source_relative \
 		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
 		-I. -Iproto \
 		proto/user/user.proto
-	
+
 	@protoc --go_out=. --go_opt=paths=source_relative \
 		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
 		-I. -Iproto \
 		proto/security/security.proto
-	
+
 	@protoc --go_out=. --go_opt=paths=source_relative \
 		--go-grpc_out=. --go-grpc_opt=paths=source_relative \
 		-I. -Iproto \
 		proto/worker/worker.proto
-	
+
 	@echo "Proto generation complete"
 
 # Legacy build - use build-all instead
@@ -138,7 +138,7 @@ clean: ## Clean built binaries and cache
 	@rm -f coverage.out coverage.html unit_coverage.out
 	@echo "Clean completed"
 
-# Dependencies  
+# Dependencies
 deps: ## Download dependencies
 	@echo "Downloading dependencies..."
 	@go mod download
@@ -155,7 +155,7 @@ docker-build: ## Build Docker images
 # Quick development commands
 quick: build-all ## Quick build and test
 	@echo "Quick build and basic tests..."
-	@go test -short -race ./... 
+	@go test -short -race ./...
 
 all: clean deps build-all test ## Full build pipeline
 
