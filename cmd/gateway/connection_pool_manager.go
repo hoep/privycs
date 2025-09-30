@@ -14,10 +14,14 @@ import (
 
 // ConnectionPoolManager manages database connection pools with hot-swap capability
 type ConnectionPoolManager struct {
-	mu            sync.RWMutex
-	currentDB     *sql.DB
-	config        DatabaseConfig
-	healthChecker *HealthChecker
+	mu               sync.RWMutex
+	currentDB        *sql.DB
+	config           DatabaseConfig
+	healthChecker    *HealthChecker
+	configReloadChan chan DatabaseConfig
+	stopReloadChan   chan bool
+	configManager    *ConfigManager
+	configWatcher    *ConfigFileWatcher
 }
 
 // DatabaseConfig holds database connection configuration
@@ -48,9 +52,17 @@ type HealthChecker struct {
 }
 
 // NewConnectionPoolManager creates a new connection pool manager
-func NewConnectionPoolManager(config DatabaseConfig) (*ConnectionPoolManager, error) {
+func NewConnectionPoolManager(config DatabaseConfig, configPath string) (*ConnectionPoolManager, error) {
+	// Use default config path if empty
+	if configPath == "" {
+		configPath = "./config/privycs.json"
+	}
+	
 	manager := &ConnectionPoolManager{
-		config: config,
+		config:           config,
+		configReloadChan: make(chan DatabaseConfig, 1),
+		stopReloadChan:   make(chan bool, 1),
+		configManager:    NewConfigManager(configPath),
 	}
 
 	// Create initial connection pool
@@ -64,6 +76,17 @@ func NewConnectionPoolManager(config DatabaseConfig) (*ConnectionPoolManager, er
 	// Initialize health checker
 	manager.healthChecker = NewHealthChecker(db, 30*time.Second, 5*time.Second)
 	manager.healthChecker.Start()
+
+	// Initialize config file watcher
+	configWatcher, err := NewConfigFileWatcher(configPath, manager)
+	if err != nil {
+		log.Printf("WARNING: Failed to initialize config file watcher: %v", err)
+	} else {
+		manager.configWatcher = configWatcher
+		if err := configWatcher.Start(); err != nil {
+			log.Printf("WARNING: Failed to start config file watcher: %v", err)
+		}
+	}
 
 	log.Printf("INFO: Connection pool manager initialized successfully")
 	return manager, nil
@@ -117,7 +140,10 @@ func (cpm *ConnectionPoolManager) RotatePassword(newPassword string) error {
 	cpm.healthChecker = NewHealthChecker(newDB, 30*time.Second, 5*time.Second)
 	cpm.healthChecker.Start()
 
-	// Step 7: Gracefully close old connection pool
+	// Step 7: Start configuration reload monitoring
+	go cpm.startConfigReloadMonitor()
+
+	// Step 8: Gracefully close old connection pool
 	go cpm.gracefulShutdown(oldDB)
 
 	log.Printf("SUCCESS: Database connection pool hot-swap completed successfully")
@@ -250,10 +276,96 @@ func (cpm *ConnectionPoolManager) IsHealthy() bool {
 	return cpm.healthChecker.IsHealthy()
 }
 
+// ReloadConfigFromFile reloads database configuration from privycs.json
+func (cpm *ConnectionPoolManager) ReloadConfigFromFile() error {
+	config, err := cpm.configManager.LoadDatabaseConfig()
+	if err != nil {
+		return fmt.Errorf("failed to reload database config: %w", err)
+	}
+
+	// Check if password has changed
+	if config.Password != cpm.config.Password {
+		log.Printf("INFO: Database password changed detected, rotating connection pool")
+		return cpm.RotatePassword(config.Password)
+	}
+
+	log.Printf("DEBUG: Database configuration unchanged, no rotation needed")
+	return nil
+}
+
+// startConfigReloadMonitor monitors for authentication failures and config changes
+func (cpm *ConnectionPoolManager) startConfigReloadMonitor() {
+	log.Printf("INFO: Starting database configuration reload monitor")
+	
+	ticker := time.NewTicker(10 * time.Second) // Check every 10 seconds
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			// Check if current connection is healthy
+			if !cpm.IsHealthy() {
+				log.Printf("WARNING: Database connection unhealthy, attempting config reload")
+				if err := cpm.ReloadConfigFromFile(); err != nil {
+					log.Printf("ERROR: Config reload failed: %v", err)
+				}
+			}
+
+		case newConfig := <-cpm.configReloadChan:
+			log.Printf("INFO: Received config reload request")
+			if newConfig.Password != cpm.config.Password {
+				if err := cpm.RotatePassword(newConfig.Password); err != nil {
+					log.Printf("ERROR: Password rotation failed: %v", err)
+				}
+			}
+
+		case <-cpm.stopReloadChan:
+			log.Printf("INFO: Stopping configuration reload monitor")
+			return
+		}
+	}
+}
+
+// TriggerConfigReload manually triggers a configuration reload
+func (cpm *ConnectionPoolManager) TriggerConfigReload() {
+	go func() {
+		if err := cpm.ReloadConfigFromFile(); err != nil {
+			log.Printf("ERROR: Manual config reload failed: %v", err)
+		}
+	}()
+}
+
+// SaveConfigToFile saves database configuration reliably to privycs.json
+func (cpm *ConnectionPoolManager) SaveConfigToFile(newPassword string) error {
+	return cpm.configManager.SaveDatabasePassword(newPassword)
+}
+
+// ForceConnectionTest forces a new database connection to test current credentials
+func (cpm *ConnectionPoolManager) ForceConnectionTest() error {
+	// Create a temporary connection with current config to test credentials
+	testDB, err := cpm.createConnectionPool(cpm.config)
+	if err != nil {
+		return fmt.Errorf("connection test failed: %w", err)
+	}
+	defer testDB.Close()
+
+	// Test the connection
+	if err := testDB.Ping(); err != nil {
+		return fmt.Errorf("connection ping failed: %w", err)
+	}
+
+	return nil
+}
+
 // Close shuts down the connection pool manager
 func (cpm *ConnectionPoolManager) Close() error {
 	cpm.mu.Lock()
 	defer cpm.mu.Unlock()
+
+	// Stop config watcher
+	if cpm.configWatcher != nil {
+		cpm.configWatcher.Stop()
+	}
 
 	if cpm.healthChecker != nil {
 		cpm.healthChecker.Stop()

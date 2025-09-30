@@ -94,7 +94,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		return nil, fmt.Errorf("failed to extract database config from URL: %w", err)
 	}
 
-	connectionPool, err := NewConnectionPoolManager(*dbConfig)
+	connectionPool, err := NewConnectionPoolManager(*dbConfig, "./config/privycs.json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize connection pool manager: %w", err)
 	}

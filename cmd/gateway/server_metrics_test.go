@@ -291,7 +291,7 @@ func TestDatabaseManagerServerMetrics(t *testing.T) {
 	}
 
 	// Create connection pool manager first
-	connectionPool, err := NewConnectionPoolManager(*dbConfig)
+	connectionPool, err := NewConnectionPoolManager(*dbConfig, "")
 	if err != nil {
 		t.Skipf("Database not available: %v", err)
 	}

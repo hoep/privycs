@@ -327,29 +327,7 @@ func (dm *DatabaseManager) writeFlatVPNMetric(agentID string, metric GatewayMess
 	return nil
 }
 
-// Helper functions for safe type conversion
-func getStringValue(data map[string]interface{}, key string, fallback string) string {
-	if value, exists := data[key]; exists && value != nil {
-		if str, ok := value.(string); ok {
-			return str
-		}
-	}
-	return fallback
-}
-
-func getIntValue(data map[string]interface{}, key string, fallback int) int {
-	if value, exists := data[key]; exists && value != nil {
-		switch v := value.(type) {
-		case int:
-			return v
-		case int64:
-			return int(v)
-		case float64:
-			return int(v)
-		}
-	}
-	return fallback
-}
+// Database-specific helper functions
 
 func getInt64Value(data map[string]interface{}, key string, fallback int64) int64 {
 	if value, exists := data[key]; exists && value != nil {
