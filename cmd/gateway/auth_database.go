@@ -224,15 +224,37 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 		VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 	`
 
-	// Get user's session timeout preference
-	var sessionTimeout int
-	timeoutErr := as.getDB().QueryRow(`SELECT COALESCE(session_timeout, 30) FROM users WHERE id = $1`, userID).Scan(&sessionTimeout)
-	if timeoutErr != nil {
-		log.Printf("Warning: Failed to get session timeout for user %s, using default: %v", userID, timeoutErr)
-		sessionTimeout = 30 // Default to 30 minutes
+	// Get user's session timeout preference from user_settings (no hardcoded defaults)
+	var sessionTimeout sql.NullInt32
+	timeoutErr := as.getDB().QueryRow(`
+		SELECT us.session_timeout 
+		FROM user_settings us
+		WHERE us.user_id = $1
+	`, userID).Scan(&sessionTimeout)
+
+	// If no settings exist, create them
+	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
+		// Create default settings for user if they don't exist
+		_, err := as.getDB().Exec(`
+			INSERT INTO user_settings (user_id, session_timeout) 
+			VALUES ($1, $2)
+			ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
+			WHERE user_settings.session_timeout IS NULL
+		`, userID, 30)
+		if err != nil {
+			log.Printf("Warning: Failed to create default settings for user %s: %v", userID, err)
+		}
+		sessionTimeout = sql.NullInt32{Int32: 30, Valid: true}
+	} else if timeoutErr != nil {
+		log.Printf("Error: Failed to get session timeout for user %s: %v", userID, timeoutErr)
+		// Use a minimal timeout for safety if database error
+		sessionTimeout = sql.NullInt32{Int32: 5, Valid: true}
 	}
 
-	expiresAt := time.Now().Add(time.Duration(sessionTimeout) * time.Minute)
+	// Extract the actual timeout value
+	sessionTimeoutMinutes := int(sessionTimeout.Int32)
+
+	expiresAt := time.Now().Add(time.Duration(sessionTimeoutMinutes) * time.Minute)
 	refreshExpiresAt := time.Now().Add(as.config.RefreshTokenExpiry)
 
 	// Store IP address as string to avoid PostgreSQL encoding issues
@@ -256,7 +278,7 @@ func (as *AuthService) IsSessionValid(sessionID string) bool {
 	query := `
 		SELECT COUNT(*) 
 		FROM user_sessions 
-		WHERE (id::text = $1 OR session_token = $1) 
+		WHERE session_token = $1 
 		  AND revoked = false 
 		  AND expires_at > CURRENT_TIMESTAMP
 	`
@@ -275,7 +297,7 @@ func (as *AuthService) RevokeSession(sessionID string) error {
 	query := `
 		UPDATE user_sessions 
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
-		WHERE id::text = $1 OR session_token = $1
+		WHERE session_token = $1
 	`
 
 	_, err := as.getDB().Exec(query, sessionID)

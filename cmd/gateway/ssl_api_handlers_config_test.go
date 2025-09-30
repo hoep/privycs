@@ -44,8 +44,12 @@ func TestSSLAPIHandler_GetDefaultConfiguration(t *testing.T) {
 		var response map[string]interface{}
 		err = json.Unmarshal(w.Body.Bytes(), &response)
 		assert.NoError(t, err)
-		assert.Equal(t, "example.com", response["domain"])
-		assert.Equal(t, "admin@example.com", response["email"])
+		assert.Equal(t, true, response["success"])
+
+		// Config is nested under "config" field
+		config := response["config"].(map[string]interface{})
+		assert.Equal(t, "example.com", config["domain"])
+		assert.Equal(t, "admin@example.com", config["email"])
 	})
 
 	t.Run("No Configuration Found", func(t *testing.T) {
@@ -62,8 +66,12 @@ func TestSSLAPIHandler_GetDefaultConfiguration(t *testing.T) {
 		var response map[string]interface{}
 		err = json.Unmarshal(w.Body.Bytes(), &response)
 		assert.NoError(t, err)
-		assert.Equal(t, "", response["domain"])
-		assert.Equal(t, float64(2048), response["keySize"])
+		assert.Equal(t, true, response["success"])
+
+		// Config is nested under "config" field with default values
+		config := response["config"].(map[string]interface{})
+		assert.Equal(t, "", config["domain"])
+		assert.Equal(t, float64(2048), config["keySize"])
 	})
 }
 
@@ -145,14 +153,18 @@ func TestSSLAPIHandler_UpdateConfiguration(t *testing.T) {
 
 	t.Run("Success - Update Configuration", func(t *testing.T) {
 		config := map[string]interface{}{
+			"domain":      "example.com",
 			"email":       "updated@example.com",
+			"dnsProvider": "cloudflare",
+			"apiToken":    "test-token",
 			"autoRenewal": false,
 		}
 
 		body, _ := json.Marshal(config)
 
-		mock.ExpectExec("UPDATE ssl_configurations").
-			WillReturnResult(sqlmock.NewResult(1, 1))
+		// UpdateConfiguration calls SaveConfiguration which uses INSERT...ON CONFLICT
+		mock.ExpectQuery("INSERT INTO ssl_configurations").
+			WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(1))
 
 		req := httptest.NewRequest(http.MethodPut, "/api/v1/ssl/config/example.com", bytes.NewReader(body))
 		req = mux.SetURLVars(req, map[string]string{"domain": "example.com"})
@@ -180,9 +192,9 @@ func TestSSLAPIHandler_TestConfiguration(t *testing.T) {
 
 	t.Run("Test Configuration", func(t *testing.T) {
 		config := map[string]interface{}{
-			"domain":      "test.example.com",
-			"dnsProvider": "cloudflare",
-			"apiToken":    "test-token",
+			"domain":         "test.example.com",
+			"dnsProvider":    "cloudflare",
+			"dnsCredentials": map[string]string{"apiToken": "test-token", "accountId": "test-account"},
 		}
 
 		body, _ := json.Marshal(config)
@@ -193,12 +205,14 @@ func TestSSLAPIHandler_TestConfiguration(t *testing.T) {
 
 		handler.TestConfiguration(w, req)
 
-		// Will fail in test environment but we can verify response structure
+		// Will fail in test environment due to network call, but structure should be correct
 		assert.Equal(t, http.StatusOK, w.Code)
 
 		var response map[string]interface{}
 		err = json.Unmarshal(w.Body.Bytes(), &response)
 		assert.NoError(t, err)
-		assert.Contains(t, response, "dns_validation")
+		// The response will contain success and message fields
+		assert.Contains(t, response, "success")
+		assert.Contains(t, response, "message")
 	})
 }

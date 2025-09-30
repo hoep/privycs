@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
@@ -230,6 +231,7 @@ func (m *MockGeoLocationService) GetISPInfo(ip net.IP) (string, string, error) {
 type MockCacheRepository struct {
 	cache      map[string]interface{}
 	shouldFail bool
+	mutex      sync.RWMutex
 }
 
 func NewMockCacheRepository() *MockCacheRepository {
@@ -242,6 +244,8 @@ func (m *MockCacheRepository) Get(ctx context.Context, key string) (interface{},
 	if m.shouldFail {
 		return nil, errors.New("cache get failed")
 	}
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
 	value, exists := m.cache[key]
 	if !exists {
 		return nil, errors.New("key not found")
@@ -253,6 +257,8 @@ func (m *MockCacheRepository) Set(ctx context.Context, key string, value interfa
 	if m.shouldFail {
 		return errors.New("cache set failed")
 	}
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
 	m.cache[key] = value
 	return nil
 }
@@ -261,6 +267,8 @@ func (m *MockCacheRepository) Delete(ctx context.Context, key string) error {
 	if m.shouldFail {
 		return errors.New("cache delete failed")
 	}
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
 	delete(m.cache, key)
 	return nil
 }
@@ -269,6 +277,8 @@ func (m *MockCacheRepository) Increment(ctx context.Context, key string) (int64,
 	if m.shouldFail {
 		return 0, errors.New("cache increment failed")
 	}
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
 	if value, exists := m.cache[key]; exists {
 		if count, ok := value.(int64); ok {
 			m.cache[key] = count + 1
@@ -285,6 +295,8 @@ func (m *MockCacheRepository) Increment(ctx context.Context, key string) (int64,
 
 // Additional methods to fully implement CacheRepository interface
 func (m *MockCacheRepository) Exists(ctx context.Context, key string) bool {
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
 	_, exists := m.cache[key]
 	return exists
 }
@@ -293,6 +305,8 @@ func (m *MockCacheRepository) SetNX(ctx context.Context, key string, value inter
 	if m.shouldFail {
 		return false, errors.New("cache setnx failed")
 	}
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
 	if _, exists := m.cache[key]; exists {
 		return false, nil // Key already exists
 	}
@@ -315,6 +329,8 @@ func (m *MockCacheRepository) SetExpiry(ctx context.Context, key string, ttl tim
 }
 
 func (m *MockCacheRepository) Clear(ctx context.Context) error {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
 	m.cache = make(map[string]interface{})
 	return nil
 }

@@ -401,6 +401,7 @@ func (api *UserManagementAPI) UpdateUser(w http.ResponseWriter, r *http.Request)
 		FirstName string `json:"first_name"`
 		LastName  string `json:"last_name"`
 		Email     string `json:"email"`
+		Role      string `json:"role"`
 		IsActive  *bool  `json:"is_active"`
 	}
 
@@ -429,6 +430,18 @@ func (api *UserManagementAPI) UpdateUser(w http.ResponseWriter, r *http.Request)
 	if updateReq.Email != "" {
 		updates = append(updates, fmt.Sprintf("email = $%d", argCount))
 		args = append(args, updateReq.Email)
+		argCount++
+	}
+
+	if updateReq.Role != "" {
+		// Validate role
+		validRoles := map[string]bool{"admin": true, "manager": true, "user": true, "viewer": true}
+		if !validRoles[updateReq.Role] {
+			api.sendJSONError(w, "Invalid role", http.StatusBadRequest)
+			return
+		}
+		updates = append(updates, fmt.Sprintf("role = $%d", argCount))
+		args = append(args, updateReq.Role)
 		argCount++
 	}
 
@@ -790,6 +803,17 @@ func (api *UserManagementAPI) CreateUser(w http.ResponseWriter, r *http.Request)
 		log.Printf("ERROR: Failed to insert user: %v", err)
 		api.sendJSONError(w, "Failed to create user", http.StatusInternalServerError)
 		return
+	}
+
+	// Create default user settings with 5 minute session timeout for new users
+	settingsQuery := `
+		INSERT INTO user_settings (user_id, session_timeout) 
+		VALUES ($1, $2)
+		ON CONFLICT (user_id) DO NOTHING
+	`
+	_, err = api.db.Exec(settingsQuery, userID, 5)
+	if err != nil {
+		log.Printf("Warning: Failed to create default settings for new user %s: %v", userID, err)
 	}
 
 	// Log the user creation

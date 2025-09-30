@@ -960,10 +960,10 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 			lastName = ""
 		}
 
-		// Insert new user with 5 minute session timeout for OAuth users
+		// Insert new user (session timeout will be set in user_settings)
 		_, err = db.Exec(`
-			INSERT INTO users (id, email, first_name, last_name, role, is_active, session_timeout, created_at, last_login_at)
-			VALUES ($1, $2, $3, $4, 'user', true, 5, NOW(), NOW())
+			INSERT INTO users (id, email, first_name, last_name, role, is_active, created_at, last_login_at)
+			VALUES ($1, $2, $3, $4, 'user', true, NOW(), NOW())
 		`, userID, userInfo.Email, firstName, lastName)
 
 		if err != nil {
@@ -1081,16 +1081,38 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		}
 	}
 
-	// Get user's session timeout preference
-	var sessionTimeout int
-	err = db.QueryRow(`SELECT COALESCE(session_timeout, 5) FROM users WHERE id = $1`, userID).Scan(&sessionTimeout)
-	if err != nil {
-		log.Printf("Warning: Failed to get session timeout for user %s, using default 5 minutes: %v", userID, err)
-		sessionTimeout = 5 // Default to 5 minutes for OAuth users
+	// Get user's session timeout preference from user_settings (no hardcoded defaults)
+	var sessionTimeout sql.NullInt32
+	err = db.QueryRow(`
+		SELECT us.session_timeout 
+		FROM user_settings us
+		WHERE us.user_id = $1
+	`, userID).Scan(&sessionTimeout)
+
+	// If no settings exist, create them with default 5 minutes for new OAuth users
+	if err == sql.ErrNoRows || !sessionTimeout.Valid {
+		// Create default settings for OAuth user if they don't exist
+		_, err := db.Exec(`
+			INSERT INTO user_settings (user_id, session_timeout) 
+			VALUES ($1, $2)
+			ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
+			WHERE user_settings.session_timeout IS NULL
+		`, userID, 5)
+		if err != nil {
+			log.Printf("Warning: Failed to create default settings for OAuth user %s: %v", userID, err)
+		}
+		sessionTimeout = sql.NullInt32{Int32: 5, Valid: true}
+	} else if err != nil {
+		log.Printf("Error: Failed to get session timeout for user %s: %v", userID, err)
+		// Use a minimal timeout for safety if database error
+		sessionTimeout = sql.NullInt32{Int32: 5, Valid: true}
 	}
 
+	// Extract the actual timeout value
+	sessionTimeoutMinutes := int(sessionTimeout.Int32)
+
 	// Generate JWT token with user's session timeout
-	tokenDuration := time.Duration(sessionTimeout) * time.Minute
+	tokenDuration := time.Duration(sessionTimeoutMinutes) * time.Minute
 	token, err := g.jwtManager.GenerateToken(userID, user.Email, user.Role, tokenDuration)
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to generate JWT token: %w", err)

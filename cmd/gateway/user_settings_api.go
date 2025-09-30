@@ -356,6 +356,20 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Also update the session_timeout in the users table for JWT token generation
+	if settings.SessionTimeout != nil {
+		_, err = api.getDB().Exec(`UPDATE users SET session_timeout = $1 WHERE id = $2`, *settings.SessionTimeout, userID)
+		if err != nil {
+			log.Printf("Warning: Failed to sync session_timeout to users table: %v", err)
+		}
+	} else {
+		// NULL means never timeout - set a very large value (10080 minutes = 7 days)
+		_, err = api.getDB().Exec(`UPDATE users SET session_timeout = 10080 WHERE id = $1`, userID)
+		if err != nil {
+			log.Printf("Warning: Failed to sync session_timeout to users table: %v", err)
+		}
+	}
+
 	// Log successful update
 	log.Printf("Updated settings for user %s", userID)
 

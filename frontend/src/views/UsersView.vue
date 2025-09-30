@@ -1040,23 +1040,16 @@ const sortBy = (column: string) => {
 // Update user role
 const updateUserRole = async (userId: string, newRole: string) => {
   try {
-    // Use raw fetch to avoid auto-logout on 401/403
-    const token = localStorage.getItem('auth-token')
-    const fullUrl = buildApiUrl(`/api/v1/users/${userId}/role`)
-    
-    const response = await fetch(fullUrl, {
+    const data = await apiRequest(`/api/v1/users/${userId}/role`, {
       method: 'PUT',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: userId, role: newRole })
     })
     
     await fetchUsers()
     await fetchStats()
   } catch (error) {
-    alert('Network error: Failed to update user role')
+    console.error('Failed to update user role:', error)
   }
 }
 

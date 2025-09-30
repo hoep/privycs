@@ -25,32 +25,18 @@ func TestSSLAPIHandler_GetHealthDashboard(t *testing.T) {
 	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Success - Returns Health Dashboard", func(t *testing.T) {
-		// Mock active certificates query
-		mock.ExpectQuery("SELECT COUNT").
-			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
-
-		// Mock expiring soon query
-		mock.ExpectQuery("SELECT COUNT.*expires_at").
-			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
-
-		// Mock expired query
-		mock.ExpectQuery("SELECT COUNT.*expires_at <").
-			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-
-		// Mock recent deployments query
-		mock.ExpectQuery("SELECT deployment_id, domain, action").
+		// Mock the ssl_dashboard query that actually executes
+		mock.ExpectQuery("SELECT domain, auto_renewal, renewal_threshold").
 			WillReturnRows(sqlmock.NewRows([]string{
-				"deployment_id", "domain", "action", "status", "message", "started_at", "completed_at",
+				"domain", "auto_renewal", "renewal_threshold", "certificate_id",
+				"is_valid", "days_until_expiry", "expires_at", "issuer",
+				"certificate_status", "deployed_services", "renewals_last_30_days",
+				"last_config_update", "last_validated",
 			}).AddRow(
-				1, "example.com", "generation", "completed", "Success", time.Now(), time.Now(),
-			))
-
-		// Mock upcoming renewals query
-		mock.ExpectQuery("SELECT domain, expires_at FROM ssl_certificates").
-			WillReturnRows(sqlmock.NewRows([]string{
-				"domain", "expires_at",
-			}).AddRow(
-				"example.com", time.Now().Add(20*24*time.Hour),
+				"example.com", true, 30, 1,
+				true, 60, time.Now().Add(60*24*time.Hour), "Let's Encrypt",
+				"active", 2, 1,
+				time.Now(), time.Now(),
 			))
 
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/ssl/health/dashboard", nil)
@@ -60,18 +46,16 @@ func TestSSLAPIHandler_GetHealthDashboard(t *testing.T) {
 
 		assert.Equal(t, http.StatusOK, w.Code)
 
-		var response map[string]interface{}
+		var response []map[string]interface{}
 		err = json.Unmarshal(w.Body.Bytes(), &response)
 		assert.NoError(t, err)
-
-		summary := response["summary"].(map[string]interface{})
-		assert.Equal(t, float64(5), summary["active_certificates"])
-		assert.Equal(t, float64(2), summary["expiring_soon"])
-		assert.Equal(t, float64(1), summary["expired"])
+		assert.Len(t, response, 1)
+		assert.Equal(t, "example.com", response[0]["domain"])
+		assert.Equal(t, true, response[0]["autoRenewal"])
 	})
 
 	t.Run("Database Error", func(t *testing.T) {
-		mock.ExpectQuery("SELECT COUNT").
+		mock.ExpectQuery("SELECT domain, auto_renewal, renewal_threshold").
 			WillReturnError(fmt.Errorf("database error"))
 
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/ssl/health/dashboard", nil)
@@ -85,22 +69,14 @@ func TestSSLAPIHandler_GetHealthDashboard(t *testing.T) {
 
 // TestSSLAPIHandler_RunHealthCheck tests the RunHealthCheck endpoint
 func TestSSLAPIHandler_RunHealthCheck(t *testing.T) {
-	db, mock, err := sqlmock.New()
+	db, _, err := sqlmock.New()
 	require.NoError(t, err)
 	defer db.Close()
 
 	handler := &SSLAPIHandler{getDB: func() *sql.DB { return db }}
 
 	t.Run("Run Health Check", func(t *testing.T) {
-		// Mock certificate check
-		mock.ExpectQuery("SELECT expires_at FROM ssl_certificates").
-			WillReturnRows(sqlmock.NewRows([]string{"expires_at"}).
-				AddRow(time.Now().Add(30 * 24 * time.Hour)))
-
-		// Mock insert health check result
-		mock.ExpectExec("INSERT INTO ssl_health_checks").
-			WillReturnResult(sqlmock.NewResult(1, 1))
-
+		// No database mocks needed - RunHealthCheck executes shell scripts
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/ssl/health/example.com/check", nil)
 		req = mux.SetURLVars(req, map[string]string{"domain": "example.com"})
 		w := httptest.NewRecorder()
@@ -112,8 +88,10 @@ func TestSSLAPIHandler_RunHealthCheck(t *testing.T) {
 		var response map[string]interface{}
 		err = json.Unmarshal(w.Body.Bytes(), &response)
 		assert.NoError(t, err)
-		assert.Equal(t, "example.com", response["domain"])
-		assert.Contains(t, response, "certificate_valid")
+		// Check for the actual response structure
+		assert.Contains(t, response, "success")
+		assert.Contains(t, response, "status")
+		assert.Contains(t, response, "output")
 	})
 }
 
