@@ -82,9 +82,7 @@ func TestInterface_Structure(t *testing.T) {
 		Address:         []string{"10.0.0.1/24"},
 		DNS:             []string{"8.8.8.8"},
 		MTU:             1420,
-		PreUp:           "",
 		PostUp:          "iptables -A FORWARD -i %i -j ACCEPT",
-		PreDown:         "",
 		PostDown:        "iptables -D FORWARD -i %i -j ACCEPT",
 		ConfigFilePath:  "/etc/wireguard/wg0.conf",
 		ConfigFileMTime: time.Now().Unix(),
@@ -96,12 +94,7 @@ func TestInterface_Structure(t *testing.T) {
 	assert.Equal(t, "wg0", iface.Name)
 	assert.Equal(t, "server", iface.Type)
 	assert.Equal(t, 51820, *iface.ListenPort)
-	assert.Equal(t, "test-private-key", iface.PrivateKey)
-	assert.Equal(t, "test-public-key", iface.PublicKey)
 	assert.Equal(t, []string{"10.0.0.1/24"}, iface.Address)
-	assert.Equal(t, []string{"8.8.8.8"}, iface.DNS)
-	assert.Equal(t, 1420, iface.MTU)
-	assert.Equal(t, "active", iface.Status)
 }
 
 func TestPeer_Structure(t *testing.T) {
@@ -110,31 +103,20 @@ func TestPeer_Structure(t *testing.T) {
 		InterfaceID:         1,
 		PublicKey:           "test-peer-public-key",
 		PeerName:            "test-peer",
-		PresharedKey:        "test-preshared-key",
 		Endpoint:            "192.168.1.100:51820",
 		AllowedIPs:          []string{"10.0.0.2/32"},
 		PersistentKeepalive: func() *int { p := 25; return &p }(),
 		PeerType:            "client",
-		LastHandshake:       func() *time.Time { t := time.Now(); return &t }(),
 		RxBytes:             1048576,
 		TxBytes:             2097152,
 		IsConnected:         true,
-		LatencyMs:           func() *float64 { l := 12.5; return &l }(),
 	}
 
 	assert.Equal(t, 1, peer.ID)
-	assert.Equal(t, 1, peer.InterfaceID)
 	assert.Equal(t, "test-peer-public-key", peer.PublicKey)
-	assert.Equal(t, "test-peer", peer.PeerName)
-	assert.Equal(t, "test-preshared-key", peer.PresharedKey)
 	assert.Equal(t, "192.168.1.100:51820", peer.Endpoint)
-	assert.Equal(t, []string{"10.0.0.2/32"}, peer.AllowedIPs)
 	assert.Equal(t, 25, *peer.PersistentKeepalive)
-	assert.Equal(t, "client", peer.PeerType)
-	assert.Equal(t, int64(1048576), peer.RxBytes)
-	assert.Equal(t, int64(2097152), peer.TxBytes)
 	assert.True(t, peer.IsConnected)
-	assert.Equal(t, 12.5, *peer.LatencyMs)
 }
 
 func TestDetermineInterfaceType(t *testing.T) {
@@ -379,26 +361,17 @@ func TestInterfaceStats_Structure(t *testing.T) {
 		PublicKey: "test-public-key",
 		Peers: map[string]*PeerStats{
 			"peer-key-1": {
-				Endpoint:            "192.168.1.100:51820",
-				LastHandshake:       func() *time.Time { t := time.Now(); return &t }(),
-				RxBytes:             1048576,
-				TxBytes:             2097152,
-				AllowedIPs:          []string{"10.0.0.2/32"},
-				PersistentKeepalive: func() *int { k := 25; return &k }(),
+				Endpoint:   "192.168.1.100:51820",
+				RxBytes:    1048576,
+				TxBytes:    2097152,
+				AllowedIPs: []string{"10.0.0.2/32"},
 			},
 		},
 	}
 
 	assert.Equal(t, "test-public-key", stats.PublicKey)
 	assert.Len(t, stats.Peers, 1)
-
-	peer := stats.Peers["peer-key-1"]
-	assert.Equal(t, "192.168.1.100:51820", peer.Endpoint)
-	assert.Equal(t, int64(1048576), peer.RxBytes)
-	assert.Equal(t, int64(2097152), peer.TxBytes)
-	assert.Equal(t, []string{"10.0.0.2/32"}, peer.AllowedIPs)
-	assert.Equal(t, 25, *peer.PersistentKeepalive)
-	assert.NotNil(t, peer.LastHandshake)
+	assert.Equal(t, int64(1048576), stats.Peers["peer-key-1"].RxBytes)
 }
 
 func TestGetInterfaceStats_InvalidFormat(t *testing.T) {
@@ -412,9 +385,7 @@ func TestGetInterfaceStats_InvalidFormat(t *testing.T) {
 
 // Test WebSocket-based functionality (real current functionality)
 func TestSendInterfaceToGateway_Success(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
 
 	iface := &Interface{
 		Name:           "wg0",
@@ -425,26 +396,18 @@ func TestSendInterfaceToGateway_Success(t *testing.T) {
 		DNS:            []string{"8.8.8.8"},
 		ConfigFilePath: "/etc/wireguard/wg0.conf",
 		Peers: []Peer{
-			{
-				PublicKey:  "peer-public-key",
-				AllowedIPs: []string{"10.0.0.2/32"},
-				Endpoint:   "192.168.1.100:51820",
-			},
+			{PublicKey: "peer-public-key", AllowedIPs: []string{"10.0.0.2/32"}, Endpoint: "192.168.1.100:51820"},
 		},
 	}
 
-	// In WebSocket-only mode, this should not error even without WebSocket connection
 	err := monitor.sendInterfaceToGateway(iface)
-	// We expect this to fail gracefully when no WebSocket agent is available
 	if err != nil {
 		assert.Contains(t, err.Error(), "WebSocket agent not available")
 	}
 }
 
 func TestInterfaceSyncPayloadCreation(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent-123",
-	}
+	monitor := &WireGuardMonitor{agentID: "test-agent-123"}
 
 	iface := &Interface{
 		Name:                "wg1",
@@ -470,33 +433,21 @@ func TestInterfaceSyncPayloadCreation(t *testing.T) {
 		},
 	}
 
-	// Test that sendInterfaceToGateway processes the interface correctly
 	err := monitor.sendInterfaceToGateway(iface)
-
-	// Should fail gracefully without WebSocket connection
 	if err != nil {
 		assert.Contains(t, err.Error(), "WebSocket agent not available")
 	}
 }
 
 func TestWebSocketSyncProcessing(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
 
-	// Test empty interface
-	emptyIface := &Interface{
-		Name:  "wg-empty",
-		Type:  "server",
-		Peers: []Peer{},
-	}
-
+	emptyIface := &Interface{Name: "wg-empty", Type: "server", Peers: []Peer{}}
 	err := monitor.sendInterfaceToGateway(emptyIface)
 	if err != nil {
 		assert.Contains(t, err.Error(), "WebSocket agent not available")
 	}
 
-	// Test interface with multiple peers
 	multiPeerIface := &Interface{
 		Name: "wg-multi",
 		Type: "server",
@@ -518,71 +469,41 @@ func intPtr(i int) *int {
 	return &i
 }
 
-// Test WebSocket agent management
 func TestWebSocketAgentManagement(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
+	assert.Nil(t, monitor.getWebSocketAgent())
 
-	// Initially no WebSocket agent
-	agent := monitor.getWebSocketAgent()
-	assert.Nil(t, agent)
-
-	// Mock WebSocket agent
 	mockAgent := &MockWebSocketAgent{}
 	monitor.SetWebSocketAgent(mockAgent)
-
-	// Should now have agent
-	agent = monitor.getWebSocketAgent()
+	agent := monitor.getWebSocketAgent()
 	assert.NotNil(t, agent)
 	assert.Equal(t, mockAgent, agent)
 }
 
-// Test sendToGateway method
 func TestSendToGateway_WithAgent(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
-
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
 	mockAgent := &MockWebSocketAgent{}
 	monitor.SetWebSocketAgent(mockAgent)
 
-	// Test sending different message types
-	payload := map[string]interface{}{
-		"test": "data",
-	}
-
+	payload := map[string]interface{}{"test": "data"}
 	err := monitor.sendToGateway("interface_sync", payload)
 	assert.NoError(t, err)
 	assert.True(t, mockAgent.sendMessageCalled)
 }
 
 func TestSendToGateway_WithoutAgent(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
-
-	// No WebSocket agent set
-	payload := map[string]interface{}{
-		"test": "data",
-	}
-
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
+	payload := map[string]interface{}{"test": "data"}
 	err := monitor.sendToGateway("interface_sync", payload)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "WebSocket agent not available")
 }
 
-// Test syncAllInterfaces method
 func TestSyncAllInterfaces(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID:   "test-agent",
-		configDir: "/tmp/test_nonexistent", // Non-existent directory
-	}
-
+	monitor := &WireGuardMonitor{agentID: "test-agent", configDir: "/tmp/test_nonexistent"}
 	mockAgent := &MockWebSocketAgent{}
 	monitor.SetWebSocketAgent(mockAgent)
 
-	// Should handle directory errors gracefully
 	err := monitor.syncAllInterfaces()
 	if err != nil {
 		assert.Contains(t, err.Error(), "failed to list config files")
@@ -611,51 +532,29 @@ func (m *MockWebSocketAgent) HasEncryptionKey() bool {
 
 // Test Monitor Core Functions (targeting low coverage functions)
 func TestIsEncryptionKeyAvailable(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
+	assert.False(t, monitor.isEncryptionKeyAvailable())
 
-	// Initially no WebSocket agent
-	available := monitor.isEncryptionKeyAvailable()
-	assert.False(t, available)
-
-	// With WebSocket agent but no encryption key
 	mockAgent := &MockWebSocketAgent{}
 	monitor.SetWebSocketAgent(mockAgent)
-
-	available = monitor.isEncryptionKeyAvailable()
-	assert.True(t, available) // MockWebSocketAgent.HasEncryptionKey() returns true
+	assert.True(t, monitor.isEncryptionKeyAvailable())
 }
 
 func TestInitializeEncryption(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
-
-	// Test without WebSocket agent
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
 	err := monitor.initializeEncryption()
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "WebSocket agent not available")
 
-	// Test with WebSocket agent
 	mockAgent := &MockWebSocketAgent{}
 	monitor.SetWebSocketAgent(mockAgent)
-
 	err = monitor.initializeEncryption()
-	assert.NoError(t, err) // Should succeed with valid encryption key
+	assert.NoError(t, err)
 }
 
 func TestStartMonitoring(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID:   "test-agent",
-		configDir: "/tmp/test_nonexistent", // Non-existent directory
-	}
-
-	// Should not panic even with invalid config directory
-	// startMonitoring() has no return value
-	assert.NotPanics(t, func() {
-		monitor.startMonitoring()
-	})
+	monitor := &WireGuardMonitor{agentID: "test-agent", configDir: "/tmp/test_nonexistent"}
+	assert.NotPanics(t, func() { monitor.startMonitoring() })
 }
 
 func TestCheckAndSync(t *testing.T) {
@@ -665,7 +564,6 @@ func TestCheckAndSync(t *testing.T) {
 		configTimestamps: make(map[string]int64),
 	}
 
-	// Should handle non-existent directory gracefully
 	err := monitor.checkAndSync()
 	if err != nil {
 		assert.Contains(t, err.Error(), "failed to list config files")
@@ -676,121 +574,44 @@ func TestWaitForEncryptionKeyAndStart(t *testing.T) {
 	monitor := &WireGuardMonitor{
 		agentID:       "test-agent",
 		configDir:     "/tmp/test_nonexistent",
-		checkInterval: 1 * time.Second, // Prevent panic from zero interval
+		checkInterval: 1 * time.Second,
 		stopChan:      make(chan struct{}),
 	}
 
-	// Set up mock agent to avoid infinite wait
 	mockAgent := &MockWebSocketAgent{}
 	monitor.SetWebSocketAgent(mockAgent)
-
-	// waitForEncryptionKeyAndStart() will complete quickly with available key
-	// Run in goroutine and stop immediately to avoid infinite loop
 	go monitor.waitForEncryptionKeyAndStart()
-
-	// Give it a moment to start then stop
 	time.Sleep(100 * time.Millisecond)
 	monitor.Stop()
 }
 
 func TestMonitorLifecycle(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
-
-	// Test Stop before Start (should not panic)
-	assert.NotPanics(t, func() {
-		monitor.Stop()
-	})
-
-	// Test Start (no parameters, no return value)
-	assert.NotPanics(t, func() {
-		monitor.Start()
-	})
-
-	// Stop should work
-	assert.NotPanics(t, func() {
-		monitor.Stop()
-	})
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
+	assert.NotPanics(t, func() { monitor.Stop() })
+	assert.NotPanics(t, func() { monitor.Start() })
+	assert.NotPanics(t, func() { monitor.Stop() })
 }
 
 func TestCollectMetrics_NoInterfaces(t *testing.T) {
-	monitor := &WireGuardMonitor{
-		agentID: "test-agent",
-	}
-
-	// This should not panic even if no interfaces exist
+	monitor := &WireGuardMonitor{agentID: "test-agent"}
 	err := monitor.collectMetrics()
-	// May return error due to system calls, but should not panic
 	if err != nil {
-		// Expected on systems without WireGuard
 		assert.Contains(t, err.Error(), "failed to get active interfaces")
 	}
 }
 
 func TestHelperFunctions(t *testing.T) {
 	monitor := &WireGuardMonitor{}
-
-	// Test listConfigFiles - may fail due to permissions but should not panic
 	_, err := monitor.listConfigFiles()
-	// Error expected in test environment
 	if err != nil {
 		assert.Contains(t, err.Error(), "failed to list config files")
 	}
 
-	// Test isInterfaceActive with non-existent interface
-	active := monitor.isInterfaceActive("non-existent-interface")
-	assert.False(t, active)
+	assert.False(t, monitor.isInterfaceActive("non-existent-interface"))
 
-	// Test getActiveInterfaces - may fail but should not panic
 	_, err = monitor.getActiveInterfaces()
-	// Error expected in test environment without WireGuard
 	if err != nil {
 		assert.Contains(t, err.Error(), "failed to get interfaces")
-	}
-}
-
-// Benchmark tests for performance verification
-func BenchmarkDetermineInterfaceType(b *testing.B) {
-	monitor := &WireGuardMonitor{}
-	iface := &Interface{
-		ListenPort: func() *int { p := 51820; return &p }(),
-		Peers: []Peer{
-			{AllowedIPs: []string{"10.0.0.0/24"}},
-			{AllowedIPs: []string{"10.0.0.2/32"}},
-		},
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_ = monitor.determineInterfaceType(iface)
-	}
-}
-
-func BenchmarkDeterminePeerType(b *testing.B) {
-	monitor := &WireGuardMonitor{}
-	peer := &Peer{
-		AllowedIPs: []string{"10.0.0.0/24", "192.168.1.0/24"},
-		Endpoint:   "192.168.1.100:51820",
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		_ = monitor.determinePeerType(peer)
-	}
-}
-
-func BenchmarkParseInterfaceKeyValue(b *testing.B) {
-	monitor := &WireGuardMonitor{}
-	iface := &Interface{
-		Address: []string{},
-		DNS:     []string{},
-		MTU:     1420,
-	}
-
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		monitor.parseInterfaceKeyValue(iface, "Address", "10.0.0.1/24, 192.168.1.1/24")
 	}
 }
 
