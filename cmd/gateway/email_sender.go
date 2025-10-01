@@ -1,0 +1,204 @@
+package main
+
+import (
+	"bytes"
+	"crypto/tls"
+	"fmt"
+	"log"
+	"net"
+	"net/smtp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// SendEmail sends an email using the specified SMTP configuration
+func (s *EmailService) SendEmail(email *EmailQueueItem, smtpConfig *SMTPConfiguration) error {
+	if smtpConfig.TestMode {
+		log.Printf("TEST MODE: Would send email to %s with subject '%s'", email.ToEmail, email.Subject)
+		return nil
+	}
+
+	// Build message
+	message, err := s.buildEmailMessage(email, smtpConfig)
+	if err != nil {
+		return fmt.Errorf("failed to build email message: %w", err)
+	}
+
+	// Send email
+	err = s.sendSMTPEmail(smtpConfig, email.ToEmail, message)
+	if err != nil {
+		return fmt.Errorf("failed to send email: %w", err)
+	}
+
+	log.Printf("Email sent successfully to %s", email.ToEmail)
+	return nil
+}
+
+// buildEmailMessage builds the email message
+func (s *EmailService) buildEmailMessage(email *EmailQueueItem, smtpConfig *SMTPConfiguration) (string, error) {
+	var buffer bytes.Buffer
+
+	// Headers
+	buffer.WriteString(fmt.Sprintf("From: %s <%s>\r\n", smtpConfig.FromName, smtpConfig.FromEmail))
+	buffer.WriteString(fmt.Sprintf("To: %s", email.ToEmail))
+	if email.ToName != "" {
+		buffer.WriteString(fmt.Sprintf(" <%s>", email.ToName))
+	}
+	buffer.WriteString("\r\n")
+
+	// CC and BCC
+	if len(email.CCEmails) > 0 {
+		buffer.WriteString(fmt.Sprintf("Cc: %s\r\n", strings.Join(email.CCEmails, ", ")))
+	}
+
+	if smtpConfig.ReplyToEmail != "" {
+		buffer.WriteString(fmt.Sprintf("Reply-To: %s\r\n", smtpConfig.ReplyToEmail))
+	}
+
+	buffer.WriteString(fmt.Sprintf("Subject: %s\r\n", email.Subject))
+	buffer.WriteString("MIME-Version: 1.0\r\n")
+
+	// Content
+	if email.HTMLContent != "" && email.TextContent != "" {
+		// Multipart email
+		boundary := fmt.Sprintf("boundary_%s", uuid.New().String())
+		buffer.WriteString(fmt.Sprintf("Content-Type: multipart/alternative; boundary=\"%s\"\r\n\r\n", boundary))
+
+		// Text part
+		buffer.WriteString(fmt.Sprintf("--%s\r\n", boundary))
+		buffer.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n")
+		buffer.WriteString(email.TextContent)
+		buffer.WriteString("\r\n\r\n")
+
+		// HTML part
+		buffer.WriteString(fmt.Sprintf("--%s\r\n", boundary))
+		buffer.WriteString("Content-Type: text/html; charset=utf-8\r\n\r\n")
+		buffer.WriteString(email.HTMLContent)
+		buffer.WriteString("\r\n\r\n")
+
+		buffer.WriteString(fmt.Sprintf("--%s--\r\n", boundary))
+
+	} else if email.HTMLContent != "" {
+		// HTML only
+		buffer.WriteString("Content-Type: text/html; charset=utf-8\r\n\r\n")
+		buffer.WriteString(email.HTMLContent)
+
+	} else {
+		// Text only
+		buffer.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n")
+		buffer.WriteString(email.TextContent)
+	}
+
+	return buffer.String(), nil
+}
+
+// sendSMTPEmail sends email via SMTP (IPv4 only to avoid blocklist issues)
+func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message string) error {
+	// Build server address (IPv6 compatible)
+	serverAddr := net.JoinHostPort(config.SMTPHost, fmt.Sprintf("%d", config.SMTPPort))
+
+	// Create TLS config
+	tlsConfig := &tls.Config{
+		ServerName:         config.SMTPHost,
+		InsecureSkipVerify: !config.VerifySSL,
+	}
+
+	var client *smtp.Client
+	var err error
+
+	switch config.SecurityType {
+	case "SSL":
+		// Direct SSL connection with IPv4 only
+		dialer := &net.Dialer{
+			Timeout: time.Duration(config.ConnectionTimeout) * time.Second,
+		}
+		conn, err := tls.DialWithDialer(dialer, "tcp4", serverAddr, tlsConfig)
+		if err != nil {
+			return fmt.Errorf("failed to connect with SSL: %w", err)
+		}
+		defer conn.Close()
+
+		client, err = smtp.NewClient(conn, config.SMTPHost)
+		if err != nil {
+			return fmt.Errorf("failed to create SMTP client: %w", err)
+		}
+
+	case "STARTTLS":
+		// Plain connection then STARTTLS with IPv4 only
+		dialer := &net.Dialer{
+			Timeout: time.Duration(config.ConnectionTimeout) * time.Second,
+		}
+		conn, err := dialer.Dial("tcp4", serverAddr)
+		if err != nil {
+			return fmt.Errorf("failed to connect to SMTP server: %w", err)
+		}
+
+		client, err = smtp.NewClient(conn, config.SMTPHost)
+		if err != nil {
+			conn.Close()
+			return fmt.Errorf("failed to create SMTP client: %w", err)
+		}
+
+		if err = client.StartTLS(tlsConfig); err != nil {
+			client.Close()
+			return fmt.Errorf("failed to start TLS: %w", err)
+		}
+
+	default:
+		// Plain connection (no encryption) with IPv4 only
+		dialer := &net.Dialer{
+			Timeout: time.Duration(config.ConnectionTimeout) * time.Second,
+		}
+		conn, err := dialer.Dial("tcp4", serverAddr)
+		if err != nil {
+			return fmt.Errorf("failed to connect to SMTP server: %w", err)
+		}
+
+		client, err = smtp.NewClient(conn, config.SMTPHost)
+		if err != nil {
+			conn.Close()
+			return fmt.Errorf("failed to create SMTP client: %w", err)
+		}
+	}
+
+	defer client.Close()
+
+	// Authenticate if credentials provided
+	if config.Username != "" && config.Password != "" {
+		auth := smtp.PlainAuth("", config.Username, config.Password, config.SMTPHost)
+		if err = client.Auth(auth); err != nil {
+			return fmt.Errorf("SMTP authentication failed: %w", err)
+		}
+	}
+
+	// Set sender
+	if err = client.Mail(config.FromEmail); err != nil {
+		return fmt.Errorf("failed to set sender: %w", err)
+	}
+
+	// Set recipient
+	if err = client.Rcpt(toEmail); err != nil {
+		return fmt.Errorf("failed to set recipient: %w", err)
+	}
+
+	// Send message
+	writer, err := client.Data()
+	if err != nil {
+		return fmt.Errorf("failed to get data writer: %w", err)
+	}
+
+	_, err = writer.Write([]byte(message))
+	if err != nil {
+		writer.Close()
+		return fmt.Errorf("failed to write message: %w", err)
+	}
+
+	err = writer.Close()
+	if err != nil {
+		return fmt.Errorf("failed to close message writer: %w", err)
+	}
+
+	return client.Quit()
+}

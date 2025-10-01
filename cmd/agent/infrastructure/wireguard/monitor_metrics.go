@@ -1,0 +1,231 @@
+package wireguard
+
+import (
+	"fmt"
+	"log"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// collectMetrics collects current WireGuard metrics
+func (m *WireGuardMonitor) collectMetrics() error {
+	interfaces, err := m.getActiveInterfaces()
+	if err != nil {
+		return fmt.Errorf("failed to get active interfaces: %w", err)
+	}
+
+	for _, iface := range interfaces {
+		// Get runtime stats from wg show
+		stats, err := m.getInterfaceStats(iface)
+		if err != nil {
+			// log.Printf("Error getting stats for %s: %v", iface, err)
+			continue
+		}
+
+		// Skip database peer metrics update in WebSocket-only mode
+		// Metrics are sent via WebSocket to gateway instead
+
+		// Measure latency to connected peers
+		if err := m.measurePeerLatency(iface); err != nil {
+			// log.Printf("Error measuring latency for %s: %v", iface, err)
+		}
+
+		// Store time series metrics
+		if err := m.storeMetrics(iface, stats); err != nil {
+			// log.Printf("Error storing metrics for %s: %v", iface, err)
+		}
+	}
+
+	return nil
+}
+
+// getActiveInterfaces returns list of active WireGuard interfaces
+func (m *WireGuardMonitor) getActiveInterfaces() ([]string, error) {
+	cmd := exec.Command("sudo", "wg", "show", "interfaces")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get interfaces: %w", err)
+	}
+
+	interfaces := strings.Fields(strings.TrimSpace(string(output)))
+	return interfaces, nil
+}
+
+// getInterfaceStats gets runtime statistics for an interface
+func (m *WireGuardMonitor) getInterfaceStats(interfaceName string) (*InterfaceStats, error) {
+	cmd := exec.Command("sudo", "wg", "show", interfaceName, "dump")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get interface stats: %w", err)
+	}
+
+	stats := &InterfaceStats{
+		Peers: make(map[string]*PeerStats),
+	}
+
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for i, line := range lines {
+		fields := strings.Split(line, "\t")
+
+		if i == 0 {
+			// Interface line: private-key public-key listen-port fwmark
+			if len(fields) >= 2 {
+				stats.PublicKey = fields[1]
+			}
+		} else {
+			// Peer line: public-key preshared-key endpoint allowed-ips latest-handshake rx tx keepalive
+			if len(fields) >= 8 {
+				peer := &PeerStats{
+					Endpoint:    fields[2],
+					ConnectedIP: m.extractIPFromEndpoint(fields[2]),
+				}
+
+				// Parse allowed IPs
+				if fields[3] != "(none)" {
+					peer.AllowedIPs = strings.Split(fields[3], ",")
+				}
+
+				// Parse handshake time
+				if fields[4] != "0" {
+					handshakeUnix, _ := strconv.ParseInt(fields[4], 10, 64)
+					if handshakeUnix > 0 {
+						hs := time.Unix(handshakeUnix, 0)
+						peer.LastHandshake = &hs
+					}
+				}
+
+				// Parse rx/tx bytes
+				peer.RxBytes, _ = strconv.ParseInt(fields[5], 10, 64)
+				peer.TxBytes, _ = strconv.ParseInt(fields[6], 10, 64)
+
+				// Traffic parsing completed
+
+				// Parse keepalive
+				if fields[7] != "off" {
+					if ka, err := strconv.Atoi(fields[7]); err == nil {
+						peer.PersistentKeepalive = &ka
+					}
+				}
+
+				stats.Peers[fields[0]] = peer
+			}
+		}
+	}
+
+	return stats, nil
+}
+
+// collectPeerTrafficMetrics collects individual peer traffic statistics
+func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
+	// Get active interfaces first
+	interfaces, err := m.getActiveInterfaces()
+	if err != nil {
+		return fmt.Errorf("failed to get active interfaces: %w", err)
+	}
+
+	// Collect traffic for each interface
+	for _, interfaceName := range interfaces {
+		stats, err := m.getInterfaceStats(interfaceName)
+		if err != nil {
+			log.Printf("Error getting interface stats for %s: %v", interfaceName, err)
+			continue
+		}
+
+		// Send peer traffic metrics to gateway for timestamp-based storage
+		for peerPublicKey, peer := range stats.Peers {
+			// Send all peers (including those with 0 traffic for status tracking)
+			{
+				// Calculate connection status based on last handshake
+				isConnected := false
+				if peer.LastHandshake != nil {
+					// Consider connected if handshake was within last 3 minutes
+					isConnected = time.Since(*peer.LastHandshake) < 3*time.Minute
+				}
+
+				// Create peer traffic message
+				trafficMessage := GatewayMessage{
+					Type:      "peer_traffic",
+					AgentID:   m.agentID,
+					Timestamp: time.Now(),
+					Data: map[string]interface{}{
+						"interface_name":  interfaceName,
+						"peer_public_key": peerPublicKey,
+						"rx_bytes":        peer.RxBytes,
+						"tx_bytes":        peer.TxBytes,
+						"last_handshake":  peer.LastHandshake,
+						"connected_ip":    peer.ConnectedIP,
+						"is_connected":    isConnected,
+						"timestamp":       time.Now().Unix(),
+					},
+				}
+
+				// Send to gateway via WebSocket
+				if m.wsAgent != nil {
+					if err := m.wsAgent.SendMessage(trafficMessage); err != nil {
+						log.Printf("Error sending peer traffic metrics to gateway: %v", err)
+					}
+				}
+			}
+		}
+	}
+
+	return nil
+}
+
+// updatePeerMetrics updates peer metrics in the database
+// updatePeerMetrics - REMOVED: Agent operates in WebSocket-only mode
+// Peer metrics are sent to gateway via WebSocket (sendInterfaceToGateway)
+func (m *WireGuardMonitor) updatePeerMetrics(interfaceName string, stats *InterfaceStats) error {
+	// WebSocket-only mode: no database operations
+	// Peer metrics are sent to gateway via sendInterfaceToGateway()
+	return nil
+}
+
+// measurePeerLatency measures latency to connected peers
+// measurePeerLatency - REMOVED: Agent operates in WebSocket-only mode
+// Latency measurements are handled by gateway or sent via WebSocket
+func (m *WireGuardMonitor) measurePeerLatency(interfaceName string) error {
+	// WebSocket-only mode: no database operations
+	// Latency measurements can be included in WebSocket metrics
+	return nil
+}
+
+// pingHost pings a host and returns latency in milliseconds
+func (m *WireGuardMonitor) pingHost(host string) float64 {
+	cmd := exec.Command("sudo", "ping", "-c", "3", "-W", "1", host)
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	// Parse average latency from ping output
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "min/avg/max") {
+			// Extract avg value: rtt min/avg/max/mdev = 0.123/0.456/0.789/0.123 ms
+			parts := strings.Split(line, "=")
+			if len(parts) >= 2 {
+				values := strings.TrimSpace(parts[1])
+				values = strings.TrimSuffix(values, " ms")
+				nums := strings.Split(values, "/")
+				if len(nums) >= 2 {
+					if avg, err := strconv.ParseFloat(nums[1], 64); err == nil {
+						return avg
+					}
+				}
+			}
+		}
+	}
+
+	return 0
+}
+
+// storeMetrics - REMOVED: Agent operates in WebSocket-only mode
+// Time series metrics are sent to gateway via WebSocket for centralized storage
+func (m *WireGuardMonitor) storeMetrics(interfaceName string, stats *InterfaceStats) error {
+	// WebSocket-only mode: no database operations
+	// Metrics are sent to gateway via WebSocket for centralized time series storage
+	return nil
+}
