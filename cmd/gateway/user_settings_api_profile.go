@@ -1,0 +1,122 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"log"
+	"net/http"
+)
+
+// GetUserProfile retrieves user profile information
+func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Request) {
+	// Get user claims from context
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		log.Printf("ERROR: Failed to get user claims from context")
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	userID := claims.UserID
+
+	// Query user profile from database (include all fields needed by frontend)
+	query := `
+		SELECT u.id, u.email, u.first_name, u.last_name, u.avatar, u.role, u.is_active,
+		       u.mfa_enabled, u.totp_enabled, u.passkey_enabled,
+		       (SELECT COUNT(*) FROM user_oauth_accounts WHERE user_id = u.id AND account_status = 'active') > 0 as oauth_enabled,
+		       u.created_at, u.updated_at
+		FROM users u
+		WHERE u.id = $1
+	`
+
+	var profile UserProfile
+	var avatar sql.NullString
+	err := api.getDB().QueryRow(query, userID).Scan(
+		&profile.ID,
+		&profile.Email,
+		&profile.FirstName,
+		&profile.LastName,
+		&avatar,
+		&profile.Role,
+		&profile.IsActive,
+		&profile.MFAEnabled,
+		&profile.TOTPEnabled,
+		&profile.PasskeyEnabled,
+		&profile.OAuthEnabled,
+		&profile.CreatedAt,
+		&profile.UpdatedAt,
+	)
+
+	// Handle nullable avatar
+	if avatar.Valid {
+		profile.Avatar = avatar.String
+	}
+
+	// Set default values for fields not in database
+	profile.Username = "" // Username not stored in users table
+	profile.JobTitle = "" // Job title not stored in users table
+
+	if err != nil {
+		log.Printf("ERROR: Failed to query user profile: %v", err)
+		http.Error(w, "Failed to load profile", http.StatusInternalServerError)
+		return
+	}
+
+	// Return profile data
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"data":    profile,
+	})
+}
+
+// UpdateUserProfile updates user profile information
+func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Request) {
+	// Get user claims from context
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		log.Printf("ERROR: Failed to get user claims from context")
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	userID := claims.UserID
+
+	// Parse request body
+	var profile UserProfile
+	if err := json.NewDecoder(r.Body).Decode(&profile); err != nil {
+		log.Printf("ERROR: Failed to decode profile data: %v", err)
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Update user profile in database (only fields that exist)
+	query := `
+		UPDATE users
+		SET first_name = $1, last_name = $2, email = $3, updated_at = NOW()
+		WHERE id = $4
+	`
+
+	_, err := api.getDB().Exec(query,
+		profile.FirstName,
+		profile.LastName,
+		profile.Email,
+		userID,
+	)
+
+	if err != nil {
+		log.Printf("ERROR: Failed to update user profile: %v", err)
+		http.Error(w, "Failed to update profile", http.StatusInternalServerError)
+		return
+	}
+
+	// Log successful update
+	log.Printf("Updated profile for user %s", userID)
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Profile updated successfully",
+	})
+}

@@ -1,0 +1,136 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"time"
+)
+
+// updateJWTSecret updates the JWT secret in configuration
+func (api *SecurityRotationAPI) updateJWTSecret(newSecret string) error {
+	// Update the JWT secret in the gateway's auth service
+	if api.gateway != nil && api.gateway.authManager != nil {
+		// Update the auth service with new JWT secret
+		err := api.gateway.authManager.UpdateJWTSecret(newSecret)
+		if err != nil {
+			return fmt.Errorf("failed to update auth service JWT secret: %w", err)
+		}
+		log.Printf("INFO: Auth service JWT secret updated and sessions invalidated")
+	}
+
+	// Update the configuration file (privycs.json)
+	err := api.updateConfigurationFile(newSecret)
+	if err != nil {
+		return fmt.Errorf("failed to update configuration file: %w", err)
+	}
+
+	log.Printf("INFO: JWT secret updated successfully in configuration")
+	return nil
+}
+
+// updateConfigurationFile updates the JWT secret in privycs.json
+func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error {
+	configPath := "config/privycs.json"
+
+	// Read current configuration
+	configData, err := os.ReadFile(configPath)
+	if err != nil {
+		return fmt.Errorf("failed to read config file: %w", err)
+	}
+
+	// Parse JSON
+	var config map[string]interface{}
+	if err := json.Unmarshal(configData, &config); err != nil {
+		return fmt.Errorf("failed to parse config JSON: %w", err)
+	}
+
+	// Update JWT secret in security section
+	if security, ok := config["security"].(map[string]interface{}); ok {
+		security["jwt_secret"] = newSecret
+	} else {
+		// Create security section if it doesn't exist
+		config["security"] = map[string]interface{}{
+			"jwt_secret": newSecret,
+		}
+	}
+
+	// Write back to file with proper formatting
+	updatedData, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal updated config: %w", err)
+	}
+
+	// Write to file
+	if err := os.WriteFile(configPath, updatedData, 0644); err != nil {
+		return fmt.Errorf("failed to write config file: %w", err)
+	}
+
+	log.Printf("INFO: Configuration file updated with new JWT secret")
+	return nil
+}
+
+// updateDatabasePasswordInConfig updates the privycs.json file with new database password
+func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPassword string) error {
+	// First try to read from config/privycs.json, then privycs.json
+	configPaths := []string{"config/privycs.json", "privycs.json"}
+	var configPath string
+	var configData []byte
+	var err error
+
+	for _, path := range configPaths {
+		configData, err = os.ReadFile(path)
+		if err == nil {
+			configPath = path
+			break
+		}
+	}
+
+	if err != nil {
+		return fmt.Errorf("failed to read configuration file: %w", err)
+	}
+
+	// Parse JSON
+	var config map[string]interface{}
+	if err := json.Unmarshal(configData, &config); err != nil {
+		return fmt.Errorf("failed to parse config JSON: %w", err)
+	}
+
+	// Update database password in database section
+	if database, ok := config["database"].(map[string]interface{}); ok {
+		// Verify that the username matches before updating
+		if currentUser, exists := database["username"].(string); exists && currentUser == username {
+			database["password"] = newPassword
+			log.Printf("INFO: Updated database password for user %s in configuration", username)
+		} else if !exists {
+			return fmt.Errorf("database username not found in configuration")
+		} else {
+			return fmt.Errorf("username mismatch: config has %s, rotation request for %s", currentUser, username)
+		}
+	} else {
+		return fmt.Errorf("database section not found in configuration")
+	}
+
+	// Write back to file with proper formatting
+	updatedData, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal updated config: %w", err)
+	}
+
+	// Create backup before writing
+	backupPath := configPath + ".backup." + time.Now().Format("20060102-150405")
+	if err := os.WriteFile(backupPath, configData, 0644); err != nil {
+		log.Printf("WARNING: Failed to create config backup: %v", err)
+	} else {
+		log.Printf("INFO: Configuration backup created: %s", backupPath)
+	}
+
+	// Write to file
+	if err := os.WriteFile(configPath, updatedData, 0644); err != nil {
+		return fmt.Errorf("failed to write config file: %w", err)
+	}
+
+	log.Printf("INFO: Configuration file %s updated with new database password", configPath)
+	return nil
+}
