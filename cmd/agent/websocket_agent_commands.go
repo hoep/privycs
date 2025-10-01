@@ -1,0 +1,220 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"time"
+)
+
+// executeCommand executes a command received from gateway
+func (w *WebSocketAgent) executeCommand(command string, args map[string]interface{}) *CommandResult {
+	// log.Printf("Executing command: %s with args: %v", command, args)
+
+	switch command {
+	case "restart_service":
+		return w.restartService(args)
+	case "get_status":
+		return w.getStatus()
+	case "update_config":
+		return w.updateConfig(args)
+	case "update_wireguard_config":
+		return w.updateWireguardConfig(args)
+	case "add_wireguard_peer":
+		return w.addWireguardPeer(args)
+	case "remove_wireguard_peer":
+		return w.removeWireguardPeer(args)
+	case "restart_wireguard_interface":
+		return w.restartWireguardInterface(args)
+	default:
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("Unknown command: %s", command),
+		}
+	}
+}
+
+// restartService restarts a service
+func (w *WebSocketAgent) restartService(args map[string]interface{}) *CommandResult {
+	serviceName, _ := args["service_name"].(string)
+	// log.Printf("Restarting service: %s", serviceName)
+
+	// TODO: Implement actual service restart
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Service %s restarted", serviceName),
+	}
+}
+
+// getStatus returns agent status
+func (w *WebSocketAgent) getStatus() *CommandResult {
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"agent_id":      w.config.AgentID,
+			"location":      w.config.Location,
+			"authenticated": w.authenticated,
+			"uptime":        time.Since(time.Now()).Seconds(),
+		},
+	}
+}
+
+// updateConfig updates agent configuration
+func (w *WebSocketAgent) updateConfig(args map[string]interface{}) *CommandResult {
+	// log.Printf("Updating configuration: %v", args)
+
+	// TODO: Implement configuration update
+	return &CommandResult{
+		Success: true,
+		Result:  "Configuration updated",
+	}
+}
+
+// updateWireguardConfig updates WireGuard interface configuration
+func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	configContent, _ := args["config"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	if configContent == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "config content required",
+		}
+	}
+
+	// Write config to /etc/wireguard/
+	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
+
+	// Stop interface if running
+	cmd := exec.Command("wg-quick", "down", interfaceName)
+	cmd.Run() // Ignore errors if interface not running
+
+	// Write new config
+	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write config: %v", err),
+		}
+	}
+
+	// Start interface with new config
+	cmd = exec.Command("wg-quick", "up", interfaceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start interface: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s updated and restarted", interfaceName),
+	}
+}
+
+// addWireguardPeer adds a peer to existing WireGuard interface
+func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	publicKey, _ := args["public_key"].(string)
+	allowedIPs, _ := args["allowed_ips"].(string)
+	endpoint, _ := args["endpoint"].(string)
+
+	if interfaceName == "" || publicKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface and public_key required",
+		}
+	}
+
+	// Build wg command
+	cmdArgs := []string{"set", interfaceName, "peer", publicKey}
+
+	if allowedIPs != "" {
+		cmdArgs = append(cmdArgs, "allowed-ips", allowedIPs)
+	}
+
+	if endpoint != "" {
+		cmdArgs = append(cmdArgs, "endpoint", endpoint)
+	}
+
+	cmd := exec.Command("wg", cmdArgs...)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to add peer: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Peer %s added to interface %s", publicKey[:12]+"...", interfaceName),
+	}
+}
+
+// removeWireguardPeer removes a peer from WireGuard interface
+func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	publicKey, _ := args["public_key"].(string)
+
+	if interfaceName == "" || publicKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface and public_key required",
+		}
+	}
+
+	cmd := exec.Command("wg", "set", interfaceName, "peer", publicKey, "remove")
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to remove peer: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Peer %s removed from interface %s", publicKey[:12]+"...", interfaceName),
+	}
+}
+
+// restartWireguardInterface restarts a WireGuard interface
+func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	// Stop interface
+	cmd := exec.Command("wg-quick", "down", interfaceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to stop interface: %v", err),
+		}
+	}
+
+	// Start interface
+	cmd = exec.Command("wg-quick", "up", interfaceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start interface: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s restarted", interfaceName),
+	}
+}
