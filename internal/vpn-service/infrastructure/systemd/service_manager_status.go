@@ -1,0 +1,120 @@
+package systemd
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// GetServiceStatus gets the status of a systemd service
+func (sm *ServiceManager) GetServiceStatus(ctx context.Context, serviceName string) (*ServiceInfo, error) {
+	// Check cache first
+	if service := sm.getCachedService(serviceName); service != nil {
+		// Refresh if older than 30 seconds
+		if time.Since(service.ActiveTime) < 30*time.Second {
+			return service, nil
+		}
+	}
+
+	cmd := exec.CommandContext(ctx, "systemctl", "show", serviceName, "--no-page")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get service status: %w", err)
+	}
+
+	service, err := sm.parseServiceShow(serviceName, string(output))
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse service status: %w", err)
+	}
+
+	// Update cache
+	sm.updateServiceInCache(serviceName, service)
+
+	return service, nil
+}
+
+// IsServiceEnabled checks if a service is enabled
+func (sm *ServiceManager) IsServiceEnabled(ctx context.Context, serviceName string) (bool, error) {
+	cmd := exec.CommandContext(ctx, "systemctl", "is-enabled", serviceName)
+	output, err := cmd.CombinedOutput()
+
+	if err != nil {
+		// is-enabled returns non-zero for disabled services
+		outputStr := strings.TrimSpace(string(output))
+		if outputStr == "disabled" || outputStr == "masked" {
+			return false, nil
+		}
+		return false, fmt.Errorf("failed to check service enabled status: %w", err)
+	}
+
+	outputStr := strings.TrimSpace(string(output))
+	return outputStr == "enabled" || outputStr == "static", nil
+}
+
+// IsServiceActive checks if a service is active
+func (sm *ServiceManager) IsServiceActive(ctx context.Context, serviceName string) (bool, error) {
+	cmd := exec.CommandContext(ctx, "systemctl", "is-active", serviceName)
+	output, err := cmd.CombinedOutput()
+
+	if err != nil {
+		// is-active returns non-zero for inactive services
+		outputStr := strings.TrimSpace(string(output))
+		if outputStr == "inactive" || outputStr == "failed" {
+			return false, nil
+		}
+		return false, fmt.Errorf("failed to check service active status: %w", err)
+	}
+
+	outputStr := strings.TrimSpace(string(output))
+	return outputStr == "active", nil
+}
+
+// ReloadSystemdDaemon reloads the systemd daemon configuration
+func (sm *ServiceManager) ReloadSystemdDaemon(ctx context.Context) (*ServiceOperation, error) {
+	start := time.Now()
+
+	cmd := exec.CommandContext(ctx, "systemctl", "daemon-reload")
+	output, err := cmd.CombinedOutput()
+
+	op := &ServiceOperation{
+		Service:   "systemd",
+		Operation: "daemon-reload",
+		Success:   err == nil,
+		Duration:  time.Since(start),
+		Output:    string(output),
+		Timestamp: time.Now(),
+	}
+
+	if err != nil {
+		op.Error = err.Error()
+		return op, err
+	}
+
+	return op, nil
+}
+
+// GetServiceJournalLogs gets the journal logs for a service
+func (sm *ServiceManager) GetServiceJournalLogs(ctx context.Context, serviceName string, lines int) ([]string, error) {
+	args := []string{"journalctl", "-u", serviceName, "--no-page"}
+	if lines > 0 {
+		args = append(args, "-n", strconv.Itoa(lines))
+	}
+
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get journal logs: %w", err)
+	}
+
+	var logs []string
+	scanner := bufio.NewScanner(strings.NewReader(string(output)))
+	for scanner.Scan() {
+		logs = append(logs, scanner.Text())
+	}
+
+	return logs, nil
+}
