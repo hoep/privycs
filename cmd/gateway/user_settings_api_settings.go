@@ -31,6 +31,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 			us.timezone,
 			us.week_start,
 			us.session_timeout,
+			COALESCE(us.session_timeout_is_custom, false),
 			us.two_factor_enabled,
 			us.login_notifications,
 			us.email_notifications,
@@ -54,6 +55,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	var settings UserSettings
 	var emailNotificationsJSON []byte
 	var sessionTimeout sql.NullInt32
+	var sessionTimeoutIsCustom sql.NullBool
 
 	err := api.getDB().QueryRow(query, userID).Scan(
 		&settings.ID,
@@ -65,6 +67,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		&settings.Timezone,
 		&settings.WeekStart,
 		&sessionTimeout,
+		&sessionTimeoutIsCustom,
 		&settings.TwoFactorEnabled,
 		&settings.LoginNotifications,
 		&emailNotificationsJSON,
@@ -140,6 +143,12 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 			settings.SessionTimeout = &timeout
 		} else {
 			settings.SessionTimeout = nil // never timeout
+		}
+
+		// Handle session_timeout_is_custom flag
+		if sessionTimeoutIsCustom.Valid {
+			isCustom := sessionTimeoutIsCustom.Bool
+			settings.SessionTimeoutIsCustom = &isCustom
 		}
 	}
 

@@ -261,31 +261,39 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 		}
 	}
 
-	// Get user's session timeout preference from user_settings (no hardcoded defaults)
+	// Get user's session timeout preference from user_settings
 	var sessionTimeout sql.NullInt32
+	var isCustom sql.NullBool
 	timeoutErr := as.getDB().QueryRow(`
-		SELECT us.session_timeout
+		SELECT us.session_timeout, COALESCE(us.session_timeout_is_custom, false)
 		FROM user_settings us
 		WHERE us.user_id = $1
-	`, user.ID).Scan(&sessionTimeout)
+	`, user.ID).Scan(&sessionTimeout, &isCustom)
 
-	// If no settings exist, create them with a reasonable default
+	// If no settings exist, create them with role-based default
 	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
-		// Create default settings for user if they don't exist
+		// Get role-based default timeout
+		defaultTimeout := getSessionTimeoutForRole(user.Role)
+
+		// Create default settings for user
 		_, err := as.getDB().Exec(`
-			INSERT INTO user_settings (user_id, session_timeout)
-			VALUES ($1, $2)
-			ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
+			INSERT INTO user_settings (user_id, session_timeout, session_timeout_is_custom)
+			VALUES ($1, $2, false)
+			ON CONFLICT (user_id) DO UPDATE SET
+				session_timeout = EXCLUDED.session_timeout,
+				session_timeout_is_custom = EXCLUDED.session_timeout_is_custom
 			WHERE user_settings.session_timeout IS NULL
-		`, user.ID, 30)
+		`, user.ID, defaultTimeout)
 		if err != nil {
 			log.Printf("Warning: Failed to create default settings for user %s: %v", user.ID, err)
 		}
-		sessionTimeout = sql.NullInt32{Int32: 30, Valid: true}
+		sessionTimeout = sql.NullInt32{Int32: defaultTimeout, Valid: true}
+		isCustom = sql.NullBool{Bool: false, Valid: true}
 	} else if timeoutErr != nil {
 		log.Printf("Error: Failed to get session timeout for user %s: %v", user.ID, timeoutErr)
-		// Use a minimal timeout for safety if database error
-		sessionTimeout = sql.NullInt32{Int32: 5, Valid: true}
+		// Use role-based default for safety if database error
+		defaultTimeout := getSessionTimeoutForRole(user.Role)
+		sessionTimeout = sql.NullInt32{Int32: defaultTimeout, Valid: true}
 	}
 
 	// Extract the actual timeout value
@@ -454,6 +462,24 @@ func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent str
 
 	as.LogAuthEvent(userID, email, "logout", ipAddress, userAgent, true, "User logged out")
 	return nil
+}
+
+// getSessionTimeoutForRole returns the default session timeout in minutes for a given role
+// Following security best practices:
+// - Standard users: 5 minutes (very secure, suitable for quick VPN config access)
+// - Admins: 720 minutes (12 hours, balances security with productivity)
+// - Super admins: 240 minutes (4 hours, higher privileges require shorter sessions)
+func getSessionTimeoutForRole(role string) int32 {
+	switch role {
+	case "super_admin":
+		return 240 // 4 hours
+	case "admin":
+		return 720 // 12 hours
+	case "user":
+		return 5 // 5 minutes
+	default:
+		return 5 // Conservative default for unknown roles
+	}
 }
 
 // Helper methods for database operations will continue in the next part...

@@ -474,18 +474,6 @@
                               <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                             </svg>
 
-                            <!-- Microsoft Icon -->
-                            <svg
-                              v-else-if="provider.provider_type === 'microsoft'"
-                              class="w-6 h-6"
-                              viewBox="0 0 24 24"
-                            >
-                              <path fill="#F25022" d="M1 1h10v10H1z"/>
-                              <path fill="#00A4EF" d="M13 1h10v10H13z"/>
-                              <path fill="#7FBA00" d="M1 13h10v10H1z"/>
-                              <path fill="#FFB900" d="M13 13h10v10H13z"/>
-                            </svg>
-
                             <!-- GitHub Icon -->
                             <svg
                               v-else-if="provider.provider_type === 'github'"
@@ -920,18 +908,6 @@
                         <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                       </svg>
 
-                      <!-- Microsoft Icon -->
-                      <svg
-                        v-else-if="providerForm.provider_type === 'microsoft'"
-                        class="h-5 w-5 mr-3"
-                        viewBox="0 0 24 24"
-                      >
-                        <path fill="#F25022" d="M1 1h10v10H1z"/>
-                        <path fill="#00A4EF" d="M13 1h10v10H13z"/>
-                        <path fill="#7FBA00" d="M1 13h10v10H1z"/>
-                        <path fill="#FFB900" d="M13 13h10v10H13z"/>
-                      </svg>
-
                       <!-- GitHub Icon -->
                       <svg
                         v-else-if="providerForm.provider_type === 'github'"
@@ -940,6 +916,34 @@
                         viewBox="0 0 24 24"
                       >
                         <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                      </svg>
+
+                      <!-- GitLab Icon -->
+                      <svg
+                        v-else-if="providerForm.provider_type === 'gitlab'"
+                        class="h-5 w-5 mr-3"
+                        viewBox="0 0 24 24"
+                      >
+                        <path fill="#FC6D26" d="M23.6 9.6l-.1-.3L20.5.6c-.1-.3-.3-.5-.6-.6-.3-.1-.6 0-.8.2-.2.2-.3.5-.3.7l-2 6.2H7.2L5.2.9c-.1-.3-.2-.5-.4-.7-.2-.2-.5-.3-.8-.2-.3.1-.5.3-.6.6L.4 9.3l-.1.3c-.5 1.5-.2 3.1.8 4.4L12 23.5l10.9-9.5c1-1.3 1.3-2.9.7-4.4z"/>
+                      </svg>
+
+                      <!-- Discord Icon -->
+                      <svg
+                        v-else-if="providerForm.provider_type === 'discord'"
+                        class="h-5 w-5 mr-3"
+                        viewBox="0 0 24 24"
+                      >
+                        <path fill="#5865F2" d="M20.3 4.5c-1.6-.7-3.3-1.3-5-1.5-.2.4-.5.9-.6 1.3-1.9-.3-3.8-.3-5.6 0-.2-.4-.4-.9-.7-1.3-1.7.3-3.4.8-5 1.5C.5 8.8-.3 13 .1 17.1c2.1 1.6 4.2 2.5 6.2 3.1.5-.7.9-1.4 1.3-2.2-.7-.3-1.4-.6-2-1 .2-.1.3-.3.5-.4 3.9 1.8 8.1 1.8 12 0 .2.1.3.3.5.4-.7.4-1.3.7-2 1 .4.8.8 1.5 1.3 2.2 2.1-.6 4.1-1.5 6.2-3.1.5-4.8-.9-8.9-3.8-12.6zM8 14.8c-1.3 0-2.3-1.2-2.3-2.6s1-2.6 2.3-2.6c1.3 0 2.3 1.2 2.3 2.6 0 1.5-1 2.6-2.3 2.6zm8 0c-1.3 0-2.3-1.2-2.3-2.6s1-2.6 2.3-2.6c1.3 0 2.3 1.2 2.3 2.6 0 1.5-1 2.6-2.3 2.6z"/>
+                      </svg>
+
+                      <!-- Apple Icon -->
+                      <svg
+                        v-else-if="providerForm.provider_type === 'apple'"
+                        class="h-5 w-5 mr-3 text-text"
+                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path d="M17.6 13.8c0-2.8 2.3-4.2 2.4-4.2-1.3-1.9-3.3-2.2-4-2.2-1.7-.2-3.3 1-4.2 1-.9 0-2.2-1-3.6-1-1.9 0-3.6 1.1-4.6 2.7-2 3.5-.5 8.6 1.4 11.4 1 1.4 2.1 2.9 3.6 2.8 1.4-.1 2-1 3.6-1s2.2.9 3.6.9c1.5 0 2.5-1.3 3.4-2.7 1.1-1.6 1.5-3.2 1.5-3.3-.1 0-2.8-1.1-2.8-4.4zm-2.6-7.7c.8-1 1.3-2.4 1.2-3.8-1.1 0-2.5.8-3.3 1.7-.7.8-1.3 2.1-1.1 3.4 1.2.1 2.4-.6 3.2-1.3z"/>
                       </svg>
 
                       <!-- Default Key Icon -->
@@ -990,18 +994,6 @@
                             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                           </svg>
 
-                          <!-- Microsoft Icon -->
-                          <svg
-                            v-else-if="type.value === 'microsoft'"
-                            class="h-5 w-5 mr-3"
-                            viewBox="0 0 24 24"
-                          >
-                            <path fill="#F25022" d="M1 1h10v10H1z"/>
-                            <path fill="#00A4EF" d="M13 1h10v10H13z"/>
-                            <path fill="#7FBA00" d="M1 13h10v10H1z"/>
-                            <path fill="#FFB900" d="M13 13h10v10H13z"/>
-                          </svg>
-
                           <!-- GitHub Icon -->
                           <svg
                             v-else-if="type.value === 'github'"
@@ -1010,6 +1002,34 @@
                             viewBox="0 0 24 24"
                           >
                             <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+                          </svg>
+
+                          <!-- GitLab Icon -->
+                          <svg
+                            v-else-if="type.value === 'gitlab'"
+                            class="h-5 w-5 mr-3"
+                            viewBox="0 0 24 24"
+                          >
+                            <path fill="#FC6D26" d="M23.6 9.6l-.1-.3L20.5.6c-.1-.3-.3-.5-.6-.6-.3-.1-.6 0-.8.2-.2.2-.3.5-.3.7l-2 6.2H7.2L5.2.9c-.1-.3-.2-.5-.4-.7-.2-.2-.5-.3-.8-.2-.3.1-.5.3-.6.6L.4 9.3l-.1.3c-.5 1.5-.2 3.1.8 4.4L12 23.5l10.9-9.5c1-1.3 1.3-2.9.7-4.4z"/>
+                          </svg>
+
+                          <!-- Discord Icon -->
+                          <svg
+                            v-else-if="type.value === 'discord'"
+                            class="h-5 w-5 mr-3"
+                            viewBox="0 0 24 24"
+                          >
+                            <path fill="#5865F2" d="M20.3 4.5c-1.6-.7-3.3-1.3-5-1.5-.2.4-.5.9-.6 1.3-1.9-.3-3.8-.3-5.6 0-.2-.4-.4-.9-.7-1.3-1.7.3-3.4.8-5 1.5C.5 8.8-.3 13 .1 17.1c2.1 1.6 4.2 2.5 6.2 3.1.5-.7.9-1.4 1.3-2.2-.7-.3-1.4-.6-2-1 .2-.1.3-.3.5-.4 3.9 1.8 8.1 1.8 12 0 .2.1.3.3.5.4-.7.4-1.3.7-2 1 .4.8.8 1.5 1.3 2.2 2.1-.6 4.1-1.5 6.2-3.1.5-4.8-.9-8.9-3.8-12.6zM8 14.8c-1.3 0-2.3-1.2-2.3-2.6s1-2.6 2.3-2.6c1.3 0 2.3 1.2 2.3 2.6 0 1.5-1 2.6-2.3 2.6zm8 0c-1.3 0-2.3-1.2-2.3-2.6s1-2.6 2.3-2.6c1.3 0 2.3 1.2 2.3 2.6 0 1.5-1 2.6-2.3 2.6z"/>
+                          </svg>
+
+                          <!-- Apple Icon -->
+                          <svg
+                            v-else-if="type.value === 'apple'"
+                            :class="[active ? 'text-white' : 'text-text', 'h-5 w-5 mr-3']"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path d="M17.6 13.8c0-2.8 2.3-4.2 2.4-4.2-1.3-1.9-3.3-2.2-4-2.2-1.7-.2-3.3 1-4.2 1-.9 0-2.2-1-3.6-1-1.9 0-3.6 1.1-4.6 2.7-2 3.5-.5 8.6 1.4 11.4 1 1.4 2.1 2.9 3.6 2.8 1.4-.1 2-1 3.6-1s2.2.9 3.6.9c1.5 0 2.5-1.3 3.4-2.7 1.1-1.6 1.5-3.2 1.5-3.3-.1 0-2.8-1.1-2.8-4.4zm-2.6-7.7c.8-1 1.3-2.4 1.2-3.8-1.1 0-2.5.8-3.3 1.7-.7.8-1.3 2.1-1.1 3.4 1.2.1 2.4-.6 3.2-1.3z"/>
                           </svg>
 
                           <!-- Default Key Icon -->
@@ -1084,13 +1104,11 @@
               </p>
               <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-2">
                 <code class="text-sm text-gray-900 dark:text-gray-100 break-all">
-                  {{ editingProvider?.id
-                    ? `https://app.privycs.com/api/v1/oauth/callback/${editingProvider.id}`
-                    : 'https://app.privycs.com/api/v1/oauth/callback/{provider_id}' }}
+                  https://app.privycs.com/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
                 </code>
               </div>
-              <p v-if="!editingProvider" class="text-xs text-blue-600 dark:text-blue-400 mt-2">
-                The provider ID will be generated after creating this provider.
+              <p v-if="!editingProvider && providerForm.id" class="text-xs text-blue-600 dark:text-blue-400 mt-2">
+                Use this callback URL when configuring your OAuth provider. The ID will be assigned upon saving.
               </p>
             </div>
 
@@ -1447,18 +1465,45 @@ const availableProviderTypes = [
     }
   },
   {
-    value: 'microsoft',
-    label: 'Microsoft',
-    auth_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-    token_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-    user_info_url: 'https://graph.microsoft.com/v1.0/me',
-    default_scopes: ['openid', 'email', 'profile'],
-    icon_url: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjEiIGhlaWdodD0iMjEiIHZpZXdCb3g9IjAgMCAyMSAyMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGZpbGw9IiNGMjUwMjIiIGQ9Ik0xIDFoOXY5SDF6Ii8+PHBhdGggZmlsbD0iIzdGQkEwMCIgZD0iTTExIDFoOXY5aC05eiIvPjxwYXRoIGZpbGw9IiMwMEE0RUYiIGQ9Ik0xIDExaDl2OWgtOXoiLz48cGF0aCBmaWxsPSIjRkZCOTAwIiBkPSJNMTEgMTFoOXY5aC05eiIvPjwvZz48L3N2Zz4=',
-    button_style: 'microsoft', // Microsoft official style
+    value: 'gitlab',
+    label: 'GitLab',
+    auth_url: 'https://gitlab.com/oauth/authorize',
+    token_url: 'https://gitlab.com/oauth/token',
+    user_info_url: 'https://gitlab.com/api/v4/user',
+    default_scopes: ['read_user', 'email'],
+    button_style: 'gitlab',
     brand_colors: {
-      background: '#FFFFFF',
-      border: '#8C8C8C',
-      text: '#5E5E5E'
+      background: '#FC6D26',
+      border: '#FC6D26',
+      text: '#FFFFFF'
+    }
+  },
+  {
+    value: 'discord',
+    label: 'Discord',
+    auth_url: 'https://discord.com/api/oauth2/authorize',
+    token_url: 'https://discord.com/api/oauth2/token',
+    user_info_url: 'https://discord.com/api/users/@me',
+    default_scopes: ['identify', 'email'],
+    button_style: 'discord',
+    brand_colors: {
+      background: '#5865F2',
+      border: '#5865F2',
+      text: '#FFFFFF'
+    }
+  },
+  {
+    value: 'apple',
+    label: 'Apple',
+    auth_url: 'https://appleid.apple.com/auth/authorize',
+    token_url: 'https://appleid.apple.com/auth/token',
+    user_info_url: 'https://appleid.apple.com/.well-known/openid-configuration',
+    default_scopes: ['openid', 'email', 'name'],
+    button_style: 'apple',
+    brand_colors: {
+      background: '#000000',
+      border: '#000000',
+      text: '#FFFFFF'
     }
   },
   { value: 'custom', label: 'Custom OAuth Provider', auth_url: '', token_url: '', user_info_url: '', default_scopes: [] }
@@ -1705,7 +1750,18 @@ const loadOAuthProviders = async () => {
 const openAddProviderModal = () => {
   editingProvider.value = null
   resetProviderForm()
+  // Generate temporary provider ID for callback URL display
+  providerForm.id = generateTemporaryId()
   showProviderModal.value = true
+}
+
+// Generate a temporary UUID-like ID for new providers
+const generateTemporaryId = () => {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0
+    const v = c === 'x' ? r : (r & 0x3 | 0x8)
+    return v.toString(16)
+  })
 }
 
 const editProvider = (provider) => {

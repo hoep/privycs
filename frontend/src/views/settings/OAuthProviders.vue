@@ -208,10 +208,10 @@
                           >
                             <option value="">Select provider type</option>
                             <option value="google">Google</option>
-                            <option value="microsoft">Microsoft</option>
                             <option value="github">GitHub</option>
                             <option value="gitlab">GitLab</option>
                             <option value="discord">Discord</option>
+                            <option value="apple">Apple</option>
                             <option value="custom">Custom OAuth 2.0</option>
                           </select>
                         </div>
@@ -619,14 +619,14 @@ const providerDefaults = {
     button_text: 'Sign in with Google',
     button_color: '#4285F4'
   },
-  microsoft: {
-    name: 'Microsoft',
-    auth_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
-    token_url: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
-    user_info_url: 'https://graph.microsoft.com/v1.0/me',
-    scopes: ['openid', 'email', 'profile'],
-    button_text: 'Sign in with Microsoft',
-    button_color: '#0078D4'
+  apple: {
+    name: 'Apple',
+    auth_url: 'https://appleid.apple.com/auth/authorize',
+    token_url: 'https://appleid.apple.com/auth/token',
+    user_info_url: 'https://appleid.apple.com/.well-known/openid-configuration',
+    scopes: ['openid', 'email', 'name'],
+    button_text: 'Sign in with Apple',
+    button_color: '#000000'
   },
   github: {
     name: 'GitHub',

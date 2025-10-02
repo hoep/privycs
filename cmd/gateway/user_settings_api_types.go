@@ -15,7 +15,8 @@ type UserSettings struct {
 	TimeFormat           string                 `json:"time_format"`
 	Timezone             string                 `json:"timezone"`
 	WeekStart            string                 `json:"week_start"`
-	SessionTimeout       *int                   `json:"session_timeout"` // nil means never
+	SessionTimeout         *int                   `json:"session_timeout"`          // nil means never
+	SessionTimeoutIsCustom *bool                  `json:"session_timeout_is_custom"` // true if manually set by user
 	TwoFactorEnabled     bool                   `json:"two_factor_enabled"`
 	LoginNotifications   bool                   `json:"login_notifications"`
 	EmailNotifications   map[string]interface{} `json:"email_notifications"`

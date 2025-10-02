@@ -936,8 +936,11 @@ const sessionTimeout = computed({
   set: (value) => {
     const numValue = value === 'never' ? null : parseInt(value)
     settings.value.session_timeout = numValue
-    // Auto-save when changed
-    saveSettings({ session_timeout: numValue })
+    // Auto-save when changed and mark as custom (user manually changed it)
+    saveSettings({
+      session_timeout: numValue,
+      session_timeout_is_custom: true
+    })
   }
 })
 

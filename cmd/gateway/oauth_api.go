@@ -416,6 +416,10 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/login?error=oauth_error&message=email_verification_required", http.StatusTemporaryRedirect)
 			return
 		}
+		if err.Error() == "user account is disabled" {
+			http.Redirect(w, r, "/login?error=account_disabled&message=user+account+is+disabled", http.StatusTemporaryRedirect)
+			return
+		}
 		http.Redirect(w, r, "/login?error=oauth_error&message=authentication_failed", http.StatusTemporaryRedirect)
 		return
 	}

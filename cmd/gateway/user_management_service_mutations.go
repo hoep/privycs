@@ -86,6 +86,46 @@ func (s *UserManagementService) UpdateUserRole(userID, role, currentUserID strin
 		return sql.ErrNoRows
 	}
 
+	// Update session timeout to role default if user has not customized it
+	// This ensures that role changes automatically adjust security posture
+	err = s.updateSessionTimeoutForRoleChange(userID, role)
+	if err != nil {
+		// Log warning but don't fail the role update
+		log.Printf("Warning: Failed to update session timeout after role change for user %s: %v", userID, err)
+	}
+
+	return nil
+}
+
+// updateSessionTimeoutForRoleChange updates the session timeout for a user when their role changes
+// Only updates if the user has not customized their session timeout (session_timeout_is_custom = false)
+func (s *UserManagementService) updateSessionTimeoutForRoleChange(userID, newRole string) error {
+	// Get role-based default timeout
+	var defaultTimeout int32
+	switch newRole {
+	case "super_admin":
+		defaultTimeout = 240 // 4 hours
+	case "admin":
+		defaultTimeout = 720 // 12 hours
+	case "user":
+		defaultTimeout = 5 // 5 minutes
+	default:
+		defaultTimeout = 5 // Conservative default
+	}
+
+	// Update session timeout only if not customized by user
+	query := `
+		UPDATE user_settings
+		SET session_timeout = $1, updated_at = NOW()
+		WHERE user_id = $2
+		AND (session_timeout_is_custom = false OR session_timeout_is_custom IS NULL)
+	`
+	_, err := s.db.Exec(query, defaultTimeout, userID)
+	if err != nil {
+		return fmt.Errorf("failed to update session timeout: %w", err)
+	}
+
+	log.Printf("Updated session timeout to %d minutes for user %s (role: %s, non-custom settings)", defaultTimeout, userID, newRole)
 	return nil
 }
 

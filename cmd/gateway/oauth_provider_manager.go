@@ -11,6 +11,47 @@ import (
 	"github.com/google/uuid"
 )
 
+// parseProviderRow parses a single provider row from database
+func parseProviderRow(rows *sql.Rows) (*OAuthProvider, error) {
+	var provider OAuthProvider
+	var scopesJSON string
+	var additionalParamsJSON, iconURL, createdBy sql.NullString
+
+	err := rows.Scan(
+		&provider.ID, &provider.Name, &provider.ProviderType, &provider.ClientID,
+		&provider.AuthURL, &provider.TokenURL, &provider.UserInfoURL,
+		&scopesJSON, &additionalParamsJSON, &provider.ButtonText, &provider.ButtonColor,
+		&iconURL, &provider.DisplayOrder, &provider.Enabled,
+		&provider.AllowRegistration, &provider.AutoLinkAccounts,
+		&provider.RequireEmailVerification, &provider.PKCEEnabled, &provider.StateVerification,
+		&provider.CreatedAt, &provider.UpdatedAt, &createdBy,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan OAuth provider: %w", err)
+	}
+
+	if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
+		log.Printf("Warning: failed to parse scopes for provider %s: %v", provider.ID, err)
+		provider.Scopes = []string{}
+	}
+
+	if additionalParamsJSON.Valid && additionalParamsJSON.String != "" {
+		if err := json.Unmarshal([]byte(additionalParamsJSON.String), &provider.AdditionalParams); err != nil {
+			log.Printf("Warning: failed to parse additional params for provider %s: %v", provider.ID, err)
+		}
+	}
+
+	if iconURL.Valid {
+		provider.IconURL = iconURL.String
+	}
+
+	if createdBy.Valid {
+		provider.CreatedBy = createdBy.String
+	}
+
+	return &provider, nil
+}
+
 // GetProviders retrieves all OAuth providers
 func (s *OAuthProviderService) GetProviders(enabledOnly bool) ([]*OAuthProvider, error) {
 	db := s.connectionPool.GetDB()
@@ -38,44 +79,11 @@ func (s *OAuthProviderService) GetProviders(enabledOnly bool) ([]*OAuthProvider,
 
 	var providers []*OAuthProvider
 	for rows.Next() {
-		var provider OAuthProvider
-		var scopesJSON string
-		var additionalParamsJSON, iconURL, createdBy sql.NullString
-
-		err := rows.Scan(
-			&provider.ID, &provider.Name, &provider.ProviderType, &provider.ClientID,
-			&provider.AuthURL, &provider.TokenURL, &provider.UserInfoURL,
-			&scopesJSON, &additionalParamsJSON, &provider.ButtonText, &provider.ButtonColor,
-			&iconURL, &provider.DisplayOrder, &provider.Enabled,
-			&provider.AllowRegistration, &provider.AutoLinkAccounts,
-			&provider.RequireEmailVerification, &provider.PKCEEnabled, &provider.StateVerification,
-			&provider.CreatedAt, &provider.UpdatedAt, &createdBy,
-		)
+		provider, err := parseProviderRow(rows)
 		if err != nil {
-			return nil, fmt.Errorf("failed to scan OAuth provider: %w", err)
+			return nil, err
 		}
-
-		// Parse JSON fields
-		if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
-			log.Printf("Warning: failed to parse scopes for provider %s: %v", provider.ID, err)
-			provider.Scopes = []string{}
-		}
-
-		if additionalParamsJSON.Valid && additionalParamsJSON.String != "" {
-			if err := json.Unmarshal([]byte(additionalParamsJSON.String), &provider.AdditionalParams); err != nil {
-				log.Printf("Warning: failed to parse additional params for provider %s: %v", provider.ID, err)
-			}
-		}
-
-		if iconURL.Valid {
-			provider.IconURL = iconURL.String
-		}
-
-		if createdBy.Valid {
-			provider.CreatedBy = createdBy.String
-		}
-
-		providers = append(providers, &provider)
+		providers = append(providers, provider)
 	}
 
 	return providers, nil
@@ -141,42 +149,66 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 	return &provider, nil
 }
 
-// CreateProvider creates a new OAuth provider
-func (s *OAuthProviderService) CreateProvider(provider *OAuthProvider, createdByUserID string) error {
-	if provider.Name == "" || provider.ProviderType == "" || provider.ClientID == "" {
-		return fmt.Errorf("name, provider_type, and client_id are required")
+// validateAndSetProviderID validates frontend UUID or generates new one
+func validateAndSetProviderID(provider *OAuthProvider) {
+	if provider.ID != "" {
+		if _, err := uuid.Parse(provider.ID); err != nil {
+			log.Printf("Warning: Invalid UUID provided by frontend (%s), generating new one", provider.ID)
+			provider.ID = uuid.New().String()
+		} else {
+			log.Printf("Using frontend-provided UUID for OAuth provider: %s", provider.ID)
+		}
+	} else {
+		provider.ID = uuid.New().String()
 	}
+}
 
-	// For now, store client secret as plain text (TODO: implement proper encryption)
-	encryptedSecret := provider.ClientSecret
-	keyID := "default-key"
-
-	// Generate ID
-	provider.ID = uuid.New().String()
-	provider.CreatedAt = time.Now()
-	provider.UpdatedAt = time.Now()
-	provider.CreatedBy = createdByUserID
-
-	// Default values
+// setProviderDefaults sets default values for optional fields
+func setProviderDefaults(provider *OAuthProvider) {
 	if provider.ButtonText == "" {
 		provider.ButtonText = fmt.Sprintf("Sign in with %s", provider.Name)
 	}
 	if provider.ButtonColor == "" {
 		provider.ButtonColor = "#000000"
 	}
+}
 
-	// Serialize JSON fields
-	scopesJSON, err := json.Marshal(provider.Scopes)
+// marshalProviderJSON marshals provider JSON fields
+func marshalProviderJSON(provider *OAuthProvider) (scopesJSON, additionalParamsJSON []byte, err error) {
+	scopesJSON, err = json.Marshal(provider.Scopes)
 	if err != nil {
-		return fmt.Errorf("failed to marshal scopes: %w", err)
+		return nil, nil, fmt.Errorf("failed to marshal scopes: %w", err)
 	}
 
-	var additionalParamsJSON []byte
 	if provider.AdditionalParams != nil {
 		additionalParamsJSON, err = json.Marshal(provider.AdditionalParams)
 		if err != nil {
-			return fmt.Errorf("failed to marshal additional params: %w", err)
+			return nil, nil, fmt.Errorf("failed to marshal additional params: %w", err)
 		}
+	}
+
+	return scopesJSON, additionalParamsJSON, nil
+}
+
+// CreateProvider creates a new OAuth provider
+func (s *OAuthProviderService) CreateProvider(provider *OAuthProvider, createdByUserID string) error {
+	if provider.Name == "" || provider.ProviderType == "" || provider.ClientID == "" {
+		return fmt.Errorf("name, provider_type, and client_id are required")
+	}
+
+	encryptedSecret := provider.ClientSecret
+	keyID := "default-key"
+
+	validateAndSetProviderID(provider)
+	provider.CreatedAt = time.Now()
+	provider.UpdatedAt = time.Now()
+	provider.CreatedBy = createdByUserID
+
+	setProviderDefaults(provider)
+
+	scopesJSON, additionalParamsJSON, err := marshalProviderJSON(provider)
+	if err != nil {
+		return err
 	}
 
 	db := s.connectionPool.GetDB()
@@ -210,43 +242,12 @@ func (s *OAuthProviderService) CreateProvider(provider *OAuthProvider, createdBy
 	return nil
 }
 
-// UpdateProvider updates an existing OAuth provider
-func (s *OAuthProviderService) UpdateProvider(providerID string, updates *OAuthProvider, updatedByUserID string) error {
-	// Get existing provider
-	existing, err := s.GetProvider(providerID)
-	if err != nil {
-		return fmt.Errorf("failed to get existing provider: %w", err)
-	}
-
-	// For now, store client secret as plain text (TODO: implement proper encryption)
-	var encryptedSecret, keyID string
-	if updates.ClientSecret != "" && updates.ClientSecret != existing.ClientSecret {
-		encryptedSecret = updates.ClientSecret
-		keyID = "default-key"
-	}
-
-	// Serialize JSON fields
-	scopesJSON, err := json.Marshal(updates.Scopes)
-	if err != nil {
-		return fmt.Errorf("failed to marshal scopes: %w", err)
-	}
-
-	var additionalParamsJSON []byte
-	if updates.AdditionalParams != nil {
-		additionalParamsJSON, err = json.Marshal(updates.AdditionalParams)
-		if err != nil {
-			return fmt.Errorf("failed to marshal additional params: %w", err)
-		}
-	}
-
-	db := s.connectionPool.GetDB()
-
-	var query string
-	var args []interface{}
+// buildUpdateQuery builds SQL query and args for provider update
+func buildUpdateQuery(providerID string, updates *OAuthProvider, encryptedSecret, keyID string,
+	scopesJSON, additionalParamsJSON []byte, updatedByUserID string) (string, []interface{}) {
 
 	if encryptedSecret != "" {
-		// Update with new client secret
-		query = `
+		query := `
 			UPDATE oauth_providers SET
 				name = $2, provider_type = $3, client_id = $4, client_secret_encrypted = $5,
 				encryption_key_id = $6, auth_url = $7, token_url = $8, user_info_url = $9,
@@ -256,7 +257,7 @@ func (s *OAuthProviderService) UpdateProvider(providerID string, updates *OAuthP
 				state_verification = $21, updated_at = $22, updated_by = $23
 			WHERE id = $1
 		`
-		args = []interface{}{
+		args := []interface{}{
 			providerID, updates.Name, updates.ProviderType, updates.ClientID,
 			encryptedSecret, keyID, updates.AuthURL, updates.TokenURL, updates.UserInfoURL,
 			string(scopesJSON), string(additionalParamsJSON), updates.ButtonText, updates.ButtonColor,
@@ -264,26 +265,50 @@ func (s *OAuthProviderService) UpdateProvider(providerID string, updates *OAuthP
 			updates.AutoLinkAccounts, updates.RequireEmailVerification, updates.PKCEEnabled,
 			updates.StateVerification, time.Now(), updatedByUserID,
 		}
-	} else {
-		// Update without changing client secret
-		query = `
-			UPDATE oauth_providers SET
-				name = $2, provider_type = $3, client_id = $4, auth_url = $5, token_url = $6,
-				user_info_url = $7, scopes = $8, additional_params = $9, button_text = $10,
-				button_color = $11, icon_url = $12, display_order = $13, enabled = $14,
-				allow_registration = $15, auto_link_accounts = $16, require_email_verification = $17,
-				pkce_enabled = $18, state_verification = $19, updated_at = $20, updated_by = $21
-			WHERE id = $1
-		`
-		args = []interface{}{
-			providerID, updates.Name, updates.ProviderType, updates.ClientID,
-			updates.AuthURL, updates.TokenURL, updates.UserInfoURL,
-			string(scopesJSON), string(additionalParamsJSON), updates.ButtonText, updates.ButtonColor,
-			updates.IconURL, updates.DisplayOrder, updates.Enabled, updates.AllowRegistration,
-			updates.AutoLinkAccounts, updates.RequireEmailVerification, updates.PKCEEnabled,
-			updates.StateVerification, time.Now(), updatedByUserID,
-		}
+		return query, args
 	}
+
+	query := `
+		UPDATE oauth_providers SET
+			name = $2, provider_type = $3, client_id = $4, auth_url = $5, token_url = $6,
+			user_info_url = $7, scopes = $8, additional_params = $9, button_text = $10,
+			button_color = $11, icon_url = $12, display_order = $13, enabled = $14,
+			allow_registration = $15, auto_link_accounts = $16, require_email_verification = $17,
+			pkce_enabled = $18, state_verification = $19, updated_at = $20, updated_by = $21
+		WHERE id = $1
+	`
+	args := []interface{}{
+		providerID, updates.Name, updates.ProviderType, updates.ClientID,
+		updates.AuthURL, updates.TokenURL, updates.UserInfoURL,
+		string(scopesJSON), string(additionalParamsJSON), updates.ButtonText, updates.ButtonColor,
+		updates.IconURL, updates.DisplayOrder, updates.Enabled, updates.AllowRegistration,
+		updates.AutoLinkAccounts, updates.RequireEmailVerification, updates.PKCEEnabled,
+		updates.StateVerification, time.Now(), updatedByUserID,
+	}
+	return query, args
+}
+
+// UpdateProvider updates an existing OAuth provider
+func (s *OAuthProviderService) UpdateProvider(providerID string, updates *OAuthProvider, updatedByUserID string) error {
+	existing, err := s.GetProvider(providerID)
+	if err != nil {
+		return fmt.Errorf("failed to get existing provider: %w", err)
+	}
+
+	var encryptedSecret, keyID string
+	if updates.ClientSecret != "" && updates.ClientSecret != existing.ClientSecret {
+		encryptedSecret = updates.ClientSecret
+		keyID = "default-key"
+	}
+
+	scopesJSON, additionalParamsJSON, err := marshalProviderJSON(updates)
+	if err != nil {
+		return err
+	}
+
+	db := s.connectionPool.GetDB()
+	query, args := buildUpdateQuery(providerID, updates, encryptedSecret, keyID,
+		scopesJSON, additionalParamsJSON, updatedByUserID)
 
 	result, err := db.Exec(query, args...)
 	if err != nil {

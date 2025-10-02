@@ -413,9 +413,9 @@ export const useAuthStore = defineStore('auth', () => {
       const { apiRequest } = await import('@/config/api')
       const response = await apiRequest('/api/v1/user/profile')
 
-      if (response.success && response.data) {
-        user.value = response.data
-        localStorage.setItem('user', JSON.stringify(response.data))
+      if (response.success && response.profile) {
+        user.value = response.profile
+        localStorage.setItem('user', JSON.stringify(response.profile))
 
         // Set up expiration timer for loaded token
         setTokenExpirationTimer(storedToken)
