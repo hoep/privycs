@@ -120,6 +120,37 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsDatabase))))).Methods("POST", "OPTIONS")
+	// WireGuard Interface Management API endpoints (authenticated)
+	router.HandleFunc("/api/v1/interfaces",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetInterfaces))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetInterface))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleCreateInterface))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleUpdateInterface))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleDeleteInterface))))).Methods("DELETE", "OPTIONS")
+
 	router.HandleFunc("/api/v1/config/privycs/network",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(

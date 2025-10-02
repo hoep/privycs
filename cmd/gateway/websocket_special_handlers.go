@@ -25,8 +25,32 @@ func (g *Gateway) handleAgentHeartbeat(agent *AgentConnection, msg GatewayMessag
 
 // handleAgentCommandResponse processes command responses from agents
 func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg GatewayMessage) {
-	log.Printf("Command response from %s: %v", agent.ID, msg.Data)
-	// TODO: Store command response and notify requestor
+	requestID := msg.RequestID
+	if requestID == "" {
+		log.Printf("WARNING: Command response from %s missing request_id", agent.ID)
+		return
+	}
+
+	log.Printf("Command response from %s for request %s: success=%v",
+		agent.ID, requestID, msg.Data["success"])
+
+	// Find pending command channel
+	g.pendingCommandsMutex.RLock()
+	responseChan, exists := g.pendingCommands[requestID]
+	g.pendingCommandsMutex.RUnlock()
+
+	if !exists {
+		log.Printf("WARNING: No pending command found for request %s from agent %s", requestID, agent.ID)
+		return
+	}
+
+	// Send response to waiting goroutine (non-blocking)
+	select {
+	case responseChan <- &msg:
+		logger.Debug("Command response delivered for request %s", requestID)
+	default:
+		log.Printf("WARNING: Response channel full or closed for request %s", requestID)
+	}
 }
 
 // handleAgentStatus processes status updates from agents

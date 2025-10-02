@@ -56,6 +56,9 @@ type Gateway struct {
 	oauthService *OAuthProviderService
 	emailService *EmailService
 	shutdownCh   chan struct{}
+	// Command response tracking for agent commands
+	pendingCommands      map[string]chan *GatewayMessage
+	pendingCommandsMutex sync.RWMutex
 }
 
 // GatewayConfig holds gateway configuration

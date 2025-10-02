@@ -26,6 +26,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.removeWireguardPeer(args)
 	case "restart_wireguard_interface":
 		return w.restartWireguardInterface(args)
+	case "stop_wireguard_interface":
+		return w.stopWireguardInterface(args)
 	default:
 		return &CommandResult{
 			Success: false,
@@ -216,5 +218,41 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 	return &CommandResult{
 		Success: true,
 		Result:  fmt.Sprintf("WireGuard interface %s restarted", interfaceName),
+	}
+}
+
+// stopWireguardInterface stops a WireGuard interface
+func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	// Stop interface
+	cmd := exec.Command("wg-quick", "down", interfaceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to stop interface: %v", err),
+		}
+	}
+
+	// Remove config file
+	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
+	if err := os.Remove(configPath); err != nil {
+		// Non-fatal - interface is stopped even if config removal fails
+		return &CommandResult{
+			Success: true,
+			Result:  fmt.Sprintf("WireGuard interface %s stopped (config file removal failed: %v)", interfaceName, err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s stopped and removed", interfaceName),
 	}
 }
