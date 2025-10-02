@@ -51,9 +51,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 		timeFilter = "'1970-01-01'" // Unix epoch
 	}
 
-	// Query combined events from both tables
-	// Note: peer_activity_events table is currently not populated,
-	// so this will mainly return interface events until peer tracking is implemented
+	// Query combined events from peer, interface, and system activity tables
 	query := `
 		SELECT
 			'interface' as type,
@@ -66,7 +64,10 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 			'' as peer_endpoint,
 			'' as disconnect_reason,
 			triggered_by,
-			success
+			success,
+			'' as actor_username,
+			'' as target_name,
+			'info' as severity
 		FROM interface_control_events
 		WHERE event_timestamp >= ` + timeFilter + `
 
@@ -83,8 +84,31 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 			peer_endpoint,
 			disconnect_reason,
 			'' as triggered_by,
-			true as success
+			true as success,
+			'' as actor_username,
+			'' as target_name,
+			'info' as severity
 		FROM peer_activity_events
+		WHERE event_timestamp >= ` + timeFilter + `
+
+		UNION ALL
+
+		SELECT
+			'system' as type,
+			event_id,
+			event_type,
+			COALESCE(target_name, '') as interface_name,
+			COALESCE(actor_id, '') as agent_id,
+			event_timestamp,
+			'' as peer_key,
+			'' as peer_endpoint,
+			COALESCE(error_message, '') as disconnect_reason,
+			COALESCE(actor_type, '') as triggered_by,
+			success,
+			COALESCE(actor_username, '') as actor_username,
+			COALESCE(target_name, '') as target_name,
+			COALESCE(severity, 'info') as severity
+		FROM system_activity_events
 		WHERE event_timestamp >= ` + timeFilter + `
 
 		ORDER BY event_timestamp DESC
@@ -103,6 +127,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var evt ActivityEvent
 		var eventType, triggeredBy, peerKey, peerEndpoint, disconnectReason string
+		var actorUsername, targetName, severity string
 		var success bool
 
 		err := rows.Scan(
@@ -117,6 +142,9 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 			&disconnectReason,
 			&triggeredBy,
 			&success,
+			&actorUsername,
+			&targetName,
+			&severity,
 		)
 		if err != nil {
 			continue
@@ -131,6 +159,9 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 			evt.DisconnectReason = disconnectReason
 		} else if evt.Type == "interface" {
 			evt.TriggeredBy = triggeredBy
+			evt.Success = success
+		} else if evt.Type == "system" {
+			evt.TriggeredBy = actorUsername
 			evt.Success = success
 		}
 

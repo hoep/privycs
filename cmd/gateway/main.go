@@ -199,6 +199,9 @@ func main() {
 	startTime := time.Now()
 	logger.Info("Received shutdown signal, starting graceful shutdown")
 
+	// Log gateway stopped event
+	gateway.LogGatewayStopped()
+
 	// Graceful shutdown
 	if err := gateway.Stop(); err != nil {
 		logger.Error("Error during shutdown: %v", err)

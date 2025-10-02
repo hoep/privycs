@@ -275,15 +275,15 @@
         <RealtimeMetricsPanel />
       </div>
 
-      <!-- Real-time Alerts Panel -->
+      <!-- Live Activity - Real-time System, Peer & Interface Events -->
       <div class="mb-8">
-        <RealtimeAlertsPanel :metrics="currentMetrics" />
+        <LiveActivityCard />
       </div>
 
       <!-- Enhanced Main Content Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-        <!-- Active Servers - 2 columns -->
-        <div class="lg:col-span-2 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
+      <div class="grid grid-cols-1 gap-8 mb-8">
+        <!-- Active Servers - Full width -->
+        <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
           <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
             <div class="flex items-center justify-between">
               <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">

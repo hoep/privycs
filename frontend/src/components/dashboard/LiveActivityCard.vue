@@ -51,7 +51,7 @@
           <div
             :class="[
               'flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium',
-              getActivityColor(activity.event_type)
+              getActivityColor(activity.event_type, activity.severity)
             ]"
           >
             <component :is="getActivityIcon(activity.type, activity.event_type)" class="h-4 w-4" />
@@ -93,7 +93,19 @@ import {
   ArrowUpIcon,
   ArrowDownIcon,
   ArrowPathIcon,
-  GlobeAltIcon
+  GlobeAltIcon,
+  PlayIcon,
+  StopIcon,
+  UserPlusIcon,
+  UserMinusIcon,
+  LockClosedIcon,
+  LockOpenIcon,
+  ArrowRightOnRectangleIcon,
+  ArrowLeftOnRectangleIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
+  ServerIcon,
+  ComputerDesktopIcon
 } from '@heroicons/vue/24/outline'
 
 // State
@@ -175,32 +187,169 @@ const handlePeerActivityUpdate = (data) => {
   }
 }
 
-// Activity helpers
-const getActivityIcon = (type, eventType) => {
-  if (type === 'peer') {
-    return eventType === 'connected' ? SignalIcon : SignalSlashIcon
-  } else {
-    if (eventType === 'state_change_up' || eventType === 'start') return ArrowUpIcon
-    if (eventType === 'state_change_down' || eventType === 'stop') return ArrowDownIcon
-    if (eventType === 'restart') return ArrowPathIcon
-    return GlobeAltIcon
+// Handle system activity updates via WebSocket
+const handleSystemActivityUpdate = (data) => {
+  console.log('[LiveActivity] System activity update:', data)
+
+  // Create system activity event from WebSocket data
+  const newActivity = {
+    id: `ws_system_${Date.now()}_${Math.random()}`,
+    type: 'system',
+    event_type: data.event_type,
+    event_category: data.event_category,
+    interface_name: data.target_name || data.actor_username || '',
+    agent_id: data.actor_id || '',
+    timestamp: new Date(data.event_timestamp * 1000),
+    severity: data.severity || 'info',
+    actor_username: data.actor_username,
+    target_name: data.target_name,
+    success: data.success
+  }
+
+  // Add to beginning of list
+  activities.value.unshift(newActivity)
+
+  // Keep only recent 20 events
+  if (activities.value.length > 20) {
+    activities.value = activities.value.slice(0, 20)
   }
 }
 
-const getActivityColor = (eventType) => {
-  if (eventType === 'connected' || eventType === 'state_change_up' || eventType === 'start') {
-    return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
+// Activity helpers
+const getActivityIcon = (type, eventType) => {
+  // System events
+  if (type === 'system') {
+    // Service events
+    if (eventType === 'gateway_started' || eventType === 'agent_connected') return PlayIcon
+    if (eventType === 'gateway_stopped' || eventType === 'agent_disconnected') return StopIcon
+
+    // Auth events
+    if (eventType === 'user_login') return ArrowRightOnRectangleIcon
+    if (eventType === 'user_logout') return ArrowLeftOnRectangleIcon
+    if (eventType === 'user_login_failed') return ExclamationTriangleIcon
+
+    // User management events
+    if (eventType === 'user_created') return UserPlusIcon
+    if (eventType === 'user_deleted') return UserMinusIcon
+    if (eventType === 'user_disabled') return LockClosedIcon
+    if (eventType === 'user_enabled') return LockOpenIcon
+
+    // VPN management events
+    if (eventType === 'interface_created' || eventType === 'peer_created') return UserPlusIcon
+    if (eventType === 'interface_deleted' || eventType === 'peer_deleted') return UserMinusIcon
+    if (eventType === 'interface_started') return PlayIcon
+    if (eventType === 'interface_stopped') return StopIcon
+
+    return InformationCircleIcon
   }
-  if (eventType === 'disconnected' || eventType === 'state_change_down' || eventType === 'stop') {
+
+  // Peer events
+  if (type === 'peer') {
+    return eventType === 'connected' ? SignalIcon : SignalSlashIcon
+  }
+
+  // Interface events
+  if (eventType === 'state_change_up' || eventType === 'start') return ArrowUpIcon
+  if (eventType === 'state_change_down' || eventType === 'stop') return ArrowDownIcon
+  if (eventType === 'restart') return ArrowPathIcon
+
+  return GlobeAltIcon
+}
+
+const getActivityColor = (eventType, severity) => {
+  // Use severity for system events
+  if (severity === 'critical' || severity === 'error') {
     return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
   }
-  if (eventType === 'restart') {
+  if (severity === 'warning') {
+    return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+  }
+
+  // Success events (green)
+  if (eventType === 'connected' || eventType === 'state_change_up' || eventType === 'start' ||
+      eventType === 'gateway_started' || eventType === 'agent_connected' || eventType === 'user_login' ||
+      eventType === 'user_created' || eventType === 'user_enabled' ||
+      eventType === 'interface_created' || eventType === 'peer_created') {
+    return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
+  }
+
+  // Warning/Stop events (red)
+  if (eventType === 'disconnected' || eventType === 'state_change_down' || eventType === 'stop' ||
+      eventType === 'gateway_stopped' || eventType === 'agent_disconnected' || eventType === 'user_logout' ||
+      eventType === 'user_deleted' || eventType === 'user_disabled' || eventType === 'user_login_failed' ||
+      eventType === 'interface_deleted' || eventType === 'peer_deleted') {
+    return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+  }
+
+  // Info events (blue)
+  if (eventType === 'restart' || eventType === 'user_role_changed' ||
+      eventType === 'interface_updated' || eventType === 'peer_updated') {
     return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
   }
+
   return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
 }
 
 const getActivityMessage = (activity) => {
+  // System events
+  if (activity.type === 'system') {
+    // Service events
+    if (activity.event_type === 'gateway_started') return 'Gateway started'
+    if (activity.event_type === 'gateway_stopped') return 'Gateway stopped'
+    if (activity.event_type === 'agent_connected') {
+      return `Agent connected${activity.agent_id ? ': ' + activity.agent_id : ''}`
+    }
+    if (activity.event_type === 'agent_disconnected') {
+      return `Agent disconnected${activity.agent_id ? ': ' + activity.agent_id : ''}`
+    }
+
+    // Auth events
+    if (activity.event_type === 'user_login') {
+      return `User logged in${activity.actor_username ? ': ' + activity.actor_username : ''}`
+    }
+    if (activity.event_type === 'user_logout') {
+      return `User logged out${activity.actor_username ? ': ' + activity.actor_username : ''}`
+    }
+    if (activity.event_type === 'user_login_failed') {
+      return 'Login attempt failed'
+    }
+
+    // User management events
+    if (activity.event_type === 'user_created') {
+      return `User created${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+    if (activity.event_type === 'user_deleted') {
+      return `User deleted${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+    if (activity.event_type === 'user_disabled') {
+      return `User disabled${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+    if (activity.event_type === 'user_enabled') {
+      return `User enabled${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+    if (activity.event_type === 'user_role_changed') {
+      return `User role changed${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+
+    // VPN management events
+    if (activity.event_type === 'interface_created') {
+      return `Interface created${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+    if (activity.event_type === 'interface_deleted') {
+      return `Interface deleted${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+    if (activity.event_type === 'peer_created') {
+      return `Peer created${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+    if (activity.event_type === 'peer_deleted') {
+      return `Peer deleted${activity.target_name ? ': ' + activity.target_name : ''}`
+    }
+
+    // Default system event message
+    return activity.event_type.replace(/_/g, ' ')
+  }
+
+  // Peer events
   if (activity.type === 'peer') {
     if (activity.event_type === 'connected') {
       return `Peer connected${activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}`
@@ -209,23 +358,15 @@ const getActivityMessage = (activity) => {
       const reason = activity.disconnect_reason ? ` (${activity.disconnect_reason})` : ''
       return `Peer disconnected${activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}${reason}`
     }
-  } else {
-    if (activity.event_type === 'state_change_up') {
-      return 'Interface came up'
-    }
-    if (activity.event_type === 'state_change_down') {
-      return 'Interface went down'
-    }
-    if (activity.event_type === 'start') {
-      return 'Interface started'
-    }
-    if (activity.event_type === 'stop') {
-      return 'Interface stopped'
-    }
-    if (activity.event_type === 'restart') {
-      return 'Interface restarted'
-    }
   }
+
+  // Interface events
+  if (activity.event_type === 'state_change_up') return 'Interface came up'
+  if (activity.event_type === 'state_change_down') return 'Interface went down'
+  if (activity.event_type === 'start') return 'Interface started'
+  if (activity.event_type === 'stop') return 'Interface stopped'
+  if (activity.event_type === 'restart') return 'Interface restarted'
+
   return activity.event_type
 }
 
@@ -247,16 +388,19 @@ onMounted(() => {
   // Load initial data
   loadActivity()
 
-  // Subscribe to peer activity updates
-  const unsubscribePeer = on('peer_activity_update', handlePeerActivityUpdate)
-
-  // Connect to WebSocket and listen for activity events
+  // Connect to WebSocket
   connect()
-  const unsubscribe = on('interface_status_update', handleInterfaceStatusUpdate)
+
+  // Subscribe to activity updates
+  const unsubscribePeer = on('peer_activity_update', handlePeerActivityUpdate)
+  const unsubscribeInterface = on('interface_status_update', handleInterfaceStatusUpdate)
+  const unsubscribeSystem = on('system_activity_update', handleSystemActivityUpdate)
 
   // Cleanup on unmount
   onUnmounted(() => {
-    unsubscribe()
+    unsubscribePeer()
+    unsubscribeInterface()
+    unsubscribeSystem()
     disconnect()
   })
 })

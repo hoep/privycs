@@ -8,6 +8,9 @@ import (
 
 // Start starts the gateway server
 func (g *Gateway) Start() error {
+	// Log gateway startup event
+	g.LogGatewayStarted()
+
 	// Start system alerts monitoring
 	if g.alertsGenerator != nil {
 		g.alertsGenerator.StartMonitoring()

@@ -19,6 +19,9 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	logger.LogAgentConnected(agent.ID, agent.Location, "unknown")
 	logger.Debug("Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
 
+	// Log system activity event for agent connection
+	g.LogAgentConnected(agent.ID, agent.Location)
+
 	// Update SystemMetricsChecker with new agent count
 	if g.systemMetricsChecker != nil {
 		g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
@@ -70,6 +73,9 @@ func (g *Gateway) UnregisterAgent(agentID string) {
 		// Enhanced event logging for agent disconnection
 		logger.LogAgentDisconnected(agent.ID, "unregistered", connectedDuration)
 		logger.Debug("Agent unregistered - ID=%s, Total agents=%d", agentID, len(g.agents)-1)
+
+		// Log system activity event for agent disconnection
+		g.LogAgentDisconnected(agent.ID, agent.Location, "connection closed")
 
 		// Flush any remaining metrics
 		metrics := agent.GetAndClearMetrics()

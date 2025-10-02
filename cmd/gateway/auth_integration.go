@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"time"
 )
@@ -389,7 +390,30 @@ func (g *Gateway) AuthLogin(req LoginRequest, ipAddress, userAgent string) (*Log
 		return nil, fmt.Errorf("authentication service not available")
 	}
 
-	return authService.Login(req, ipAddress, userAgent)
+	// Perform login
+	loginResp, err := authService.Login(req, ipAddress, userAgent)
+
+	// Parse IP address for logging
+	ip := parseIPAddress(ipAddress)
+
+	// Log login attempt
+	if err != nil || !loginResp.Success {
+		// Failed login
+		g.LogUserLogin("unknown", req.Email, ip, "", false)
+		return loginResp, err
+	}
+
+	// Successful login - extract session ID from token
+	sessionID := ""
+	if loginResp.Token != "" {
+		claims, err := authService.ValidateToken(loginResp.Token)
+		if err == nil {
+			sessionID = claims.SessionID
+		}
+	}
+	g.LogUserLogin(loginResp.User.ID, loginResp.User.Email, ip, sessionID, true)
+
+	return loginResp, nil
 }
 
 // AuthLogout logs out a user session
@@ -403,7 +427,28 @@ func (g *Gateway) AuthLogout(sessionID, userID, email, ipAddress, userAgent stri
 		return fmt.Errorf("authentication service not available")
 	}
 
-	return authService.Logout(sessionID, userID, email, ipAddress, userAgent)
+	// Perform logout
+	err := authService.Logout(sessionID, userID, email, ipAddress, userAgent)
+
+	// Log logout event
+	g.LogUserLogout(userID, email, sessionID)
+
+	return err
+}
+
+// Helper function to parse IP address string to net.IP
+func parseIPAddress(ipStr string) net.IP {
+	if ipStr == "" {
+		return nil
+	}
+	// Strip port if present (format: "IP:port")
+	host, _, err := net.SplitHostPort(ipStr)
+	if err == nil {
+		ipStr = host
+	}
+	// Parse IP address using net package
+	ip := net.ParseIP(ipStr)
+	return ip
 }
 
 // AuthChangePassword changes a user's password

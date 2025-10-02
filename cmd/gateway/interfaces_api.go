@@ -14,27 +14,27 @@ import (
 
 // InterfaceResponse represents a WireGuard interface with peers
 type InterfaceResponse struct {
-	ID              int                  `json:"id"`
-	AgentID         string               `json:"agent_id"`
-	InterfaceName   string               `json:"interface_name"`
-	InterfaceType   string               `json:"interface_type"`
-	ListenPort      *int                 `json:"listen_port"`
-	PublicKey       string               `json:"public_key"`
-	Address         []string             `json:"address"`
-	DNS             []string             `json:"dns"`
-	MTU             int                  `json:"mtu"`
-	PreUp           string               `json:"pre_up,omitempty"`
-	PostUp          string               `json:"post_up,omitempty"`
-	PreDown         string               `json:"pre_down,omitempty"`
-	PostDown        string               `json:"post_down,omitempty"`
-	ConfigFilePath  string               `json:"config_file_path"`
-	Status          string               `json:"status"`
-	PeerCount       int                  `json:"peer_count"`
-	ConnectedPeers  int                  `json:"connected_peers"`
-	Peers           []PeerResponse       `json:"peers,omitempty"`
-	CreatedAt       time.Time            `json:"created_at"`
-	UpdatedAt       time.Time            `json:"updated_at"`
-	Statistics      *InterfaceStatistics `json:"statistics,omitempty"`
+	ID             int                  `json:"id"`
+	AgentID        string               `json:"agent_id"`
+	InterfaceName  string               `json:"interface_name"`
+	InterfaceType  string               `json:"interface_type"`
+	ListenPort     *int                 `json:"listen_port"`
+	PublicKey      string               `json:"public_key"`
+	Address        []string             `json:"address"`
+	DNS            []string             `json:"dns"`
+	MTU            int                  `json:"mtu"`
+	PreUp          string               `json:"pre_up,omitempty"`
+	PostUp         string               `json:"post_up,omitempty"`
+	PreDown        string               `json:"pre_down,omitempty"`
+	PostDown       string               `json:"post_down,omitempty"`
+	ConfigFilePath string               `json:"config_file_path"`
+	Status         string               `json:"status"`
+	PeerCount      int                  `json:"peer_count"`
+	ConnectedPeers int                  `json:"connected_peers"`
+	Peers          []PeerResponse       `json:"peers,omitempty"`
+	CreatedAt      time.Time            `json:"created_at"`
+	UpdatedAt      time.Time            `json:"updated_at"`
+	Statistics     *InterfaceStatistics `json:"statistics,omitempty"`
 }
 
 // PeerResponse represents a WireGuard peer
@@ -63,18 +63,18 @@ type InterfaceStatistics struct {
 
 // InterfaceCreateRequest represents request to create new interface
 type InterfaceCreateRequest struct {
-	AgentID         string   `json:"agent_id"`
-	InterfaceName   string   `json:"interface_name"`
-	InterfaceType   string   `json:"interface_type"`
-	ListenPort      int      `json:"listen_port"`
-	Address         []string `json:"address"`
-	DNS             []string `json:"dns,omitempty"`
-	MTU             int      `json:"mtu,omitempty"`
-	PreUp           string   `json:"pre_up,omitempty"`
-	PostUp          string   `json:"post_up,omitempty"`
-	PreDown         string   `json:"pre_down,omitempty"`
-	PostDown        string   `json:"post_down,omitempty"`
-	Peers           []PeerCreateRequest `json:"peers,omitempty"`
+	AgentID       string              `json:"agent_id"`
+	InterfaceName string              `json:"interface_name"`
+	InterfaceType string              `json:"interface_type"`
+	ListenPort    int                 `json:"listen_port"`
+	Address       []string            `json:"address"`
+	DNS           []string            `json:"dns,omitempty"`
+	MTU           int                 `json:"mtu,omitempty"`
+	PreUp         string              `json:"pre_up,omitempty"`
+	PostUp        string              `json:"post_up,omitempty"`
+	PreDown       string              `json:"pre_down,omitempty"`
+	PostDown      string              `json:"post_down,omitempty"`
+	Peers         []PeerCreateRequest `json:"peers,omitempty"`
 }
 
 // PeerCreateRequest represents request to create/add peer
@@ -405,13 +405,24 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	// SUCCESS - Now store in database (agent has confirmed it worked)
 	log.Printf("SUCCESS: Agent %s created interface %s, storing in database", req.AgentID, req.InterfaceName)
 
+	// Log system activity event for interface creation
+	userEmail := r.Context().Value("user_email")
+	userID := r.Context().Value("user_id")
+	if userEmail == nil {
+		userEmail = "system"
+	}
+	if userID == nil {
+		userID = "system"
+	}
+	g.LogInterfaceCreated(userID.(string), userEmail.(string), "", req.InterfaceName, req.InterfaceType, req.AgentID, nil)
+
 	// Note: The agent will send wireguard_interface_sync message which will populate the database
 	// We return success to frontend immediately
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success": true,
-		"message": fmt.Sprintf("Interface %s created successfully", req.InterfaceName),
+		"success":        true,
+		"message":        fmt.Sprintf("Interface %s created successfully", req.InterfaceName),
 		"agent_response": response.Data["result"],
 	})
 }
@@ -492,6 +503,17 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 
 	log.Printf("SUCCESS: Agent %s updated interface %s", req.AgentID, req.InterfaceName)
 
+	// Log system activity event for interface update
+	userEmail := r.Context().Value("user_email")
+	userID := r.Context().Value("user_id")
+	if userEmail == nil {
+		userEmail = "system"
+	}
+	if userID == nil {
+		userID = "system"
+	}
+	g.LogInterfaceUpdated(userID.(string), userEmail.(string), interfaceID, req.InterfaceName, nil)
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
@@ -563,6 +585,17 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	log.Printf("SUCCESS: Deleted interface %s from agent %s", interfaceName, agentID)
+
+	// Log system activity event for interface deletion
+	userEmail := r.Context().Value("user_email")
+	userID := r.Context().Value("user_id")
+	if userEmail == nil {
+		userEmail = "system"
+	}
+	if userID == nil {
+		userID = "system"
+	}
+	g.LogInterfaceDeleted(userID.(string), userEmail.(string), interfaceID, interfaceName, agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{

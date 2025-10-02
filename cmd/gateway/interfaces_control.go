@@ -135,6 +135,13 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Log system activity event for interface start
+	userID := r.Context().Value("user_id")
+	if userID == nil {
+		userID = "system"
+	}
+	g.LogInterfaceControlAction(userID.(string), userEmail.(string), fmt.Sprintf("%d", dbInterfaceID), interfaceName, "start", agentID, true)
+
 	// DB status will be updated by handleInterfaceCommandResponse when agent responds
 	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
 
@@ -199,6 +206,13 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Log system activity event for interface stop
+	userID := r.Context().Value("user_id")
+	if userID == nil {
+		userID = "system"
+	}
+	g.LogInterfaceControlAction(userID.(string), userEmail.(string), fmt.Sprintf("%d", dbInterfaceID), interfaceName, "stop", agentID, true)
+
 	// DB status will be updated by handleInterfaceCommandResponse when agent responds
 	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
 
@@ -262,6 +276,13 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 		http.Error(w, fmt.Sprintf("Failed to send command to agent: %v", err), http.StatusServiceUnavailable)
 		return
 	}
+
+	// Log system activity event for interface restart
+	userID := r.Context().Value("user_id")
+	if userID == nil {
+		userID = "system"
+	}
+	g.LogInterfaceControlAction(userID.(string), userEmail.(string), fmt.Sprintf("%d", dbInterfaceID), interfaceName, "restart", agentID, true)
 
 	// DB status will be updated by handleInterfaceCommandResponse when agent responds
 	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
