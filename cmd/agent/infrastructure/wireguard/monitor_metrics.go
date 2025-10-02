@@ -11,11 +11,56 @@ import (
 
 // collectMetrics collects current WireGuard metrics
 func (m *WireGuardMonitor) collectMetrics() error {
+	log.Printf("[DEBUG] agent: collectMetrics() starting")
 	interfaces, err := m.getActiveInterfaces()
 	if err != nil {
 		return fmt.Errorf("failed to get active interfaces: %w", err)
 	}
+	log.Printf("[DEBUG] agent: Got %d active interfaces", len(interfaces))
 
+	// Build current active interfaces set
+	currentInterfaces := make(map[string]bool)
+	for _, iface := range interfaces {
+		currentInterfaces[iface] = true
+	}
+
+	// Detect interface state changes
+	log.Printf("[DEBUG] agent: Acquiring lock for state detection")
+	m.mu.Lock()
+	log.Printf("[DEBUG] agent: Lock acquired")
+
+	// Check for new interfaces (interface_up events)
+	for iface := range currentInterfaces {
+		if !m.lastSeenInterfaces[iface] {
+			// Interface came up
+			log.Printf("[INFO] agent: Interface %s came UP - notifying gateway", iface)
+			m.mu.Unlock() // Unlock before sending message
+			log.Printf("[DEBUG] agent: Lock released before sending UP message")
+			m.sendInterfaceStateChange(iface, "up")
+			m.mu.Lock() // Re-lock
+			log.Printf("[DEBUG] agent: Lock re-acquired after sending UP message")
+		}
+	}
+
+	// Check for removed interfaces (interface_down events)
+	for iface := range m.lastSeenInterfaces {
+		if !currentInterfaces[iface] {
+			// Interface went down
+			log.Printf("[INFO] agent: Interface %s went DOWN - notifying gateway", iface)
+			m.mu.Unlock() // Unlock before sending message
+			log.Printf("[DEBUG] agent: Lock released before sending DOWN message")
+			m.sendInterfaceStateChange(iface, "down")
+			m.mu.Lock() // Re-lock
+			log.Printf("[DEBUG] agent: Lock re-acquired after sending DOWN message")
+		}
+	}
+
+	// Update last seen interfaces
+	m.lastSeenInterfaces = currentInterfaces
+	m.mu.Unlock()
+	log.Printf("[DEBUG] agent: collectMetrics() completed")
+
+	// Collect metrics for active interfaces
 	for _, iface := range interfaces {
 		// Get runtime stats from wg show
 		stats, err := m.getInterfaceStats(iface)
@@ -39,6 +84,32 @@ func (m *WireGuardMonitor) collectMetrics() error {
 	}
 
 	return nil
+}
+
+// sendInterfaceStateChange sends interface up/down event to gateway
+func (m *WireGuardMonitor) sendInterfaceStateChange(interfaceName, state string) {
+	wsAgent := m.getWebSocketAgent()
+	if wsAgent == nil {
+		log.Printf("[WARN] agent: Cannot send interface state change - WebSocket agent not available")
+		return
+	}
+
+	message := GatewayMessage{
+		Type:      "interface_state_change",
+		AgentID:   m.agentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"interface_name": interfaceName,
+			"state":          state, // "up" or "down"
+			"timestamp":      time.Now().Unix(),
+		},
+	}
+
+	if err := wsAgent.SendMessage(message); err != nil {
+		log.Printf("[ERROR] agent: Failed to send interface state change for %s: %v", interfaceName, err)
+	} else {
+		log.Printf("[DEBUG] agent: Sent interface %s state change: %s", interfaceName, state)
+	}
 }
 
 // getActiveInterfaces returns list of active WireGuard interfaces

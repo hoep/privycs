@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"sync"
 	"time"
 
@@ -73,8 +74,23 @@ func (a *AgentConnection) GetAndClearMetrics() []GatewayMessage {
 
 // SendCommand queues a command to be sent to the agent
 func (a *AgentConnection) SendCommand(command GatewayMessage) error {
+	// Protect against sending on closed channel
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[ERROR] Recovered from panic in SendCommand: %v", r)
+		}
+	}()
+
+	a.mutex.Lock()
+	if a.commandChannel == nil {
+		a.mutex.Unlock()
+		return ErrCommandTimeout
+	}
+	ch := a.commandChannel
+	a.mutex.Unlock()
+
 	select {
-	case a.commandChannel <- command:
+	case ch <- command:
 		return nil
 	case <-time.After(5 * time.Second):
 		return ErrCommandTimeout

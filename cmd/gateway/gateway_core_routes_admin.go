@@ -151,6 +151,25 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleDeleteInterface))))).Methods("DELETE", "OPTIONS")
 
+	// Interface Control endpoints (Start/Stop/Restart)
+	router.HandleFunc("/api/v1/interfaces/{id}/start",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleStartInterface))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/{id}/stop",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleStopInterface))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/{id}/restart",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleRestartInterface))))).Methods("POST", "OPTIONS")
+
 	router.HandleFunc("/api/v1/config/privycs/network",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(

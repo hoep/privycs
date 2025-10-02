@@ -42,6 +42,8 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case MessageTypePeerTraffic:
 
 		g.handlePeerTraffic(agent, msg)
+	case "interface_state_change":
+		g.handleInterfaceStateChange(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

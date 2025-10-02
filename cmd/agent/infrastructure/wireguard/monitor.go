@@ -14,12 +14,13 @@ import (
 func NewWireGuardMonitor(agentID string, checkInterval time.Duration) (*WireGuardMonitor, error) {
 	// WebSocket-only mode - no database connection
 	monitor := &WireGuardMonitor{
-		agentID:          agentID,
-		configDir:        "/etc/wireguard",
-		checkInterval:    checkInterval,
-		stopChan:         make(chan struct{}),
-		configTimestamps: make(map[string]int64),
-		encryption:       nil, // Will be initialized when encryption key is available
+		agentID:            agentID,
+		configDir:          "/etc/wireguard",
+		checkInterval:      checkInterval,
+		stopChan:           make(chan struct{}),
+		configTimestamps:   make(map[string]int64),
+		encryption:         nil, // Will be initialized when encryption key is available
+		lastSeenInterfaces: make(map[string]bool),
 	}
 
 	// log.Printf("WireGuard monitor initialized for agent %s with %v check interval", agentID, checkInterval)
@@ -96,7 +97,7 @@ func (m *WireGuardMonitor) startMonitoring() {
 		return
 	}
 
-	// Initial sync
+	// Initial sync (this also initializes lastSeenInterfaces)
 	if err := m.syncConfigurations(); err != nil {
 		// log.Printf("Error during initial sync: %v", err)
 	}
@@ -107,17 +108,18 @@ func (m *WireGuardMonitor) startMonitoring() {
 	for {
 		select {
 		case <-ticker.C:
+			log.Printf("[DEBUG] agent: WireGuard monitor tick - running checks")
 			if err := m.checkAndSync(); err != nil {
-				// log.Printf("Error checking WireGuard configs: %v", err)
+				log.Printf("[ERROR] agent: Error checking WireGuard configs: %v", err)
 			}
 			if err := m.collectMetrics(); err != nil {
-				// log.Printf("Error collecting WireGuard metrics: %v", err)
+				log.Printf("[ERROR] agent: Error collecting WireGuard metrics: %v", err)
 			}
 			if err := m.collectPeerTrafficMetrics(); err != nil {
-				// log.Printf("Error collecting peer traffic metrics: %v", err)
+				log.Printf("[ERROR] agent: Error collecting peer traffic metrics: %v", err)
 			}
 		case <-m.stopChan:
-			// log.Printf("Stopping WireGuard monitoring for agent %s", m.agentID)
+			log.Printf("[INFO] agent: Stopping WireGuard monitoring for agent %s", m.agentID)
 			return
 		}
 	}
@@ -224,8 +226,12 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 	// WebSocket-only mode: No direct database operations
 	// All data is sent to Gateway via WebSocket
 
+	// Track all interfaces that have config files for state change detection
+	configuredInterfaces := make(map[string]bool)
+
 	for _, configFile := range configFiles {
 		interfaceName := strings.TrimSuffix(filepath.Base(configFile), ".conf")
+		configuredInterfaces[interfaceName] = true
 
 		// Parse configuration file
 		iface, err := m.parseConfigFile(configFile)
@@ -264,6 +270,16 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 			// log.Printf("Error saving interface %s: %v", interfaceName, err)
 		}
 	}
+
+	// Initialize lastSeenInterfaces with currently active interfaces ONLY
+	// We track which interfaces are UP to detect when they go DOWN
+	// Inactive interfaces are not in the map, so if they become active, we detect the UP event
+	activeInterfaces, _ := m.getActiveInterfaces()
+	m.mu.Lock()
+	for _, interfaceName := range activeInterfaces {
+		m.lastSeenInterfaces[interfaceName] = true
+	}
+	m.mu.Unlock()
 
 	// Skip cleanup in WebSocket-only mode (no database operations)
 	// Cleanup is handled by gateway when receiving interface sync data

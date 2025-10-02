@@ -82,6 +82,8 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		oauthService:         oauthService,
 		emailService:         emailService,
 		shutdownCh:           make(chan struct{}),
+		pendingCommands:      make(map[string]chan *GatewayMessage),
+		interfaceCommands:    make(map[string]*InterfaceCommandContext),
 	}
 
 	gateway.apiHandlers = NewAPIHandlers(gateway)

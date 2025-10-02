@@ -30,6 +30,7 @@ func (ae *AuthEndpoints) HandleLogin(w http.ResponseWriter, r *http.Request) {
 
 	var loginReq LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&loginReq); err != nil {
+		log.Printf("Login JSON decode error: %v", err)
 		ae.sendBadRequest(w, "Invalid JSON format")
 		return
 	}

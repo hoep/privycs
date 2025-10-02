@@ -7,14 +7,15 @@ import (
 
 // WireGuardMonitor handles monitoring and syncing WireGuard configurations (WebSocket-only)
 type WireGuardMonitor struct {
-	agentID          string
-	configDir        string
-	checkInterval    time.Duration
-	stopChan         chan struct{}
-	configTimestamps map[string]int64 // map[filename]mtime
-	mu               sync.RWMutex
-	encryption       *EncryptionService
-	wsAgent          WebSocketAgentInterface // Interface for WebSocket communication
+	agentID            string
+	configDir          string
+	checkInterval      time.Duration
+	stopChan           chan struct{}
+	configTimestamps   map[string]int64 // map[filename]mtime
+	mu                 sync.RWMutex
+	encryption         *EncryptionService
+	wsAgent            WebSocketAgentInterface // Interface for WebSocket communication
+	lastSeenInterfaces map[string]bool         // Track which interfaces were active in last check
 }
 
 // Interface represents a WireGuard interface configuration

@@ -389,53 +389,8 @@
           </div>
         </div>
 
-        <!-- Network Activity -->
-        <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
-          <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
-            <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
-              <GlobeAltIcon class="h-6 w-6 text-purple-600" />
-              <span>Live Activity</span>
-            </h3>
-          </div>
-
-          <div class="p-6">
-            <div v-if="networkActivity.length === 0" class="text-center py-8">
-              <GlobeAltIcon class="mx-auto h-8 w-8 text-gray-400" />
-              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                No recent activity
-              </p>
-            </div>
-
-            <div v-else class="space-y-4">
-              <div
-                v-for="activity in networkActivity"
-                :key="activity.id"
-                class="flex items-start space-x-3"
-              >
-                <div
-                  :class="[
-                    'flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium',
-                    activity.type === 'connection' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' : '',
-                    activity.type === 'disconnection' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' : '',
-                    activity.type === 'alert' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' : ''
-                  ]"
-                >
-                  <GlobeAltIcon v-if="activity.type === 'connection'" class="h-4 w-4" />
-                  <ExclamationTriangleIcon v-else-if="activity.type === 'alert'" class="h-4 w-4" />
-                  <XMarkIcon v-else class="h-4 w-4" />
-                </div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ activity.message }}
-                  </p>
-                  <p class="text-xs text-gray-500 dark:text-gray-400">
-                    {{ activity.time }}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <!-- Live Activity Card - Consolidated Peer + Interface Events -->
+        <LiveActivityCard />
       </div>
 
       <!-- Enhanced Quick Actions -->
@@ -523,6 +478,7 @@ import {
 
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
+import LiveActivityCard from '@/components/dashboard/LiveActivityCard.vue'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'
 import { API_ENDPOINTS, buildApiUrl, getAPIBaseURL } from '@/config/api'
 import sslConfigAPI from '@/services/sslConfigApi'

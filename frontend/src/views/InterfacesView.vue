@@ -26,6 +26,7 @@
             </div>
             <button
               type="button"
+              @click="openAddModal"
               class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
             >
               <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
@@ -316,8 +317,8 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6">
-                  <span class="sr-only">Actions</span>
+                <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                  Actions
                 </th>
               </tr>
             </thead>
@@ -388,13 +389,60 @@
                       {{ iface.status }}
                     </span>
                   </td>
-                  <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
-                    <button
-                      type="button"
-                      class="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300"
-                    >
-                      View
-                    </button>
+                  <td class="whitespace-nowrap px-3 py-4 text-sm">
+                    <div class="flex items-center gap-2">
+                      <!-- Start Button -->
+                      <button
+                        type="button"
+                        @click="startInterface(iface)"
+                        :disabled="iface.status === 'active'"
+                        :class="[
+                          'p-1.5 rounded-md transition-colors',
+                          iface.status === 'active'
+                            ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
+                            : 'text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20'
+                        ]"
+                        title="Start Interface"
+                      >
+                        <PlayIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Stop Button -->
+                      <button
+                        type="button"
+                        @click="stopInterface(iface)"
+                        :disabled="iface.status === 'inactive'"
+                        :class="[
+                          'p-1.5 rounded-md transition-colors',
+                          iface.status === 'inactive'
+                            ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
+                            : 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
+                        ]"
+                        title="Stop Interface"
+                      >
+                        <StopIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Restart Button -->
+                      <button
+                        type="button"
+                        @click="restartInterface(iface)"
+                        class="p-1.5 rounded-md text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 transition-colors"
+                        title="Restart Interface"
+                      >
+                        <ArrowPathIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Edit Button -->
+                      <button
+                        type="button"
+                        @click="openEditModal(iface)"
+                        class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
+                        title="Edit Interface"
+                      >
+                        <PencilIcon class="h-5 w-5" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
@@ -414,12 +462,282 @@
         </div>
       </div>
     </div>
+
+    <!-- Add/Edit Interface Modal -->
+    <div v-if="modalOpen" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
+        <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="closeModal"></div>
+
+        <!-- This element is to trick the browser into centering the modal contents. -->
+        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+
+        <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible;">
+          <div>
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
+              <GlobeAltIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
+            </div>
+            <div class="mt-3 text-center sm:mt-5">
+              <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
+                {{ modalMode === 'add' ? 'Add New Interface' : 'Edit Interface' }}
+              </h3>
+              <div class="mt-2">
+                <p class="text-sm text-text-secondary">
+                  {{ modalMode === 'add' ? 'Create a new WireGuard interface configuration' : `Update interface configuration for ${editingInterface?.interface_name}` }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <form @submit.prevent="saveInterface" class="mt-5 sm:mt-6">
+            <div class="space-y-4">
+              <!-- Agent ID -->
+              <div>
+                <label class="block text-sm font-medium text-text">Agent ID</label>
+                <div class="mt-1">
+                  <!-- Dropdown for Add mode -->
+                  <Menu v-if="modalMode === 'add'" as="div" class="relative">
+                    <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                      <span class="block truncate">{{ editForm.agent_id || 'Select Agent' }}</span>
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                        <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                      </span>
+                    </MenuButton>
+                    <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                      <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                        <MenuItem v-for="agent in availableAgents" :key="agent" v-slot="{ active }">
+                          <button
+                            @click="editForm.agent_id = agent"
+                            :class="[
+                              active ? 'bg-primary-600 text-white' : 'text-text',
+                              'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                            ]"
+                          >
+                            {{ agent }}
+                          </button>
+                        </MenuItem>
+                      </MenuItems>
+                    </transition>
+                  </Menu>
+                  <!-- Read-only for Edit mode -->
+                  <input
+                    v-else
+                    type="text"
+                    :value="editingInterface?.agent_id"
+                    disabled
+                    class="block w-full rounded-md border-border bg-surface-secondary px-3 py-2 text-text-secondary shadow-sm sm:text-sm cursor-not-allowed"
+                  />
+                </div>
+              </div>
+
+              <!-- Interface Name & Type -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-sm font-medium text-text">Interface Name</label>
+                  <div class="mt-1">
+                    <input
+                      v-model="editForm.interface_name"
+                      type="text"
+                      required
+                      :class="[
+                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
+                        validationErrors.interface_name
+                          ? 'border-red-300 dark:border-red-700 bg-background focus:border-red-500 dark:focus:border-red-600 focus:ring-1 focus:ring-red-500 dark:focus:ring-red-600'
+                          : 'border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+                      ]"
+                      placeholder="wg0"
+                      @blur="validationErrors.interface_name = validateInterfaceName(editForm.interface_name)"
+                    />
+                  </div>
+                  <p v-if="validationErrors.interface_name" class="mt-1 text-sm text-red-600 dark:text-red-400">{{ validationErrors.interface_name }}</p>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-text">Interface Type</label>
+                  <div class="mt-1">
+                    <Menu as="div" class="relative">
+                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <span class="flex items-center">
+                          <component :is="interfaceTypes.find(t => t.value === editForm.interface_type)?.icon || GlobeAltIcon" class="h-5 w-5 flex-shrink-0 text-text-secondary" />
+                          <span class="ml-3 block truncate">{{ interfaceTypes.find(t => t.value === editForm.interface_type)?.label || editForm.interface_type }}</span>
+                        </span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                        </span>
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItem v-for="type in interfaceTypes" :key="type.value" v-slot="{ active }">
+                            <button
+                              @click="editForm.interface_type = type.value"
+                              :class="[
+                                active ? 'bg-primary-600 text-white' : 'text-text',
+                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                              ]"
+                            >
+                              <div class="flex items-center">
+                                <component :is="type.icon" :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
+                                <span class="ml-3 block truncate">{{ type.label }}</span>
+                              </div>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Listen Port & MTU -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-sm font-medium text-text">Listen Port</label>
+                  <div class="mt-1">
+                    <input
+                      v-model.number="editForm.listen_port"
+                      type="number"
+                      min="1"
+                      max="65535"
+                      :class="[
+                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
+                        validationErrors.listen_port
+                          ? 'border-red-300 dark:border-red-700 bg-background focus:border-red-500 dark:focus:border-red-600 focus:ring-1 focus:ring-red-500 dark:focus:ring-red-600'
+                          : 'border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+                      ]"
+                      placeholder="51820"
+                      @blur="validationErrors.listen_port = validatePort(editForm.listen_port)"
+                    />
+                  </div>
+                  <p v-if="validationErrors.listen_port" class="mt-1 text-sm text-red-600 dark:text-red-400">{{ validationErrors.listen_port }}</p>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-text">MTU</label>
+                  <div class="mt-1">
+                    <input
+                      v-model.number="editForm.mtu"
+                      type="number"
+                      min="1280"
+                      max="9000"
+                      :class="[
+                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
+                        validationErrors.mtu
+                          ? 'border-red-300 dark:border-red-700 bg-background focus:border-red-500 dark:focus:border-red-600 focus:ring-1 focus:ring-red-500 dark:focus:ring-red-600'
+                          : 'border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+                      ]"
+                      placeholder="1420"
+                      @blur="validationErrors.mtu = validateMTU(editForm.mtu)"
+                    />
+                  </div>
+                  <p v-if="validationErrors.mtu" class="mt-1 text-sm text-red-600 dark:text-red-400">{{ validationErrors.mtu }}</p>
+                </div>
+              </div>
+
+              <!-- IPv4 & IPv6 Address -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-sm font-medium text-text">IPv4 Address</label>
+                  <div class="mt-1">
+                    <input
+                      v-model="editForm.ipv4Address"
+                      type="text"
+                      :class="[
+                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
+                        validationErrors.ipv4Address
+                          ? 'border-red-300 dark:border-red-700 bg-background focus:border-red-500 dark:focus:border-red-600 focus:ring-1 focus:ring-red-500 dark:focus:ring-red-600'
+                          : 'border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+                      ]"
+                      placeholder="10.8.0.1/24"
+                      @blur="validationErrors.ipv4Address = validateIPv4(editForm.ipv4Address)"
+                    />
+                    <p v-if="!validationErrors.ipv4Address" class="mt-1 text-xs text-text-tertiary">IPv4 with CIDR notation</p>
+                    <p v-else class="mt-1 text-sm text-red-600 dark:text-red-400">{{ validationErrors.ipv4Address }}</p>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-text">IPv6 Address</label>
+                  <div class="mt-1">
+                    <input
+                      v-model="editForm.ipv6Address"
+                      type="text"
+                      :class="[
+                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
+                        validationErrors.ipv6Address
+                          ? 'border-red-300 dark:border-red-700 bg-background focus:border-red-500 dark:focus:border-red-600 focus:ring-1 focus:ring-red-500 dark:focus:ring-red-600'
+                          : 'border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+                      ]"
+                      placeholder="fd00::1/64"
+                      @blur="validationErrors.ipv6Address = validateIPv6(editForm.ipv6Address)"
+                    />
+                    <p v-if="!validationErrors.ipv6Address" class="mt-1 text-xs text-text-tertiary">IPv6 with CIDR notation</p>
+                    <p v-else class="mt-1 text-sm text-red-600 dark:text-red-400">{{ validationErrors.ipv6Address }}</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- DNS -->
+              <div>
+                <label class="block text-sm font-medium text-text">DNS Servers</label>
+                <div class="mt-1">
+                  <input
+                    v-model="editForm.dnsInput"
+                    type="text"
+                    :class="[
+                      'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
+                      validationErrors.dnsInput
+                        ? 'border-red-300 dark:border-red-700 bg-background focus:border-red-500 dark:focus:border-red-600 focus:ring-1 focus:ring-red-500 dark:focus:ring-red-600'
+                        : 'border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+                    ]"
+                    placeholder="1.1.1.1, 8.8.8.8"
+                    @blur="validationErrors.dnsInput = validateDNS(editForm.dnsInput)"
+                  />
+                  <p v-if="!validationErrors.dnsInput" class="mt-1 text-xs text-text-tertiary">Comma-separated list of DNS server addresses</p>
+                  <p v-else class="mt-1 text-sm text-red-600 dark:text-red-400">{{ validationErrors.dnsInput }}</p>
+                </div>
+              </div>
+
+              <!-- Status -->
+              <div>
+                <label class="block text-sm font-medium text-text">Status</label>
+                <div class="mt-1">
+                  <select
+                    v-model="editForm.status"
+                    class="block w-full rounded-md border-border bg-background px-3 py-2 text-text shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm"
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+              <button
+                type="submit"
+                :disabled="saving"
+                class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:col-start-2 disabled:opacity-50"
+              >
+                {{ saving ? 'Saving...' : 'Save changes' }}
+              </button>
+              <button
+                type="button"
+                @click="closeModal"
+                class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
+import { useWebSocket } from '@/composables/useWebSocket.js'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   GlobeAltIcon,
@@ -434,7 +752,10 @@ import {
   ChevronUpDownIcon,
   ServerIcon,
   ComputerDesktopIcon,
-  XCircleIcon
+  XCircleIcon,
+  PlayIcon,
+  StopIcon,
+  PencilIcon
 } from '@heroicons/vue/24/outline'
 
 // Interface data
@@ -573,6 +894,284 @@ const sortBy = (column: string) => {
   }
 }
 
+// Modal State
+const modalOpen = ref(false)
+const modalMode = ref<'add' | 'edit'>('edit')
+const editingInterface = ref<WireGuardInterface | null>(null)
+const saving = ref(false)
+
+const editForm = ref({
+  agent_id: '',
+  interface_name: '',
+  interface_type: '',
+  listen_port: null as number | null,
+  ipv4Address: '',
+  ipv6Address: '',
+  dnsInput: '',
+  mtu: 1420,
+  status: 'active'
+})
+
+const validationErrors = ref({
+  interface_name: '',
+  listen_port: '',
+  ipv4Address: '',
+  ipv6Address: '',
+  dnsInput: '',
+  mtu: ''
+})
+
+// Validation functions
+const validateInterfaceName = (name: string): string => {
+  if (!name.trim()) return 'Interface name is required'
+  if (!/^[a-zA-Z0-9_-]+$/.test(name)) return 'Only alphanumeric characters, hyphens and underscores allowed'
+  if (name.length > 15) return 'Interface name must be 15 characters or less'
+  return ''
+}
+
+const validateIPv4 = (ip: string): string => {
+  if (!ip.trim()) return '' // Optional field
+  // IPv4 with CIDR notation: xxx.xxx.xxx.xxx/xx
+  const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\/(?:[0-9]|[1-2][0-9]|3[0-2])$/
+  if (!ipv4Regex.test(ip.trim())) return 'Invalid IPv4 address with CIDR (e.g., 10.8.0.1/24)'
+  return ''
+}
+
+const validateIPv6 = (ip: string): string => {
+  if (!ip.trim()) return '' // Optional field
+  // Basic IPv6 with CIDR notation validation
+  const ipv6Regex = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}\/(?:[0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-8])$/
+  if (!ipv6Regex.test(ip.trim())) return 'Invalid IPv6 address with CIDR (e.g., fd00::1/64)'
+  return ''
+}
+
+const validatePort = (port: number | null): string => {
+  if (port === null || port === undefined) return '' // Optional field
+  if (port < 1 || port > 65535) return 'Port must be between 1 and 65535'
+  return ''
+}
+
+const validateMTU = (mtu: number): string => {
+  if (mtu < 1280 || mtu > 9000) return 'MTU must be between 1280 and 9000'
+  return ''
+}
+
+const validateDNS = (dns: string): string => {
+  if (!dns.trim()) return '' // Optional field
+  const dnsServers = dns.split(',').map(s => s.trim()).filter(s => s)
+  const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/
+  const ipv6Regex = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}$/
+
+  for (const server of dnsServers) {
+    if (!ipv4Regex.test(server) && !ipv6Regex.test(server)) {
+      return `Invalid DNS server: ${server}`
+    }
+  }
+  return ''
+}
+
+const validateForm = (): boolean => {
+  validationErrors.value = {
+    interface_name: validateInterfaceName(editForm.value.interface_name),
+    listen_port: validatePort(editForm.value.listen_port),
+    ipv4Address: validateIPv4(editForm.value.ipv4Address),
+    ipv6Address: validateIPv6(editForm.value.ipv6Address),
+    dnsInput: validateDNS(editForm.value.dnsInput),
+    mtu: validateMTU(editForm.value.mtu)
+  }
+
+  // Check if at least one IP address is provided
+  if (!editForm.value.ipv4Address.trim() && !editForm.value.ipv6Address.trim()) {
+    validationErrors.value.ipv4Address = 'At least one IP address (IPv4 or IPv6) is required'
+    validationErrors.value.ipv6Address = 'At least one IP address (IPv4 or IPv6) is required'
+  }
+
+  return !Object.values(validationErrors.value).some(error => error !== '')
+}
+
+// Open modal for adding new interface
+const openAddModal = () => {
+  modalMode.value = 'add'
+  editingInterface.value = null
+  editForm.value = {
+    agent_id: availableAgents.value[0] || '',
+    interface_name: '',
+    interface_type: 'server',
+    listen_port: 51820,
+    ipv4Address: '',
+    ipv6Address: '',
+    dnsInput: '1.1.1.1, 8.8.8.8',
+    mtu: 1420,
+    status: 'active'
+  }
+  validationErrors.value = {
+    interface_name: '',
+    listen_port: '',
+    ipv4Address: '',
+    ipv6Address: '',
+    dnsInput: '',
+    mtu: ''
+  }
+  modalOpen.value = true
+}
+
+// Open modal for editing existing interface
+const openEditModal = (iface: WireGuardInterface) => {
+  modalMode.value = 'edit'
+  editingInterface.value = iface
+
+  // Separate IPv4 and IPv6 addresses
+  const ipv4 = iface.address.find(addr => addr.includes('.')) || ''
+  const ipv6 = iface.address.find(addr => addr.includes(':')) || ''
+
+  editForm.value = {
+    agent_id: iface.agent_id,
+    interface_name: iface.interface_name,
+    interface_type: iface.interface_type,
+    listen_port: iface.listen_port,
+    ipv4Address: ipv4,
+    ipv6Address: ipv6,
+    dnsInput: iface.dns.join(', '),
+    mtu: iface.mtu,
+    status: iface.status
+  }
+  validationErrors.value = {
+    interface_name: '',
+    listen_port: '',
+    ipv4Address: '',
+    ipv6Address: '',
+    dnsInput: '',
+    mtu: ''
+  }
+  modalOpen.value = true
+}
+
+// Close modal
+const closeModal = () => {
+  modalOpen.value = false
+  editingInterface.value = null
+  editForm.value = {
+    agent_id: '',
+    interface_name: '',
+    interface_type: '',
+    listen_port: null,
+    ipv4Address: '',
+    ipv6Address: '',
+    dnsInput: '',
+    mtu: 1420,
+    status: 'active'
+  }
+  validationErrors.value = {
+    interface_name: '',
+    listen_port: '',
+    ipv4Address: '',
+    ipv6Address: '',
+    dnsInput: '',
+    mtu: ''
+  }
+}
+
+// Save interface (add or edit)
+const saveInterface = async () => {
+  // Validate form before saving
+  if (!validateForm()) {
+    return
+  }
+
+  saving.value = true
+  try {
+    // Combine IPv4 and IPv6 addresses into array
+    const addresses = []
+    if (editForm.value.ipv4Address.trim()) {
+      addresses.push(editForm.value.ipv4Address.trim())
+    }
+    if (editForm.value.ipv6Address.trim()) {
+      addresses.push(editForm.value.ipv6Address.trim())
+    }
+
+    const payload = {
+      agent_id: editForm.value.agent_id,
+      interface_name: editForm.value.interface_name,
+      interface_type: editForm.value.interface_type,
+      listen_port: editForm.value.listen_port,
+      address: addresses,
+      dns: editForm.value.dnsInput.split(',').map(s => s.trim()).filter(s => s),
+      mtu: editForm.value.mtu,
+      status: editForm.value.status
+    }
+
+    if (modalMode.value === 'add') {
+      // Create new interface
+      await apiRequest('/api/v1/interfaces', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      })
+    } else {
+      // Update existing interface
+      await apiRequest(`/api/v1/interfaces/${editingInterface.value!.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      })
+    }
+
+    // Reload interfaces
+    await loadInterfaces()
+    closeModal()
+  } catch (err: any) {
+    console.error(`Failed to ${modalMode.value} interface:`, err)
+    alert(`Failed to ${modalMode.value} interface: ` + (err.message || 'Unknown error'))
+  } finally {
+    saving.value = false
+  }
+}
+
+// Interface Actions
+const startInterface = async (iface: WireGuardInterface) => {
+  if (iface.status === 'active') return
+
+  try {
+    await apiRequest(`/api/v1/interfaces/${iface.id}/start`, {
+      method: 'POST'
+    })
+    await loadInterfaces()
+  } catch (err: any) {
+    console.error('Failed to start interface:', err)
+    alert('Failed to start interface: ' + (err.message || 'Unknown error'))
+  }
+}
+
+const stopInterface = async (iface: WireGuardInterface) => {
+  if (iface.status === 'inactive') return
+
+  try {
+    await apiRequest(`/api/v1/interfaces/${iface.id}/stop`, {
+      method: 'POST'
+    })
+    await loadInterfaces()
+  } catch (err: any) {
+    console.error('Failed to stop interface:', err)
+    alert('Failed to stop interface: ' + (err.message || 'Unknown error'))
+  }
+}
+
+const restartInterface = async (iface: WireGuardInterface) => {
+  try {
+    await apiRequest(`/api/v1/interfaces/${iface.id}/restart`, {
+      method: 'POST'
+    })
+    await loadInterfaces()
+  } catch (err: any) {
+    console.error('Failed to restart interface:', err)
+    alert('Failed to restart interface: ' + (err.message || 'Unknown error'))
+  }
+}
+
 // Load interfaces from API
 const loadInterfaces = async () => {
   loading.value = true
@@ -589,7 +1188,39 @@ const loadInterfaces = async () => {
   }
 }
 
+// WebSocket setup for real-time updates
+const { connected, connect, disconnect, on } = useWebSocket()
+
+// Handle interface status updates from WebSocket
+const handleInterfaceStatusUpdate = (data: any) => {
+  console.log('[InterfacesView] Received interface status update:', data)
+
+  // Find and update the interface in the list
+  const iface = interfaces.value.find(
+    i => i.interface_name === data.interface_name && i.agent_id === data.agent_id
+  )
+
+  if (iface) {
+    console.log(`[InterfacesView] Updating ${iface.interface_name} status: ${iface.status} -> ${data.status}`)
+    iface.status = data.status
+  } else {
+    // Interface not found - reload full list
+    console.log('[InterfacesView] Interface not found locally - reloading full list')
+    loadInterfaces()
+  }
+}
+
 onMounted(() => {
   loadInterfaces()
+
+  // Connect to WebSocket and listen for interface status updates
+  connect()
+  const unsubscribe = on('interface_status_update', handleInterfaceStatusUpdate)
+
+  // Cleanup on unmount
+  onUnmounted(() => {
+    unsubscribe()
+    disconnect()
+  })
 })
 </script>

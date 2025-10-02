@@ -24,6 +24,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.addWireguardPeer(args)
 	case "remove_wireguard_peer":
 		return w.removeWireguardPeer(args)
+	case "start_wireguard_interface":
+		return w.startWireguardInterface(args)
 	case "restart_wireguard_interface":
 		return w.restartWireguardInterface(args)
 	case "stop_wireguard_interface":
@@ -221,6 +223,32 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 	}
 }
 
+// startWireguardInterface starts a WireGuard interface
+func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	// Start interface
+	cmd := exec.Command("wg-quick", "up", interfaceName)
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start interface: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s started", interfaceName),
+	}
+}
+
 // stopWireguardInterface stops a WireGuard interface
 func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *CommandResult {
 	interfaceName, _ := args["interface"].(string)
@@ -241,18 +269,8 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 		}
 	}
 
-	// Remove config file
-	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
-	if err := os.Remove(configPath); err != nil {
-		// Non-fatal - interface is stopped even if config removal fails
-		return &CommandResult{
-			Success: true,
-			Result:  fmt.Sprintf("WireGuard interface %s stopped (config file removal failed: %v)", interfaceName, err),
-		}
-	}
-
 	return &CommandResult{
 		Success: true,
-		Result:  fmt.Sprintf("WireGuard interface %s stopped and removed", interfaceName),
+		Result:  fmt.Sprintf("WireGuard interface %s stopped", interfaceName),
 	}
 }

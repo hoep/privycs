@@ -178,9 +178,10 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 // Navigation items
-// Real server count from API
+// Real counts from API
 const serverCount = ref(0)
 const userCount = ref(0)
+const interfaceCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -212,6 +213,21 @@ const loadUserCount = async () => {
   }
 }
 
+// Load interface count from API
+const loadInterfaceCount = async () => {
+  // Only load interface count if user is authenticated
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const data = await apiRequest('/api/v1/interfaces')
+    interfaceCount.value = Array.isArray(data) ? data.length : 0
+  } catch (error) {
+    console.error('Failed to load interface count:', error)
+  }
+}
+
 const navigationItems = computed(() => [
   {
     name: 'Home',
@@ -228,6 +244,7 @@ const navigationItems = computed(() => [
     name: 'Interfaces',
     to: '/interfaces',
     icon: GlobeAltIcon,
+    badge: interfaceCount.value > 0 ? interfaceCount.value.toString() : null,
   },
   {
     name: 'Users',
@@ -307,6 +324,7 @@ const handleNavClick = (to: string) => {
 onMounted(() => {
   loadServerCount()
   loadUserCount()
+  loadInterfaceCount()
 })
 
 // Watch for authentication changes
@@ -314,9 +332,11 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
   if (isAuthenticated) {
     loadServerCount()
     loadUserCount()
+    loadInterfaceCount()
   } else {
     serverCount.value = 0
     userCount.value = 0
+    interfaceCount.value = 0
   }
 })
 </script>

@@ -34,7 +34,23 @@ func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg Gateway
 	log.Printf("Command response from %s for request %s: success=%v",
 		agent.ID, requestID, msg.Data["success"])
 
-	// Find pending command channel
+	// Check if this is an interface control command first
+	g.interfaceCommandsMutex.RLock()
+	interfaceCmd, isInterfaceCmd := g.interfaceCommands[requestID]
+	g.interfaceCommandsMutex.RUnlock()
+
+	if isInterfaceCmd {
+		// Process interface control command response
+		g.handleInterfaceCommandResponse(interfaceCmd, msg)
+
+		// Remove from pending interface commands
+		g.interfaceCommandsMutex.Lock()
+		delete(g.interfaceCommands, requestID)
+		g.interfaceCommandsMutex.Unlock()
+		return
+	}
+
+	// Find pending command channel (legacy/generic commands)
 	g.pendingCommandsMutex.RLock()
 	responseChan, exists := g.pendingCommands[requestID]
 	g.pendingCommandsMutex.RUnlock()
@@ -50,6 +66,57 @@ func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg Gateway
 		logger.Debug("Command response delivered for request %s", requestID)
 	default:
 		log.Printf("WARNING: Response channel full or closed for request %s", requestID)
+	}
+}
+
+// handleInterfaceCommandResponse processes interface control command responses
+func (g *Gateway) handleInterfaceCommandResponse(cmd *InterfaceCommandContext, msg GatewayMessage) {
+	success, _ := msg.Data["success"].(bool)
+	errorMsg := ""
+	if errData, ok := msg.Data["error"].(string); ok {
+		errorMsg = errData
+	}
+
+	// Update database with actual result
+	var newStatus string
+	if success {
+		switch cmd.CommandType {
+		case "start":
+			newStatus = "active"
+		case "stop":
+			newStatus = "inactive"
+		case "restart":
+			newStatus = "active" // restart ends with interface active
+		}
+
+		_, err := g.dbManager.GetDB().Exec(`
+			UPDATE wireguard_interfaces
+			SET status = $1, updated_at = NOW()
+			WHERE id = $2
+		`, newStatus, cmd.InterfaceID)
+
+		if err != nil {
+			log.Printf("[ERROR] Failed to update interface status after %s: %v", cmd.CommandType, err)
+		} else {
+			log.Printf("[INFO] gateway: Interface %s status updated to %s after successful %s",
+				cmd.InterfaceName, newStatus, cmd.CommandType)
+		}
+	} else {
+		log.Printf("[ERROR] gateway: Interface %s %s command failed: %s",
+			cmd.InterfaceName, cmd.CommandType, errorMsg)
+	}
+
+	// Send response to ResponseChan if exists
+	if cmd.ResponseChan != nil {
+		select {
+		case cmd.ResponseChan <- &CommandResponse{
+			Success: success,
+			Error:   errorMsg,
+			Result:  msg.Data["result"],
+		}:
+		default:
+			// Channel closed or full, ignore
+		}
 	}
 }
 
@@ -126,10 +193,39 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 
 			if isConnected {
 				logger.LogPeerConnected(peerPublicKey, allowedIPs, endpoint, interfaceName)
+
+				// Store peer connected event in database
+				if err := g.storePeerActivityEvent(
+					"connected",
+					peerPublicKey,
+					endpoint,
+					allowedIPs,
+					interfaceName,
+					agent.ID,
+					"",
+					lastHandshake,
+				); err != nil {
+					log.Printf("[ERROR] Failed to store peer connected event: %v", err)
+				}
 			} else {
 				// For disconnected peers, we don't have last seen time from traffic metrics
 				// Use current time as approximate last seen
-				logger.LogPeerDisconnected(peerPublicKey, "handshake timeout", interfaceName, time.Now().Add(-3*time.Minute))
+				lastSeenTime := time.Now().Add(-3 * time.Minute)
+				logger.LogPeerDisconnected(peerPublicKey, "handshake timeout", interfaceName, lastSeenTime)
+
+				// Store peer disconnected event in database
+				if err := g.storePeerActivityEvent(
+					"disconnected",
+					peerPublicKey,
+					endpoint,
+					allowedIPs,
+					interfaceName,
+					agent.ID,
+					"handshake timeout",
+					&lastSeenTime,
+				); err != nil {
+					log.Printf("[ERROR] Failed to store peer disconnected event: %v", err)
+				}
 			}
 		} else {
 			g.peerStatesMutex.Unlock()

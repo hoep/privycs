@@ -59,6 +59,28 @@ type Gateway struct {
 	// Command response tracking for agent commands
 	pendingCommands      map[string]chan *GatewayMessage
 	pendingCommandsMutex sync.RWMutex
+	// Interface control command tracking
+	interfaceCommands      map[string]*InterfaceCommandContext
+	interfaceCommandsMutex sync.RWMutex
+}
+
+// InterfaceCommandContext tracks interface control commands waiting for agent response
+type InterfaceCommandContext struct {
+	RequestID     string
+	InterfaceID   int
+	InterfaceName string
+	AgentID       string
+	CommandType   string // "start", "stop", "restart"
+	UserEmail     string
+	SentAt        time.Time
+	ResponseChan  chan *CommandResponse
+}
+
+// CommandResponse represents agent command execution result
+type CommandResponse struct {
+	Success bool
+	Error   string
+	Result  interface{}
 }
 
 // GatewayConfig holds gateway configuration
