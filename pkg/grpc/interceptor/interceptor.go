@@ -329,6 +329,7 @@ func validateToken(token string) (string, error) {
 	if bearerPrefix == "" {
 		bearerPrefix = os.Getenv("DEFAULT_BEARER_PREFIX")
 		if bearerPrefix == "" {
+			// #nosec G101 - False positive: This is a token prefix string, not a credential
 			bearerPrefix = "Bearer-Auth"
 		}
 	}

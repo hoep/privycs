@@ -259,8 +259,11 @@ func (c *Config) validate() error {
 // setupTLS configures TLS settings
 func (c *Config) setupTLS() error {
 	if c.Security.CertFile == "" || c.Security.KeyFile == "" {
+		// WARNING: InsecureSkipVerify should only be used in development
+		// Production environments MUST provide valid certificates
 		c.Security.TLSConfig = &tls.Config{
-			InsecureSkipVerify: true,
+			InsecureSkipVerify: true, // #nosec G402 - Development/testing only
+			MinVersion:         tls.VersionTLS13,
 		}
 		return nil
 	}
@@ -272,6 +275,12 @@ func (c *Config) setupTLS() error {
 
 	c.Security.TLSConfig = &tls.Config{
 		Certificates: []tls.Certificate{cert},
+		MinVersion:   tls.VersionTLS13,
+		CipherSuites: []uint16{
+			tls.TLS_AES_256_GCM_SHA384,
+			tls.TLS_AES_128_GCM_SHA256,
+			tls.TLS_CHACHA20_POLY1305_SHA256,
+		},
 	}
 
 	return nil

@@ -86,8 +86,11 @@ func (cm *ClientManager) getConnection(ctx context.Context, address string) (*gr
 	if cm.config.EnableTLS {
 		var creds credentials.TransportCredentials
 		if cm.config.InsecureSkipTLS {
+			// WARNING: InsecureSkipVerify disables certificate validation
+			// Only use for development/testing environments
 			creds = credentials.NewTLS(&tls.Config{
-				InsecureSkipVerify: true,
+				InsecureSkipVerify: true, // #nosec G402 - Controlled by config for dev environments
+				MinVersion:         tls.VersionTLS13,
 			})
 		} else if cm.config.CertFile != "" && cm.config.KeyFile != "" {
 			cert, err := tls.LoadX509KeyPair(cm.config.CertFile, cm.config.KeyFile)
@@ -96,9 +99,22 @@ func (cm *ClientManager) getConnection(ctx context.Context, address string) (*gr
 			}
 			creds = credentials.NewTLS(&tls.Config{
 				Certificates: []tls.Certificate{cert},
+				MinVersion:   tls.VersionTLS13,
+				CipherSuites: []uint16{
+					tls.TLS_AES_256_GCM_SHA384,
+					tls.TLS_AES_128_GCM_SHA256,
+					tls.TLS_CHACHA20_POLY1305_SHA256,
+				},
 			})
 		} else {
-			creds = credentials.NewTLS(&tls.Config{})
+			creds = credentials.NewTLS(&tls.Config{
+				MinVersion: tls.VersionTLS13,
+				CipherSuites: []uint16{
+					tls.TLS_AES_256_GCM_SHA384,
+					tls.TLS_AES_128_GCM_SHA256,
+					tls.TLS_CHACHA20_POLY1305_SHA256,
+				},
+			})
 		}
 		opts = append(opts, grpc.WithTransportCredentials(creds))
 	} else {

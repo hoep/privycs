@@ -23,7 +23,7 @@ func TestSecurityEvent_SetContext(t *testing.T) {
 	}
 
 	initialUpdatedAt := event.UpdatedAt
-	initialVersion := event.Version
+	initialVersion := event.Metadata.Version
 
 	event.SetContext(context)
 
@@ -49,8 +49,8 @@ func TestSecurityEvent_SetContext(t *testing.T) {
 	}
 
 	// Verify version was incremented
-	if event.Version != initialVersion+1 {
-		t.Errorf("SetContext() version = %v, want %v", event.Version, initialVersion+1)
+	if event.Metadata.Version != initialVersion+1 {
+		t.Errorf("SetContext() version = %v, want %v", event.Metadata.Version, initialVersion+1)
 	}
 }
 
@@ -70,33 +70,33 @@ func TestSecurityEvent_SetThreatIndicators(t *testing.T) {
 		},
 	}
 
-	initialThreatLevel := event.ThreatLevel
-	initialVersion := event.Version
+	initialThreatLevel := event.Threat.Level
+	initialVersion := event.Metadata.Version
 
 	event.SetThreatIndicators(indicators)
 
 	// Verify indicators were set
-	if len(event.Indicators.IOCs) != len(indicators.IOCs) {
-		t.Errorf("SetThreatIndicators() IOCs count = %v, want %v", len(event.Indicators.IOCs), len(indicators.IOCs))
+	if len(event.Threat.Indicators.IOCs) != len(indicators.IOCs) {
+		t.Errorf("SetThreatIndicators() IOCs count = %v, want %v", len(event.Threat.Indicators.IOCs), len(indicators.IOCs))
 	}
-	if len(event.Indicators.CVEs) != len(indicators.CVEs) {
-		t.Errorf("SetThreatIndicators() CVEs count = %v, want %v", len(event.Indicators.CVEs), len(indicators.CVEs))
+	if len(event.Threat.Indicators.CVEs) != len(indicators.CVEs) {
+		t.Errorf("SetThreatIndicators() CVEs count = %v, want %v", len(event.Threat.Indicators.CVEs), len(indicators.CVEs))
 	}
-	if len(event.Indicators.ThreatActors) != len(indicators.ThreatActors) {
-		t.Errorf("SetThreatIndicators() ThreatActors count = %v, want %v", len(event.Indicators.ThreatActors), len(indicators.ThreatActors))
+	if len(event.Threat.Indicators.ThreatActors) != len(indicators.ThreatActors) {
+		t.Errorf("SetThreatIndicators() ThreatActors count = %v, want %v", len(event.Threat.Indicators.ThreatActors), len(indicators.ThreatActors))
 	}
 
 	// Verify threat level was adjusted
-	if event.ThreatLevel <= initialThreatLevel {
+	if event.Threat.Level <= initialThreatLevel {
 		// With threat actors, should be at least high
-		if event.ThreatLevel < ThreatLevelHigh {
-			t.Errorf("SetThreatIndicators() threatLevel = %v, want at least %v", event.ThreatLevel, ThreatLevelHigh)
+		if event.Threat.Level < ThreatLevelHigh {
+			t.Errorf("SetThreatIndicators() threatLevel = %v, want at least %v", event.Threat.Level, ThreatLevelHigh)
 		}
 	}
 
 	// Verify version was incremented
-	if event.Version != initialVersion+1 {
-		t.Errorf("SetThreatIndicators() version = %v, want %v", event.Version, initialVersion+1)
+	if event.Metadata.Version != initialVersion+1 {
+		t.Errorf("SetThreatIndicators() version = %v, want %v", event.Metadata.Version, initialVersion+1)
 	}
 }
 
@@ -109,19 +109,19 @@ func TestSecurityEvent_TagsAndLabels(t *testing.T) {
 	tag2 := "network-access"
 
 	event.AddTag(tag1)
-	if len(event.Tags) != 1 || event.Tags[0] != tag1 {
-		t.Errorf("AddTag() failed to add tag: got %v", event.Tags)
+	if len(event.Metadata.Tags) != 1 || event.Metadata.Tags[0] != tag1 {
+		t.Errorf("AddTag() failed to add tag: got %v", event.Metadata.Tags)
 	}
 
 	event.AddTag(tag2)
-	if len(event.Tags) != 2 {
-		t.Errorf("AddTag() failed to add second tag: got %v", event.Tags)
+	if len(event.Metadata.Tags) != 2 {
+		t.Errorf("AddTag() failed to add second tag: got %v", event.Metadata.Tags)
 	}
 
 	// Test adding duplicate tag
 	event.AddTag(tag1)
-	if len(event.Tags) != 2 {
-		t.Errorf("AddTag() added duplicate tag: got %v", event.Tags)
+	if len(event.Metadata.Tags) != 2 {
+		t.Errorf("AddTag() added duplicate tag: got %v", event.Metadata.Tags)
 	}
 
 	// Test SetLabel
@@ -129,15 +129,15 @@ func TestSecurityEvent_TagsAndLabels(t *testing.T) {
 	value := "authentication_failure"
 
 	event.SetLabel(key, value)
-	if event.Labels[key] != value {
-		t.Errorf("SetLabel() failed: got %v, want %v", event.Labels[key], value)
+	if event.Metadata.Labels[key] != value {
+		t.Errorf("SetLabel() failed: got %v, want %v", event.Metadata.Labels[key], value)
 	}
 
 	// Test overwriting label
 	newValue := "access_violation"
 	event.SetLabel(key, newValue)
-	if event.Labels[key] != newValue {
-		t.Errorf("SetLabel() failed to overwrite: got %v, want %v", event.Labels[key], newValue)
+	if event.Metadata.Labels[key] != newValue {
+		t.Errorf("SetLabel() failed to overwrite: got %v, want %v", event.Metadata.Labels[key], newValue)
 	}
 }
 
@@ -225,7 +225,7 @@ func TestSecurityEvent_Validate(t *testing.T) {
 			name: "invalid_risk_score_too_high",
 			setupEvent: func() *SecurityEvent {
 				event, _ := NewSecurityEvent(EventTypeAuthentication, SeverityMedium, testEventTitle, testEventDescription, source)
-				event.RiskScore = 150 // Too high
+				event.Threat.RiskScore = 150 // Too high
 				return event
 			},
 			wantErr:      true,
@@ -235,7 +235,7 @@ func TestSecurityEvent_Validate(t *testing.T) {
 			name: "invalid_confidence_too_low",
 			setupEvent: func() *SecurityEvent {
 				event, _ := NewSecurityEvent(EventTypeAuthentication, SeverityMedium, testEventTitle, testEventDescription, source)
-				event.Confidence = -10 // Too low
+				event.Threat.Confidence = -10 // Too low
 				return event
 			},
 			wantErr:      true,
@@ -245,7 +245,7 @@ func TestSecurityEvent_Validate(t *testing.T) {
 			name: "invalid_priority_too_high",
 			setupEvent: func() *SecurityEvent {
 				event, _ := NewSecurityEvent(EventTypeAuthentication, SeverityMedium, testEventTitle, testEventDescription, source)
-				event.Priority = 10 // Too high
+				event.Metadata.Priority = 10 // Too high
 				return event
 			},
 			wantErr:      true,
@@ -333,8 +333,8 @@ func TestSecurityEvent_ThreatLevelAdjustment(t *testing.T) {
 
 			event.SetThreatIndicators(tt.indicators)
 
-			if event.ThreatLevel < tt.expectedMinThreat {
-				t.Errorf("SetThreatIndicators() threatLevel = %v, want at least %v", event.ThreatLevel, tt.expectedMinThreat)
+			if event.Threat.Level < tt.expectedMinThreat {
+				t.Errorf("SetThreatIndicators() threatLevel = %v, want at least %v", event.Threat.Level, tt.expectedMinThreat)
 			}
 		})
 	}
@@ -391,11 +391,11 @@ func TestRiskScoreCalculation(t *testing.T) {
 			source := EventSource{Type: "service", Identifier: testSourceIdentifier}
 			event, _ := NewSecurityEvent(tt.eventType, tt.severity, testEventTitle, testEventDescription, source)
 
-			if event.RiskScore < tt.expectedMinimum {
-				t.Errorf("RiskScore = %v, want at least %v", event.RiskScore, tt.expectedMinimum)
+			if event.Threat.RiskScore < tt.expectedMinimum {
+				t.Errorf("RiskScore = %v, want at least %v", event.Threat.RiskScore, tt.expectedMinimum)
 			}
-			if event.RiskScore > tt.expectedMaximum {
-				t.Errorf("RiskScore = %v, want at most %v", event.RiskScore, tt.expectedMaximum)
+			if event.Threat.RiskScore > tt.expectedMaximum {
+				t.Errorf("RiskScore = %v, want at most %v", event.Threat.RiskScore, tt.expectedMaximum)
 			}
 		})
 	}

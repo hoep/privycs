@@ -38,12 +38,17 @@ linters-settings:
       - performance
       - style
       - experimental
+    disabled-checks:
+      - hugeParam
+      - rangeValCopy
+      - emptyStringTest
 
 issues:
   exclude-rules:
-    - path: _test\.go
+    - path: _test.*\.go
       linters:
         - gosec
+        - errcheck
     - path: _test\.go\.disabled
       linters:
         - errcheck

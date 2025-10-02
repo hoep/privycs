@@ -366,7 +366,12 @@ func (s *EmailService) testSMTPConnection(config *SMTPConfiguration) error {
 	// Create TLS config
 	tlsConfig := &tls.Config{
 		ServerName:         config.SMTPHost,
-		InsecureSkipVerify: !config.VerifySSL,
+		InsecureSkipVerify: !config.VerifySSL, // #nosec G402 - User-configurable for internal SMTP servers
+		MinVersion:         tls.VersionTLS12,  // SMTP servers may not support TLS 1.3 yet
+		CipherSuites: []uint16{
+			tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+			tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+		},
 	}
 
 	var client *smtp.Client

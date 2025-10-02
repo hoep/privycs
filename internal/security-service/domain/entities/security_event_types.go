@@ -2,6 +2,56 @@ package entities
 
 import "time"
 
+// SecurityEventID represents a unique security event identifier
+type SecurityEventID string
+
+// EventType represents the type of security event
+type EventType string
+
+const (
+	EventTypeAuthentication   EventType = "authentication"
+	EventTypeAuthorization    EventType = "authorization"
+	EventTypeAccess           EventType = "access" // Alias for access events
+	EventTypeAccessControl    EventType = "access_control"
+	EventTypeDataAccess       EventType = "data_access"
+	EventTypeDataModification EventType = "data_modification"
+	EventTypeConfigChange     EventType = "config_change"
+	EventTypeNetwork          EventType = "network"
+	EventTypeNetworkTraffic   EventType = "network_traffic"
+	EventTypeFirewall         EventType = "firewall"
+	EventTypeIntrusion        EventType = "intrusion"
+	EventTypeMalware          EventType = "malware"
+	EventTypeVulnerability    EventType = "vulnerability"
+	EventTypeAnomaly          EventType = "anomaly"
+	EventTypeCompliance       EventType = "compliance"
+	EventTypeAudit            EventType = "audit"
+	EventTypeIncident         EventType = "incident"
+	EventTypeOther            EventType = "other"
+)
+
+// Severity represents the severity level of a security event
+type Severity string
+
+const (
+	SeverityCritical Severity = "critical"
+	SeverityHigh     Severity = "high"
+	SeverityMedium   Severity = "medium"
+	SeverityLow      Severity = "low"
+	SeverityInfo     Severity = "info"
+)
+
+// EventStatus represents the current status of a security event
+type EventStatus string
+
+const (
+	EventStatusNew           EventStatus = "new"
+	EventStatusAcknowledged  EventStatus = "acknowledged"
+	EventStatusInProgress    EventStatus = "in_progress"
+	EventStatusResolved      EventStatus = "resolved"
+	EventStatusClosed        EventStatus = "closed"
+	EventStatusFalsePositive EventStatus = "false_positive"
+)
+
 // ThreatLevel represents the assessed threat level
 type ThreatLevel string
 
@@ -55,8 +105,70 @@ type ThreatIndicators struct {
 	Signatures   map[string]string `json:"signatures,omitempty"`
 }
 
-// SecurityEvent represents a comprehensive security event
+// EventTiming contains event time-related information
+type EventTiming struct {
+	Timestamp  time.Time `json:"timestamp"`
+	DetectedAt time.Time `json:"detected_at"`
+	OccurredAt time.Time `json:"occurred_at,omitempty"`
+}
+
+// ThreatAssessment contains threat analysis data
+type ThreatAssessment struct {
+	Level      ThreatLevel      `json:"threat_level" validate:"required"`
+	RiskScore  int              `json:"risk_score" validate:"min=0,max=100"`
+	Confidence int              `json:"confidence" validate:"min=0,max=100"`
+	Indicators ThreatIndicators `json:"threat_indicators,omitempty"`
+}
+
+// EventLifecycle tracks event processing lifecycle
+type EventLifecycle struct {
+	Status         EventStatus `json:"status" validate:"required"`
+	AssignedTo     string      `json:"assigned_to,omitempty"`
+	AcknowledgedAt time.Time   `json:"acknowledged_at,omitempty"`
+	AcknowledgedBy string      `json:"acknowledged_by,omitempty"`
+	ResolvedAt     time.Time   `json:"resolved_at,omitempty"`
+	ResolvedBy     string      `json:"resolved_by,omitempty"`
+}
+
+// EventCorrelation handles event relationships and grouping
+type EventCorrelation struct {
+	CorrelationID string   `json:"correlation_id,omitempty"`
+	ParentEventID string   `json:"parent_event_id,omitempty"`
+	ChildEvents   []string `json:"child_events,omitempty"`
+	GroupID       string   `json:"group_id,omitempty"`
+}
+
+// EventResponse contains response and remediation data
+type EventResponse struct {
+	Actions          []string          `json:"response_actions,omitempty"`
+	RemediationSteps []string          `json:"remediation_steps,omitempty"`
+	AutomatedActions map[string]string `json:"automated_actions,omitempty"`
+}
+
+// ComplianceData contains compliance and regulatory information
+type ComplianceData struct {
+	Violations             []string     `json:"compliance_violations,omitempty"`
+	RegulatoryRequirements []string     `json:"regulatory_requirements,omitempty"`
+	AuditTrail             []AuditEntry `json:"audit_trail,omitempty"`
+}
+
+// EventMetadata contains tags, labels and priority
+type EventMetadata struct {
+	Tags     []string          `json:"tags,omitempty"`
+	Labels   map[string]string `json:"labels,omitempty"`
+	Priority int               `json:"priority" validate:"min=1,max=5"`
+	Version  int               `json:"version" validate:"min=1"`
+}
+
+// EventIntegration contains external system integration data
+type EventIntegration struct {
+	ExternalReferences []ExternalReference `json:"external_references,omitempty"`
+	NotificationsSent  []NotificationLog   `json:"notifications_sent,omitempty"`
+}
+
+// SecurityEvent represents a comprehensive security event using composition
 type SecurityEvent struct {
+	// Core identification
 	ID          SecurityEventID `json:"id" validate:"required"`
 	Type        EventType       `json:"type" validate:"required"`
 	Severity    Severity        `json:"severity" validate:"required"`
@@ -68,54 +180,19 @@ type SecurityEvent struct {
 	Target  EventTarget  `json:"target,omitempty"`
 	Context EventContext `json:"context,omitempty"`
 
-	// Timing
-	Timestamp  time.Time `json:"timestamp"`
-	DetectedAt time.Time `json:"detected_at"`
-	OccurredAt time.Time `json:"occurred_at,omitempty"`
-
-	// Threat assessment
-	ThreatLevel ThreatLevel      `json:"threat_level" validate:"required"`
-	RiskScore   int              `json:"risk_score" validate:"min=0,max=100"`
-	Confidence  int              `json:"confidence" validate:"min=0,max=100"`
-	Indicators  ThreatIndicators `json:"threat_indicators,omitempty"`
-
-	// Event processing
-	Status         EventStatus `json:"status" validate:"required"`
-	AssignedTo     string      `json:"assigned_to,omitempty"`
-	AcknowledgedAt time.Time   `json:"acknowledged_at,omitempty"`
-	AcknowledgedBy string      `json:"acknowledged_by,omitempty"`
-	ResolvedAt     time.Time   `json:"resolved_at,omitempty"`
-	ResolvedBy     string      `json:"resolved_by,omitempty"`
-
-	// Correlation and grouping
-	CorrelationID string   `json:"correlation_id,omitempty"`
-	ParentEventID string   `json:"parent_event_id,omitempty"`
-	ChildEvents   []string `json:"child_events,omitempty"`
-	GroupID       string   `json:"group_id,omitempty"`
-
-	// Response and remediation
-	ResponseActions  []string          `json:"response_actions,omitempty"`
-	RemediationSteps []string          `json:"remediation_steps,omitempty"`
-	AutomatedActions map[string]string `json:"automated_actions,omitempty"`
-
-	// Compliance and audit
-	ComplianceViolations   []string     `json:"compliance_violations,omitempty"`
-	RegulatoryRequirements []string     `json:"regulatory_requirements,omitempty"`
-	AuditTrail             []AuditEntry `json:"audit_trail,omitempty"`
-
-	// Metadata
-	Tags     []string          `json:"tags,omitempty"`
-	Labels   map[string]string `json:"labels,omitempty"`
-	Priority int               `json:"priority" validate:"min=1,max=5"`
+	// Composed components (reduces direct field count)
+	Timing      EventTiming      `json:"timing"`
+	Threat      ThreatAssessment `json:"threat_assessment"`
+	Lifecycle   EventLifecycle   `json:"lifecycle"`
+	Correlation EventCorrelation `json:"correlation,omitempty"`
+	Response    EventResponse    `json:"response,omitempty"`
+	Compliance  ComplianceData   `json:"compliance,omitempty"`
+	Metadata    EventMetadata    `json:"metadata"`
+	Integration EventIntegration `json:"integration,omitempty"`
 
 	// System metadata
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
-	Version   int       `json:"version" validate:"min=1"`
-
-	// Integration data
-	ExternalReferences []ExternalReference `json:"external_references,omitempty"`
-	NotificationsSent  []NotificationLog   `json:"notifications_sent,omitempty"`
 }
 
 // AuditEntry represents an audit trail entry

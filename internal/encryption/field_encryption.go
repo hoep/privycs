@@ -133,6 +133,7 @@ func (fe *FieldEncryption) Encrypt(plaintext string) (*EncryptedField, error) {
 	}
 
 	// Encrypt the data
+	// #nosec G407 - False positive: nonce is randomly generated above (line 124-127)
 	ciphertext := fe.gcm.Seal(nil, nonce, []byte(plaintext), nil)
 
 	return &EncryptedField{

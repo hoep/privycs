@@ -7,19 +7,6 @@ import (
 	"testing"
 )
 
-// Shared test constants used across all security event test modules
-const (
-	// Source identifiers
-	testSourceIdentifier = "test-source-001"
-
-	// Event identifiers
-	testEventTitle       = "Test Security Event"
-	testEventDescription = "Test security event description for comprehensive testing"
-
-	// User identifiers
-	testEventUserID = "test-event-user-001"
-)
-
 // TestSecurityEvent_NewSecurityEvent tests basic security event creation
 func TestSecurityEvent_NewSecurityEvent(t *testing.T) {
 	source := EventSource{
@@ -114,8 +101,8 @@ func TestSecurityEvent_NewSecurityEvent(t *testing.T) {
 				t.Errorf("NewSecurityEvent() Title = %v, want %v", event.Title, tt.title)
 			}
 
-			if event.Status != EventStatusNew {
-				t.Errorf("NewSecurityEvent() Status = %v, want %v (new events should have 'new' status)", event.Status, EventStatusNew)
+			if event.Lifecycle.Status != EventStatusNew {
+				t.Errorf("NewSecurityEvent() Status = %v, want %v (new events should have 'new' status)", event.Lifecycle.Status, EventStatusNew)
 			}
 
 			if event.ID == "" {
@@ -126,12 +113,12 @@ func TestSecurityEvent_NewSecurityEvent(t *testing.T) {
 				t.Errorf("NewSecurityEvent() CreatedAt should not be zero")
 			}
 
-			if event.RiskScore < 0 || event.RiskScore > 100 {
-				t.Errorf("NewSecurityEvent() RiskScore = %v, should be between 0 and 100", event.RiskScore)
+			if event.Threat.RiskScore < 0 || event.Threat.RiskScore > 100 {
+				t.Errorf("NewSecurityEvent() RiskScore = %v, should be between 0 and 100", event.Threat.RiskScore)
 			}
 
-			if event.Confidence < 0 || event.Confidence > 100 {
-				t.Errorf("NewSecurityEvent() Confidence = %v, should be between 0 and 100", event.Confidence)
+			if event.Threat.Confidence < 0 || event.Threat.Confidence > 100 {
+				t.Errorf("NewSecurityEvent() Confidence = %v, should be between 0 and 100", event.Threat.Confidence)
 			}
 		})
 	}
@@ -206,8 +193,8 @@ func TestSecurityEvent_SeverityLevels(t *testing.T) {
 				expectedMinThreatLevel = ThreatLevelLow
 			}
 
-			if event.ThreatLevel < expectedMinThreatLevel {
-				t.Errorf("NewSecurityEvent() ThreatLevel = %v, want at least %v for severity %v", event.ThreatLevel, expectedMinThreatLevel, severity)
+			if event.Threat.Level < expectedMinThreatLevel {
+				t.Errorf("NewSecurityEvent() ThreatLevel = %v, want at least %v for severity %v", event.Threat.Level, expectedMinThreatLevel, severity)
 			}
 		})
 	}
@@ -229,7 +216,7 @@ func TestSecurityEvent_SetTarget(t *testing.T) {
 		},
 	}
 
-	initialVersion := event.Version
+	initialVersion := event.Metadata.Version
 
 	event.SetTarget(target)
 
@@ -245,8 +232,8 @@ func TestSecurityEvent_SetTarget(t *testing.T) {
 		t.Errorf("SetTarget() Name = %v, want %v", event.Target.Name, target.Name)
 	}
 
-	if event.Version != initialVersion+1 {
-		t.Errorf("SetTarget() version = %v, want %v", event.Version, initialVersion+1)
+	if event.Metadata.Version != initialVersion+1 {
+		t.Errorf("SetTarget() version = %v, want %v", event.Metadata.Version, initialVersion+1)
 	}
 }
 
@@ -256,7 +243,7 @@ func TestSecurityEvent_AuditTrail(t *testing.T) {
 	event, _ := NewSecurityEvent(EventTypeAccess, SeverityMedium, testEventTitle, testEventDescription, source)
 
 	// Initial audit entry should be created
-	if len(event.AuditTrail) < 1 {
+	if len(event.Compliance.AuditTrail) < 1 {
 		t.Errorf("AuditTrail should have at least one entry for event creation")
 	}
 
@@ -266,12 +253,12 @@ func TestSecurityEvent_AuditTrail(t *testing.T) {
 	event.Acknowledge(testEventUserID)
 
 	// Verify audit trail has grown
-	if len(event.AuditTrail) < 3 {
-		t.Errorf("AuditTrail should have at least 3 entries after multiple actions, got %v", len(event.AuditTrail))
+	if len(event.Compliance.AuditTrail) < 3 {
+		t.Errorf("AuditTrail should have at least 3 entries after multiple actions, got %v", len(event.Compliance.AuditTrail))
 	}
 
 	// Verify audit entries are well-formed
-	for i, entry := range event.AuditTrail {
+	for i, entry := range event.Compliance.AuditTrail {
 		if entry.Timestamp.IsZero() {
 			t.Errorf("AuditTrail entry %d has zero timestamp", i)
 		}
@@ -342,7 +329,7 @@ func TestSecurityEvent_StatusTransitions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			event, _ := NewSecurityEvent(EventTypeAccess, SeverityMedium, testEventTitle, testEventDescription, source)
-			event.Status = tt.initialStatus
+			event.Lifecycle.Status = tt.initialStatus
 
 			err := tt.action(event)
 
@@ -358,8 +345,8 @@ func TestSecurityEvent_StatusTransitions(t *testing.T) {
 				return
 			}
 
-			if event.Status != tt.expectedFinal {
-				t.Errorf("Status = %v, want %v", event.Status, tt.expectedFinal)
+			if event.Lifecycle.Status != tt.expectedFinal {
+				t.Errorf("Status = %v, want %v", event.Lifecycle.Status, tt.expectedFinal)
 			}
 		})
 	}
@@ -430,12 +417,12 @@ func TestSecurityEvent_Serialization(t *testing.T) {
 		t.Errorf("JSON round-trip Title mismatch: got %v, want %v", unmarshalled.Title, event.Title)
 	}
 
-	if len(unmarshalled.Tags) != len(event.Tags) {
-		t.Errorf("JSON round-trip Tags count mismatch: got %v, want %v", len(unmarshalled.Tags), len(event.Tags))
+	if len(unmarshalled.Metadata.Tags) != len(event.Metadata.Tags) {
+		t.Errorf("JSON round-trip Tags count mismatch: got %v, want %v", len(unmarshalled.Metadata.Tags), len(event.Metadata.Tags))
 	}
 
-	if len(unmarshalled.Labels) != len(event.Labels) {
-		t.Errorf("JSON round-trip Labels count mismatch: got %v, want %v", len(unmarshalled.Labels), len(event.Labels))
+	if len(unmarshalled.Metadata.Labels) != len(event.Metadata.Labels) {
+		t.Errorf("JSON round-trip Labels count mismatch: got %v, want %v", len(unmarshalled.Metadata.Labels), len(event.Metadata.Labels))
 	}
 }
 
@@ -444,7 +431,7 @@ func TestSecurityEvent_VersionIncrement(t *testing.T) {
 	source := EventSource{Type: "service", Identifier: testSourceIdentifier}
 	event, _ := NewSecurityEvent(EventTypeAccess, SeverityMedium, testEventTitle, testEventDescription, source)
 
-	initialVersion := event.Version
+	initialVersion := event.Metadata.Version
 
 	// Actions that should increment version
 	actions := []func(){
@@ -459,8 +446,8 @@ func TestSecurityEvent_VersionIncrement(t *testing.T) {
 	for i, action := range actions {
 		action()
 		expectedVersion++
-		if event.Version != expectedVersion {
-			t.Errorf("After action %d: version = %v, want %v", i, event.Version, expectedVersion)
+		if event.Metadata.Version != expectedVersion {
+			t.Errorf("After action %d: version = %v, want %v", i, event.Metadata.Version, expectedVersion)
 		}
 	}
 }

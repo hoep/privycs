@@ -22,7 +22,13 @@ func (w *WebSocketAgent) connect() error {
 
 	// Configure TLS
 	tlsConfig := &tls.Config{
-		InsecureSkipVerify: w.config.SkipTLSVerify,
+		InsecureSkipVerify: w.config.SkipTLSVerify, // #nosec G402 - User-configurable for internal gateways
+		MinVersion:         tls.VersionTLS13,
+		CipherSuites: []uint16{
+			tls.TLS_AES_256_GCM_SHA384,
+			tls.TLS_AES_128_GCM_SHA256,
+			tls.TLS_CHACHA20_POLY1305_SHA256,
+		},
 	}
 
 	// Create dialer with TLS config

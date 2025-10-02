@@ -28,7 +28,8 @@ const (
 	AuditActionMFAFailed       AuditAction = "auth.mfa_failed"
 	AuditActionPasswordChanged AuditAction = "auth.password_changed"
 	AuditActionPasswordReset   AuditAction = "auth.password_reset"
-	AuditActionTokenRefreshed  AuditAction = "auth.token_refreshed"
+	// #nosec G101 - False positive: This is an audit event name, not a credential
+	AuditActionTokenRefreshed AuditAction = "auth.token_refreshed"
 
 	// User actions
 	AuditActionUserCreated   AuditAction = "user.created"
