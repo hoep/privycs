@@ -313,6 +313,60 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 	return nil
 }
 
+// WriteHealthStatus writes agent health status to agent_health_status table
+func (dmw *DatabaseMetricsWriter) WriteHealthStatus(agentID string, metrics []GatewayMessage) error {
+	if len(metrics) == 0 {
+		return nil
+	}
+
+	for _, metric := range metrics {
+		if metric.Data["metric_type"] != "health_status" {
+			continue
+		}
+
+		// Extract unhealthy services array
+		var unhealthyServices []string
+		if unhealthyRaw, ok := metric.Data["unhealthy_services"].([]interface{}); ok {
+			for _, service := range unhealthyRaw {
+				if serviceStr, ok := service.(string); ok {
+					unhealthyServices = append(unhealthyServices, serviceStr)
+				}
+			}
+		}
+
+		// Convert unhealthy services to PostgreSQL array format
+		var unhealthyServicesArray interface{}
+		if len(unhealthyServices) > 0 {
+			unhealthyServicesArray = unhealthyServices
+		}
+
+		_, err := dmw.connectionPool.GetDB().Exec(`
+			INSERT INTO agent_health_status (
+				time, agent_id, healthy_services, total_services,
+				health_percentage, deployment_state, unhealthy_services
+			) VALUES ($1, $2, $3, $4, $5, $6, $7)
+			ON CONFLICT (time, agent_id) DO UPDATE SET
+				healthy_services = EXCLUDED.healthy_services,
+				total_services = EXCLUDED.total_services,
+				health_percentage = EXCLUDED.health_percentage,
+				deployment_state = EXCLUDED.deployment_state,
+				unhealthy_services = EXCLUDED.unhealthy_services
+		`,
+			metric.Timestamp, agentID,
+			getDBIntValue(metric.Data, "healthy_services", 0),
+			getDBIntValue(metric.Data, "total_services", 0),
+			getDBFloat64Value(metric.Data, "health_percentage", 0.0),
+			getDBStringValue(metric.Data, "deployment_state", "unknown"),
+			unhealthyServicesArray)
+
+		if err != nil {
+			return fmt.Errorf("failed to write health status metric: %w", err)
+		}
+	}
+
+	return nil
+}
+
 // writeFlatVPNMetric handles legacy flat VPN metric structure
 func (dmw *DatabaseMetricsWriter) writeFlatVPNMetric(agentID string, metric GatewayMessage) error {
 	_, err := dmw.connectionPool.GetDB().Exec(`

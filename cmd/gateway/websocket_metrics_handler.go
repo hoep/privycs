@@ -21,9 +21,19 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 		return
 	}
 
+	// Handle health status metrics
+	if metricType == "health_status" {
+		msg.AgentID = agent.ID
+		agent.AddMetric(msg)
+
+		// Write health status immediately (don't wait for buffer)
+		g.flushMetrics(agent.ID, []GatewayMessage{msg})
+		return
+	}
+
 	// Legacy support for old message types
-	if metricType != "network" && metricType != "vpn" && metricType != "vpn_summary" && metricType != "" {
-		log.Printf("WARNING: Agent %s sent invalid metric type '%s' - only agent_metrics/VPN/network/vpn_summary metrics allowed from agents", agent.ID, metricType)
+	if metricType != "network" && metricType != "vpn" && metricType != "vpn_summary" && metricType != "health_status" && metricType != "" {
+		log.Printf("WARNING: Agent %s sent invalid metric type '%s' - only agent_metrics/VPN/network/vpn_summary/health_status metrics allowed from agents", agent.ID, metricType)
 		return
 	}
 

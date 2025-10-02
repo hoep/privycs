@@ -311,6 +311,24 @@
                     <p class="text-sm text-gray-600 dark:text-gray-400 mt-1">
                       Location: {{ server.location }}
                     </p>
+                    <!-- Health Status -->
+                    <div v-if="server.health" class="flex items-center space-x-2 mt-2">
+                      <div class="flex items-center space-x-1">
+                        <div
+                          :class="[
+                            'w-2 h-2 rounded-full',
+                            server.health.health_percentage === 100 ? 'bg-green-500' :
+                            server.health.health_percentage >= 80 ? 'bg-yellow-500' : 'bg-red-500'
+                          ]"
+                        ></div>
+                        <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                          {{ server.health.healthy_services }}/{{ server.health.total_services }} services
+                        </span>
+                      </div>
+                      <span class="text-xs text-gray-500 dark:text-gray-400">
+                        ({{ Math.round(server.health.health_percentage) }}%)
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -416,7 +434,8 @@ const loadServersData = async () => {
       name: server.id, // Use id as name since name field doesn't exist
       location: server.location,
       status: server.authenticated ? 'online' : 'offline',
-      clients: 0 // Will be loaded from VPN metrics
+      clients: 0, // Will be loaded from VPN metrics
+      health: server.health || null // Add health status from API
     }))
 
 

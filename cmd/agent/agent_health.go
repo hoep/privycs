@@ -35,7 +35,7 @@ func (a *Agent) healthMonitoringLoop() {
 	}
 }
 
-// logHealthStatus logs current health status
+// logHealthStatus logs current health status and sends it to gateway
 func (a *Agent) logHealthStatus() {
 	healthStatus := a.vpnManager.GetHealthStatus()
 	deploymentStatus := a.vpnManager.GetStatus()
@@ -44,17 +44,54 @@ func (a *Agent) logHealthStatus() {
 
 	healthyCount := 0
 	totalServices := len(healthStatus)
+	unhealthyServices := []string{}
 
 	for service, result := range healthStatus {
 		if result.Healthy {
 			healthyCount++
 		} else {
 			log.Printf("Service %s is unhealthy: %s", service, result.Error)
+			unhealthyServices = append(unhealthyServices, service)
 		}
 	}
 
+	var healthPercentage float64
 	if totalServices > 0 {
-		healthPercentage := float64(healthyCount) / float64(totalServices) * 100
+		healthPercentage = float64(healthyCount) / float64(totalServices) * 100
 		log.Printf("Health status: %d/%d services healthy (%.1f%%)", healthyCount, totalServices, healthPercentage)
+	}
+
+	// Send health status to gateway via WebSocket
+	a.sendHealthStatusToGateway(healthyCount, totalServices, healthPercentage, unhealthyServices, deploymentStatus.OverallState)
+}
+
+// sendHealthStatusToGateway sends health status metrics to gateway
+func (a *Agent) sendHealthStatusToGateway(healthyCount, totalServices int, healthPercentage float64, unhealthyServices []string, deploymentState string) {
+	if a.wsAgent == nil {
+		log.Printf("DEBUG: WebSocket agent is nil, cannot send health status")
+		return
+	}
+
+	healthData := map[string]interface{}{
+		"metric_type":        "health_status",
+		"healthy_services":   healthyCount,
+		"total_services":     totalServices,
+		"health_percentage":  healthPercentage,
+		"unhealthy_services": unhealthyServices,
+		"deployment_state":   deploymentState,
+	}
+
+	message := GatewayMessage{
+		Type:      "metrics",
+		AgentID:   a.serverID,
+		Timestamp: time.Now(),
+		Data:      healthData,
+	}
+
+	log.Printf("DEBUG: Sending health status to gateway: %d/%d healthy (%.1f%%)", healthyCount, totalServices, healthPercentage)
+	if err := a.wsAgent.SendMessage(message); err != nil {
+		log.Printf("Failed to send health status to gateway: %v", err)
+	} else {
+		log.Printf("DEBUG: Health status sent successfully")
 	}
 }

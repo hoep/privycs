@@ -101,6 +101,10 @@ func (dm *DatabaseManager) WriteVPNMetrics(agentID string, metrics []GatewayMess
 	return dm.metricsWriter.WriteVPNMetrics(agentID, metrics)
 }
 
+// WriteHealthStatus writes agent health status to agent_health_status table
+func (dm *DatabaseManager) WriteHealthStatus(agentID string, metrics []GatewayMessage) error {
+	return dm.metricsWriter.WriteHealthStatus(agentID, metrics)
+}
 
 // GetLatestMetrics retrieves latest metrics from database
 func (dm *DatabaseManager) GetLatestMetrics(agentID string, limit int) ([]map[string]interface{}, error) {
@@ -196,7 +200,6 @@ func (dm *DatabaseManager) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, err
 func (dm *DatabaseManager) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) {
 	return dm.metricsReader.GetAgentStatusBreakdown()
 }
-
 
 // GetLastVPNMetricTime returns the timestamp of the last VPN metric entry
 func (dm *DatabaseManager) GetLastVPNMetricTime() (time.Time, error) {

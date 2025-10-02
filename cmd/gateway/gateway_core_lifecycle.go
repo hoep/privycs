@@ -21,13 +21,15 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 	}
 
 	// Separate metrics by type
-	var networkMetrics, systemMetrics, vpnMetrics []GatewayMessage
+	var networkMetrics, systemMetrics, vpnMetrics, healthMetrics []GatewayMessage
 	for _, m := range metrics {
 		switch m.Data["metric_type"] {
 		case "network":
 			networkMetrics = append(networkMetrics, m)
 		case "system":
 			systemMetrics = append(systemMetrics, m)
+		case "health_status":
+			healthMetrics = append(healthMetrics, m)
 		case "vpn", "agent_metrics", "":
 			// Most current agent metrics come without explicit type or as "vpn"
 			vpnMetrics = append(vpnMetrics, m)
@@ -46,6 +48,9 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 	}
 	if err := g.dbManager.WriteVPNMetrics(agentID, vpnMetrics); err != nil {
 		log.Printf("Failed to write VPN metrics: %v", err)
+	}
+	if err := g.dbManager.WriteHealthStatus(agentID, healthMetrics); err != nil {
+		log.Printf("Failed to write health status: %v", err)
 	}
 }
 
