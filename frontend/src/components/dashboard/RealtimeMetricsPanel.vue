@@ -54,8 +54,8 @@
           </div>
           <div>
             <div class="flex items-end space-x-2 mb-3">
-              <span :class="['text-3xl font-bold', getMetricColorClass('cpu', performanceMetrics?.cpu?.current) || 'text-gray-900 dark:text-slate-100']">
-                {{ performanceMetrics?.cpu?.current?.toFixed(1) || '0.0' }}
+              <span :class="['text-3xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-gray-900 dark:text-slate-100']">
+                {{ currentCpuValue.toFixed(1) }}
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
@@ -89,8 +89,8 @@
           </div>
           <div>
             <div class="flex items-end space-x-2 mb-3">
-              <span :class="['text-3xl font-bold', getMetricColorClass('memory', performanceMetrics?.memory?.current) || 'text-gray-900 dark:text-slate-100']">
-                {{ performanceMetrics?.memory?.current?.toFixed(1) || '0.0' }}
+              <span :class="['text-3xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-gray-900 dark:text-slate-100']">
+                {{ currentMemoryValue.toFixed(1) }}
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
@@ -328,6 +328,10 @@ import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useToast } from '@/composables/useToast'
 import MetricTrendChart from '@/components/charts/MetricTrendChart.vue'
 import DualMetricChart from '@/components/charts/DualMetricChart.vue'
+import {
+  fetchServerMetricsHistory,
+  fetchVPNMetricsHistory
+} from '@/services/metricsHistoryApi'
 
 // Composables
 const { showToast } = useToast()
@@ -496,8 +500,58 @@ const formatLatency = (latency) => {
 }
 
 
-// Auto-connect on mount
-onMounted(() => {
+// Load historical metrics data for seamless chart initialization
+const isHistoricalDataLoaded = ref(false)
+
+async function loadHistoricalData() {
+  try {
+    // Fetch historical server metrics (CPU, Memory)
+    const serverHistory = await fetchServerMetricsHistory(30)
+    if (serverHistory.data && serverHistory.data.length > 0) {
+      // Initialize CPU and Memory history arrays
+      serverHistory.data.forEach(point => {
+        if (point.cpu_usage_percent !== undefined) {
+          cpuHistory.value.push(point.cpu_usage_percent)
+        }
+        if (point.memory_usage_percent !== undefined) {
+          memoryHistory.value.push(point.memory_usage_percent)
+        }
+      })
+    }
+
+    // Fetch historical VPN metrics (Latency, Bandwidth)
+    const vpnHistory = await fetchVPNMetricsHistory(30)
+    if (vpnHistory.data && vpnHistory.data.length > 0) {
+      // Initialize VPN Latency and Throughput history arrays
+      vpnHistory.data.forEach(point => {
+        if (point.vpn_latency_ms !== undefined) {
+          vpnLatencyHistory.value.push(point.vpn_latency_ms)
+        }
+        if (point.vpn_throughput_mb_per_sec !== undefined) {
+          // Convert Mbps to bytes/second for consistency
+          const bytesPerSecond = point.vpn_throughput_mb_per_sec * 1024 * 1024
+          vpnThroughputHistory.value.push(bytesPerSecond)
+
+          // Also add to throughputHistory for backward compatibility
+          throughputHistory.value.push(bytesPerSecond)
+        }
+      })
+    }
+
+    isHistoricalDataLoaded.value = true
+  } catch (error) {
+    console.error('[MetricsPanel] Failed to load historical data:', error)
+    // Continue without historical data - live updates will still work
+    isHistoricalDataLoaded.value = true
+  }
+}
+
+// Auto-connect on mount with historical data loading
+onMounted(async () => {
+  // Load historical data FIRST (before WebSocket connection)
+  await loadHistoricalData()
+
+  // Then connect to WebSocket for live updates
   if (!isConnected.value) {
     connect()
   }
@@ -678,8 +732,39 @@ const networkTxValue = computed(() => {
   return networkRates.value.txRate
 })
 
-// Metrics availability
+// Current metric values - use live data if available, otherwise use last historical value
+const currentCpuValue = computed(() => {
+  return performanceMetrics.value?.cpu?.current ??
+    (cpuHistory.value.length > 0 ? cpuHistory.value[cpuHistory.value.length - 1] : 0)
+})
+
+const currentMemoryValue = computed(() => {
+  return performanceMetrics.value?.memory?.current ??
+    (memoryHistory.value.length > 0 ? memoryHistory.value[memoryHistory.value.length - 1] : 0)
+})
+
+const currentVpnLatency = computed(() => {
+  return vpnLatencyHistory.value.length > 0 ?
+    vpnLatencyHistory.value[vpnLatencyHistory.value.length - 1] : 0
+})
+
+const currentVpnThroughput = computed(() => {
+  return vpnThroughputHistory.value.length > 0 ?
+    vpnThroughputHistory.value[vpnThroughputHistory.value.length - 1] : 0
+})
+
+// Metrics availability - show metrics if we have historical data OR live data
 const hasMetrics = computed(() => {
+  // If historical data is loaded and we have any data points, show metrics
+  if (isHistoricalDataLoaded.value && (
+    cpuHistory.value.length > 0 ||
+    memoryHistory.value.length > 0 ||
+    vpnLatencyHistory.value.length > 0
+  )) {
+    return true
+  }
+
+  // Otherwise, require live metrics from WebSocket
   return metrics.value && performanceMetrics.value && systemHealth.value
 })
 

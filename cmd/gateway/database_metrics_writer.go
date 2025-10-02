@@ -3,21 +3,85 @@ package main
 import (
 	"fmt"
 	"log"
+	"sync"
 	"time"
 )
 
 // Database metrics writing operations
 
+// WireGuardMetricSnapshot stores previous metric values for rate calculation
+type WireGuardMetricSnapshot struct {
+	Timestamp time.Time
+	RxBytes   int64
+	TxBytes   int64
+}
+
 // DatabaseMetricsWriter handles all write operations for metrics data
 type DatabaseMetricsWriter struct {
 	connectionPool *ConnectionPoolManager
+	// Track previous metric values for rate calculation
+	// Key format: "agent_id:interface_name:peer_public_key" (peer_public_key can be empty for interface-level)
+	previousMetrics map[string]*WireGuardMetricSnapshot
+	metricsMutex    sync.RWMutex
 }
 
 // NewDatabaseMetricsWriter creates a new database metrics writer
 func NewDatabaseMetricsWriter(connectionPool *ConnectionPoolManager) *DatabaseMetricsWriter {
 	return &DatabaseMetricsWriter{
-		connectionPool: connectionPool,
+		connectionPool:  connectionPool,
+		previousMetrics: make(map[string]*WireGuardMetricSnapshot),
 	}
+}
+
+// calculateRates calculates rx and tx rates from current and previous byte values
+// Returns (rxRate, txRate, shouldStore) where shouldStore indicates if we should update the cache
+func (dmw *DatabaseMetricsWriter) calculateRates(key string, timestamp time.Time, currentRxBytes, currentTxBytes int64) (int64, int64, bool) {
+	dmw.metricsMutex.Lock()
+	defer dmw.metricsMutex.Unlock()
+
+	previous, exists := dmw.previousMetrics[key]
+
+	// If no previous data, store current as baseline and return 0 rates
+	if !exists {
+		dmw.previousMetrics[key] = &WireGuardMetricSnapshot{
+			Timestamp: timestamp,
+			RxBytes:   currentRxBytes,
+			TxBytes:   currentTxBytes,
+		}
+		return 0, 0, true
+	}
+
+	// Calculate time difference in seconds
+	timeDiff := timestamp.Sub(previous.Timestamp).Seconds()
+	if timeDiff <= 0 {
+		// Invalid time progression, don't update cache
+		return 0, 0, false
+	}
+
+	// Calculate byte differences (handle counter resets)
+	rxDiff := currentRxBytes - previous.RxBytes
+	txDiff := currentTxBytes - previous.TxBytes
+
+	// Handle counter resets (negative diff means counter wrapped or reset)
+	if rxDiff < 0 {
+		rxDiff = 0
+	}
+	if txDiff < 0 {
+		txDiff = 0
+	}
+
+	// Calculate rates in bytes per second
+	rxRate := int64(float64(rxDiff) / timeDiff)
+	txRate := int64(float64(txDiff) / timeDiff)
+
+	// Update cache with current values
+	dmw.previousMetrics[key] = &WireGuardMetricSnapshot{
+		Timestamp: timestamp,
+		RxBytes:   currentRxBytes,
+		TxBytes:   currentTxBytes,
+	}
+
+	return rxRate, txRate, true
 }
 
 // WriteNetworkMetrics writes network metrics to network_metrics_timeseries table
@@ -156,6 +220,14 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 		connectedPeers := getDBIntValue(interfaceData, "connected_peers", 0)
 		totalPeers := getDBIntValue(interfaceData, "total_peers", 0)
 
+		// Get current byte values
+		currentRxBytes := getDBInt64Value(interfaceData, "bytes_received", 0)
+		currentTxBytes := getDBInt64Value(interfaceData, "bytes_sent", 0)
+
+		// Calculate rates from previous values
+		metricKey := fmt.Sprintf("%s:%s:", agentID, interfaceName) // Empty peer_public_key for interface-level
+		rxRate, txRate, _ := dmw.calculateRates(metricKey, metric.Timestamp, currentRxBytes, currentTxBytes)
+
 		// Write interface-level summary metric
 		_, err := dmw.connectionPool.GetDB().Exec(`
 			INSERT INTO wireguard_metrics_timeseries (
@@ -167,10 +239,10 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			metric.Timestamp, agentID,
 			interfaceName,
 			nil, // peer_public_key - interface level metric
-			getDBInt64Value(interfaceData, "bytes_received", 0),
-			getDBInt64Value(interfaceData, "bytes_sent", 0),
-			0, // rx_rate - not provided in interface data
-			0, // tx_rate - not provided in interface data
+			currentRxBytes,
+			currentTxBytes,
+			rxRate, // Calculated from byte deltas
+			txRate, // Calculated from byte deltas
 			getDBFloat64Value(interfaceData, "latency_ms", 0.0),
 			0, // last_handshake - not provided in interface summary
 			connectedPeers,
@@ -201,6 +273,14 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					handshakeSecondsAgo = parseHandshakeSecondsAgo(lastHandshakeStr)
 				}
 
+				// Get current byte values for peer
+				peerRxBytes := getDBInt64Value(peerData, "bytes_received", 0)
+				peerTxBytes := getDBInt64Value(peerData, "bytes_sent", 0)
+
+				// Calculate rates from previous peer values
+				peerKey := fmt.Sprintf("%s:%s:%s", agentID, interfaceName, peerPublicKey)
+				peerRxRate, peerTxRate, _ := dmw.calculateRates(peerKey, metric.Timestamp, peerRxBytes, peerTxBytes)
+
 				// Write individual peer metric
 				_, err := dmw.connectionPool.GetDB().Exec(`
 					INSERT INTO wireguard_metrics_timeseries (
@@ -212,10 +292,10 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					metric.Timestamp, agentID,
 					interfaceName,
 					peerPublicKey,
-					getDBInt64Value(peerData, "bytes_received", 0),
-					getDBInt64Value(peerData, "bytes_sent", 0),
-					0, // rx_rate - not provided in peer data
-					0, // tx_rate - not provided in peer data
+					peerRxBytes,
+					peerTxBytes,
+					peerRxRate, // Calculated from byte deltas
+					peerTxRate, // Calculated from byte deltas
 					getDBFloat64Value(peerData, "latency_ms", 0.0),
 					handshakeSecondsAgo,
 					0, // connected_peers - not relevant for individual peer

@@ -149,7 +149,7 @@
           </div>
           <!-- Chart -->
           <div class="mt-1">
-            <AreaLineChart
+            <BandwidthEChart
             :upload-bytes="bandwidthData.uploadBytes"
             :download-bytes="bandwidthData.downloadBytes"
             :max-bandwidth="bandwidthData.maxBandwidth"
@@ -380,7 +380,7 @@ import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 import { apiRequest } from '@/config/api.js'
 import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue'
-import AreaLineChart from '@/components/charts/AreaLineChart.vue'
+import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
 
 // Initialize agent metrics from database for VPN data
 const {

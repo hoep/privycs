@@ -70,7 +70,7 @@
               :d="txLinePath"
               fill="none"
               :stroke="colors.tx.main"
-              stroke-width="1"
+              stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
             />
@@ -89,7 +89,7 @@
               :d="rxLinePath"
               fill="none"
               :stroke="colors.rx.main"
-              stroke-width="1"
+              stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
             />
