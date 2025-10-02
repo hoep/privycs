@@ -1,0 +1,260 @@
+package main
+
+import (
+	"database/sql"
+	"fmt"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/lib/pq"
+)
+
+// UpdateUser updates user details
+func (s *UserManagementService) UpdateUser(userID string, req UserUpdateRequest) error {
+	// Build update query dynamically
+	updates := []string{"updated_at = NOW()"}
+	args := []interface{}{}
+	argCount := 1
+
+	if req.FirstName != "" {
+		updates = append(updates, fmt.Sprintf("first_name = $%d", argCount))
+		args = append(args, req.FirstName)
+		argCount++
+	}
+
+	if req.LastName != "" {
+		updates = append(updates, fmt.Sprintf("last_name = $%d", argCount))
+		args = append(args, req.LastName)
+		argCount++
+	}
+
+	if req.Email != "" {
+		updates = append(updates, fmt.Sprintf("email = $%d", argCount))
+		args = append(args, req.Email)
+		argCount++
+	}
+
+	if req.Role != "" {
+		// Validate role
+		if !s.isValidRole(req.Role) {
+			return fmt.Errorf("invalid role: %s", req.Role)
+		}
+		updates = append(updates, fmt.Sprintf("role = $%d", argCount))
+		args = append(args, req.Role)
+		argCount++
+	}
+
+	if req.IsActive != nil {
+		updates = append(updates, fmt.Sprintf("is_active = $%d", argCount))
+		args = append(args, *req.IsActive)
+		argCount++
+	}
+
+	args = append(args, userID)
+	query := fmt.Sprintf(`UPDATE users SET %s WHERE id = $%d`, strings.Join(updates, ", "), argCount)
+
+	_, err := s.db.Exec(query, args...)
+	if err != nil {
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
+			return fmt.Errorf("email already exists")
+		}
+		return fmt.Errorf("failed to update user: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateUserRole updates a user's role with validation
+func (s *UserManagementService) UpdateUserRole(userID, role, currentUserID string) error {
+	if !s.isValidRole(role) {
+		return fmt.Errorf("invalid role: %s", role)
+	}
+
+	if currentUserID == userID && role != "admin" {
+		return fmt.Errorf("cannot remove admin role from yourself")
+	}
+
+	query := `UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2`
+	result, err := s.db.Exec(query, role, userID)
+	if err != nil {
+		return fmt.Errorf("failed to update user role: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return sql.ErrNoRows
+	}
+
+	return nil
+}
+
+// ToggleUserActive toggles a user's active status
+func (s *UserManagementService) ToggleUserActive(userID, currentUserID string) (bool, error) {
+	if currentUserID == userID {
+		return false, fmt.Errorf("cannot deactivate your own account")
+	}
+
+	query := `UPDATE users SET is_active = NOT is_active, updated_at = NOW() WHERE id = $1 RETURNING is_active`
+
+	var newStatus bool
+	err := s.db.QueryRow(query, userID).Scan(&newStatus)
+	if err != nil {
+		return false, err
+	}
+
+	// If deactivating, invalidate all user sessions
+	if !newStatus {
+		s.jwtManager.InvalidateUserSessions(userID, "Account deactivated")
+	}
+
+	return newStatus, nil
+}
+
+// DeleteUser deletes a user account
+func (s *UserManagementService) DeleteUser(userID, currentUserID string) error {
+	if currentUserID == userID {
+		return fmt.Errorf("cannot delete your own account")
+	}
+
+	// Start transaction
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Invalidate all user sessions first
+	s.jwtManager.InvalidateUserSessions(userID, "Account deleted")
+
+	// Delete user (cascades to related tables)
+	query := `DELETE FROM users WHERE id = $1`
+	result, err := tx.Exec(query, userID)
+	if err != nil {
+		return fmt.Errorf("failed to delete user: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return sql.ErrNoRows
+	}
+
+	// Commit transaction
+	if err = tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit transaction: %w", err)
+	}
+
+	return nil
+}
+
+// CreateUser creates a new user account
+func (s *UserManagementService) CreateUser(req UserCreateRequest) (*UserDetails, error) {
+	// Validate required fields
+	if req.Email == "" || req.Password == "" || req.FirstName == "" || req.LastName == "" {
+		return nil, fmt.Errorf("missing required fields: email, password, first_name, last_name")
+	}
+
+	// Set default role if not provided
+	if req.Role == "" {
+		req.Role = "user"
+	}
+
+	// Validate role
+	if !s.isValidRole(req.Role) {
+		return nil, fmt.Errorf("invalid role: %s", req.Role)
+	}
+
+	// Check if email already exists
+	var existingCount int
+	err := s.db.QueryRow("SELECT COUNT(*) FROM users WHERE email = $1", req.Email).Scan(&existingCount)
+	if err != nil {
+		return nil, fmt.Errorf("database error: %w", err)
+	}
+	if existingCount > 0 {
+		return nil, fmt.Errorf("user with this email already exists")
+	}
+
+	// Hash password using auth service
+	hashedPassword, err := s.authManager.GetAuthService().HashPassword(req.Password)
+	if err != nil {
+		return nil, fmt.Errorf("failed to process password: %w", err)
+	}
+
+	// Generate user ID
+	userID := s.generateUserID(req.FirstName, req.LastName)
+
+	// Insert new user
+	query := `
+		INSERT INTO users (
+			id, email, password_hash, role, first_name, last_name,
+			is_active, mfa_enabled, totp_enabled, passkey_enabled,
+			failed_attempts, password_changed_at, created_at, updated_at
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, true, false, false, false, 0,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		)
+	`
+
+	_, err = s.db.Exec(query, userID, req.Email, hashedPassword, req.Role, req.FirstName, req.LastName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create user: %w", err)
+	}
+
+	// Create default user settings with 5 minute session timeout for new users
+	settingsQuery := `
+		INSERT INTO user_settings (user_id, session_timeout)
+		VALUES ($1, $2)
+		ON CONFLICT (user_id) DO NOTHING
+	`
+	_, err = s.db.Exec(settingsQuery, userID, 5)
+	if err != nil {
+		log.Printf("Warning: Failed to create default settings for new user %s: %v", userID, err)
+	}
+
+	// Return created user details
+	return &UserDetails{
+		ID:        userID,
+		Email:     req.Email,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+		Role:      req.Role,
+		IsActive:  true,
+		CreatedAt: time.Now(),
+	}, nil
+}
+
+// LogAuditEvent logs an audit event
+func (s *UserManagementService) LogAuditEvent(userID, eventType, details string) {
+	query := `
+		INSERT INTO auth_audit_log (user_id, event_type, details, ip_address, user_agent, created_at)
+		VALUES ($1, $2, $3, $4, $5, NOW())
+	`
+	_, err := s.db.Exec(query, userID, eventType, details, "", "System")
+	if err != nil {
+		log.Printf("WARNING: Failed to log audit event: %v", err)
+	}
+}
+
+// Private helper methods
+
+func (s *UserManagementService) generateUserID(firstName, lastName string) string {
+	userID := strings.ToLower(strings.ReplaceAll(firstName+"_"+lastName, " ", "_"))
+	originalID := userID
+	counter := 1
+
+	for {
+		var count int
+		err := s.db.QueryRow("SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
+		if err != nil {
+			log.Printf("ERROR: Failed to check existing user ID: %v", err)
+			break
+		}
+		if count == 0 {
+			break
+		}
+		counter++
+		userID = fmt.Sprintf("%s_%d", originalID, counter)
+	}
+
+	return userID
+}
