@@ -1,0 +1,114 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+)
+
+// flushMetrics writes metrics to database
+func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
+	if len(metrics) == 0 {
+		return
+	}
+
+	// Skip database writes if database is not available
+	if g.dbManager == nil {
+		log.Printf("Database not available, skipping metrics storage for agent %s", agentID)
+		return
+	}
+
+	// Separate metrics by type
+	var networkMetrics, systemMetrics, vpnMetrics []GatewayMessage
+	for _, m := range metrics {
+		switch m.Data["metric_type"] {
+		case "network":
+			networkMetrics = append(networkMetrics, m)
+		case "system":
+			systemMetrics = append(systemMetrics, m)
+		case "vpn", "agent_metrics", "":
+			// Most current agent metrics come without explicit type or as "vpn"
+			vpnMetrics = append(vpnMetrics, m)
+		default:
+			// Unknown type - treat as VPN metrics (current agent behavior)
+			vpnMetrics = append(vpnMetrics, m)
+		}
+	}
+
+	// Write to database
+	if err := g.dbManager.WriteNetworkMetrics(agentID, networkMetrics); err != nil {
+		log.Printf("Failed to write network metrics: %v", err)
+	}
+	if err := g.dbManager.WriteSystemMetrics(agentID, systemMetrics); err != nil {
+		log.Printf("Failed to write system metrics: %v", err)
+	}
+	if err := g.dbManager.WriteVPNMetrics(agentID, vpnMetrics); err != nil {
+		log.Printf("Failed to write VPN metrics: %v", err)
+	}
+}
+
+// Stop gracefully stops the gateway
+func (g *Gateway) Stop() error {
+
+	// Close all agent connections
+	g.agentsMutex.Lock()
+	for _, agent := range g.agents {
+		metrics := agent.GetAndClearMetrics()
+		g.flushMetrics(agent.ID, metrics)
+		agent.Close()
+	}
+	g.agentsMutex.Unlock()
+
+	// Signal shutdown to auth maintenance scheduler
+	close(g.shutdownCh)
+
+	// Close database
+	if g.dbManager != nil {
+		g.dbManager.Close()
+	}
+
+	// Shutdown HTTP server
+	if g.httpServer != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return g.httpServer.Shutdown(ctx)
+	}
+
+	return nil
+}
+
+// startHTTPServer configures and starts the HTTP/HTTPS server
+func (g *Gateway) startHTTPServer(handler http.Handler) error {
+	// Configure HTTPS server
+	g.httpServer = &http.Server{
+		Addr:         fmt.Sprintf("%s:%d", g.config.Host, g.config.Port),
+		Handler:      handler,
+		TLSConfig:    g.tlsConfig,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+		IdleTimeout:  60 * time.Second,
+	}
+
+	// Start SystemMetricsChecker for local Privycs server metrics
+	if err := g.systemMetricsChecker.Start(); err != nil {
+		log.Printf("Warning: Failed to start SystemMetricsChecker: %v", err)
+	}
+
+	// Start LatencyMonitor for network latency monitoring
+	if err := g.latencyMonitor.Start(); err != nil {
+		log.Printf("Warning: Failed to start LatencyMonitor: %v", err)
+	}
+
+	// Start HTTP server
+	log.Printf("Starting HTTP server on %s:%d (TLS: %v)", g.config.Host, g.config.Port, g.config.TLSEnabled)
+
+	if g.config.TLSEnabled {
+		log.Printf("Starting HTTPS server with cert: %s, key: %s", g.config.CertFile, g.config.KeyFile)
+		return g.httpServer.ListenAndServeTLS(g.config.CertFile, g.config.KeyFile)
+	} else {
+		log.Printf("Starting HTTP server on http://%s:%d", g.config.Host, g.config.Port)
+		return g.httpServer.ListenAndServe()
+	}
+}

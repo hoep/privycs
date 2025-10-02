@@ -1,0 +1,78 @@
+package main
+
+import (
+	"crypto/tls"
+	"errors"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+// Error variables for gateway operations
+var (
+	ErrAgentNotFound    = errors.New("agent not found")
+	ErrCommandTimeout   = errors.New("command timeout")
+	ErrNotAuthenticated = errors.New("not authenticated")
+)
+
+// ThroughputData tracks previous traffic values for rate calculation
+type ThroughputData struct {
+	TotalRxBytes uint64
+	TotalTxBytes uint64
+	Timestamp    time.Time
+}
+
+// Gateway represents the C&C gateway server
+type Gateway struct {
+	agents               map[string]*AgentConnection
+	agentsMutex          sync.RWMutex
+	dbManager            *DatabaseManager
+	config               *GatewayConfig
+	upgrader             websocket.Upgrader
+	httpServer           *http.Server
+	tlsConfig            *tls.Config
+	apiHandlers          *APIHandlers
+	systemMetricsChecker *SystemMetricsChecker
+	alertsGenerator      *SystemAlertsGenerator
+	latencyMonitor       *LatencyMonitor
+	browserClients       map[*BrowserClient]bool
+	browserClientsMutex  sync.RWMutex
+	agentKeyManager      *AgentKeyManager
+	// Throughput tracking for rate calculation
+	throughputHistory map[string]*ThroughputData
+	throughputMutex   sync.RWMutex
+	// Peer connection state tracking
+	peerConnectionStates map[string]bool // peerKey -> last known connected state
+	peerStatesMutex      sync.RWMutex
+	// Authentication system
+	authManager    *AuthManager
+	passkeyService *PasskeyService
+	// Security rotation components
+	connectionPool *ConnectionPoolManager
+	jwtManager     *JWTManager
+	// OAuth and Email services
+	oauthService *OAuthProviderService
+	emailService *EmailService
+	shutdownCh   chan struct{}
+}
+
+// GatewayConfig holds gateway configuration
+type GatewayConfig struct {
+	Host                     string
+	Port                     int
+	CertFile                 string
+	KeyFile                  string
+	CAFile                   string
+	DatabaseURL              string
+	TLSEnabled               bool
+	EnableMTLS               bool
+	JWTSecret                string
+	HeartbeatInterval        time.Duration
+	MetricsWriteBuffer       int
+	EnableDebug              bool
+	LatencyProviders         map[string]string
+	AgentEncryptionMasterKey string
+	LogLevel                 string
+}

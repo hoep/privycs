@@ -1,0 +1,83 @@
+package main
+
+import (
+	"database/sql"
+	"log"
+
+	"github.com/gorilla/mux"
+)
+
+// registerServiceRoutes registers service API endpoints (alerts, SSL, metrics, settings, etc.)
+func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// Server metrics API endpoints
+	serverMetricsAPI := NewServerMetricsAPIHandler(g)
+	serverMetricsAPI.RegisterServerMetricsRoutes(router)
+
+	// Agent metrics API endpoints
+	agentMetricsAPI := NewAgentMetricsAPIHandler(g)
+	agentMetricsAPI.RegisterAgentMetricsRoutes(router)
+
+	// Alert system API endpoints
+	if g.dbManager != nil && g.dbManager.GetDB() != nil {
+
+		alertsHandler := NewAlertsHandler(func() *sql.DB { return g.connectionPool.GetDB() })
+		alertsHandler.RegisterRoutes(router)
+		log.Println("Alert system endpoints registered")
+
+		// SSL configuration API endpoints
+		sslHandler := NewSSLAPIHandler(g)
+		sslHandler.RegisterSSLRoutes(router)
+		log.Println("SSL configuration endpoints registered")
+
+		// Server settings API endpoints
+		serverSettingsHandler := NewServerSettingsAPIHandler(g)
+		serverSettingsHandler.RegisterServerSettingsRoutes(router)
+		log.Println("Server settings endpoints registered")
+
+		// Agent metrics API endpoints
+		agentMetricsAPI := NewAgentMetricsAPIHandler(g)
+		agentMetricsAPI.RegisterAgentMetricsRoutes(router)
+		log.Println("Agent metrics endpoints registered")
+
+		// User Avatar API endpoints
+		avatarHandler := NewUserAvatarAPIHandler(func() *sql.DB { return g.connectionPool.GetDB() })
+		avatarHandler.RegisterRoutes(router, authMiddleware)
+		log.Println("User Avatar API endpoints registered")
+
+		// User Settings API endpoints
+		userSettingsAPI := NewUserSettingsAPI(func() *sql.DB { return g.connectionPool.GetDB() }, g)
+		userSettingsAPI.RegisterUserSettingsRoutes(router)
+		log.Println("User Settings API endpoints registered")
+
+		// TOTP MFA API endpoints
+		totpIntegration := NewTOTPIntegration(g)
+		totpIntegration.RegisterTOTPRoutes(router, authMiddleware)
+		log.Println("TOTP MFA API endpoints registered")
+
+		// Passkey API endpoints
+		if g.passkeyService != nil {
+			passkeyAPI := NewPasskeyAPI(g, g.passkeyService)
+			passkeyAPI.RegisterPasskeyEndpoints(router, authMiddleware)
+			log.Println("Passkey API endpoints registered")
+		} else {
+			log.Println("Passkey service not available - skipping endpoint registration")
+		}
+
+		// User Management API endpoints (admin only)
+		userManagementAPI := NewUserManagementAPI(g)
+		userManagementAPI.RegisterUserManagementEndpoints(router, authMiddleware)
+		log.Println("User Management API endpoints registered")
+
+		// Security Rotation API endpoints (protected)
+		securityRotationAPI := NewSecurityRotationAPI(g.connectionPool.GetDB(), g, g.connectionPool, g.jwtManager, g.connectionPool.GetDB())
+		securityRotationAPI.RegisterSecurityRotationRoutes(router)
+		log.Println("Security rotation endpoints registered")
+
+		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
+		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
+		// g.peerActivityHandler.RegisterRoutes(router)
+		// log.Println("Peer activity endpoints registered")
+	} else {
+		log.Println("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
+	}
+}

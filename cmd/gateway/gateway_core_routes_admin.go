@@ -1,0 +1,128 @@
+package main
+
+import (
+	"github.com/gorilla/mux"
+)
+
+// registerAdminRoutes registers admin-only API endpoints
+func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// Admin endpoints for certificate management (require admin role)
+	router.HandleFunc("/api/v1/admin/reload-certs",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.apiHandlers.HandleReloadCertificates))))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/cert-status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.apiHandlers.HandleCertificateStatus))))).Methods("GET", "OPTIONS")
+
+	// Email API endpoints
+	router.HandleFunc("/api/v1/email/config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.GetEmailConfigHandler))))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/email/config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.SaveEmailConfigHandler))))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/email/test",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.TestEmailConfigHandler))))).Methods("POST", "OPTIONS")
+
+	// OAuth API endpoints - Public endpoint for login page
+	router.HandleFunc("/api/v1/oauth/providers",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(g.GetOAuthProvidersHandler)))).Methods("GET", "OPTIONS")
+
+	// OAuth configuration endpoint - Admin only for settings page
+	router.HandleFunc("/api/v1/oauth/providers/config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.GetOAuthProviderConfigHandler))))).Methods("GET", "OPTIONS")
+
+	// OAuth provider CRUD endpoints - Admin only
+	router.HandleFunc("/api/v1/oauth/providers",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.CreateOAuthProviderHandler))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/oauth/providers/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.GetOAuthProviderHandler))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/oauth/providers/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.UpdateOAuthProviderHandler))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/oauth/providers/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.DeleteOAuthProviderHandler))))).Methods("DELETE", "OPTIONS")
+
+	router.HandleFunc("/api/v1/oauth/providers/{id}/test",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.TestOAuthProviderHandler))))).Methods("POST", "OPTIONS")
+
+	// OAuth authentication flow - Public endpoints
+	router.HandleFunc("/api/v1/oauth/start/{provider}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(g.StartOAuthHandler)))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/oauth/callback/{provider}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(g.OAuthCallbackHandler)))).Methods("GET", "OPTIONS")
+
+	// OAuth user account management - Authenticated users
+	router.HandleFunc("/api/v1/oauth/accounts",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.GetUserOAuthAccountsHandler))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/oauth/accounts/{account_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.UnlinkOAuthAccountHandler))))).Methods("DELETE", "OPTIONS")
+
+	// Configuration API endpoints (protected) - using dedicated ConfigAPIHandler
+	configAPIHandler := NewConfigAPIHandler()
+	router.HandleFunc("/api/v1/config/privycs",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(configAPIHandler.handleConfigPrivycs))))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/config/privycs/system",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsSystem))))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/config/privycs/database",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsDatabase))))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/config/privycs/network",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsNetwork))))).Methods("POST", "OPTIONS")
+}

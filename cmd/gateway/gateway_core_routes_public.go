@@ -1,0 +1,28 @@
+package main
+
+import (
+	"github.com/gorilla/mux"
+)
+
+// registerPublicRoutes registers public API endpoints (no authentication required)
+func (g *Gateway) registerPublicRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// WebSocket endpoint for agents
+	router.HandleFunc("/ws/agent", g.HandleWebSocket)
+
+	// WebSocket endpoint for browser frontend
+	router.HandleFunc("/ws/metrics", g.HandleBrowserWebSocket)
+
+	// Health endpoints
+	router.HandleFunc("/health",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(g.apiHandlers.HandleHealth)))
+	router.HandleFunc("/api/health",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(g.apiHandlers.HandleHealth)))
+
+	// Latency API endpoint (optional authentication)
+	router.HandleFunc("/api/v1/latency",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.OptionalAuthentication(g.latencyMonitor.HandleLatencyAPI))))
+}

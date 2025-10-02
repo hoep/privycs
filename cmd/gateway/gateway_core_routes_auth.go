@@ -1,0 +1,59 @@
+package main
+
+import (
+	"log"
+
+	"github.com/gorilla/mux"
+)
+
+// registerAuthRoutes registers authentication and protected API endpoints
+func (g *Gateway) registerAuthRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// Authentication endpoints (public and protected)
+	if g.authManager != nil {
+		authEndpoints := NewAuthEndpoints(g)
+		authEndpoints.RegisterAuthRoutes(router)
+		log.Println("Authentication endpoints registered")
+	}
+
+	// Protected API endpoints (authentication required)
+	router.HandleFunc("/api/status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleStatus)))))
+	router.HandleFunc("/api/metrics",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleMetrics)))))
+	router.HandleFunc("/api/command",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.apiHandlers.HandleCommand)))))
+	router.HandleFunc("/api/agents",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleAgentList)))))
+	router.HandleFunc("/api/dashboard/stats",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleDashboardStats)))))
+	router.HandleFunc("/api/servers",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleServers)))))
+	router.HandleFunc("/api/interfaces",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleInterfaces)))))
+	router.HandleFunc("/api/v1/config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleConfig))))).Methods("GET", "OPTIONS")
+}
