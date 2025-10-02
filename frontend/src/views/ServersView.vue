@@ -40,17 +40,36 @@
               </div>
               <div>
                 <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Active
+                  Server
                 </p>
                 <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Servers
+                  Health
                 </p>
               </div>
             </div>
             <div class="text-right">
               <p class="text-2xl font-bold text-gray-900 dark:text-white">
-                {{ servers.length }}
+                {{ healthyServers }}/{{ servers.length }}
               </p>
+            </div>
+          </div>
+          <!-- Health Status Breakdown -->
+          <div v-if="servers.length > 0" class="grid grid-cols-2 gap-1 mt-1">
+            <!-- Healthy -->
+            <div class="flex items-center space-x-2 p-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-medium text-green-700 dark:text-green-300">Healthy</p>
+                <p class="text-sm font-bold text-green-900 dark:text-green-100">{{ healthyServers }}</p>
+              </div>
+            </div>
+            <!-- Degraded/Unhealthy -->
+            <div class="flex items-center space-x-2 p-2 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-amber-500 rounded-full"></div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-medium text-amber-700 dark:text-amber-300">Degraded</p>
+                <p class="text-sm font-bold text-amber-900 dark:text-amber-100">{{ degradedServers }}</p>
+              </div>
             </div>
           </div>
         </div>
@@ -473,6 +492,19 @@ const vpnBreakdown = computed(() => {
     wireguard: wireguardCount,
     openvpn: openvpnCount
   }
+})
+
+// Health breakdown computed properties
+const healthyServers = computed(() => {
+  return servers.value.filter(server =>
+    server.health && server.health.health_percentage === 100
+  ).length
+})
+
+const degradedServers = computed(() => {
+  return servers.value.filter(server =>
+    server.health && server.health.health_percentage < 100
+  ).length
 })
 
 // Format bandwidth using same function as chart
