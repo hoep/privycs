@@ -102,9 +102,18 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 			i.pre_down, i.post_down, i.config_file_path, i.status,
 			i.created_at, i.updated_at,
 			COUNT(p.id) as peer_count,
-			COUNT(CASE WHEN p.is_connected THEN 1 END) as connected_peers
+			COUNT(CASE WHEN tm.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
 		LEFT JOIN wireguard_peers p ON i.id = p.interface_id
+		LEFT JOIN LATERAL (
+			SELECT is_connected
+			FROM peer_traffic_metrics ptm
+			WHERE ptm.agent_id = i.agent_id
+			  AND ptm.interface_name = i.interface_name
+			  AND ptm.peer_public_key = p.public_key
+			ORDER BY ptm.timestamp DESC
+			LIMIT 1
+		) tm ON true
 	`
 
 	conditions := []string{}
@@ -194,9 +203,18 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 			i.pre_down, i.post_down, i.config_file_path, i.status,
 			i.created_at, i.updated_at,
 			COUNT(p.id) as peer_count,
-			COUNT(CASE WHEN p.is_connected THEN 1 END) as connected_peers
+			COUNT(CASE WHEN tm.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
 		LEFT JOIN wireguard_peers p ON i.id = p.interface_id
+		LEFT JOIN LATERAL (
+			SELECT is_connected
+			FROM peer_traffic_metrics ptm
+			WHERE ptm.agent_id = i.agent_id
+			  AND ptm.interface_name = i.interface_name
+			  AND ptm.peer_public_key = p.public_key
+			ORDER BY ptm.timestamp DESC
+			LIMIT 1
+		) tm ON true
 		WHERE i.id = $1
 		GROUP BY i.id
 	`
@@ -236,18 +254,33 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 		iface.DNS = []string{}
 	}
 
-	// Get peers for this interface
+	// Get peers for this interface with latest traffic metrics
 	peersQuery := `
 		SELECT
-			id, public_key, peer_name, endpoint, connected_ip, allowed_ips,
-			persistent_keepalive, peer_type, last_handshake, rx_bytes, tx_bytes,
-			is_connected, latency_ms
-		FROM wireguard_peers
-		WHERE interface_id = $1
-		ORDER BY peer_name, public_key
+			p.id, p.public_key, p.peer_name, p.endpoint,
+			COALESCE(tm.connected_ip, p.connected_ip) as connected_ip,
+			p.allowed_ips,
+			p.persistent_keepalive, p.peer_type,
+			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
+			COALESCE(tm.rx_bytes, p.rx_bytes) as rx_bytes,
+			COALESCE(tm.tx_bytes, p.tx_bytes) as tx_bytes,
+			COALESCE(tm.is_connected, false) as is_connected,
+			p.latency_ms
+		FROM wireguard_peers p
+		LEFT JOIN LATERAL (
+			SELECT connected_ip, last_handshake, rx_bytes, tx_bytes, is_connected
+			FROM peer_traffic_metrics ptm
+			WHERE ptm.agent_id = $2
+			  AND ptm.interface_name = $3
+			  AND ptm.peer_public_key = p.public_key
+			ORDER BY ptm.timestamp DESC
+			LIMIT 1
+		) tm ON true
+		WHERE p.interface_id = $1
+		ORDER BY p.peer_name, p.public_key
 	`
 
-	peerRows, err := g.dbManager.GetDB().Query(peersQuery, interfaceID)
+	peerRows, err := g.dbManager.GetDB().Query(peersQuery, interfaceID, iface.AgentID, iface.InterfaceName)
 	if err != nil {
 		log.Printf("ERROR: Failed to query peers: %v", err)
 	} else {

@@ -201,7 +201,8 @@
 
     <!-- Table View -->
     <div v-if="viewMode === 'table'" class="mt-8">
-      <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg" style="overflow: visible;">
+      <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+        <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-border">
                 <thead class="bg-surface-secondary">
                 <tr>
@@ -424,6 +425,7 @@
                 </tr>
                 </tbody>
           </table>
+        </div>
       </div>
     </div>
 
