@@ -97,19 +97,94 @@
                 <div class="mt-6 min-h-[400px]">
                   <!-- System Configuration Tab -->
                   <div v-show="activeTab === 'system'" class="space-y-6">
+                    <!-- Performance Profile Selector -->
+                    <div class="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                      <div class="flex items-start space-x-4">
+                        <div class="flex-shrink-0">
+                          <svg class="h-6 w-6 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                          </svg>
+                        </div>
+                        <div class="flex-1">
+                          <h4 class="text-sm font-medium text-blue-900 dark:text-blue-100 mb-2">
+                            Performance Profile Templates
+                          </h4>
+                          <p class="text-xs text-blue-700 dark:text-blue-300 mb-3">
+                            Load optimized sysctl parameters based on expected user count
+                          </p>
+                          <div class="grid grid-cols-2 gap-3">
+                            <div>
+                              <label class="block text-xs font-medium text-blue-900 dark:text-blue-100 mb-1">
+                                Expected Users
+                              </label>
+                              <input
+                                v-model.number="expectedUserCount"
+                                type="number"
+                                min="1"
+                                placeholder="100"
+                                class="w-full rounded-md border border-blue-300 dark:border-blue-700 bg-white dark:bg-blue-950 px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                            <div>
+                              <label class="block text-xs font-medium text-blue-900 dark:text-blue-100 mb-1">
+                                Profile
+                              </label>
+                              <select
+                                v-model="selectedProfile"
+                                @change="updateProfileRecommendation"
+                                class="w-full rounded-md border border-blue-300 dark:border-blue-700 bg-white dark:bg-blue-950 px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              >
+                                <option value="small_scale">Small Scale (&lt;100 users)</option>
+                                <option value="medium_scale">Medium Scale (100-500 users)</option>
+                                <option value="large_scale">Large Scale (&gt;500 users)</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="mt-3 flex items-center justify-between">
+                            <span v-if="profileRecommendation" class="text-xs text-blue-700 dark:text-blue-300">
+                              {{ profileRecommendation }}
+                            </span>
+                            <button
+                              @click="loadProfileTemplate"
+                              type="button"
+                              class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-md shadow-sm transition-colors"
+                            >
+                              <svg class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                              </svg>
+                              Load Profile
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
                     <!-- sysctl Settings -->
                     <div>
                       <div class="flex items-center justify-between mb-3">
                         <label class="block text-sm font-medium text-text">
                           sysctl Settings
+                          <span class="text-xs font-normal text-text-secondary ml-2">
+                            ({{ systemConfigData.sysctl.length }} parameters)
+                          </span>
                         </label>
-                        <button
-                          @click="addSysctlParam"
-                          type="button"
-                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
-                        >
-                          <span class="mr-1">+</span> Add Parameter
-                        </button>
+                        <div class="flex items-center space-x-2">
+                          <button
+                            v-if="systemConfigData.sysctl.length > 0"
+                            @click="clearSysctlParams"
+                            type="button"
+                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                          >
+                            Clear All
+                          </button>
+                          <button
+                            @click="addSysctlParam"
+                            type="button"
+                            class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                          >
+                            <span class="mr-1">+</span> Add Parameter
+                          </button>
+                        </div>
                       </div>
                       <div class="space-y-2">
                         <div
@@ -724,7 +799,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   Cog6ToothIcon,
@@ -740,6 +815,7 @@ import {
   ClockIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
+import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/config/sysctlProfiles.js'
 
 const props = defineProps({
   isOpen: {
@@ -756,6 +832,11 @@ const emit = defineEmits(['close', 'configUpdated'])
 
 const activeTab = ref('system')
 const isSaving = ref(false)
+
+// Profile template management
+const selectedProfile = ref('medium_scale')
+const expectedUserCount = ref(100)
+const profileRecommendation = ref('')
 
 // Configuration structured data
 const systemConfigData = ref({
@@ -947,6 +1028,42 @@ const validateConfig = () => {
   }
 }
 
+// Profile Template Functions
+const updateProfileRecommendation = () => {
+  if (expectedUserCount.value) {
+    const recommended = getRecommendedProfile(expectedUserCount.value)
+    const profile = SYSCTL_PROFILES[selectedProfile.value]
+    if (recommended !== selectedProfile.value) {
+      profileRecommendation.value = `⚠️ Recommended: ${SYSCTL_PROFILES[recommended].name}`
+    } else {
+      profileRecommendation.value = `✓ Optimal profile for ${expectedUserCount.value} users`
+    }
+  }
+}
+
+const loadProfileTemplate = () => {
+  if (!selectedProfile.value) return
+
+  const profile = SYSCTL_PROFILES[selectedProfile.value]
+  if (!profile) return
+
+  // Convert profile parameters to sysctl array
+  systemConfigData.value.sysctl = profileToSysctlArray(selectedProfile.value)
+
+  // Show confirmation
+  const paramCount = systemConfigData.value.sysctl.length
+  alert(`Loaded ${profile.name}\n\n${paramCount} sysctl parameters configured for optimal performance.\n\nClick "Save Configuration" to deploy to agent.`)
+}
+
+// Watch user count changes for auto-recommendation
+watch(expectedUserCount, (newCount) => {
+  if (newCount > 0) {
+    const recommended = getRecommendedProfile(newCount)
+    selectedProfile.value = recommended
+    updateProfileRecommendation()
+  }
+})
+
 // System Config Functions
 const addSysctlParam = () => {
   systemConfigData.value.sysctl.push({ key: '', value: '' })
@@ -954,6 +1071,12 @@ const addSysctlParam = () => {
 
 const removeSysctlParam = (index) => {
   systemConfigData.value.sysctl.splice(index, 1)
+}
+
+const clearSysctlParams = () => {
+  if (confirm('Clear all sysctl parameters?')) {
+    systemConfigData.value.sysctl = []
+  }
 }
 
 const addPackage = () => {
