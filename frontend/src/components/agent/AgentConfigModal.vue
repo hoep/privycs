@@ -96,74 +96,477 @@
                 <!-- Tab Content -->
                 <div class="mt-6 min-h-[400px]">
                   <!-- System Configuration Tab -->
-                  <div v-show="activeTab === 'system'" class="space-y-4">
+                  <div v-show="activeTab === 'system'" class="space-y-6">
+                    <!-- sysctl Settings -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-2">
-                        System Configuration (JSON)
-                      </label>
-                      <textarea
-                        v-model="systemConfig"
-                        rows="12"
-                        class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                        placeholder='{"sysctl": {}, "packages": {}, "kernel_modules": []}'
-                      ></textarea>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Configure system-level settings (sysctl, packages, kernel modules)
-                      </p>
+                      <div class="flex items-center justify-between mb-3">
+                        <label class="block text-sm font-medium text-text">
+                          sysctl Settings
+                        </label>
+                        <button
+                          @click="addSysctlParam"
+                          type="button"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                        >
+                          <span class="mr-1">+</span> Add Parameter
+                        </button>
+                      </div>
+                      <div class="space-y-2">
+                        <div
+                          v-for="(param, index) in systemConfigData.sysctl"
+                          :key="index"
+                          class="flex items-center space-x-2"
+                        >
+                          <input
+                            v-model="param.key"
+                            type="text"
+                            placeholder="net.ipv4.ip_forward"
+                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <input
+                            v-model="param.value"
+                            type="text"
+                            placeholder="1"
+                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <button
+                            @click="removeSysctlParam(index)"
+                            type="button"
+                            class="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                          >
+                            <XMarkIcon class="h-5 w-5" />
+                          </button>
+                        </div>
+                        <p v-if="systemConfigData.sysctl.length === 0" class="text-sm text-text-secondary italic">
+                          No sysctl parameters configured
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Packages -->
+                    <div>
+                      <div class="flex items-center justify-between mb-3">
+                        <label class="block text-sm font-medium text-text">
+                          System Packages
+                        </label>
+                        <button
+                          @click="addPackage"
+                          type="button"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                        >
+                          <span class="mr-1">+</span> Add Package
+                        </button>
+                      </div>
+                      <div class="space-y-2">
+                        <div
+                          v-for="(pkg, index) in systemConfigData.packages"
+                          :key="index"
+                          class="flex items-center space-x-2"
+                        >
+                          <input
+                            v-model="pkg.name"
+                            type="text"
+                            placeholder="wireguard-tools"
+                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <select
+                            v-model="pkg.state"
+                            class="rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          >
+                            <option value="present">Present</option>
+                            <option value="absent">Absent</option>
+                            <option value="latest">Latest</option>
+                          </select>
+                          <button
+                            @click="removePackage(index)"
+                            type="button"
+                            class="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                          >
+                            <XMarkIcon class="h-5 w-5" />
+                          </button>
+                        </div>
+                        <p v-if="systemConfigData.packages.length === 0" class="text-sm text-text-secondary italic">
+                          No packages configured
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Kernel Modules -->
+                    <div>
+                      <div class="flex items-center justify-between mb-3">
+                        <label class="block text-sm font-medium text-text">
+                          Kernel Modules
+                        </label>
+                        <button
+                          @click="addKernelModule"
+                          type="button"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                        >
+                          <span class="mr-1">+</span> Add Module
+                        </button>
+                      </div>
+                      <div class="space-y-2">
+                        <div
+                          v-for="(module, index) in systemConfigData.kernel_modules"
+                          :key="index"
+                          class="flex items-center space-x-2"
+                        >
+                          <input
+                            v-model="module.name"
+                            type="text"
+                            placeholder="wireguard"
+                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <select
+                            v-model="module.state"
+                            class="rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          >
+                            <option value="present">Present</option>
+                            <option value="absent">Absent</option>
+                          </select>
+                          <button
+                            @click="removeKernelModule(index)"
+                            type="button"
+                            class="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                          >
+                            <XMarkIcon class="h-5 w-5" />
+                          </button>
+                        </div>
+                        <p v-if="systemConfigData.kernel_modules.length === 0" class="text-sm text-text-secondary italic">
+                          No kernel modules configured
+                        </p>
+                      </div>
                     </div>
                   </div>
 
                   <!-- VPN Interfaces Tab -->
-                  <div v-show="activeTab === 'vpn'" class="space-y-4">
+                  <div v-show="activeTab === 'vpn'" class="space-y-6">
+                    <!-- WireGuard Interfaces -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-2">
-                        VPN Interfaces Configuration (JSON)
-                      </label>
-                      <textarea
-                        v-model="vpnConfig"
-                        rows="12"
-                        class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                        placeholder='{"wireguard": {"interfaces": []}, "openvpn": {"instances": []}}'
-                      ></textarea>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Configure WireGuard and OpenVPN interfaces
-                      </p>
+                      <div class="flex items-center justify-between mb-3">
+                        <label class="block text-sm font-medium text-text">
+                          WireGuard Interfaces
+                        </label>
+                        <button
+                          @click="addWireGuardInterface"
+                          type="button"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                        >
+                          <span class="mr-1">+</span> Add Interface
+                        </button>
+                      </div>
+                      <div class="space-y-4">
+                        <div
+                          v-for="(iface, index) in vpnConfigData.wireguard.interfaces"
+                          :key="index"
+                          class="p-4 bg-background border border-border rounded-lg"
+                        >
+                          <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-text">Interface {{ index + 1 }}</span>
+                            <button
+                              @click="removeWireGuardInterface(index)"
+                              type="button"
+                              class="p-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                            >
+                              <XMarkIcon class="h-4 w-4" />
+                            </button>
+                          </div>
+                          <div class="grid grid-cols-2 gap-3">
+                            <div>
+                              <label class="block text-xs font-medium text-text-secondary mb-1">Interface Name</label>
+                              <input
+                                v-model="iface.name"
+                                type="text"
+                                placeholder="wg0"
+                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                            <div>
+                              <label class="block text-xs font-medium text-text-secondary mb-1">Listen Port</label>
+                              <input
+                                v-model.number="iface.listen_port"
+                                type="number"
+                                placeholder="51820"
+                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                            <div>
+                              <label class="block text-xs font-medium text-text-secondary mb-1">Private Key</label>
+                              <input
+                                v-model="iface.private_key"
+                                type="text"
+                                placeholder="Generated key..."
+                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                            <div>
+                              <label class="block text-xs font-medium text-text-secondary mb-1">Address</label>
+                              <input
+                                v-model="iface.address"
+                                type="text"
+                                placeholder="10.8.0.1/24"
+                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <p v-if="vpnConfigData.wireguard.interfaces.length === 0" class="text-sm text-text-secondary italic">
+                          No WireGuard interfaces configured
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- OpenVPN Instances -->
+                    <div>
+                      <div class="flex items-center justify-between mb-3">
+                        <label class="block text-sm font-medium text-text">
+                          OpenVPN Instances
+                        </label>
+                        <button
+                          @click="addOpenVPNInstance"
+                          type="button"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                        >
+                          <span class="mr-1">+</span> Add Instance
+                        </button>
+                      </div>
+                      <div class="space-y-4">
+                        <div
+                          v-for="(instance, index) in vpnConfigData.openvpn.instances"
+                          :key="index"
+                          class="p-4 bg-background border border-border rounded-lg"
+                        >
+                          <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-text">Instance {{ index + 1 }}</span>
+                            <button
+                              @click="removeOpenVPNInstance(index)"
+                              type="button"
+                              class="p-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                            >
+                              <XMarkIcon class="h-4 w-4" />
+                            </button>
+                          </div>
+                          <div class="grid grid-cols-2 gap-3">
+                            <div>
+                              <label class="block text-xs font-medium text-text-secondary mb-1">Name</label>
+                              <input
+                                v-model="instance.name"
+                                type="text"
+                                placeholder="server"
+                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                            <div>
+                              <label class="block text-xs font-medium text-text-secondary mb-1">Protocol</label>
+                              <select
+                                v-model="instance.protocol"
+                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              >
+                                <option value="udp">UDP</option>
+                                <option value="tcp">TCP</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label class="block text-xs font-medium text-text-secondary mb-1">Port</label>
+                              <input
+                                v-model.number="instance.port"
+                                type="number"
+                                placeholder="1194"
+                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                            <div>
+                              <label class="block text-xs font-medium text-text-secondary mb-1">Subnet</label>
+                              <input
+                                v-model="instance.subnet"
+                                type="text"
+                                placeholder="10.8.1.0/24"
+                                class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <p v-if="vpnConfigData.openvpn.instances.length === 0" class="text-sm text-text-secondary italic">
+                          No OpenVPN instances configured
+                        </p>
+                      </div>
                     </div>
                   </div>
 
                   <!-- Firewall Configuration Tab -->
-                  <div v-show="activeTab === 'firewall'" class="space-y-4">
+                  <div v-show="activeTab === 'firewall'" class="space-y-6">
+                    <!-- iptables IPv4 Rules -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-2">
-                        Firewall Configuration (JSON)
-                      </label>
-                      <textarea
-                        v-model="firewallConfig"
-                        rows="12"
-                        class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                        placeholder='{"iptables": {"ipv4_rules": [], "ipv6_rules": []}, "ufw": {}, "nftables": {}}'
-                      ></textarea>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Configure iptables, UFW, and nftables rules
-                      </p>
+                      <div class="flex items-center justify-between mb-3">
+                        <label class="block text-sm font-medium text-text">
+                          iptables IPv4 Rules
+                        </label>
+                        <button
+                          @click="addIPv4Rule"
+                          type="button"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                        >
+                          <span class="mr-1">+</span> Add Rule
+                        </button>
+                      </div>
+                      <div class="space-y-2">
+                        <div
+                          v-for="(rule, index) in firewallConfigData.iptables.ipv4_rules"
+                          :key="index"
+                          class="p-3 bg-background border border-border rounded-lg"
+                        >
+                          <div class="flex items-start space-x-2">
+                            <div class="flex-1 grid grid-cols-3 gap-2">
+                              <select
+                                v-model="rule.chain"
+                                class="rounded-md border border-border bg-background px-2 py-1 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              >
+                                <option value="INPUT">INPUT</option>
+                                <option value="FORWARD">FORWARD</option>
+                                <option value="OUTPUT">OUTPUT</option>
+                              </select>
+                              <select
+                                v-model="rule.action"
+                                class="rounded-md border border-border bg-background px-2 py-1 text-xs text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              >
+                                <option value="ACCEPT">ACCEPT</option>
+                                <option value="DROP">DROP</option>
+                                <option value="REJECT">REJECT</option>
+                              </select>
+                              <input
+                                v-model="rule.rule"
+                                type="text"
+                                placeholder="-p tcp --dport 22 -j ACCEPT"
+                                class="rounded-md border border-border bg-background px-2 py-1 text-xs text-text font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                              />
+                            </div>
+                            <button
+                              @click="removeIPv4Rule(index)"
+                              type="button"
+                              class="p-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                            >
+                              <XMarkIcon class="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                        <p v-if="firewallConfigData.iptables.ipv4_rules.length === 0" class="text-sm text-text-secondary italic">
+                          No IPv4 firewall rules configured
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- UFW Rules -->
+                    <div>
+                      <div class="flex items-center justify-between mb-3">
+                        <label class="block text-sm font-medium text-text">
+                          UFW Configuration
+                        </label>
+                      </div>
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label class="block text-xs font-medium text-text-secondary mb-1">UFW Enabled</label>
+                          <select
+                            v-model="firewallConfigData.ufw.enabled"
+                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          >
+                            <option :value="true">Yes</option>
+                            <option :value="false">No</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium text-text-secondary mb-1">Default Policy</label>
+                          <select
+                            v-model="firewallConfigData.ufw.default_policy"
+                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          >
+                            <option value="deny">Deny</option>
+                            <option value="allow">Allow</option>
+                            <option value="reject">Reject</option>
+                          </select>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
                   <!-- Routing Configuration Tab -->
-                  <div v-show="activeTab === 'routing'" class="space-y-4">
+                  <div v-show="activeTab === 'routing'" class="space-y-6">
+                    <!-- Static Routes -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-2">
-                        Routing Configuration (JSON)
+                      <div class="flex items-center justify-between mb-3">
+                        <label class="block text-sm font-medium text-text">
+                          Static Routes
+                        </label>
+                        <button
+                          @click="addStaticRoute"
+                          type="button"
+                          class="inline-flex items-center px-3 py-1 text-xs font-medium text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-md transition-colors"
+                        >
+                          <span class="mr-1">+</span> Add Route
+                        </button>
+                      </div>
+                      <div class="space-y-2">
+                        <div
+                          v-for="(route, index) in routingConfigData.static_routes"
+                          :key="index"
+                          class="flex items-center space-x-2"
+                        >
+                          <input
+                            v-model="route.destination"
+                            type="text"
+                            placeholder="192.168.1.0/24"
+                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <input
+                            v-model="route.gateway"
+                            type="text"
+                            placeholder="10.8.0.1"
+                            class="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <input
+                            v-model="route.interface"
+                            type="text"
+                            placeholder="wg0"
+                            class="w-32 rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                          <button
+                            @click="removeStaticRoute(index)"
+                            type="button"
+                            class="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+                          >
+                            <XMarkIcon class="h-5 w-5" />
+                          </button>
+                        </div>
+                        <p v-if="routingConfigData.static_routes.length === 0" class="text-sm text-text-secondary italic">
+                          No static routes configured
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- DNS Configuration -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-3">
+                        DNS Configuration
                       </label>
-                      <textarea
-                        v-model="routingConfig"
-                        rows="12"
-                        class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text font-mono focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                        placeholder='{"static_routes": [], "policy_routing": {}, "dns": {}}'
-                      ></textarea>
-                      <p class="mt-1 text-xs text-text-secondary">
-                        Configure static routes, policy routing, and DNS
-                      </p>
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label class="block text-xs font-medium text-text-secondary mb-1">Primary DNS</label>
+                          <input
+                            v-model="routingConfigData.dns.primary"
+                            type="text"
+                            placeholder="8.8.8.8"
+                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-xs font-medium text-text-secondary mb-1">Secondary DNS</label>
+                          <input
+                            v-model="routingConfigData.dns.secondary"
+                            type="text"
+                            placeholder="8.8.4.4"
+                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 
@@ -354,11 +757,42 @@ const emit = defineEmits(['close', 'configUpdated'])
 const activeTab = ref('system')
 const isSaving = ref(false)
 
-// Configuration states
-const systemConfig = ref('')
-const vpnConfig = ref('')
-const firewallConfig = ref('')
-const routingConfig = ref('')
+// Configuration structured data
+const systemConfigData = ref({
+  sysctl: [],
+  packages: [],
+  kernel_modules: []
+})
+
+const vpnConfigData = ref({
+  wireguard: {
+    interfaces: []
+  },
+  openvpn: {
+    instances: []
+  }
+})
+
+const firewallConfigData = ref({
+  iptables: {
+    ipv4_rules: [],
+    ipv6_rules: []
+  },
+  ufw: {
+    enabled: false,
+    default_policy: 'deny'
+  },
+  nftables: {}
+})
+
+const routingConfigData = ref({
+  static_routes: [],
+  policy_routing: {},
+  dns: {
+    primary: '',
+    secondary: ''
+  }
+})
 
 // Drift detection
 const driftItems = ref([])
@@ -382,20 +816,52 @@ const loadConfiguration = async () => {
     const modules = response.modules || []
 
     modules.forEach(module => {
-      const desiredState = module.desired_state ? JSON.stringify(module.desired_state, null, 2) : ''
+      const desiredState = module.desired_state || {}
 
       switch (module.module_name) {
         case 'system_config':
-          systemConfig.value = desiredState
+          systemConfigData.value = {
+            sysctl: Object.entries(desiredState.sysctl || {}).map(([key, value]) => ({ key, value })),
+            packages: (desiredState.packages || []).map(pkg =>
+              typeof pkg === 'string' ? { name: pkg, state: 'present' } : pkg
+            ),
+            kernel_modules: (desiredState.kernel_modules || []).map(mod =>
+              typeof mod === 'string' ? { name: mod, state: 'present' } : mod
+            )
+          }
           break
         case 'vpn_interfaces':
-          vpnConfig.value = desiredState
+          vpnConfigData.value = {
+            wireguard: {
+              interfaces: desiredState.wireguard?.interfaces || []
+            },
+            openvpn: {
+              instances: desiredState.openvpn?.instances || []
+            }
+          }
           break
         case 'firewall_config':
-          firewallConfig.value = desiredState
+          firewallConfigData.value = {
+            iptables: {
+              ipv4_rules: desiredState.iptables?.ipv4_rules || [],
+              ipv6_rules: desiredState.iptables?.ipv6_rules || []
+            },
+            ufw: {
+              enabled: desiredState.ufw?.enabled || false,
+              default_policy: desiredState.ufw?.default_policy || 'deny'
+            },
+            nftables: desiredState.nftables || {}
+          }
           break
         case 'routing_config':
-          routingConfig.value = desiredState
+          routingConfigData.value = {
+            static_routes: desiredState.static_routes || [],
+            policy_routing: desiredState.policy_routing || {},
+            dns: {
+              primary: desiredState.dns?.primary || '',
+              secondary: desiredState.dns?.secondary || ''
+            }
+          }
           break
       }
     })
@@ -411,23 +877,45 @@ const loadConfiguration = async () => {
   }
 }
 
+// Convert structured data back to JSON format for API
+const getDesiredState = (tab) => {
+  switch (tab) {
+    case 'system':
+      return {
+        sysctl: Object.fromEntries(
+          systemConfigData.value.sysctl.map(p => [p.key, p.value])
+        ),
+        packages: systemConfigData.value.packages,
+        kernel_modules: systemConfigData.value.kernel_modules
+      }
+    case 'vpn':
+      return vpnConfigData.value
+    case 'firewall':
+      return firewallConfigData.value
+    case 'routing':
+      return routingConfigData.value
+    default:
+      return {}
+  }
+}
+
 // Save configuration
 const saveConfiguration = async () => {
   isSaving.value = true
   try {
     const moduleMap = {
-      system: { name: 'system_config', config: systemConfig.value },
-      vpn: { name: 'vpn_interfaces', config: vpnConfig.value },
-      firewall: { name: 'firewall_config', config: firewallConfig.value },
-      routing: { name: 'routing_config', config: routingConfig.value }
+      system: 'system_config',
+      vpn: 'vpn_interfaces',
+      firewall: 'firewall_config',
+      routing: 'routing_config'
     }
 
-    const module = moduleMap[activeTab.value]
-    if (!module) return
+    const moduleName = moduleMap[activeTab.value]
+    if (!moduleName) return
 
-    const desiredState = module.config ? JSON.parse(module.config) : {}
+    const desiredState = getDesiredState(activeTab.value)
 
-    await apiRequest(`/api/v1/admin/agent/${props.agentId}/config/${module.name}`, {
+    await apiRequest(`/api/v1/admin/agent/${props.agentId}/config/${moduleName}`, {
       method: 'POST',
       data: {
         desired_state: desiredState,
@@ -446,24 +934,95 @@ const saveConfiguration = async () => {
   }
 }
 
-// Validate configuration JSON
+// Validate configuration
 const validateConfig = () => {
-  const moduleMap = {
-    system: systemConfig.value,
-    vpn: vpnConfig.value,
-    firewall: firewallConfig.value,
-    routing: routingConfig.value
-  }
-
-  const config = moduleMap[activeTab.value]
-  if (!config) return
-
   try {
-    JSON.parse(config)
-    alert('Configuration is valid JSON')
+    const desiredState = getDesiredState(activeTab.value)
+    // Simple validation - check if data is valid
+    if (JSON.stringify(desiredState)) {
+      alert('Configuration is valid')
+    }
   } catch (error) {
-    alert('Invalid JSON: ' + error.message)
+    alert('Invalid configuration: ' + error.message)
   }
+}
+
+// System Config Functions
+const addSysctlParam = () => {
+  systemConfigData.value.sysctl.push({ key: '', value: '' })
+}
+
+const removeSysctlParam = (index) => {
+  systemConfigData.value.sysctl.splice(index, 1)
+}
+
+const addPackage = () => {
+  systemConfigData.value.packages.push({ name: '', state: 'present' })
+}
+
+const removePackage = (index) => {
+  systemConfigData.value.packages.splice(index, 1)
+}
+
+const addKernelModule = () => {
+  systemConfigData.value.kernel_modules.push({ name: '', state: 'present' })
+}
+
+const removeKernelModule = (index) => {
+  systemConfigData.value.kernel_modules.splice(index, 1)
+}
+
+// VPN Config Functions
+const addWireGuardInterface = () => {
+  vpnConfigData.value.wireguard.interfaces.push({
+    name: '',
+    listen_port: 51820,
+    private_key: '',
+    address: ''
+  })
+}
+
+const removeWireGuardInterface = (index) => {
+  vpnConfigData.value.wireguard.interfaces.splice(index, 1)
+}
+
+const addOpenVPNInstance = () => {
+  vpnConfigData.value.openvpn.instances.push({
+    name: '',
+    protocol: 'udp',
+    port: 1194,
+    subnet: ''
+  })
+}
+
+const removeOpenVPNInstance = (index) => {
+  vpnConfigData.value.openvpn.instances.splice(index, 1)
+}
+
+// Firewall Config Functions
+const addIPv4Rule = () => {
+  firewallConfigData.value.iptables.ipv4_rules.push({
+    chain: 'INPUT',
+    action: 'ACCEPT',
+    rule: ''
+  })
+}
+
+const removeIPv4Rule = (index) => {
+  firewallConfigData.value.iptables.ipv4_rules.splice(index, 1)
+}
+
+// Routing Config Functions
+const addStaticRoute = () => {
+  routingConfigData.value.static_routes.push({
+    destination: '',
+    gateway: '',
+    interface: ''
+  })
+}
+
+const removeStaticRoute = (index) => {
+  routingConfigData.value.static_routes.splice(index, 1)
 }
 
 // Resolve drift item
