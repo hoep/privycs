@@ -170,12 +170,24 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleRestartInterface))))).Methods("POST", "OPTIONS")
 
-	// Peers API endpoint (authenticated)
+	// Peers API endpoints (authenticated)
 	router.HandleFunc("/api/v1/peers",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.HandleGetPeers))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/peers/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleUpdatePeer))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/peers/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleDeletePeer))))).Methods("DELETE", "OPTIONS")
 
 	router.HandleFunc("/api/v1/config/privycs/network",
 		authMiddleware.CORSMiddleware(

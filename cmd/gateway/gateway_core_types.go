@@ -62,6 +62,9 @@ type Gateway struct {
 	// Interface control command tracking
 	interfaceCommands      map[string]*InterfaceCommandContext
 	interfaceCommandsMutex sync.RWMutex
+	// Peer control command tracking
+	peerCommands      map[string]*PeerCommandContext
+	peerCommandsMutex sync.RWMutex
 }
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response
@@ -74,6 +77,19 @@ type InterfaceCommandContext struct {
 	UserEmail     string
 	SentAt        time.Time
 	ResponseChan  chan *CommandResponse
+}
+
+// PeerCommandContext tracks peer control commands waiting for agent response
+type PeerCommandContext struct {
+	RequestID     string
+	PeerID        int
+	InterfaceID   int
+	InterfaceName string
+	PublicKey     string
+	AgentID       string
+	CommandType   string // "delete", "add", "update"
+	UserEmail     string
+	SentAt        time.Time
 }
 
 // CommandResponse represents agent command execution result

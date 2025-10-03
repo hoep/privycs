@@ -174,6 +174,7 @@ const handlePeerActivityUpdate = (data) => {
     interface_name: data.interface_name,
     agent_id: data.agent_id,
     peer_key: data.peer_key,
+    peer_name: data.peer_name || '',
     peer_endpoint: data.peer_endpoint,
     timestamp: new Date(data.timestamp * 1000),
   }
@@ -351,12 +352,15 @@ const getActivityMessage = (activity) => {
 
   // Peer events
   if (activity.type === 'peer') {
+    // Use peer_name if available, otherwise fall back to public key
+    const peerIdentifier = activity.peer_name || (activity.peer_key ? activity.peer_key.substring(0, 8) + '...' : 'Unknown peer')
+
     if (activity.event_type === 'connected') {
-      return `Peer connected${activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}`
+      return `${activity.peer_name ? activity.peer_name : 'Peer'} connected${!activity.peer_name && activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}`
     }
     if (activity.event_type === 'disconnected') {
       const reason = activity.disconnect_reason ? ` (${activity.disconnect_reason})` : ''
-      return `Peer disconnected${activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}${reason}`
+      return `${activity.peer_name ? activity.peer_name : 'Peer'} disconnected${!activity.peer_name && activity.peer_key ? ' (' + activity.peer_key.substring(0, 8) + '...)' : ''}${reason}`
     }
   }
 

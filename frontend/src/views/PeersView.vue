@@ -1011,7 +1011,7 @@ const savePeer = async () => {
       })
     } else if (selectedPeer.value) {
       // Update existing peer
-      await apiRequest(`/api/interfaces/${selectedPeer.value.interface_id}/peers/${selectedPeer.value.id}`, {
+      await apiRequest(`/api/v1/peers/${selectedPeer.value.id}`, {
         method: 'PUT',
         body: JSON.stringify(peerData)
       })

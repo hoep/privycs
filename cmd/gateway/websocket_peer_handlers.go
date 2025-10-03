@@ -79,11 +79,26 @@ func (g *Gateway) broadcastPeerActivityEvent(
 	interfaceName string,
 	agentID string,
 ) {
+	// Get peer_name from database if available
+	var peerName string
+	err := g.dbManager.GetDB().QueryRow(`
+		SELECT peer_name
+		FROM wireguard_peers
+		WHERE public_key = $1
+		LIMIT 1
+	`, peerPublicKey).Scan(&peerName)
+
+	if err != nil {
+		// Peer not found or no name set, use empty string
+		peerName = ""
+	}
+
 	updateMessage := map[string]interface{}{
 		"type": "peer_activity_update",
 		"data": map[string]interface{}{
 			"event_type":     eventType,
 			"peer_key":       peerPublicKey[:8] + "...", // Masked for security
+			"peer_name":      peerName,
 			"peer_endpoint":  peerEndpoint,
 			"interface_name": interfaceName,
 			"agent_id":       agentID,

@@ -1,10 +1,16 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
+
+	"github.com/gorilla/mux"
 )
 
 // HandleGetPeers returns all peers with their interface information
@@ -69,14 +75,14 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	var peers []map[string]interface{}
 	for rows.Next() {
 		var (
-			id, interfaceID                                           int
+			id, interfaceID                                                        int
 			peerName, publicKey, endpoint, agentID, interfaceName, interfaceStatus string
-			allowedIPsRaw                                             string
-			persistentKeepalive                                       int
-			presharedKeyEncrypted                                     string
-			createdAt, updatedAt, lastHandshakeTime                   interface{}
-			isConnected                                               bool
-			transferRx, transferTx                                    int64
+			allowedIPsRaw                                                          string
+			persistentKeepalive                                                    int
+			presharedKeyEncrypted                                                  string
+			createdAt, updatedAt, lastHandshakeTime                                interface{}
+			isConnected                                                            bool
+			transferRx, transferTx                                                 int64
 		)
 
 		err := rows.Scan(
@@ -148,4 +154,229 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(peers)
+}
+
+// HandleUpdatePeer updates peer metadata (database only, not agent config)
+func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
+	if g.dbManager == nil {
+		http.Error(w, "Database not available", http.StatusInternalServerError)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	// Get peer ID from URL
+	vars := mux.Vars(r)
+	peerIDStr := vars["id"]
+	peerID, err := strconv.Atoi(peerIDStr)
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	// Parse request body
+	var updateData struct {
+		PeerName            string   `json:"peer_name"`
+		PublicKey           string   `json:"public_key"`
+		AllowedIPs          []string `json:"allowed_ips"`
+		Endpoint            string   `json:"endpoint"`
+		PersistentKeepalive int      `json:"persistent_keepalive"`
+		PresharedKey        string   `json:"preshared_key"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Convert allowed_ips array to comma-separated string for database
+	allowedIPsStr := strings.Join(updateData.AllowedIPs, ",")
+
+	// Update peer in database (metadata only)
+	query := `
+		UPDATE wireguard_peers
+		SET peer_name = $1,
+		    public_key = $2,
+		    allowed_ips = $3,
+		    endpoint = $4,
+		    persistent_keepalive = $5,
+		    preshared_key_encrypted = $6,
+		    updated_at = $7
+		WHERE id = $8
+	`
+
+	result, err := db.Exec(query,
+		updateData.PeerName,
+		updateData.PublicKey,
+		allowedIPsStr,
+		updateData.Endpoint,
+		updateData.PersistentKeepalive,
+		updateData.PresharedKey,
+		time.Now(),
+		peerID,
+	)
+
+	if err != nil {
+		log.Printf("Failed to update peer %d: %v", peerID, err)
+		http.Error(w, "Failed to update peer", http.StatusInternalServerError)
+		return
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		log.Printf("Failed to get rows affected: %v", err)
+		http.Error(w, "Failed to verify update", http.StatusInternalServerError)
+		return
+	}
+
+	if rowsAffected == 0 {
+		http.Error(w, "Peer not found", http.StatusNotFound)
+		return
+	}
+
+	log.Printf("Updated peer %d metadata (database only, agent config not affected)", peerID)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Peer metadata updated successfully",
+		"peer_id": peerID,
+	})
+}
+
+// HandleDeletePeer sends delete command to agent, waits for success, then deletes from DB
+func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
+	if g.dbManager == nil {
+		http.Error(w, "Database not available", http.StatusInternalServerError)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	if db == nil {
+		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		return
+	}
+
+	// Get peer ID from URL
+	vars := mux.Vars(r)
+	peerIDStr := vars["id"]
+	peerID, err := strconv.Atoi(peerIDStr)
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get user info from context
+	userEmail := r.Context().Value("user_email")
+	if userEmail == nil {
+		userEmail = "unknown"
+	}
+
+	// Get peer details including interface info
+	var agentID, interfaceName, publicKey string
+	var interfaceID int
+	err = db.QueryRow(`
+		SELECT p.public_key, i.id, i.interface_name, i.agent_id
+		FROM wireguard_peers p
+		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1
+	`, peerID).Scan(&publicKey, &interfaceID, &interfaceName, &agentID)
+
+	if err == sql.ErrNoRows {
+		http.Error(w, "Peer not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("Error fetching peer details: %v", err)
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+
+	// Send delete_peer command to agent
+	// Agent will:
+	// 1. Stop interface
+	// 2. Remove peer from .conf file
+	// 3. Restart interface
+	// 4. Send success response
+	command := map[string]interface{}{
+		"command": "delete_peer",
+		"arguments": map[string]interface{}{
+			"interface":  interfaceName,
+			"public_key": publicKey,
+			"peer_id":    peerID,
+		},
+	}
+
+	requestID, err := g.SendPeerControlCommand(agentID, peerID, interfaceID, interfaceName, publicKey, "delete", userEmail.(string), command)
+	if err != nil {
+		log.Printf("Error sending delete_peer command to agent %s: %v", agentID, err)
+		http.Error(w, fmt.Sprintf("Failed to send command to agent: %v", err), http.StatusServiceUnavailable)
+		return
+	}
+
+	log.Printf("[INFO] gateway: Sent delete_peer command for peer %d on interface %s (request %s), waiting for agent response before DB deletion", peerID, interfaceName, requestID)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":    true,
+		"message":    "Peer deletion command sent to agent, will delete from DB after confirmation",
+		"request_id": requestID,
+	})
+}
+
+// SendPeerControlCommand sends a peer control command to agent with request tracking
+func (g *Gateway) SendPeerControlCommand(agentID string, peerID, interfaceID int, interfaceName, publicKey, commandType, userEmail string, command map[string]interface{}) (string, error) {
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		return "", fmt.Errorf("agent %s not connected", agentID)
+	}
+
+	requestID := fmt.Sprintf("peer-cmd-%d", time.Now().UnixNano())
+
+	// Create command context for tracking
+	cmdContext := &PeerCommandContext{
+		RequestID:     requestID,
+		PeerID:        peerID,
+		InterfaceID:   interfaceID,
+		InterfaceName: interfaceName,
+		PublicKey:     publicKey,
+		AgentID:       agentID,
+		CommandType:   commandType,
+		UserEmail:     userEmail,
+		SentAt:        time.Now(),
+	}
+
+	// Register command for response tracking
+	g.peerCommandsMutex.Lock()
+	if g.peerCommands == nil {
+		g.peerCommands = make(map[string]*PeerCommandContext)
+	}
+	g.peerCommands[requestID] = cmdContext
+	g.peerCommandsMutex.Unlock()
+
+	// Send command to agent
+	msg := GatewayMessage{
+		Type:      MessageTypeCommand,
+		Timestamp: time.Now(),
+		Data:      command,
+		RequestID: requestID,
+	}
+
+	err := agent.SendCommand(msg)
+	if err != nil {
+		// Remove from tracking if send failed
+		g.peerCommandsMutex.Lock()
+		delete(g.peerCommands, requestID)
+		g.peerCommandsMutex.Unlock()
+		return "", err
+	}
+
+	return requestID, nil
 }

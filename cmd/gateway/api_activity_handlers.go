@@ -17,6 +17,7 @@ type ActivityEvent struct {
 	Timestamp     time.Time `json:"timestamp"`
 	// Peer specific fields
 	PeerKey          string `json:"peer_key,omitempty"`
+	PeerName         string `json:"peer_name,omitempty"`
 	PeerEndpoint     string `json:"peer_endpoint,omitempty"`
 	DisconnectReason string `json:"disconnect_reason,omitempty"`
 	// Interface specific fields
@@ -61,6 +62,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 			agent_id,
 			event_timestamp,
 			'' as peer_key,
+			'' as peer_name,
 			'' as peer_endpoint,
 			'' as disconnect_reason,
 			triggered_by,
@@ -75,21 +77,23 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 
 		SELECT
 			'peer' as type,
-			event_id,
-			event_type,
-			interface_name,
-			server_id as agent_id,
-			event_timestamp,
-			peer_public_key as peer_key,
-			peer_endpoint,
-			disconnect_reason,
+			pae.event_id,
+			pae.event_type,
+			pae.interface_name,
+			pae.server_id as agent_id,
+			pae.event_timestamp,
+			pae.peer_public_key as peer_key,
+			COALESCE(wp.peer_name, '') as peer_name,
+			pae.peer_endpoint,
+			pae.disconnect_reason,
 			'' as triggered_by,
 			true as success,
 			'' as actor_username,
 			'' as target_name,
 			'info' as severity
-		FROM peer_activity_events
-		WHERE event_timestamp >= ` + timeFilter + `
+		FROM peer_activity_events pae
+		LEFT JOIN wireguard_peers wp ON pae.peer_public_key = wp.public_key
+		WHERE pae.event_timestamp >= ` + timeFilter + `
 
 		UNION ALL
 
@@ -101,6 +105,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 			COALESCE(actor_id, '') as agent_id,
 			event_timestamp,
 			'' as peer_key,
+			'' as peer_name,
 			'' as peer_endpoint,
 			COALESCE(error_message, '') as disconnect_reason,
 			COALESCE(actor_type, '') as triggered_by,
@@ -126,7 +131,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 
 	for rows.Next() {
 		var evt ActivityEvent
-		var eventType, triggeredBy, peerKey, peerEndpoint, disconnectReason string
+		var eventType, triggeredBy, peerKey, peerName, peerEndpoint, disconnectReason string
 		var actorUsername, targetName, severity string
 		var success bool
 
@@ -138,6 +143,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 			&evt.AgentID,
 			&evt.Timestamp,
 			&peerKey,
+			&peerName,
 			&peerEndpoint,
 			&disconnectReason,
 			&triggeredBy,
@@ -155,6 +161,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 		// Set type-specific fields
 		if evt.Type == "peer" {
 			evt.PeerKey = peerKey
+			evt.PeerName = peerName
 			evt.PeerEndpoint = peerEndpoint
 			evt.DisconnectReason = disconnectReason
 		} else if evt.Type == "interface" {

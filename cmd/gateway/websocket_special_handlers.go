@@ -50,6 +50,22 @@ func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg Gateway
 		return
 	}
 
+	// Check if this is a peer control command
+	g.peerCommandsMutex.RLock()
+	peerCmd, isPeerCmd := g.peerCommands[requestID]
+	g.peerCommandsMutex.RUnlock()
+
+	if isPeerCmd {
+		// Process peer control command response
+		g.handlePeerCommandResponse(peerCmd, msg)
+
+		// Remove from pending peer commands
+		g.peerCommandsMutex.Lock()
+		delete(g.peerCommands, requestID)
+		g.peerCommandsMutex.Unlock()
+		return
+	}
+
 	// Find pending command channel (legacy/generic commands)
 	g.pendingCommandsMutex.RLock()
 	responseChan, exists := g.pendingCommands[requestID]
@@ -233,5 +249,64 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 
 		logger.Debug("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t",
 			interfaceName, peerPublicKey[:8], int64(rxBytes), int64(txBytes), connectedIP, isConnected)
+	}
+}
+
+// handlePeerCommandResponse processes peer control command responses
+func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg GatewayMessage) {
+	success, _ := msg.Data["success"].(bool)
+	errorMsg := ""
+	if errData, ok := msg.Data["error"].(string); ok {
+		errorMsg = errData
+	}
+
+	if success {
+		// Agent successfully executed the command
+		switch cmd.CommandType {
+		case "delete":
+			// Agent has successfully:
+			// 1. Stopped the interface
+			// 2. Removed peer from .conf file
+			// 3. Restarted the interface
+			// NOW we can delete from database
+			_, err := g.dbManager.GetDB().Exec(`
+				DELETE FROM wireguard_peers WHERE id = $1
+			`, cmd.PeerID)
+
+			if err != nil {
+				log.Printf("[ERROR] gateway: Failed to delete peer %d from database after successful agent deletion: %v",
+					cmd.PeerID, err)
+			} else {
+				log.Printf("[INFO] gateway: Peer %d (public_key=%s) deleted from database after successful agent deletion on interface %s",
+					cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName)
+				log.Printf("[INFO] gateway: PEER_DELETED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
+					cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
+
+				// Log to system activity
+				g.LogPeerDeleted(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), cmd.PublicKey[:12], cmd.InterfaceName)
+			}
+
+		case "add":
+			log.Printf("[INFO] gateway: PEER_ADDED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
+				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
+
+			// Log to system activity
+			g.LogPeerCreated(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), cmd.PublicKey[:12], cmd.InterfaceName, map[string]interface{}{
+				"agent_id": cmd.AgentID,
+			})
+
+		case "update":
+			log.Printf("[INFO] gateway: PEER_UPDATED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
+				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
+
+			// Log to system activity
+			g.LogPeerUpdated(cmd.UserEmail, cmd.UserEmail, fmt.Sprintf("%d", cmd.PeerID), cmd.PublicKey[:12], cmd.InterfaceName, map[string]interface{}{
+				"agent_id": cmd.AgentID,
+			})
+		}
+	} else {
+		// Agent failed to execute the command
+		log.Printf("[ERROR] gateway: Peer %s command failed for peer %d on interface %s: %s",
+			cmd.CommandType, cmd.PeerID, cmd.InterfaceName, errorMsg)
 	}
 }
