@@ -31,6 +31,12 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.handleReportDrift))))).Methods("POST", "OPTIONS")
 
+	// Agent reports public endpoints (IPv4, IPv6, FQDN) - self-detection
+	router.HandleFunc("/api/v1/agent/{agent_id}/endpoints",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(g.handleAgentReportPublicEndpoints)))).Methods("POST", "OPTIONS")
+
 	// ========================================================================
 	// ADMIN ENDPOINTS (UI → Gateway)
 	// ========================================================================

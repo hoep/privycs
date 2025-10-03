@@ -1,21 +1,7 @@
 <template>
   <div class="bandwidth-echart">
-    <!-- Header -->
-    <div class="flex items-center justify-end mb-1">
-      <div v-if="isLoading" class="w-3 h-3 border border-gray-300 border-t-blue-500 rounded-full animate-spin"></div>
-    </div>
-
-    <!-- Subtitle showing current rates -->
-    <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mb-1">
-      <span>Real-time throughput</span>
-      <span>
-        ↑{{ formatBandwidth(props.uploadBytes || 0) }}
-        ↓{{ formatBandwidth(props.downloadBytes || 0) }}
-      </span>
-    </div>
-
     <!-- Chart Container -->
-    <div ref="chartRef" class="h-32 w-full"></div>
+    <div ref="chartRef" class="h-40 w-full"></div>
   </div>
 </template>
 
@@ -53,6 +39,18 @@ const props = defineProps({
   dataLimit: {
     type: Number,
     default: 60
+  },
+  agentId: {
+    type: String,
+    default: null
+  },
+  uploadHistory: {
+    type: Array,
+    default: () => []
+  },
+  downloadHistory: {
+    type: Array,
+    default: () => []
   }
 })
 
@@ -72,6 +70,23 @@ const colors = computed(() => ({
 
 // Data processing
 const processedData = computed(() => {
+  // If history arrays are provided via props, use those directly
+  if (props.uploadHistory && props.uploadHistory.length > 0) {
+    // Generate time labels for history data
+    const now = new Date()
+    const times = props.uploadHistory.map((_, i) => {
+      const time = new Date(now.getTime() - (props.uploadHistory.length - 1 - i) * 2000) // 2s intervals
+      return time.toLocaleTimeString()
+    })
+
+    return {
+      times,
+      tx: props.uploadHistory.map(v => Number(v) || 0),    // Positive for TX (above zero line)
+      rx: props.downloadHistory.map(v => -(Number(v) || 0))  // Negative for RX (below zero line)
+    }
+  }
+
+  // Otherwise use fetched history data
   if (!historyData.value.length) return { times: [], tx: [], rx: [] }
 
   const sorted = [...historyData.value].sort((a, b) =>
@@ -112,28 +127,45 @@ const chartOption = computed(() => ({
     },
     axisLine: { show: false },
     splitNumber: 4
+    // Let ECharts auto-scale based on data (no forced min/max)
   },
   tooltip: {
     trigger: 'axis',
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    borderColor: 'transparent',
+    backgroundColor: props.isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+    borderColor: props.isDark ? '#475569' : '#e5e7eb',
+    borderWidth: 1,
     textStyle: {
-      color: '#fff',
-      fontSize: 11
+      color: props.isDark ? '#f1f5f9' : '#1f2937',
+      fontSize: 12
     },
+    padding: [6, 10],
+    appendToBody: true,
+    extraCssText: 'z-index: 9999 !important; pointer-events: none;',
     formatter: (params) => {
-      let result = `<div style="font-size: 11px;">`
+      if (!params || params.length === 0) return ''
+
+      // Time display at top (same as DualMetricChart)
+      const timeLabel = params[0]?.name || ''
+      let tooltipContent = ''
+
+      if (timeLabel) {
+        tooltipContent += `<div style="font-size: 11px; opacity: 0.7; margin-bottom: 4px;">${timeLabel}</div>`
+      }
+
+      // Metrics with color indicators (same styling as DualMetricChart)
       params.forEach(param => {
         const color = param.seriesName === 'Upload' ? colors.value.tx : colors.value.rx
-        const absoluteValue = Math.abs(param.value) // Show absolute value without sign
-        result += `<div style="display: flex; align-items: center; gap: 6px;">
-          <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: ${color};"></span>
-          <span>${param.seriesName}: ${formatBandwidth(absoluteValue)}</span>
-        </div>`
+        const absoluteValue = Math.abs(param.value)
+        const formattedValue = formatBandwidth(absoluteValue)
+
+        tooltipContent += `
+          <div style="font-weight: 600; margin-top: 2px;">
+            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${color}; margin-right: 6px;"></span>${param.seriesName}: ${formattedValue}
+          </div>
+        `
       })
-      result += `<div style="text-align: center; margin-top: 4px; opacity: 0.7;">${params[0].axisValue}</div>`
-      result += `</div>`
-      return result
+
+      return tooltipContent
     }
   },
   series: [
@@ -240,7 +272,12 @@ const fetchBandwidthHistory = async () => {
     }
     error.value = null
 
-    const data = await apiRequest(`/api/v1/agents/bandwidth/history?limit=${props.dataLimit}`)
+    // Use agent-specific endpoint if agentId is provided, otherwise use global endpoint
+    const endpoint = props.agentId
+      ? `/api/v1/agents/${props.agentId}/network/history?limit=${props.dataLimit}`
+      : `/api/v1/agents/bandwidth/history?limit=${props.dataLimit}`
+
+    const data = await apiRequest(endpoint)
     const result = data
 
     if (result.success && result.data) {

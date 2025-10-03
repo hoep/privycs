@@ -9,13 +9,13 @@ import (
 
 // registerServiceRoutes registers service API endpoints (alerts, SSL, metrics, settings, etc.)
 func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
-	// Server metrics API endpoints
+	// Server metrics API endpoints (protected by auth middleware)
 	serverMetricsAPI := NewServerMetricsAPIHandler(g)
 	serverMetricsAPI.RegisterServerMetricsRoutes(router)
 
-	// Agent metrics API endpoints
+	// Agent metrics API endpoints (protected by auth middleware)
 	agentMetricsAPI := NewAgentMetricsAPIHandler(g)
-	agentMetricsAPI.RegisterAgentMetricsRoutes(router)
+	agentMetricsAPI.RegisterAgentMetricsRoutes(router, authMiddleware)
 
 	// Alert system API endpoints
 	if g.dbManager != nil && g.dbManager.GetDB() != nil {
@@ -33,11 +33,6 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		serverSettingsHandler := NewServerSettingsAPIHandler(g)
 		serverSettingsHandler.RegisterServerSettingsRoutes(router)
 		log.Println("Server settings endpoints registered")
-
-		// Agent metrics API endpoints
-		agentMetricsAPI := NewAgentMetricsAPIHandler(g)
-		agentMetricsAPI.RegisterAgentMetricsRoutes(router)
-		log.Println("Agent metrics endpoints registered")
 
 		// User Avatar API endpoints
 		avatarHandler := NewUserAvatarAPIHandler(func() *sql.DB { return g.connectionPool.GetDB() })

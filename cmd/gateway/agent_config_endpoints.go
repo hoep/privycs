@@ -16,7 +16,7 @@ type UpdateEndpointsRequest struct {
 	EndpointPreference string `json:"endpoint_preference"`
 }
 
-// handleUpdatePublicEndpoints updates agent public endpoints
+// handleUpdatePublicEndpoints updates agent public endpoints (Admin UI)
 func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -27,7 +27,36 @@ func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	g.updateEndpoints(w, agentID, &req)
+}
+
+// handleAgentReportPublicEndpoints allows agents to self-report their public IPs (Agent-facing)
+func (g *Gateway) handleAgentReportPublicEndpoints(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	var req UpdateEndpointsRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	log.Printf("[INFO] Agent %s reporting public endpoints - IPv4: %s, IPv6: %s, FQDN: %s",
+		agentID, req.PublicIPv4, req.PublicIPv6, req.PublicFQDN)
+
+	g.updateEndpoints(w, agentID, &req)
+}
+
+// updateEndpoints is the shared implementation for updating endpoints
+func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *UpdateEndpointsRequest) {
 	db := g.dbManager.GetDB()
+
+	// Ensure agent configuration exists
+	_, _ = db.Exec(`
+		INSERT INTO agent_configurations (agent_id, status)
+		VALUES ($1, 'active')
+		ON CONFLICT (agent_id) DO NOTHING`, agentID,
+	)
 
 	// Update agent public endpoints
 	_, err := db.Exec(`

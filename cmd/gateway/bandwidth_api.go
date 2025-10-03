@@ -161,50 +161,19 @@ func (dm *DatabaseManager) GetCurrentBandwidth() (*BandwidthData, error) {
 
 // GetBandwidthHistory retrieves historical bandwidth data points
 func (dm *DatabaseManager) GetBandwidthHistory(limit int) ([]BandwidthHistoryPoint, error) {
-	// Get historical bandwidth data calculated from consecutive measurements
+	// Get historical bandwidth data using pre-calculated rates from database
+	// The rx_rate_bytes_per_sec and tx_rate_bytes_per_sec are calculated by DatabaseMetricsWriter
 	query := `
-		WITH interface_totals AS (
-			-- Sum rx_bytes and tx_bytes per timestamp across all interfaces
-			SELECT
-				time,
-				SUM(rx_bytes) as total_rx_bytes,
-				SUM(tx_bytes) as total_tx_bytes
-			FROM wireguard_metrics_timeseries
-			WHERE peer_public_key IS NULL  -- Interface-level metrics only
-			  AND time >= NOW() - INTERVAL '1 hour'  -- Last hour for performance
-			  AND rx_bytes IS NOT NULL
-			  AND tx_bytes IS NOT NULL
-			GROUP BY time
-			ORDER BY time DESC
-			LIMIT $1 + 1  -- Get one extra for rate calculation
-		),
-		rate_calculations AS (
-			-- Calculate bytes per second between consecutive measurements
-			SELECT
-				t1.time,
-				CASE
-					WHEN EXTRACT(EPOCH FROM (t1.time - t2.time)) > 0
-					  AND t1.total_rx_bytes >= t2.total_rx_bytes THEN
-						ROUND((t1.total_rx_bytes - t2.total_rx_bytes) /
-							  EXTRACT(EPOCH FROM (t1.time - t2.time)))
-					ELSE 0
-				END as rx_bytes_per_sec,
-				CASE
-					WHEN EXTRACT(EPOCH FROM (t1.time - t2.time)) > 0
-					  AND t1.total_tx_bytes >= t2.total_tx_bytes THEN
-						ROUND((t1.total_tx_bytes - t2.total_tx_bytes) /
-							  EXTRACT(EPOCH FROM (t1.time - t2.time)))
-					ELSE 0
-				END as tx_bytes_per_sec
-			FROM interface_totals t1
-			JOIN interface_totals t2 ON t2.time < t1.time
-			WHERE NOT EXISTS (
-				SELECT 1 FROM interface_totals t3
-				WHERE t3.time > t2.time AND t3.time < t1.time
-			)
-		)
-		SELECT time, rx_bytes_per_sec, tx_bytes_per_sec
-		FROM rate_calculations
+		SELECT
+			time,
+			COALESCE(SUM(rx_rate_bytes_per_sec), 0) as rx_bytes_per_sec,
+			COALESCE(SUM(tx_rate_bytes_per_sec), 0) as tx_bytes_per_sec
+		FROM wireguard_metrics_timeseries
+		WHERE peer_public_key IS NULL  -- Interface-level metrics only
+		  AND time >= NOW() - INTERVAL '1 hour'  -- Last hour for performance
+		  AND rx_rate_bytes_per_sec IS NOT NULL
+		  AND tx_rate_bytes_per_sec IS NOT NULL
+		GROUP BY time
 		ORDER BY time DESC
 		LIMIT $1
 	`

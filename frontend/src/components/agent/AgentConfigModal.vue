@@ -95,6 +95,96 @@
 
                 <!-- Tab Content -->
                 <div class="mt-6 min-h-[400px] overflow-visible">
+                  <!-- Public Endpoints Tab -->
+                  <div v-show="activeTab === 'endpoints'" class="space-y-6">
+                    <!-- Public Endpoint Configuration -->
+                    <div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-xl shadow-sm overflow-hidden">
+                      <!-- Header -->
+                      <div class="px-6 py-4 border-b border-blue-200 dark:border-blue-800 bg-white/50 dark:bg-gray-900/50">
+                        <div class="flex items-center space-x-3">
+                          <div class="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
+                            <GlobeAltIcon class="h-5 w-5 text-white" />
+                          </div>
+                          <div>
+                            <h4 class="text-base font-semibold text-gray-900 dark:text-white">Public Endpoint Configuration</h4>
+                            <p class="text-xs text-gray-600 dark:text-gray-400">
+                              Configure public IPv4, IPv6 or FQDN for WireGuard peer endpoint generation
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Content -->
+                      <div class="px-6 py-5 space-y-5">
+                        <div class="grid grid-cols-2 gap-4">
+                          <!-- Public IPv4 -->
+                          <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                              Public IPv4 Address
+                            </label>
+                            <input
+                              v-model="publicEndpoints.ipv4"
+                              type="text"
+                              placeholder="203.0.113.42"
+                              class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          <!-- Public IPv6 -->
+                          <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                              Public IPv6 Address
+                            </label>
+                            <input
+                              v-model="publicEndpoints.ipv6"
+                              type="text"
+                              placeholder="2001:db8::1"
+                              class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          <!-- Public FQDN -->
+                          <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                              Public FQDN (Domain Name)
+                            </label>
+                            <input
+                              v-model="publicEndpoints.fqdn"
+                              type="text"
+                              placeholder="vpn.example.com"
+                              class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          <!-- Endpoint Preference -->
+                          <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                              Preferred Endpoint
+                            </label>
+                            <select
+                              v-model="publicEndpoints.preference"
+                              class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            >
+                              <option value="auto">Auto (Prefer FQDN → IPv4 → IPv6)</option>
+                              <option value="fqdn">FQDN Only</option>
+                              <option value="ipv4">IPv4 Only</option>
+                              <option value="ipv6">IPv6 Only</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div class="mt-3 flex items-start bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3">
+                          <svg class="w-4 h-4 text-blue-500 dark:text-blue-400 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                          </svg>
+                          <p class="text-xs text-gray-600 dark:text-gray-400">
+                            These values are used as WireGuard peer endpoints when generating client configurations. The agent will auto-detect public IPs on startup.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   <!-- System Configuration Tab -->
                   <div v-show="activeTab === 'system'" class="space-y-6">
                     <!-- Performance Profile Selector - Modern Cards -->
@@ -388,85 +478,6 @@
                             50+ params
                           </span>
                         </button>
-                      </div>
-                    </div>
-
-                    <!-- Public Endpoint Configuration -->
-                    <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
-                      <div class="flex items-start mb-4">
-                        <GlobeAltIcon class="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 mr-2" />
-                        <div>
-                          <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Public Endpoint Configuration</h4>
-                          <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                            Configure public IPv4, IPv6 or FQDN for WireGuard peer endpoint generation
-                          </p>
-                        </div>
-                      </div>
-
-                      <div class="grid grid-cols-2 gap-4">
-                        <!-- Public IPv4 -->
-                        <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                            Public IPv4 Address
-                          </label>
-                          <input
-                            v-model="publicEndpoints.ipv4"
-                            type="text"
-                            placeholder="203.0.113.42"
-                            class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                          />
-                        </div>
-
-                        <!-- Public IPv6 -->
-                        <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                            Public IPv6 Address
-                          </label>
-                          <input
-                            v-model="publicEndpoints.ipv6"
-                            type="text"
-                            placeholder="2001:db8::1"
-                            class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                          />
-                        </div>
-
-                        <!-- Public FQDN -->
-                        <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                            Public FQDN (Domain Name)
-                          </label>
-                          <input
-                            v-model="publicEndpoints.fqdn"
-                            type="text"
-                            placeholder="vpn.example.com"
-                            class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                          />
-                        </div>
-
-                        <!-- Endpoint Preference -->
-                        <div>
-                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                            Preferred Endpoint
-                          </label>
-                          <select
-                            v-model="publicEndpoints.preference"
-                            class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                          >
-                            <option value="auto">Auto (Prefer FQDN → IPv4 → IPv6)</option>
-                            <option value="fqdn">FQDN Only</option>
-                            <option value="ipv4">IPv4 Only</option>
-                            <option value="ipv6">IPv6 Only</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div class="mt-3 flex items-start">
-                        <svg class="w-4 h-4 text-blue-500 dark:text-blue-400 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                        </svg>
-                        <p class="text-xs text-gray-600 dark:text-gray-400">
-                          These values are used as WireGuard peer endpoints when generating client configurations. The agent will auto-detect public IPs on startup.
-                        </p>
                       </div>
                     </div>
 
@@ -1141,7 +1152,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'configUpdated'])
 
-const activeTab = ref('system')
+const activeTab = ref('endpoints')
 const isSaving = ref(false)
 
 // Profile template management
@@ -1216,6 +1227,7 @@ const driftItems = ref([])
 const configHistory = ref([])
 
 const tabs = [
+  { id: 'endpoints', name: 'Public Endpoints', icon: GlobeAltIcon },
   { id: 'system', name: 'System', icon: ServerIcon },
   { id: 'vpn', name: 'VPN Interfaces', icon: GlobeAltIcon },
   { id: 'firewall', name: 'Firewall', icon: ShieldCheckIcon },
@@ -1328,8 +1340,8 @@ const getDesiredState = (tab) => {
 const saveConfiguration = async () => {
   isSaving.value = true
   try {
-    // Save public endpoints first (if on system tab)
-    if (activeTab.value === 'system') {
+    // Save public endpoints (if on endpoints tab)
+    if (activeTab.value === 'endpoints') {
       await apiRequest(`/api/v1/admin/agent/${props.agentId}/endpoints`, {
         method: 'POST',
         data: {
@@ -1339,6 +1351,10 @@ const saveConfiguration = async () => {
           endpoint_preference: publicEndpoints.value.preference || 'auto'
         }
       })
+
+      emit('configUpdated')
+      closeModal()
+      return
     }
 
     const moduleMap = {

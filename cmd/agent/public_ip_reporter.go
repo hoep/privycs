@@ -1,0 +1,104 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"time"
+)
+
+// PublicIPReporter reports public IPs to gateway
+type PublicIPReporter struct {
+	gatewayURL string
+	agentID    string
+	detector   *PublicIPDetector
+}
+
+// NewPublicIPReporter creates a new reporter
+func NewPublicIPReporter(gatewayURL string, agentID string) *PublicIPReporter {
+	return &PublicIPReporter{
+		gatewayURL: gatewayURL,
+		agentID:    agentID,
+		detector:   NewPublicIPDetector(),
+	}
+}
+
+// DetectAndReport detects public IPs and reports to gateway
+func (r *PublicIPReporter) DetectAndReport() error {
+	log.Println("[INFO] Starting public IP detection...")
+
+	// Detect IPs
+	ipv4, ipv6, err := r.detector.DetectPublicIPs()
+	if err != nil {
+		log.Printf("[ERROR] Failed to detect public IPs: %v", err)
+		return err
+	}
+
+	// Get hostname
+	hostname, err := os.Hostname()
+	if err != nil {
+		log.Printf("[WARNING] Failed to get hostname: %v", err)
+		hostname = ""
+	}
+
+	// Report to gateway
+	return r.reportToGateway(ipv4, ipv6, hostname)
+}
+
+// reportToGateway sends public IPs to gateway via HTTP API
+func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
+	payload := map[string]interface{}{
+		"public_ipv4": ipv4,
+		"public_ipv6": ipv6,
+	}
+
+	// Add hostname if available
+	if hostname != "" {
+		// Generate FQDN suggestion (hostname.vpn.privycs.local)
+		fqdnSuggestion := fmt.Sprintf("%s.vpn.privycs.local", hostname)
+		payload["public_fqdn"] = fqdnSuggestion
+	}
+
+	// Auto-select preference based on what we have
+	if ipv4 != "" && ipv6 != "" {
+		payload["endpoint_preference"] = "auto"
+	} else if ipv4 != "" {
+		payload["endpoint_preference"] = "ipv4"
+	} else if ipv6 != "" {
+		payload["endpoint_preference"] = "ipv6"
+	}
+
+	jsonData, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("failed to marshal payload: %w", err)
+	}
+
+	url := fmt.Sprintf("%s/api/v1/agent/%s/endpoints", r.gatewayURL, r.agentID)
+	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
+	if err != nil {
+		return fmt.Errorf("failed to create request: %w", err)
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "Privycs-Agent/2.0")
+
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("failed to send request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("gateway returned status %d", resp.StatusCode)
+	}
+
+	log.Printf("[INFO] Successfully reported public IPs to gateway - IPv4: %s, IPv6: %s", ipv4, ipv6)
+	return nil
+}

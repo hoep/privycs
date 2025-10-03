@@ -13,22 +13,32 @@ import (
 func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	g.agentsMutex.Lock()
 	defer g.agentsMutex.Unlock()
+
+	// Check if agent is already registered
+	_, alreadyRegistered := g.agents[agent.ID]
+
 	g.agents[agent.ID] = agent
 
-	// Enhanced event logging for agent registration
-	logger.LogAgentConnected(agent.ID, agent.Location, "unknown")
-	logger.Debug("Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
+	// Only log connection event if this is a new agent (not a re-auth)
+	if !alreadyRegistered {
+		// Enhanced event logging for agent registration
+		logger.LogAgentConnected(agent.ID, agent.Location, "unknown")
+		logger.Debug("Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
 
-	// Log system activity event for agent connection
-	g.LogAgentConnected(agent.ID, agent.Location)
+		// Log system activity event for agent connection
+		g.LogAgentConnected(agent.ID, agent.Location)
 
-	// Update SystemMetricsChecker with new agent count
-	if g.systemMetricsChecker != nil {
-		g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
+		// Update SystemMetricsChecker with new agent count
+		if g.systemMetricsChecker != nil {
+			g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
+		}
+
+		// Distribute encryption key to newly registered agent
+		go g.distributeEncryptionKeyToAgent(agent)
+	} else {
+		// Agent re-authenticating or updating connection
+		logger.Debug("Agent re-registered (already connected) - ID=%s", agent.ID)
 	}
-
-	// Distribute encryption key to newly registered agent
-	go g.distributeEncryptionKeyToAgent(agent)
 }
 
 // distributeEncryptionKeyToAgent sends the agent-specific encryption key via WebSocket

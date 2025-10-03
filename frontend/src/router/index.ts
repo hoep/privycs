@@ -73,6 +73,103 @@ const routes: RouteRecordRaw[] = [
       title: 'Servers'
     }
   },
+  {
+    path: '/servers/:serverId',
+    component: () => import('@/views/servers/ServerDetailView.vue'),
+    meta: {
+      requiresAuth: true
+    },
+    children: [
+      {
+        path: '',
+        redirect: { name: 'server-overview' }
+      },
+      {
+        path: 'overview',
+        name: 'server-overview',
+        component: () => import('@/views/servers/tabs/ServerOverviewTab.vue'),
+        meta: {
+          requiresAuth: true,
+          title: 'Server Overview'
+        }
+      },
+      {
+        path: 'config',
+        name: 'server-config',
+        component: () => import('@/views/servers/config/ServerConfigLayout.vue'),
+        meta: {
+          requiresAuth: true,
+          title: 'Server Configuration'
+        },
+        children: [
+          {
+            path: '',
+            redirect: { name: 'server-config-endpoints' }
+          },
+          {
+            path: 'endpoints',
+            name: 'server-config-endpoints',
+            component: () => import('@/views/servers/config/EndpointsConfig.vue'),
+            meta: { requiresAuth: true, title: 'Endpoints Configuration' }
+          },
+          {
+            path: 'system',
+            name: 'server-config-system',
+            component: () => import('@/views/servers/config/SystemConfig.vue'),
+            meta: { requiresAuth: true, title: 'System Configuration' }
+          },
+          {
+            path: 'vpn',
+            name: 'server-config-vpn',
+            component: () => import('@/views/servers/config/VPNConfig.vue'),
+            meta: { requiresAuth: true, title: 'VPN Configuration' }
+          },
+          {
+            path: 'firewall',
+            name: 'server-config-firewall',
+            component: () => import('@/views/servers/config/FirewallConfig.vue'),
+            meta: { requiresAuth: true, title: 'Firewall Configuration' }
+          },
+          {
+            path: 'routing',
+            name: 'server-config-routing',
+            component: () => import('@/views/servers/config/RoutingConfig.vue'),
+            meta: { requiresAuth: true, title: 'Routing Configuration' }
+          },
+          {
+            path: 'drift',
+            name: 'server-config-drift',
+            component: () => import('@/views/servers/config/DriftConfig.vue'),
+            meta: { requiresAuth: true, title: 'Drift Detection' }
+          },
+          {
+            path: 'history',
+            name: 'server-config-history',
+            component: () => import('@/views/servers/config/HistoryConfig.vue'),
+            meta: { requiresAuth: true, title: 'Configuration History' }
+          }
+        ]
+      },
+      {
+        path: 'monitoring',
+        name: 'server-monitoring',
+        component: () => import('@/views/servers/tabs/ServerMonitoringTab.vue'),
+        meta: {
+          requiresAuth: true,
+          title: 'Server Monitoring'
+        }
+      },
+      {
+        path: 'logs',
+        name: 'server-logs',
+        component: () => import('@/views/servers/tabs/ServerLogsTab.vue'),
+        meta: {
+          requiresAuth: true,
+          title: 'Server Logs'
+        }
+      }
+    ]
+  },
   // Network Interfaces
   {
     path: '/interfaces',

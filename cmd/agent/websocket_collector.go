@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log"
 	"time"
 )
 
@@ -67,15 +68,32 @@ func (c *WSMetricsCollector) Stop() {
 
 // collectAndSend collects system metrics and sends them to gateway
 func (c *WSMetricsCollector) collectAndSend() {
+	startTime := time.Now()
+	log.Printf("[DEBUG] collectAndSend() STARTED at %v", startTime)
+	defer func() {
+		duration := time.Since(startTime)
+		log.Printf("[DEBUG] collectAndSend() COMPLETED - took %v", duration)
+	}()
+
 	ctx := context.Background()
 
 	// Collect system metrics
+	t1 := time.Now()
 	systemMetrics := c.collectSystemMetrics(ctx)
+	log.Printf("[DEBUG] collectSystemMetrics took %v", time.Since(t1))
+
+	t2 := time.Now()
 	networkMetrics := c.collectNetworkMetrics(ctx)
+	log.Printf("[DEBUG] collectNetworkMetrics took %v", time.Since(t2))
 
 	// Use cached WireGuard data for efficiency
+	t3 := time.Now()
 	c.updateWireGuardCache()
+	log.Printf("[DEBUG] updateWireGuardCache took %v", time.Since(t3))
+
+	t4 := time.Now()
 	vpnMetrics := c.collectVPNInterfaceMetricsFromCache(ctx)
+	log.Printf("[DEBUG] collectVPNInterfaceMetricsFromCache took %v", time.Since(t4))
 
 	// WebSocket collector handles system, network, and VPN interface metrics
 

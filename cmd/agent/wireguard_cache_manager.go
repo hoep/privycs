@@ -175,7 +175,16 @@ func (c *WSMetricsCollector) createInterfaceMetricFromCache(iface WireGuardInter
 
 	// Convert cached peers to VPNPeerMetric format
 	peers := make([]VPNPeerMetric, 0, len(iface.Peers))
-	for _, cachedPeer := range iface.Peers {
+
+	// Collect latency measurements in parallel for all active peers
+	type latencyResult struct {
+		index   int
+		latency float64
+	}
+	latencyChan := make(chan latencyResult, len(iface.Peers))
+	activeCount := 0
+
+	for i, cachedPeer := range iface.Peers {
 		peer := VPNPeerMetric{
 			InterfaceName: iface.Name,
 			PeerPublicKey: cachedPeer.PublicKey,
@@ -195,14 +204,13 @@ func (c *WSMetricsCollector) createInterfaceMetricFromCache(iface WireGuardInter
 		if peer.IsActive {
 			peer.Status = "active"
 			activePeers++
-			// Collect latency for active peers only
+			// Launch parallel latency collection for active peers
 			if peer.AllowedIPs != "" && peer.AllowedIPs != "(none)" {
-				latency := c.collectPeerLatency(peer.AllowedIPs)
-				peer.LatencyMs = latency
-				if latency > 0 {
-					totalLatency += latency
-					latencyCount++
-				}
+				activeCount++
+				go func(idx int, allowedIPs string) {
+					latency := c.collectPeerLatency(allowedIPs)
+					latencyChan <- latencyResult{index: idx, latency: latency}
+				}(i, peer.AllowedIPs)
 			}
 		} else {
 			peer.Status = "inactive"
@@ -215,6 +223,28 @@ func (c *WSMetricsCollector) createInterfaceMetricFromCache(iface WireGuardInter
 		}
 
 		peers = append(peers, peer)
+	}
+
+	// Collect all latency results with timeout
+	latencyMap := make(map[int]float64)
+	timeout := time.After(500 * time.Millisecond) // Max 500ms total wait for all pings
+	for i := 0; i < activeCount; i++ {
+		select {
+		case result := <-latencyChan:
+			latencyMap[result.index] = result.latency
+		case <-timeout:
+			// Timeout - use whatever results we got
+			break
+		}
+	}
+
+	// Apply latency results to peers
+	for idx, latency := range latencyMap {
+		if idx < len(peers) && latency > 0 {
+			peers[idx].LatencyMs = latency
+			totalLatency += latency
+			latencyCount++
+		}
 	}
 
 	// Get real traffic data from /proc/net/dev for this interface

@@ -30,16 +30,22 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 			systemMetrics = append(systemMetrics, m)
 		case "health_status":
 			healthMetrics = append(healthMetrics, m)
-		case "vpn", "agent_metrics", "":
-			// Most current agent metrics come without explicit type or as "vpn"
+		case "agent_metrics":
+			// New consolidated metrics structure - send to all writers
+			// Each writer will extract its relevant data from the nested structure
+			systemMetrics = append(systemMetrics, m)
+			networkMetrics = append(networkMetrics, m)
+			vpnMetrics = append(vpnMetrics, m)
+		case "vpn", "":
+			// Legacy VPN metrics or empty type
 			vpnMetrics = append(vpnMetrics, m)
 		default:
-			// Unknown type - treat as VPN metrics (current agent behavior)
+			// Unknown type - treat as VPN metrics (backward compatibility)
 			vpnMetrics = append(vpnMetrics, m)
 		}
 	}
 
-	// Write to database
+	// Write to database - each writer handles both legacy and nested formats
 	if err := g.dbManager.WriteNetworkMetrics(agentID, networkMetrics); err != nil {
 		log.Printf("Failed to write network metrics: %v", err)
 	}

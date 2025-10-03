@@ -70,6 +70,8 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 // handleConsolidatedAgentMetrics processes the new consolidated metrics structure from agents
 func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg GatewayMessage) {
+	log.Printf("[DEBUG] handleConsolidatedAgentMetrics called for agent %s at %v", agent.ID, msg.Timestamp)
+
 	// Mark message as from agent
 	msg.AgentID = agent.ID
 	if msg.Data == nil {
@@ -119,9 +121,10 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 	// Store metrics in agent buffer
 	agent.AddMetric(msg)
 
-	// Write to database when buffer is full
-	if len(agent.MetricsBuffer) >= g.config.MetricsWriteBuffer {
-		metrics := agent.GetAndClearMetrics()
-		g.flushMetrics(agent.ID, metrics)
-	}
+	// Write VPN metrics immediately (every 2s) for real-time bandwidth charts
+	// Don't wait for buffer to fill - VPN metrics need high-frequency updates
+	metrics := agent.GetAndClearMetrics()
+	log.Printf("[DEBUG] Writing %d metrics to database for agent %s", len(metrics), agent.ID)
+	g.flushMetrics(agent.ID, metrics)
+	log.Printf("[DEBUG] Database write completed for agent %s", agent.ID)
 }

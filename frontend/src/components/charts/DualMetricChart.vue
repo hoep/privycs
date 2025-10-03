@@ -44,6 +44,8 @@ interface Props {
   maxPoints?: number
   throughputUnit?: string
   latencyUnit?: string
+  throughputLabel?: string
+  latencyLabel?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -54,11 +56,23 @@ const props = withDefaults(defineProps<Props>(), {
   backgroundColorDark: 'rgba(51, 65, 85, 0.8)',
   maxPoints: 60,
   throughputUnit: 'MB/s',
-  latencyUnit: 'ms'
+  latencyUnit: 'ms',
+  throughputLabel: 'Throughput',
+  latencyLabel: 'Latency'
 })
 
 const chartRef = ref()
 const { isDark } = useTheme()
+
+// Format bytes helper function
+const formatBytes = (bytes: number): string => {
+  if (bytes === 0) return '0 B/s'
+  const k = 1024
+  const sizes = ['B/s', 'KB/s', 'MB/s', 'GB/s']
+  const i = Math.floor(Math.log(Math.abs(bytes)) / Math.log(k))
+  const value = bytes / Math.pow(k, i)
+  return value.toFixed(1) + ' ' + sizes[i]
+}
 
 // Processed data with history management
 const processedThroughputData = computed(() => {
@@ -89,10 +103,8 @@ const generateTimeLabels = (count: number) => {
 
 // Chart configuration
 const chartOption = computed(() => {
-  const currentBackground = isDark.value ? props.backgroundColorDark : props.backgroundColor
-
   return {
-    backgroundColor: currentBackground,
+    backgroundColor: 'transparent',
     grid: {
       left: 8,
       right: 8,
@@ -133,27 +145,16 @@ const chartOption = computed(() => {
             let colorCircle = ''
             let formattedValue = ''
 
-            if (param.seriesName === 'Throughput') {
+            if (param.seriesName === props.throughputLabel) {
               colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.throughputColor}; margin-right: 6px;"></span>`
 
-              // Use original value if available, otherwise format from bytes
-              if (props.throughputOriginal && props.throughputOriginal[dataIndex]) {
-                formattedValue = props.throughputOriginal[dataIndex]
-              } else {
-                // Fallback: format from bytes/second
-                const bytes = param.value
-                if (bytes >= 1024 * 1024 * 1024) {
-                  formattedValue = `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB/s`
-                } else if (bytes >= 1024 * 1024) {
-                  formattedValue = `${(bytes / (1024 * 1024)).toFixed(1)} MB/s`
-                } else if (bytes >= 1024) {
-                  formattedValue = `${(bytes / 1024).toFixed(1)} KB/s`
-                } else {
-                  formattedValue = `${bytes.toFixed(0)} B/s`
-                }
-              }
-            } else if (param.seriesName === 'Latency') {
+              // Chart data is always in bytes/second - format accordingly
+              // throughputUnit indicates the expected range but data is always bytes
+              formattedValue = formatBytes(param.value)
+            } else if (param.seriesName === props.latencyLabel) {
               colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.latencyColor}; margin-right: 6px;"></span>`
+
+              // Latency is in milliseconds (not bytes)
               formattedValue = `${param.value.toFixed(1)} ${props.latencyUnit}`
             }
 
@@ -205,7 +206,7 @@ const chartOption = computed(() => {
     ],
     series: [
       {
-        name: 'Throughput',
+        name: props.throughputLabel,
         type: 'line',
         yAxisIndex: 0,
         data: processedThroughputData.value,
@@ -238,7 +239,7 @@ const chartOption = computed(() => {
         animationEasing: 'cubicOut'
       },
       {
-        name: 'Latency',
+        name: props.latencyLabel,
         type: 'line',
         yAxisIndex: 1,
         data: processedLatencyData.value,

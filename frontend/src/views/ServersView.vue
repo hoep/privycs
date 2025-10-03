@@ -292,7 +292,8 @@
             <div
               v-for="server in servers"
               :key="server.id"
-              class="group p-4 bg-gray-50/50 dark:bg-gray-700/30 rounded-xl border border-gray-200/50 dark:border-gray-600/30 hover:shadow-lg hover:bg-white dark:hover:bg-gray-700/50 transition-all duration-200"
+              @click="navigateToServer(server.id)"
+              class="group p-4 bg-gray-50/50 dark:bg-gray-700/30 rounded-xl border border-gray-200/50 dark:border-gray-600/30 hover:shadow-lg hover:bg-white dark:hover:bg-gray-700/50 transition-all duration-200 cursor-pointer"
             >
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-4">
@@ -416,6 +417,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   ServerIcon,
   GlobeAltIcon,
@@ -429,6 +431,8 @@ import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 import { apiRequest } from '@/config/api.js'
 import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue'
+
+const router = useRouter()
 import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
 import AgentConfigModal from '@/components/agent/AgentConfigModal.vue'
 
@@ -449,6 +453,10 @@ const closeConfigModal = () => {
 const handleConfigUpdated = () => {
   // Reload servers data after configuration update
   loadServersData()
+}
+
+const navigateToServer = (serverId: string) => {
+  router.push(`/servers/${serverId}`)
 }
 
 // Initialize agent metrics from database for VPN data

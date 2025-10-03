@@ -192,17 +192,25 @@
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Throughput</div>
                 <div class="text-sm font-bold text-gray-900 dark:text-slate-100">{{ vpnAggregated?.formatted?.total_throughput || '0 B/s' }}</div>
-                <div v-if="vpnAggregated?.total_bandwidth_mbps && vpnAggregated.total_bandwidth_mbps > 0"
-                  class="absolute top-1 right-1 text-emerald-600 dark:text-emerald-400">
-                  <ArrowUpIcon class="h-4 w-4" />
+                <div v-if="vpnThroughputTrend"
+                  :class="[
+                    'absolute top-1 right-1',
+                    vpnThroughputTrend.direction === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                  ]">
+                  <ArrowUpIcon v-if="vpnThroughputTrend.direction === 'up'" class="h-4 w-4" />
+                  <ArrowDownIcon v-else class="h-4 w-4" />
                 </div>
               </div>
               <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2 relative">
                 <div class="text-xs text-gray-600 dark:text-slate-400 font-medium">Latency</div>
                 <div :class="['text-sm font-bold', getMetricColorClass('latency', vpnAggregated?.average_latency || 0) || 'text-gray-900 dark:text-slate-100']">{{ vpnAggregated?.formatted?.average_latency || '0.0ms' }}</div>
-                <div v-if="vpnAggregated?.average_latency && vpnAggregated.average_latency < 50"
-                  class="absolute top-1 right-1 text-emerald-600 dark:text-emerald-400">
-                  <ArrowDownIcon class="h-4 w-4" />
+                <div v-if="vpnLatencyTrend"
+                  :class="[
+                    'absolute top-1 right-1',
+                    vpnLatencyTrend.direction === 'down' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                  ]">
+                  <ArrowDownIcon v-if="vpnLatencyTrend.direction === 'down'" class="h-4 w-4" />
+                  <ArrowUpIcon v-else class="h-4 w-4" />
                 </div>
               </div>
             </div>
@@ -377,6 +385,10 @@ const vpnThroughputOriginalValues = ref<string[]>([])
 const vpnThroughputUnit = ref('B/s')
 const vpnLatencyUnit = ref('ms')
 
+// Previous values for trend calculation (before update)
+const previousVpnThroughput = ref<number | null>(null)
+const previousVpnLatency = ref<number | null>(null)
+
 const maxHistoryPoints = 60 // 60 data points (5 minutes at 5-second intervals)
 
 // Update history arrays when new metrics arrive
@@ -448,8 +460,14 @@ watch(performanceMetrics, (newMetrics) => {
 // Watch for VPN metrics updates from database-based API
 watch(vpnAggregated, (newVpnData) => {
   if (newVpnData?.total_bandwidth_mbps !== undefined) {
-    // Convert Mbps to bytes/second for consistent charting
-    const bytesPerSecond = newVpnData.total_bandwidth_mbps * 1024 * 1024 / 8
+    // Store previous value BEFORE updating
+    if (vpnThroughputHistory.value.length > 0) {
+      previousVpnThroughput.value = vpnThroughputHistory.value[vpnThroughputHistory.value.length - 1]
+    }
+
+    // Convert Mbps (Megabits per second) to bytes/second for consistent charting
+    // Mbps * 1,000,000 = bits/second, then / 8 = bytes/second
+    const bytesPerSecond = newVpnData.total_bandwidth_mbps * 1000000 / 8
 
     // Store original throughput string for display
     const throughputStr = newVpnData.formatted?.total_throughput || `${(bytesPerSecond / 1024).toFixed(1)} KB/s`
@@ -473,6 +491,11 @@ watch(vpnAggregated, (newVpnData) => {
   }
 
   if (newVpnData?.average_latency !== undefined) {
+    // Store previous value BEFORE updating
+    if (vpnLatencyHistory.value.length > 0) {
+      previousVpnLatency.value = vpnLatencyHistory.value[vpnLatencyHistory.value.length - 1]
+    }
+
     vpnLatencyUnit.value = 'ms'
     addToHistory(vpnLatencyHistory, newVpnData.average_latency)
   }
@@ -746,6 +769,46 @@ const currentVpnLatency = computed(() => {
 const currentVpnThroughput = computed(() => {
   return vpnThroughputHistory.value.length > 0 ?
     vpnThroughputHistory.value[vpnThroughputHistory.value.length - 1] : 0
+})
+
+// VPN Throughput Trend - compare current with stored previous value
+const vpnThroughputTrend = computed(() => {
+  if (previousVpnThroughput.value === null || vpnThroughputHistory.value.length === 0) return null
+
+  const current = vpnThroughputHistory.value[vpnThroughputHistory.value.length - 1]
+  const previous = previousVpnThroughput.value
+
+  // Avoid division by zero
+  if (previous === 0) return null
+
+  // Only show trend if there's a meaningful change (more than 5%)
+  const percentChange = Math.abs(((current - previous) / previous) * 100)
+  if (percentChange < 5) return null
+
+  return {
+    direction: current > previous ? 'up' : 'down',
+    change: percentChange.toFixed(1)
+  }
+})
+
+// VPN Latency Trend - compare current with stored previous value (lower is better)
+const vpnLatencyTrend = computed(() => {
+  if (previousVpnLatency.value === null || vpnLatencyHistory.value.length === 0) return null
+
+  const current = vpnLatencyHistory.value[vpnLatencyHistory.value.length - 1]
+  const previous = previousVpnLatency.value
+
+  // Avoid division by zero
+  if (previous === 0) return null
+
+  // Only show trend if there's a meaningful change (more than 10%)
+  const percentChange = Math.abs(((current - previous) / previous) * 100)
+  if (percentChange < 10) return null
+
+  return {
+    direction: current < previous ? 'down' : 'up', // down is good for latency
+    change: percentChange.toFixed(1)
+  }
 })
 
 // Metrics availability - show metrics if we have historical data OR live data

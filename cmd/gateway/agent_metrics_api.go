@@ -232,22 +232,36 @@ func (h *AgentMetricsAPIHandler) HandleAgentStatus(w http.ResponseWriter, r *htt
 }
 
 // RegisterAgentMetricsRoutes registers all agent metrics API routes
-func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router) {
+func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	// Agent aggregation endpoints
-	router.HandleFunc("/api/v1/agents/summary", h.HandleAgentSummary).Methods("GET")
-	router.HandleFunc("/api/v1/agents/vpn/aggregated", h.HandleVPNAggregated).Methods("GET")
-	router.HandleFunc("/api/v1/agents/status", h.HandleAgentStatus).Methods("GET")
+	router.HandleFunc("/api/v1/agents/summary",
+		authMiddleware.RequireAuthentication(h.HandleAgentSummary)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/agents/vpn/aggregated",
+		authMiddleware.RequireAuthentication(h.HandleVPNAggregated)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/agents/status",
+		authMiddleware.RequireAuthentication(h.HandleAgentStatus)).Methods("GET", "OPTIONS")
 
 	// Historical data endpoints for Dashboard (NEW - for hybrid smart merge)
-	router.HandleFunc("/api/v1/metrics/server/history", h.handleServerMetricsHistory).Methods("GET")
-	router.HandleFunc("/api/v1/metrics/vpn/history", h.handleVPNMetricsHistory).Methods("GET")
+	router.HandleFunc("/api/v1/metrics/server/history",
+		authMiddleware.RequireAuthentication(h.handleServerMetricsHistory)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/metrics/vpn/history",
+		authMiddleware.RequireAuthentication(h.handleVPNMetricsHistory)).Methods("GET", "OPTIONS")
 
 	// Bandwidth endpoints (from bandwidth_api.go)
-	router.HandleFunc("/api/v1/agents/bandwidth/current", h.handleCurrentBandwidth).Methods("GET")
-	router.HandleFunc("/api/v1/agents/bandwidth/history", h.handleBandwidthHistory).Methods("GET")
+	router.HandleFunc("/api/v1/agents/bandwidth/current",
+		authMiddleware.RequireAuthentication(h.handleCurrentBandwidth)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/agents/bandwidth/history",
+		authMiddleware.RequireAuthentication(h.handleBandwidthHistory)).Methods("GET", "OPTIONS")
 
 	// Connected clients history endpoint (from connected_clients_history_api.go)
-	router.HandleFunc("/api/v1/agents/connected-clients/history/{range}", h.handleConnectedClientsHistory).Methods("GET")
+	router.HandleFunc("/api/v1/agents/connected-clients/history/{range}",
+		authMiddleware.RequireAuthentication(h.handleConnectedClientsHistory)).Methods("GET", "OPTIONS")
+
+	// Agent-specific metrics history endpoints
+	router.HandleFunc("/api/v1/agents/{agentId}/system/history",
+		authMiddleware.RequireAuthentication(h.handleAgentSystemHistory)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/agents/{agentId}/network/history",
+		authMiddleware.RequireAuthentication(h.handleAgentNetworkHistory)).Methods("GET", "OPTIONS")
 }
 
 // checkMetricsFlow checks the health of VPN metrics data flow
@@ -495,4 +509,194 @@ func (h *AgentMetricsAPIHandler) sendJSON(w http.ResponseWriter, data interface{
 	if err := json.NewEncoder(w).Encode(data); err != nil {
 		http.Error(w, fmt.Sprintf("Failed to encode JSON response: %v", err), http.StatusInternalServerError)
 	}
+}
+
+// handleAgentSystemHistory returns agent-specific system metrics history
+func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agentId"]
+
+	if h.gateway.dbManager == nil {
+		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Parse limit parameter (default 150 for 5min window at 2s interval)
+	limit := 150
+	if limitParam := r.URL.Query().Get("limit"); limitParam != "" {
+		fmt.Sscanf(limitParam, "%d", &limit)
+	}
+
+	// Query system_metrics_timeseries for this specific agent
+	query := `
+		SELECT
+			time,
+			cpu_usage_percent,
+			memory_used_percent,
+			network_total_rx_bytes,
+			network_total_tx_bytes,
+			vpn_active_connections,
+			system_uptime_seconds
+		FROM system_metrics_timeseries
+		WHERE agent_id = $1
+		AND time >= NOW() - INTERVAL '10 minutes'
+		ORDER BY time DESC
+		LIMIT $2
+	`
+
+	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to query system metrics: %v", err), http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	type SystemMetricPoint struct {
+		Time              time.Time `json:"time"`
+		CPUUsagePercent   float64   `json:"cpu_usage_percent"`
+		MemoryUsedPercent float64   `json:"memory_used_percent"`
+		NetworkRxBytes    int64     `json:"network_rx_bytes"`
+		NetworkTxBytes    int64     `json:"network_tx_bytes"`
+		VPNConnections    int       `json:"vpn_connections"`
+		UptimeSeconds     int       `json:"uptime_seconds"`
+	}
+
+	var metrics []SystemMetricPoint
+	for rows.Next() {
+		var m SystemMetricPoint
+		if err := rows.Scan(
+			&m.Time,
+			&m.CPUUsagePercent,
+			&m.MemoryUsedPercent,
+			&m.NetworkRxBytes,
+			&m.NetworkTxBytes,
+			&m.VPNConnections,
+			&m.UptimeSeconds,
+		); err != nil {
+			continue
+		}
+		metrics = append(metrics, m)
+	}
+
+	// Reverse to get chronological order (oldest first)
+	for i, j := 0, len(metrics)-1; i < j; i, j = i+1, j-1 {
+		metrics[i], metrics[j] = metrics[j], metrics[i]
+	}
+
+	response := map[string]interface{}{
+		"success": true,
+		"data":    metrics,
+		"count":   len(metrics),
+		"agentId": agentID,
+	}
+
+	h.sendJSON(w, response)
+}
+
+// handleAgentNetworkHistory returns agent-specific network metrics history aggregated across all interfaces
+func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agentId"]
+
+	if h.gateway.dbManager == nil {
+		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Parse limit parameter (default 150 for 5min window at 2s interval)
+	limit := 150
+	if limitParam := r.URL.Query().Get("limit"); limitParam != "" {
+		fmt.Sscanf(limitParam, "%d", &limit)
+	}
+
+	// Query network_metrics_timeseries aggregated by time (sum across all interfaces)
+	query := `
+		WITH time_aggregated AS (
+			SELECT
+				time,
+				SUM(rx_bytes) as total_rx_bytes,
+				SUM(tx_bytes) as total_tx_bytes,
+				SUM(rx_packets) as total_rx_packets,
+				SUM(tx_packets) as total_tx_packets
+			FROM network_metrics_timeseries
+			WHERE agent_id = $1
+			AND time >= NOW() - INTERVAL '10 minutes'
+			GROUP BY time
+			ORDER BY time DESC
+			LIMIT $2
+		),
+		with_deltas AS (
+			SELECT
+				time,
+				total_rx_bytes,
+				total_tx_bytes,
+				total_rx_packets,
+				total_tx_packets,
+				LAG(total_rx_bytes) OVER (ORDER BY time) as prev_rx_bytes,
+				LAG(total_tx_bytes) OVER (ORDER BY time) as prev_tx_bytes,
+				LAG(time) OVER (ORDER BY time) as prev_time
+			FROM time_aggregated
+		)
+		SELECT
+			time,
+			total_rx_bytes,
+			total_tx_bytes,
+			total_rx_packets,
+			total_tx_packets,
+			CASE
+				WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
+				THEN (total_rx_bytes - prev_rx_bytes) / GREATEST(EXTRACT(EPOCH FROM (time - prev_time)), 1)
+				ELSE 0
+			END as rx_bytes_per_sec,
+			CASE
+				WHEN prev_tx_bytes IS NOT NULL AND prev_time IS NOT NULL
+				THEN (total_tx_bytes - prev_tx_bytes) / GREATEST(EXTRACT(EPOCH FROM (time - prev_time)), 1)
+				ELSE 0
+			END as tx_bytes_per_sec
+		FROM with_deltas
+		ORDER BY time ASC
+	`
+
+	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to query network metrics: %v", err), http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	type NetworkMetricPoint struct {
+		Time          time.Time `json:"time"`
+		RxBytes       int64     `json:"rx_bytes"`
+		TxBytes       int64     `json:"tx_bytes"`
+		RxPackets     int64     `json:"rx_packets"`
+		TxPackets     int64     `json:"tx_packets"`
+		RxBytesPerSec float64   `json:"rx_bytes_per_sec"`
+		TxBytesPerSec float64   `json:"tx_bytes_per_sec"`
+	}
+
+	var metrics []NetworkMetricPoint
+	for rows.Next() {
+		var m NetworkMetricPoint
+		if err := rows.Scan(
+			&m.Time,
+			&m.RxBytes,
+			&m.TxBytes,
+			&m.RxPackets,
+			&m.TxPackets,
+			&m.RxBytesPerSec,
+			&m.TxBytesPerSec,
+		); err != nil {
+			continue
+		}
+		metrics = append(metrics, m)
+	}
+
+	response := map[string]interface{}{
+		"success": true,
+		"data":    metrics,
+		"count":   len(metrics),
+		"agentId": agentID,
+	}
+
+	h.sendJSON(w, response)
 }

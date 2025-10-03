@@ -122,7 +122,12 @@ func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
 
 // pingIP pings an IP address and returns latency in milliseconds
 func (c *WSMetricsCollector) pingIP(ip string) float64 {
-	cmd := exec.Command("ping", "-c", "1", "-W", "2", ip)
+	// Use context with 200ms timeout for fast latency checks
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	// Reduced timeout from 2s to 200ms (-W 1 = 1 second max, but context kills it at 200ms)
+	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
 	output, err := cmd.Output()
 	if err != nil {
 		return 0.0

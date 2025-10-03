@@ -91,29 +91,75 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 	}
 
 	for _, metric := range metrics {
-		if metric.Data["metric_type"] != "network" {
+		// Handle both legacy "network" type and new "agent_metrics" with nested network data
+		var networkInterfaces []interface{}
+
+		if metric.Data["metric_type"] == "network" {
+			// Legacy flat structure - single interface
+			_, err := dmw.connectionPool.GetDB().Exec(`
+				INSERT INTO network_metrics_timeseries (
+					time, agent_id, interface_name, rx_bytes, tx_bytes,
+					rx_packets, tx_packets, interface_status,
+					interface_speed_mbps, system_uptime_seconds
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			`,
+				metric.Timestamp, agentID,
+				getDBStringValue(metric.Data, "interface_name", "unknown"),
+				getDBInt64Value(metric.Data, "bytes_received", 0),
+				getDBInt64Value(metric.Data, "bytes_sent", 0),
+				getDBInt64Value(metric.Data, "packets_received", 0),
+				getDBInt64Value(metric.Data, "packets_sent", 0),
+				getDBStringValue(metric.Data, "interface_status", "unknown"),
+				getDBIntValue(metric.Data, "interface_speed_mbps", 0),
+				getDBIntValue(metric.Data, "system_uptime_seconds", 0))
+
+			if err != nil {
+				return fmt.Errorf("failed to write network metric: %w", err)
+			}
 			continue
+		} else if metric.Data["metric_type"] == "agent_metrics" {
+			// New nested structure - extract network interfaces array
+			if netRaw, ok := metric.Data["network"].(map[string]interface{}); ok {
+				if ifacesRaw, ifacesOk := netRaw["interfaces"].([]interface{}); ifacesOk {
+					networkInterfaces = ifacesRaw
+				} else {
+					continue // No network interfaces in this message
+				}
+			} else {
+				continue // No network data in this message
+			}
+		} else {
+			continue // Not a network metric
 		}
 
-		_, err := dmw.connectionPool.GetDB().Exec(`
-			INSERT INTO network_metrics_timeseries (
-				time, agent_id, interface_name, rx_bytes, tx_bytes,
-				rx_packets, tx_packets, interface_status,
-				interface_speed_mbps, system_uptime_seconds
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		`,
-			metric.Timestamp, agentID,
-			getDBStringValue(metric.Data, "interface_name", "unknown"),
-			getDBInt64Value(metric.Data, "bytes_received", 0),
-			getDBInt64Value(metric.Data, "bytes_sent", 0),
-			getDBInt64Value(metric.Data, "packets_received", 0),
-			getDBInt64Value(metric.Data, "packets_sent", 0),
-			getDBStringValue(metric.Data, "interface_status", "unknown"),
-			getDBIntValue(metric.Data, "interface_speed_mbps", 0),
-			getDBIntValue(metric.Data, "system_uptime_seconds", 0))
+		// Process each network interface
+		for _, ifaceRaw := range networkInterfaces {
+			ifaceData, ok := ifaceRaw.(map[string]interface{})
+			if !ok {
+				continue
+			}
 
-		if err != nil {
-			return fmt.Errorf("failed to write network metric: %w", err)
+			_, err := dmw.connectionPool.GetDB().Exec(`
+				INSERT INTO network_metrics_timeseries (
+					time, agent_id, interface_name, rx_bytes, tx_bytes,
+					rx_packets, tx_packets, interface_status,
+					interface_speed_mbps, system_uptime_seconds
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			`,
+				metric.Timestamp, agentID,
+				getDBStringValue(ifaceData, "name", "unknown"),
+				getDBInt64Value(ifaceData, "bytes_received", 0),
+				getDBInt64Value(ifaceData, "bytes_sent", 0),
+				getDBInt64Value(ifaceData, "packets_received", 0),
+				getDBInt64Value(ifaceData, "packets_sent", 0),
+				getDBStringValue(ifaceData, "status", "unknown"),
+				getDBIntValue(ifaceData, "speed_mbps", 0),
+				0) // system_uptime_seconds not available in new format
+
+			if err != nil {
+				return fmt.Errorf("failed to write network metric for interface %s: %w",
+					getDBStringValue(ifaceData, "name", "unknown"), err)
+			}
 		}
 	}
 
@@ -127,8 +173,33 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 	}
 
 	for _, metric := range metrics {
-		if metric.Data["metric_type"] != "system" {
-			continue
+		// Handle both legacy "system" type and new "agent_metrics" with nested system data
+		var systemData map[string]interface{}
+
+		if metric.Data["metric_type"] == "system" {
+			// Legacy flat structure
+			systemData = metric.Data
+		} else if metric.Data["metric_type"] == "agent_metrics" {
+			// New nested structure - extract system data
+			if sysRaw, ok := metric.Data["system"].(map[string]interface{}); ok {
+				systemData = sysRaw
+			} else {
+				continue // No system data in this message
+			}
+		} else {
+			continue // Not a system metric
+		}
+
+		// Extract VPN summary data for VPN fields
+		var vpnActivePeers, vpnTotalPeers, vpnInterfaceCount int
+		if vpnRaw, ok := metric.Data["vpn"].(map[string]interface{}); ok {
+			if summaryRaw, summaryOk := vpnRaw["summary"].(map[string]interface{}); summaryOk {
+				vpnActivePeers = getDBIntValue(summaryRaw, "connected_peers", 0)
+				vpnTotalPeers = getDBIntValue(summaryRaw, "total_peers", 0)
+			}
+			if interfacesRaw, interfacesOk := vpnRaw["interfaces"].([]interface{}); interfacesOk {
+				vpnInterfaceCount = len(interfacesRaw)
+			}
 		}
 
 		_, err := dmw.connectionPool.GetDB().Exec(`
@@ -141,24 +212,24 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 		`,
 			metric.Timestamp, agentID,
-			getDBFloat64Value(metric.Data, "cpu_usage", 0.0),
-			getDBIntValue(metric.Data, "cpu_cores", 0),
-			getDBInt64Value(metric.Data, "memory_total", 0),
-			getDBInt64Value(metric.Data, "memory_used", 0),
-			getDBInt64Value(metric.Data, "memory_available", 0),
-			getDBFloat64Value(metric.Data, "memory_usage", 0.0),
-			getDBInt64Value(metric.Data, "network_total_rx_bytes", 0),
-			getDBInt64Value(metric.Data, "network_total_tx_bytes", 0),
-			getDBIntValue(metric.Data, "network_active_connections", 0),
-			getDBIntValue(metric.Data, "network_interfaces_count", 0),
-			getDBIntValue(metric.Data, "vpn_active_connections", 0),
-			getDBIntValue(metric.Data, "vpn_total_peers", 0),
-			getDBIntValue(metric.Data, "vpn_interfaces_count", 0),
-			getDBIntValue(metric.Data, "uptime_seconds", 0),
-			getDBFloat64Value(metric.Data, "load_average_1m", 0.0),
-			getDBFloat64Value(metric.Data, "load_average_5m", 0.0),
-			getDBFloat64Value(metric.Data, "load_average_15m", 0.0),
-			getDBIntValue(metric.Data, "process_count", 0))
+			getDBFloat64Value(systemData, "cpu_usage", 0.0),
+			getDBIntValue(systemData, "cpu_cores", 0),
+			getDBInt64Value(systemData, "memory_total", 0),
+			getDBInt64Value(systemData, "memory_used", 0),
+			getDBInt64Value(systemData, "memory_available", 0),
+			getDBFloat64Value(systemData, "memory_usage", 0.0),
+			getDBInt64Value(systemData, "network_total_rx_bytes", 0),
+			getDBInt64Value(systemData, "network_total_tx_bytes", 0),
+			getDBIntValue(systemData, "network_active_connections", 0),
+			getDBIntValue(systemData, "network_interfaces_count", 0),
+			vpnActivePeers,
+			vpnTotalPeers,
+			vpnInterfaceCount,
+			getDBIntValue(systemData, "uptime_seconds", 0),
+			getDBFloat64Value(systemData, "load_average_1m", 0.0),
+			getDBFloat64Value(systemData, "load_average_5m", 0.0),
+			getDBFloat64Value(systemData, "load_average_15m", 0.0),
+			getDBIntValue(systemData, "process_count", 0))
 
 		if err != nil {
 			return fmt.Errorf("failed to write system metric: %w", err)

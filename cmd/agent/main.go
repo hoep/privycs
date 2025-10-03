@@ -104,6 +104,18 @@ func (a *Agent) Start(ctx context.Context) error {
 			log.Printf("Failed to start WebSocket agent: %v", err)
 		} else {
 			log.Printf("WebSocket agent started - connected to gateway")
+
+			// Detect and report public IPs to gateway
+			go func() {
+				// Wait 2 seconds for WebSocket connection to stabilize
+				time.Sleep(2 * time.Second)
+
+				gatewayURL := "http://localhost:8090"
+				reporter := NewPublicIPReporter(gatewayURL, a.serverID)
+				if err := reporter.DetectAndReport(); err != nil {
+					log.Printf("[WARNING] Failed to report public IPs: %v", err)
+				}
+			}()
 		}
 	}
 
