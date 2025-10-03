@@ -83,6 +83,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Interfaces'
     }
   },
+  // VPN Peers
+  {
+    path: '/peers',
+    name: 'Peers',
+    component: () => import('@/views/PeersView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Peers'
+    }
+  },
   // User Management
   {
     path: '/users',

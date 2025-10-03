@@ -33,7 +33,7 @@
     </div>
 
     <!-- Navigation Items -->
-    <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
+    <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto scrollbar-hide">
       <router-link
         v-for="item in navigationItems"
         :key="item.name"
@@ -147,6 +147,7 @@ import {
   HomeIcon,
   ServerIcon,
   UserGroupIcon,
+  UsersIcon,
   KeyIcon,
   ChartBarIcon,
   ShieldCheckIcon,
@@ -182,6 +183,7 @@ const authStore = useAuthStore()
 const serverCount = ref(0)
 const userCount = ref(0)
 const interfaceCount = ref(0)
+const peerCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -228,6 +230,22 @@ const loadInterfaceCount = async () => {
   }
 }
 
+// Load peer count from API
+const loadPeerCount = async () => {
+  // Only load peer count if user is authenticated
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const response = await apiRequest('/api/v1/peers')
+    const peers = Array.isArray(response) ? response : []
+    peerCount.value = peers.length
+  } catch (error) {
+    console.error('Failed to load peer count:', error)
+  }
+}
+
 const navigationItems = computed(() => [
   {
     name: 'Home',
@@ -245,6 +263,12 @@ const navigationItems = computed(() => [
     to: '/interfaces',
     icon: GlobeAltIcon,
     badge: interfaceCount.value > 0 ? interfaceCount.value.toString() : null,
+  },
+  {
+    name: 'Peers',
+    to: '/peers',
+    icon: UsersIcon,
+    badge: peerCount.value > 0 ? peerCount.value.toString() : null,
   },
   {
     name: 'Users',
@@ -325,6 +349,7 @@ onMounted(() => {
   loadServerCount()
   loadUserCount()
   loadInterfaceCount()
+  loadPeerCount()
 })
 
 // Watch for authentication changes
@@ -333,10 +358,12 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadServerCount()
     loadUserCount()
     loadInterfaceCount()
+    loadPeerCount()
   } else {
     serverCount.value = 0
     userCount.value = 0
     interfaceCount.value = 0
+    peerCount.value = 0
   }
 })
 </script>

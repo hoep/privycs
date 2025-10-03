@@ -40,12 +40,23 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 
 // handleConnection manages browser WebSocket connection
 func (c *BrowserClient) handleConnection() {
+	// Configure WebSocket keepalive
+	c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	c.conn.SetPongHandler(func(string) error {
+		c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		return nil
+	})
+
 	// Send initial status
 	c.sendStatus()
 
 	// Start periodic updates - more frequent to avoid UI fallback
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
+
+	// Ping ticker for WebSocket protocol-level keepalive
+	pingTicker := time.NewTicker(30 * time.Second)
+	defer pingTicker.Stop()
 
 	done := make(chan bool)
 
@@ -62,16 +73,25 @@ func (c *BrowserClient) handleConnection() {
 				return
 			}
 
+			// Reset read deadline on any message
+			c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+
 			// Handle browser requests
 			c.handleBrowserMessage(msg)
 		}
 	}()
 
-	// Send periodic updates
+	// Send periodic updates and keepalive pings
 	for {
 		select {
 		case <-ticker.C:
 			c.sendMetricsUpdate()
+		case <-pingTicker.C:
+			// Send WebSocket protocol-level ping
+			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				return
+			}
 		case <-done:
 			return
 		}
@@ -84,8 +104,11 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 
 	switch msgType {
 	case "ping":
-		// Respond to heartbeat ping with pong
-		c.sendMessage("pong", map[string]interface{}{"timestamp": time.Now()})
+		// Respond to heartbeat ping with pong - keep connection alive
+		c.sendMessage("pong", map[string]interface{}{
+			"timestamp": time.Now(),
+			"client_id": c.clientID,
+		})
 	case "subscribe_metrics":
 		agentID, _ := msg["agent_id"].(string)
 		c.subscribeToMetrics(agentID)
@@ -215,9 +238,15 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 		"data":      data,
 	}
 
-	if err := c.conn.WriteJSON(msg); err != nil {
-		// log.Printf("Failed to send message to browser: %v", err)
-	} else {
+	// Set write deadline to prevent hanging
+	c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 
+	if err := c.conn.WriteJSON(msg); err != nil {
+		if websocket.IsCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNormalClosure) {
+			// Connection already closed - this is normal during shutdown
+			return
+		}
+		// Log unexpected write errors
+		// log.Printf("Failed to send %s message to browser client %s: %v", msgType, c.clientID, err)
 	}
 }

@@ -189,9 +189,11 @@ export const apiRequest = async (url, options = {}) => {
       headers.Authorization = `Bearer ${token}`
     }
 
+    // Merge options but ensure headers are not overwritten
+    const { headers: optionsHeaders, ...restOptions } = options
     const response = await fetch(fullUrl, {
-      headers,
-      ...options
+      ...restOptions,
+      headers
     })
 
     // Handle authentication failures - Auto-logout on token expiration

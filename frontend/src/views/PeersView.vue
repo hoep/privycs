@@ -1,0 +1,1052 @@
+<template>
+  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <!-- Modern Clean Header -->
+    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto px-6 py-6">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+                <UsersIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  VPN Peers
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Manage WireGuard peer connections and configurations
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center space-x-3">
+            <div class="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+              <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span>Live</span>
+            </div>
+            <button
+              type="button"
+              @click="openAddModal"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            >
+              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              Add Peer
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Enhanced Stats Overview Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Total Peers -->
+        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <div class="flex items-start justify-between">
+            <div class="flex items-center space-x-3">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                <UsersIcon class="h-5 w-5" />
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Total
+                </p>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Peers
+                </p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                {{ stats.total }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Connected Peers -->
+        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <div class="flex items-start justify-between">
+            <div class="flex items-center space-x-3">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-green-500 to-green-600 text-white">
+                <CheckCircleIcon class="h-5 w-5" />
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Connected
+                </p>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Peers
+                </p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                {{ stats.connected }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Disconnected Peers -->
+        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <div class="flex items-start justify-between">
+            <div class="flex items-center space-x-3">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-red-500 to-red-600 text-white">
+                <XCircleIcon class="h-5 w-5" />
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Disconnected
+                </p>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Peers
+                </p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                {{ stats.disconnected }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Interfaces -->
+        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+          <div class="flex items-start justify-between">
+            <div class="flex items-center space-x-3">
+              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-indigo-500 to-indigo-600 text-white">
+                <GlobeAltIcon class="h-5 w-5" />
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Active
+                </p>
+                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
+                  Interfaces
+                </p>
+              </div>
+            </div>
+            <div class="text-right">
+              <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                {{ stats.activeInterfaces }}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View Toggle and Filter Bar -->
+      <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="flex items-center space-x-2 flex-wrap gap-2">
+          <!-- View Toggle -->
+          <nav class="flex space-x-1" aria-label="View toggle">
+            <button
+              @click="viewMode = 'table'"
+              :class="[
+                viewMode === 'table'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Table View"
+            >
+              <TableCellsIcon class="h-5 w-5" />
+            </button>
+            <button
+              @click="viewMode = 'cards'"
+              :class="[
+                viewMode === 'cards'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Card View"
+            >
+              <Squares2X2Icon class="h-5 w-5" />
+            </button>
+          </nav>
+
+          <!-- Search -->
+          <div class="relative">
+            <input
+              type="text"
+              v-model="filters.search"
+              placeholder="Search peers..."
+              class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface dark:bg-gray-800 dark:text-white"
+            />
+            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+              <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
+            </div>
+          </div>
+
+          <!-- Interface Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20">
+              {{ filters.interface !== 'all' ? filters.interface : 'All Interfaces' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-white/10 rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.interface = 'all'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                      All Interfaces
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-for="iface in availableInterfaces" :key="iface" v-slot="{ active }">
+                    <button @click="filters.interface = iface" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                      {{ iface }}
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <!-- Status Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20">
+              {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-white/10 rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.status = 'all'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                      All Status
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.status = 'connected'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                      Connected
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.status = 'disconnected'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <XCircleIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                      Disconnected
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div v-if="loading" class="mt-8 pb-12">
+        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
+            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading peers...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error State -->
+      <div v-else-if="error" class="mt-8 pb-12">
+        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
+            <p class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+            <button
+              @click="loadPeers"
+              class="mt-4 inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
+            >
+              <ArrowPathIcon class="h-4 w-4" />
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table View -->
+      <div v-else-if="viewMode === 'table' && filteredPeers.length > 0" class="mt-8 pb-12">
+        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+          <div class="overflow-x-auto scrollbar-hide">
+            <table class="min-w-full divide-y divide-border">
+              <thead class="bg-surface-secondary">
+                <tr>
+                  <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-text sm:pl-6">
+                    <button @click="sortBy('peer_name')" class="group inline-flex">
+                      Peer Name
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                        <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                    Public Key
+                  </th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                    <button @click="sortBy('interface_name')" class="group inline-flex">
+                      Interface
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                        <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                    Allowed IPs
+                  </th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                    Endpoint
+                  </th>
+                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                    <button @click="sortBy('is_connected')" class="group inline-flex">
+                      Status
+                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                        <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5" />
+                      </span>
+                    </button>
+                  </th>
+                  <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6">
+                    <span class="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border bg-surface">
+                <tr v-for="peer in sortedPeers" :key="peer.id" class="hover:bg-surface-secondary">
+                  <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-text sm:pl-6">
+                    {{ peer.peer_name || 'Unnamed Peer' }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text font-mono">
+                    <span class="inline-flex items-center gap-2">
+                      {{ truncateKey(peer.public_key) }}
+                      <button
+                        @click="copyToClipboard(peer.public_key)"
+                        class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                        title="Copy public key"
+                      >
+                        <DocumentIcon class="h-4 w-4" />
+                      </button>
+                    </span>
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
+                    {{ peer.interface_name }}
+                  </td>
+                  <td class="px-3 py-4 text-sm text-text font-mono">
+                    <div v-if="peer.allowed_ips && peer.allowed_ips.length > 0" class="flex flex-col gap-0.5">
+                      <div v-for="(ip, index) in peer.allowed_ips" :key="index">{{ ip }}</div>
+                    </div>
+                    <div v-else>N/A</div>
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
+                    {{ peer.endpoint || 'N/A' }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-4 text-sm">
+                    <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                      {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                    </span>
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-4 text-sm">
+                    <div class="flex items-center gap-2">
+                      <!-- Edit Button -->
+                      <button
+                        type="button"
+                        @click="openEditModal(peer)"
+                        class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
+                        title="Edit Peer"
+                      >
+                        <PencilIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Delete Button -->
+                      <button
+                        type="button"
+                        @click="deletePeer(peer)"
+                        class="p-1.5 rounded-md text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+                        title="Delete Peer"
+                      >
+                        <TrashIcon class="h-5 w-5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card View -->
+      <div v-else-if="viewMode === 'cards' && filteredPeers.length > 0" class="mt-8 pb-12">
+        <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <li
+            v-for="peer in filteredPeers"
+            :key="peer.id"
+            class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center shadow-xl border border-white/20 dark:border-gray-700/20 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+          >
+            <div class="flex flex-1 flex-col p-6">
+              <!-- Icon -->
+              <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center ring-2 ring-border/10">
+                <UsersIcon class="h-8 w-8 text-white" />
+              </div>
+
+              <!-- Peer Name -->
+              <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</h3>
+
+              <dl class="mt-1 flex grow flex-col justify-between">
+                <!-- Interface -->
+                <dt class="sr-only">Interface</dt>
+                <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                  <GlobeAltIcon class="h-3 w-3" />
+                  <span>{{ peer.interface_name }}</span>
+                </dd>
+
+                <!-- Public Key -->
+                <dt class="sr-only">Public Key</dt>
+                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 font-mono">
+                  {{ truncateKey(peer.public_key) }}
+                </dd>
+
+                <!-- Status -->
+                <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+                  <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                    {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                  </span>
+                </dd>
+
+                <!-- Allowed IPs -->
+                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+                  <div class="flex items-center justify-center space-x-1 font-mono">
+                    <span>{{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}</span>
+                  </div>
+                </dd>
+              </dl>
+            </div>
+
+            <!-- Card Actions -->
+            <div>
+              <div class="-mt-px flex divide-x divide-border/20">
+                <!-- Edit Peer -->
+                <div class="flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="openEditModal(peer)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                    title="Edit Peer"
+                  >
+                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Delete Peer -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="deletePeer(peer)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    title="Delete Peer"
+                  >
+                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Empty State -->
+      <div v-else-if="!loading && !error && filteredPeers.length === 0" class="mt-8 pb-12">
+        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
+            <UsersIcon class="mx-auto h-12 w-12 text-text-secondary" />
+            <h3 class="mt-2 text-sm font-semibold text-text">No peers found</h3>
+            <p class="mt-1 text-sm text-text-secondary">
+              {{ filters.interface !== 'all' || filters.status !== 'all' || filters.search
+                ? 'Try adjusting your filters'
+                : 'Get started by adding a new peer' }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add/Edit Peer Modal -->
+    <div v-if="modalOpen" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
+        <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="closeModal"></div>
+        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+        <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6 sm:align-middle" style="overflow: visible;">
+          <div>
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-500/10">
+              <UsersIcon class="h-6 w-6 text-blue-600" aria-hidden="true" />
+            </div>
+            <div class="mt-3 text-center sm:mt-5">
+              <h3 class="text-base font-semibold leading-6 text-text" id="modal-title">
+                {{ modalMode === 'add' ? 'Add New Peer' : 'Edit Peer' }}
+              </h3>
+              <div class="mt-2">
+                <p class="text-sm text-text-secondary">
+                  {{ modalMode === 'add' ? 'Create a new WireGuard peer configuration' : `Update peer configuration for ${selectedPeer?.peer_name || 'peer'}` }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <form @submit.prevent="savePeer" class="mt-5 sm:mt-6">
+            <div class="space-y-4">
+              <!-- Peer Name & Interface -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Peer Name <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <div class="mt-1">
+                    <input
+                      v-model="formData.peer_name"
+                      type="text"
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="John's Laptop"
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Friendly name (database only)</p>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Interface <span class="text-red-500">*</span>
+                  </label>
+                  <div class="mt-1">
+                    <Menu as="div" class="relative">
+                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <span class="block truncate">{{ formData.interface_id ? availableInterfacesForSelect.find(i => i.id === parseInt(formData.interface_id))?.interface_name : 'Select Interface' }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                        </span>
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItem v-for="iface in availableInterfacesForSelect" :key="iface.id" v-slot="{ active }">
+                            <button
+                              @click="formData.interface_id = iface.id.toString()"
+                              :class="[
+                                active ? 'bg-primary-600 text-white' : 'text-text',
+                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                              ]"
+                            >
+                              {{ iface.interface_name }}
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Public Key -->
+              <div>
+                <label class="block text-sm font-medium text-text">
+                  Public Key <span class="text-red-500">*</span>
+                </label>
+                <div class="mt-1">
+                  <textarea
+                    v-model="formData.public_key"
+                    rows="2"
+                    required
+                    class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    placeholder="7fW3dQXBwXQdL..."
+                  ></textarea>
+                </div>
+                <p class="mt-1 text-xs text-text-tertiary">Peer's WireGuard public key</p>
+              </div>
+
+              <!-- Allowed IPs & Endpoint -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Allowed IPs <span class="text-red-500">*</span>
+                  </label>
+                  <div class="mt-1">
+                    <input
+                      v-model="formData.allowed_ips_string"
+                      type="text"
+                      required
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="10.8.0.2/32"
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Comma-separated CIDR notation</p>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Endpoint <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <div class="mt-1">
+                    <input
+                      v-model="formData.endpoint"
+                      type="text"
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="192.168.1.100:51820"
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">IP:Port for peer endpoint</p>
+                </div>
+              </div>
+
+              <!-- Keepalive & Preshared Key -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Persistent Keepalive <span class="text-xs text-text-tertiary">(seconds)</span>
+                  </label>
+                  <div class="mt-1">
+                    <input
+                      v-model.number="formData.persistent_keepalive"
+                      type="number"
+                      min="0"
+                      max="65535"
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="25"
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Recommended: 25 for NAT</p>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Preshared Key <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <div class="mt-1">
+                    <input
+                      v-model="formData.preshared_key"
+                      type="text"
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="8fW3dQXBwXQdL..."
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Enhanced security layer</p>
+                </div>
+              </div>
+
+              <!-- Error Message -->
+              <div v-if="formError" class="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
+                <div class="flex">
+                  <div class="flex-shrink-0">
+                    <XCircleIcon class="h-5 w-5 text-red-400" aria-hidden="true" />
+                  </div>
+                  <div class="ml-3">
+                    <h3 class="text-sm font-medium text-red-800 dark:text-red-400">{{ formError }}</h3>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Form Actions -->
+            <div class="mt-5 sm:mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+              <button
+                type="button"
+                @click="closeModal"
+                :disabled="saving"
+                class="inline-flex justify-center rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                :disabled="saving"
+                class="inline-flex justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <span v-if="!saving">{{ modalMode === 'add' ? 'Add Peer' : 'Save Changes' }}</span>
+                <span v-else class="flex items-center">
+                  <div class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-white border-r-transparent mr-2"></div>
+                  Saving...
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue'
+import { apiRequest } from '@/config/api.js'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import {
+  UsersIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  GlobeAltIcon,
+  PlusIcon,
+  MagnifyingGlassIcon,
+  ArrowPathIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ChevronUpDownIcon,
+  PencilIcon,
+  TrashIcon,
+  DocumentIcon,
+  TableCellsIcon,
+  Squares2X2Icon
+} from '@heroicons/vue/24/outline'
+
+// Peer data interface
+interface Peer {
+  id: number
+  peer_name: string
+  public_key: string
+  interface_name: string
+  interface_id: number
+  allowed_ips: string[]
+  endpoint: string | null
+  is_connected: boolean
+  last_handshake_time: string | null
+}
+
+// Interface data interface
+interface InterfaceData {
+  id: number
+  interface_name: string
+  status: string
+}
+
+const peers = ref<Peer[]>([])
+const interfaces = ref<InterfaceData[]>([])
+const loading = ref(false)
+const error = ref('')
+
+// View mode (table or cards)
+const viewMode = ref<'table' | 'cards'>('table')
+
+// Sorting
+const sortColumn = ref<string | null>(null)
+const sortOrder = ref<'asc' | 'desc' | null>(null)
+
+// Filters
+const filters = ref({
+  interface: 'all',
+  status: 'all',
+  search: ''
+})
+
+// Modal state
+const modalOpen = ref(false)
+const modalMode = ref<'add' | 'edit'>('add')
+const selectedPeer = ref<Peer | null>(null)
+const saving = ref(false)
+const formError = ref('')
+
+// Form data
+const formData = ref({
+  peer_name: '',
+  interface_id: '',
+  public_key: '',
+  allowed_ips_string: '',
+  endpoint: '',
+  persistent_keepalive: 0,
+  preshared_key: ''
+})
+
+// Computed: Stats
+const stats = computed(() => {
+  const total = peers.value.length
+  const connected = peers.value.filter(p => p.is_connected).length
+  const disconnected = total - connected
+  const interfaces = new Set(peers.value.map(p => p.interface_name))
+
+  return {
+    total,
+    connected,
+    disconnected,
+    activeInterfaces: interfaces.size
+  }
+})
+
+// Computed: Available interfaces for filter
+const availableInterfaces = computed(() => {
+  const interfaceNames = new Set(peers.value.map(p => p.interface_name))
+  return Array.from(interfaceNames).sort()
+})
+
+// Computed: Available interfaces for modal select
+const availableInterfacesForSelect = computed(() => {
+  return interfaces.value
+})
+
+// Computed: Filtered peers
+const filteredPeers = computed(() => {
+  return peers.value.filter(peer => {
+    // Interface filter
+    if (filters.value.interface !== 'all' && peer.interface_name !== filters.value.interface) {
+      return false
+    }
+
+    // Status filter
+    if (filters.value.status === 'connected' && !peer.is_connected) {
+      return false
+    }
+    if (filters.value.status === 'disconnected' && peer.is_connected) {
+      return false
+    }
+
+    // Search filter
+    if (filters.value.search) {
+      const search = filters.value.search.toLowerCase()
+      return (
+        peer.peer_name?.toLowerCase().includes(search) ||
+        peer.public_key.toLowerCase().includes(search) ||
+        peer.interface_name.toLowerCase().includes(search) ||
+        peer.allowed_ips?.some(ip => ip.toLowerCase().includes(search))
+      )
+    }
+
+    return true
+  })
+})
+
+// Computed: Sorted and filtered peers
+const sortedPeers = computed(() => {
+  let sorted = [...filteredPeers.value]
+
+  if (sortColumn.value && sortOrder.value) {
+    sorted.sort((a: any, b: any) => {
+      const aVal = a[sortColumn.value!]
+      const bVal = b[sortColumn.value!]
+
+      if (aVal === null || aVal === undefined) return 1
+      if (bVal === null || bVal === undefined) return -1
+
+      if (typeof aVal === 'string' && typeof bVal === 'string') {
+        return sortOrder.value === 'asc'
+          ? aVal.localeCompare(bVal)
+          : bVal.localeCompare(aVal)
+      }
+
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return sortOrder.value === 'asc' ? aVal - bVal : bVal - aVal
+      }
+
+      // Boolean sorting for is_connected
+      if (typeof aVal === 'boolean' && typeof bVal === 'boolean') {
+        return sortOrder.value === 'asc'
+          ? (aVal === bVal ? 0 : aVal ? -1 : 1)
+          : (aVal === bVal ? 0 : aVal ? 1 : -1)
+      }
+
+      return 0
+    })
+  }
+
+  return sorted
+})
+
+// Sort function
+const sortBy = (column: string) => {
+  if (sortColumn.value === column) {
+    // Same column clicked: cycle through states
+    if (sortOrder.value === 'asc') {
+      sortOrder.value = 'desc'
+    } else if (sortOrder.value === 'desc') {
+      // Third click: clear sorting
+      sortColumn.value = null
+      sortOrder.value = null
+    }
+  } else {
+    // Different column clicked: start with ascending
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
+}
+
+// Helper functions
+const truncateKey = (key: string) => {
+  if (!key) return 'N/A'
+  return `${key.substring(0, 12)}...${key.substring(key.length - 12)}`
+}
+
+const copyToClipboard = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    console.log('Copied to clipboard')
+  } catch (err) {
+    console.error('Failed to copy:', err)
+  }
+}
+
+const getStatusBadge = (isConnected: boolean) => {
+  return isConnected
+    ? 'bg-green-500/10 text-green-600 dark:text-green-400 ring-green-500/20'
+    : 'bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20'
+}
+
+// Load peers from dedicated API
+const loadPeers = async () => {
+  loading.value = true
+  error.value = ''
+
+  try {
+    // Load peers from new dedicated API
+    const peersResponse = await apiRequest('/api/v1/peers')
+    const peersData = Array.isArray(peersResponse) ? peersResponse : []
+
+    // Load interfaces for dropdown
+    const interfacesResponse = await apiRequest('/api/v1/interfaces')
+    const interfacesData = Array.isArray(interfacesResponse) ? interfacesResponse : []
+
+    // Store interfaces for select dropdown
+    interfaces.value = interfacesData.map((iface: any) => ({
+      id: iface.id,
+      interface_name: iface.interface_name,
+      status: iface.status
+    }))
+
+    // Map peers data
+    peers.value = peersData.map((peer: any) => ({
+      id: peer.id,
+      peer_name: peer.peer_name || '',
+      public_key: peer.public_key,
+      interface_name: peer.interface_name,
+      interface_id: peer.interface_id,
+      allowed_ips: peer.allowed_ips || [],
+      endpoint: peer.endpoint || null,
+      is_connected: peer.is_connected || false,
+      last_handshake_time: peer.last_handshake_time || null
+    }))
+  } catch (err: any) {
+    console.error('Error loading peers:', err)
+    error.value = err.message || 'Failed to load peers'
+  } finally {
+    loading.value = false
+  }
+}
+
+// Modal functions
+const openAddModal = () => {
+  modalMode.value = 'add'
+  selectedPeer.value = null
+  formError.value = ''
+
+  // Reset form
+  formData.value = {
+    peer_name: '',
+    interface_id: '',
+    public_key: '',
+    allowed_ips_string: '',
+    endpoint: '',
+    persistent_keepalive: 0,
+    preshared_key: ''
+  }
+
+  modalOpen.value = true
+}
+
+const openEditModal = (peer: Peer) => {
+  modalMode.value = 'edit'
+  selectedPeer.value = peer
+  formError.value = ''
+
+  // Populate form with peer data
+  formData.value = {
+    peer_name: peer.peer_name || '',
+    interface_id: peer.interface_id.toString(),
+    public_key: peer.public_key,
+    allowed_ips_string: peer.allowed_ips ? peer.allowed_ips.join(', ') : '',
+    endpoint: peer.endpoint || '',
+    persistent_keepalive: 0, // This would come from peer data if available
+    preshared_key: '' // This would come from peer data if available
+  }
+
+  modalOpen.value = true
+}
+
+const closeModal = () => {
+  modalOpen.value = false
+  selectedPeer.value = null
+  formError.value = ''
+}
+
+const savePeer = async () => {
+  saving.value = true
+  formError.value = ''
+
+  try {
+    // Parse allowed IPs from comma-separated string
+    const allowedIps = formData.value.allowed_ips_string
+      .split(',')
+      .map(ip => ip.trim())
+      .filter(ip => ip.length > 0)
+
+    if (allowedIps.length === 0) {
+      formError.value = 'At least one allowed IP is required'
+      saving.value = false
+      return
+    }
+
+    // Prepare peer data
+    const peerData = {
+      peer_name: formData.value.peer_name,
+      public_key: formData.value.public_key.trim(),
+      allowed_ips: allowedIps,
+      endpoint: formData.value.endpoint.trim() || null,
+      persistent_keepalive: formData.value.persistent_keepalive || 0,
+      preshared_key: formData.value.preshared_key.trim() || null
+    }
+
+    if (modalMode.value === 'add') {
+      // Add new peer
+      const interfaceId = parseInt(formData.value.interface_id)
+      await apiRequest(`/api/interfaces/${interfaceId}/peers`, {
+        method: 'POST',
+        body: JSON.stringify(peerData)
+      })
+    } else if (selectedPeer.value) {
+      // Update existing peer
+      await apiRequest(`/api/interfaces/${selectedPeer.value.interface_id}/peers/${selectedPeer.value.id}`, {
+        method: 'PUT',
+        body: JSON.stringify(peerData)
+      })
+    }
+
+    // Reload peers and close modal
+    await loadPeers()
+    closeModal()
+  } catch (err: any) {
+    console.error('Error saving peer:', err)
+    formError.value = err.message || 'Failed to save peer'
+  } finally {
+    saving.value = false
+  }
+}
+
+const deletePeer = async (peer: Peer) => {
+  if (!confirm(`Are you sure you want to delete peer "${peer.peer_name || peer.public_key.substring(0, 12)}"?`)) {
+    return
+  }
+
+  try {
+    await apiRequest(`/api/interfaces/${peer.interface_id}/peers/${peer.id}`, {
+      method: 'DELETE'
+    })
+
+    // Reload peers after deletion
+    await loadPeers()
+  } catch (err: any) {
+    console.error('Error deleting peer:', err)
+    alert('Failed to delete peer: ' + (err.message || 'Unknown error'))
+  }
+}
+
+onMounted(() => {
+  loadPeers()
+})
+</script>

@@ -388,9 +388,6 @@
             </div>
           </div>
         </div>
-
-        <!-- Live Activity Card - Consolidated Peer + Interface Events -->
-        <LiveActivityCard />
       </div>
 
       <!-- Enhanced Quick Actions -->
@@ -1132,12 +1129,7 @@ const loadServersData = async () => {
 }
 
 onMounted(() => {
-  // Auto-connect to hybrid metrics (Gateway WebSocket + Agent Database)
-  if (!isConnected.value) {
-    connect()
-  }
-
-  // Load real data from API Gateway
+  // Load real data from API Gateway (WebSocket managed globally by App.vue)
   loadDashboardStats()
   loadServersData()
 

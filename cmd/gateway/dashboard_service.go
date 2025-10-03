@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"log"
+
 	"github.com/lib/pq"
 )
 
@@ -92,8 +95,118 @@ func (g *Gateway) getAgentHealthStatus(agentID string) map[string]interface{} {
 	}
 }
 
-// GetNetworkInterfaces returns network interfaces
+// GetNetworkInterfaces returns network interfaces with peers
 func (g *Gateway) GetNetworkInterfaces() []map[string]interface{} {
-	// TODO: Implement interface tracking
-	return []map[string]interface{}{}
+	if g.dbManager == nil {
+		log.Printf("Database not available for interfaces query")
+		return []map[string]interface{}{}
+	}
+
+	db := g.dbManager.GetDB()
+	if db == nil {
+		log.Printf("Database connection not available for interfaces query")
+		return []map[string]interface{}{}
+	}
+
+	// Query interfaces with peers
+	query := `
+		SELECT
+			wi.id,
+			wi.agent_id,
+			wi.interface_name,
+			wi.interface_type,
+			wi.listen_port,
+			wi.public_key,
+			wi.address,
+			wi.dns,
+			wi.mtu,
+			wi.status,
+			wi.created_at,
+			wi.updated_at,
+			COALESCE(
+				json_agg(
+					json_build_object(
+						'id', wp.id,
+						'peer_name', wp.peer_name,
+						'public_key', wp.public_key,
+						'allowed_ips', wp.allowed_ips,
+						'endpoint', wp.endpoint,
+						'persistent_keepalive', wp.persistent_keepalive,
+						'preshared_key_encrypted', wp.preshared_key_encrypted,
+						'is_connected', wp.is_connected,
+						'last_handshake_time', wp.last_handshake_time,
+						'transfer_rx', wp.transfer_rx,
+						'transfer_tx', wp.transfer_tx
+					) ORDER BY wp.id
+				) FILTER (WHERE wp.id IS NOT NULL),
+				'[]'::json
+			) as peers
+		FROM wireguard_interfaces wi
+		LEFT JOIN wireguard_peers wp ON wi.id = wp.interface_id
+		GROUP BY wi.id
+		ORDER BY wi.id
+	`
+
+	rows, err := db.Query(query)
+	if err != nil {
+		log.Printf("Failed to query interfaces: %v", err)
+		return []map[string]interface{}{}
+	}
+	defer rows.Close()
+
+	var interfaces []map[string]interface{}
+	for rows.Next() {
+		var id int
+		var agentID, interfaceName, interfaceType, publicKey, address, dns, status string
+		var listenPort, mtu int
+		var peersJSON []byte
+		var createdAt, updatedAt interface{}
+
+		err := rows.Scan(
+			&id,
+			&agentID,
+			&interfaceName,
+			&interfaceType,
+			&listenPort,
+			&publicKey,
+			&address,
+			&dns,
+			&mtu,
+			&status,
+			&createdAt,
+			&updatedAt,
+			&peersJSON,
+		)
+		if err != nil {
+			log.Printf("Failed to scan interface row: %v", err)
+			continue
+		}
+
+		// Parse peers JSON
+		var peers []interface{}
+		if err := json.Unmarshal(peersJSON, &peers); err != nil {
+			log.Printf("Failed to parse peers JSON: %v", err)
+			peers = []interface{}{}
+		}
+
+		iface := map[string]interface{}{
+			"id":             id,
+			"agent_id":       agentID,
+			"interface_name": interfaceName,
+			"interface_type": interfaceType,
+			"listen_port":    listenPort,
+			"public_key":     publicKey,
+			"address":        address,
+			"dns":            dns,
+			"mtu":            mtu,
+			"status":         status,
+			"created_at":     createdAt,
+			"updated_at":     updatedAt,
+			"peers":          peers,
+		}
+
+		interfaces = append(interfaces, iface)
+	}
+
+	return interfaces
 }

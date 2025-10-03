@@ -18,20 +18,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch, onMounted } from 'vue'
+import { computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useInactivityDetector } from '@/composables/useInactivityDetector'
+import { useWebSocket } from '@/composables/useWebSocket'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const { initializeTheme } = useTheme()
 const authStore = useAuthStore()
+const { connect, disconnect } = useWebSocket()
 
-// Initialize theme and inactivity detector on app mount
+// Initialize theme, inactivity detector, and WebSocket on app mount
 onMounted(() => {
   initializeTheme()
 
@@ -39,15 +41,29 @@ onMounted(() => {
   if (authStore.isAuthenticated) {
     useInactivityDetector()
   }
+
+  // Initialize persistent WebSocket connection for entire app
+  if (authStore.isAuthenticated) {
+    connect()
+  }
 })
 
-// Watch for authentication changes to start/stop inactivity monitoring
+// Cleanup WebSocket on unmount
+onUnmounted(() => {
+  disconnect()
+})
+
+// Watch for authentication changes to start/stop inactivity monitoring and WebSocket
 watch(
   () => authStore.isAuthenticated,
   (isAuthenticated) => {
     if (isAuthenticated) {
-      // User logged in, start monitoring
+      // User logged in, start monitoring and WebSocket
       useInactivityDetector()
+      connect()
+    } else {
+      // User logged out, disconnect WebSocket
+      disconnect()
     }
   }
 )

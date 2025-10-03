@@ -388,10 +388,7 @@ onMounted(() => {
   // Load initial data
   loadActivity()
 
-  // Connect to WebSocket
-  connect()
-
-  // Subscribe to activity updates
+  // Subscribe to activity updates (WebSocket managed globally by App.vue)
   const unsubscribePeer = on('peer_activity_update', handlePeerActivityUpdate)
   const unsubscribeInterface = on('interface_status_update', handleInterfaceStatusUpdate)
   const unsubscribeSystem = on('system_activity_update', handleSystemActivityUpdate)
@@ -401,7 +398,6 @@ onMounted(() => {
     unsubscribePeer()
     unsubscribeInterface()
     unsubscribeSystem()
-    disconnect()
   })
 })
 </script>

@@ -137,9 +137,37 @@
         </div>
       </div>
 
-      <!-- Filter Bar -->
+      <!-- View Toggle and Filter Bar -->
       <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="flex items-center space-x-2 flex-wrap gap-2">
+          <!-- View Toggle -->
+          <nav class="flex space-x-1" aria-label="View toggle">
+            <button
+              @click="viewMode = 'table'"
+              :class="[
+                viewMode === 'table'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Table View"
+            >
+              <TableCellsIcon class="h-5 w-5" />
+            </button>
+            <button
+              @click="viewMode = 'cards'"
+              :class="[
+                viewMode === 'cards'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Card View"
+            >
+              <Squares2X2Icon class="h-5 w-5" />
+            </button>
+          </nav>
+
           <!-- Search -->
           <div class="relative">
             <input
@@ -239,17 +267,20 @@
         </div>
       </div>
 
-      <!-- Interfaces Table -->
-      <div class="mt-8 pb-12">
+      <!-- Loading State -->
+      <div v-if="loading" class="mt-8 pb-12">
         <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-          <!-- Loading State -->
-          <div v-if="loading" class="px-4 py-12 text-center bg-surface">
+          <div class="px-4 py-12 text-center bg-surface">
             <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
             <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading interfaces...</p>
           </div>
+        </div>
+      </div>
 
-          <!-- Error State -->
-          <div v-else-if="error" class="px-4 py-12 text-center bg-surface">
+      <!-- Error State -->
+      <div v-else-if="error" class="mt-8 pb-12">
+        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
             <p class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
             <button
               @click="loadInterfaces"
@@ -259,9 +290,13 @@
               Retry
             </button>
           </div>
+        </div>
+      </div>
 
-          <!-- Table -->
-          <div v-else-if="filteredInterfaces.length > 0" class="overflow-x-auto">
+      <!-- Table View -->
+      <div v-else-if="viewMode === 'table' && filteredInterfaces.length > 0" class="mt-8 pb-12">
+        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+          <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
@@ -448,9 +483,138 @@
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
 
-          <!-- Empty State -->
-          <div v-else class="px-4 py-12 text-center bg-surface">
+      <!-- Card View -->
+      <div v-else-if="viewMode === 'cards' && filteredInterfaces.length > 0" class="mt-8 pb-12">
+        <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          <li
+            v-for="iface in filteredInterfaces"
+            :key="iface.id"
+            class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center shadow-xl border border-white/20 dark:border-gray-700/20 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+          >
+            <div class="flex flex-1 flex-col p-6">
+              <!-- Icon -->
+              <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center ring-2 ring-border/10">
+                <GlobeAltIcon class="h-8 w-8 text-white" />
+              </div>
+
+              <!-- Interface Name -->
+              <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ iface.interface_name }}</h3>
+
+              <dl class="mt-1 flex grow flex-col justify-between">
+                <!-- Agent ID -->
+                <dt class="sr-only">Agent</dt>
+                <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                  <ServerIcon class="h-3 w-3" />
+                  <span>{{ iface.agent_id }}</span>
+                </dd>
+
+                <!-- Type Badge -->
+                <dt class="sr-only">Type</dt>
+                <dd class="mt-3">
+                  <span :class="getInterfaceTypeBadge(iface.interface_type)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                    {{ iface.interface_type }}
+                  </span>
+                </dd>
+
+                <!-- Status and Peers -->
+                <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+                  <span :class="getStatusBadge(iface.status)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                    {{ iface.status }}
+                  </span>
+                  <span class="inline-flex items-center rounded-full bg-blue-500/10 px-2.5 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400 ring-1 ring-inset ring-blue-500/20">
+                    <UsersIcon class="h-3 w-3 mr-1" />
+                    {{ iface.peer_count || 0 }} peers
+                  </span>
+                </dd>
+
+                <!-- Address and Port -->
+                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+                  <div class="flex items-center justify-center space-x-1">
+                    <span class="font-mono">{{ iface.address && iface.address.length > 0 ? iface.address[0] : 'N/A' }}</span>
+                  </div>
+                  <div v-if="iface.listen_port" class="flex items-center justify-center space-x-1">
+                    <span class="text-gray-500 dark:text-gray-500">Port:</span>
+                    <span class="font-mono">{{ iface.listen_port }}</span>
+                  </div>
+                </dd>
+              </dl>
+            </div>
+
+            <!-- Card Actions -->
+            <div>
+              <div class="-mt-px flex divide-x divide-border/20">
+                <!-- Start Interface -->
+                <div class="flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="startInterface(iface)"
+                    :disabled="iface.status === 'active'"
+                    :class="[
+                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 rounded-bl-lg transition-colors',
+                      iface.status === 'active'
+                        ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
+                        : 'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20'
+                    ]"
+                    title="Start Interface"
+                  >
+                    <PlayIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Stop Interface -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="stopInterface(iface)"
+                    :disabled="iface.status === 'inactive'"
+                    :class="[
+                      'relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 transition-colors',
+                      iface.status === 'inactive'
+                        ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
+                        : 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
+                    ]"
+                    title="Stop Interface"
+                  >
+                    <StopIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Restart Interface -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="restartInterface(iface)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                    title="Restart Interface"
+                  >
+                    <ArrowPathIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Edit Interface -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="openEditModal(iface)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                    title="Edit Interface"
+                  >
+                    <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Empty State -->
+      <div v-else-if="!loading && !error && filteredInterfaces.length === 0" class="mt-8 pb-12">
+        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+          <div class="px-4 py-12 text-center bg-surface">
             <GlobeAltIcon class="mx-auto h-12 w-12 text-text-secondary" />
             <h3 class="mt-2 text-sm font-semibold text-text">No interfaces found</h3>
             <p class="mt-1 text-sm text-text-secondary">
@@ -755,7 +919,10 @@ import {
   XCircleIcon,
   PlayIcon,
   StopIcon,
-  PencilIcon
+  PencilIcon,
+  EyeIcon,
+  TableCellsIcon,
+  Squares2X2Icon
 } from '@heroicons/vue/24/outline'
 
 // Interface data
@@ -786,6 +953,9 @@ const interfaceTypes = [
 const interfaces = ref<WireGuardInterface[]>([])
 const loading = ref(false)
 const error = ref('')
+
+// View mode (table or cards)
+const viewMode = ref<'table' | 'cards'>('table')
 
 // Sorting
 const sortColumn = ref<string | null>(null)
@@ -1210,17 +1380,42 @@ const handleInterfaceStatusUpdate = (data: any) => {
   }
 }
 
+// Helper functions for badge styling (Card View)
+const getStatusBadge = (status: string) => {
+  switch (status?.toLowerCase()) {
+    case 'active':
+      return 'bg-green-500/10 text-green-600 dark:text-green-400 ring-green-500/20'
+    case 'inactive':
+      return 'bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20'
+    case 'pending':
+      return 'bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 ring-yellow-500/20'
+    default:
+      return 'bg-gray-500/10 text-gray-600 dark:text-gray-400 ring-gray-500/20'
+  }
+}
+
+const getInterfaceTypeBadge = (type: string) => {
+  switch (type?.toLowerCase()) {
+    case 'server':
+      return 'bg-blue-500/10 text-blue-600 dark:text-blue-400 ring-blue-500/20'
+    case 'client':
+      return 'bg-green-500/10 text-green-600 dark:text-green-400 ring-green-500/20'
+    case 'routing':
+      return 'bg-purple-500/10 text-purple-600 dark:text-purple-400 ring-purple-500/20'
+    default:
+      return 'bg-gray-500/10 text-gray-600 dark:text-gray-400 ring-gray-500/20'
+  }
+}
+
 onMounted(() => {
   loadInterfaces()
 
-  // Connect to WebSocket and listen for interface status updates
-  connect()
+  // Listen for interface status updates (WebSocket managed globally by App.vue)
   const unsubscribe = on('interface_status_update', handleInterfaceStatusUpdate)
 
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribe()
-    disconnect()
   })
 })
 </script>

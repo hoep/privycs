@@ -174,28 +174,36 @@ func (am *AuthManager) HealthCheck() map[string]interface{} {
 		return health
 	}
 
-	// Test database connectivity
-	if _, err := am.authSeeder.GetUserStats(); err != nil {
+	// Test database connectivity and user system
+	stats, err := am.authSeeder.GetUserStats()
+	if err != nil {
 		health["status"] = "unhealthy"
 		health["message"] = fmt.Sprintf("Database connectivity issue: %v", err)
 		health["database"] = false
+		health["user_system"] = false
 	} else {
 		health["database"] = true
-	}
+		health["user_system"] = true
 
-	// Test admin user
-	if _, err := am.authService.GetUserByEmail("admin@privycs.com"); err != nil {
-		health["status"] = "unhealthy"
-		health["message"] = "Admin user not accessible"
-		health["admin_user"] = false
-	} else {
-		health["admin_user"] = true
+		// Check if there are any active admin users
+		if roleStats, ok := stats["users_by_role"].(map[string]int); ok {
+			adminCount := roleStats["admin"]
+			if adminCount > 0 {
+				health["admin_users_available"] = true
+			} else {
+				health["status"] = "degraded"
+				health["message"] = "No admin users available"
+				health["admin_users_available"] = false
+			}
+		}
 	}
 
 	// Overall status
-	if health["database"] == true && health["admin_user"] == true {
-		health["status"] = "healthy"
-		health["message"] = "Authentication system operational"
+	if health["database"] == true && health["user_system"] == true {
+		if _, hasAdmins := health["admin_users_available"]; !hasAdmins || health["admin_users_available"] == true {
+			health["status"] = "healthy"
+			health["message"] = "Authentication system operational"
+		}
 	}
 
 	return health

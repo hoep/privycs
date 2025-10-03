@@ -548,13 +548,8 @@ async function loadHistoricalData() {
 
 // Auto-connect on mount with historical data loading
 onMounted(async () => {
-  // Load historical data FIRST (before WebSocket connection)
+  // Load historical data (WebSocket managed globally by App.vue)
   await loadHistoricalData()
-
-  // Then connect to WebSocket for live updates
-  if (!isConnected.value) {
-    connect()
-  }
 })
 
 // Connection status styling
