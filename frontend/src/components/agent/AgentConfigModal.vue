@@ -336,7 +336,7 @@ import {
   ArrowUpTrayIcon,
   ClockIcon
 } from '@heroicons/vue/24/outline'
-import axios from 'axios'
+import { apiRequest } from '@/config/api.js'
 
 const props = defineProps({
   isOpen: {
@@ -378,8 +378,8 @@ const tabs = [
 // Load agent configuration
 const loadConfiguration = async () => {
   try {
-    const response = await axios.get(`/api/v1/admin/agent/${props.agentId}/config`)
-    const modules = response.data.modules || []
+    const response = await apiRequest(`/api/v1/admin/agent/${props.agentId}/config`)
+    const modules = response.modules || []
 
     modules.forEach(module => {
       const desiredState = module.desired_state ? JSON.stringify(module.desired_state, null, 2) : ''
@@ -401,8 +401,8 @@ const loadConfiguration = async () => {
     })
 
     // Load drift items
-    const driftResponse = await axios.get(`/api/v1/admin/agent/${props.agentId}/drift`)
-    driftItems.value = driftResponse.data.drift_items || []
+    const driftResponse = await apiRequest(`/api/v1/admin/agent/${props.agentId}/drift`)
+    driftItems.value = driftResponse.drift_items || []
 
     // Load configuration history (mock for now)
     configHistory.value = []
@@ -427,17 +427,20 @@ const saveConfiguration = async () => {
 
     const desiredState = module.config ? JSON.parse(module.config) : {}
 
-    await axios.post(`/api/v1/admin/agent/${props.agentId}/config/${module.name}`, {
-      desired_state: desiredState,
-      change_reason: 'Manual update via UI',
-      notify_agent: true
+    await apiRequest(`/api/v1/admin/agent/${props.agentId}/config/${module.name}`, {
+      method: 'POST',
+      data: {
+        desired_state: desiredState,
+        change_reason: 'Manual update via UI',
+        notify_agent: true
+      }
     })
 
     emit('configUpdated')
     closeModal()
   } catch (error) {
     console.error('Failed to save configuration:', error)
-    alert('Failed to save configuration: ' + (error.response?.data?.error || error.message))
+    alert('Failed to save configuration: ' + (error.message || 'Unknown error'))
   } finally {
     isSaving.value = false
   }
@@ -466,16 +469,19 @@ const validateConfig = () => {
 // Resolve drift item
 const resolveDrift = async (driftId, resolution) => {
   try {
-    await axios.post(`/api/v1/admin/agent/${props.agentId}/drift/${driftId}/resolve`, {
-      resolution,
-      notes: `Resolved via UI: ${resolution}`
+    await apiRequest(`/api/v1/admin/agent/${props.agentId}/drift/${driftId}/resolve`, {
+      method: 'POST',
+      data: {
+        resolution,
+        notes: `Resolved via UI: ${resolution}`
+      }
     })
 
     // Reload drift items
     await loadConfiguration()
   } catch (error) {
     console.error('Failed to resolve drift:', error)
-    alert('Failed to resolve drift: ' + (error.response?.data?.error || error.message))
+    alert('Failed to resolve drift: ' + (error.message || 'Unknown error'))
   }
 }
 

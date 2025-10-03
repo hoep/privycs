@@ -40,9 +40,10 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var ac AgentConfiguration
 		var lastSeen sql.NullTime
+		var agentPublicIP, agentHostname sql.NullString
 
 		if err := rows.Scan(
-			&ac.ID, &ac.AgentID, &ac.AgentHostname, &ac.AgentPublicIP,
+			&ac.ID, &ac.AgentID, &agentHostname, &agentPublicIP,
 			&ac.GlobalVersion, &ac.DriftPolicy, &lastSeen, &ac.Status,
 			&ac.CreatedAt, &ac.UpdatedAt,
 		); err != nil {
@@ -50,6 +51,12 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
+		if agentHostname.Valid {
+			ac.AgentHostname = agentHostname.String
+		}
+		if agentPublicIP.Valid {
+			ac.AgentPublicIP = agentPublicIP.String
+		}
 		if lastSeen.Valid {
 			ac.LastSeen = lastSeen.Time
 		}
@@ -139,13 +146,14 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	// Get agent configuration
 	var ac AgentConfiguration
 	var lastSeen sql.NullTime
+	var agentPublicIP, agentHostname sql.NullString
 	err := db.QueryRow(`
 		SELECT id, agent_id, agent_hostname, agent_public_ip, global_version,
 		       drift_policy, last_seen, status, created_at, updated_at
 		FROM agent_configurations
 		WHERE agent_id = $1`, agentID,
 	).Scan(
-		&ac.ID, &ac.AgentID, &ac.AgentHostname, &ac.AgentPublicIP,
+		&ac.ID, &ac.AgentID, &agentHostname, &agentPublicIP,
 		&ac.GlobalVersion, &ac.DriftPolicy, &lastSeen, &ac.Status,
 		&ac.CreatedAt, &ac.UpdatedAt,
 	)
@@ -161,6 +169,12 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if agentHostname.Valid {
+		ac.AgentHostname = agentHostname.String
+	}
+	if agentPublicIP.Valid {
+		ac.AgentPublicIP = agentPublicIP.String
+	}
 	if lastSeen.Valid {
 		ac.LastSeen = lastSeen.Time
 	}
