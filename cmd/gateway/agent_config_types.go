@@ -7,16 +7,20 @@ import (
 
 // AgentConfiguration represents the central agent configuration
 type AgentConfiguration struct {
-	ID            int       `json:"id"`
-	AgentID       string    `json:"agent_id"`
-	AgentHostname string    `json:"agent_hostname"`
-	AgentPublicIP string    `json:"agent_public_ip"`
-	GlobalVersion int       `json:"global_version"`
-	DriftPolicy   string    `json:"drift_policy"`
-	LastSeen      time.Time `json:"last_seen"`
-	Status        string    `json:"status"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID                 int       `json:"id"`
+	AgentID            string    `json:"agent_id"`
+	AgentHostname      string    `json:"agent_hostname"`
+	AgentPublicIP      string    `json:"agent_public_ip"` // Legacy field
+	PublicIPv4         string    `json:"public_ipv4"`
+	PublicIPv6         string    `json:"public_ipv6"`
+	PublicFQDN         string    `json:"public_fqdn"`
+	EndpointPreference string    `json:"endpoint_preference"`
+	GlobalVersion      int       `json:"global_version"`
+	DriftPolicy        string    `json:"drift_policy"`
+	LastSeen           time.Time `json:"last_seen"`
+	Status             string    `json:"status"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
 }
 
 // AgentConfigModule represents a modular configuration unit

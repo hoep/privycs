@@ -76,4 +76,11 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleRollbackConfig))))).Methods("POST", "OPTIONS")
+
+	// Update agent public endpoints (IPv4, IPv6, FQDN)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/endpoints",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleUpdatePublicEndpoints))))).Methods("POST", "OPTIONS")
 }

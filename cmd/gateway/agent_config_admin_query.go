@@ -20,6 +20,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	// Query all agents
 	rows, err := db.Query(`
 		SELECT ac.id, ac.agent_id, ac.agent_hostname, ac.agent_public_ip,
+		       ac.public_ipv4, ac.public_ipv6, ac.public_fqdn, ac.endpoint_preference,
 		       ac.global_version, ac.drift_policy, ac.last_seen, ac.status,
 		       ac.created_at, ac.updated_at
 		FROM agent_configurations ac
@@ -40,10 +41,11 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var ac AgentConfiguration
 		var lastSeen sql.NullTime
-		var agentPublicIP, agentHostname sql.NullString
+		var agentPublicIP, agentHostname, publicIPv4, publicIPv6, publicFQDN, endpointPref sql.NullString
 
 		if err := rows.Scan(
 			&ac.ID, &ac.AgentID, &agentHostname, &agentPublicIP,
+			&publicIPv4, &publicIPv6, &publicFQDN, &endpointPref,
 			&ac.GlobalVersion, &ac.DriftPolicy, &lastSeen, &ac.Status,
 			&ac.CreatedAt, &ac.UpdatedAt,
 		); err != nil {
@@ -56,6 +58,18 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 		}
 		if agentPublicIP.Valid {
 			ac.AgentPublicIP = agentPublicIP.String
+		}
+		if publicIPv4.Valid {
+			ac.PublicIPv4 = publicIPv4.String
+		}
+		if publicIPv6.Valid {
+			ac.PublicIPv6 = publicIPv6.String
+		}
+		if publicFQDN.Valid {
+			ac.PublicFQDN = publicFQDN.String
+		}
+		if endpointPref.Valid {
+			ac.EndpointPreference = endpointPref.String
 		}
 		if lastSeen.Valid {
 			ac.LastSeen = lastSeen.Time
@@ -146,14 +160,16 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	// Get agent configuration
 	var ac AgentConfiguration
 	var lastSeen sql.NullTime
-	var agentPublicIP, agentHostname sql.NullString
+	var agentPublicIP, agentHostname, publicIPv4, publicIPv6, publicFQDN, endpointPref sql.NullString
 	err := db.QueryRow(`
-		SELECT id, agent_id, agent_hostname, agent_public_ip, global_version,
-		       drift_policy, last_seen, status, created_at, updated_at
+		SELECT id, agent_id, agent_hostname, agent_public_ip,
+		       public_ipv4, public_ipv6, public_fqdn, endpoint_preference,
+		       global_version, drift_policy, last_seen, status, created_at, updated_at
 		FROM agent_configurations
 		WHERE agent_id = $1`, agentID,
 	).Scan(
 		&ac.ID, &ac.AgentID, &agentHostname, &agentPublicIP,
+		&publicIPv4, &publicIPv6, &publicFQDN, &endpointPref,
 		&ac.GlobalVersion, &ac.DriftPolicy, &lastSeen, &ac.Status,
 		&ac.CreatedAt, &ac.UpdatedAt,
 	)
@@ -174,6 +190,18 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if agentPublicIP.Valid {
 		ac.AgentPublicIP = agentPublicIP.String
+	}
+	if publicIPv4.Valid {
+		ac.PublicIPv4 = publicIPv4.String
+	}
+	if publicIPv6.Valid {
+		ac.PublicIPv6 = publicIPv6.String
+	}
+	if publicFQDN.Valid {
+		ac.PublicFQDN = publicFQDN.String
+	}
+	if endpointPref.Valid {
+		ac.EndpointPreference = endpointPref.String
 	}
 	if lastSeen.Valid {
 		ac.LastSeen = lastSeen.Time

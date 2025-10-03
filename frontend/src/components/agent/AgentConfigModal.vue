@@ -123,8 +123,11 @@
                         <!-- Profile Cards Selection -->
                         <div class="grid grid-cols-3 gap-3">
                           <!-- Small Scale Card -->
-                          <div class="relative group">
+                          <div class="relative">
                             <button
+                              ref="smallScaleCard"
+                              @mouseenter="showTooltip('small')"
+                              @mouseleave="hideTooltip('small')"
                               @click="selectedProfile = 'small_scale'; updateProfileRecommendation()"
                               type="button"
                               :class="[
@@ -157,36 +160,45 @@
                                 </div>
                               </div>
                             </button>
-                            <!-- Tooltip -->
-                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-[9999]">
-                              <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
-                                <div class="font-semibold mb-2 text-blue-400">Small Scale Parameters (50+)</div>
-                                <div class="space-y-1 text-gray-300">
-                                  <div class="font-medium text-xs text-blue-300 mt-2">Network:</div>
-                                  <div>• rmem_max: 32MB, wmem_max: 32MB</div>
-                                  <div>• backlog: 4096, BBR congestion</div>
-                                  <div>• conntrack: 64K entries</div>
-                                  <div class="font-medium text-xs text-blue-300 mt-2">Memory:</div>
-                                  <div>• swappiness: 10, min_free: 64MB</div>
-                                  <div>• dirty_ratio: 20%, overcommit: 0</div>
-                                  <div class="font-medium text-xs text-blue-300 mt-2">Files:</div>
-                                  <div>• file-max: 200K handles</div>
-                                  <div>• inotify watches: 8K</div>
-                                  <div class="font-medium text-xs text-blue-300 mt-2">Security:</div>
-                                  <div>• syncookies, dmesg_restrict</div>
-                                  <div>• kptr_restrict, rp_filter</div>
+                            <!-- Tooltip with Teleport -->
+                            <Teleport to="body">
+                              <div
+                                v-if="tooltipVisible.small"
+                                :style="tooltipPosition.small"
+                                class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+                              >
+                                <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                  <div class="font-semibold mb-2 text-blue-400">Small Scale Parameters (50+)</div>
+                                  <div class="space-y-1 text-gray-300">
+                                    <div class="font-medium text-xs text-blue-300 mt-2">Network:</div>
+                                    <div>• rmem_max: 32MB, wmem_max: 32MB</div>
+                                    <div>• backlog: 4096, BBR congestion</div>
+                                    <div>• conntrack: 64K entries</div>
+                                    <div class="font-medium text-xs text-blue-300 mt-2">Memory:</div>
+                                    <div>• swappiness: 10, min_free: 64MB</div>
+                                    <div>• dirty_ratio: 20%, overcommit: 0</div>
+                                    <div class="font-medium text-xs text-blue-300 mt-2">Files:</div>
+                                    <div>• file-max: 200K handles</div>
+                                    <div>• inotify watches: 8K</div>
+                                    <div class="font-medium text-xs text-blue-300 mt-2">Security:</div>
+                                    <div>• syncookies, dmesg_restrict</div>
+                                    <div>• kptr_restrict, rp_filter</div>
+                                  </div>
+                                  <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                    Memory-friendly settings
+                                  </div>
                                 </div>
-                                <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
-                                  Memory-friendly settings
-                                </div>
+                                <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
-                              <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute top-full left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
-                            </div>
+                            </Teleport>
                           </div>
 
                           <!-- Medium Scale Card -->
-                          <div class="relative group">
+                          <div class="relative">
                             <button
+                              ref="mediumScaleCard"
+                              @mouseenter="showTooltip('medium')"
+                              @mouseleave="hideTooltip('medium')"
                               @click="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
                               type="button"
                               :class="[
@@ -219,36 +231,45 @@
                                 </div>
                               </div>
                             </button>
-                            <!-- Tooltip -->
-                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-[9999]">
-                              <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
-                                <div class="font-semibold mb-2 text-indigo-400">Medium Scale Parameters (50+)</div>
-                                <div class="space-y-1 text-gray-300">
-                                  <div class="font-medium text-xs text-indigo-300 mt-2">Network:</div>
-                                  <div>• rmem_max: 64MB, wmem_max: 64MB</div>
-                                  <div>• backlog: 8192, BBR congestion</div>
-                                  <div>• conntrack: 128K entries</div>
-                                  <div class="font-medium text-xs text-indigo-300 mt-2">Memory:</div>
-                                  <div>• swappiness: 5, min_free: 128MB</div>
-                                  <div>• dirty_ratio: 15%, overcommit: 1</div>
-                                  <div class="font-medium text-xs text-indigo-300 mt-2">Files:</div>
-                                  <div>• file-max: 1M handles</div>
-                                  <div>• inotify watches: 32K</div>
-                                  <div class="font-medium text-xs text-indigo-300 mt-2">TCP:</div>
-                                  <div>• fin_timeout: 15s (faster)</div>
-                                  <div>• keepalive: 1h, synack: 3</div>
+                            <!-- Tooltip with Teleport -->
+                            <Teleport to="body">
+                              <div
+                                v-if="tooltipVisible.medium"
+                                :style="tooltipPosition.medium"
+                                class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+                              >
+                                <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                  <div class="font-semibold mb-2 text-indigo-400">Medium Scale Parameters (50+)</div>
+                                  <div class="space-y-1 text-gray-300">
+                                    <div class="font-medium text-xs text-indigo-300 mt-2">Network:</div>
+                                    <div>• rmem_max: 64MB, wmem_max: 64MB</div>
+                                    <div>• backlog: 8192, BBR congestion</div>
+                                    <div>• conntrack: 128K entries</div>
+                                    <div class="font-medium text-xs text-indigo-300 mt-2">Memory:</div>
+                                    <div>• swappiness: 5, min_free: 128MB</div>
+                                    <div>• dirty_ratio: 15%, overcommit: 1</div>
+                                    <div class="font-medium text-xs text-indigo-300 mt-2">Files:</div>
+                                    <div>• file-max: 1M handles</div>
+                                    <div>• inotify watches: 32K</div>
+                                    <div class="font-medium text-xs text-indigo-300 mt-2">TCP:</div>
+                                    <div>• fin_timeout: 15s (faster)</div>
+                                    <div>• keepalive: 1h, synack: 3</div>
+                                  </div>
+                                  <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                    Balanced performance
+                                  </div>
                                 </div>
-                                <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
-                                  Balanced performance
-                                </div>
+                                <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
-                              <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute top-full left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
-                            </div>
+                            </Teleport>
                           </div>
 
                           <!-- Large Scale Card -->
-                          <div class="relative group">
+                          <div class="relative">
                             <button
+                              ref="largeScaleCard"
+                              @mouseenter="showTooltip('large')"
+                              @mouseleave="hideTooltip('large')"
                               @click="selectedProfile = 'large_scale'; updateProfileRecommendation()"
                               type="button"
                               :class="[
@@ -281,32 +302,38 @@
                                 </div>
                               </div>
                             </button>
-                            <!-- Tooltip -->
-                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-[9999]">
-                              <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
-                                <div class="font-semibold mb-2 text-purple-400">Large Scale Parameters (50+)</div>
-                                <div class="space-y-1 text-gray-300">
-                                  <div class="font-medium text-xs text-purple-300 mt-2">Network:</div>
-                                  <div>• rmem_max: 128MB, wmem_max: 128MB</div>
-                                  <div>• backlog: 16384, BBR congestion</div>
-                                  <div>• conntrack: 256K entries</div>
-                                  <div class="font-medium text-xs text-purple-300 mt-2">Memory:</div>
-                                  <div>• swappiness: 1 (minimal)</div>
-                                  <div>• min_free: 256MB</div>
-                                  <div>• dirty_ratio: 10%, overcommit: 1</div>
-                                  <div class="font-medium text-xs text-purple-300 mt-2">Files:</div>
-                                  <div>• file-max: 2M handles</div>
-                                  <div>• inotify watches: 128K</div>
-                                  <div class="font-medium text-xs text-purple-300 mt-2">TCP:</div>
-                                  <div>• fin_timeout: 10s (fastest)</div>
-                                  <div>• keepalive: 30min, synack: 2</div>
+                            <!-- Tooltip with Teleport -->
+                            <Teleport to="body">
+                              <div
+                                v-if="tooltipVisible.large"
+                                :style="tooltipPosition.large"
+                                class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+                              >
+                                <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                                  <div class="font-semibold mb-2 text-purple-400">Large Scale Parameters (50+)</div>
+                                  <div class="space-y-1 text-gray-300">
+                                    <div class="font-medium text-xs text-purple-300 mt-2">Network:</div>
+                                    <div>• rmem_max: 128MB, wmem_max: 128MB</div>
+                                    <div>• backlog: 16384, BBR congestion</div>
+                                    <div>• conntrack: 256K entries</div>
+                                    <div class="font-medium text-xs text-purple-300 mt-2">Memory:</div>
+                                    <div>• swappiness: 1 (minimal)</div>
+                                    <div>• min_free: 256MB</div>
+                                    <div>• dirty_ratio: 10%, overcommit: 1</div>
+                                    <div class="font-medium text-xs text-purple-300 mt-2">Files:</div>
+                                    <div>• file-max: 2M handles</div>
+                                    <div>• inotify watches: 128K</div>
+                                    <div class="font-medium text-xs text-purple-300 mt-2">TCP:</div>
+                                    <div>• fin_timeout: 10s (fastest)</div>
+                                    <div>• keepalive: 30min, synack: 2</div>
+                                  </div>
+                                  <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                    Maximum throughput
+                                  </div>
                                 </div>
-                                <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
-                                  Maximum throughput
-                                </div>
+                                <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
                               </div>
-                              <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute top-full left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
-                            </div>
+                            </Teleport>
                           </div>
                         </div>
 
@@ -361,6 +388,85 @@
                             50+ params
                           </span>
                         </button>
+                      </div>
+                    </div>
+
+                    <!-- Public Endpoint Configuration -->
+                    <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-200 dark:border-blue-800">
+                      <div class="flex items-start mb-4">
+                        <GlobeAltIcon class="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 mr-2" />
+                        <div>
+                          <h4 class="text-sm font-semibold text-gray-900 dark:text-white">Public Endpoint Configuration</h4>
+                          <p class="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                            Configure public IPv4, IPv6 or FQDN for WireGuard peer endpoint generation
+                          </p>
+                        </div>
+                      </div>
+
+                      <div class="grid grid-cols-2 gap-4">
+                        <!-- Public IPv4 -->
+                        <div>
+                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Public IPv4 Address
+                          </label>
+                          <input
+                            v-model="publicEndpoints.ipv4"
+                            type="text"
+                            placeholder="203.0.113.42"
+                            class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <!-- Public IPv6 -->
+                        <div>
+                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Public IPv6 Address
+                          </label>
+                          <input
+                            v-model="publicEndpoints.ipv6"
+                            type="text"
+                            placeholder="2001:db8::1"
+                            class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <!-- Public FQDN -->
+                        <div>
+                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Public FQDN (Domain Name)
+                          </label>
+                          <input
+                            v-model="publicEndpoints.fqdn"
+                            type="text"
+                            placeholder="vpn.example.com"
+                            class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <!-- Endpoint Preference -->
+                        <div>
+                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            Preferred Endpoint
+                          </label>
+                          <select
+                            v-model="publicEndpoints.preference"
+                            class="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          >
+                            <option value="auto">Auto (Prefer FQDN → IPv4 → IPv6)</option>
+                            <option value="fqdn">FQDN Only</option>
+                            <option value="ipv4">IPv4 Only</option>
+                            <option value="ipv6">IPv6 Only</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div class="mt-3 flex items-start">
+                        <svg class="w-4 h-4 text-blue-500 dark:text-blue-400 mt-0.5 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                          <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                        </svg>
+                        <p class="text-xs text-gray-600 dark:text-gray-400">
+                          These values are used as WireGuard peer endpoints when generating client configurations. The agent will auto-detect public IPs on startup.
+                        </p>
                       </div>
                     </div>
 
@@ -1004,7 +1110,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, watch, computed, Teleport } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   Cog6ToothIcon,
@@ -1042,6 +1148,29 @@ const isSaving = ref(false)
 const selectedProfile = ref('medium_scale')
 const expectedUserCount = ref(100)
 const profileRecommendation = ref('')
+
+// Tooltip management with Teleport
+const tooltipVisible = ref({
+  small: false,
+  medium: false,
+  large: false
+})
+const tooltipPosition = ref({
+  small: {},
+  medium: {},
+  large: {}
+})
+const smallScaleCard = ref(null)
+const mediumScaleCard = ref(null)
+const largeScaleCard = ref(null)
+
+// Public endpoint configuration
+const publicEndpoints = ref({
+  ipv4: '',
+  ipv6: '',
+  fqdn: '',
+  preference: 'auto'
+})
 
 // Configuration structured data
 const systemConfigData = ref({
@@ -1100,6 +1229,16 @@ const loadConfiguration = async () => {
   try {
     const response = await apiRequest(`/api/v1/admin/agent/${props.agentId}/config`)
     const modules = response.modules || []
+
+    // Load agent public endpoint configuration
+    if (response.agent) {
+      publicEndpoints.value = {
+        ipv4: response.agent.public_ipv4 || '',
+        ipv6: response.agent.public_ipv6 || '',
+        fqdn: response.agent.public_fqdn || '',
+        preference: response.agent.endpoint_preference || 'auto'
+      }
+    }
 
     modules.forEach(module => {
       const desiredState = module.desired_state || {}
@@ -1189,6 +1328,19 @@ const getDesiredState = (tab) => {
 const saveConfiguration = async () => {
   isSaving.value = true
   try {
+    // Save public endpoints first (if on system tab)
+    if (activeTab.value === 'system') {
+      await apiRequest(`/api/v1/admin/agent/${props.agentId}/endpoints`, {
+        method: 'POST',
+        data: {
+          public_ipv4: publicEndpoints.value.ipv4 || null,
+          public_ipv6: publicEndpoints.value.ipv6 || null,
+          public_fqdn: publicEndpoints.value.fqdn || null,
+          endpoint_preference: publicEndpoints.value.preference || 'auto'
+        }
+      })
+    }
+
     const moduleMap = {
       system: 'system_config',
       vpn: 'vpn_interfaces',
@@ -1234,6 +1386,36 @@ const validateConfig = () => {
 }
 
 // Profile Template Functions
+// Tooltip position calculation
+const calculateTooltipPosition = (cardRef) => {
+  if (!cardRef) return {}
+
+  const rect = cardRef.getBoundingClientRect()
+  const tooltipWidth = 288 // w-72 = 18rem = 288px
+
+  return {
+    left: `${rect.left + (rect.width / 2) - (tooltipWidth / 2)}px`,
+    top: `${rect.top - 10}px`,
+    transform: 'translateY(-100%)'
+  }
+}
+
+const showTooltip = (profile) => {
+  let cardRef = null
+  if (profile === 'small') cardRef = smallScaleCard.value
+  else if (profile === 'medium') cardRef = mediumScaleCard.value
+  else if (profile === 'large') cardRef = largeScaleCard.value
+
+  if (cardRef) {
+    tooltipVisible.value[profile] = true
+    tooltipPosition.value[profile] = calculateTooltipPosition(cardRef)
+  }
+}
+
+const hideTooltip = (profile) => {
+  tooltipVisible.value[profile] = false
+}
+
 const updateProfileRecommendation = () => {
   if (expectedUserCount.value) {
     const recommended = getRecommendedProfile(expectedUserCount.value)
