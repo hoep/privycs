@@ -47,8 +47,12 @@
           :key="activity.id"
           class="flex items-start space-x-3 p-3 rounded-xl bg-gray-50/80 dark:bg-gray-700/50 hover:bg-white dark:hover:bg-gray-700 transition-all duration-200 border border-transparent hover:border-gray-200 dark:hover:border-gray-600"
         >
-          <!-- Icon -->
+          <!-- Icon - Use PeerAvatar for peer events, default icon for others -->
+          <div v-if="activity.type === 'peer'" class="flex-shrink-0">
+            <PeerAvatar :peer-type="activity.peer_type || 'other'" size="md" />
+          </div>
           <div
+            v-else
             :class="[
               'flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-medium',
               getActivityColor(activity.event_type, activity.severity)
@@ -86,6 +90,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
+import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import {
   ClockIcon,
   SignalIcon,
@@ -175,6 +180,7 @@ const handlePeerActivityUpdate = (data) => {
     agent_id: data.agent_id,
     peer_key: data.peer_key,
     peer_name: data.peer_name || '',
+    peer_type: data.peer_type || 'other',
     peer_endpoint: data.peer_endpoint,
     timestamp: new Date(data.timestamp * 1000),
   }

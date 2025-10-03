@@ -38,6 +38,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			p.preshared_key_encrypted,
 			p.created_at,
 			p.updated_at,
+			COALESCE(p.peer_type, 'other') as peer_type,
 			i.id as interface_id,
 			i.interface_name,
 			i.agent_id,
@@ -77,6 +78,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		var (
 			id, interfaceID                                                        int
 			peerName, publicKey, endpoint, agentID, interfaceName, interfaceStatus string
+			peerType                                                               string
 			allowedIPsRaw                                                          string
 			persistentKeepalive                                                    int
 			presharedKeyEncrypted                                                  string
@@ -95,6 +97,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&presharedKeyEncrypted,
 			&createdAt,
 			&updatedAt,
+			&peerType,
 			&interfaceID,
 			&interfaceName,
 			&agentID,
@@ -129,6 +132,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		peer := map[string]interface{}{
 			"id":                   id,
 			"peer_name":            peerName,
+			"peer_type":            peerType,
 			"public_key":           publicKey,
 			"allowed_ips":          allowedIPsList,
 			"endpoint":             endpoint,
@@ -181,6 +185,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	// Parse request body
 	var updateData struct {
 		PeerName            string   `json:"peer_name"`
+		PeerType            string   `json:"peer_type"`
 		PublicKey           string   `json:"public_key"`
 		AllowedIPs          []string `json:"allowed_ips"`
 		Endpoint            string   `json:"endpoint"`
@@ -196,21 +201,37 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	// Convert allowed_ips array to comma-separated string for database
 	allowedIPsStr := strings.Join(updateData.AllowedIPs, ",")
 
+	// Validate peer_type if provided
+	validTypes := map[string]bool{
+		"mobile":  true,
+		"laptop":  true,
+		"desktop": true,
+		"server":  true,
+		"router":  true,
+		"iot":     true,
+		"other":   true,
+	}
+	if updateData.PeerType != "" && !validTypes[updateData.PeerType] {
+		updateData.PeerType = "other"
+	}
+
 	// Update peer in database (metadata only)
 	query := `
 		UPDATE wireguard_peers
 		SET peer_name = $1,
-		    public_key = $2,
-		    allowed_ips = $3,
-		    endpoint = $4,
-		    persistent_keepalive = $5,
-		    preshared_key_encrypted = $6,
-		    updated_at = $7
-		WHERE id = $8
+		    peer_type = $2,
+		    public_key = $3,
+		    allowed_ips = $4,
+		    endpoint = $5,
+		    persistent_keepalive = $6,
+		    preshared_key_encrypted = $7,
+		    updated_at = $8
+		WHERE id = $9
 	`
 
 	result, err := db.Exec(query,
 		updateData.PeerName,
+		updateData.PeerType,
 		updateData.PublicKey,
 		allowedIPsStr,
 		updateData.Endpoint,

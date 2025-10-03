@@ -321,7 +321,10 @@
               <tbody class="divide-y divide-border bg-surface">
                 <tr v-for="peer in sortedPeers" :key="peer.id" class="hover:bg-surface-secondary">
                   <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-text sm:pl-6">
-                    {{ peer.peer_name || 'Unnamed Peer' }}
+                    <div class="flex items-center space-x-3">
+                      <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
+                      <span>{{ peer.peer_name || 'Unnamed Peer' }}</span>
+                    </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text font-mono">
                     <span class="inline-flex items-center gap-2">
@@ -392,8 +395,8 @@
           >
             <div class="flex flex-1 flex-col p-6">
               <!-- Icon -->
-              <div class="mx-auto h-16 w-16 flex-shrink-0 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center ring-2 ring-border/10">
-                <UsersIcon class="h-8 w-8 text-white" />
+              <div class="mx-auto flex-shrink-0">
+                <PeerAvatar :peer-type="peer.peer_type || 'other'" size="xl" />
               </div>
 
               <!-- Peer Name -->
@@ -501,7 +504,7 @@
 
           <form @submit.prevent="savePeer" class="mt-5 sm:mt-6">
             <div class="space-y-4">
-              <!-- Peer Name & Interface -->
+              <!-- Peer Name & Peer Type -->
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label class="block text-sm font-medium text-text">
@@ -518,6 +521,18 @@
                   <p class="mt-1 text-xs text-text-tertiary">Friendly name (database only)</p>
                 </div>
 
+                <div>
+                  <PeerTypeSelector
+                    v-model="formData.peer_type"
+                    label="Device Type"
+                    :show-preview="false"
+                  />
+                  <p class="mt-1 text-xs text-text-tertiary">Select device type for icon display</p>
+                </div>
+              </div>
+
+              <!-- Interface Selection -->
+              <div>
                 <div>
                   <label class="block text-sm font-medium text-text">
                     Interface <span class="text-red-500">*</span>
@@ -699,11 +714,14 @@ import {
   TableCellsIcon,
   Squares2X2Icon
 } from '@heroicons/vue/24/outline'
+import PeerAvatar from '@/components/peers/PeerAvatar.vue'
+import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 
 // Peer data interface
 interface Peer {
   id: number
   peer_name: string
+  peer_type?: string
   public_key: string
   interface_name: string
   interface_id: number
@@ -749,6 +767,7 @@ const formError = ref('')
 // Form data
 const formData = ref({
   peer_name: '',
+  peer_type: 'other',
   interface_id: '',
   public_key: '',
   allowed_ips_string: '',
@@ -914,6 +933,7 @@ const loadPeers = async () => {
     peers.value = peersData.map((peer: any) => ({
       id: peer.id,
       peer_name: peer.peer_name || '',
+      peer_type: peer.peer_type || 'other',
       public_key: peer.public_key,
       interface_name: peer.interface_name,
       interface_id: peer.interface_id,
@@ -939,6 +959,7 @@ const openAddModal = () => {
   // Reset form
   formData.value = {
     peer_name: '',
+    peer_type: 'other',
     interface_id: '',
     public_key: '',
     allowed_ips_string: '',
@@ -958,6 +979,7 @@ const openEditModal = (peer: Peer) => {
   // Populate form with peer data
   formData.value = {
     peer_name: peer.peer_name || '',
+    peer_type: peer.peer_type || 'other',
     interface_id: peer.interface_id.toString(),
     public_key: peer.public_key,
     allowed_ips_string: peer.allowed_ips ? peer.allowed_ips.join(', ') : '',
@@ -995,6 +1017,7 @@ const savePeer = async () => {
     // Prepare peer data
     const peerData = {
       peer_name: formData.value.peer_name,
+      peer_type: formData.value.peer_type || 'other',
       public_key: formData.value.public_key.trim(),
       allowed_ips: allowedIps,
       endpoint: formData.value.endpoint.trim() || null,

@@ -100,13 +100,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 		return fmt.Errorf("failed to save interface: %w", err)
 	}
 
-	// Delete existing peers for this interface
-	_, err = tx.Exec("DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
-	if err != nil {
-		return fmt.Errorf("failed to delete existing peers: %w", err)
-	}
-
-	// Insert peers with encrypted preshared keys
+	// Upsert peers (preserve manually set peer_name and peer_type)
 	for _, peer := range payload.Peers {
 		_, err = tx.Exec(`
 			INSERT INTO wireguard_peers (
@@ -114,10 +108,24 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 				endpoint, allowed_ips, persistent_keepalive, peer_type,
 				last_handshake, rx_bytes, tx_bytes, is_connected, latency_ms,
 				created_at, updated_at
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			ON CONFLICT (interface_id, public_key)
+			DO UPDATE SET
+				peer_name = COALESCE(NULLIF(EXCLUDED.peer_name, ''), wireguard_peers.peer_name, ''),
+				preshared_key_encrypted = EXCLUDED.preshared_key_encrypted,
+				endpoint = EXCLUDED.endpoint,
+				allowed_ips = EXCLUDED.allowed_ips,
+				persistent_keepalive = EXCLUDED.persistent_keepalive,
+				peer_type = COALESCE(NULLIF(wireguard_peers.peer_type, 'other'), 'other'),
+				last_handshake = EXCLUDED.last_handshake,
+				rx_bytes = EXCLUDED.rx_bytes,
+				tx_bytes = EXCLUDED.tx_bytes,
+				is_connected = EXCLUDED.is_connected,
+				latency_ms = EXCLUDED.latency_ms,
+				updated_at = CURRENT_TIMESTAMP`,
 			interfaceID, peer.PublicKey, peer.PeerName, peer.PresharedKeyEncrypted,
 			peer.Endpoint, strings.Join(peer.AllowedIPs, ","), peer.PersistentKeepalive,
-			peer.PeerType, peer.LastHandshake, peer.RxBytes, peer.TxBytes,
+			"other", peer.LastHandshake, peer.RxBytes, peer.TxBytes,
 			peer.IsConnected, peer.LatencyMs, time.Now(), time.Now(),
 		)
 		if err != nil {
