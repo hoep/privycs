@@ -1,6 +1,6 @@
 <template>
   <TransitionRoot as="template" :show="isOpen">
-    <Dialog class="relative z-50" @close="closeModal">
+    <Dialog class="relative z-[9998]" @close="closeModal">
       <TransitionChild
         as="template"
         enter="ease-out duration-300"
@@ -158,7 +158,7 @@
                               </div>
                             </button>
                             <!-- Tooltip -->
-                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-50">
+                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-[9999]">
                               <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
                                 <div class="font-semibold mb-2 text-blue-400">Small Scale Parameters (50+)</div>
                                 <div class="space-y-1 text-gray-300">
@@ -220,7 +220,7 @@
                               </div>
                             </button>
                             <!-- Tooltip -->
-                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-50">
+                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-[9999]">
                               <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
                                 <div class="font-semibold mb-2 text-indigo-400">Medium Scale Parameters (50+)</div>
                                 <div class="space-y-1 text-gray-300">
@@ -282,7 +282,7 @@
                               </div>
                             </button>
                             <!-- Tooltip -->
-                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-50">
+                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-[9999]">
                               <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
                                 <div class="font-semibold mb-2 text-purple-400">Large Scale Parameters (50+)</div>
                                 <div class="space-y-1 text-gray-300">
