@@ -26,6 +26,7 @@ func (g *Gateway) Start() error {
 	g.registerAuthRoutes(router, authMiddleware)
 	g.registerAdminRoutes(router, authMiddleware)
 	g.registerServiceRoutes(router, authMiddleware)
+	g.registerAgentConfigRoutes(router, authMiddleware)
 
 	log.Println("Configuration API endpoints registered")
 

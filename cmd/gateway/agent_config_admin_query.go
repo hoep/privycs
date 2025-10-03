@@ -1,0 +1,283 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"log"
+	"net/http"
+
+	"github.com/gorilla/mux"
+)
+
+// ============================================================================
+// ADMIN API ENDPOINTS (UI → Gateway)
+// ============================================================================
+
+// handleListAgents returns all agents with their configuration status
+func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
+	db := g.dbManager.GetDB()
+
+	// Query all agents
+	rows, err := db.Query(`
+		SELECT ac.id, ac.agent_id, ac.agent_hostname, ac.agent_public_ip,
+		       ac.global_version, ac.drift_policy, ac.last_seen, ac.status,
+		       ac.created_at, ac.updated_at
+		FROM agent_configurations ac
+		ORDER BY ac.agent_hostname`)
+
+	if err != nil {
+		log.Printf("ERROR: Failed to query agents: %v", err)
+		http.Error(w, "Failed to query agents", http.StatusInternalServerError)
+		return
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("ERROR: Failed to close rows: %v", err)
+		}
+	}()
+
+	var agents []map[string]interface{}
+	for rows.Next() {
+		var ac AgentConfiguration
+		var lastSeen sql.NullTime
+
+		if err := rows.Scan(
+			&ac.ID, &ac.AgentID, &ac.AgentHostname, &ac.AgentPublicIP,
+			&ac.GlobalVersion, &ac.DriftPolicy, &lastSeen, &ac.Status,
+			&ac.CreatedAt, &ac.UpdatedAt,
+		); err != nil {
+			log.Printf("ERROR: Failed to scan agent row: %v", err)
+			continue
+		}
+
+		if lastSeen.Valid {
+			ac.LastSeen = lastSeen.Time
+		}
+
+		// Get modules for this agent
+		moduleRows, err := db.Query(`
+			SELECT module_name, module_version, status, last_applied_at, last_drift_check
+			FROM agent_config_modules
+			WHERE agent_id = $1
+			ORDER BY module_name`, ac.AgentID,
+		)
+
+		if err == nil {
+			var modules []map[string]interface{}
+			for moduleRows.Next() {
+				var modName, status string
+				var modVersion int
+				var lastApplied, lastDrift sql.NullTime
+
+				if err := moduleRows.Scan(&modName, &modVersion, &status, &lastApplied, &lastDrift); err != nil {
+					log.Printf("ERROR: Failed to scan module row: %v", err)
+					continue
+				}
+
+				modMap := map[string]interface{}{
+					"module":  modName,
+					"version": modVersion,
+					"status":  status,
+				}
+
+				if lastApplied.Valid {
+					modMap["last_applied"] = lastApplied.Time
+				}
+
+				// Check for unresolved drift
+				var driftCount int
+				if err := db.QueryRow(`
+					SELECT COUNT(*) FROM agent_config_drift
+					WHERE agent_id = $1 AND module_name = $2 AND resolved_at IS NULL`,
+					ac.AgentID, modName,
+				).Scan(&driftCount); err != nil {
+					log.Printf("ERROR: Failed to scan drift count: %v", err)
+				}
+
+				modMap["drift_detected"] = driftCount > 0
+				modMap["drift_count"] = driftCount
+
+				modules = append(modules, modMap)
+			}
+			if err := moduleRows.Close(); err != nil {
+				log.Printf("ERROR: Failed to close module rows: %v", err)
+			}
+
+			agentMap := map[string]interface{}{
+				"id":             ac.ID,
+				"agent_id":       ac.AgentID,
+				"hostname":       ac.AgentHostname,
+				"public_ip":      ac.AgentPublicIP,
+				"global_version": ac.GlobalVersion,
+				"drift_policy":   ac.DriftPolicy,
+				"status":         ac.Status,
+				"modules":        modules,
+				"created_at":     ac.CreatedAt,
+				"updated_at":     ac.UpdatedAt,
+			}
+
+			agents = append(agents, agentMap)
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"agents":  agents,
+	}); err != nil {
+		log.Printf("ERROR: Failed to encode response: %v", err)
+	}
+}
+
+// handleGetAgentConfig returns full configuration for an agent
+func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	db := g.dbManager.GetDB()
+
+	// Get agent configuration
+	var ac AgentConfiguration
+	var lastSeen sql.NullTime
+	err := db.QueryRow(`
+		SELECT id, agent_id, agent_hostname, agent_public_ip, global_version,
+		       drift_policy, last_seen, status, created_at, updated_at
+		FROM agent_configurations
+		WHERE agent_id = $1`, agentID,
+	).Scan(
+		&ac.ID, &ac.AgentID, &ac.AgentHostname, &ac.AgentPublicIP,
+		&ac.GlobalVersion, &ac.DriftPolicy, &lastSeen, &ac.Status,
+		&ac.CreatedAt, &ac.UpdatedAt,
+	)
+
+	if err == sql.ErrNoRows {
+		http.Error(w, "Agent not found", http.StatusNotFound)
+		return
+	}
+
+	if err != nil {
+		log.Printf("ERROR: Failed to query agent: %v", err)
+		http.Error(w, "Failed to query agent", http.StatusInternalServerError)
+		return
+	}
+
+	if lastSeen.Valid {
+		ac.LastSeen = lastSeen.Time
+	}
+
+	// Get all modules
+	rows, err := db.Query(`
+		SELECT id, agent_id, module_name, module_version, desired_state,
+		       applied_state, pending_state, status, apply_status_message,
+		       last_applied_at, last_drift_check, drift_policy, auto_apply,
+		       created_at, updated_at
+		FROM agent_config_modules
+		WHERE agent_id = $1
+		ORDER BY module_name`, agentID,
+	)
+
+	if err != nil {
+		log.Printf("ERROR: Failed to query modules: %v", err)
+		http.Error(w, "Failed to query modules", http.StatusInternalServerError)
+		return
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("ERROR: Failed to close rows: %v", err)
+		}
+	}()
+
+	var modules []AgentConfigModule
+	for rows.Next() {
+		var m AgentConfigModule
+		var appliedState, pendingState sql.NullString
+		var lastApplied, lastDrift sql.NullTime
+
+		if err := rows.Scan(
+			&m.ID, &m.AgentID, &m.ModuleName, &m.ModuleVersion, &m.DesiredState,
+			&appliedState, &pendingState, &m.Status, &m.ApplyStatusMessage,
+			&lastApplied, &lastDrift, &m.DriftPolicy, &m.AutoApply,
+			&m.CreatedAt, &m.UpdatedAt,
+		); err != nil {
+			log.Printf("ERROR: Failed to scan module row: %v", err)
+			continue
+		}
+
+		if appliedState.Valid {
+			m.AppliedState = json.RawMessage(appliedState.String)
+		}
+
+		if pendingState.Valid {
+			m.PendingState = json.RawMessage(pendingState.String)
+		}
+
+		if lastApplied.Valid {
+			m.LastAppliedAt = &lastApplied.Time
+		}
+
+		if lastDrift.Valid {
+			m.LastDriftCheck = &lastDrift.Time
+		}
+
+		modules = append(modules, m)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"agent":   ac,
+		"modules": modules,
+	}); err != nil {
+		log.Printf("ERROR: Failed to encode response: %v", err)
+	}
+}
+
+// handleGetAgentDrift returns unresolved drift items for an agent
+func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	db := g.dbManager.GetDB()
+
+	rows, err := db.Query(`
+		SELECT id, agent_id, module_name, drift_type, resource_type,
+		       resource_path, expected_value, actual_value, detected_at
+		FROM agent_config_drift
+		WHERE agent_id = $1 AND resolved_at IS NULL
+		ORDER BY detected_at DESC`,
+		agentID,
+	)
+
+	if err != nil {
+		log.Printf("ERROR: Failed to query drift: %v", err)
+		http.Error(w, "Failed to query drift", http.StatusInternalServerError)
+		return
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("ERROR: Failed to close rows: %v", err)
+		}
+	}()
+
+	var driftItems []AgentConfigDrift
+	for rows.Next() {
+		var d AgentConfigDrift
+		if err := rows.Scan(
+			&d.ID, &d.AgentID, &d.ModuleName, &d.DriftType, &d.ResourceType,
+			&d.ResourcePath, &d.ExpectedValue, &d.ActualValue, &d.DetectedAt,
+		); err != nil {
+			log.Printf("ERROR: Failed to scan drift row: %v", err)
+			continue
+		}
+		driftItems = append(driftItems, d)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":     true,
+		"agent_id":    agentID,
+		"drift_items": driftItems,
+	}); err != nil {
+		log.Printf("ERROR: Failed to encode response: %v", err)
+	}
+}

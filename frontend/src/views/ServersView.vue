@@ -385,7 +385,11 @@
 
                   <!-- Action Buttons -->
                   <div class="flex space-x-2">
-                    <button class="p-2 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
+                    <button
+                      @click="openConfigModal(server.id)"
+                      class="p-2 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors"
+                      title="Configure Agent"
+                    >
                       <Cog6ToothIcon class="h-5 w-5" />
                     </button>
                     <button class="p-2 text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors">
@@ -399,6 +403,14 @@
         </div>
       </div>
     </div>
+
+    <!-- Agent Configuration Modal -->
+    <AgentConfigModal
+      :is-open="isConfigModalOpen"
+      :agent-id="selectedAgentId"
+      @close="closeConfigModal"
+      @config-updated="handleConfigUpdated"
+    />
   </div>
 </template>
 
@@ -418,6 +430,26 @@ import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 import { apiRequest } from '@/config/api.js'
 import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue'
 import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
+import AgentConfigModal from '@/components/agent/AgentConfigModal.vue'
+
+// Agent configuration modal state
+const isConfigModalOpen = ref(false)
+const selectedAgentId = ref('')
+
+const openConfigModal = (agentId: string) => {
+  selectedAgentId.value = agentId
+  isConfigModalOpen.value = true
+}
+
+const closeConfigModal = () => {
+  isConfigModalOpen.value = false
+  selectedAgentId.value = ''
+}
+
+const handleConfigUpdated = () => {
+  // Reload servers data after configuration update
+  loadServersData()
+}
 
 // Initialize agent metrics from database for VPN data
 const {

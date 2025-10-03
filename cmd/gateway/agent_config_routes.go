@@ -1,0 +1,79 @@
+package main
+
+import (
+	"github.com/gorilla/mux"
+)
+
+// registerAgentConfigRoutes registers agent configuration API endpoints
+func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// ========================================================================
+	// AGENT-FACING ENDPOINTS (Agent → Gateway)
+	// ========================================================================
+
+	// Agent fetches desired configuration for a module
+	router.HandleFunc("/api/v1/agent/{agent_id}/desired-state/{module}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleGetDesiredState))))).Methods("GET", "OPTIONS")
+
+	// Agent reports actual state after applying configuration
+	router.HandleFunc("/api/v1/agent/{agent_id}/actual-state/{module}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleReportActualState))))).Methods("POST", "OPTIONS")
+
+	// Agent reports detected configuration drift
+	router.HandleFunc("/api/v1/agent/{agent_id}/drift",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleReportDrift))))).Methods("POST", "OPTIONS")
+
+	// ========================================================================
+	// ADMIN ENDPOINTS (UI → Gateway)
+	// ========================================================================
+
+	// List all agents with configuration status
+	router.HandleFunc("/api/v1/admin/agents",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleListAgents))))).Methods("GET", "OPTIONS")
+
+	// Get full configuration for specific agent
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetAgentConfig))))).Methods("GET", "OPTIONS")
+
+	// Update agent configuration for specific module
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/config/{module}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleUpdateAgentConfig))))).Methods("POST", "OPTIONS")
+
+	// Get unresolved drift items for agent
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/drift",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetAgentDrift))))).Methods("GET", "OPTIONS")
+
+	// Resolve a drift item
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/drift/{drift_id}/resolve",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleResolveDrift))))).Methods("POST", "OPTIONS")
+
+	// Rollback module configuration to previous version
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/rollback",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleRollbackConfig))))).Methods("POST", "OPTIONS")
+}
