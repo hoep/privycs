@@ -123,91 +123,191 @@
                         <!-- Profile Cards Selection -->
                         <div class="grid grid-cols-3 gap-3">
                           <!-- Small Scale Card -->
-                          <button
-                            @click="selectedProfile = 'small_scale'; updateProfileRecommendation()"
-                            type="button"
-                            :class="[
-                              'relative p-4 rounded-lg border-2 transition-all duration-200 text-left',
-                              selectedProfile === 'small_scale'
-                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 shadow-md'
-                                : 'border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-700 bg-white dark:bg-gray-800/50'
-                            ]"
-                          >
-                            <div class="flex flex-col space-y-2">
-                              <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                  Small
-                                </span>
-                                <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
-                                  <CheckCircleIcon class="w-4 h-4 text-white" />
+                          <div class="relative group">
+                            <button
+                              @click="selectedProfile = 'small_scale'; updateProfileRecommendation()"
+                              type="button"
+                              :class="[
+                                'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
+                                selectedProfile === 'small_scale'
+                                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 shadow-md'
+                                  : 'border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-700 bg-white dark:bg-gray-800/50'
+                              ]"
+                            >
+                              <div class="flex flex-col space-y-2">
+                                <div class="flex items-center justify-between">
+                                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                    Small
+                                  </span>
+                                  <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
+                                    <CheckCircleIcon class="w-4 h-4 text-white" />
+                                  </div>
+                                </div>
+                                <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                  &lt;100
+                                </div>
+                                <div class="text-xs text-gray-600 dark:text-gray-400">
+                                  Users
+                                </div>
+                                <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                  <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                  </svg>
+                                  Hover to see params
                                 </div>
                               </div>
-                              <div class="text-2xl font-bold text-gray-900 dark:text-white">
-                                &lt;100
+                            </button>
+                            <!-- Tooltip -->
+                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-50">
+                              <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
+                                <div class="font-semibold mb-2 text-blue-400">Small Scale Parameters (50+)</div>
+                                <div class="space-y-1 text-gray-300">
+                                  <div class="font-medium text-xs text-blue-300 mt-2">Network:</div>
+                                  <div>• rmem_max: 32MB, wmem_max: 32MB</div>
+                                  <div>• backlog: 4096, BBR congestion</div>
+                                  <div>• conntrack: 64K entries</div>
+                                  <div class="font-medium text-xs text-blue-300 mt-2">Memory:</div>
+                                  <div>• swappiness: 10, min_free: 64MB</div>
+                                  <div>• dirty_ratio: 20%, overcommit: 0</div>
+                                  <div class="font-medium text-xs text-blue-300 mt-2">Files:</div>
+                                  <div>• file-max: 200K handles</div>
+                                  <div>• inotify watches: 8K</div>
+                                  <div class="font-medium text-xs text-blue-300 mt-2">Security:</div>
+                                  <div>• syncookies, dmesg_restrict</div>
+                                  <div>• kptr_restrict, rp_filter</div>
+                                </div>
+                                <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                  Memory-friendly settings
+                                </div>
                               </div>
-                              <div class="text-xs text-gray-600 dark:text-gray-400">
-                                Users
-                              </div>
+                              <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute top-full left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
                             </div>
-                          </button>
+                          </div>
 
                           <!-- Medium Scale Card -->
-                          <button
-                            @click="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
-                            type="button"
-                            :class="[
-                              'relative p-4 rounded-lg border-2 transition-all duration-200 text-left',
-                              selectedProfile === 'medium_scale'
-                                ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/40 shadow-md'
-                                : 'border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white dark:bg-gray-800/50'
-                            ]"
-                          >
-                            <div class="flex flex-col space-y-2">
-                              <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                  Medium
-                                </span>
-                                <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center">
-                                  <CheckCircleIcon class="w-4 h-4 text-white" />
+                          <div class="relative group">
+                            <button
+                              @click="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
+                              type="button"
+                              :class="[
+                                'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
+                                selectedProfile === 'medium_scale'
+                                  ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/40 shadow-md'
+                                  : 'border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white dark:bg-gray-800/50'
+                              ]"
+                            >
+                              <div class="flex flex-col space-y-2">
+                                <div class="flex items-center justify-between">
+                                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                    Medium
+                                  </span>
+                                  <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center">
+                                    <CheckCircleIcon class="w-4 h-4 text-white" />
+                                  </div>
+                                </div>
+                                <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                  100-500
+                                </div>
+                                <div class="text-xs text-gray-600 dark:text-gray-400">
+                                  Users
+                                </div>
+                                <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                  <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                  </svg>
+                                  Hover to see params
                                 </div>
                               </div>
-                              <div class="text-2xl font-bold text-gray-900 dark:text-white">
-                                100-500
+                            </button>
+                            <!-- Tooltip -->
+                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-50">
+                              <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
+                                <div class="font-semibold mb-2 text-indigo-400">Medium Scale Parameters (50+)</div>
+                                <div class="space-y-1 text-gray-300">
+                                  <div class="font-medium text-xs text-indigo-300 mt-2">Network:</div>
+                                  <div>• rmem_max: 64MB, wmem_max: 64MB</div>
+                                  <div>• backlog: 8192, BBR congestion</div>
+                                  <div>• conntrack: 128K entries</div>
+                                  <div class="font-medium text-xs text-indigo-300 mt-2">Memory:</div>
+                                  <div>• swappiness: 5, min_free: 128MB</div>
+                                  <div>• dirty_ratio: 15%, overcommit: 1</div>
+                                  <div class="font-medium text-xs text-indigo-300 mt-2">Files:</div>
+                                  <div>• file-max: 1M handles</div>
+                                  <div>• inotify watches: 32K</div>
+                                  <div class="font-medium text-xs text-indigo-300 mt-2">TCP:</div>
+                                  <div>• fin_timeout: 15s (faster)</div>
+                                  <div>• keepalive: 1h, synack: 3</div>
+                                </div>
+                                <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                  Balanced performance
+                                </div>
                               </div>
-                              <div class="text-xs text-gray-600 dark:text-gray-400">
-                                Users
-                              </div>
+                              <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute top-full left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
                             </div>
-                          </button>
+                          </div>
 
                           <!-- Large Scale Card -->
-                          <button
-                            @click="selectedProfile = 'large_scale'; updateProfileRecommendation()"
-                            type="button"
-                            :class="[
-                              'relative p-4 rounded-lg border-2 transition-all duration-200 text-left',
-                              selectedProfile === 'large_scale'
-                                ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/40 shadow-md'
-                                : 'border-gray-200 dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-700 bg-white dark:bg-gray-800/50'
-                            ]"
-                          >
-                            <div class="flex flex-col space-y-2">
-                              <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                                  Large
-                                </span>
-                                <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-purple-500 flex items-center justify-center">
-                                  <CheckCircleIcon class="w-4 h-4 text-white" />
+                          <div class="relative group">
+                            <button
+                              @click="selectedProfile = 'large_scale'; updateProfileRecommendation()"
+                              type="button"
+                              :class="[
+                                'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
+                                selectedProfile === 'large_scale'
+                                  ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/40 shadow-md'
+                                  : 'border-gray-200 dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-700 bg-white dark:bg-gray-800/50'
+                              ]"
+                            >
+                              <div class="flex flex-col space-y-2">
+                                <div class="flex items-center justify-between">
+                                  <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                    Large
+                                  </span>
+                                  <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-purple-500 flex items-center justify-center">
+                                    <CheckCircleIcon class="w-4 h-4 text-white" />
+                                  </div>
+                                </div>
+                                <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                  500+
+                                </div>
+                                <div class="text-xs text-gray-600 dark:text-gray-400">
+                                  Users
+                                </div>
+                                <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                                  <svg class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                  </svg>
+                                  Hover to see params
                                 </div>
                               </div>
-                              <div class="text-2xl font-bold text-gray-900 dark:text-white">
-                                500+
+                            </button>
+                            <!-- Tooltip -->
+                            <div class="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none z-50">
+                              <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-y-auto">
+                                <div class="font-semibold mb-2 text-purple-400">Large Scale Parameters (50+)</div>
+                                <div class="space-y-1 text-gray-300">
+                                  <div class="font-medium text-xs text-purple-300 mt-2">Network:</div>
+                                  <div>• rmem_max: 128MB, wmem_max: 128MB</div>
+                                  <div>• backlog: 16384, BBR congestion</div>
+                                  <div>• conntrack: 256K entries</div>
+                                  <div class="font-medium text-xs text-purple-300 mt-2">Memory:</div>
+                                  <div>• swappiness: 1 (minimal)</div>
+                                  <div>• min_free: 256MB</div>
+                                  <div>• dirty_ratio: 10%, overcommit: 1</div>
+                                  <div class="font-medium text-xs text-purple-300 mt-2">Files:</div>
+                                  <div>• file-max: 2M handles</div>
+                                  <div>• inotify watches: 128K</div>
+                                  <div class="font-medium text-xs text-purple-300 mt-2">TCP:</div>
+                                  <div>• fin_timeout: 10s (fastest)</div>
+                                  <div>• keepalive: 30min, synack: 2</div>
+                                </div>
+                                <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                                  Maximum throughput
+                                </div>
                               </div>
-                              <div class="text-xs text-gray-600 dark:text-gray-400">
-                                Users
-                              </div>
+                              <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute top-full left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
                             </div>
-                          </button>
+                          </div>
                         </div>
 
                         <!-- Expected Users Input with Stepper -->
