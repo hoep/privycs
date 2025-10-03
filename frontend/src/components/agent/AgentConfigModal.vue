@@ -97,65 +97,170 @@
                 <div class="mt-6 min-h-[400px]">
                   <!-- System Configuration Tab -->
                   <div v-show="activeTab === 'system'" class="space-y-6">
-                    <!-- Performance Profile Selector -->
-                    <div class="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-                      <div class="flex items-start space-x-4">
-                        <div class="flex-shrink-0">
-                          <svg class="h-6 w-6 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                          </svg>
-                        </div>
-                        <div class="flex-1">
-                          <h4 class="text-sm font-medium text-blue-900 dark:text-blue-100 mb-2">
-                            Performance Profile Templates
-                          </h4>
-                          <p class="text-xs text-blue-700 dark:text-blue-300 mb-3">
-                            Load optimized sysctl parameters based on expected user count
-                          </p>
-                          <div class="grid grid-cols-2 gap-3">
-                            <div>
-                              <label class="block text-xs font-medium text-blue-900 dark:text-blue-100 mb-1">
-                                Expected Users
-                              </label>
-                              <input
-                                v-model.number="expectedUserCount"
-                                type="number"
-                                min="1"
-                                placeholder="100"
-                                class="w-full rounded-md border border-blue-300 dark:border-blue-700 bg-white dark:bg-blue-950 px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                              />
-                            </div>
-                            <div>
-                              <label class="block text-xs font-medium text-blue-900 dark:text-blue-100 mb-1">
-                                Profile
-                              </label>
-                              <select
-                                v-model="selectedProfile"
-                                @change="updateProfileRecommendation"
-                                class="w-full rounded-md border border-blue-300 dark:border-blue-700 bg-white dark:bg-blue-950 px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                              >
-                                <option value="small_scale">Small Scale (&lt;100 users)</option>
-                                <option value="medium_scale">Medium Scale (100-500 users)</option>
-                                <option value="large_scale">Large Scale (&gt;500 users)</option>
-                              </select>
-                            </div>
+                    <!-- Performance Profile Selector - Modern Cards -->
+                    <div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-xl shadow-sm overflow-hidden">
+                      <!-- Header -->
+                      <div class="px-6 py-4 border-b border-blue-200 dark:border-blue-800 bg-white/50 dark:bg-gray-900/50">
+                        <div class="flex items-center space-x-3">
+                          <div class="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
+                            <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
                           </div>
-                          <div class="mt-3 flex items-center justify-between">
-                            <span v-if="profileRecommendation" class="text-xs text-blue-700 dark:text-blue-300">
-                              {{ profileRecommendation }}
-                            </span>
+                          <div>
+                            <h4 class="text-base font-semibold text-gray-900 dark:text-white">
+                              Performance Profile Templates
+                            </h4>
+                            <p class="text-xs text-gray-600 dark:text-gray-400">
+                              Optimized sysctl parameters for different scales
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Content -->
+                      <div class="px-6 py-5 space-y-5">
+                        <!-- Profile Cards Selection -->
+                        <div class="grid grid-cols-3 gap-3">
+                          <!-- Small Scale Card -->
+                          <button
+                            @click="selectedProfile = 'small_scale'; updateProfileRecommendation()"
+                            type="button"
+                            :class="[
+                              'relative p-4 rounded-lg border-2 transition-all duration-200 text-left',
+                              selectedProfile === 'small_scale'
+                                ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 shadow-md'
+                                : 'border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-700 bg-white dark:bg-gray-800/50'
+                            ]"
+                          >
+                            <div class="flex flex-col space-y-2">
+                              <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                  Small
+                                </span>
+                                <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
+                                  <CheckCircleIcon class="w-4 h-4 text-white" />
+                                </div>
+                              </div>
+                              <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                &lt;100
+                              </div>
+                              <div class="text-xs text-gray-600 dark:text-gray-400">
+                                Users
+                              </div>
+                            </div>
+                          </button>
+
+                          <!-- Medium Scale Card -->
+                          <button
+                            @click="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
+                            type="button"
+                            :class="[
+                              'relative p-4 rounded-lg border-2 transition-all duration-200 text-left',
+                              selectedProfile === 'medium_scale'
+                                ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/40 shadow-md'
+                                : 'border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white dark:bg-gray-800/50'
+                            ]"
+                          >
+                            <div class="flex flex-col space-y-2">
+                              <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                  Medium
+                                </span>
+                                <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center">
+                                  <CheckCircleIcon class="w-4 h-4 text-white" />
+                                </div>
+                              </div>
+                              <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                100-500
+                              </div>
+                              <div class="text-xs text-gray-600 dark:text-gray-400">
+                                Users
+                              </div>
+                            </div>
+                          </button>
+
+                          <!-- Large Scale Card -->
+                          <button
+                            @click="selectedProfile = 'large_scale'; updateProfileRecommendation()"
+                            type="button"
+                            :class="[
+                              'relative p-4 rounded-lg border-2 transition-all duration-200 text-left',
+                              selectedProfile === 'large_scale'
+                                ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/40 shadow-md'
+                                : 'border-gray-200 dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-700 bg-white dark:bg-gray-800/50'
+                            ]"
+                          >
+                            <div class="flex flex-col space-y-2">
+                              <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                                  Large
+                                </span>
+                                <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-purple-500 flex items-center justify-center">
+                                  <CheckCircleIcon class="w-4 h-4 text-white" />
+                                </div>
+                              </div>
+                              <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                                500+
+                              </div>
+                              <div class="text-xs text-gray-600 dark:text-gray-400">
+                                Users
+                              </div>
+                            </div>
+                          </button>
+                        </div>
+
+                        <!-- Expected Users Input with Stepper -->
+                        <div class="bg-white dark:bg-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                            Expected User Count
+                          </label>
+                          <div class="flex items-center space-x-3">
                             <button
-                              @click="loadProfileTemplate"
+                              @click="expectedUserCount = Math.max(1, expectedUserCount - 10)"
                               type="button"
-                              class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-md shadow-sm transition-colors"
+                              class="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                             >
-                              <svg class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                              <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
                               </svg>
-                              Load Profile
+                            </button>
+                            <input
+                              v-model.number="expectedUserCount"
+                              type="number"
+                              min="1"
+                              step="10"
+                              class="flex-1 text-center text-lg font-semibold rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-gray-900 dark:text-white focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                            />
+                            <button
+                              @click="expectedUserCount += 10"
+                              type="button"
+                              class="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                            >
+                              <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                              </svg>
                             </button>
                           </div>
+                          <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'">
+                            {{ profileRecommendation }}
+                          </p>
                         </div>
+
+                        <!-- Load Profile Button -->
+                        <button
+                          @click="loadProfileTemplate"
+                          type="button"
+                          class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-lg shadow-md hover:shadow-lg transition-all duration-200"
+                        >
+                          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                          </svg>
+                          Load Profile Template
+                          <span class="px-2 py-0.5 text-xs font-medium bg-white/20 rounded-full">
+                            50+ params
+                          </span>
+                        </button>
                       </div>
                     </div>
 
