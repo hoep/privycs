@@ -110,3 +110,55 @@ func (w *WebSocketAgent) handleEncryptionKey(msg GatewayMessage) {
 	// Notify WireGuard monitor that encryption key is available
 	w.notifyEncryptionKeyAvailable()
 }
+
+// handleConfigUpdate handles configuration updates pushed from gateway
+func (w *WebSocketAgent) handleConfigUpdate(msg GatewayMessage) {
+	module, ok := msg.Data["module"].(string)
+	if !ok {
+		log.Printf("[ERROR] Config update missing module field")
+		return
+	}
+
+	config, ok := msg.Data["config"].(map[string]interface{})
+	if !ok {
+		log.Printf("[ERROR] Config update missing config field")
+		return
+	}
+
+	log.Printf("[INFO] Received config update for module: %s", module)
+
+	// Handle different module types
+	switch module {
+	case "endpoint":
+		w.handleEndpointConfigUpdate(config)
+	default:
+		log.Printf("[WARNING] Unknown config module: %s", module)
+	}
+}
+
+// handleEndpointConfigUpdate applies endpoint configuration from gateway
+func (w *WebSocketAgent) handleEndpointConfigUpdate(config map[string]interface{}) {
+	// Extract endpoint configuration
+	publicIPv4, _ := config["public_ipv4"].(string)
+	publicIPv6, _ := config["public_ipv6"].(string)
+	publicFQDN, _ := config["public_fqdn"].(string)
+	endpointPreference, _ := config["endpoint_preference"].(string)
+	managedByGateway, _ := config["managed_by_gateway"].(bool)
+
+	log.Printf("[INFO] Applying endpoint configuration - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s, Managed: %v",
+		publicIPv4, publicIPv6, publicFQDN, endpointPreference, managedByGateway)
+
+	// Store configuration in agent's state to prevent auto-detection override
+	w.mutex.Lock()
+	if w.config.EndpointConfig == nil {
+		w.config.EndpointConfig = make(map[string]interface{})
+	}
+	w.config.EndpointConfig["public_ipv4"] = publicIPv4
+	w.config.EndpointConfig["public_ipv6"] = publicIPv6
+	w.config.EndpointConfig["public_fqdn"] = publicFQDN
+	w.config.EndpointConfig["endpoint_preference"] = endpointPreference
+	w.config.EndpointConfig["managed_by_gateway"] = managedByGateway
+	w.mutex.Unlock()
+
+	log.Printf("[SUCCESS] Endpoint configuration applied and stored - auto-detection will be skipped")
+}

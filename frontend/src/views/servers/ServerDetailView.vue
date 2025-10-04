@@ -108,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   ServerIcon,
@@ -177,7 +177,27 @@ const loadServerData = async () => {
   }
 }
 
+const handleEndpointConfigUpdate = (event) => {
+  if (event.detail.agentId === serverId.value) {
+    // Update serverData immediately with the new values
+    serverData.value = {
+      ...serverData.value,
+      public_ipv4: event.detail.public_ipv4,
+      public_ipv6: event.detail.public_ipv6,
+      public_fqdn: event.detail.public_fqdn,
+      endpoint_preference: event.detail.endpoint_preference
+    }
+  }
+}
+
 onMounted(() => {
   loadServerData()
+  // Listen for endpoint configuration updates
+  window.addEventListener('endpoint-config-updated', handleEndpointConfigUpdate)
+})
+
+onUnmounted(() => {
+  // Cleanup event listener
+  window.removeEventListener('endpoint-config-updated', handleEndpointConfigUpdate)
 })
 </script>

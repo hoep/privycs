@@ -70,11 +70,32 @@ export function useToast() {
     })
   }
 
+  // Convenience helpers for common toast types
+  const success = (message, duration = 5000) => {
+    return showToast(message, 'success', duration)
+  }
+
+  const error = (message, duration = 5000) => {
+    return showToast(message, 'error', duration)
+  }
+
+  const warning = (message, duration = 5000) => {
+    return showToast(message, 'warning', duration)
+  }
+
+  const info = (message, duration = 5000) => {
+    return showToast(message, 'info', duration)
+  }
+
   return {
     toasts: readonly(toasts),
     addToast,
     showToast,
     removeToast,
-    clearAllToasts
+    clearAllToasts,
+    success,
+    error,
+    warning,
+    info
   }
 }

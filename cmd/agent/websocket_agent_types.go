@@ -19,6 +19,7 @@ type WebSocketAgent struct {
 	statusCh      chan interface{}
 	mutex         sync.RWMutex
 	writeMutex    sync.Mutex
+	connectMutex  sync.Mutex // Prevents concurrent reconnection attempts
 }
 
 // GatewayClientConfig configuration for gateway connection
@@ -33,6 +34,7 @@ type GatewayClientConfig struct {
 	SkipTLSVerify     bool
 	ReconnectInterval time.Duration
 	HeartbeatInterval time.Duration
+	EndpointConfig    map[string]interface{} // Stores endpoint configuration from gateway
 }
 
 // GatewayMessage represents messages sent to/from gateway

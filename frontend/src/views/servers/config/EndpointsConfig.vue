@@ -105,6 +105,9 @@
 import { ref, onMounted } from 'vue'
 import { InformationCircleIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
+import { useToast } from '@/composables/useToast'
+
+const toast = useToast()
 
 const props = defineProps<{
   serverId: string
@@ -147,10 +150,22 @@ const saveConfiguration = async () => {
         endpoint_preference: endpoints.value.preference || 'auto'
       }
     })
-    alert('Configuration saved successfully!')
+
+    // Emit event to notify parent component to refresh server data
+    window.dispatchEvent(new CustomEvent('endpoint-config-updated', {
+      detail: {
+        agentId: props.serverId,
+        public_ipv4: endpoints.value.ipv4,
+        public_ipv6: endpoints.value.ipv6,
+        public_fqdn: endpoints.value.fqdn,
+        endpoint_preference: endpoints.value.preference
+      }
+    }))
+
+    toast.success('Configuration saved successfully!')
   } catch (error) {
     console.error('Failed to save configuration:', error)
-    alert('Failed to save configuration: ' + (error.message || 'Unknown error'))
+    toast.error('Failed to save configuration: ' + (error.message || 'Unknown error'))
   } finally {
     isSaving.value = false
   }

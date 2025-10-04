@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"os"
 	"runtime"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
-	"github.com/shirou/gopsutil/v3/host"
 	"github.com/shirou/gopsutil/v3/load"
 	"github.com/shirou/gopsutil/v3/mem"
 	"github.com/shirou/gopsutil/v3/net"
@@ -21,9 +23,24 @@ type SystemMetrics struct {
 	MemoryTotal   int64
 	DiskUsage     float64
 	DiskTotal     int64
-	LoadAverage   float64
+	LoadAverage   float64 // Load1 for backward compatibility
+	LoadAvg1m     float64
+	LoadAvg5m     float64
+	LoadAvg15m    float64
 	ProcessCount  int
 	UptimeSeconds int64
+
+	// System Information
+	OSName             string
+	OSVersion          string
+	KernelVersion      string
+	Architecture       string
+	CPUModel           string
+	CPUCores           int
+	CPUThreads         int
+	PrimaryInterface   string
+	RootDiskUsageGB    float64
+	RootDiskTotalGB    float64
 }
 
 // NetworkMetric represents network interface metrics
@@ -63,10 +80,13 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 		metrics.DiskTotal = int64(diskInfo.Total)
 	}
 
-	// Load average
+	// Load average (1min, 5min, 15min)
 	loadInfo, err := load.AvgWithContext(ctx)
 	if err == nil {
-		metrics.LoadAverage = loadInfo.Load1
+		metrics.LoadAverage = loadInfo.Load1 // Backward compatibility
+		metrics.LoadAvg1m = loadInfo.Load1
+		metrics.LoadAvg5m = loadInfo.Load5
+		metrics.LoadAvg15m = loadInfo.Load15
 	}
 
 	// Process count
@@ -75,15 +95,95 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 		metrics.ProcessCount = len(processes)
 	}
 
-	// System uptime
-	hostInfo, err := host.InfoWithContext(ctx)
+	// System uptime - read directly from /proc/uptime for accuracy
+	uptimeData, err := os.ReadFile("/proc/uptime")
 	if err == nil {
-		metrics.UptimeSeconds = int64(hostInfo.Uptime)
+		// /proc/uptime format: "uptime_seconds idle_seconds"
+		parts := strings.Fields(string(uptimeData))
+		if len(parts) > 0 {
+			if uptimeFloat, err := strconv.ParseFloat(parts[0], 64); err == nil {
+				metrics.UptimeSeconds = int64(uptimeFloat)
+			}
+		}
 	}
 
-	// Network connections
+	// Collect static system information (these rarely change, so we collect them every time for simplicity)
+	c.collectStaticSystemInfo(metrics)
 
 	return metrics
+}
+
+// collectStaticSystemInfo collects static system information
+func (c *WSMetricsCollector) collectStaticSystemInfo(metrics *SystemMetrics) {
+	// OS Information from /etc/os-release
+	if osData, err := os.ReadFile("/etc/os-release"); err == nil {
+		lines := strings.Split(string(osData), "\n")
+		for _, line := range lines {
+			if strings.HasPrefix(line, "PRETTY_NAME=") {
+				metrics.OSName = strings.Trim(strings.TrimPrefix(line, "PRETTY_NAME="), "\"")
+			} else if strings.HasPrefix(line, "VERSION=") {
+				metrics.OSVersion = strings.Trim(strings.TrimPrefix(line, "VERSION="), "\"")
+			}
+		}
+	}
+
+	// Kernel Version
+	if unameData, err := os.ReadFile("/proc/version"); err == nil {
+		parts := strings.Fields(string(unameData))
+		if len(parts) >= 3 {
+			metrics.KernelVersion = parts[2]
+		}
+	}
+
+	// Architecture
+	metrics.Architecture = runtime.GOARCH
+
+	// CPU Information from /proc/cpuinfo
+	if cpuData, err := os.ReadFile("/proc/cpuinfo"); err == nil {
+		lines := strings.Split(string(cpuData), "\n")
+		physicalCores := make(map[string]bool)
+		logicalCores := 0
+
+		for _, line := range lines {
+			if strings.HasPrefix(line, "model name") && metrics.CPUModel == "" {
+				parts := strings.Split(line, ":")
+				if len(parts) == 2 {
+					metrics.CPUModel = strings.TrimSpace(parts[1])
+				}
+			} else if strings.HasPrefix(line, "physical id") {
+				parts := strings.Split(line, ":")
+				if len(parts) == 2 {
+					physicalCores[strings.TrimSpace(parts[1])] = true
+				}
+			} else if strings.HasPrefix(line, "processor") {
+				logicalCores++
+			}
+		}
+		metrics.CPUCores = len(physicalCores)
+		if metrics.CPUCores == 0 {
+			metrics.CPUCores = runtime.NumCPU() // Fallback
+		}
+		metrics.CPUThreads = logicalCores
+		if metrics.CPUThreads == 0 {
+			metrics.CPUThreads = runtime.NumCPU() // Fallback
+		}
+	}
+
+	// Primary Network Interface (first non-loopback interface with IP)
+	if interfaces, err := net.Interfaces(); err == nil {
+		for _, iface := range interfaces {
+			if iface.Name != "lo" && len(iface.Addrs) > 0 {
+				metrics.PrimaryInterface = iface.Name
+				break
+			}
+		}
+	}
+
+	// Root Disk Usage
+	if diskInfo, err := disk.Usage("/"); err == nil {
+		metrics.RootDiskUsageGB = float64(diskInfo.Used) / (1024 * 1024 * 1024)
+		metrics.RootDiskTotalGB = float64(diskInfo.Total) / (1024 * 1024 * 1024)
+	}
 }
 
 // collectNetworkMetrics collects network interface metrics

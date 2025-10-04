@@ -15,7 +15,13 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 	defer g.agentsMutex.Unlock()
 
 	// Check if agent is already registered
-	_, alreadyRegistered := g.agents[agent.ID]
+	oldAgent, alreadyRegistered := g.agents[agent.ID]
+
+	// If there's an old connection, close it gracefully before replacing
+	if alreadyRegistered && oldAgent != nil && oldAgent.Conn != nil {
+		logger.Debug("Closing old connection for agent %s before registering new one", agent.ID)
+		oldAgent.Conn.Close()
+	}
 
 	g.agents[agent.ID] = agent
 
@@ -33,8 +39,12 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 			g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
 		}
 
-		// Distribute encryption key to newly registered agent
-		go g.distributeEncryptionKeyToAgent(agent)
+		// Distribute encryption key to newly registered agent with delay
+		// to ensure connection is fully established
+		go func() {
+			time.Sleep(200 * time.Millisecond)
+			g.distributeEncryptionKeyToAgent(agent)
+		}()
 	} else {
 		// Agent re-authenticating or updating connection
 		logger.Debug("Agent re-registered (already connected) - ID=%s", agent.ID)

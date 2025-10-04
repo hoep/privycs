@@ -12,11 +12,16 @@ import (
 
 // connect establishes WebSocket connection to gateway
 func (w *WebSocketAgent) connect() error {
-	// log.Printf("Connecting to gateway: %s", w.config.GatewayURL)
+	// Prevent concurrent connection attempts
+	w.connectMutex.Lock()
+	defer w.connectMutex.Unlock()
+
+	log.Printf("DEBUG: connect() STARTING - URL: %s", w.config.GatewayURL)
 
 	// Parse URL
 	u, err := url.Parse(w.config.GatewayURL)
 	if err != nil {
+		log.Printf("DEBUG: connect() FAILED - invalid URL: %v", err)
 		return fmt.Errorf("invalid gateway URL: %w", err)
 	}
 
@@ -37,27 +42,33 @@ func (w *WebSocketAgent) connect() error {
 		HandshakeTimeout: 45 * time.Second,
 	}
 
+	log.Printf("DEBUG: connect() - Dialing WebSocket...")
 	// Connect to gateway
 	conn, _, err := dialer.Dial(u.String(), nil)
 	if err != nil {
+		log.Printf("DEBUG: connect() FAILED - Dial error: %v", err)
 		return fmt.Errorf("failed to connect to gateway: %w", err)
 	}
 
+	log.Printf("DEBUG: connect() - WebSocket connected, setting conn...")
 	w.mutex.Lock()
 	w.conn = conn
 	w.mutex.Unlock()
 
-	// log.Println("Connected to gateway, sending authentication...")
+	log.Println("DEBUG: connect() - Sending authentication...")
 
 	// Send authentication
 	if err := w.authenticate(); err != nil {
+		log.Printf("DEBUG: connect() FAILED - Auth error: %v", err)
 		conn.Close()
 		return err
 	}
 
+	log.Println("DEBUG: connect() - Starting messageHandler goroutine...")
 	// Start message handler
 	go w.messageHandler()
 
+	log.Println("DEBUG: connect() COMPLETED successfully")
 	return nil
 }
 
@@ -78,8 +89,9 @@ func (w *WebSocketAgent) authenticate() error {
 
 // messageHandler handles incoming messages from gateway
 func (w *WebSocketAgent) messageHandler() {
+	log.Printf("DEBUG: messageHandler STARTED for connection")
 	defer func() {
-		// log.Println("Message handler stopped")
+		log.Println("DEBUG: messageHandler STOPPED - triggering reconnect")
 		w.reconnectCh <- true
 	}()
 
@@ -91,16 +103,18 @@ func (w *WebSocketAgent) messageHandler() {
 
 		// Check for nil connection to prevent panic
 		if conn == nil {
-			log.Printf("WebSocket connection is nil, returning from messageHandler")
+			log.Printf("DEBUG: messageHandler EXIT - connection is nil")
 			return
 		}
 
 		var msg GatewayMessage
 		err := conn.ReadJSON(&msg)
 		if err != nil {
-			// log.Printf("Failed to read message from gateway: %v", err)
+			log.Printf("DEBUG: messageHandler EXIT - ReadJSON error: %v", err)
 			return
 		}
+
+		log.Printf("DEBUG: messageHandler received message type: %s", msg.Type)
 
 		// Process message based on type
 		switch msg.Type {
@@ -114,8 +128,10 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleConfig(msg)
 		case "encryption_key":
 			w.handleEncryptionKey(msg)
+		case "config_update":
+			w.handleConfigUpdate(msg)
 		default:
-			// log.Printf("Unknown message type from gateway: %s", msg.Type)
+			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
 		}
 	}
 }

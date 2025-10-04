@@ -79,95 +79,231 @@
       </div>
     </div>
 
-    <!-- Active Interfaces Section -->
+    <!-- System Information -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Interfaces</h3>
-        <router-link
-          :to="`/servers/${serverId}/config/vpn`"
-          class="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium"
-        >
-          Manage Interfaces →
-        </router-link>
+      <div class="flex items-center space-x-3 mb-6">
+        <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+          <svg class="h-5 w-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">System Information</h3>
+          <p class="text-sm text-gray-500 dark:text-gray-400">Server configuration and status</p>
+        </div>
       </div>
 
-      <div v-if="interfaces.length === 0" class="text-center py-12">
-        <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
-        <h4 class="mt-4 text-sm font-medium text-gray-900 dark:text-white">No active interfaces</h4>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-          Configure VPN interfaces in the Configuration tab
-        </p>
-      </div>
-
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div
-          v-for="iface in interfaces"
-          :key="iface.name"
-          class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600"
-        >
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center space-x-2">
-              <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-              <h4 class="font-semibold text-gray-900 dark:text-white">{{ iface.name }}</h4>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+        <!-- Agent Details -->
+        <div class="space-y-4">
+          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Agent Details</h4>
+          <div class="space-y-3">
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Agent ID</span>
+              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">{{ serverId }}</p>
             </div>
-            <span class="text-xs px-2 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
-              {{ iface.type || 'WireGuard' }}
-            </span>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Hostname</span>
+              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                {{ serverData.agent_hostname || 'N/A' }}
+              </p>
+            </div>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Status</span>
+              <div class="mt-1">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
+                  <div class="w-1.5 h-1.5 bg-green-500 rounded-full mr-1.5"></div>
+                  {{ serverData.status || 'Unknown' }}
+                </span>
+              </div>
+            </div>
           </div>
-          <div class="space-y-2 text-sm">
-            <div class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">Address:</span>
-              <span class="text-gray-900 dark:text-white font-mono">{{ iface.address }}</span>
+        </div>
+
+        <!-- Hardware & Software -->
+        <div class="space-y-4">
+          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Hardware & Software</h4>
+          <div class="space-y-3">
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Operating System</span>
+              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                {{ systemMetrics.os_name || 'N/A' }}
+              </p>
+              <p v-if="systemMetrics.os_version" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {{ systemMetrics.os_version }}
+              </p>
             </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500 dark:text-gray-400">Listen Port:</span>
-              <span class="text-gray-900 dark:text-white">{{ iface.listen_port }}</span>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Kernel</span>
+              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1">
+                {{ systemMetrics.kernel_version || 'N/A' }}
+              </p>
+            </div>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Architecture</span>
+              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                {{ systemMetrics.architecture || 'N/A' }}
+              </p>
+            </div>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">CPU</span>
+              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1 truncate" :title="systemMetrics.cpu_model">
+                {{ systemMetrics.cpu_model || 'N/A' }}
+              </p>
+              <p v-if="systemMetrics.cpu_cores || systemMetrics.cpu_threads" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {{ systemMetrics.cpu_cores || 0 }} cores / {{ systemMetrics.cpu_threads || 0 }} threads
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Network Configuration -->
+        <div class="space-y-4">
+          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Network</h4>
+          <div class="space-y-3">
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Public IPv4</span>
+              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1">
+                {{ serverData.public_ipv4 || 'N/A' }}
+              </p>
+            </div>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Public IPv6</span>
+              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1 truncate" :title="serverData.public_ipv6">
+                {{ serverData.public_ipv6 || 'N/A' }}
+              </p>
+            </div>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">FQDN</span>
+              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1 truncate" :title="serverData.public_fqdn">
+                {{ serverData.public_fqdn || 'N/A' }}
+              </p>
+            </div>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Primary Interface</span>
+              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1">
+                {{ systemMetrics.primary_interface || 'N/A' }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- System Resources -->
+        <div class="space-y-4">
+          <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider">System Resources</h4>
+          <div class="space-y-3">
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Uptime</span>
+              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                {{ formatUptime(systemMetrics.uptime_seconds) }}
+              </p>
+            </div>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Load Average</span>
+              <p class="text-sm font-mono text-gray-900 dark:text-white mt-1">
+                {{ formatNumber(systemMetrics.load_avg_1m) }} / {{ formatNumber(systemMetrics.load_avg_5m) }} / {{ formatNumber(systemMetrics.load_avg_15m) }}
+              </p>
+            </div>
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Processes</span>
+              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                {{ systemMetrics.processes || '0' }} running
+              </p>
+            </div>
+            <div v-if="systemMetrics.root_disk_total_gb">
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Root Disk</span>
+              <p class="text-sm font-medium text-gray-900 dark:text-white mt-1">
+                {{ formatNumber(systemMetrics.root_disk_usage_gb) }} GB / {{ formatNumber(systemMetrics.root_disk_total_gb) }} GB
+              </p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {{ formatNumber((systemMetrics.root_disk_usage_gb / systemMetrics.root_disk_total_gb) * 100) }}% used
+              </p>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- System Information -->
+    <!-- Active Interfaces Section -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-      <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">System Information</h3>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="space-y-3">
-          <div>
-            <span class="text-sm text-gray-500 dark:text-gray-400">Agent ID</span>
-            <p class="text-sm font-mono text-gray-900 dark:text-white">{{ serverId }}</p>
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center space-x-3">
+          <div class="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+            <GlobeAltIcon class="h-5 w-5 text-purple-600 dark:text-purple-400" />
           </div>
           <div>
-            <span class="text-sm text-gray-500 dark:text-gray-400">Hostname</span>
-            <p class="text-sm font-medium text-gray-900 dark:text-white">
-              {{ serverData.agent_hostname || 'N/A' }}
-            </p>
-          </div>
-          <div>
-            <span class="text-sm text-gray-500 dark:text-gray-400">Status</span>
-            <p class="text-sm font-medium text-gray-900 dark:text-white capitalize">
-              {{ serverData.status || 'Unknown' }}
-            </p>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Interfaces</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400">{{ interfaces.length }} VPN interface{{ interfaces.length !== 1 ? 's' : '' }} configured</p>
           </div>
         </div>
-        <div class="space-y-3">
-          <div>
-            <span class="text-sm text-gray-500 dark:text-gray-400">Public IPv4</span>
-            <p class="text-sm font-mono text-gray-900 dark:text-white">
-              {{ serverData.public_ipv4 || 'N/A' }}
-            </p>
+        <router-link
+          to="/interfaces"
+          class="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium flex items-center space-x-1"
+        >
+          <span>Manage</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </router-link>
+      </div>
+
+      <div v-if="interfaces.length === 0" class="text-center py-12">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-700 mb-4">
+          <GlobeAltIcon class="h-8 w-8 text-gray-400" />
+        </div>
+        <h4 class="text-sm font-medium text-gray-900 dark:text-white">No active interfaces</h4>
+        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+          Configure VPN interfaces in the Configuration tab
+        </p>
+      </div>
+
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div
+          v-for="iface in interfaces"
+          :key="iface.name"
+          class="group relative bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-700/50 dark:to-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600 hover:border-purple-300 dark:hover:border-purple-600 transition-all duration-200"
+        >
+          <div class="flex items-start justify-between mb-3">
+            <div class="flex items-center space-x-3">
+              <div class="relative">
+                <div class="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
+                  <GlobeAltIcon class="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                </div>
+                <div class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full animate-pulse border-2 border-white dark:border-gray-800"></div>
+              </div>
+              <div>
+                <h4 class="font-semibold text-gray-900 dark:text-white">{{ iface.name }}</h4>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">
+                  {{ iface.type || 'WireGuard' }}
+                </span>
+              </div>
+            </div>
           </div>
-          <div>
-            <span class="text-sm text-gray-500 dark:text-gray-400">Public IPv6</span>
-            <p class="text-sm font-mono text-gray-900 dark:text-white">
-              {{ serverData.public_ipv6 || 'N/A' }}
-            </p>
-          </div>
-          <div>
-            <span class="text-sm text-gray-500 dark:text-gray-400">FQDN</span>
-            <p class="text-sm font-mono text-gray-900 dark:text-white">
-              {{ serverData.public_fqdn || 'N/A' }}
-            </p>
+          <div class="space-y-3">
+            <div>
+              <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Addresses</span>
+              <div class="mt-1.5 space-y-1">
+                <template v-if="Array.isArray(iface.address)">
+                  <div v-for="(addr, idx) in iface.address" :key="idx"
+                    class="text-xs font-mono text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded inline-block mr-1 mb-1">
+                    {{ addr }}
+                  </div>
+                </template>
+                <div v-else class="text-xs font-mono text-gray-900 dark:text-white bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded inline-block">
+                  {{ iface.address }}
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-gray-200 dark:border-gray-600">
+              <div>
+                <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Port</span>
+                <p class="text-sm font-semibold text-gray-900 dark:text-white mt-1">{{ iface.listen_port }}</p>
+              </div>
+              <div>
+                <span class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide">Peers</span>
+                <p class="text-sm font-semibold text-gray-900 dark:text-white mt-1">{{ iface.peer_count || 0 }}</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -201,6 +337,25 @@ const cpuHistory = ref<number[]>([])
 const memoryHistory = ref<number[]>([])
 const rxHistory = ref<number[]>([])
 const txHistory = ref<number[]>([])
+
+// System metrics for display
+const systemMetrics = ref({
+  uptime_seconds: 0,
+  load_avg_1m: 0,
+  load_avg_5m: 0,
+  load_avg_15m: 0,
+  processes: 0,
+  os_name: '',
+  os_version: '',
+  kernel_version: '',
+  architecture: '',
+  cpu_model: '',
+  cpu_cores: 0,
+  cpu_threads: 0,
+  primary_interface: '',
+  root_disk_usage_gb: 0,
+  root_disk_total_gb: 0
+})
 
 // RX history as negative values for chart display (below zero line)
 const rxHistoryNegative = computed(() => rxHistory.value.map(v => -v))
@@ -239,6 +394,21 @@ const formatBytesPerSec = (bytes: number): string => {
   }) + ' ' + sizes[i]
 }
 
+const formatUptime = (seconds: number): string => {
+  if (!seconds) return 'N/A'
+  const days = Math.floor(seconds / 86400)
+  const hours = Math.floor((seconds % 86400) / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+
+  if (days > 0) {
+    return `${days}d ${hours}h ${minutes}m`
+  } else if (hours > 0) {
+    return `${hours}h ${minutes}m`
+  } else {
+    return `${minutes}m`
+  }
+}
+
 // Load system metrics history from database (CPU, Memory - last 150 values for 5min window)
 const loadSystemMetrics = async () => {
   try {
@@ -249,6 +419,26 @@ const loadSystemMetrics = async () => {
       // Data is already in chronological order from API
       cpuHistory.value = result.data.map(d => d.cpu_usage_percent || 0)
       memoryHistory.value = result.data.map(d => d.memory_used_percent || 0)
+
+      // Get latest values for system info display
+      const latest = result.data[result.data.length - 1]
+      systemMetrics.value = {
+        uptime_seconds: latest.system_uptime_seconds || 0,
+        load_avg_1m: latest.system_load_avg_1m || 0,
+        load_avg_5m: latest.system_load_avg_5m || 0,
+        load_avg_15m: latest.system_load_avg_15m || 0,
+        processes: latest.system_processes || 0,
+        os_name: latest.os_name || '',
+        os_version: latest.os_version || '',
+        kernel_version: latest.kernel_version || '',
+        architecture: latest.architecture || '',
+        cpu_model: latest.cpu_model || '',
+        cpu_cores: latest.cpu_cores || 0,
+        cpu_threads: latest.cpu_threads || 0,
+        primary_interface: latest.primary_interface || '',
+        root_disk_usage_gb: latest.root_disk_usage_gb || 0,
+        root_disk_total_gb: latest.root_disk_total_gb || 0
+      }
     }
   } catch (error) {
     console.error('Failed to load system metrics:', error)

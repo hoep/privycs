@@ -208,8 +208,11 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 				memory_total_bytes, memory_used_bytes, memory_available_bytes, memory_used_percent,
 				network_total_rx_bytes, network_total_tx_bytes, network_active_connections, network_interfaces_count,
 				vpn_active_connections, vpn_total_peers, vpn_interfaces_count,
-				system_uptime_seconds, system_load_avg_1m, system_load_avg_5m, system_load_avg_15m, system_processes
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+				system_uptime_seconds, system_load_avg_1m, system_load_avg_5m, system_load_avg_15m, system_processes,
+				system_os_name, system_os_version, system_kernel_version, system_architecture,
+				system_cpu_model, system_cpu_cores_physical, system_cpu_threads_logical,
+				system_primary_interface, system_root_disk_usage_gb, system_root_disk_total_gb
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
 		`,
 			metric.Timestamp, agentID,
 			getDBFloat64Value(systemData, "cpu_usage", 0.0),
@@ -226,10 +229,20 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 			vpnTotalPeers,
 			vpnInterfaceCount,
 			getDBIntValue(systemData, "uptime_seconds", 0),
-			getDBFloat64Value(systemData, "load_average_1m", 0.0),
-			getDBFloat64Value(systemData, "load_average_5m", 0.0),
-			getDBFloat64Value(systemData, "load_average_15m", 0.0),
-			getDBIntValue(systemData, "process_count", 0))
+			getDBFloat64Value(systemData, "load_avg_1m", 0.0),
+			getDBFloat64Value(systemData, "load_avg_5m", 0.0),
+			getDBFloat64Value(systemData, "load_avg_15m", 0.0),
+			getDBIntValue(systemData, "process_count", 0),
+			getDBStringValue(systemData, "os_name", ""),
+			getDBStringValue(systemData, "os_version", ""),
+			getDBStringValue(systemData, "kernel_version", ""),
+			getDBStringValue(systemData, "architecture", ""),
+			getDBStringValue(systemData, "cpu_model", ""),
+			getDBIntValue(systemData, "cpu_cores", 0),
+			getDBIntValue(systemData, "cpu_threads", 0),
+			getDBStringValue(systemData, "primary_interface", ""),
+			getDBFloat64Value(systemData, "root_disk_usage_gb", 0.0),
+			getDBFloat64Value(systemData, "root_disk_total_gb", 0.0))
 
 		if err != nil {
 			return fmt.Errorf("failed to write system metric: %w", err)

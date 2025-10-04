@@ -50,9 +50,31 @@ func (r *PublicIPReporter) DetectAndReport() error {
 
 // reportToGateway sends public IPs to gateway via HTTP API
 func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
+	// First check if gateway already has endpoint configuration
+	// This prevents auto-detection from overwriting manual admin configuration
+	checkURL := fmt.Sprintf("%s/api/v1/agent/%s/config/endpoint", r.gatewayURL, r.agentID)
+	checkReq, _ := http.NewRequest("GET", checkURL, nil)
+	checkReq.Header.Set("User-Agent", "Privycs-Agent/2.0")
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	checkResp, err := client.Do(checkReq)
+
+	// If endpoint config exists and is managed by gateway, don't auto-report
+	if err == nil && checkResp.StatusCode == http.StatusOK {
+		defer checkResp.Body.Close()
+		var existingConfig map[string]interface{}
+		if json.NewDecoder(checkResp.Body).Decode(&existingConfig) == nil {
+			if managed, ok := existingConfig["managed_by_gateway"].(bool); ok && managed {
+				log.Println("[INFO] Endpoint configuration is managed by gateway - skipping auto-detection")
+				return nil
+			}
+		}
+	}
+
 	payload := map[string]interface{}{
 		"public_ipv4": ipv4,
 		"public_ipv6": ipv6,
+		"managed_by_gateway": false, // Auto-detected values
 	}
 
 	// Add hostname if available
@@ -84,10 +106,6 @@ func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
 
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Privycs-Agent/2.0")
-
-	client := &http.Client{
-		Timeout: 10 * time.Second,
-	}
 
 	resp, err := client.Do(req)
 	if err != nil {

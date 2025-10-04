@@ -536,7 +536,21 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 			network_total_rx_bytes,
 			network_total_tx_bytes,
 			vpn_active_connections,
-			system_uptime_seconds
+			system_uptime_seconds,
+			system_load_avg_1m,
+			system_load_avg_5m,
+			system_load_avg_15m,
+			system_processes,
+			COALESCE(system_os_name, ''),
+			COALESCE(system_os_version, ''),
+			COALESCE(system_kernel_version, ''),
+			COALESCE(system_architecture, ''),
+			COALESCE(system_cpu_model, ''),
+			COALESCE(system_cpu_cores_physical, 0),
+			COALESCE(system_cpu_threads_logical, 0),
+			COALESCE(system_primary_interface, ''),
+			COALESCE(system_root_disk_usage_gb, 0),
+			COALESCE(system_root_disk_total_gb, 0)
 		FROM system_metrics_timeseries
 		WHERE agent_id = $1
 		AND time >= NOW() - INTERVAL '10 minutes'
@@ -558,7 +572,21 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 		NetworkRxBytes    int64     `json:"network_rx_bytes"`
 		NetworkTxBytes    int64     `json:"network_tx_bytes"`
 		VPNConnections    int       `json:"vpn_connections"`
-		UptimeSeconds     int       `json:"uptime_seconds"`
+		UptimeSeconds     int       `json:"system_uptime_seconds"`
+		LoadAvg1m         float64   `json:"system_load_avg_1m"`
+		LoadAvg5m         float64   `json:"system_load_avg_5m"`
+		LoadAvg15m        float64   `json:"system_load_avg_15m"`
+		Processes         int       `json:"system_processes"`
+		OSName            string    `json:"os_name"`
+		OSVersion         string    `json:"os_version"`
+		KernelVersion     string    `json:"kernel_version"`
+		Architecture      string    `json:"architecture"`
+		CPUModel          string    `json:"cpu_model"`
+		CPUCores          int       `json:"cpu_cores"`
+		CPUThreads        int       `json:"cpu_threads"`
+		PrimaryInterface  string    `json:"primary_interface"`
+		RootDiskUsageGB   float64   `json:"root_disk_usage_gb"`
+		RootDiskTotalGB   float64   `json:"root_disk_total_gb"`
 	}
 
 	var metrics []SystemMetricPoint
@@ -572,6 +600,20 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 			&m.NetworkTxBytes,
 			&m.VPNConnections,
 			&m.UptimeSeconds,
+			&m.LoadAvg1m,
+			&m.LoadAvg5m,
+			&m.LoadAvg15m,
+			&m.Processes,
+			&m.OSName,
+			&m.OSVersion,
+			&m.KernelVersion,
+			&m.Architecture,
+			&m.CPUModel,
+			&m.CPUCores,
+			&m.CPUThreads,
+			&m.PrimaryInterface,
+			&m.RootDiskUsageGB,
+			&m.RootDiskTotalGB,
 		); err != nil {
 			continue
 		}

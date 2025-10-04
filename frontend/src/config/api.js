@@ -190,11 +190,19 @@ export const apiRequest = async (url, options = {}) => {
     }
 
     // Merge options but ensure headers are not overwritten
-    const { headers: optionsHeaders, ...restOptions } = options
-    const response = await fetch(fullUrl, {
+    // Convert 'data' to 'body' if present (axios-style API)
+    const { headers: optionsHeaders, data: requestData, ...restOptions } = options
+    const fetchOptions = {
       ...restOptions,
       headers
-    })
+    }
+
+    // If data is provided, stringify it to body
+    if (requestData !== undefined) {
+      fetchOptions.body = JSON.stringify(requestData)
+    }
+
+    const response = await fetch(fullUrl, fetchOptions)
 
     // Handle authentication failures - Auto-logout on token expiration
     if (response.status === 401) {
@@ -256,7 +264,28 @@ export const apiRequest = async (url, options = {}) => {
     }
 
     if (!response.ok) {
-      const error = new Error(`HTTP ${response.status}: ${response.statusText}`)
+      // Try to read error message from response body
+      let errorMessage = response.statusText
+      try {
+        const errorData = await response.json()
+        if (errorData.message) {
+          errorMessage = errorData.message
+        } else if (errorData.error) {
+          errorMessage = errorData.error
+        }
+      } catch (e) {
+        // If JSON parsing fails, try to read as text
+        try {
+          const errorText = await response.text()
+          if (errorText) {
+            errorMessage = errorText
+          }
+        } catch (textError) {
+          // Use statusText as fallback
+        }
+      }
+
+      const error = new Error(`HTTP ${response.status}: ${errorMessage}`)
       error.status = response.status
       throw error
     }

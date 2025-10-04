@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+
 	"github.com/gorilla/mux"
 )
 
@@ -83,10 +85,24 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleRollbackConfig))))).Methods("POST", "OPTIONS")
 
-	// Update agent public endpoints (IPv4, IPv6, FQDN)
+	// Update agent public endpoints (IPv4, IPv6, FQDN) - Admin UI
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/endpoints",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleUpdatePublicEndpoints))))).Methods("POST", "OPTIONS")
+
+	// Agent self-reporting public endpoints (Agent-facing, no auth required for agents)
+	router.HandleFunc("/api/v1/agent/{agent_id}/endpoints",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					http.HandlerFunc(g.handleAgentReportPublicEndpoints))))).Methods("POST", "OPTIONS")
+
+	// Agent checking endpoint configuration before auto-detection
+	router.HandleFunc("/api/v1/agent/{agent_id}/config/endpoint",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					http.HandlerFunc(g.handleGetEndpointConfig))))).Methods("GET", "OPTIONS")
 }

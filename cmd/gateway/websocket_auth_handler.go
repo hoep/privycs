@@ -55,9 +55,13 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 	}
 	agent.Conn.WriteJSON(response)
 
-	// If authentication successful, send log level configuration
+	// If authentication successful, send log level configuration after a small delay
+	// to ensure agent's message handler is ready
 	if success {
-		g.sendLogLevelConfig(agent)
+		go func() {
+			time.Sleep(100 * time.Millisecond)
+			g.sendLogLevelConfig(agent)
+		}()
 	}
 }
 

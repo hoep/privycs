@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -23,14 +24,20 @@ func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Req
 
 	var req UpdateEndpointsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		log.Printf("[ERROR] Failed to decode endpoint update request for agent %s: %v", agentID, err)
+		http.Error(w, "Invalid request body: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+
+	log.Printf("[INFO] Admin updating endpoints for agent %s - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s",
+		agentID, req.PublicIPv4, req.PublicIPv6, req.PublicFQDN, req.EndpointPreference)
 
 	g.updateEndpoints(w, agentID, &req)
 }
 
 // handleAgentReportPublicEndpoints allows agents to self-report their public IPs (Agent-facing)
+// IMPORTANT: This is ONLY called if agent checked /config/endpoint and got 404
+// If there's a managed config, agent won't even call this endpoint
 func (g *Gateway) handleAgentReportPublicEndpoints(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -41,10 +48,66 @@ func (g *Gateway) handleAgentReportPublicEndpoints(w http.ResponseWriter, r *htt
 		return
 	}
 
-	log.Printf("[INFO] Agent %s reporting public endpoints - IPv4: %s, IPv6: %s, FQDN: %s",
+	// Double-check: If there's a managed configuration, reject auto-report
+	// This is a safety net in case agent didn't check properly
+	db := g.dbManager.GetDB()
+	var desiredState string
+	err := db.QueryRow(`
+		SELECT desired_state
+		FROM agent_config_modules
+		WHERE agent_id = $1 AND module_name = 'endpoint'`,
+		agentID,
+	).Scan(&desiredState)
+
+	if err == nil {
+		// Managed config exists - check if it's managed by gateway
+		var existingConfig map[string]interface{}
+		if json.Unmarshal([]byte(desiredState), &existingConfig) == nil {
+			if managed, ok := existingConfig["managed_by_gateway"].(bool); ok && managed {
+				log.Printf("[WARNING] Agent %s tried to auto-report endpoints, but configuration is managed by gateway - REJECTING", agentID)
+				http.Error(w, "Endpoint configuration is managed by gateway - auto-detection not allowed", http.StatusForbidden)
+				return
+			}
+		}
+	}
+
+	log.Printf("[INFO] Agent %s reporting auto-detected public endpoints - IPv4: %s, IPv6: %s, FQDN: %s",
 		agentID, req.PublicIPv4, req.PublicIPv6, req.PublicFQDN)
 
 	g.updateEndpoints(w, agentID, &req)
+}
+
+// handleGetEndpointConfig returns endpoint configuration for agent (to check before auto-detection)
+func (g *Gateway) handleGetEndpointConfig(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	db := g.dbManager.GetDB()
+
+	// Try to get endpoint config from agent_config_modules first
+	var desiredState string
+	err := db.QueryRow(`
+		SELECT desired_state
+		FROM agent_config_modules
+		WHERE agent_id = $1 AND module_name = 'endpoint'`,
+		agentID,
+	).Scan(&desiredState)
+
+	if err == sql.ErrNoRows {
+		// No managed config exists - agent can auto-detect
+		http.Error(w, "No endpoint configuration found", http.StatusNotFound)
+		return
+	}
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to query endpoint config: %v", err)
+		http.Error(w, "Failed to query endpoint config", http.StatusInternalServerError)
+		return
+	}
+
+	// Return the desired state (which includes managed_by_gateway flag)
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(desiredState))
 }
 
 // updateEndpoints is the shared implementation for updating endpoints
@@ -76,11 +139,77 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 		return
 	}
 
+	// Write endpoint configuration to agent_config_modules for config stream
+	desiredStateJSON, err := json.Marshal(map[string]interface{}{
+		"public_ipv4":          req.PublicIPv4,
+		"public_ipv6":          req.PublicIPv6,
+		"public_fqdn":          req.PublicFQDN,
+		"endpoint_preference":  req.EndpointPreference,
+		"managed_by_gateway":   true,
+	})
+	if err != nil {
+		log.Printf("[ERROR] Failed to marshal endpoint config: %v", err)
+	}
+
+	_, err = db.Exec(`
+		INSERT INTO agent_config_modules (agent_id, module_name, module_version, desired_state, status, auto_apply)
+		VALUES ($1, 'endpoint', 1, $2, 'pending', true)
+		ON CONFLICT (agent_id, module_name)
+		DO UPDATE SET desired_state = EXCLUDED.desired_state,
+		              module_version = 1,
+		              status = 'pending',
+		              updated_at = NOW()`,
+		agentID, string(desiredStateJSON),
+	)
+	if err != nil {
+		log.Printf("[ERROR] Failed to insert/update agent_config_modules: %v", err)
+	} else {
+		log.Printf("[INFO] Successfully saved endpoint config to agent_config_modules for agent %s", agentID)
+	}
+
+	log.Printf("[INFO] Endpoint configuration updated for agent %s - pushing to agent via WebSocket", agentID)
+
+	// Push config update to agent via WebSocket
+	g.pushEndpointConfigToAgent(agentID, req)
+
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
-		"message": "Public endpoints updated successfully",
+		"message": "Public endpoints updated successfully and pushed to agent",
 	}); err != nil {
 		log.Printf("ERROR: Failed to encode response: %v", err)
+	}
+}
+
+// pushEndpointConfigToAgent sends endpoint configuration to agent via WebSocket
+func (g *Gateway) pushEndpointConfigToAgent(agentID string, req *UpdateEndpointsRequest) {
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists || agent == nil {
+		log.Printf("[WARNING] Agent %s not connected - config will be applied on next connect", agentID)
+		return
+	}
+
+	// Send config_update command to agent
+	configUpdate := GatewayMessage{
+		Type: "config_update",
+		Data: map[string]interface{}{
+			"module": "endpoint",
+			"config": map[string]interface{}{
+				"public_ipv4":         req.PublicIPv4,
+				"public_ipv6":         req.PublicIPv6,
+				"public_fqdn":         req.PublicFQDN,
+				"endpoint_preference": req.EndpointPreference,
+				"managed_by_gateway":  true,
+			},
+		},
+	}
+
+	if err := agent.SendCommand(configUpdate); err != nil {
+		log.Printf("[ERROR] Failed to send config update to agent %s: %v", agentID, err)
+	} else {
+		log.Printf("[INFO] Config update successfully pushed to agent %s via WebSocket", agentID)
 	}
 }
