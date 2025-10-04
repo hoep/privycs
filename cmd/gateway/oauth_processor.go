@@ -219,6 +219,19 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		return "", nil, fmt.Errorf("failed to generate JWT token: %w", err)
 	}
 
+	// Extract session ID from token claims
+	sessionID := ""
+	if g.jwtManager != nil {
+		claims, err := g.jwtManager.ValidateToken(token)
+		if err == nil && claims != nil {
+			sessionID = claims.SessionID
+		}
+	}
+
+	// Log user login event for activity tracking
+	clientIP := parseIPAddress("")
+	g.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
+
 	// Log successful OAuth authentication
 	log.Printf("OAuth authentication successful for user %s via provider %s", user.Email, provider.Name)
 

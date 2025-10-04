@@ -343,12 +343,17 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 
 		// Generate JWT token for the authenticated user
 		authService := api.gateway.authManager.GetAuthService()
-		token, refreshToken, _, err := authService.GenerateTokens(user, "", "", true, []string{"passkey"}, true)
+		token, refreshToken, sessionID, err := authService.GenerateTokens(user, "", "", true, []string{"passkey"}, true)
 		if err != nil {
 			log.Printf("ERROR: Failed to generate tokens for usernameless login: %v", err)
 			api.sendJSONError(w, "Failed to generate authentication tokens", http.StatusInternalServerError)
 			return
 		}
+
+		// Log user login event
+		clientIPStr := getClientIP(r)
+		clientIP := parseIPAddress(clientIPStr)
+		api.gateway.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
 
 		// Return successful authentication
 		response := map[string]interface{}{
@@ -422,18 +427,22 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	}
 
 	// Get client information
-	clientIP := getClientIP(r)
+	clientIPStr := getClientIP(r)
 	userAgent := r.UserAgent()
 
 	// Generate tokens with passkey authentication (highest security level)
 	accessToken, refreshToken, sessionID, err := api.gateway.authManager.GetAuthService().GenerateTokens(
-		user, clientIP, userAgent, true, []string{"passkey"}, true, // MFA verified, passkey used
+		user, clientIPStr, userAgent, true, []string{"passkey"}, true, // MFA verified, passkey used
 	)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate tokens after passkey login: %v", err)
 		api.sendJSONError(w, "Failed to generate authentication tokens", http.StatusInternalServerError)
 		return
 	}
+
+	// Log user login event
+	clientIP := parseIPAddress(clientIPStr)
+	api.gateway.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
 
 	// Return login response with tokens
 	response := map[string]interface{}{

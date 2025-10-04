@@ -10,7 +10,7 @@ import (
 // ActivityEvent represents a consolidated activity event (peer or interface)
 type ActivityEvent struct {
 	ID            string    `json:"id"`
-	Type          string    `json:"type"`           // "peer" or "interface"
+	Type          string    `json:"type"`           // "peer" or "interface" or "system"
 	EventType     string    `json:"event_type"`     // "connected", "disconnected", "start", "stop", etc.
 	InterfaceName string    `json:"interface_name"` // Always present
 	AgentID       string    `json:"agent_id"`       // Always present
@@ -24,6 +24,10 @@ type ActivityEvent struct {
 	// Interface specific fields
 	TriggeredBy string `json:"triggered_by,omitempty"`
 	Success     bool   `json:"success,omitempty"`
+	// System activity specific fields
+	ActorUsername string `json:"actor_username,omitempty"`
+	TargetName    string `json:"target_name,omitempty"`
+	Severity      string `json:"severity,omitempty"`
 }
 
 // HandleGetActivity returns consolidated activity events from peer_activity_events and interface_control_events
@@ -174,7 +178,9 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 			evt.TriggeredBy = triggeredBy
 			evt.Success = success
 		} else if evt.Type == "system" {
-			evt.TriggeredBy = actorUsername
+			evt.ActorUsername = actorUsername
+			evt.TargetName = targetName
+			evt.Severity = severity
 			evt.Success = success
 		}
 

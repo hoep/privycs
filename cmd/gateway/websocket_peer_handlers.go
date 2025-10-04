@@ -21,6 +21,26 @@ func (g *Gateway) storePeerActivityEvent(
 		return fmt.Errorf("database manager not available")
 	}
 
+	// For disconnect events, check if peer was connected in last 24h
+	// If peer was never seen connected in last 24h, suppress disconnect event
+	if eventType == "disconnected" {
+		var lastConnected time.Time
+		err := g.dbManager.GetDB().QueryRow(`
+			SELECT MAX(event_timestamp)
+			FROM peer_activity_events
+			WHERE peer_public_key = $1
+			  AND interface_name = $2
+			  AND event_type = 'connected'
+			  AND event_timestamp > NOW() - INTERVAL '24 hours'
+		`, peerPublicKey, interfaceName).Scan(&lastConnected)
+
+		if err != nil {
+			// No connection event in last 24h - suppress disconnect event
+			log.Printf("[DEBUG] gateway: Suppressed PEER_disconnected event for %s (no connection in last 24h)", peerPublicKey[:8])
+			return nil
+		}
+	}
+
 	// Generate event ID
 	eventID := fmt.Sprintf("%s_%s_%d", eventType, interfaceName, time.Now().UnixNano())
 
