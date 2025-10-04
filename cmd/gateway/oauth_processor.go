@@ -37,7 +37,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 	// Handle user registration or login
 	var userID string
 	if !userExists {
-		// Create new user from OAuth
+		// Create new user from OAuth (self-registration)
 		userID = generateID()
 
 		// Use proper name parsing: FirstName and LastName if available, otherwise split Name
@@ -63,28 +63,26 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 			lastName = ""
 		}
 
-		// Insert new user (session timeout will be set in user_settings)
+		// Self-registered OAuth users are created as inactive (admin must activate)
 		_, err = db.Exec(`
 			INSERT INTO users (id, email, first_name, last_name, role, is_active, created_at, last_login_at)
-			VALUES ($1, $2, $3, $4, 'user', true, NOW(), NOW())
+			VALUES ($1, $2, $3, $4, 'user', false, NOW(), NOW())
 		`, userID, userInfo.Email, firstName, lastName)
 
 		if err != nil {
 			return "", nil, fmt.Errorf("failed to create user: %w", err)
 		}
 
-		user = User{
-			ID:        userID,
-			Email:     userInfo.Email,
-			FirstName: firstName,
-			LastName:  lastName,
-			Role:      "user",
-			IsActive:  true,
-		}
+		// User created but inactive - admin must activate
+		log.Printf("New OAuth user %s created (inactive - requires admin activation)", userInfo.Email)
+
+		// Return error to prevent login until activated
+		return "", nil, fmt.Errorf("user account is pending approval")
 	} else {
 		// Check if user is active
 		if !user.IsActive {
-			return "", nil, fmt.Errorf("user account is disabled")
+			// Existing user but not yet activated - same as new user pending approval
+			return "", nil, fmt.Errorf("user account is pending approval")
 		}
 
 		// Update user's name from OAuth data if needed (same logic as new user creation)

@@ -304,6 +304,10 @@ func (g *Gateway) StartOAuthHandler(w http.ResponseWriter, r *http.Request) {
 		originalURL = "/dashboard" // Default redirect
 	}
 
+	// Check if this is a signup flow (requires prompt=login for OAuth providers)
+	mode := r.URL.Query().Get("mode")
+	isSignup := mode == "signup"
+
 	// Get client info for security
 	userAgent := r.Header.Get("User-Agent")
 	ipAddress := getClientIP(r)
@@ -316,8 +320,8 @@ func (g *Gateway) StartOAuthHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Build authorization URL
-	authURL := g.oauthService.BuildAuthURL(provider, state)
+	// Build authorization URL (with prompt=login for signup flow)
+	authURL := g.oauthService.BuildAuthURL(provider, state, isSignup)
 
 	// Redirect to OAuth provider
 	http.Redirect(w, r, authURL, http.StatusTemporaryRedirect)
@@ -418,6 +422,14 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		if err.Error() == "user account is disabled" {
 			http.Redirect(w, r, "/login?error=account_disabled&message=user+account+is+disabled", http.StatusTemporaryRedirect)
+			return
+		}
+		if err.Error() == "user account is pending approval" {
+			// Redirect to OAuth callback view with pending approval status
+			frontendURL := g.getFrontendURLFromConfig()
+			callbackURL := fmt.Sprintf("%s/oauth/callback?error=pending_approval", frontendURL)
+			log.Printf("OAuth Pending Approval: Redirecting to %s", callbackURL)
+			http.Redirect(w, r, callbackURL, http.StatusTemporaryRedirect)
 			return
 		}
 		http.Redirect(w, r, "/login?error=oauth_error&message=authentication_failed", http.StatusTemporaryRedirect)

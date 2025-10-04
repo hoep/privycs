@@ -279,15 +279,14 @@ const router = createRouter({
 
 // Navigation guards
 router.beforeEach(async (to, from, next) => {
-
-  // Initialize auth store only once
-  const authStore = useAuthStore()
-  if (!authStore.isInitialized) {
-    await authStore.initAuth()
-  }
-
   // Check if route requires authentication
   if (to.meta.requiresAuth) {
+    // Initialize auth store only for protected routes
+    const authStore = useAuthStore()
+    if (!authStore.isInitialized) {
+      await authStore.initAuth()
+    }
+
     // Simple token check - if token exists, allow access
     const hasToken = !!authStore.token || !!localStorage.getItem('auth-token')
 
@@ -296,7 +295,6 @@ router.beforeEach(async (to, from, next) => {
         name: 'Login',
         query: { redirect: to.fullPath }
       })
-    } else {
     }
   }
 

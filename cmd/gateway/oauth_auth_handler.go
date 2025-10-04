@@ -10,13 +10,21 @@ import (
 )
 
 // BuildAuthURL builds the OAuth authorization URL
-func (s *OAuthProviderService) BuildAuthURL(provider *OAuthProvider, state *OAuthState) string {
+func (s *OAuthProviderService) BuildAuthURL(provider *OAuthProvider, state *OAuthState, forcePrompt bool) string {
 	params := url.Values{}
 	params.Set("response_type", "code")
 	params.Set("client_id", provider.ClientID)
 	params.Set("redirect_uri", fmt.Sprintf("%s/api/v1/oauth/callback/%s", s.config.BaseURL, provider.ID))
 	params.Set("scope", strings.Join(provider.Scopes, " "))
 	params.Set("state", state.StateToken)
+
+	// Add prompt=login for signup flow to force re-authentication
+	// This prevents automatic re-authentication when user wants to sign up with a different account
+	if forcePrompt {
+		params.Set("prompt", "login")
+		// Also add max_age=0 to force fresh authentication
+		params.Set("max_age", "0")
+	}
 
 	// Add PKCE parameters
 	if state.CodeChallenge != "" {

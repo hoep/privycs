@@ -14,6 +14,27 @@
         </p>
       </div>
 
+      <!-- Pending Approval State -->
+      <div v-else-if="pendingApproval" class="p-6 text-center">
+        <div class="mx-auto mb-4 w-12 h-12 rounded-full bg-yellow-100 dark:bg-yellow-900/20 flex items-center justify-center">
+          <svg class="h-6 w-6 text-yellow-600 dark:text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-medium text-yellow-900 dark:text-yellow-100 mb-2">
+          Account Pending Approval
+        </h3>
+        <p class="text-sm text-yellow-700 dark:text-yellow-300 mb-4">
+          Your account has been created successfully and is pending admin approval. You will receive an email notification once your account is activated.
+        </p>
+        <button
+          @click="redirectToLogin"
+          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-500 hover:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
+        >
+          Back to Login
+        </button>
+      </div>
+
       <!-- Error State -->
       <div v-else-if="error" class="p-6 text-center">
         <div class="mx-auto mb-4 w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
@@ -70,6 +91,7 @@ const authStore = useAuthStore()
 const isLoading = ref(true)
 const error = ref('')
 const success = ref(false)
+const pendingApproval = ref(false)
 
 const redirectToLogin = () => {
   router.push('/login')
@@ -91,6 +113,24 @@ onMounted(async () => {
 
 
     if (errorParam) {
+      // Check for pending approval status
+      if (errorParam === 'pending_approval') {
+        // Clear any existing auth tokens/cookies to prevent auto-login
+        // DO NOT call authStore.logout() as it redirects to /login
+        localStorage.removeItem('auth-token')
+        localStorage.removeItem('auth-method')
+        localStorage.removeItem('refresh-token')
+        localStorage.removeItem('user')
+
+        // Clear auth store state directly without redirect
+        authStore.user = null
+        authStore.token = null
+        authStore.refreshToken = null
+
+        pendingApproval.value = true
+        isLoading.value = false
+        return
+      }
       throw new Error(decodeURIComponent(errorParam))
     }
 

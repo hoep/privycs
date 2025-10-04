@@ -223,7 +223,7 @@ func (s *UserManagementService) CreateUser(req UserCreateRequest) (*UserDetails,
 	// Generate user ID
 	userID := s.generateUserID(req.FirstName, req.LastName)
 
-	// Insert new user
+	// Insert new user (admin-created users are automatically active)
 	query := `
 		INSERT INTO users (
 			id, email, password_hash, role, first_name, last_name,

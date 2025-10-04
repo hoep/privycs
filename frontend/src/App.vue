@@ -3,12 +3,7 @@
     <!-- Main Layout -->
     <component :is="layoutComponent">
       <RouterView v-slot="{ Component, route }">
-        <Transition
-          :name="route.meta.transition || 'fade'"
-          mode="out-in"
-        >
-          <component :is="Component" />
-        </Transition>
+        <component :is="Component" v-if="Component" :key="route.path" />
       </RouterView>
     </component>
 

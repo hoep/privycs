@@ -396,6 +396,11 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(ae.HandleRefreshToken)))).Methods("POST", "OPTIONS")
 
+	router.HandleFunc("/api/v1/auth/register",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(ae.HandleRegister)))).Methods("POST", "OPTIONS")
+
 	router.HandleFunc("/api/v1/auth/status",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
@@ -484,5 +489,94 @@ func (ae *AuthEndpoints) sendErrorResponse(w http.ResponseWriter, statusCode int
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
+	json.NewEncoder(w).Encode(response)
+}
+
+// HandleRegister processes user self-registration
+func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		ae.sendMethodNotAllowed(w)
+		return
+	}
+
+	var registerReq struct {
+		Email     string `json:"email"`
+		Password  string `json:"password"`
+		FirstName string `json:"first_name"`
+		LastName  string `json:"last_name"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&registerReq); err != nil {
+		log.Printf("Register JSON decode error: %v", err)
+		ae.sendBadRequest(w, "Invalid JSON format")
+		return
+	}
+
+	// Validate input
+	if registerReq.Email == "" || registerReq.Password == "" || registerReq.FirstName == "" || registerReq.LastName == "" {
+		ae.sendBadRequest(w, "All fields are required")
+		return
+	}
+
+	// Check if user already exists
+	db := ae.gateway.connectionPool.GetDB()
+	var existingCount int
+	err := db.QueryRow("SELECT COUNT(*) FROM users WHERE email = $1", registerReq.Email).Scan(&existingCount)
+	if err != nil {
+		log.Printf("Database error checking existing user: %v", err)
+		ae.sendInternalError(w, "Registration failed")
+		return
+	}
+	if existingCount > 0 {
+		ae.sendBadRequest(w, "User with this email already exists")
+		return
+	}
+
+	// Hash password
+	hashedPassword, err := ae.gateway.authManager.GetAuthService().HashPassword(registerReq.Password)
+	if err != nil {
+		log.Printf("Password hashing error: %v", err)
+		ae.sendInternalError(w, "Registration failed")
+		return
+	}
+
+	// Generate user ID
+	userID := strings.ToLower(strings.ReplaceAll(registerReq.FirstName+"_"+registerReq.LastName, " ", "_"))
+
+	// Check for ID conflicts and append number if needed
+	originalID := userID
+	counter := 1
+	for {
+		var count int
+		err := db.QueryRow("SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
+		if err != nil || count == 0 {
+			break
+		}
+		counter++
+		userID = originalID + "_" + string(rune(counter))
+	}
+
+	// Create user as inactive (admin must activate)
+	_, err = db.Exec(`
+		INSERT INTO users (id, email, password_hash, first_name, last_name, role, is_active, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, 'user', false, NOW(), NOW())
+	`, userID, registerReq.Email, hashedPassword, registerReq.FirstName, registerReq.LastName)
+
+	if err != nil {
+		log.Printf("Failed to create user: %v", err)
+		ae.sendInternalError(w, "Registration failed")
+		return
+	}
+
+	log.Printf("New user registered: %s (inactive - requires admin activation)", registerReq.Email)
+
+	// Success response
+	response := map[string]interface{}{
+		"success": true,
+		"message": "Account created successfully! An admin will activate your account shortly.",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(response)
 }

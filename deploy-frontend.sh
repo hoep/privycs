@@ -31,8 +31,8 @@ echo "Deploying to production..."
 sudo rm -rf /var/www/html/*
 sudo cp -r dist/* /var/www/html/
 
-# Set correct permissions
-sudo chown -R privycs:privycs /var/www/html
+# Set correct permissions for nginx
+sudo chown -R www-data:www-data /var/www/html
 sudo chmod -R 755 /var/www/html
 
 echo "Clearing nginx cache..."
