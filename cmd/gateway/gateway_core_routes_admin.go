@@ -120,6 +120,14 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsDatabase))))).Methods("POST", "OPTIONS")
+
+	// DNS Lookup API endpoint (authenticated)
+	router.HandleFunc("/api/v1/dns/lookup",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleDNSLookup))))).Methods("GET", "OPTIONS")
+
 	// WireGuard Interface Management API endpoints (authenticated)
 	router.HandleFunc("/api/v1/interfaces",
 		authMiddleware.CORSMiddleware(

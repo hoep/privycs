@@ -169,6 +169,9 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 
 	log.Printf("[INFO] Endpoint configuration updated for agent %s - pushing to agent via WebSocket", agentID)
 
+	// Log system activity event for endpoint configuration change
+	g.logEndpointConfigurationChange(agentID, req)
+
 	// Push config update to agent via WebSocket
 	g.pushEndpointConfigToAgent(agentID, req)
 
@@ -178,6 +181,62 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 		"message": "Public endpoints updated successfully and pushed to agent",
 	}); err != nil {
 		log.Printf("ERROR: Failed to encode response: %v", err)
+	}
+}
+
+// logEndpointConfigurationChange logs system activity event for endpoint configuration changes
+func (g *Gateway) logEndpointConfigurationChange(agentID string, req *UpdateEndpointsRequest) {
+	db := g.dbManager.GetDB()
+
+	// Build details message
+	details := ""
+	if req.PublicIPv4 != "" {
+		details += "IPv4: " + req.PublicIPv4
+	}
+	if req.PublicIPv6 != "" {
+		if details != "" {
+			details += ", "
+		}
+		details += "IPv6: " + req.PublicIPv6
+	}
+	if req.PublicFQDN != "" {
+		if details != "" {
+			details += ", "
+		}
+		details += "FQDN: " + req.PublicFQDN
+	}
+	if req.EndpointPreference != "" {
+		if details != "" {
+			details += ", "
+		}
+		details += "Preference: " + req.EndpointPreference
+	}
+
+	// Insert system activity event
+	_, err := db.Exec(`
+		INSERT INTO system_activity_events (
+			event_id, event_type, actor_type, actor_id, actor_username,
+			target_type, target_id, target_name, details, severity, success, event_timestamp
+		) VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW()
+		)`,
+		generateID(),
+		"endpoint_config_updated",
+		"admin",
+		"system",
+		"Admin",
+		"agent",
+		agentID,
+		agentID,
+		details,
+		"info",
+		true,
+	)
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to log endpoint configuration change: %v", err)
+	} else {
+		log.Printf("[INFO] Logged endpoint configuration change for agent %s", agentID)
 	}
 }
 

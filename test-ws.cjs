@@ -1,1 +1,0 @@
-const WebSocket = require("ws"); const ws = new WebSocket("wss://gateway.privycs.com/ws/agent"); ws.on("open", () => console.log("Connected")); ws.on("error", (err) => console.log("Error:", err.message)); ws.on("close", () => console.log("Closed"));

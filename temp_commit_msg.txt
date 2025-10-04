@@ -1,9 +1,0 @@
-feat: activate enhanced pre-commit hook with strict file size limits
-
-- Replace standard pre-commit with enhanced version from scripts/
-- Enable file size quality gates (500 lines general, 600 repository)
-- Add comprehensive coding guidelines enforcement
-- Implement anti-spaghetti code checks
-
-Version: 0.6.1.10
-Enhanced quality gates enabled

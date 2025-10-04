@@ -1,13 +1,607 @@
 <template>
   <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-    <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-4">System Configuration</h2>
-    <p class="text-gray-600 dark:text-gray-400">System settings, sysctl parameters, packages, and kernel modules will be configured here.</p>
-    <p class="mt-4 text-sm text-blue-600 dark:text-blue-400">Coming from Agent Configuration Modal...</p>
+    <div class="mb-6">
+      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">System Configuration</h2>
+      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        Optimize system performance with pre-configured sysctl profiles or custom parameters
+      </p>
+    </div>
+
+    <div class="space-y-8">
+      <!-- Performance Profile Templates -->
+      <div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-xl shadow-sm overflow-hidden">
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-blue-200 dark:border-blue-800 bg-white/50 dark:bg-gray-900/50">
+          <div class="flex items-center space-x-3">
+            <div class="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg">
+              <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <div>
+              <h4 class="text-base font-semibold text-gray-900 dark:text-white">
+                Performance Profile Templates
+              </h4>
+              <p class="text-xs text-gray-600 dark:text-gray-400">
+                Optimized sysctl parameters for different scales
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Content -->
+        <div class="px-6 py-5 space-y-5">
+          <!-- Profile Cards Selection -->
+          <div class="grid grid-cols-3 gap-3">
+            <!-- Small Scale Card -->
+            <div class="relative">
+              <button
+                ref="smallScaleCard"
+                @mouseenter="showTooltip('small')"
+                @mouseleave="hideTooltip('small')"
+                @click="selectedProfile = 'small_scale'; updateProfileRecommendation()"
+                type="button"
+                :class="[
+                  'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
+                  selectedProfile === 'small_scale'
+                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-700 bg-white dark:bg-gray-800/50'
+                ]"
+              >
+                <div class="flex flex-col space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      Small
+                    </span>
+                    <div v-if="selectedProfile === 'small_scale'" class="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
+                      <CheckCircleIcon class="w-4 h-4 text-white" />
+                    </div>
+                  </div>
+                  <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                    &lt;100
+                  </div>
+                  <div class="text-xs text-gray-600 dark:text-gray-400">
+                    Users
+                  </div>
+                  <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                    <InformationCircleIcon class="w-3 h-3 mr-1" />
+                    Hover to see params
+                  </div>
+                </div>
+              </button>
+              <!-- Tooltip with Teleport -->
+              <Teleport to="body">
+                <div
+                  v-if="tooltipVisible.small"
+                  :style="tooltipPosition.small"
+                  class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+                >
+                  <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                    <div class="font-semibold mb-2 text-blue-400">Small Scale Parameters (50+)</div>
+                    <div class="space-y-1 text-gray-300">
+                      <div class="font-medium text-xs text-blue-300 mt-2">Network:</div>
+                      <div>• rmem_max: 32MB, wmem_max: 32MB</div>
+                      <div>• backlog: 4096, BBR congestion</div>
+                      <div>• conntrack: 64K entries</div>
+                      <div class="font-medium text-xs text-blue-300 mt-2">Memory:</div>
+                      <div>• swappiness: 10, min_free: 64MB</div>
+                      <div>• dirty_ratio: 20%, overcommit: 0</div>
+                      <div class="font-medium text-xs text-blue-300 mt-2">Files:</div>
+                      <div>• file-max: 200K handles</div>
+                      <div>• inotify watches: 8K</div>
+                      <div class="font-medium text-xs text-blue-300 mt-2">Security:</div>
+                      <div>• syncookies, dmesg_restrict</div>
+                      <div>• kptr_restrict, rp_filter</div>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                      Memory-friendly settings
+                    </div>
+                  </div>
+                  <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                </div>
+              </Teleport>
+            </div>
+
+            <!-- Medium Scale Card -->
+            <div class="relative">
+              <button
+                ref="mediumScaleCard"
+                @mouseenter="showTooltip('medium')"
+                @mouseleave="hideTooltip('medium')"
+                @click="selectedProfile = 'medium_scale'; updateProfileRecommendation()"
+                type="button"
+                :class="[
+                  'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
+                  selectedProfile === 'medium_scale'
+                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white dark:bg-gray-800/50'
+                ]"
+              >
+                <div class="flex flex-col space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      Medium
+                    </span>
+                    <div v-if="selectedProfile === 'medium_scale'" class="w-5 h-5 rounded-full bg-indigo-500 flex items-center justify-center">
+                      <CheckCircleIcon class="w-4 h-4 text-white" />
+                    </div>
+                  </div>
+                  <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                    100-500
+                  </div>
+                  <div class="text-xs text-gray-600 dark:text-gray-400">
+                    Users
+                  </div>
+                  <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                    <InformationCircleIcon class="w-3 h-3 mr-1" />
+                    Hover to see params
+                  </div>
+                </div>
+              </button>
+              <!-- Tooltip with Teleport -->
+              <Teleport to="body">
+                <div
+                  v-if="tooltipVisible.medium"
+                  :style="tooltipPosition.medium"
+                  class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+                >
+                  <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                    <div class="font-semibold mb-2 text-indigo-400">Medium Scale Parameters (50+)</div>
+                    <div class="space-y-1 text-gray-300">
+                      <div class="font-medium text-xs text-indigo-300 mt-2">Network:</div>
+                      <div>• rmem_max: 64MB, wmem_max: 64MB</div>
+                      <div>• backlog: 8192, BBR congestion</div>
+                      <div>• conntrack: 128K entries</div>
+                      <div class="font-medium text-xs text-indigo-300 mt-2">Memory:</div>
+                      <div>• swappiness: 5, min_free: 128MB</div>
+                      <div>• dirty_ratio: 15%, overcommit: 1</div>
+                      <div class="font-medium text-xs text-indigo-300 mt-2">Files:</div>
+                      <div>• file-max: 1M handles</div>
+                      <div>• inotify watches: 32K</div>
+                      <div class="font-medium text-xs text-indigo-300 mt-2">TCP:</div>
+                      <div>• fin_timeout: 15s (faster)</div>
+                      <div>• keepalive: 1h, synack: 3</div>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                      Balanced performance
+                    </div>
+                  </div>
+                  <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                </div>
+              </Teleport>
+            </div>
+
+            <!-- Large Scale Card -->
+            <div class="relative">
+              <button
+                ref="largeScaleCard"
+                @mouseenter="showTooltip('large')"
+                @mouseleave="hideTooltip('large')"
+                @click="selectedProfile = 'large_scale'; updateProfileRecommendation()"
+                type="button"
+                :class="[
+                  'relative p-4 rounded-lg border-2 transition-all duration-200 text-left w-full',
+                  selectedProfile === 'large_scale'
+                    ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-purple-300 dark:hover:border-purple-700 bg-white dark:bg-gray-800/50'
+                ]"
+              >
+                <div class="flex flex-col space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      Large
+                    </span>
+                    <div v-if="selectedProfile === 'large_scale'" class="w-5 h-5 rounded-full bg-purple-500 flex items-center justify-center">
+                      <CheckCircleIcon class="w-4 h-4 text-white" />
+                    </div>
+                  </div>
+                  <div class="text-2xl font-bold text-gray-900 dark:text-white">
+                    500+
+                  </div>
+                  <div class="text-xs text-gray-600 dark:text-gray-400">
+                    Users
+                  </div>
+                  <div class="flex items-center text-xs text-gray-500 dark:text-gray-400 mt-2">
+                    <InformationCircleIcon class="w-3 h-3 mr-1" />
+                    Hover to see params
+                  </div>
+                </div>
+              </button>
+              <!-- Tooltip with Teleport -->
+              <Teleport to="body">
+                <div
+                  v-if="tooltipVisible.large"
+                  :style="tooltipPosition.large"
+                  class="fixed pointer-events-none z-[99999] transition-opacity duration-200"
+                >
+                  <div class="bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg shadow-xl border border-gray-700 p-3 w-72 max-h-96 overflow-hidden">
+                    <div class="font-semibold mb-2 text-purple-400">Large Scale Parameters (50+)</div>
+                    <div class="space-y-1 text-gray-300">
+                      <div class="font-medium text-xs text-purple-300 mt-2">Network:</div>
+                      <div>• rmem_max: 128MB, wmem_max: 128MB</div>
+                      <div>• backlog: 16384, BBR congestion</div>
+                      <div>• conntrack: 256K entries</div>
+                      <div class="font-medium text-xs text-purple-300 mt-2">Memory:</div>
+                      <div>• swappiness: 1 (minimal)</div>
+                      <div>• min_free: 256MB</div>
+                      <div>• dirty_ratio: 10%, overcommit: 1</div>
+                      <div class="font-medium text-xs text-purple-300 mt-2">Files:</div>
+                      <div>• file-max: 2M handles</div>
+                      <div>• inotify watches: 128K</div>
+                      <div class="font-medium text-xs text-purple-300 mt-2">TCP:</div>
+                      <div>• fin_timeout: 10s (fastest)</div>
+                      <div>• keepalive: 30min, synack: 2</div>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-gray-700 text-center text-gray-400">
+                      Maximum throughput
+                    </div>
+                  </div>
+                  <div class="w-3 h-3 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45 absolute left-1/2 -translate-x-1/2 -bottom-1.5"></div>
+                </div>
+              </Teleport>
+            </div>
+          </div>
+
+          <!-- Expected Users Input with Stepper -->
+          <div class="bg-white dark:bg-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Expected User Count
+            </label>
+            <div class="flex items-center space-x-3">
+              <button
+                @click="expectedUserCount = Math.max(1, expectedUserCount - 10)"
+                type="button"
+                class="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              >
+                <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4" />
+                </svg>
+              </button>
+              <input
+                v-model.number="expectedUserCount"
+                type="number"
+                min="1"
+                step="10"
+                class="flex-1 text-center text-lg font-semibold rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-gray-900 dark:text-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              />
+              <button
+                @click="expectedUserCount += 10"
+                type="button"
+                class="p-2 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              >
+                <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+            </div>
+            <p v-if="profileRecommendation" class="mt-2 text-xs text-center" :class="profileRecommendation.startsWith('⚠️') ? 'text-amber-600 dark:text-amber-400' : 'text-green-600 dark:text-green-400'">
+              {{ profileRecommendation }}
+            </p>
+          </div>
+
+          <!-- Load Profile Button -->
+          <button
+            @click="loadProfileTemplate"
+            type="button"
+            class="w-full inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-lg shadow-md hover:shadow-lg transition-all duration-200"
+          >
+            <ArrowDownTrayIcon class="h-5 w-5" />
+            Load Profile Template
+            <span class="px-2 py-0.5 text-xs font-medium bg-white/20 rounded-full">
+              50+ params
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Applied sysctl Parameters - Collapsible -->
+      <div class="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+        <!-- Header -->
+        <button
+          @click="sysctlExpanded = !sysctlExpanded"
+          class="w-full px-6 py-4 bg-gray-50 dark:bg-gray-800/50 flex items-center justify-between hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+        >
+          <div class="flex items-center space-x-3">
+            <component :is="sysctlExpanded ? ChevronDownIcon : ChevronRightIcon" class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+              Applied sysctl Parameters
+            </h3>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300">
+              {{ systemConfigData.sysctl.length }} parameters
+            </span>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button
+              v-if="systemConfigData.sysctl.length > 0"
+              @click.stop="clearSysctlParams"
+              type="button"
+              class="inline-flex items-center px-3 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+            >
+              Clear All
+            </button>
+            <button
+              @click.stop="addSysctlParam"
+              type="button"
+              class="inline-flex items-center px-3 py-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md transition-colors"
+            >
+              <PlusIcon class="h-4 w-4 mr-1" />
+              Add Parameter
+            </button>
+          </div>
+        </button>
+
+        <!-- Content -->
+        <div v-show="sysctlExpanded" class="px-6 py-4 space-y-2 bg-white dark:bg-gray-800">
+          <div
+            v-for="(param, index) in systemConfigData.sysctl"
+            :key="index"
+            class="flex items-center space-x-2"
+          >
+            <input
+              v-model="param.key"
+              type="text"
+              placeholder="net.ipv4.ip_forward"
+              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+            <input
+              v-model="param.value"
+              type="text"
+              placeholder="1"
+              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            />
+            <button
+              @click="removeSysctlParam(index)"
+              type="button"
+              class="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+            >
+              <XMarkIcon class="h-5 w-5" />
+            </button>
+          </div>
+          <p v-if="systemConfigData.sysctl.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic text-center py-4">
+            No sysctl parameters configured. Select a profile template above or add parameters manually.
+          </p>
+        </div>
+      </div>
+
+      <!-- Save Button -->
+      <div class="flex justify-end space-x-3">
+        <button
+          @click="resetConfiguration"
+          type="button"
+          class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+        >
+          Reset
+        </button>
+        <button
+          @click="saveConfiguration"
+          :disabled="isSaving"
+          type="button"
+          class="inline-flex items-center px-6 py-2 border border-transparent rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          <ArrowUpTrayIcon v-if="!isSaving" class="h-5 w-5 mr-2" />
+          <svg v-else class="animate-spin h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          {{ isSaving ? 'Saving...' : 'Save Configuration' }}
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref, watch, onMounted, Teleport } from 'vue'
+import {
+  CheckCircleIcon,
+  InformationCircleIcon,
+  ArrowDownTrayIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  PlusIcon,
+  XMarkIcon,
+  ArrowUpTrayIcon
+} from '@heroicons/vue/24/outline'
+import { apiRequest } from '@/config/api.js'
+import { SYSCTL_PROFILES, getRecommendedProfile, profileToSysctlArray } from '@/config/sysctlProfiles.js'
+import { useToast } from '@/composables/useToast'
+
+const toast = useToast()
+
 const props = defineProps<{
   serverId: string
 }>()
+
+// Profile template management
+const selectedProfile = ref('medium_scale')
+const expectedUserCount = ref(100)
+const profileRecommendation = ref('')
+const sysctlExpanded = ref(false)
+const isSaving = ref(false)
+
+// Tooltip management with Teleport
+const tooltipVisible = ref({
+  small: false,
+  medium: false,
+  large: false
+})
+const tooltipPosition = ref({
+  small: {},
+  medium: {},
+  large: {}
+})
+const smallScaleCard = ref(null)
+const mediumScaleCard = ref(null)
+const largeScaleCard = ref(null)
+
+// Configuration structured data
+const systemConfigData = ref({
+  sysctl: [] as Array<{ key: string; value: string }>,
+  packages: [] as Array<{ name: string; state: string }>,
+  kernel_modules: [] as Array<{ name: string; state: string }>
+})
+
+const originalConfig = ref({
+  sysctl: [] as Array<{ key: string; value: string }>
+})
+
+// Tooltip position calculation
+const calculateTooltipPosition = (cardRef: any) => {
+  if (!cardRef) return {}
+
+  const rect = cardRef.getBoundingClientRect()
+  const tooltipWidth = 288 // w-72 = 18rem = 288px
+
+  return {
+    left: `${rect.left + (rect.width / 2) - (tooltipWidth / 2)}px`,
+    top: `${rect.top - 10}px`,
+    transform: 'translateY(-100%)'
+  }
+}
+
+const showTooltip = (profile: 'small' | 'medium' | 'large') => {
+  let cardRef = null
+  if (profile === 'small') cardRef = smallScaleCard.value
+  else if (profile === 'medium') cardRef = mediumScaleCard.value
+  else if (profile === 'large') cardRef = largeScaleCard.value
+
+  if (cardRef) {
+    tooltipVisible.value[profile] = true
+    tooltipPosition.value[profile] = calculateTooltipPosition(cardRef)
+  }
+}
+
+const hideTooltip = (profile: 'small' | 'medium' | 'large') => {
+  tooltipVisible.value[profile] = false
+}
+
+const updateProfileRecommendation = () => {
+  if (expectedUserCount.value) {
+    const recommended = getRecommendedProfile(expectedUserCount.value)
+    const profile = SYSCTL_PROFILES[selectedProfile.value]
+    if (recommended !== selectedProfile.value) {
+      profileRecommendation.value = `⚠️ Recommended: ${SYSCTL_PROFILES[recommended].name}`
+    } else {
+      profileRecommendation.value = `✓ Optimal profile for ${expectedUserCount.value} users`
+    }
+  }
+}
+
+const loadProfileTemplate = () => {
+  if (!selectedProfile.value) return
+
+  const profile = SYSCTL_PROFILES[selectedProfile.value]
+  if (!profile) return
+
+  // Convert profile parameters to sysctl array
+  systemConfigData.value.sysctl = profileToSysctlArray(selectedProfile.value)
+
+  // Expand the sysctl section
+  sysctlExpanded.value = true
+
+  // Show confirmation
+  const paramCount = systemConfigData.value.sysctl.length
+  toast.success(`Loaded ${profile.name} - ${paramCount} sysctl parameters configured`)
+}
+
+// Watch user count changes for auto-recommendation
+watch(expectedUserCount, (newCount) => {
+  if (newCount > 0) {
+    const recommended = getRecommendedProfile(newCount)
+    selectedProfile.value = recommended
+    updateProfileRecommendation()
+  }
+})
+
+// System Config Functions
+const addSysctlParam = () => {
+  systemConfigData.value.sysctl.push({ key: '', value: '' })
+  sysctlExpanded.value = true
+}
+
+const removeSysctlParam = (index: number) => {
+  systemConfigData.value.sysctl.splice(index, 1)
+}
+
+const clearSysctlParams = () => {
+  systemConfigData.value.sysctl = []
+  toast.success('Cleared all sysctl parameters')
+}
+
+const resetConfiguration = () => {
+  systemConfigData.value.sysctl = [...originalConfig.value.sysctl]
+  toast.success('Reset to original configuration')
+}
+
+// Load agent configuration
+const loadConfiguration = async () => {
+  try {
+    const response = await apiRequest(`/api/v1/admin/agent/${props.serverId}/config`)
+    const modules = response.modules || []
+
+    modules.forEach((module: any) => {
+      const desiredState = module.desired_state || {}
+
+      if (module.module_name === 'system_config') {
+        systemConfigData.value = {
+          sysctl: Object.entries(desiredState.sysctl || {}).map(([key, value]) => ({
+            key,
+            value: String(value)
+          })),
+          packages: (desiredState.packages || []).map((pkg: any) =>
+            typeof pkg === 'string' ? { name: pkg, state: 'present' } : pkg
+          ),
+          kernel_modules: (desiredState.kernel_modules || []).map((mod: any) =>
+            typeof mod === 'string' ? { name: mod, state: 'present' } : mod
+          )
+        }
+
+        // Store original config
+        originalConfig.value.sysctl = [...systemConfigData.value.sysctl]
+      }
+    })
+  } catch (error) {
+    console.error('Failed to load agent configuration:', error)
+    toast.error('Failed to load configuration')
+  }
+}
+
+// Save configuration
+const saveConfiguration = async () => {
+  isSaving.value = true
+  try {
+    const desiredState = {
+      sysctl: Object.fromEntries(
+        systemConfigData.value.sysctl.map(p => [p.key, p.value])
+      ),
+      packages: systemConfigData.value.packages,
+      kernel_modules: systemConfigData.value.kernel_modules
+    }
+
+    await apiRequest(`/api/v1/admin/agent/${props.serverId}/config/system_config`, {
+      method: 'POST',
+      data: {
+        desired_state: desiredState,
+        change_reason: 'System configuration update via UI',
+        notify_agent: true
+      }
+    })
+
+    // Update original config
+    originalConfig.value.sysctl = [...systemConfigData.value.sysctl]
+
+    toast.success('System configuration saved successfully!')
+  } catch (error) {
+    console.error('Failed to save configuration:', error)
+    toast.error('Failed to save configuration: ' + (error.message || 'Unknown error'))
+  } finally {
+    isSaving.value = false
+  }
+}
+
+// Load configuration on mount
+onMounted(() => {
+  loadConfiguration()
+  updateProfileRecommendation()
+})
 </script>
