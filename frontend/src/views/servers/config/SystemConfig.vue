@@ -1,10 +1,28 @@
 <template>
   <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">System Configuration</h2>
-      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-        Optimize system performance with pre-configured sysctl profiles or custom parameters
-      </p>
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">System Configuration</h2>
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            Optimize system performance with pre-configured sysctl profiles or custom parameters
+          </p>
+        </div>
+        <div v-if="activeProfile" class="flex flex-col items-end space-y-2">
+          <div class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold"
+               :class="{
+                 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300': activeProfile === 'small_scale',
+                 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300': activeProfile === 'medium_scale',
+                 'bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-300': activeProfile === 'large_scale'
+               }">
+            <CheckCircleIcon class="w-4 h-4 mr-1.5" />
+            Active: {{ SYSCTL_PROFILES[activeProfile]?.name || activeProfile }}
+          </div>
+          <div v-if="appliedStatus?.lastApplied" class="text-xs text-gray-500 dark:text-gray-400">
+            Last applied: {{ new Date(appliedStatus.lastApplied).toLocaleString() }}
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="space-y-8">
@@ -335,7 +353,7 @@
           <div
             v-for="(param, index) in systemConfigData.sysctl"
             :key="index"
-            class="flex items-center space-x-2"
+            class="flex items-center space-x-2 group"
           >
             <input
               v-model="param.key"
@@ -347,12 +365,63 @@
               v-model="param.value"
               type="text"
               placeholder="1"
-              class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              class="w-40 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
+            <!-- Status Badge -->
+            <div v-if="parameterStatus[param.key]" class="flex items-center min-w-[80px]">
+              <!-- Success Badge -->
+              <div v-if="parameterStatus[param.key].status === 'success'"
+                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 text-xs font-medium"
+                   title="Applied successfully">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+                <span>OK</span>
+              </div>
+              <!-- Failed Badge with Tooltip -->
+              <div v-else-if="parameterStatus[param.key].status === 'failed'"
+                   class="relative inline-block">
+                <div class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 text-xs font-medium cursor-help"
+                     @mouseenter="showErrorTooltip(param.key)"
+                     @mouseleave="hideErrorTooltip(param.key)">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <span>Failed</span>
+                </div>
+                <!-- Error Tooltip -->
+                <div v-if="errorTooltipVisible[param.key] && parameterStatus[param.key].error"
+                     class="absolute right-0 bottom-full mb-2 z-[9999] w-80 px-3 py-2.5 text-xs text-white bg-gray-900 dark:bg-gray-800 rounded-lg shadow-xl border border-gray-700 pointer-events-none">
+                  <div class="font-semibold mb-1.5 text-red-400 flex items-center gap-1.5">
+                    <!-- Lock Icon -->
+                    <svg v-if="parameterStatus[param.key].icon === 'lock'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                    <!-- Warning Icon -->
+                    <svg v-else-if="parameterStatus[param.key].icon === 'warning'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <!-- Error Icon -->
+                    <svg v-else-if="parameterStatus[param.key].icon === 'error'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <!-- Default Exclamation Icon -->
+                    <svg v-else class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Failed to apply parameter</span>
+                  </div>
+                  <div class="text-gray-300 leading-relaxed">{{ parameterStatus[param.key].error }}</div>
+                  <div class="absolute right-6 top-full w-2 h-2 bg-gray-900 dark:bg-gray-800 border-r border-b border-gray-700 transform rotate-45"></div>
+                </div>
+              </div>
+            </div>
+            <div v-else class="min-w-[80px]"></div>
             <button
               @click="removeSysctlParam(index)"
               type="button"
-              class="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+              class="p-2 text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+              title="Remove parameter"
             >
               <XMarkIcon class="h-5 w-5" />
             </button>
@@ -445,6 +514,12 @@ const originalConfig = ref({
   sysctl: [] as Array<{ key: string; value: string }>
 })
 
+// Active profile tracking
+const activeProfile = ref<string | null>(null)
+const appliedStatus = ref<any>(null)
+const parameterStatus = ref<Record<string, { status: 'success' | 'failed', error?: string, icon?: string }>>({})
+const errorTooltipVisible = ref<Record<string, boolean>>({})
+
 // Tooltip position calculation
 const calculateTooltipPosition = (cardRef: any) => {
   if (!cardRef) return {}
@@ -473,6 +548,15 @@ const showTooltip = (profile: 'small' | 'medium' | 'large') => {
 
 const hideTooltip = (profile: 'small' | 'medium' | 'large') => {
   tooltipVisible.value[profile] = false
+}
+
+// Error tooltip management
+const showErrorTooltip = (paramKey: string) => {
+  errorTooltipVisible.value[paramKey] = true
+}
+
+const hideErrorTooltip = (paramKey: string) => {
+  errorTooltipVisible.value[paramKey] = false
 }
 
 const updateProfileRecommendation = () => {
@@ -558,12 +642,135 @@ const loadConfiguration = async () => {
 
         // Store original config
         originalConfig.value.sysctl = [...systemConfigData.value.sysctl]
+
+        // Read active profile from metadata
+        const metadata = desiredState._metadata || {}
+        if (metadata.profile) {
+          activeProfile.value = metadata.profile
+          selectedProfile.value = metadata.profile
+        } else {
+          // Fallback: detect based on parameter count (won't work well since all have 52)
+          activeProfile.value = null
+        }
+
+        // Store apply status
+        appliedStatus.value = {
+          status: module.status,
+          message: module.apply_status_message,
+          lastApplied: module.last_applied_at
+        }
+
+        // Parse parameter status from error message
+        parseParameterStatus(module.apply_status_message, desiredState.sysctl || {})
       }
     })
   } catch (error) {
     console.error('Failed to load agent configuration:', error)
     toast.error('Failed to load configuration')
   }
+}
+
+// Parse parameter status from apply error message
+const parseParameterStatus = (errorMessage: string, sysctlParams: Record<string, any>) => {
+  parameterStatus.value = {}
+
+  if (!errorMessage) {
+    // All succeeded
+    Object.keys(sysctlParams).forEach(key => {
+      parameterStatus.value[key] = { status: 'success' }
+    })
+    return
+  }
+
+  console.log('Parsing error message:', errorMessage)
+  console.log('Total sysctl params:', Object.keys(sysctlParams).length)
+
+  // Parse error message to find failed parameters
+  const failedParams = new Set<string>()
+
+  // Extract the actual error part after "failed to apply some parameters: "
+  let errorPart = errorMessage
+  const prefixMatch = errorMessage.match(/failed to apply some parameters:\s*(.+)/s)
+  if (prefixMatch) {
+    errorPart = prefixMatch[1]
+  }
+
+  // Normalize whitespace and newlines, then split by "); "
+  // This handles multi-line error messages better
+  const normalized = errorPart.replace(/\n\s*/g, ' ').replace(/\s+/g, ' ')
+
+  // Split by "); " to get individual parameter errors
+  const errorEntries = normalized.split(/\)\s*;\s*/)
+
+  console.log(`Found ${errorEntries.length} error entries`)
+
+  errorEntries.forEach((entry, idx) => {
+    const trimmedEntry = entry.trim()
+    if (!trimmedEntry || trimmedEntry === ')') return
+
+    console.log(`Parsing entry ${idx}:`, trimmedEntry.substring(0, 100))
+
+    // Extract parameter name from error messages like:
+    // "vm.overcommit_memory: exit status 1 (output: sysctl: permission denied on key "vm.overcommit_memory"
+    // Match pattern: "parameter.name: error details"
+    const match = trimmedEntry.match(/^([a-z0-9._-]+):\s*(.+)/)
+    if (match) {
+      const paramName = match[1].trim()
+      const error = match[2].trim()
+
+      console.log(`  -> Matched param: ${paramName}`)
+
+      // Check if this is actually a sysctl parameter
+      if (!sysctlParams[paramName]) {
+        console.log(`  -> Not in sysctl params, skipping`)
+        return
+      }
+
+      failedParams.add(paramName)
+
+      // Determine error type and icon
+      let errorType = 'Unknown error'
+      let errorIcon = 'exclamation'
+
+      if (error.includes('permission denied')) {
+        errorType = 'Permission denied - requires elevated privileges'
+        errorIcon = 'lock'
+      } else if (error.includes('No such file or directory') || error.includes('cannot stat')) {
+        errorType = 'Kernel module not available on this system'
+        errorIcon = 'warning'
+      } else if (error.includes('Invalid argument')) {
+        errorType = 'Invalid value for this parameter'
+        errorIcon = 'error'
+      } else {
+        errorType = error.substring(0, 80) + '...'
+        errorIcon = 'exclamation'
+      }
+
+      parameterStatus.value[paramName] = {
+        status: 'failed',
+        error: errorType,
+        icon: errorIcon
+      }
+
+      console.log(`  -> Status: failed - ${errorType}`)
+    } else {
+      console.log(`  -> No regex match for entry`)
+    }
+  })
+
+  // Mark remaining as success
+  Object.keys(sysctlParams).forEach(key => {
+    if (!failedParams.has(key)) {
+      parameterStatus.value[key] = { status: 'success' }
+    }
+  })
+
+  console.log('Parameter status parsed:', {
+    total: Object.keys(sysctlParams).length,
+    success: Object.values(parameterStatus.value).filter(s => s.status === 'success').length,
+    failed: failedParams.size,
+    failedList: Array.from(failedParams)
+  })
 }
 
 // Save configuration
@@ -575,22 +782,40 @@ const saveConfiguration = async () => {
         systemConfigData.value.sysctl.map(p => [p.key, p.value])
       ),
       packages: systemConfigData.value.packages,
-      kernel_modules: systemConfigData.value.kernel_modules
+      kernel_modules: systemConfigData.value.kernel_modules,
+      _metadata: {
+        profile: selectedProfile.value,
+        savedAt: new Date().toISOString()
+      }
     }
 
     await apiRequest(`/api/v1/admin/agent/${props.serverId}/config/system_config`, {
       method: 'POST',
       data: {
         desired_state: desiredState,
-        change_reason: 'System configuration update via UI',
+        change_reason: `System configuration update via UI - ${SYSCTL_PROFILES[selectedProfile.value]?.name || selectedProfile.value}`,
         notify_agent: true
       }
     })
 
-    // Update original config
+    // Update original config and active profile
     originalConfig.value.sysctl = [...systemConfigData.value.sysctl]
+    activeProfile.value = selectedProfile.value
 
-    toast.success('System configuration saved successfully!')
+    toast.success(`${SYSCTL_PROFILES[selectedProfile.value]?.name} configuration saved successfully!`)
+
+    // Reload configuration after 2 seconds to get apply status
+    setTimeout(async () => {
+      await loadConfiguration()
+      const successCount = Object.values(parameterStatus.value).filter(s => s.status === 'success').length
+      const failedCount = Object.values(parameterStatus.value).filter(s => s.status === 'failed').length
+
+      if (failedCount > 0) {
+        toast.warning(`Applied: ${successCount} succeeded, ${failedCount} failed (hover for details)`)
+      } else {
+        toast.success(`All ${successCount} parameters applied successfully!`)
+      }
+    }, 2000)
   } catch (error) {
     console.error('Failed to save configuration:', error)
     toast.error('Failed to save configuration: ' + (error.message || 'Unknown error'))

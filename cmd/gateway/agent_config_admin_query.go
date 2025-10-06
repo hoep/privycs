@@ -232,12 +232,12 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	var modules []AgentConfigModule
 	for rows.Next() {
 		var m AgentConfigModule
-		var appliedState, pendingState sql.NullString
+		var appliedState, pendingState, applyStatusMessage sql.NullString
 		var lastApplied, lastDrift sql.NullTime
 
 		if err := rows.Scan(
 			&m.ID, &m.AgentID, &m.ModuleName, &m.ModuleVersion, &m.DesiredState,
-			&appliedState, &pendingState, &m.Status, &m.ApplyStatusMessage,
+			&appliedState, &pendingState, &m.Status, &applyStatusMessage,
 			&lastApplied, &lastDrift, &m.DriftPolicy, &m.AutoApply,
 			&m.CreatedAt, &m.UpdatedAt,
 		); err != nil {
@@ -251,6 +251,10 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 
 		if pendingState.Valid {
 			m.PendingState = json.RawMessage(pendingState.String)
+		}
+
+		if applyStatusMessage.Valid {
+			m.ApplyStatusMessage = applyStatusMessage.String
 		}
 
 		if lastApplied.Valid {

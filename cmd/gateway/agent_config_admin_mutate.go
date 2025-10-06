@@ -98,12 +98,19 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 	}
 
 	// Insert into history
+	var appliedStateValue interface{}
+	if len(oldDesiredState) > 0 {
+		appliedStateValue = oldDesiredState
+	} else {
+		appliedStateValue = nil
+	}
+
 	_, err = tx.Exec(`
 		INSERT INTO agent_config_history
 		(agent_id, module_name, module_version, desired_state, applied_state,
 		 change_type, changed_by, change_reason, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
-		agentID, moduleName, newVersion, req.DesiredState, oldDesiredState,
+		agentID, moduleName, newVersion, req.DesiredState, appliedStateValue,
 		"update", userID, req.ChangeReason,
 	)
 

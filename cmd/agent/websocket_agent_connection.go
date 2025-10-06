@@ -130,6 +130,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleEncryptionKey(msg)
 		case "config_update":
 			w.handleConfigUpdate(msg)
+		case "config_updated":
+			w.handleConfigUpdated(msg)
 		default:
 			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
 		}
