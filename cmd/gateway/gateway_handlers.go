@@ -9,6 +9,8 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/internal/version"
 )
 
 // APIHandlers contains all HTTP API handlers
@@ -123,8 +125,17 @@ func (h *APIHandlers) HandleAgentList(w http.ResponseWriter, r *http.Request) {
 
 // HandleHealth returns health status
 func (h *APIHandlers) HandleHealth(w http.ResponseWriter, r *http.Request) {
+	// Return version information in health check
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("OK"))
+
+	response := map[string]interface{}{
+		"status":  "healthy",
+		"service": "privycs-gateway",
+		"version": version.GetInfo(),
+	}
+
+	json.NewEncoder(w).Encode(response)
 }
 
 // HandleDashboardStats returns dashboard statistics

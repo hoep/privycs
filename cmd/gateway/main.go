@@ -13,6 +13,7 @@ import (
 
 	"net/http"
 
+	"github.com/hoep/privycs/internal/version"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -152,6 +153,10 @@ func LoadConfig() (*GatewayConfig, error) {
 }
 
 func main() {
+	// Print version information
+	version.PrintVersion("Gateway")
+	fmt.Println()
+
 	// Load configuration first to get log level
 	config, err := LoadConfig()
 	if err != nil {
@@ -169,10 +174,10 @@ func main() {
 	logger.InitGlobalEventLogger("gateway", logLevel)
 	logger.InitGlobalConfigManager()
 
-	// Log gateway startup
+	// Log gateway startup with version
 	hostname, _ := os.Hostname()
-	logger.LogGatewayStartup("privycs-gateway", "0.6.1.47", config.Port)
-	logger.Info("Gateway starting on hostname %s, port %d", hostname, config.Port)
+	logger.LogGatewayStartup("privycs-gateway", version.GetShortVersion(), config.Port)
+	logger.Info("Gateway v%s starting on hostname %s, port %d", version.GetShortVersion(), hostname, config.Port)
 
 	// Create gateway
 	gateway, err := NewGateway(config)

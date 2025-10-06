@@ -14,6 +14,7 @@ import (
 	"github.com/hoep/privycs/cmd/agent/infrastructure/timeseries"
 	"github.com/hoep/privycs/cmd/agent/infrastructure/vpn"
 	"github.com/hoep/privycs/cmd/agent/infrastructure/wireguard"
+	"github.com/hoep/privycs/internal/version"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -218,6 +219,10 @@ func getAgentConfiguration() (string, string, int) {
 
 // main is the entry point for the agent
 func main() {
+	// Print version information
+	version.PrintVersion("Agent")
+	fmt.Println()
+
 	serverID, location, apiPort := getAgentConfigFromJSON()
 
 	// Initialize logging system with config-based log level
@@ -245,7 +250,7 @@ func main() {
 	logger.InitGlobalEventLogger("agent", logLevel)
 	logger.InitGlobalConfigManager()
 
-	logger.Info("Agent starting: %s at %s", serverID, location)
+	logger.Info("Agent v%s starting: %s at %s", version.GetShortVersion(), serverID, location)
 
 	// Create agent
 	agent := NewAgent(serverID, location, apiPort)
