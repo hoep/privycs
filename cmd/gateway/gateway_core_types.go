@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/tls"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sync"
@@ -65,6 +66,9 @@ type Gateway struct {
 	// Peer control command tracking
 	peerCommands      map[string]*PeerCommandContext
 	peerCommandsMutex sync.RWMutex
+	// Config update tracking (Two-Phase Commit)
+	pendingConfigUpdates      map[string]*ConfigUpdateContext
+	pendingConfigUpdatesMutex sync.RWMutex
 }
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response
@@ -90,6 +94,28 @@ type PeerCommandContext struct {
 	CommandType   string // "delete", "add", "update"
 	UserEmail     string
 	SentAt        time.Time
+}
+
+// ConfigUpdateContext tracks config updates waiting for agent confirmation (Two-Phase Commit)
+type ConfigUpdateContext struct {
+	AgentID       string
+	ModuleName    string
+	ModuleVersion int
+	DesiredState  json.RawMessage
+	ChangeReason  string
+	UserEmail     string
+	RequestedAt   time.Time
+	ResponseChan  chan *ConfigUpdateResponse
+}
+
+// ConfigUpdateResponse represents agent config application result
+type ConfigUpdateResponse struct {
+	Success        bool
+	Error          string
+	ApplyStatus    string
+	ActualState    json.RawMessage        // Actual state from agent after applying config
+	ChangesApplied map[string]interface{}
+	DurationMS     int
 }
 
 // CommandResponse represents agent command execution result

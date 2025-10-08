@@ -84,6 +84,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		shutdownCh:           make(chan struct{}),
 		pendingCommands:      make(map[string]chan *GatewayMessage),
 		interfaceCommands:    make(map[string]*InterfaceCommandContext),
+		pendingConfigUpdates: make(map[string]*ConfigUpdateContext), // Two-Phase Commit tracking
 	}
 
 	gateway.apiHandlers = NewAPIHandlers(gateway)

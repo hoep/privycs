@@ -39,8 +39,7 @@ import {
   ShieldCheckIcon,
   ArrowPathIcon,
   ExclamationTriangleIcon,
-  ClockIcon,
-  SignalIcon
+  ClockIcon
 } from '@heroicons/vue/24/outline'
 
 const route = useRoute()
@@ -58,12 +57,6 @@ const sections = computed(() => [
     name: 'System Settings',
     icon: ServerIcon,
     to: `/servers/${serverId.value}/config/system`
-  },
-  {
-    id: 'vpn',
-    name: 'VPN Interfaces',
-    icon: SignalIcon,
-    to: `/servers/${serverId.value}/config/vpn`
   },
   {
     id: 'firewall',

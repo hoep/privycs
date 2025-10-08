@@ -105,4 +105,18 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					http.HandlerFunc(g.handleGetEndpointConfig))))).Methods("GET", "OPTIONS")
+
+	// Get active firewall rules from agent (real-time system state)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/config/firewall_config/active",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetActiveFirewallRules))))).Methods("GET", "OPTIONS")
+
+	// Remove active firewall rule from agent
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/config/firewall_config/remove_rule",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleRemoveActiveFirewallRule))))).Methods("POST", "OPTIONS")
 }

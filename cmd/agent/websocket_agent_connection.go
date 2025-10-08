@@ -132,6 +132,10 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleConfigUpdate(msg)
 		case "config_updated":
 			w.handleConfigUpdated(msg)
+		case "get_active_firewall_rules":
+			w.handleGetActiveFirewallRules(msg)
+		case "remove_firewall_rule":
+			w.handleRemoveFirewallRule(msg)
 		default:
 			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
 		}

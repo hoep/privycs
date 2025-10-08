@@ -5,108 +5,64 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
 )
 
-// convertWebSocketToHTTPURL converts WebSocket URL to HTTP URL
-// wss://gateway.privycs.com/ws/agent → https://gateway.privycs.com
-// ws://localhost:8090/ws/agent → http://localhost:8090
-func (w *WebSocketAgent) convertWebSocketToHTTPURL(wsURL string) string {
-	if wsURL == "" {
-		return "http://localhost:8090"
-	}
-
-	parsedURL, err := url.Parse(wsURL)
-	if err != nil {
-		log.Printf("[WARNING] Failed to parse WebSocket URL %s: %v, using default", wsURL, err)
-		return "http://localhost:8090"
-	}
-
-	// Convert scheme: wss → https, ws → http
-	httpScheme := "http"
-	if parsedURL.Scheme == "wss" {
-		httpScheme = "https"
-	}
-
-	// Build HTTP URL without the WebSocket path
-	httpURL := fmt.Sprintf("%s://%s", httpScheme, parsedURL.Host)
-
-	log.Printf("[DEBUG] Converted WebSocket URL %s to HTTP URL %s", wsURL, httpURL)
-	return httpURL
-}
-
-// handleConfigUpdated handles config_updated notification from gateway
+// handleConfigUpdated handles config_updated notification from gateway via WebSocket
 func (w *WebSocketAgent) handleConfigUpdated(msg GatewayMessage) {
-	module, ok := msg.Data["module"].(string)
+	moduleName, ok := msg.Data["module_name"].(string)
 	if !ok {
-		log.Printf("[ERROR] Config update notification missing module field")
+		log.Printf("[ERROR] Config update notification missing module_name field")
 		return
 	}
 
-	log.Printf("[INFO] Received config update notification for module: %s", module)
+	moduleVersion, _ := msg.Data["module_version"].(float64) // JSON numbers are float64
+	autoApply, _ := msg.Data["auto_apply"].(bool)
+	pendingID, _ := msg.Data["pending_id"].(string) // Two-Phase Commit tracking
 
-	// Fetch full config from gateway
-	if err := w.fetchAndApplyConfig(module); err != nil {
-		log.Printf("[ERROR] Failed to fetch and apply config for module %s: %v", module, err)
-	}
-}
+	log.Printf("[INFO] Received config update via WebSocket for module: %s (version: %.0f, auto_apply: %v, pending_id: %s)", moduleName, moduleVersion, autoApply, pendingID)
 
-// fetchAndApplyConfig fetches the latest config from gateway and applies it
-func (w *WebSocketAgent) fetchAndApplyConfig(moduleName string) error {
-	// Convert WebSocket URL to HTTP URL for API access
-	gatewayURL := w.convertWebSocketToHTTPURL(w.config.GatewayURL)
-
-	// Use agent-specific endpoint for config fetch
-	url := fmt.Sprintf("%s/api/v1/agent/%s/desired-state/%s", gatewayURL, w.config.AgentID, moduleName)
-
-	// Create request
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return fmt.Errorf("failed to create request: %w", err)
+	// Extract desired_state from WebSocket message
+	desiredStateRaw, ok := msg.Data["desired_state"]
+	if !ok {
+		log.Printf("[ERROR] Config update notification missing desired_state field")
+		return
 	}
 
-	// Add agent token for authentication
-	if w.config.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+w.config.Token)
+	// Convert to json.RawMessage
+	var desiredState json.RawMessage
+	switch v := desiredStateRaw.(type) {
+	case json.RawMessage:
+		desiredState = v
+	case string:
+		desiredState = json.RawMessage(v)
+	case map[string]interface{}:
+		// Marshal the map to JSON
+		data, err := json.Marshal(v)
+		if err != nil {
+			log.Printf("[ERROR] Failed to marshal desired_state: %v", err)
+			return
+		}
+		desiredState = data
+	default:
+		log.Printf("[ERROR] Unexpected desired_state type: %T", v)
+		return
 	}
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("failed to fetch config from gateway: %w", err)
+	// Apply config directly (no HTTP fetch needed - pure WebSocket communication)
+	if err := w.applyModuleConfig(moduleName, desiredState, pendingID); err != nil {
+		log.Printf("[ERROR] Failed to apply config for module %s: %v", moduleName, err)
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("gateway returned status %d", resp.StatusCode)
-	}
-
-	// Gateway returns AgentConfigModule struct directly
-	var configResp struct {
-		ModuleName   string          `json:"module_name"`
-		DesiredState json.RawMessage `json:"desired_state"`
-		Status       string          `json:"status"`
-		AutoApply    bool            `json:"auto_apply"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&configResp); err != nil {
-		return fmt.Errorf("failed to decode config response: %w", err)
-	}
-
-	log.Printf("[INFO] Fetched config for module %s: status=%s, auto_apply=%v", configResp.ModuleName, configResp.Status, configResp.AutoApply)
-	return w.applyModuleConfig(moduleName, configResp.DesiredState)
 }
 
 // applyModuleConfig applies configuration based on module type
-func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.RawMessage) error {
+func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.RawMessage, pendingID string) error {
 	startTime := time.Now()
 
-	log.Printf("[INFO] Applying configuration for module: %s", moduleName)
+	log.Printf("[INFO] Applying configuration for module: %s (pending_id: %s)", moduleName, pendingID)
 
 	var err error
 	var changesApplied map[string]interface{}
@@ -114,6 +70,8 @@ func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.
 	switch moduleName {
 	case "system_config":
 		changesApplied, err = w.applySystemConfig(desiredState)
+	case "firewall_config":
+		changesApplied, err = w.applyFirewallConfig(desiredState)
 	case "endpoint":
 		// Endpoint config is handled via handleConfigUpdate
 		log.Printf("[INFO] Endpoint config handled separately")
@@ -124,13 +82,20 @@ func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.
 
 	applyDuration := int(time.Since(startTime).Milliseconds())
 
-	// Report actual state back to gateway
+	// Report actual state back to gateway with pending_id for Two-Phase Commit
 	if err != nil {
-		w.reportActualState(moduleName, desiredState, "failed", applyDuration, nil, err.Error())
+		w.reportActualState(moduleName, desiredState, "failed", applyDuration, nil, err.Error(), pendingID)
 		return err
 	}
 
-	w.reportActualState(moduleName, desiredState, "success", applyDuration, changesApplied, "")
+	// For firewall_config, use actual applied state instead of desired state
+	actualState := desiredState
+	if moduleName == "firewall_config" && w.lastFirewallAppliedState != nil {
+		actualState = w.lastFirewallAppliedState
+		log.Printf("[INFO] Using actual firewall state (%d bytes) for reporting", len(actualState))
+	}
+
+	w.reportActualState(moduleName, actualState, "success", applyDuration, changesApplied, "", pendingID)
 	return nil
 }
 
@@ -271,7 +236,8 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 }
 
 // reportActualState reports the actual state back to gateway after applying config via WebSocket
-func (w *WebSocketAgent) reportActualState(moduleName string, actualState json.RawMessage, status string, durationMS int, changes map[string]interface{}, errorMsg string) {
+// pendingID is used for Two-Phase Commit tracking
+func (w *WebSocketAgent) reportActualState(moduleName string, actualState json.RawMessage, status string, durationMS int, changes map[string]interface{}, errorMsg string, pendingID string) {
 	changesJSON, _ := json.Marshal(changes)
 
 	payload := map[string]interface{}{
@@ -286,6 +252,12 @@ func (w *WebSocketAgent) reportActualState(moduleName string, actualState json.R
 		payload["error_message"] = errorMsg
 	}
 
+	// Two-Phase Commit: include pending_id if present
+	if pendingID != "" {
+		payload["pending_id"] = pendingID
+		log.Printf("[INFO] Including pending_id %s in config_applied response", pendingID)
+	}
+
 	// Send via WebSocket
 	msg := GatewayMessage{
 		Type:      "config_applied",
@@ -298,5 +270,5 @@ func (w *WebSocketAgent) reportActualState(moduleName string, actualState json.R
 		return
 	}
 
-	log.Printf("[SUCCESS] Reported actual state to gateway via WebSocket - module: %s, status: %s, duration: %dms", moduleName, status, durationMS)
+	log.Printf("[SUCCESS] Reported actual state to gateway via WebSocket - module: %s, status: %s, duration: %dms, pending_id: %s", moduleName, status, durationMS, pendingID)
 }

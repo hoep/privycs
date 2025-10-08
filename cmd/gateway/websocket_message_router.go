@@ -46,6 +46,12 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleInterfaceStateChange(agent, msg)
 	case "config_applied":
 		g.handleConfigApplied(agent, msg)
+	case "drift_detected":
+		g.handleDriftDetected(agent, msg)
+	case "active_firewall_rules_response":
+		g.handleActiveFirewallRulesResponse(agent, msg)
+	case "remove_firewall_rule_response":
+		g.handleRemoveFirewallRuleResponse(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

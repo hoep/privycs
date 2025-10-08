@@ -852,37 +852,6 @@
                       </div>
                     </div>
 
-                    <!-- UFW Rules -->
-                    <div>
-                      <div class="flex items-center justify-between mb-3">
-                        <label class="block text-sm font-medium text-text">
-                          UFW Configuration
-                        </label>
-                      </div>
-                      <div class="grid grid-cols-2 gap-3">
-                        <div>
-                          <label class="block text-xs font-medium text-text-secondary mb-1">UFW Enabled</label>
-                          <select
-                            v-model="firewallConfigData.ufw.enabled"
-                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                          >
-                            <option :value="true">Yes</option>
-                            <option :value="false">No</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label class="block text-xs font-medium text-text-secondary mb-1">Default Policy</label>
-                          <select
-                            v-model="firewallConfigData.ufw.default_policy"
-                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                          >
-                            <option value="deny">Deny</option>
-                            <option value="allow">Allow</option>
-                            <option value="reject">Reject</option>
-                          </select>
-                        </div>
-                      </div>
-                    </div>
                   </div>
 
                   <!-- Routing Configuration Tab -->
@@ -1200,15 +1169,11 @@ const vpnConfigData = ref({
 })
 
 const firewallConfigData = ref({
+  mode: 'iptables',
   iptables: {
     ipv4_rules: [],
     ipv6_rules: []
-  },
-  ufw: {
-    enabled: false,
-    default_policy: 'deny'
-  },
-  nftables: {}
+  }
 })
 
 const routingConfigData = ref({
@@ -1279,15 +1244,11 @@ const loadConfiguration = async () => {
           break
         case 'firewall_config':
           firewallConfigData.value = {
+            mode: 'iptables',
             iptables: {
               ipv4_rules: desiredState.iptables?.ipv4_rules || [],
               ipv6_rules: desiredState.iptables?.ipv6_rules || []
-            },
-            ufw: {
-              enabled: desiredState.ufw?.enabled || false,
-              default_policy: desiredState.ufw?.default_policy || 'deny'
-            },
-            nftables: desiredState.nftables || {}
+            }
           }
           break
         case 'routing_config':

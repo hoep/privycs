@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -9,17 +10,18 @@ import (
 
 // WebSocketAgent handles WebSocket connection to gateway
 type WebSocketAgent struct {
-	config        *GatewayClientConfig
-	conn          *websocket.Conn
-	authenticated bool
-	encryptionKey string // Agent-specific encryption key (memory only)
-	reconnectCh   chan bool
-	stopCh        chan bool
-	metricsCh     chan interface{}
-	statusCh      chan interface{}
-	mutex         sync.RWMutex
-	writeMutex    sync.Mutex
-	connectMutex  sync.Mutex // Prevents concurrent reconnection attempts
+	config                   *GatewayClientConfig
+	conn                     *websocket.Conn
+	authenticated            bool
+	encryptionKey            string // Agent-specific encryption key (memory only)
+	reconnectCh              chan bool
+	stopCh                   chan bool
+	metricsCh                chan interface{}
+	statusCh                 chan interface{}
+	mutex                    sync.RWMutex
+	writeMutex               sync.Mutex
+	connectMutex             sync.Mutex     // Prevents concurrent reconnection attempts
+	lastFirewallAppliedState json.RawMessage // Last applied firewall state for drift detection
 }
 
 // GatewayClientConfig configuration for gateway connection

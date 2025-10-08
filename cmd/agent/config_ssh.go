@@ -1,0 +1,269 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// ============================================================================
+// SSH PORT DETECTION AND MANAGEMENT
+// ============================================================================
+
+// detectSSHPort detects the current SSH port using multiple methods
+func (w *WebSocketAgent) detectSSHPort() int {
+	// Method 1: systemd socket activation (modern Debian/Ubuntu)
+	if port := w.detectSSHPortSystemd(); port > 0 {
+		log.Printf("[INFO] Detected SSH port %d via systemd socket", port)
+		return port
+	}
+
+	// Method 2: Check listening sockets with ss
+	if port := w.detectSSHPortSocket(); port > 0 {
+		log.Printf("[INFO] Detected SSH port %d via ss/netstat", port)
+		return port
+	}
+
+	// Method 3: Parse sshd_config (legacy method)
+	if port := w.detectSSHPortConfig(); port > 0 {
+		log.Printf("[INFO] Detected SSH port %d via sshd_config", port)
+		return port
+	}
+
+	// Default fallback
+	log.Printf("[WARN] Could not detect SSH port, using default 22")
+	return 22
+}
+
+// detectSSHPortSystemd detects SSH port from systemd socket configuration
+func (w *WebSocketAgent) detectSSHPortSystemd() int {
+	// Check if ssh.socket exists and is active
+	cmd := exec.Command("systemctl", "is-active", "ssh.socket")
+	if err := cmd.Run(); err != nil {
+		return 0 // Not using systemd socket activation
+	}
+
+	// Get socket configuration
+	cmd = exec.Command("systemctl", "show", "-p", "Listen", "ssh.socket")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return 0
+	}
+
+	// Parse output: Listen=[::]:22 (Stream) or Listen=0.0.0.0:22 (Stream)
+	re := regexp.MustCompile(`Listen=.*:(\d+)`)
+	matches := re.FindStringSubmatch(string(output))
+	if len(matches) >= 2 {
+		port, _ := strconv.Atoi(matches[1])
+		return port
+	}
+
+	return 0
+}
+
+// detectSSHPortSocket detects SSH port from listening sockets
+func (w *WebSocketAgent) detectSSHPortSocket() int {
+	// Use ss to find sshd listening port
+	cmd := exec.Command("ss", "-tlnp")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		// Fallback to netstat if ss not available
+		cmd = exec.Command("netstat", "-tlnp")
+		output, err = cmd.CombinedOutput()
+		if err != nil {
+			return 0
+		}
+	}
+
+	// Parse output for sshd process
+	// Example: LISTEN    0   128   0.0.0.0:22   0.0.0.0:*   users:(("sshd",pid=123,fd=3))
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "sshd") || strings.Contains(line, "ssh") {
+			// Extract port from address field (e.g., "0.0.0.0:22" or "[::]:22")
+			re := regexp.MustCompile(`(?:\d+\.\d+\.\d+\.\d+|\[[:a-f0-9]*\]):(\d+)`)
+			matches := re.FindStringSubmatch(line)
+			if len(matches) >= 2 {
+				port, _ := strconv.Atoi(matches[1])
+				return port
+			}
+		}
+	}
+
+	return 0
+}
+
+// detectSSHPortConfig detects SSH port from sshd_config
+func (w *WebSocketAgent) detectSSHPortConfig() int {
+	// Read sshd_config
+	configPaths := []string{
+		"/etc/ssh/sshd_config",
+		"/etc/sshd_config",
+	}
+
+	for _, path := range configPaths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+
+		// Parse "Port 2222" directive
+		lines := strings.Split(string(data), "\n")
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "Port ") {
+				portStr := strings.TrimSpace(strings.TrimPrefix(line, "Port"))
+				port, err := strconv.Atoi(portStr)
+				if err == nil && port > 0 && port < 65536 {
+					return port
+				}
+			}
+		}
+	}
+
+	return 0
+}
+
+// ============================================================================
+// SSH PORT MANAGEMENT
+// ============================================================================
+
+// isSystemdSocketSSH checks if SSH is using systemd socket activation
+func (w *WebSocketAgent) isSystemdSocketSSH() bool {
+	// Check if ssh.socket unit exists
+	cmd := exec.Command("systemctl", "cat", "ssh.socket")
+	return cmd.Run() == nil
+}
+
+// setSSHPort sets the SSH port using the appropriate method
+func (w *WebSocketAgent) setSSHPort(newPort int) error {
+	if newPort < 1 || newPort > 65535 {
+		return fmt.Errorf("invalid port number: %d", newPort)
+	}
+
+	currentPort := w.detectSSHPort()
+	if currentPort == newPort {
+		log.Printf("[INFO] SSH already running on port %d, no change needed", newPort)
+		return nil
+	}
+
+	log.Printf("[INFO] Changing SSH port from %d to %d", currentPort, newPort)
+
+	// Choose method based on system configuration
+	if w.isSystemdSocketSSH() {
+		return w.setSSHPortSystemd(newPort)
+	}
+	return w.setSSHPortLegacy(newPort)
+}
+
+// setSSHPortSystemd sets SSH port using systemd socket activation (modern)
+func (w *WebSocketAgent) setSSHPortSystemd(port int) error {
+	// Create override directory
+	overrideDir := "/etc/systemd/system/ssh.socket.d"
+	if err := os.MkdirAll(overrideDir, 0755); err != nil {
+		return fmt.Errorf("failed to create override directory: %w", err)
+	}
+
+	// Create override configuration
+	configContent := fmt.Sprintf(`[Socket]
+ListenStream=
+ListenStream=%d
+`, port)
+
+	configPath := overrideDir + "/listen.conf"
+	if err := os.WriteFile(configPath, []byte(configContent), 0644); err != nil {
+		return fmt.Errorf("failed to write socket configuration: %w", err)
+	}
+
+	log.Printf("[INFO] Created systemd socket override: %s", configPath)
+
+	// Reload systemd daemon
+	cmd := exec.Command("systemctl", "daemon-reload")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("systemctl daemon-reload failed: %w (output: %s)", err, string(output))
+	}
+
+	// Restart ssh.socket
+	cmd = exec.Command("systemctl", "restart", "ssh.socket")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("systemctl restart ssh.socket failed: %w (output: %s)", err, string(output))
+	}
+
+	log.Printf("[SUCCESS] SSH port changed to %d via systemd socket", port)
+	return nil
+}
+
+// setSSHPortLegacy sets SSH port using sshd_config (legacy)
+func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
+	configPath := "/etc/ssh/sshd_config"
+
+	// Read current config
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		return fmt.Errorf("failed to read sshd_config: %w", err)
+	}
+
+	// Backup original config
+	backupPath := configPath + ".backup"
+	if err := os.WriteFile(backupPath, data, 0600); err != nil {
+		return fmt.Errorf("failed to create backup: %w", err)
+	}
+
+	// Modify Port directive
+	lines := strings.Split(string(data), "\n")
+	portSet := false
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "Port ") || strings.HasPrefix(trimmed, "#Port ") {
+			lines[i] = fmt.Sprintf("Port %d", port)
+			portSet = true
+			break
+		}
+	}
+
+	// If no Port directive found, add it after first comment block
+	if !portSet {
+		for i, line := range lines {
+			if !strings.HasPrefix(strings.TrimSpace(line), "#") && strings.TrimSpace(line) != "" {
+				// Insert before first non-comment line
+				lines = append(lines[:i], append([]string{fmt.Sprintf("Port %d", port), ""}, lines[i:]...)...)
+				break
+			}
+		}
+	}
+
+	// Write modified config
+	newConfig := strings.Join(lines, "\n")
+	if err := os.WriteFile(configPath, []byte(newConfig), 0600); err != nil {
+		return fmt.Errorf("failed to write sshd_config: %w", err)
+	}
+
+	log.Printf("[INFO] Updated sshd_config with Port %d", port)
+
+	// Test configuration
+	cmd := exec.Command("sshd", "-t")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		// Rollback on error
+		os.WriteFile(configPath, data, 0600)
+		return fmt.Errorf("sshd configuration test failed: %w (output: %s)", err, string(output))
+	}
+
+	// Reload SSH service
+	cmd = exec.Command("systemctl", "reload", "sshd")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		// Try alternative service name
+		cmd = exec.Command("systemctl", "reload", "ssh")
+		if output2, err2 := cmd.CombinedOutput(); err2 != nil {
+			// Rollback on error
+			os.WriteFile(configPath, data, 0600)
+			return fmt.Errorf("systemctl reload failed: %w / %w (output: %s / %s)", err, err2, string(output), string(output2))
+		}
+	}
+
+	log.Printf("[SUCCESS] SSH port changed to %d via sshd_config", port)
+	return nil
+}

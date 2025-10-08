@@ -1,0 +1,522 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+// FirewallConfig represents complete firewall configuration
+type FirewallConfig struct {
+	Mode     string          `json:"mode"`              // always "iptables"
+	Iptables *IptablesConfig `json:"iptables,omitempty"`
+}
+
+// IptablesConfig represents iptables configuration
+type IptablesConfig struct {
+	IPv4Rules []IptablesRule    `json:"ipv4_rules"`
+	IPv6Rules []IptablesRule    `json:"ipv6_rules"`
+	Persist   IptablesPersist   `json:"persist"`
+}
+
+// IptablesRule represents a single iptables rule
+type IptablesRule struct {
+	Chain           string `json:"chain"`
+	InInterface     string `json:"in_interface,omitempty"`
+	OutInterface    string `json:"out_interface,omitempty"`
+	Protocol        string `json:"protocol,omitempty"`
+	Source          string `json:"source,omitempty"`
+	Destination     string `json:"destination,omitempty"`
+	SourcePort      string `json:"source_port,omitempty"`
+	DestinationPort string `json:"destination_port,omitempty"`
+	Action          string `json:"action"`
+	Rule            string `json:"rule,omitempty"` // Raw rule string (fallback)
+	Comment         string `json:"comment,omitempty"`
+}
+
+// IptablesPersist represents iptables persistence configuration
+type IptablesPersist struct {
+	Enabled bool   `json:"enabled"`
+	Method  string `json:"method"` // iptables-persistent, netfilter-persistent
+	Path    string `json:"path"`
+}
+
+// NFTablesConfig represents nftables configuration (future)
+type NFTablesConfig struct {
+	Enabled bool `json:"enabled"`
+}
+
+// applyFirewallConfig applies firewall configuration (iptables only)
+// Returns: changesApplied (for logging), error
+// Sets w.lastFirewallAppliedState for reportActualState
+func (w *WebSocketAgent) applyFirewallConfig(desiredState json.RawMessage) (map[string]interface{}, error) {
+	var config FirewallConfig
+
+	if err := json.Unmarshal(desiredState, &config); err != nil {
+		return nil, fmt.Errorf("failed to parse firewall config: %w", err)
+	}
+
+	changesApplied := make(map[string]interface{})
+
+	// Apply iptables rules
+	if config.Iptables != nil {
+		log.Printf("[INFO] Applying iptables configuration: %d IPv4 rules, %d IPv6 rules",
+			len(config.Iptables.IPv4Rules), len(config.Iptables.IPv6Rules))
+		iptablesChanges, err := w.applyIptablesConfig(config.Iptables)
+		if err != nil {
+			return changesApplied, fmt.Errorf("iptables: %w", err)
+		}
+		changesApplied["iptables"] = iptablesChanges
+		log.Printf("[SUCCESS] Applied iptables configuration")
+
+		// Build applied_state with actual active rules
+		activeIPv4, ok := iptablesChanges["ipv4_rules_active"].([]IptablesRule)
+		if !ok || activeIPv4 == nil {
+			activeIPv4 = []IptablesRule{} // Ensure empty array, not nil
+		}
+		activeIPv6, ok := iptablesChanges["ipv6_rules_active"].([]IptablesRule)
+		if !ok || activeIPv6 == nil {
+			activeIPv6 = []IptablesRule{} // Ensure empty array, not nil
+		}
+
+		appliedState := map[string]interface{}{
+			"mode": "iptables",
+			"iptables": map[string]interface{}{
+				"ipv4_rules": activeIPv4,
+				"ipv6_rules": activeIPv6,
+			},
+		}
+
+		// Store for use in reportActualState
+		appliedStateJSON, _ := json.Marshal(appliedState)
+		w.lastFirewallAppliedState = appliedStateJSON
+
+	} else {
+		log.Printf("[WARNING] No iptables configuration provided")
+	}
+
+	return changesApplied, nil
+}
+
+// IPTABLES MANAGEMENT
+// ============================================================================
+
+// applyIptablesConfig applies iptables configuration
+func (w *WebSocketAgent) applyIptablesConfig(config *IptablesConfig) (map[string]interface{}, error) {
+	changes := make(map[string]interface{})
+
+	// Apply IPv4 rules (replaces all existing rules)
+	log.Printf("[INFO] Applying %d iptables IPv4 rules (replacing existing)", len(config.IPv4Rules))
+	ipv4Applied, err := w.replaceIptablesRules("iptables", config.IPv4Rules)
+	if err != nil {
+		return changes, fmt.Errorf("failed to apply IPv4 rules: %w", err)
+	}
+	changes["ipv4_rules_applied"] = ipv4Applied
+
+	// Apply IPv6 rules (replaces all existing rules)
+	log.Printf("[INFO] Applying %d iptables IPv6 rules (replacing existing)", len(config.IPv6Rules))
+	ipv6Applied, err := w.replaceIptablesRules("ip6tables", config.IPv6Rules)
+	if err != nil {
+		return changes, fmt.Errorf("failed to apply IPv6 rules: %w", err)
+	}
+	changes["ipv6_rules_applied"] = ipv6Applied
+
+	// Make rules persistent if requested
+	if config.Persist.Enabled {
+		if err := w.makeIptablesPersistent(config.Persist.Method); err != nil {
+			log.Printf("[WARNING] Failed to make iptables rules persistent: %v", err)
+			changes["persistence"] = "failed"
+		} else {
+			changes["persistence"] = "success"
+		}
+	}
+
+	// Read back active rules from system
+	log.Printf("[INFO] Reading active iptables rules from system")
+	activeIPv4Rules, err := w.getActiveIptablesRules("iptables")
+	if err != nil {
+		log.Printf("[WARNING] Failed to read active IPv4 rules: %v", err)
+		activeIPv4Rules = []IptablesRule{} // Empty array instead of nil
+	}
+	changes["ipv4_rules_active"] = activeIPv4Rules
+	log.Printf("[INFO] Read %d active IPv4 rules", len(activeIPv4Rules))
+
+	activeIPv6Rules, err := w.getActiveIptablesRules("ip6tables")
+	if err != nil {
+		log.Printf("[WARNING] Failed to read active IPv6 rules: %v", err)
+		activeIPv6Rules = []IptablesRule{} // Empty array instead of nil
+	}
+	changes["ipv6_rules_active"] = activeIPv6Rules
+	log.Printf("[INFO] Read %d active IPv6 rules", len(activeIPv6Rules))
+
+	return changes, nil
+}
+
+// replaceIptablesRules replaces all iptables rules (flush and apply new ones)
+// This ensures deleted rules are actually removed from the system
+func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRule) ([]string, error) {
+	var applied []string
+
+	// Step 1: Flush all chains (INPUT, FORWARD, OUTPUT) to remove old rules
+	chains := []string{"INPUT", "FORWARD", "OUTPUT"}
+	for _, chain := range chains {
+		cmd := exec.Command("sudo", command, "-F", chain)
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			log.Printf("[WARNING] Failed to flush %s %s chain: %v (output: %s)", command, chain, err, string(output))
+			// Don't fail here - continue with applying new rules
+		} else {
+			log.Printf("[INFO] Flushed %s %s chain", command, chain)
+		}
+	}
+
+	// Step 2: Set default policies to ACCEPT (to prevent lockout)
+	for _, chain := range chains {
+		cmd := exec.Command("sudo", command, "-P", chain, "ACCEPT")
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			log.Printf("[WARNING] Failed to set %s %s policy: %v (output: %s)", command, chain, err, string(output))
+		} else {
+			log.Printf("[INFO] Set %s %s policy to ACCEPT", command, chain)
+		}
+	}
+
+	// Step 3: Apply new rules using the existing applyIptablesRules function
+	applied, err := w.applyIptablesRules(command, rules)
+	if err != nil {
+		return applied, fmt.Errorf("failed to apply new rules after flush: %w", err)
+	}
+
+	log.Printf("[SUCCESS] Replaced %s rules: flushed existing, applied %d new rules", command, len(applied))
+	return applied, nil
+}
+
+// applyIptablesRules applies iptables rules (IPv4 or IPv6)
+func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule) ([]string, error) {
+	var applied []string
+
+	for i, rule := range rules {
+		// Use raw rule if provided (backward compatibility)
+		if rule.Rule != "" {
+			args := append([]string{command, "-A", rule.Chain}, strings.Fields(rule.Rule)...)
+			cmd := exec.Command("sudo", args...)
+			output, err := cmd.CombinedOutput()
+			if err != nil {
+				return applied, fmt.Errorf("failed to apply rule %d: %w (output: %s)", i, err, string(output))
+			}
+			applied = append(applied, rule.Rule)
+			log.Printf("[SUCCESS] Applied %s rule: %s", command, rule.Rule)
+			continue
+		}
+
+		// Build structured rule
+		args := []string{command, "-A", rule.Chain}
+
+		if rule.InInterface != "" {
+			args = append(args, "-i", rule.InInterface)
+		}
+		if rule.OutInterface != "" {
+			args = append(args, "-o", rule.OutInterface)
+		}
+		if rule.Protocol != "" {
+			args = append(args, "-p", rule.Protocol)
+		}
+		if rule.Source != "" {
+			args = append(args, "-s", rule.Source)
+		}
+		if rule.Destination != "" {
+			args = append(args, "-d", rule.Destination)
+		}
+		if rule.SourcePort != "" {
+			args = append(args, "--sport", rule.SourcePort)
+		}
+		if rule.DestinationPort != "" {
+			args = append(args, "--dport", rule.DestinationPort)
+		}
+		if rule.Action != "" {
+			args = append(args, "-j", strings.ToUpper(rule.Action))
+		}
+		if rule.Comment != "" {
+			args = append(args, "-m", "comment", "--comment", rule.Comment)
+		}
+
+		cmd := exec.Command("sudo", args...)
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			return applied, fmt.Errorf("failed to apply rule %d: %w (output: %s)", i, err, string(output))
+		}
+
+		ruleStr := strings.Join(args[3:], " ") // Skip "iptables -A CHAIN"
+		applied = append(applied, ruleStr)
+		log.Printf("[SUCCESS] Applied %s rule to %s: %s", command, rule.Chain, ruleStr)
+	}
+
+	return applied, nil
+}
+
+// makeIptablesPersistent makes iptables rules persistent across reboots
+func (w *WebSocketAgent) makeIptablesPersistent(method string) error {
+	// Try iptables-save based persistence
+	if method == "" || method == "iptables-persistent" {
+		// Save IPv4 rules
+		cmd := exec.Command("sh", "-c", "sudo iptables-save | sudo tee /etc/iptables/rules.v4 > /dev/null")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			log.Printf("[WARNING] Failed to save IPv4 iptables rules: %v (output: %s)", err, string(output))
+		} else {
+			log.Printf("[SUCCESS] IPv4 iptables rules saved to /etc/iptables/rules.v4")
+		}
+
+		// Save IPv6 rules
+		cmd = exec.Command("sh", "-c", "sudo ip6tables-save | sudo tee /etc/iptables/rules.v6 > /dev/null")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			log.Printf("[WARNING] Failed to save IPv6 iptables rules: %v (output: %s)", err, string(output))
+		} else {
+			log.Printf("[SUCCESS] IPv6 iptables rules saved to /etc/iptables/rules.v6")
+		}
+	}
+
+	// Try netfilter-persistent service
+	if method == "netfilter-persistent" {
+		cmd := exec.Command("sudo", "netfilter-persistent", "save")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			log.Printf("[WARNING] netfilter-persistent save failed: %v (output: %s)", err, string(output))
+		} else {
+			log.Printf("[SUCCESS] iptables rules saved via netfilter-persistent")
+		}
+	}
+
+	return nil
+}
+
+// getActiveIptablesRules retrieves currently active iptables rules from the system
+func (w *WebSocketAgent) getActiveIptablesRules(command string) ([]IptablesRule, error) {
+	var rules []IptablesRule
+
+	// Get all rules in save format (easier to parse)
+	cmd := exec.Command("sudo", command, "-S")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get %s rules: %w (output: %s)", command, err, string(output))
+	}
+
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		
+		// Skip empty lines and policy lines (-P)
+		if line == "" || strings.HasPrefix(line, "-P ") || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		// Only process append rules (-A)
+		if !strings.HasPrefix(line, "-A ") {
+			continue
+		}
+
+		// Parse the rule
+		rule := w.parseIptablesRule(line)
+		if rule != nil {
+			rules = append(rules, *rule)
+		}
+	}
+
+	return rules, nil
+}
+
+// handleGetActiveFirewallRules handles requests to get current iptables rules from system
+func (w *WebSocketAgent) handleGetActiveFirewallRules(msg GatewayMessage) {
+	requestID, _ := msg.Data["request_id"].(string)
+
+	log.Printf("[INFO] Received request to get active firewall rules (request_id: %s)", requestID)
+
+	// Read current iptables rules from system
+	ipv4Rules, err := w.getActiveIptablesRules("iptables")
+	if err != nil {
+		log.Printf("[ERROR] Failed to read active IPv4 rules: %v", err)
+		ipv4Rules = []IptablesRule{}
+	}
+
+	ipv6Rules, err := w.getActiveIptablesRules("ip6tables")
+	if err != nil {
+		log.Printf("[ERROR] Failed to read active IPv6 rules: %v", err)
+		ipv6Rules = []IptablesRule{}
+	}
+
+	log.Printf("[INFO] Read %d IPv4 rules and %d IPv6 rules from system", len(ipv4Rules), len(ipv6Rules))
+
+	// Send response back to gateway
+	response := GatewayMessage{
+		Type: "active_firewall_rules_response",
+		Data: map[string]interface{}{
+			"request_id":  requestID,
+			"mode":        "iptables",
+			"ipv4_rules":  ipv4Rules,
+			"ipv6_rules":  ipv6Rules,
+			"read_at":     time.Now().Format(time.RFC3339),
+		},
+	}
+
+	if err := w.conn.WriteJSON(response); err != nil {
+		log.Printf("[ERROR] Failed to send active firewall rules response: %v", err)
+		return
+	}
+
+	log.Printf("[SUCCESS] Sent active firewall rules response (request_id: %s)", requestID)
+}
+
+// handleRemoveFirewallRule handles requests to remove a specific iptables rule
+func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
+	requestID, _ := msg.Data["request_id"].(string)
+	command, _ := msg.Data["command"].(string)     // iptables or ip6tables
+	ruleData, _ := msg.Data["rule"].(map[string]interface{})
+
+	log.Printf("[INFO] Received request to remove firewall rule (request_id: %s, command: %s)", requestID, command)
+
+	// Build iptables delete command from rule structure
+	args := []string{command, "-D"} // Use -D for delete instead of -A for append
+
+	// Extract rule fields
+	chain, _ := ruleData["chain"].(string)
+	if chain == "" {
+		chain = "INPUT"
+	}
+	args = append(args, chain)
+
+	// Add rule parameters in correct order
+	if inInterface, ok := ruleData["in_interface"].(string); ok && inInterface != "" {
+		args = append(args, "-i", inInterface)
+	}
+	if outInterface, ok := ruleData["out_interface"].(string); ok && outInterface != "" {
+		args = append(args, "-o", outInterface)
+	}
+	if protocol, ok := ruleData["protocol"].(string); ok && protocol != "" {
+		args = append(args, "-p", protocol)
+	}
+	if source, ok := ruleData["source"].(string); ok && source != "" {
+		args = append(args, "-s", source)
+	}
+	if destination, ok := ruleData["destination"].(string); ok && destination != "" {
+		args = append(args, "-d", destination)
+	}
+	if sourcePort, ok := ruleData["source_port"].(string); ok && sourcePort != "" {
+		args = append(args, "--sport", sourcePort)
+	}
+	if destinationPort, ok := ruleData["destination_port"].(string); ok && destinationPort != "" {
+		args = append(args, "--dport", destinationPort)
+	}
+	if action, ok := ruleData["action"].(string); ok && action != "" {
+		args = append(args, "-j", strings.ToUpper(action))
+	}
+	if comment, ok := ruleData["comment"].(string); ok && comment != "" {
+		args = append(args, "-m", "comment", "--comment", comment)
+	}
+
+	log.Printf("[INFO] Executing: sudo %s", strings.Join(args, " "))
+
+	// Execute the delete command
+	cmd := exec.Command("sudo", args...)
+	output, err := cmd.CombinedOutput()
+
+	var success bool
+	var errorMessage string
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to remove firewall rule: %v (output: %s)", err, string(output))
+		errorMessage = fmt.Sprintf("Failed to remove rule: %v (output: %s)", err, string(output))
+		success = false
+	} else {
+		log.Printf("[SUCCESS] Firewall rule removed successfully")
+		success = true
+	}
+
+	// Send response back to gateway
+	response := GatewayMessage{
+		Type: "remove_firewall_rule_response",
+		Data: map[string]interface{}{
+			"request_id": requestID,
+			"success":    success,
+			"error":      errorMessage,
+			"rule":       ruleData,
+		},
+	}
+
+	if err := w.conn.WriteJSON(response); err != nil {
+		log.Printf("[ERROR] Failed to send remove firewall rule response: %v", err)
+		return
+	}
+
+	log.Printf("[SUCCESS] Sent remove firewall rule response (request_id: %s, success: %v)", requestID, success)
+}
+
+// parseIptablesRule parses an iptables rule from save format
+func (w *WebSocketAgent) parseIptablesRule(line string) *IptablesRule {
+	// Remove "-A " prefix
+	line = strings.TrimPrefix(line, "-A ")
+	
+	parts := strings.Fields(line)
+	if len(parts) < 2 {
+		return nil
+	}
+
+	rule := &IptablesRule{
+		Chain: parts[0],
+		Rule:  line, // Keep raw rule for reference
+	}
+
+	// Parse structured fields
+	for i := 1; i < len(parts); i++ {
+		switch parts[i] {
+		case "-i":
+			if i+1 < len(parts) {
+				rule.InInterface = parts[i+1]
+				i++
+			}
+		case "-o":
+			if i+1 < len(parts) {
+				rule.OutInterface = parts[i+1]
+				i++
+			}
+		case "-p":
+			if i+1 < len(parts) {
+				rule.Protocol = parts[i+1]
+				i++
+			}
+		case "-s":
+			if i+1 < len(parts) {
+				rule.Source = parts[i+1]
+				i++
+			}
+		case "-d":
+			if i+1 < len(parts) {
+				rule.Destination = parts[i+1]
+				i++
+			}
+		case "--sport":
+			if i+1 < len(parts) {
+				rule.SourcePort = parts[i+1]
+				i++
+			}
+		case "--dport":
+			if i+1 < len(parts) {
+				rule.DestinationPort = parts[i+1]
+				i++
+			}
+		case "-j":
+			if i+1 < len(parts) {
+				rule.Action = parts[i+1]
+				i++
+			}
+		case "--comment":
+			if i+1 < len(parts) {
+				// Remove quotes from comment
+				rule.Comment = strings.Trim(parts[i+1], "\"")
+				i++
+			}
+		}
+	}
+
+	return rule
+}

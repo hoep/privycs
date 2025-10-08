@@ -24,6 +24,9 @@ func (w *WebSocketAgent) Start() error {
 	// Start heartbeat
 	go w.heartbeatSender()
 
+	// Start firewall drift detection
+	go w.startFirewallMonitoring()
+
 	// Try initial connection, but don't fail if it doesn't work - let reconnect handle it
 	if err := w.connect(); err != nil {
 		// log.Printf("Initial connection failed: %v - will retry via reconnect mechanism", err)

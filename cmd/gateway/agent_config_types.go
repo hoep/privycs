@@ -233,6 +233,7 @@ type AgentSystemdConfig struct {
 
 // FirewallConfig represents firewall configuration
 type AgentFirewallConfig struct {
+	Mode     string               `json:"mode"` // "ufw" or "iptables"
 	Iptables *AgentIptablesConfig `json:"iptables,omitempty"`
 	UFW      *AgentUFWConfig      `json:"ufw,omitempty"`
 	NFTables *AgentNFTablesConfig `json:"nftables,omitempty"`
@@ -271,6 +272,9 @@ type AgentIptablesPersist struct {
 type AgentUFWConfig struct {
 	Enabled       bool                  `json:"enabled"`
 	DefaultPolicy AgentUFWDefaultPolicy `json:"default_policy"`
+	AllowSSH      bool                  `json:"allow_ssh"`      // Lockout prevention: auto-allow SSH
+	SSHPort       int                   `json:"ssh_port"`       // SSH port (default 22)
+	AllowHTTPS    bool                  `json:"allow_https"`    // Lockout prevention: auto-allow HTTPS
 }
 
 // AgentUFWDefaultPolicy represents UFW default policy

@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -158,7 +159,275 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// handleDriftDetected handles drift_detected messages from agent via WebSocket
+func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage) {
+	moduleName, _ := msg.Data["module_name"].(string)
+	detectedAt, _ := msg.Data["detected_at"].(string)
+	driftItemsRaw, _ := msg.Data["drift_items"].([]interface{})
+
+	if moduleName == "" {
+		log.Printf("ERROR: drift_detected message missing module_name from agent %s", agent.ID)
+		return
+	}
+
+	log.Printf("[INFO] Received drift detection report from agent %s for module %s with %d item(s)", agent.ID, moduleName, len(driftItemsRaw))
+
+	// Convert drift items
+	var driftItems []DriftItemType
+	for _, item := range driftItemsRaw {
+		if itemMap, ok := item.(map[string]interface{}); ok {
+			driftItems = append(driftItems, DriftItemType{
+				DriftType:     getString(itemMap, "drift_type"),
+				ResourceType:  getString(itemMap, "resource_type"),
+				ResourcePath:  getString(itemMap, "resource_path"),
+				ExpectedValue: itemMap["expected_value"],
+				ActualValue:   itemMap["actual_value"],
+			})
+		}
+	}
+
+	db := g.dbManager.GetDB()
+
+	// Insert drift items into database
+	for _, item := range driftItems {
+		expectedJSON, _ := json.Marshal(item.ExpectedValue)
+		actualJSON, _ := json.Marshal(item.ActualValue)
+
+		_, err := db.Exec(`
+			INSERT INTO agent_config_drift
+			(agent_id, module_name, drift_type, resource_type, resource_path,
+			 expected_value, actual_value, detected_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			agent.ID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
+			expectedJSON, actualJSON, detectedAt,
+		)
+
+		if err != nil {
+			log.Printf("ERROR: Failed to insert drift item: %v", err)
+		}
+	}
+
+	// Update module status if drift detected
+	if len(driftItems) > 0 {
+		_, _ = db.Exec(`
+			UPDATE agent_config_modules
+			SET status = 'drift_detected',
+			    last_drift_check = NOW()
+			WHERE agent_id = $1 AND module_name = $2`,
+			agent.ID, moduleName,
+		)
+
+		log.Printf("[SUCCESS] Recorded %d firewall drift item(s) for agent %s", len(driftItems), agent.ID)
+	}
+}
+
+// getString safely gets a string from a map
+func getString(m map[string]interface{}, key string) string {
+	if val, ok := m[key].(string); ok {
+		return val
+	}
+	return ""
+}
+
+// DriftItemType represents a drift item
+type DriftItemType struct {
+	DriftType     string
+	ResourceType  string
+	ResourcePath  string
+	ExpectedValue interface{}
+	ActualValue   interface{}
+}
+
+// handleGetActiveFirewallRules sends request to agent to get current iptables rules
+func (g *Gateway) handleGetActiveFirewallRules(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	// Find connected agent
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Generate request ID
+	requestID := fmt.Sprintf("firewall-rules-%d", time.Now().UnixNano())
+
+	// Create response channel
+	responseChan := make(chan *GatewayMessage, 1)
+
+	// Register pending command
+	g.pendingCommandsMutex.Lock()
+	g.pendingCommands[requestID] = responseChan
+	g.pendingCommandsMutex.Unlock()
+
+	// Cleanup on exit
+	defer func() {
+		g.pendingCommandsMutex.Lock()
+		delete(g.pendingCommands, requestID)
+		g.pendingCommandsMutex.Unlock()
+		close(responseChan)
+	}()
+
+	// Send request to agent
+	msg := GatewayMessage{
+		Type: "get_active_firewall_rules",
+		Data: map[string]interface{}{
+			"request_id": requestID,
+		},
+	}
+
+	if err := agent.Conn.WriteJSON(msg); err != nil {
+		log.Printf("ERROR: Failed to send get_active_firewall_rules request to agent %s: %v", agentID, err)
+		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		return
+	}
+
+	// Wait for response with timeout
+	select {
+	case response := <-responseChan:
+		// Return active rules to client
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(response.Data); err != nil {
+			log.Printf("ERROR: Failed to encode response: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
+	}
+}
+
+// handleActiveFirewallRulesResponse handles active_firewall_rules_response from agent
+func (g *Gateway) handleActiveFirewallRulesResponse(agent *AgentConnection, msg GatewayMessage) {
+	requestID, _ := msg.Data["request_id"].(string)
+	if requestID == "" {
+		log.Printf("ERROR: active_firewall_rules_response missing request_id from agent %s", agent.ID)
+		return
+	}
+
+	// Find pending command
+	g.pendingCommandsMutex.RLock()
+	responseChan, exists := g.pendingCommands[requestID]
+	g.pendingCommandsMutex.RUnlock()
+
+	if !exists {
+		log.Printf("WARNING: Received active_firewall_rules_response for unknown request_id %s", requestID)
+		return
+	}
+
+	// Send response to waiting HTTP handler (non-blocking)
+	select {
+	case responseChan <- &msg:
+		log.Printf("SUCCESS: Sent active firewall rules response for request %s", requestID)
+	default:
+		log.Printf("WARNING: Response channel full or closed for request %s", requestID)
+	}
+}
+
+// handleRemoveActiveFirewallRule sends request to agent to remove an iptables rule
+func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	// Parse request body
+	var req struct {
+		Command string                 `json:"command"` // iptables or ip6tables
+		Rule    map[string]interface{} `json:"rule"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Find connected agent
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Generate request ID
+	requestID := fmt.Sprintf("remove-firewall-rule-%d", time.Now().UnixNano())
+
+	// Create response channel
+	responseChan := make(chan *GatewayMessage, 1)
+
+	// Register pending command
+	g.pendingCommandsMutex.Lock()
+	g.pendingCommands[requestID] = responseChan
+	g.pendingCommandsMutex.Unlock()
+
+	// Cleanup on exit
+	defer func() {
+		g.pendingCommandsMutex.Lock()
+		delete(g.pendingCommands, requestID)
+		g.pendingCommandsMutex.Unlock()
+		close(responseChan)
+	}()
+
+	// Send request to agent
+	msg := GatewayMessage{
+		Type: "remove_firewall_rule",
+		Data: map[string]interface{}{
+			"request_id": requestID,
+			"command":    req.Command,
+			"rule":       req.Rule,
+		},
+	}
+
+	if err := agent.Conn.WriteJSON(msg); err != nil {
+		log.Printf("ERROR: Failed to send remove_firewall_rule request to agent %s: %v", agentID, err)
+		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		return
+	}
+
+	// Wait for response with timeout
+	select {
+	case response := <-responseChan:
+		// Return result to client
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(response.Data); err != nil {
+			log.Printf("ERROR: Failed to encode response: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
+	}
+}
+
+// handleRemoveFirewallRuleResponse handles remove_firewall_rule_response from agent
+func (g *Gateway) handleRemoveFirewallRuleResponse(agent *AgentConnection, msg GatewayMessage) {
+	requestID, _ := msg.Data["request_id"].(string)
+	if requestID == "" {
+		log.Printf("ERROR: remove_firewall_rule_response missing request_id from agent %s", agent.ID)
+		return
+	}
+
+	// Find pending command
+	g.pendingCommandsMutex.RLock()
+	responseChan, exists := g.pendingCommands[requestID]
+	g.pendingCommandsMutex.RUnlock()
+
+	if !exists {
+		log.Printf("WARNING: Received remove_firewall_rule_response for unknown request_id %s", requestID)
+		return
+	}
+
+	// Send response to waiting HTTP handler (non-blocking)
+	select {
+	case responseChan <- &msg:
+		log.Printf("SUCCESS: Sent remove firewall rule response for request %s", requestID)
+	default:
+		log.Printf("WARNING: Response channel full or closed for request %s", requestID)
+	}
+}
+
 // handleConfigApplied handles config_applied messages from agent via WebSocket
+// Two-Phase Commit support: if pending_id is present, send response to waiting HTTP request
 func (g *Gateway) handleConfigApplied(agent *AgentConnection, msg GatewayMessage) {
 	moduleName, ok := msg.Data["module_name"].(string)
 	if !ok {
@@ -168,20 +437,62 @@ func (g *Gateway) handleConfigApplied(agent *AgentConnection, msg GatewayMessage
 
 	applyStatus, _ := msg.Data["apply_status"].(string)
 	applyDurationMS, _ := msg.Data["apply_duration_ms"].(float64)
-	changesMade, _ := msg.Data["changes_made"].(string)
+	changesMadeStr, _ := msg.Data["changes_made"].(string)
 	errorMessage, _ := msg.Data["error_message"].(string)
+	pendingID, _ := msg.Data["pending_id"].(string) // Two-Phase Commit tracking
+
+	// Parse changes_made JSON string to map
+	var changesApplied map[string]interface{}
+	if changesMadeStr != "" {
+		json.Unmarshal([]byte(changesMadeStr), &changesApplied)
+	}
 
 	// Parse actual_state - can come as json.RawMessage, []byte, or string
 	var actualStateJSON json.RawMessage
 	if actualState, ok := msg.Data["actual_state"]; ok && actualState != nil {
-		// Try to marshal whatever we got into JSON
 		actualStateBytes, err := json.Marshal(actualState)
 		if err != nil {
 			log.Printf("ERROR: Failed to marshal actual_state: %v", err)
-			return
+		} else {
+			actualStateJSON = actualStateBytes
 		}
-		actualStateJSON = actualStateBytes
 	}
+
+	// Check if this is a Two-Phase Commit response
+	if pendingID != "" {
+		log.Printf("INFO: Received config_applied for pending update %s (agent %s, module %s)", pendingID, agent.ID, moduleName)
+
+		// Find the pending context and send response to waiting HTTP request
+		g.pendingConfigUpdatesMutex.RLock()
+		ctx, exists := g.pendingConfigUpdates[pendingID]
+		g.pendingConfigUpdatesMutex.RUnlock()
+
+		if exists {
+			response := &ConfigUpdateResponse{
+				Success:        applyStatus == "success",
+				Error:          errorMessage,
+				ApplyStatus:    applyStatus,
+				ActualState:    actualStateJSON,
+				ChangesApplied: changesApplied,
+				DurationMS:     int(applyDurationMS),
+			}
+
+			// Send response to waiting HTTP handler (non-blocking)
+			select {
+			case ctx.ResponseChan <- response:
+				log.Printf("SUCCESS: Sent config_applied response to waiting HTTP request for pending update %s", pendingID)
+			default:
+				log.Printf("WARNING: Response channel full or closed for pending update %s", pendingID)
+			}
+			return
+		} else {
+			log.Printf("WARNING: Received config_applied for unknown pending_id %s (might be expired)", pendingID)
+			// Continue with legacy DB write as fallback
+		}
+	}
+
+	// Legacy behavior (no pending_id) or fallback: write directly to database
+	log.Printf("INFO: Processing config_applied without Two-Phase Commit for agent %s module %s", agent.ID, moduleName)
 
 	db := g.dbManager.GetDB()
 	now := time.Now()
@@ -210,7 +521,7 @@ func (g *Gateway) handleConfigApplied(agent *AgentConnection, msg GatewayMessage
 		 changes_applied, execution_time_ms, triggered_by, started_at, completed_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 		agent.ID, moduleName, "1.0.0", "apply", applyStatus,
-		changesMade, int(applyDurationMS), "config_notification", now, now,
+		changesMadeStr, int(applyDurationMS), "config_notification", now, now,
 	)
 
 	log.Printf("[SUCCESS] Updated actual state for agent %s module %s: status=%s, duration=%dms",

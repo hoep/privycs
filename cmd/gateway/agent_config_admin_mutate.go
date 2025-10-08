@@ -7,15 +7,17 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/google/uuid"
 )
 
 // ============================================================================
 // ADMIN API ENDPOINTS (UI → Gateway)
 // ============================================================================
 
-// handleUpdateAgentConfig updates agent configuration
+// handleUpdateAgentConfig updates agent configuration with Two-Phase Commit
 func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -30,114 +32,96 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 	userID := "admin" // TODO: Extract from JWT token
 
 	db := g.dbManager.GetDB()
-	tx, err := db.Begin()
-	if err != nil {
-		http.Error(w, "Failed to begin transaction", http.StatusInternalServerError)
-		return
-	}
-	defer func() {
-		if err := tx.Rollback(); err != nil && err != sql.ErrTxDone {
-			log.Printf("ERROR: Failed to rollback transaction: %v", err)
-		}
-	}()
 
-	// Get current module version
+	// Get current module version (read-only query)
 	var currentVersion int
-	var oldDesiredState json.RawMessage
-	err = tx.QueryRow(`
-		SELECT module_version, desired_state
+	err := db.QueryRow(`
+		SELECT module_version
 		FROM agent_config_modules
 		WHERE agent_id = $1 AND module_name = $2`,
 		agentID, moduleName,
-	).Scan(&currentVersion, &oldDesiredState)
+	).Scan(&currentVersion)
 
 	newVersion := currentVersion + 1
-	moduleExists := true
-
 	if err == sql.ErrNoRows {
 		newVersion = 1
-		moduleExists = false
 	} else if err != nil {
 		log.Printf("ERROR: Failed to query module version: %v", err)
 		http.Error(w, "Failed to query module version", http.StatusInternalServerError)
 		return
 	}
 
-	// Update or insert module configuration
-	if moduleExists {
-		_, err = tx.Exec(`
-			UPDATE agent_config_modules
-			SET module_version = $1,
-			    desired_state = $2,
-			    status = 'pending',
-			    updated_at = NOW()
-			WHERE agent_id = $3 AND module_name = $4`,
-			newVersion, req.DesiredState, agentID, moduleName,
-		)
-	} else {
-		// Ensure agent configuration exists
-		_, _ = tx.Exec(`
-			INSERT INTO agent_configurations (agent_id, status)
-			VALUES ($1, 'active')
-			ON CONFLICT (agent_id) DO NOTHING`, agentID,
-		)
+	// Create pending config update context (NOT in database yet!)
+	pendingID := uuid.New().String()
+	responseChan := make(chan *ConfigUpdateResponse, 1)
 
-		// Insert new module
-		_, err = tx.Exec(`
-			INSERT INTO agent_config_modules
-			(agent_id, module_name, module_version, desired_state, status, auto_apply, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, 'pending', true, NOW(), NOW())`,
-			agentID, moduleName, newVersion, req.DesiredState,
-		)
+	ctx := &ConfigUpdateContext{
+		AgentID:       agentID,
+		ModuleName:    moduleName,
+		ModuleVersion: newVersion,
+		DesiredState:  req.DesiredState,
+		ChangeReason:  req.ChangeReason,
+		UserEmail:     userID,
+		RequestedAt:   time.Now(),
+		ResponseChan:  responseChan,
 	}
 
-	if err != nil {
-		log.Printf("ERROR: Failed to update module: %v", err)
-		http.Error(w, "Failed to update module", http.StatusInternalServerError)
+	// Store in pending updates map
+	g.pendingConfigUpdatesMutex.Lock()
+	g.pendingConfigUpdates[pendingID] = ctx
+	g.pendingConfigUpdatesMutex.Unlock()
+
+	// Cleanup function
+	defer func() {
+		g.pendingConfigUpdatesMutex.Lock()
+		delete(g.pendingConfigUpdates, pendingID)
+		g.pendingConfigUpdatesMutex.Unlock()
+	}()
+
+	log.Printf("INFO: Created pending config update %s for agent %s module %s (version %d)", pendingID, agentID, moduleName, newVersion)
+
+	// Send WebSocket notification to agent with config
+	if err := g.notifyAgentConfigUpdatedPending(pendingID, ctx); err != nil {
+		log.Printf("ERROR: Failed to send config to agent: %v", err)
+		http.Error(w, fmt.Sprintf("Failed to send config to agent: %v", err), http.StatusInternalServerError)
 		return
 	}
 
-	// Insert into history
-	var appliedStateValue interface{}
-	if len(oldDesiredState) > 0 {
-		appliedStateValue = oldDesiredState
-	} else {
-		appliedStateValue = nil
-	}
+	log.Printf("INFO: Waiting for agent response (30s timeout) for pending update %s", pendingID)
 
-	_, err = tx.Exec(`
-		INSERT INTO agent_config_history
-		(agent_id, module_name, module_version, desired_state, applied_state,
-		 change_type, changed_by, change_reason, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
-		agentID, moduleName, newVersion, req.DesiredState, appliedStateValue,
-		"update", userID, req.ChangeReason,
-	)
+	// Wait for agent response with timeout (Long Polling)
+	select {
+	case response := <-responseChan:
+		if !response.Success {
+			log.Printf("ERROR: Agent failed to apply config: %s", response.Error)
+			http.Error(w, fmt.Sprintf("Agent failed to apply config: %s", response.Error), http.StatusInternalServerError)
+			return
+		}
 
-	if err != nil {
-		log.Printf("ERROR: Failed to insert history: %v", err)
-		http.Error(w, "Failed to insert history", http.StatusInternalServerError)
+		log.Printf("SUCCESS: Agent confirmed config application (status: %s, duration: %dms)", response.ApplyStatus, response.DurationMS)
+
+		// NOW write to database (Two-Phase Commit - Phase 2)
+		if err := g.commitConfigToDatabase(ctx, response); err != nil {
+			log.Printf("ERROR: Failed to commit config to database: %v", err)
+			http.Error(w, "Config applied but failed to persist to database", http.StatusInternalServerError)
+			return
+		}
+
+		// Success!
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":         true,
+			"module_version":  newVersion,
+			"message":         "Configuration applied successfully",
+			"apply_status":    response.ApplyStatus,
+			"duration_ms":     response.DurationMS,
+			"changes_applied": response.ChangesApplied,
+		})
+
+	case <-time.After(30 * time.Second):
+		log.Printf("ERROR: Timeout waiting for agent response for pending update %s", pendingID)
+		http.Error(w, "Timeout waiting for agent to apply configuration", http.StatusRequestTimeout)
 		return
-	}
-
-	if err := tx.Commit(); err != nil {
-		log.Printf("ERROR: Failed to commit transaction: %v", err)
-		http.Error(w, "Failed to commit transaction", http.StatusInternalServerError)
-		return
-	}
-
-	// Send WebSocket notification if requested
-	if req.NotifyAgent {
-		g.notifyAgentConfigUpdated(agentID, moduleName)
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":        true,
-		"module_version": newVersion,
-		"message":        "Configuration updated successfully",
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
 	}
 }
 
