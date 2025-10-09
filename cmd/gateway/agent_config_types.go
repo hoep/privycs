@@ -69,9 +69,10 @@ type AgentConfigDrift struct {
 	ActualValue     json.RawMessage `json:"actual_value"`
 	DetectedAt      time.Time       `json:"detected_at"`
 	ResolvedAt      *time.Time      `json:"resolved_at,omitempty"`
-	Resolution      string          `json:"resolution,omitempty"`
-	ResolvedBy      string          `json:"resolved_by,omitempty"`
-	ResolutionNotes string          `json:"resolution_notes,omitempty"`
+	Resolution      *string         `json:"resolution,omitempty"`
+	Status          *string         `json:"status,omitempty"`
+	ResolvedBy      *string         `json:"resolved_by,omitempty"`
+	ResolutionNotes *string         `json:"resolution_notes,omitempty"`
 }
 
 // AgentApplyAction represents an agent apply action log entry

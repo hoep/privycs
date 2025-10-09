@@ -283,16 +283,26 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
+	// Check if query parameter includes resolved drifts
+	includeResolved := r.URL.Query().Get("include_resolved") == "true"
+
 	db := g.dbManager.GetDB()
 
-	rows, err := db.Query(`
+	// Build query based on include_resolved parameter
+	query := `
 		SELECT id, agent_id, module_name, drift_type, resource_type,
-		       resource_path, expected_value, actual_value, detected_at
+		       resource_path, expected_value, actual_value, detected_at,
+		       resolved_at, resolution, status
 		FROM agent_config_drift
-		WHERE agent_id = $1 AND resolved_at IS NULL
-		ORDER BY detected_at DESC`,
-		agentID,
-	)
+		WHERE agent_id = $1`
+
+	if !includeResolved {
+		query += ` AND resolved_at IS NULL`
+	}
+
+	query += ` ORDER BY detected_at DESC`
+
+	rows, err := db.Query(query, agentID)
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query drift: %v", err)
@@ -311,6 +321,7 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 		if err := rows.Scan(
 			&d.ID, &d.AgentID, &d.ModuleName, &d.DriftType, &d.ResourceType,
 			&d.ResourcePath, &d.ExpectedValue, &d.ActualValue, &d.DetectedAt,
+			&d.ResolvedAt, &d.Resolution, &d.Status,
 		); err != nil {
 			log.Printf("ERROR: Failed to scan drift row: %v", err)
 			continue

@@ -168,12 +168,13 @@ const isLoading = ref(true)
 const isResolving = ref<number | null>(null)
 const lastChecked = ref<string>('')
 
-// Load drift items from API
+// Load drift items from API (only unresolved drifts)
 const loadDriftItems = async () => {
   isLoading.value = true
   try {
     const response = await apiRequest(`/api/v1/admin/agent/${props.serverId}/drift`)
-    driftItems.value = response.drift_items || []
+    // Filter to show only active (unresolved) drifts
+    driftItems.value = (response.drift_items || []).filter((item: any) => !item.resolved_at)
     lastChecked.value = new Date().toLocaleString()
   } catch (error: any) {
     console.error('Failed to load drift items:', error)
