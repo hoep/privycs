@@ -902,6 +902,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
+import { useToast } from '@/composables/useToast.js'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   GlobeAltIcon,
@@ -924,6 +925,8 @@ import {
   TableCellsIcon,
   Squares2X2Icon
 } from '@heroicons/vue/24/outline'
+
+const { showToast } = useToast()
 
 // Interface data
 interface WireGuardInterface {
@@ -1310,9 +1313,10 @@ const startInterface = async (iface: WireGuardInterface) => {
       method: 'POST'
     })
     await loadInterfaces()
+    showToast(`Interface ${iface.interface_name} started successfully`, 'success')
   } catch (err: any) {
     console.error('Failed to start interface:', err)
-    alert('Failed to start interface: ' + (err.message || 'Unknown error'))
+    showToast(`Failed to start ${iface.interface_name}: ${err.message || 'Unknown error'}`, 'error')
   }
 }
 
@@ -1324,9 +1328,10 @@ const stopInterface = async (iface: WireGuardInterface) => {
       method: 'POST'
     })
     await loadInterfaces()
+    showToast(`Interface ${iface.interface_name} stopped successfully`, 'success')
   } catch (err: any) {
     console.error('Failed to stop interface:', err)
-    alert('Failed to stop interface: ' + (err.message || 'Unknown error'))
+    showToast(`Failed to stop ${iface.interface_name}: ${err.message || 'Unknown error'}`, 'error')
   }
 }
 
@@ -1336,9 +1341,10 @@ const restartInterface = async (iface: WireGuardInterface) => {
       method: 'POST'
     })
     await loadInterfaces()
+    showToast(`Interface ${iface.interface_name} restarted successfully`, 'success')
   } catch (err: any) {
     console.error('Failed to restart interface:', err)
-    alert('Failed to restart interface: ' + (err.message || 'Unknown error'))
+    showToast(`Failed to restart ${iface.interface_name}: ${err.message || 'Unknown error'}`, 'error')
   }
 }
 

@@ -1,5 +1,10 @@
 package main
 
+import (
+	"log"
+	"time"
+)
+
 // NewWebSocketAgent creates a new WebSocket agent
 func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	return &WebSocketAgent{
@@ -8,7 +13,72 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		stopCh:      make(chan bool),
 		metricsCh:   make(chan interface{}, 100),
 		statusCh:    make(chan interface{}, 10),
+		runtimeConfig: &AgentRuntimeConfig{
+			// Defaults until Gateway sends actual config
+			MetricsCollectionInterval:  2 * time.Second,
+			WireguardMonitorInterval:   2 * time.Second,
+			CrowdSecReportInterval:     5 * time.Minute,
+			FirewallDriftCheckInterval: 30 * time.Second,
+		},
 	}
+}
+
+// GetMetricsCollectionInterval returns the configured metrics collection interval
+func (w *WebSocketAgent) GetMetricsCollectionInterval() time.Duration {
+	w.runtimeConfigMutex.RLock()
+	defer w.runtimeConfigMutex.RUnlock()
+	if w.runtimeConfig == nil {
+		return 2 * time.Second // Fallback
+	}
+	return w.runtimeConfig.MetricsCollectionInterval
+}
+
+// GetWireguardMonitorInterval returns the configured WireGuard monitor interval
+func (w *WebSocketAgent) GetWireguardMonitorInterval() time.Duration {
+	w.runtimeConfigMutex.RLock()
+	defer w.runtimeConfigMutex.RUnlock()
+	if w.runtimeConfig == nil {
+		return 2 * time.Second // Fallback
+	}
+	return w.runtimeConfig.WireguardMonitorInterval
+}
+
+// GetCrowdSecReportInterval returns the configured CrowdSec reporting interval
+func (w *WebSocketAgent) GetCrowdSecReportInterval() time.Duration {
+	w.runtimeConfigMutex.RLock()
+	defer w.runtimeConfigMutex.RUnlock()
+	if w.runtimeConfig == nil {
+		return 5 * time.Minute // Fallback
+	}
+	return w.runtimeConfig.CrowdSecReportInterval
+}
+
+// GetFirewallDriftCheckInterval returns the configured firewall drift check interval
+func (w *WebSocketAgent) GetFirewallDriftCheckInterval() time.Duration {
+	w.runtimeConfigMutex.RLock()
+	defer w.runtimeConfigMutex.RUnlock()
+	if w.runtimeConfig == nil {
+		return 30 * time.Second // Fallback
+	}
+	return w.runtimeConfig.FirewallDriftCheckInterval
+}
+
+// UpdateRuntimeConfig updates the agent's runtime configuration from Gateway
+func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval time.Duration) {
+	w.runtimeConfigMutex.Lock()
+	defer w.runtimeConfigMutex.Unlock()
+
+	if w.runtimeConfig == nil {
+		w.runtimeConfig = &AgentRuntimeConfig{}
+	}
+
+	w.runtimeConfig.MetricsCollectionInterval = metricsInterval
+	w.runtimeConfig.WireguardMonitorInterval = wireguardInterval
+	w.runtimeConfig.CrowdSecReportInterval = crowdsecInterval
+	w.runtimeConfig.FirewallDriftCheckInterval = firewallInterval
+
+	log.Printf("[INFO] Runtime config updated: Metrics=%v, WireGuard=%v, CrowdSec=%v, Firewall=%v",
+		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
 }
 
 // Start starts the WebSocket agent
@@ -24,8 +94,8 @@ func (w *WebSocketAgent) Start() error {
 	// Start heartbeat
 	go w.heartbeatSender()
 
-	// Start firewall drift detection
-	go w.startFirewallMonitoring()
+	// Start firewall drift detection with runtime config interval
+	go w.startFirewallMonitoring(w.GetFirewallDriftCheckInterval())
 
 	// Try initial connection, but don't fail if it doesn't work - let reconnect handle it
 	if err := w.connect(); err != nil {

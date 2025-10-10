@@ -11,6 +11,53 @@ import (
 	"time"
 )
 
+// handleConfigApplied handles config_applied message from gateway (baseline restoration on reconnect)
+func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
+	moduleName, ok := msg.Data["module_name"].(string)
+	if !ok {
+		log.Printf("[ERROR] Config applied message missing module_name field")
+		return
+	}
+
+	// Extract applied_config from message
+	appliedConfigRaw, ok := msg.Data["applied_config"]
+	if !ok {
+		log.Printf("[ERROR] Config applied message missing applied_config field")
+		return
+	}
+
+	// Convert to JSON for storage
+	var appliedConfigJSON json.RawMessage
+	switch v := appliedConfigRaw.(type) {
+	case json.RawMessage:
+		appliedConfigJSON = v
+	case string:
+		appliedConfigJSON = json.RawMessage(v)
+	case map[string]interface{}:
+		data, err := json.Marshal(v)
+		if err != nil {
+			log.Printf("[ERROR] Failed to marshal applied_config: %v", err)
+			return
+		}
+		appliedConfigJSON = data
+	default:
+		log.Printf("[ERROR] Unexpected applied_config type: %T", v)
+		return
+	}
+
+	// Store baseline in agent memory based on module type
+	switch moduleName {
+	case "firewall_config":
+		w.lastFirewallAppliedState = appliedConfigJSON
+		log.Printf("[SUCCESS] Baseline restored for firewall_config (%d bytes) - drift detection active", len(appliedConfigJSON))
+	case "system_config":
+		// System config baseline restoration (if needed in future)
+		log.Printf("[INFO] Baseline received for system_config (%d bytes)", len(appliedConfigJSON))
+	default:
+		log.Printf("[INFO] Baseline received for module %s (%d bytes)", moduleName, len(appliedConfigJSON))
+	}
+}
+
 // handleConfigUpdated handles config_updated notification from gateway via WebSocket
 func (w *WebSocketAgent) handleConfigUpdated(msg GatewayMessage) {
 	moduleName, ok := msg.Data["module_name"].(string)

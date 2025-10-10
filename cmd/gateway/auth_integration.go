@@ -436,7 +436,23 @@ func (g *Gateway) AuthLogin(req LoginRequest, ipAddress, userAgent string) (*Log
 			sessionID = claims.SessionID
 		}
 	}
-	g.LogUserLogin(loginResp.User.ID, loginResp.User.Email, ip, sessionID, true)
+
+	// Check if user object is populated
+	if loginResp.User != nil {
+		g.LogUserLogin(loginResp.User.ID, loginResp.User.Email, ip, sessionID, true)
+	} else {
+		// Fallback: try to extract user info from token
+		if loginResp.Token != "" {
+			claims, err := authService.ValidateToken(loginResp.Token)
+			if err == nil {
+				g.LogUserLogin(claims.UserID, claims.Email, ip, sessionID, true)
+			} else {
+				g.LogUserLogin("unknown", req.Email, ip, sessionID, true)
+			}
+		} else {
+			g.LogUserLogin("unknown", req.Email, ip, sessionID, true)
+		}
+	}
 
 	return loginResp, nil
 }

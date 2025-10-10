@@ -30,6 +30,10 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.restartWireguardInterface(args)
 	case "stop_wireguard_interface":
 		return w.stopWireguardInterface(args)
+	case "crowdsec_block_ip":
+		return w.crowdsecBlockIP(args)
+	case "crowdsec_unblock_ip":
+		return w.crowdsecUnblockIP(args)
 	default:
 		return &CommandResult{
 			Success: false,
@@ -199,21 +203,20 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 		}
 	}
 
-	// Stop interface
+	// Stop interface (ignore errors if already stopped)
 	cmd := exec.Command("wg-quick", "down", interfaceName)
-	if err := cmd.Run(); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to stop interface: %v", err),
-		}
-	}
+	cmd.Run() // Ignore error - interface might already be down
 
-	// Start interface
+	// Wait a moment to ensure clean shutdown
+	time.Sleep(500 * time.Millisecond)
+
+	// Start interface - this is the critical operation
 	cmd = exec.Command("wg-quick", "up", interfaceName)
-	if err := cmd.Run(); err != nil {
+	output, err := cmd.CombinedOutput()
+	if err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to start interface: %v", err),
+			Error:   fmt.Sprintf("failed to start interface: %v - %s", err, string(output)),
 		}
 	}
 

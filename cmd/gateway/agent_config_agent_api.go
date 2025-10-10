@@ -188,22 +188,76 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 
 	db := g.dbManager.GetDB()
 
-	// Insert drift items into database
+	// First, mark all unresolved drifts for this agent/module as potentially resolved
+	_, err := db.Exec(`
+		UPDATE agent_config_drift
+		SET status = 'checking'
+		WHERE agent_id = $1 AND module_name = $2 AND resolved_at IS NULL`,
+		agent.ID, moduleName,
+	)
+	if err != nil {
+		log.Printf("WARNING: Failed to mark drifts for checking: %v", err)
+	}
+
+	// Upsert drift items into database (avoid duplicates using partial unique index)
 	for _, item := range driftItems {
 		expectedJSON, _ := json.Marshal(item.ExpectedValue)
 		actualJSON, _ := json.Marshal(item.ActualValue)
 
-		_, err := db.Exec(`
-			INSERT INTO agent_config_drift
-			(agent_id, module_name, drift_type, resource_type, resource_path,
-			 expected_value, actual_value, detected_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		// First try to update existing unresolved drift
+		result, err := db.Exec(`
+			UPDATE agent_config_drift
+			SET expected_value = $6,
+			    actual_value = $7,
+			    detected_at = $8,
+			    status = 'active'
+			WHERE agent_id = $1
+			  AND module_name = $2
+			  AND drift_type = $3
+			  AND resource_type = $4
+			  AND resource_path = $5
+			  AND resolved_at IS NULL`,
 			agent.ID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
 			expectedJSON, actualJSON, detectedAt,
 		)
 
 		if err != nil {
-			log.Printf("ERROR: Failed to insert drift item: %v", err)
+			log.Printf("ERROR: Failed to update drift item: %v", err)
+			continue
+		}
+
+		// If no row was updated, insert a new one
+		rowsAffected, _ := result.RowsAffected()
+		if rowsAffected == 0 {
+			_, err = db.Exec(`
+				INSERT INTO agent_config_drift
+				(agent_id, module_name, drift_type, resource_type, resource_path,
+				 expected_value, actual_value, detected_at, resolved_at, status)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, 'active')`,
+				agent.ID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
+				expectedJSON, actualJSON, detectedAt,
+			)
+
+			if err != nil {
+				log.Printf("ERROR: Failed to insert drift item: %v", err)
+			}
+		}
+	}
+
+	// Mark drifts that are no longer present as resolved (were marked 'checking' but not updated to 'active')
+	result, err := db.Exec(`
+		UPDATE agent_config_drift
+		SET resolved_at = NOW(),
+		    resolution = 'auto_resolved',
+		    status = 'resolved'
+		WHERE agent_id = $1 AND module_name = $2 AND status = 'checking'`,
+		agent.ID, moduleName,
+	)
+	if err != nil {
+		log.Printf("WARNING: Failed to resolve drifts: %v", err)
+	} else {
+		if rowsAffected, _ := result.RowsAffected(); rowsAffected > 0 {
+			log.Printf("[INFO] Auto-resolved %d drift(s) for agent %s", rowsAffected, agent.ID)
 		}
 	}
 

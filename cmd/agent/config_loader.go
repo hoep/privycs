@@ -38,14 +38,15 @@ type DatabaseConf struct {
 }
 
 type AgentConfig struct {
-	ServerID                  string `json:"server_id"`
-	Location                  string `json:"location"`
-	APIPort                   int    `json:"api_port"`
-	MetricsPort               int    `json:"metrics_port"`
-	MonitoringEnabled         bool   `json:"monitoring_enabled"`
-	WireguardMonitorInterval  string `json:"wireguard_monitor_interval"`
-	MetricsCollectionInterval string `json:"metrics_collection_interval"`
-	GatewayURL                string `json:"gateway_url"`
+	ServerID                    string `json:"server_id"`
+	Location                    string `json:"location"`
+	APIPort                     int    `json:"api_port"`
+	MetricsPort                 int    `json:"metrics_port"`
+	MonitoringEnabled           bool   `json:"monitoring_enabled"`
+	WireguardMonitorInterval    string `json:"wireguard_monitor_interval"`
+	MetricsCollectionInterval   string `json:"metrics_collection_interval"`
+	GatewayURL                  string `json:"gateway_url"`
+	// NOTE: CrowdSecReportInterval and FirewallDriftCheckInterval are sent by Gateway via WebSocket
 }
 
 type GatewayConf struct {
@@ -220,3 +221,6 @@ func getMetricsCollectionInterval() time.Duration {
 
 	return interval
 }
+
+// NOTE: CrowdSec and Firewall intervals are now sent by Gateway via WebSocket
+// See handleSystemConfig() in websocket_agent_handlers.go

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"strings"
@@ -44,6 +45,10 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		go func() {
 			time.Sleep(200 * time.Millisecond)
 			g.distributeEncryptionKeyToAgent(agent)
+
+			// Also send config baselines for drift detection
+			time.Sleep(100 * time.Millisecond)
+			g.sendConfigBaselinesToAgent(agent)
 		}()
 	} else {
 		// Agent re-authenticating or updating connection
@@ -79,6 +84,69 @@ func (g *Gateway) distributeEncryptionKeyToAgent(agent *AgentConnection) {
 	}
 
 	log.Printf("SUCCESS: Distributed encryption key to agent %s", agent.ID)
+}
+
+// sendConfigBaselinesToAgent sends all applied config baselines to agent for drift detection
+func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
+	db := g.dbManager.GetDB()
+
+	// Load all config modules with applied_state for this agent
+	rows, err := db.Query(`
+		SELECT module_name, applied_state
+		FROM agent_config_modules
+		WHERE agent_id = $1 AND applied_state IS NOT NULL`,
+		agent.ID,
+	)
+	if err != nil {
+		log.Printf("ERROR: Failed to load config baselines for agent %s: %v", agent.ID, err)
+		return
+	}
+	defer rows.Close()
+
+	baselinesSent := 0
+	for rows.Next() {
+		var moduleName string
+		var appliedStateJSON []byte
+
+		if err := rows.Scan(&moduleName, &appliedStateJSON); err != nil {
+			log.Printf("ERROR: Failed to scan baseline for agent %s: %v", agent.ID, err)
+			continue
+		}
+
+		// Parse applied_state JSON
+		var appliedState map[string]interface{}
+		if err := json.Unmarshal(appliedStateJSON, &appliedState); err != nil {
+			log.Printf("ERROR: Failed to parse baseline JSON for agent %s module %s: %v", agent.ID, moduleName, err)
+			continue
+		}
+
+		// Send config_applied message to restore baseline in agent memory
+		baselineMessage := GatewayMessage{
+			Type:      "config_applied",
+			AgentID:   agent.ID,
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"module_name":    moduleName,
+				"applied_config": appliedState,
+				"status":         "success",
+				"message":        "Baseline restored from database after agent reconnect",
+			},
+		}
+
+		if err := agent.SendMessage(baselineMessage); err != nil {
+			log.Printf("ERROR: Failed to send baseline for module %s to agent %s: %v", moduleName, agent.ID, err)
+			continue
+		}
+
+		baselinesSent++
+		log.Printf("[INFO] Sent config baseline for module '%s' to agent %s", moduleName, agent.ID)
+	}
+
+	if baselinesSent > 0 {
+		log.Printf("SUCCESS: Sent %d config baseline(s) to agent %s for drift detection", baselinesSent, agent.ID)
+	} else {
+		log.Printf("[INFO] No config baselines found for agent %s (first-time agent or no configs applied yet)", agent.ID)
+	}
 }
 
 // UnregisterAgent removes an agent connection

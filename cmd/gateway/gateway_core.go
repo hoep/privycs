@@ -16,6 +16,9 @@ func (g *Gateway) Start() error {
 		g.alertsGenerator.StartMonitoring()
 	}
 
+	// Start CrowdSec decisions expiration background task
+	go g.ExpireDecisionsPeriodically()
+
 	router := mux.NewRouter()
 
 	// Create authentication middleware
@@ -27,8 +30,10 @@ func (g *Gateway) Start() error {
 	g.registerAdminRoutes(router, authMiddleware)
 	g.registerServiceRoutes(router, authMiddleware)
 	g.registerAgentConfigRoutes(router, authMiddleware)
+	g.registerCrowdSecRoutes(router, authMiddleware)
 
 	log.Println("Configuration API endpoints registered")
+	log.Println("CrowdSec API endpoints registered")
 
 	// CORS is handled by nginx reverse proxy
 	// No need for CORS middleware in the gateway

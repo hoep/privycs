@@ -37,9 +37,11 @@ import {
   GlobeAltIcon,
   ServerIcon,
   ShieldCheckIcon,
+  ShieldExclamationIcon,
   ArrowPathIcon,
   ExclamationTriangleIcon,
-  ClockIcon
+  ClockIcon,
+  ChartBarIcon
 } from '@heroicons/vue/24/outline'
 
 const route = useRoute()
@@ -59,10 +61,22 @@ const sections = computed(() => [
     to: `/servers/${serverId.value}/config/system`
   },
   {
+    id: 'monitoring',
+    name: 'Monitoring Intervals',
+    icon: ChartBarIcon,
+    to: `/servers/${serverId.value}/config/monitoring`
+  },
+  {
     id: 'firewall',
     name: 'Firewall',
     icon: ShieldCheckIcon,
     to: `/servers/${serverId.value}/config/firewall`
+  },
+  {
+    id: 'security',
+    name: 'Security',
+    icon: ShieldExclamationIcon,
+    to: `/servers/${serverId.value}/config/security`
   },
   {
     id: 'routing',

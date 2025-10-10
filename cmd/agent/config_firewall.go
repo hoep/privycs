@@ -326,6 +326,24 @@ func (w *WebSocketAgent) getActiveIptablesRules(command string) ([]IptablesRule,
 	return rules, nil
 }
 
+// getCurrentFirewallRules reads current iptables rules from system
+func (w *WebSocketAgent) getCurrentFirewallRules() ([]IptablesRule, []IptablesRule) {
+	// Read current iptables rules from system
+	ipv4Rules, err := w.getActiveIptablesRules("iptables")
+	if err != nil {
+		log.Printf("[ERROR] Failed to read active IPv4 rules: %v", err)
+		ipv4Rules = []IptablesRule{}
+	}
+
+	ipv6Rules, err := w.getActiveIptablesRules("ip6tables")
+	if err != nil {
+		log.Printf("[ERROR] Failed to read active IPv6 rules: %v", err)
+		ipv6Rules = []IptablesRule{}
+	}
+
+	return ipv4Rules, ipv6Rules
+}
+
 // handleGetActiveFirewallRules handles requests to get current iptables rules from system
 func (w *WebSocketAgent) handleGetActiveFirewallRules(msg GatewayMessage) {
 	requestID, _ := msg.Data["request_id"].(string)
@@ -345,7 +363,14 @@ func (w *WebSocketAgent) handleGetActiveFirewallRules(msg GatewayMessage) {
 		ipv6Rules = []IptablesRule{}
 	}
 
-	log.Printf("[INFO] Read %d IPv4 rules and %d IPv6 rules from system", len(ipv4Rules), len(ipv6Rules))
+	log.Printf("[INFO] Read %d IPv4 rules and %d IPv6 rules from system (before filtering)", len(ipv4Rules), len(ipv6Rules))
+
+	// CRITICAL: Filter out dynamically managed rules (WireGuard, CrowdSec, Docker, etc.)
+	// These should NOT be adopted into static config as they break server connectivity
+	ipv4Rules = filterDynamicFirewallRules(ipv4Rules)
+	ipv6Rules = filterDynamicFirewallRules(ipv6Rules)
+
+	log.Printf("[INFO] After filtering: %d IPv4 rules and %d IPv6 rules (safe for adoption)", len(ipv4Rules), len(ipv6Rules))
 
 	// Send response back to gateway
 	response := GatewayMessage{
@@ -430,6 +455,36 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	} else {
 		log.Printf("[SUCCESS] Firewall rule removed successfully")
 		success = true
+
+		// Update baseline: Read current iptables rules and set as new baseline
+		ipv4Rules, ipv6Rules := w.getCurrentFirewallRules()
+		newBaseline := map[string]interface{}{
+			"mode": "iptables",
+			"iptables": map[string]interface{}{
+				"ipv4_rules": ipv4Rules,
+				"ipv6_rules": ipv6Rules,
+			},
+		}
+
+		// Update baseline in agent memory
+		newBaselineJSON, _ := json.Marshal(newBaseline)
+		w.lastFirewallAppliedState = newBaselineJSON
+		log.Printf("[INFO] Updated local firewall baseline after rule deletion (%d IPv4 rules, %d IPv6 rules)", len(ipv4Rules), len(ipv6Rules))
+
+		// Report updated baseline to gateway (for database update)
+		w.reportActualState("firewall_config", newBaselineJSON, "success", 0, map[string]interface{}{
+			"action":         "rule_deleted",
+			"ipv4_rules":     len(ipv4Rules),
+			"ipv6_rules":     len(ipv6Rules),
+			"deleted_rule":   ruleData,
+		}, "", "")
+
+		// Trigger immediate drift check to resolve any existing drift
+		go func() {
+			time.Sleep(500 * time.Millisecond) // Small delay to ensure gateway processed the baseline update
+			log.Printf("[INFO] Triggering immediate drift check after rule deletion")
+			w.checkFirewallDrift()
+		}()
 	}
 
 	// Send response back to gateway
@@ -449,6 +504,75 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	}
 
 	log.Printf("[SUCCESS] Sent remove firewall rule response (request_id: %s, success: %v)", requestID, success)
+}
+
+// filterDynamicFirewallRules filters out dynamically managed rules that should NOT be adopted
+// These rules are managed by external systems (WireGuard, CrowdSec, Docker) and adopting
+// them into static config causes server lockout when they are flushed and reapplied
+func filterDynamicFirewallRules(rules []IptablesRule) []IptablesRule {
+	filtered := make([]IptablesRule, 0, len(rules))
+	var filteredCount int
+
+	for _, rule := range rules {
+		shouldFilter := false
+		filterReason := ""
+
+		// Filter WireGuard interface rules (wg*, postrouting/nat rules)
+		if strings.HasPrefix(rule.InInterface, "wg") ||
+			strings.HasPrefix(rule.OutInterface, "wg") ||
+			strings.Contains(rule.Rule, " wg") {
+			shouldFilter = true
+			filterReason = "WireGuard interface rule"
+		}
+
+		// Filter NAT/MASQUERADE rules (typically managed by VPN systems)
+		if rule.Chain == "POSTROUTING" ||
+			strings.Contains(rule.Action, "MASQUERADE") ||
+			strings.Contains(rule.Action, "SNAT") ||
+			strings.Contains(rule.Action, "DNAT") {
+			shouldFilter = true
+			filterReason = "NAT/MASQUERADE rule (VPN-managed)"
+		}
+
+		// Filter CrowdSec ipset-based rules
+		if strings.Contains(rule.Rule, "crowdsec") ||
+			strings.Contains(strings.ToLower(rule.Rule), "crowdsec-blacklists") ||
+			strings.Contains(strings.ToLower(rule.Rule), "crowdsec6-blacklists") ||
+			strings.Contains(rule.Rule, "match-set") {
+			shouldFilter = true
+			filterReason = "CrowdSec ipset rule"
+		}
+
+		// Filter Docker-managed chains
+		if strings.HasPrefix(rule.Chain, "DOCKER") ||
+			strings.Contains(rule.Rule, "docker") {
+			shouldFilter = true
+			filterReason = "Docker-managed rule"
+		}
+
+		// Filter system default rules that are auto-created
+		if strings.Contains(rule.Comment, "systemd") ||
+			strings.Contains(rule.Comment, "auto-generated") {
+			shouldFilter = true
+			filterReason = "Auto-generated system rule"
+		}
+
+		if shouldFilter {
+			log.Printf("[FILTER] Excluding %s: %s (chain: %s)", filterReason, rule.Rule, rule.Chain)
+			filteredCount++
+			continue
+		}
+
+		// Keep this rule - it's safe to adopt
+		filtered = append(filtered, rule)
+	}
+
+	if filteredCount > 0 {
+		log.Printf("[INFO] Filtered %d dynamic firewall rules (unsafe for adoption)", filteredCount)
+		log.Printf("[INFO] Remaining %d rules are safe for static configuration", len(filtered))
+	}
+
+	return filtered
 }
 
 // parseIptablesRule parses an iptables rule from save format

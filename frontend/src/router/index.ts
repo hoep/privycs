@@ -119,6 +119,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'System Configuration' }
           },
           {
+            path: 'monitoring',
+            name: 'server-config-monitoring',
+            component: () => import('@/views/servers/config/MonitoringConfig.vue'),
+            meta: { requiresAuth: true, title: 'Monitoring Intervals' }
+          },
+          {
             path: 'vpn',
             name: 'server-config-vpn',
             component: () => import('@/views/servers/config/VPNConfig.vue'),
@@ -129,6 +135,12 @@ const routes: RouteRecordRaw[] = [
             name: 'server-config-firewall',
             component: () => import('@/views/servers/config/FirewallConfig.vue'),
             meta: { requiresAuth: true, title: 'Firewall Configuration' }
+          },
+          {
+            path: 'security',
+            name: 'server-config-security',
+            component: () => import('@/views/servers/config/SecurityConfig.vue'),
+            meta: { requiresAuth: true, title: 'Security Configuration' }
           },
           {
             path: 'routing',

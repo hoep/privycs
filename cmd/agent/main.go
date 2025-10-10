@@ -28,6 +28,7 @@ type Agent struct {
 	metricsCollector  *WSMetricsCollector
 	wireguardMonitor  *wireguard.WireGuardMonitor
 	wsAgent           *WebSocketAgent
+	crowdsecReporter  *CrowdSecReporter
 	apiPort           int
 	metricsPort       int
 	monitoringEnabled bool
@@ -117,6 +118,22 @@ func (a *Agent) Start(ctx context.Context) error {
 					log.Printf("[WARNING] Failed to report public IPs: %v", err)
 				}
 			}()
+
+			// Start CrowdSec reporter (if CrowdSec is installed)
+			if isCrowdSecInstalled() {
+				gatewayBaseURL := "http://localhost:8090"
+				token := a.wsAgent.config.Token
+				reportInterval := a.wsAgent.GetCrowdSecReportInterval()
+				a.crowdsecReporter = NewCrowdSecReporter(a.wsAgent, gatewayBaseURL, a.serverID, token, reportInterval)
+				a.wsAgent.SetCrowdSecReporter(a.crowdsecReporter) // Allow agent to trigger metric reports
+				go a.crowdsecReporter.Start()
+				log.Printf("[INFO] CrowdSec reporter started (interval: %v)", reportInterval)
+			} else {
+				log.Printf("[DEBUG] CrowdSec not installed, reporter disabled")
+			}
+
+			// Ensure CrowdSec ipset infrastructure (if in ipset mode)
+			go a.wsAgent.ensureCrowdSecInfrastructure()
 		}
 	}
 
@@ -176,6 +193,12 @@ func (a *Agent) Stop(ctx context.Context) error {
 		log.Println("WireGuard configuration monitor stopped")
 	}
 	log.Println("WireGuard monitoring handled by WebSocket metrics collector")
+
+	// Stop CrowdSec reporter
+	if a.crowdsecReporter != nil {
+		a.crowdsecReporter.Stop()
+		log.Println("CrowdSec reporter stopped")
+	}
 
 	// Stop VPN manager
 	if err := a.vpnManager.Stop(ctx); err != nil {

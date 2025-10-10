@@ -1,0 +1,125 @@
+package main
+
+import (
+	"github.com/gorilla/mux"
+)
+
+// registerCrowdSecRoutes registers CrowdSec API endpoints
+func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// ========================================================================
+	// AGENT-FACING ENDPOINTS (Agent → Gateway)
+	// ========================================================================
+
+	// Agent reports CrowdSec metrics (every 5 minutes)
+	router.HandleFunc("/api/v1/agent/{agent_id}/crowdsec/metrics",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleReportCrowdSecMetrics))))).Methods("POST", "OPTIONS")
+
+	// Agent reports CrowdSec alert
+	router.HandleFunc("/api/v1/agent/{agent_id}/crowdsec/alert",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleReportCrowdSecAlert))))).Methods("POST", "OPTIONS")
+
+	// Agent reports new CrowdSec decision (auto-detected)
+	router.HandleFunc("/api/v1/agent/{agent_id}/crowdsec/decision",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleReportCrowdSecDecision))))).Methods("POST", "OPTIONS")
+
+	// ========================================================================
+	// ADMIN ENDPOINTS (UI → Gateway)
+	// ========================================================================
+
+	// Get CrowdSec status (installed, mode, service running)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCrowdSecStatus))))).Methods("GET", "OPTIONS")
+
+	// Get active CrowdSec decisions (blocked IPs)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/decisions",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCrowdSecDecisions))))).Methods("GET", "OPTIONS")
+
+	// Get CrowdSec alerts (security events)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/alerts",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCrowdSecAlerts))))).Methods("GET", "OPTIONS")
+
+	// Get CrowdSec metrics history (time-series data)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/metrics/history",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCrowdSecMetricsHistory))))).Methods("GET", "OPTIONS")
+
+	// Get CrowdSec statistics (aggregated data)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/statistics",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCrowdSecStatistics))))).Methods("GET", "OPTIONS")
+
+	// Manually block an IP address
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/block",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleBlockIP))))).Methods("POST", "OPTIONS")
+
+	// Manually unblock an IP address
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/unblock",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleUnblockIP))))).Methods("POST", "OPTIONS")
+
+	// ========================================================================
+	// SERVICE MANAGEMENT ENDPOINTS
+	// ========================================================================
+
+	// Start CrowdSec service
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/start",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCrowdSecServiceStart))))).Methods("POST", "OPTIONS")
+
+	// Stop CrowdSec service
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/stop",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCrowdSecServiceStop))))).Methods("POST", "OPTIONS")
+
+	// Restart CrowdSec service
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/restart",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCrowdSecServiceRestart))))).Methods("POST", "OPTIONS")
+
+	// Enable CrowdSec service (start on boot)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/enable",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCrowdSecServiceEnable))))).Methods("POST", "OPTIONS")
+
+	// Disable CrowdSec service (do not start on boot)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/service/disable",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCrowdSecServiceDisable))))).Methods("POST", "OPTIONS")
+}

@@ -126,16 +126,22 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleHeartbeat(msg)
 		case "config":
 			w.handleConfig(msg)
+		case "system_config":
+			w.handleSystemConfig(msg)
 		case "encryption_key":
 			w.handleEncryptionKey(msg)
 		case "config_update":
 			w.handleConfigUpdate(msg)
 		case "config_updated":
 			w.handleConfigUpdated(msg)
+		case "config_applied":
+			w.handleConfigApplied(msg)
 		case "get_active_firewall_rules":
 			w.handleGetActiveFirewallRules(msg)
 		case "remove_firewall_rule":
 			w.handleRemoveFirewallRule(msg)
+		case "crowdsec_service_control":
+			w.handleCrowdSecServiceControl(msg)
 		default:
 			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
 		}

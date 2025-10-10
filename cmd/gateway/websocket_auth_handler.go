@@ -55,12 +55,13 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 	}
 	agent.Conn.WriteJSON(response)
 
-	// If authentication successful, send log level configuration after a small delay
+	// If authentication successful, send configurations after a small delay
 	// to ensure agent's message handler is ready
 	if success {
 		go func() {
 			time.Sleep(100 * time.Millisecond)
 			g.sendLogLevelConfig(agent)
+			g.sendSystemConfig(agent)
 		}()
 	}
 }
@@ -81,6 +82,58 @@ func (g *Gateway) sendLogLevelConfig(agent *AgentConnection) {
 
 	if err := agent.Conn.WriteJSON(configMsg); err != nil {
 		logger.Error("Failed to send log level config to agent %s: %v", agent.ID, err)
+	}
+}
+
+// sendSystemConfig sends system configuration to agent (intervals, etc.)
+func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
+	// Load agent-specific intervals from database
+	var metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval string
+
+	query := `
+		SELECT
+			COALESCE(metrics_collection_interval, '2s'),
+			COALESCE(wireguard_monitor_interval, '2s'),
+			COALESCE(crowdsec_report_interval, '5m'),
+			COALESCE(firewall_drift_check_interval, '30s')
+		FROM agent_configurations
+		WHERE agent_id = $1
+	`
+
+	err := g.dbManager.GetDB().QueryRow(query, agent.ID).Scan(
+		&metricsInterval,
+		&wireguardInterval,
+		&crowdsecInterval,
+		&firewallInterval,
+	)
+
+	if err != nil {
+		// If agent not found in DB, use defaults from privycs.json
+		logger.Warning("Failed to load intervals from DB for agent %s: %v, using defaults", agent.ID, err)
+		metricsInterval = "2s"
+		wireguardInterval = "2s"
+		crowdsecInterval = "5m"
+		firewallInterval = "30s"
+	}
+
+	systemConfigMsg := GatewayMessage{
+		Type:      "system_config",
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"metrics_collection_interval":   metricsInterval,
+			"wireguard_monitor_interval":    wireguardInterval,
+			"crowdsec_report_interval":      crowdsecInterval,
+			"firewall_drift_check_interval": firewallInterval,
+		},
+	}
+
+	logger.Info("Sending system config to agent %s: Metrics=%s, WireGuard=%s, CrowdSec=%s, Firewall=%s",
+		agent.ID, metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+
+	if err := agent.Conn.WriteJSON(systemConfigMsg); err != nil {
+		logger.Error("Failed to send system config to agent %s: %v", agent.ID, err)
+	} else {
+		logger.Debug("System config sent successfully to agent %s", agent.ID)
 	}
 }
 

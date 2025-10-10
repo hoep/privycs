@@ -7,6 +7,18 @@
       </p>
     </div>
 
+    <!-- Confirmation Modal for Rule Removal -->
+    <ConfirmationModal
+      :isOpen="showRemoveModal"
+      title="Remove Firewall Rule"
+      message="Remove this rule from the system? This will take effect immediately."
+      confirmText="Remove"
+      cancelText="Cancel"
+      variant="danger"
+      @confirm="confirmRemoveRule"
+      @cancel="cancelRemoveRule"
+    />
+
     <div class="space-y-6">
 
       <!-- NAT Info Box -->
@@ -551,6 +563,7 @@ import { ref, onMounted, watch } from 'vue'
 import { XMarkIcon, CheckCircleIcon, ArrowUpTrayIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 
 const props = defineProps<{
   serverId: string
@@ -559,6 +572,10 @@ const props = defineProps<{
 const { showToast } = useToast()
 const isSaving = ref(false)
 const showActiveRules = ref(false)
+
+// Modal state for rule removal confirmation
+const showRemoveModal = ref(false)
+const ruleToRemove = ref<{ rule: any, ipVersion: 'ipv4' | 'ipv6', index: number } | null>(null)
 
 // Firewall configuration data structure
 const firewallConfigData = ref({
@@ -809,11 +826,18 @@ const adoptActiveRule = (rule: any, ipVersion: 'ipv4' | 'ipv6') => {
   }
 }
 
-// Remove active rule from system
-const removeActiveRule = async (rule: any, ipVersion: 'ipv4' | 'ipv6', index: number) => {
-  if (!confirm('Remove this rule from the system? This will take effect immediately.')) {
-    return
-  }
+// Remove active rule from system - show modal
+const removeActiveRule = (rule: any, ipVersion: 'ipv4' | 'ipv6', index: number) => {
+  ruleToRemove.value = { rule, ipVersion, index }
+  showRemoveModal.value = true
+}
+
+// Confirm rule removal
+const confirmRemoveRule = async () => {
+  if (!ruleToRemove.value) return
+
+  const { rule, ipVersion, index } = ruleToRemove.value
+  showRemoveModal.value = false
 
   try {
     const command = ipVersion === 'ipv4' ? 'iptables' : 'ip6tables'
@@ -826,14 +850,33 @@ const removeActiveRule = async (rule: any, ipVersion: 'ipv4' | 'ipv6', index: nu
       }
     })
 
+    // Remove the rule from local state immediately for instant UI update
+    if (ipVersion === 'ipv4') {
+      activeRulesData.value.ipv4_rules.splice(index, 1)
+    } else {
+      activeRulesData.value.ipv6_rules.splice(index, 1)
+    }
+
     showToast(`Rule removed from ${ipVersion.toUpperCase()} firewall`, 'success')
 
-    // Reload active rules to reflect changes
-    await loadActiveRules()
+    // Reload active rules after a short delay to get fresh data from system
+    setTimeout(async () => {
+      await loadActiveRules()
+    }, 1000)
   } catch (error: any) {
     console.error('Failed to remove active rule:', error)
     showToast('Failed to remove rule: ' + (error.message || 'Unknown error'), 'error')
+    // Reload on error to ensure UI is in sync
+    await loadActiveRules()
+  } finally {
+    ruleToRemove.value = null
   }
+}
+
+// Cancel rule removal
+const cancelRemoveRule = () => {
+  showRemoveModal.value = false
+  ruleToRemove.value = null
 }
 
 // Load configuration on component mount

@@ -119,4 +119,18 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleRemoveActiveFirewallRule))))).Methods("POST", "OPTIONS")
+
+	// Get agent monitoring intervals
+	router.HandleFunc("/api/v1/agent/{agent_id}/intervals",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleGetAgentIntervals))))).Methods("GET", "OPTIONS")
+
+	// Update agent monitoring intervals
+	router.HandleFunc("/api/v1/agent/{agent_id}/intervals",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleUpdateAgentIntervals))))).Methods("PUT", "OPTIONS")
 }

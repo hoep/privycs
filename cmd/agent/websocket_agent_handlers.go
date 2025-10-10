@@ -162,3 +162,57 @@ func (w *WebSocketAgent) handleEndpointConfigUpdate(config map[string]interface{
 
 	log.Printf("[SUCCESS] Endpoint configuration applied and stored - auto-detection will be skipped")
 }
+
+// handleSystemConfig handles system configuration from gateway
+func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
+	log.Printf("[INFO] Received system configuration from Gateway")
+
+	// Extract intervals from config
+	metricsIntervalStr, _ := msg.Data["metrics_collection_interval"].(string)
+	wireguardIntervalStr, _ := msg.Data["wireguard_monitor_interval"].(string)
+	crowdsecIntervalStr, _ := msg.Data["crowdsec_report_interval"].(string)
+	firewallIntervalStr, _ := msg.Data["firewall_drift_check_interval"].(string)
+
+	// Parse intervals with defaults
+	metricsInterval := 2 * time.Second
+	if metricsIntervalStr != "" {
+		if parsed, err := time.ParseDuration(metricsIntervalStr); err == nil {
+			metricsInterval = parsed
+		} else {
+			log.Printf("[WARNING] Invalid metrics_collection_interval from Gateway: %s, using default %v", metricsIntervalStr, metricsInterval)
+		}
+	}
+
+	wireguardInterval := 2 * time.Second
+	if wireguardIntervalStr != "" {
+		if parsed, err := time.ParseDuration(wireguardIntervalStr); err == nil {
+			wireguardInterval = parsed
+		} else {
+			log.Printf("[WARNING] Invalid wireguard_monitor_interval from Gateway: %s, using default %v", wireguardIntervalStr, wireguardInterval)
+		}
+	}
+
+	crowdsecInterval := 5 * time.Minute
+	if crowdsecIntervalStr != "" {
+		if parsed, err := time.ParseDuration(crowdsecIntervalStr); err == nil {
+			crowdsecInterval = parsed
+		} else {
+			log.Printf("[WARNING] Invalid crowdsec_report_interval from Gateway: %s, using default %v", crowdsecIntervalStr, crowdsecInterval)
+		}
+	}
+
+	firewallInterval := 30 * time.Second
+	if firewallIntervalStr != "" {
+		if parsed, err := time.ParseDuration(firewallIntervalStr); err == nil {
+			firewallInterval = parsed
+		} else {
+			log.Printf("[WARNING] Invalid firewall_drift_check_interval from Gateway: %s, using default %v", firewallIntervalStr, firewallInterval)
+		}
+	}
+
+	// Update runtime config
+	w.UpdateRuntimeConfig(metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+
+	log.Printf("[SUCCESS] System configuration applied - Metrics: %v, WireGuard: %v, CrowdSec: %v, Firewall: %v",
+		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+}
