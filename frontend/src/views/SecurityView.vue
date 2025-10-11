@@ -47,6 +47,18 @@
               Metrics
             </button>
             <button
+              @click="activeTab = 'bans'"
+              :class="[
+                activeTab === 'bans'
+                  ? 'text-red-600 dark:text-red-400 font-semibold'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'bans' && 'bg-red-50 dark:bg-red-900/20'
+              ]"
+            >
+              Bans
+            </button>
+            <button
               @click="activeTab = 'analytics'"
               :class="[
                 activeTab === 'analytics'
@@ -224,6 +236,10 @@
             </div>
           </div>
 
+        </div>
+
+        <!-- Bans Tab -->
+        <div v-show="activeTab === 'bans'">
           <!-- Active Decisions (Manual Bans Only) -->
           <div class="mb-8">
             <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
@@ -257,23 +273,77 @@
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                   <thead class="bg-gray-50 dark:bg-gray-900/50">
                     <tr>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Origin</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Expires</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortManualBansBy('agent_id')" class="group inline-flex">
+                          Agent
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="manualBansSortColumn === 'agent_id' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'agent_id' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortManualBansBy('ip_address')" class="group inline-flex">
+                          IP Address
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="manualBansSortColumn === 'ip_address' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'ip_address' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortManualBansBy('decision_type')" class="group inline-flex">
+                          Type
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="manualBansSortColumn === 'decision_type' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'decision_type' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortManualBansBy('scenario')" class="group inline-flex">
+                          Scenario
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="manualBansSortColumn === 'scenario' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'scenario' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortManualBansBy('origin')" class="group inline-flex">
+                          Origin
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="manualBansSortColumn === 'origin' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'origin' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortManualBansBy('expires_at')" class="group inline-flex">
+                          Expires
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="manualBansSortColumn === 'expires_at' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'expires_at' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                    <tr v-if="manualBans.length === 0">
+                    <tr v-if="sortedManualBans.length === 0">
                       <td colspan="6" class="px-6 py-12 text-center">
                         <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
                         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No manual bans</p>
                         <p class="text-xs text-gray-400">All manual ban decisions will appear here</p>
                       </td>
                     </tr>
-                    <tr v-for="decision in manualBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                    <tr v-for="decision in sortedManualBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div class="flex items-center">
                           <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
@@ -310,10 +380,10 @@
                 </table>
               </div>
 
-              <div v-if="manualBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+              <div v-if="sortedManualBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-gray-500 dark:text-gray-400">
-                    Showing {{ manualBans.length }} manual ban(s)
+                    Showing {{ sortedManualBans.length }} manual ban(s)
                   </span>
                 </div>
               </div>
@@ -336,16 +406,70 @@
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                   <thead class="bg-gray-50 dark:bg-gray-900/50">
                     <tr>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Origin</th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Expires</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortCrowdsecBansBy('agent_id')" class="group inline-flex">
+                          Agent
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'agent_id' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'agent_id' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortCrowdsecBansBy('ip_address')" class="group inline-flex">
+                          IP Address
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'ip_address' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'ip_address' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortCrowdsecBansBy('decision_type')" class="group inline-flex">
+                          Type
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'decision_type' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'decision_type' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortCrowdsecBansBy('scenario')" class="group inline-flex">
+                          Scenario
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'scenario' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'scenario' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortCrowdsecBansBy('origin')" class="group inline-flex">
+                          Origin
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'origin' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'origin' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        <button @click="sortCrowdsecBansBy('expires_at')" class="group inline-flex">
+                          Expires
+                          <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'expires_at' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
+                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'expires_at' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
+                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                          </span>
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                    <tr v-if="crowdsecBans.length === 0">
+                    <tr v-if="sortedCrowdsecBans.length === 0">
                       <td colspan="6" class="px-6 py-12 text-center">
                         <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
                         <p class="mt-2 text-sm font-medium text-gray-900 dark:text-white">CrowdSec Automatic Bans</p>
@@ -358,7 +482,7 @@
                         </p>
                       </td>
                     </tr>
-                    <tr v-for="decision in crowdsecBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                    <tr v-for="decision in sortedCrowdsecBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div class="flex items-center">
                           <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
@@ -395,10 +519,10 @@
                 </table>
               </div>
 
-              <div v-if="crowdsecBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+              <div v-if="sortedCrowdsecBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-gray-500 dark:text-gray-400">
-                    Showing {{ crowdsecBans.length }} automatic ban(s)
+                    Showing {{ sortedCrowdsecBans.length }} automatic ban(s)
                   </span>
                 </div>
               </div>
@@ -789,7 +913,9 @@ import {
   XMarkIcon,
   ClockIcon,
   CheckIcon,
-  ChevronDownIcon
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ChevronUpDownIcon
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
@@ -831,6 +957,12 @@ const stats = ref({
 
 const topScenarios = ref([])
 
+// Sorting state for ban tables
+const manualBansSortColumn = ref<string | null>(null)
+const manualBansSortOrder = ref<'asc' | 'desc' | null>(null)
+const crowdsecBansSortColumn = ref<string | null>(null)
+const crowdsecBansSortOrder = ref<'asc' | 'desc' | null>(null)
+
 const manualBan = ref({
   ipAddress: '',
   duration: '24h',
@@ -860,6 +992,78 @@ const manualBans = computed(() => {
 // Filter decisions to show only CrowdSec automatic bans
 const crowdsecBans = computed(() => {
   return decisions.value.filter(d => d.origin !== 'manual' && d.origin !== 'cscli')
+})
+
+// Sorted manual bans (3-state sorting: asc → desc → none)
+const sortedManualBans = computed(() => {
+  if (!manualBansSortColumn.value || !manualBansSortOrder.value) {
+    return manualBans.value
+  }
+
+  const sorted = [...manualBans.value].sort((a, b) => {
+    const column = manualBansSortColumn.value
+    let aValue = a[column]
+    let bValue = b[column]
+
+    // Handle null/undefined values
+    if (aValue === null || aValue === undefined) aValue = ''
+    if (bValue === null || bValue === undefined) bValue = ''
+
+    // Special handling for different column types
+    if (column === 'expires_at') {
+      // Sort by timestamp (null = Permanent = far future)
+      if (!aValue) return manualBansSortOrder.value === 'asc' ? 1 : -1
+      if (!bValue) return manualBansSortOrder.value === 'asc' ? -1 : 1
+      aValue = new Date(aValue).getTime()
+      bValue = new Date(bValue).getTime()
+    } else {
+      // String comparison for other columns
+      aValue = String(aValue).toLowerCase()
+      bValue = String(bValue).toLowerCase()
+    }
+
+    if (aValue < bValue) return manualBansSortOrder.value === 'asc' ? -1 : 1
+    if (aValue > bValue) return manualBansSortOrder.value === 'asc' ? 1 : -1
+    return 0
+  })
+
+  return sorted
+})
+
+// Sorted CrowdSec bans (3-state sorting: asc → desc → none)
+const sortedCrowdsecBans = computed(() => {
+  if (!crowdsecBansSortColumn.value || !crowdsecBansSortOrder.value) {
+    return crowdsecBans.value
+  }
+
+  const sorted = [...crowdsecBans.value].sort((a, b) => {
+    const column = crowdsecBansSortColumn.value
+    let aValue = a[column]
+    let bValue = b[column]
+
+    // Handle null/undefined values
+    if (aValue === null || aValue === undefined) aValue = ''
+    if (bValue === null || bValue === undefined) bValue = ''
+
+    // Special handling for different column types
+    if (column === 'expires_at') {
+      // Sort by timestamp (null = Permanent = far future)
+      if (!aValue) return crowdsecBansSortOrder.value === 'asc' ? 1 : -1
+      if (!bValue) return crowdsecBansSortOrder.value === 'asc' ? -1 : 1
+      aValue = new Date(aValue).getTime()
+      bValue = new Date(bValue).getTime()
+    } else {
+      // String comparison for other columns
+      aValue = String(aValue).toLowerCase()
+      bValue = String(bValue).toLowerCase()
+    }
+
+    if (aValue < bValue) return crowdsecBansSortOrder.value === 'asc' ? -1 : 1
+    if (aValue > bValue) return crowdsecBansSortOrder.value === 'asc' ? 1 : -1
+    return 0
+  })
+
+  return sorted
 })
 
 // Load all security data
@@ -1114,6 +1318,42 @@ const formatExpiry = (expiresAt) => {
   if (days > 0) return `${days}d ${hours % 24}h`
   if (hours > 0) return `${hours}h`
   return '<1h'
+}
+
+// Sort manual bans table (3-state: asc → desc → none)
+const sortManualBansBy = (column: string) => {
+  if (manualBansSortColumn.value === column) {
+    // Same column clicked: cycle through states
+    if (manualBansSortOrder.value === 'asc') {
+      manualBansSortOrder.value = 'desc'
+    } else if (manualBansSortOrder.value === 'desc') {
+      // Third click: clear sorting
+      manualBansSortColumn.value = null
+      manualBansSortOrder.value = null
+    }
+  } else {
+    // Different column clicked: start with ascending
+    manualBansSortColumn.value = column
+    manualBansSortOrder.value = 'asc'
+  }
+}
+
+// Sort CrowdSec bans table (3-state: asc → desc → none)
+const sortCrowdsecBansBy = (column: string) => {
+  if (crowdsecBansSortColumn.value === column) {
+    // Same column clicked: cycle through states
+    if (crowdsecBansSortOrder.value === 'asc') {
+      crowdsecBansSortOrder.value = 'desc'
+    } else if (crowdsecBansSortOrder.value === 'desc') {
+      // Third click: clear sorting
+      crowdsecBansSortColumn.value = null
+      crowdsecBansSortOrder.value = null
+    }
+  } else {
+    // Different column clicked: start with ascending
+    crowdsecBansSortColumn.value = column
+    crowdsecBansSortOrder.value = 'asc'
+  }
 }
 
 // Open add manual ban modal
