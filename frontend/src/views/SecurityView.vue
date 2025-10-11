@@ -30,6 +30,36 @@
             </button>
           </div>
         </div>
+
+        <!-- Tabs -->
+        <div class="mt-6">
+          <nav class="flex space-x-8">
+            <button
+              @click="activeTab = 'metrics'"
+              :class="[
+                activeTab === 'metrics'
+                  ? 'text-red-600 dark:text-red-400 font-semibold'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'metrics' && 'bg-red-50 dark:bg-red-900/20'
+              ]"
+            >
+              Metrics
+            </button>
+            <button
+              @click="activeTab = 'analytics'"
+              :class="[
+                activeTab === 'analytics'
+                  ? 'text-red-600 dark:text-red-400 font-semibold'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'analytics' && 'bg-red-50 dark:bg-red-900/20'
+              ]"
+            >
+              Analytics
+            </button>
+          </nav>
+        </div>
       </div>
     </div>
 
@@ -40,398 +70,709 @@
       </div>
 
       <template v-else>
-        <!-- Enhanced Stats Overview Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <!-- Total Agents -->
-          <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-3 rounded-xl transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
-                  <ServerIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    Protected
-                  </p>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    Agents
-                  </p>
-                </div>
-              </div>
-              <div class="text-right">
-                <p class="text-3xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.totalAgents }}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Active Threats -->
-          <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-3 rounded-xl transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-red-500 to-red-600 text-white">
-                  <ExclamationTriangleIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    Active
-                  </p>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    Bans
-                  </p>
-                </div>
-              </div>
-              <div class="text-right">
-                <p class="text-3xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.totalBans }}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Recent Alerts -->
-          <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-3 rounded-xl transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-yellow-500 to-yellow-600 text-white">
-                  <BellIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    Recent
-                  </p>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    Alerts
-                  </p>
-                </div>
-              </div>
-              <div class="text-right">
-                <p class="text-3xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.recentAlerts }}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Blocked IPs -->
-          <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-3 rounded-xl transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-green-500 to-green-600 text-white">
-                  <ShieldCheckIcon class="h-6 w-6" />
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    Blocked
-                  </p>
-                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300">
-                    IPs
-                  </p>
-                </div>
-              </div>
-              <div class="text-right">
-                <p class="text-3xl font-bold text-gray-900 dark:text-white">
-                  {{ formatNumber(stats.blockedIPs) }}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Recent Security Alerts -->
-        <div class="mb-8">
-          <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Recent Security Alerts</h3>
-          <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead class="bg-gray-50 dark:bg-gray-900/50">
-                  <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Events</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Time</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                  <tr v-if="alerts.length === 0">
-                    <td colspan="6" class="px-6 py-12 text-center">
-                      <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
-                      <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No recent security alerts</p>
-                      <p class="text-xs text-gray-400">All systems secure</p>
-                    </td>
-                  </tr>
-                  <tr v-for="alert in alerts" :key="alert.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <div class="flex items-center">
-                        <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                          <ServerIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                        </div>
-                        <div class="ml-3">
-                          <div class="text-sm font-medium text-gray-900 dark:text-white">{{ getAgentName(alert.agent_id) }}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td class="px-6 py-4">
-                      <div class="text-sm text-gray-900 dark:text-white">{{ alert.scenario }}</div>
-                      <div class="text-xs text-gray-500 dark:text-gray-400">{{ alert.message }}</div>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <code class="text-sm font-mono text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
-                        {{ alert.ip_address || 'N/A' }}
-                      </code>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
-                        {{ alert.events_count }} events
-                      </span>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                      {{ formatDate(alert.created_at) }}
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                      <span v-if="alert.simulated" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
-                        Simulated
-                      </span>
-                      <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300">
-                        Active
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- CrowdSec History Charts -->
-        <div class="mb-8">
-          <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
-            <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-5">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center space-x-3">
-                  <div class="p-2 bg-white/10 backdrop-blur-sm rounded-lg">
-                    <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0020.25 18V6A2.25 2.25 0 0018 3.75H6A2.25 2.25 0 003.75 6v12A2.25 2.25 0 006 20.25z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 class="text-xl font-bold text-white">Security Metrics History</h3>
-                    <p class="text-sm text-purple-100">View historical trends and attack patterns</p>
-                  </div>
-                </div>
-                <!-- Time Range Selector -->
-                <div class="flex items-center space-x-2 bg-white/10 backdrop-blur-sm rounded-lg p-1">
-                  <button
-                    v-for="range in timeRanges"
-                    :key="range.value"
-                    @click="selectTimeRange(range.value)"
-                    :class="[
-                      selectedTimeRange === range.value
-                        ? 'bg-white text-purple-600 font-semibold'
-                        : 'text-white hover:bg-white/20',
-                      'px-3 py-1.5 text-sm rounded-md transition-all'
-                    ]"
-                  >
-                    {{ range.label }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Charts Container -->
-            <div class="p-6">
-              <!-- Loading State -->
-              <div v-if="isLoadingHistory" class="flex items-center justify-center py-24">
-                <div class="text-center">
-                  <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-                  <p class="text-sm text-gray-500 dark:text-gray-400">Loading historical data...</p>
-                </div>
-              </div>
-
-              <!-- Charts Display -->
-              <div v-else-if="historyData.length > 0" class="space-y-6">
-                <!-- Active Bans Chart -->
-                <div>
-                  <div class="flex items-center justify-between mb-4">
-                    <h4 class="text-lg font-semibold text-gray-700 dark:text-gray-300">Active Bans Over Time</h4>
-                    <div class="grid grid-cols-3 gap-4">
-                      <div class="bg-purple-50 dark:bg-purple-900/20 rounded-lg px-4 py-2 text-center">
-                        <p class="text-xs text-purple-600 dark:text-purple-400 font-medium">Current</p>
-                        <p class="text-xl font-bold text-purple-700 dark:text-purple-300">{{ currentBans }}</p>
-                      </div>
-                      <div class="bg-pink-50 dark:bg-pink-900/20 rounded-lg px-4 py-2 text-center">
-                        <p class="text-xs text-pink-600 dark:text-pink-400 font-medium">Average</p>
-                        <p class="text-xl font-bold text-pink-700 dark:text-pink-300">{{ averageBans }}</p>
-                      </div>
-                      <div class="bg-purple-50 dark:bg-purple-900/20 rounded-lg px-4 py-2 text-center">
-                        <p class="text-xs text-purple-600 dark:text-purple-400 font-medium">Peak</p>
-                        <p class="text-xl font-bold text-purple-700 dark:text-purple-300">{{ peakBans }}</p>
+        <!-- Metrics Tab -->
+        <div v-show="activeTab === 'metrics'">
+          <!-- Security Metrics (Aggregated) -->
+          <div class="mb-8">
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">Security Metrics (All Agents)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <!-- Active Bans -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-6 h-[150px] flex flex-col justify-between">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Bans</p>
+                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.totalBans || 0 }}</p>
+                    </div>
+                    <div class="flex-shrink-0 ml-4">
+                      <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                        <ExclamationTriangleIcon class="h-7 w-7 text-red-600 dark:text-red-400" />
                       </div>
                     </div>
                   </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all agents</p>
+                </div>
+                <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+              </div>
+
+              <!-- Protected Agents -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-6 h-[150px] flex flex-col justify-between">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protected Agents</p>
+                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.totalAgents }}</p>
+                    </div>
+                    <div class="flex-shrink-0 ml-4">
+                      <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                        <ServerIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                      </div>
+                    </div>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active CrowdSec agents</p>
+                </div>
+                <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+              </div>
+
+              <!-- Total Alerts -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-6 h-[150px] flex flex-col justify-between">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Alerts</p>
+                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.recentAlerts }}</p>
+                    </div>
+                    <div class="flex-shrink-0 ml-4">
+                      <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                        <BellIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                      </div>
+                    </div>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Recent security events</p>
+                </div>
+                <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+              </div>
+
+              <!-- Blocked IPs -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-6 h-[150px] flex flex-col justify-between">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Blocked IPs</p>
+                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ formatNumber(stats.blockedIPs) }}</p>
+                    </div>
+                    <div class="flex-shrink-0 ml-4">
+                      <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                        <ShieldCheckIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                      </div>
+                    </div>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">IPv4 + IPv6 combined</p>
+                </div>
+                <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Blocklist Details (Aggregated) -->
+          <div class="mb-8">
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">Blocklist Details</h3>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- IPv4 Blocklist -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border-2 border-blue-200 dark:border-blue-800 overflow-hidden">
+                <div class="bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 px-6 py-4 border-b border-blue-200 dark:border-blue-700">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                      <div class="p-2 bg-blue-600 rounded-lg">
+                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <h4 class="text-lg font-bold text-gray-900 dark:text-white">IPv4 Blocklist</h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Internet Protocol version 4</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-8">
+                  <div class="text-center">
+                    <p class="text-6xl font-extrabold text-blue-600 dark:text-blue-400">{{ formatNumber(stats.ipv4Count) }}</p>
+                    <p class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Blocked IPv4 Addresses</p>
+                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                      <div class="flex items-center justify-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-medium">
+                          {{ ((stats.ipv4Count / (stats.ipv4Count + stats.ipv6Count || 1)) * 100).toFixed(1) }}% of total
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- IPv6 Blocklist -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border-2 border-indigo-200 dark:border-indigo-800 overflow-hidden">
+                <div class="bg-gradient-to-r from-indigo-50 to-indigo-100 dark:from-indigo-900/30 dark:to-indigo-800/30 px-6 py-4 border-b border-indigo-200 dark:border-indigo-700">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                      <div class="p-2 bg-indigo-600 rounded-lg">
+                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <h4 class="text-lg font-bold text-gray-900 dark:text-white">IPv6 Blocklist</h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Internet Protocol version 6</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-8">
+                  <div class="text-center">
+                    <p class="text-6xl font-extrabold text-indigo-600 dark:text-indigo-400">{{ formatNumber(stats.ipv6Count) }}</p>
+                    <p class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Blocked IPv6 Addresses</p>
+                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                      <div class="flex items-center justify-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300 font-medium">
+                          {{ ((stats.ipv6Count / (stats.ipv4Count + stats.ipv6Count || 1)) * 100).toFixed(1) }}% of total
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Decisions (Manual Bans Only) -->
+          <div class="mb-8">
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+              <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Decisions (Manual Bans)</h3>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Manually blocked IPs across all agents</p>
+                  </div>
+                  <div class="flex items-center space-x-3">
+                    <button
+                      @click="openAddBanModal"
+                      class="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors"
+                    >
+                      <PlusIcon class="h-5 w-5 mr-2" />
+                      Add Manual Ban
+                    </button>
+                    <button
+                      @click="refreshAll"
+                      :disabled="isRefreshing"
+                      class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                    >
+                      <ArrowPathIcon :class="['h-5 w-5 mr-2', isRefreshing && 'animate-spin']" />
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                  <thead class="bg-gray-50 dark:bg-gray-900/50">
+                    <tr>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Origin</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Expires</th>
+                    </tr>
+                  </thead>
+                  <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                    <tr v-if="manualBans.length === 0">
+                      <td colspan="6" class="px-6 py-12 text-center">
+                        <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
+                        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No manual bans</p>
+                        <p class="text-xs text-gray-400">All manual ban decisions will appear here</p>
+                      </td>
+                    </tr>
+                    <tr v-for="decision in manualBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                          <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+                            <ServerIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                          </div>
+                          <div class="ml-3">
+                            <div class="text-sm font-medium text-gray-900 dark:text-white">{{ decision.agent_id }}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.ip_address }}</code>
+                        </div>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <span :class="getDecisionTypeClass(decision.decision_type)" class="px-2 py-1 text-xs font-medium rounded-full">
+                          {{ decision.decision_type }}
+                        </span>
+                      </td>
+                      <td class="px-6 py-4">
+                        <div class="text-sm text-gray-900 dark:text-white">{{ decision.scenario || 'Manual Ban' }}</div>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <span :class="getOriginClass(decision.origin)" class="px-2 py-1 text-xs font-medium rounded-full">
+                          {{ decision.origin }}
+                        </span>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                        {{ formatExpiry(decision.expires_at) }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div v-if="manualBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-gray-500 dark:text-gray-400">
+                    Showing {{ manualBans.length }} manual ban(s)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Decisions (CrowdSec Automatic Bans) -->
+          <div class="mb-8">
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+              <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Decisions (CrowdSec)</h3>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Automatically blocked IPs by CrowdSec across all agents</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                  <thead class="bg-gray-50 dark:bg-gray-900/50">
+                    <tr>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Origin</th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Expires</th>
+                    </tr>
+                  </thead>
+                  <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                    <tr v-if="crowdsecBans.length === 0">
+                      <td colspan="6" class="px-6 py-12 text-center">
+                        <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
+                        <p class="mt-2 text-sm font-medium text-gray-900 dark:text-white">CrowdSec Automatic Bans</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                          To view CrowdSec automatic bans, navigate to:<br/>
+                          <strong>Servers → [Select Agent] → Security → CrowdSec</strong>
+                        </p>
+                        <p class="text-xs text-gray-400 mt-2">
+                          Note: Database currently tracks only manual bans. View agent-specific page for CrowdSec decisions.
+                        </p>
+                      </td>
+                    </tr>
+                    <tr v-for="decision in crowdsecBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                          <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+                            <ServerIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                          </div>
+                          <div class="ml-3">
+                            <div class="text-sm font-medium text-gray-900 dark:text-white">{{ decision.agent_id }}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.ip_address }}</code>
+                        </div>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <span :class="getDecisionTypeClass(decision.decision_type)" class="px-2 py-1 text-xs font-medium rounded-full">
+                          {{ decision.decision_type }}
+                        </span>
+                      </td>
+                      <td class="px-6 py-4">
+                        <div class="text-sm text-gray-900 dark:text-white">{{ decision.scenario || 'N/A' }}</div>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <span :class="getOriginClass(decision.origin)" class="px-2 py-1 text-xs font-medium rounded-full">
+                          {{ decision.origin }}
+                        </span>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                        {{ formatExpiry(decision.expires_at) }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div v-if="crowdsecBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-gray-500 dark:text-gray-400">
+                    Showing {{ crowdsecBans.length }} automatic ban(s)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Analytics Tab -->
+        <div v-show="activeTab === 'analytics'">
+          <!-- Section Header -->
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
+                CrowdSec History
+              </h2>
+              <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Historical security events and metrics over time
+              </p>
+            </div>
+            <div class="flex items-center space-x-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-1">
+              <button
+                v-for="range in timeRanges"
+                :key="range.value"
+                @click="selectTimeRange(range.value)"
+                :class="[
+                  selectedTimeRange === range.value
+                    ? 'bg-red-600 text-white font-semibold'
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                  'px-3 py-1.5 text-sm rounded-md transition-all'
+                ]"
+              >
+                {{ range.label }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Charts Display -->
+          <div v-if="historyData.length > 0">
+            <div class="space-y-6 w-full">
+                <!-- Active Bans Chart - Full Width Card -->
+                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                  <!-- Header with Title -->
+                  <div class="flex items-start justify-between mb-4">
+                    <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Active Bans Over Time</h4>
+                  </div>
+
+                  <!-- Mini Stats Row -->
+                  <div class="flex gap-4 mb-6">
+                    <div class="flex-1 bg-purple-50 dark:bg-purple-900/20 rounded-lg px-4 py-3 text-center">
+                      <p class="text-xs text-purple-600 dark:text-purple-400 font-medium">Current</p>
+                      <p class="text-2xl font-bold text-purple-700 dark:text-purple-300">{{ currentBans }}</p>
+                    </div>
+                    <div class="flex-1 bg-pink-50 dark:bg-pink-900/20 rounded-lg px-4 py-3 text-center">
+                      <p class="text-xs text-pink-600 dark:text-pink-400 font-medium">Average</p>
+                      <p class="text-2xl font-bold text-pink-700 dark:text-pink-300">{{ averageBans }}</p>
+                    </div>
+                    <div class="flex-1 bg-purple-50 dark:bg-purple-900/20 rounded-lg px-4 py-3 text-center">
+                      <p class="text-xs text-purple-600 dark:text-purple-400 font-medium">Peak</p>
+                      <p class="text-2xl font-bold text-purple-700 dark:text-purple-300">{{ peakBans }}</p>
+                    </div>
+                  </div>
+
+                  <!-- Chart takes full card width - separate from stats -->
                   <CrowdSecHistoryChart
                     :historyData="historyData"
+                    :timeRange="selectedTimeRange"
                     metricField="active_bans"
-                    chartHeight="350px"
+                    chartHeight="400px"
                     :isDark="isDark"
                     title="Active Bans"
                     color="#9333ea"
                   />
                 </div>
 
-                <!-- Additional Metrics Charts -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-gray-200 dark:border-gray-700">
-                  <!-- Total Decisions -->
-                  <div>
-                    <h5 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Total Decisions</h5>
-                    <CrowdSecHistoryChart
-                      :historyData="historyData"
-                      metricField="total_decisions"
-                      chartHeight="200px"
-                      :isDark="isDark"
-                      title="Decisions"
-                      color="#3b82f6"
-                    />
+                <!-- Additional Metrics Charts - 3 Columns with Cards -->
+                <div class="grid grid-cols-3 gap-6 w-full">
+                  <!-- Total Decisions Card -->
+                  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
+                    <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Total Decisions</h5>
+                    <div class="w-full overflow-hidden">
+                      <CrowdSecHistoryChart
+                        :historyData="historyData"
+                        :timeRange="selectedTimeRange"
+                        metricField="total_decisions"
+                        chartHeight="250px"
+                        :isDark="isDark"
+                        title="Decisions"
+                        color="#3b82f6"
+                      />
+                    </div>
                   </div>
 
-                  <!-- SSH Bruteforce -->
-                  <div>
-                    <h5 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">SSH Bruteforce</h5>
-                    <CrowdSecHistoryChart
-                      :historyData="historyData"
-                      metricField="ssh_bruteforce"
-                      chartHeight="200px"
-                      :isDark="isDark"
-                      title="SSH Attacks"
-                      color="#ef4444"
-                    />
+                  <!-- SSH Bruteforce Card -->
+                  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
+                    <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">SSH Bruteforce</h5>
+                    <div class="w-full overflow-hidden">
+                      <CrowdSecHistoryChart
+                        :historyData="historyData"
+                        :timeRange="selectedTimeRange"
+                        metricField="ssh_bruteforce"
+                        chartHeight="250px"
+                        :isDark="isDark"
+                        title="SSH Attacks"
+                        color="#ef4444"
+                      />
+                    </div>
                   </div>
 
-                  <!-- HTTP Exploits -->
-                  <div>
-                    <h5 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">HTTP Exploits</h5>
-                    <CrowdSecHistoryChart
-                      :historyData="historyData"
-                      metricField="http_exploit"
-                      chartHeight="200px"
-                      :isDark="isDark"
-                      title="HTTP Exploits"
-                      color="#f97316"
-                    />
+                  <!-- HTTP Exploits Card -->
+                  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
+                    <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">HTTP Exploits</h5>
+                    <div class="w-full overflow-hidden">
+                      <CrowdSecHistoryChart
+                        :historyData="historyData"
+                        :timeRange="selectedTimeRange"
+                        metricField="http_exploit"
+                        chartHeight="250px"
+                        :isDark="isDark"
+                        title="HTTP Exploits"
+                        color="#f97316"
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              <!-- Empty State -->
-              <div v-else class="text-center py-24">
-                <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0020.25 18V6A2.25 2.25 0 0018 3.75H6A2.25 2.25 0 003.75 6v12A2.25 2.25 0 006 20.25z" />
-                </svg>
-                <h3 class="mt-4 text-sm font-semibold text-gray-900 dark:text-white">No historical data available</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Metrics collection has just started or no data exists for this time range</p>
-              </div>
             </div>
           </div>
-        </div>
 
-        <!-- Agents Security Overview -->
-        <div class="mb-8">
-          <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Agents Security Status</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div v-if="agents.length === 0" class="col-span-full text-center py-12 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20">
-              <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">No agents configured</h3>
-              <p class="mt-2 text-gray-500 dark:text-gray-400">Deploy your first agent to start monitoring security.</p>
-            </div>
-
-            <router-link
-              v-for="agent in agents"
-              :key="agent.id"
-              :to="`/servers/${agent.id}/config/security`"
-              class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer"
-            >
-              <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center space-x-3">
-                  <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                    <ServerIcon class="h-6 w-6 text-blue-600 dark:text-blue-400" />
-                  </div>
-                  <div>
-                    <h4 class="text-lg font-semibold text-gray-900 dark:text-white">{{ agent.name }}</h4>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ agent.location || 'Unknown Location' }}</p>
-                  </div>
-                </div>
-                <span :class="[
-                  'inline-flex items-center px-3 py-1 rounded-full text-xs font-medium',
-                  agent.crowdsec_running ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-300'
-                ]">
-                  <span class="w-2 h-2 mr-1.5 rounded-full" :class="agent.crowdsec_running ? 'bg-green-500' : 'bg-gray-500'"></span>
-                  {{ agent.crowdsec_running ? 'Active' : 'Inactive' }}
-                </span>
-              </div>
-
-              <div class="grid grid-cols-3 gap-4">
-                <div class="text-center">
-                  <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ agent.active_bans || 0 }}</p>
-                  <p class="text-xs text-gray-500 dark:text-gray-400">Active Bans</p>
-                </div>
-                <div class="text-center">
-                  <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ agent.recent_alerts || 0 }}</p>
-                  <p class="text-xs text-gray-500 dark:text-gray-400">Alerts</p>
-                </div>
-                <div class="text-center">
-                  <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ formatNumber(agent.blocked_ips || 0) }}</p>
-                  <p class="text-xs text-gray-500 dark:text-gray-400">Blocked IPs</p>
-                </div>
-              </div>
-
-              <div class="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                <div class="flex items-center justify-between text-sm">
-                  <span class="text-gray-500 dark:text-gray-400">Last Update</span>
-                  <span class="text-gray-900 dark:text-white font-medium">{{ formatDate(agent.last_seen) }}</span>
-                </div>
-              </div>
-            </router-link>
+          <!-- Empty State -->
+          <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+            <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+            </svg>
+            <p class="mt-4 text-gray-500 dark:text-gray-400">No historical data available</p>
+            <p class="text-sm text-gray-400 dark:text-gray-500">Data will appear once CrowdSec starts collecting metrics</p>
           </div>
-        </div>
 
-        <!-- Top Attack Scenarios -->
-        <div>
-          <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Top Attack Scenarios</h3>
-          <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6">
-            <div v-if="topScenarios.length === 0" class="text-center py-12">
-              <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No attack scenarios detected</p>
-            </div>
+          <!-- Top Attack Scenarios -->
+          <div class="mt-8">
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+              <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
+                  Top Attack Scenarios
+                </h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  Most frequent attack patterns detected
+                </p>
+              </div>
 
-            <div v-else class="space-y-4">
-              <div v-for="scenario in topScenarios" :key="scenario.name" class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/30 rounded-xl">
-                <div class="flex items-center space-x-3">
-                  <div class="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                    <ExclamationTriangleIcon class="h-5 w-5 text-red-600 dark:text-red-400" />
+              <div v-if="topScenarios.length > 0" class="space-y-4">
+                <div v-for="scenario in topScenarios" :key="scenario.name" class="flex items-center">
+                  <div class="flex-1">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-sm font-medium text-gray-900 dark:text-white">{{ scenario.name }}</span>
+                      <span class="text-sm text-gray-500 dark:text-gray-400">{{ scenario.count }} events</span>
+                    </div>
+                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                      <div class="bg-gradient-to-r from-red-500 to-pink-500 h-2 rounded-full transition-all duration-500"
+                           :style="{ width: scenario.percentage + '%' }"></div>
+                    </div>
                   </div>
-                  <div>
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ scenario.name }}</h4>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ scenario.count }} occurrences</p>
+                  <div class="ml-4 flex-shrink-0">
+                    <span class="text-sm font-medium text-gray-900 dark:text-white">{{ scenario.percentage }}%</span>
                   </div>
                 </div>
-                <div class="flex items-center space-x-2">
-                  <div class="w-32 h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-                    <div
-                      class="h-full bg-gradient-to-r from-red-500 to-red-600 rounded-full transition-all"
-                      :style="{ width: `${(scenario.count / topScenarios[0].count) * 100}%` }"
-                    ></div>
-                  </div>
-                  <span class="text-sm font-medium text-gray-900 dark:text-white">{{ scenario.percentage }}%</span>
-                </div>
+              </div>
+
+              <div v-else class="text-center py-12">
+                <p class="text-gray-500 dark:text-gray-400">No attack scenarios detected</p>
               </div>
             </div>
           </div>
         </div>
       </template>
     </div>
+
+    <!-- Manual Ban Modal -->
+    <TransitionRoot :show="showAddBanModal" as="template">
+      <Dialog as="div" class="relative z-50" @close="showAddBanModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-gray-900/75 backdrop-blur-sm transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+                <div class="absolute right-0 top-0 pr-4 pt-4">
+                  <button
+                    type="button"
+                    @click="showAddBanModal = false"
+                    class="rounded-md bg-white dark:bg-gray-800 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+                  >
+                    <span class="sr-only">Close</span>
+                    <XMarkIcon class="h-6 w-6" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div class="sm:flex sm:items-start">
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ShieldCheckIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                  </div>
+                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
+                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-gray-900 dark:text-white">
+                      Manual IP Ban
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                        Block an IP address manually with custom duration and reason.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <form @submit.prevent="addManualBan" class="mt-6 space-y-5">
+                  <!-- Agent Selector -->
+                  <div>
+                    <label for="agent" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                      Target Agent <span class="text-red-500">*</span>
+                    </label>
+                    <div class="mt-2">
+                      <select
+                        id="agent"
+                        v-model="manualBan.agentId"
+                        required
+                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-red-600 dark:focus:ring-red-500 sm:text-sm sm:leading-6 transition-all"
+                      >
+                        <option value="">Select an agent</option>
+                        <option v-for="agent in agents" :key="agent.id" :value="agent.id">
+                          {{ agent.id }}
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- IP Address Input -->
+                  <div>
+                    <label for="ip-address" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                      IP Address <span class="text-red-500">*</span>
+                    </label>
+                    <div class="mt-2">
+                      <input
+                        id="ip-address"
+                        v-model="manualBan.ipAddress"
+                        type="text"
+                        required
+                        placeholder="e.g., 192.168.1.100 or 2001:db8::1"
+                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-inset focus:ring-red-600 dark:focus:ring-red-500 sm:text-sm sm:leading-6 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Duration Selector -->
+                  <div>
+                    <label for="duration" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                      Ban Duration
+                    </label>
+                    <Menu as="div" class="relative mt-2">
+                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-4 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-red-600 sm:text-sm sm:leading-6 hover:ring-gray-400 dark:hover:ring-gray-500 transition-all">
+                        <span class="flex items-center">
+                          <component :is="selectedDurationOption.icon" class="h-5 w-5 flex-shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                          <span class="ml-3 block truncate">{{ selectedDurationOption.label }}</span>
+                        </span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
+                          <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                        </span>
+                      </MenuButton>
+
+                      <transition
+                        enter-active-class="transition ease-out duration-100"
+                        enter-from-class="transform opacity-0 scale-95"
+                        enter-to-class="transform opacity-100 scale-100"
+                        leave-active-class="transition ease-in duration-75"
+                        leave-from-class="transform opacity-100 scale-100"
+                        leave-to-class="transform opacity-0 scale-95"
+                      >
+                        <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItem v-for="option in durationOptions" :key="option.value" v-slot="{ active }">
+                            <button
+                              @click="manualBan.duration = option.value"
+                              type="button"
+                              :class="[
+                                active ? 'bg-red-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
+                              ]"
+                            >
+                              <div class="flex items-center">
+                                <component :is="option.icon" :class="[active ? 'text-white' : 'text-gray-400 dark:text-gray-500', 'h-5 w-5 flex-shrink-0']" aria-hidden="true" />
+                                <span :class="[manualBan.duration === option.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
+                                  {{ option.label }}
+                                </span>
+                              </div>
+
+                              <span
+                                v-if="manualBan.duration === option.value"
+                                :class="[
+                                  active ? 'text-white' : 'text-red-600',
+                                  'absolute inset-y-0 right-0 flex items-center pr-4'
+                                ]"
+                              >
+                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                              </span>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+
+                  <!-- Reason Textarea -->
+                  <div>
+                    <label for="reason" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                      Reason (Optional)
+                    </label>
+                    <div class="mt-2">
+                      <textarea
+                        id="reason"
+                        v-model="manualBan.reason"
+                        rows="3"
+                        placeholder="e.g., Malicious activity detected, policy violation..."
+                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-inset focus:ring-red-600 dark:focus:ring-red-500 sm:text-sm sm:leading-6 transition-all"
+                      ></textarea>
+                    </div>
+                  </div>
+
+                  <!-- Action Buttons -->
+                  <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                    <button
+                      type="button"
+                      @click="showAddBanModal = false"
+                      class="inline-flex w-full justify-center rounded-lg bg-white dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:w-auto transition-all"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="isSubmitting"
+                      class="inline-flex w-full justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      <span v-if="!isSubmitting" class="flex items-center">
+                        <ShieldCheckIcon class="h-5 w-5 mr-2" />
+                        Add Ban
+                      </span>
+                      <span v-else class="flex items-center">
+                        <svg class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        Adding...
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
@@ -443,21 +784,33 @@ import {
   ExclamationTriangleIcon,
   BellIcon,
   ServerIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  PlusIcon,
+  XMarkIcon,
+  ClockIcon,
+  CheckIcon,
+  ChevronDownIcon
 } from '@heroicons/vue/24/outline'
+import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
+import { useToast } from '@/composables/useToast'
 
 const router = useRouter()
+const { showToast } = useToast()
 
 const isLoading = ref(true)
 const isRefreshing = ref(false)
 const isLoadingHistory = ref(false)
+const isSubmitting = ref(false)
+const showAddBanModal = ref(false)
 
 const alerts = ref([])
 const agents = ref([])
+const decisions = ref([])
 const historyData = ref([])
 const selectedTimeRange = ref('1d')
+const activeTab = ref('metrics')
 
 const timeRanges = [
   { label: '1H', value: '1h' },
@@ -471,10 +824,43 @@ const stats = ref({
   totalAgents: 0,
   totalBans: 0,
   recentAlerts: 0,
-  blockedIPs: 0
+  blockedIPs: 0,
+  ipv4Count: 0,
+  ipv6Count: 0
 })
 
 const topScenarios = ref([])
+
+const manualBan = ref({
+  ipAddress: '',
+  duration: '24h',
+  reason: '',
+  agentId: ''
+})
+
+// Duration options for ban selection
+const durationOptions = [
+  { value: '1h', label: '1 Hour', icon: ClockIcon },
+  { value: '4h', label: '4 Hours', icon: ClockIcon },
+  { value: '24h', label: '24 Hours', icon: ClockIcon },
+  { value: '168h', label: '7 Days', icon: ClockIcon },
+  { value: '720h', label: '30 Days', icon: ClockIcon },
+  { value: '0', label: 'Permanent', icon: ShieldCheckIcon }
+]
+
+const selectedDurationOption = computed(() => {
+  return durationOptions.find(opt => opt.value === manualBan.value.duration) || durationOptions[2]
+})
+
+// Filter decisions to show only manual bans
+const manualBans = computed(() => {
+  return decisions.value.filter(d => d.origin === 'manual' || d.origin === 'cscli')
+})
+
+// Filter decisions to show only CrowdSec automatic bans
+const crowdsecBans = computed(() => {
+  return decisions.value.filter(d => d.origin !== 'manual' && d.origin !== 'cscli')
+})
 
 // Load all security data
 const loadSecurityData = async () => {
@@ -486,8 +872,11 @@ const loadSecurityData = async () => {
 
     // Load alerts from all agents
     const allAlerts = []
+    const allDecisions = []
     let totalBans = 0
     let totalBlockedIPs = 0
+    let totalIPv4 = 0
+    let totalIPv6 = 0
 
     for (const agent of agents.value) {
       try {
@@ -501,6 +890,8 @@ const loadSecurityData = async () => {
         const statsData = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/statistics`)
         if (statsData.success && statsData.statistics) {
           totalBans += statsData.statistics.active_bans || 0
+          totalIPv4 += statsData.statistics.ipset_size_v4 || 0
+          totalIPv6 += statsData.statistics.ipset_size_v6 || 0
           totalBlockedIPs += (statsData.statistics.ipset_size_v4 || 0) + (statsData.statistics.ipset_size_v6 || 0)
 
           // Store stats in agent object for display
@@ -509,10 +900,20 @@ const loadSecurityData = async () => {
           agent.crowdsec_running = statsData.statistics.service_running || false
         }
 
-        // Load recent alerts count
+        // Load decisions for this agent
         const decisionsData = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decisions`)
+        console.log(`[SecurityView] Decisions for agent ${agent.id}:`, decisionsData)
         if (decisionsData.success && decisionsData.decisions) {
           agent.recent_alerts = decisionsData.decisions.length
+          console.log(`[SecurityView] Found ${decisionsData.decisions.length} decisions for agent ${agent.id}`)
+          // Add agent_id to each decision for display
+          const agentDecisions = decisionsData.decisions.map(d => ({
+            ...d,
+            agent_id: agent.id
+          }))
+          allDecisions.push(...agentDecisions)
+        } else {
+          console.log(`[SecurityView] No decisions or failed response for agent ${agent.id}`)
         }
       } catch (error) {
         console.error(`Failed to load security data for agent ${agent.id}:`, error)
@@ -523,8 +924,20 @@ const loadSecurityData = async () => {
     allAlerts.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     alerts.value = allAlerts.slice(0, 50) // Show latest 50 alerts
 
+    // Sort decisions by expires_at (soonest to expire first)
+    allDecisions.sort((a, b) => {
+      if (!a.expires_at) return 1
+      if (!b.expires_at) return -1
+      return new Date(a.expires_at) - new Date(b.expires_at)
+    })
+    decisions.value = allDecisions
+    console.log(`[SecurityView] Total decisions loaded: ${allDecisions.length}`)
+    console.log(`[SecurityView] Manual bans: ${manualBans.value.length}, CrowdSec bans: ${crowdsecBans.value.length}`)
+
     stats.value.totalBans = totalBans
     stats.value.blockedIPs = totalBlockedIPs
+    stats.value.ipv4Count = totalIPv4
+    stats.value.ipv6Count = totalIPv6
     stats.value.recentAlerts = allAlerts.length
 
     // Calculate top scenarios
@@ -580,8 +993,10 @@ const loadHistory = async () => {
 
     if (data && data.metrics) {
       historyData.value = data.metrics
+      console.log(`[SecurityView] Loaded ${data.metrics.length} metrics for range ${selectedTimeRange.value}:`, data.metrics[0])
     } else {
       historyData.value = []
+      console.log(`[SecurityView] No metrics data received for range ${selectedTimeRange.value}`)
     }
   } catch (error) {
     console.error('Failed to load history:', error)
@@ -660,7 +1075,112 @@ const formatDate = (dateString) => {
 
 const getAgentName = (agentId) => {
   const agent = agents.value.find(a => a.id === agentId)
-  return agent ? agent.name : agentId
+  return agent ? (agent.name || agent.hostname || agent.location || agent.id || agentId) : agentId
+}
+
+// Decision helper functions
+const getDecisionTypeClass = (type) => {
+  const classes = {
+    ban: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
+    captcha: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
+    throttle: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300'
+  }
+  return classes[type] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+}
+
+const getOriginClass = (origin) => {
+  const classes = {
+    crowdsec: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
+    manual: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
+    capi: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300',
+    cscli: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
+    list: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300'
+  }
+  return classes[origin] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
+}
+
+const formatExpiry = (expiresAt) => {
+  if (!expiresAt) return 'Permanent'
+
+  const date = new Date(expiresAt)
+  const now = new Date()
+  const diff = date - now
+
+  if (diff < 0) return 'Expired'
+
+  const hours = Math.floor(diff / (1000 * 60 * 60))
+  const days = Math.floor(hours / 24)
+
+  if (days > 0) return `${days}d ${hours % 24}h`
+  if (hours > 0) return `${hours}h`
+  return '<1h'
+}
+
+// Open add manual ban modal
+const openAddBanModal = () => {
+  // Pre-select first agent if available
+  if (agents.value.length > 0) {
+    manualBan.value.agentId = agents.value[0].id
+  }
+  showAddBanModal.value = true
+}
+
+// Add manual ban
+const addManualBan = async () => {
+  if (!manualBan.value.agentId) {
+    showToast('No Agent Selected', 'Please select an agent to apply the ban', 'error')
+    return
+  }
+
+  isSubmitting.value = true
+  const targetIP = manualBan.value.ipAddress
+
+  try {
+    const data = await apiRequest(`/api/v1/admin/agent/${manualBan.value.agentId}/crowdsec/block`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ip_address: targetIP,
+        duration: manualBan.value.duration,
+        reason: manualBan.value.reason,
+        decision_type: 'ban'
+      })
+    })
+
+    if (data.success) {
+      // Close modal and reset form
+      showAddBanModal.value = false
+      manualBan.value = { ipAddress: '', duration: '24h', reason: '', agentId: '' }
+
+      // Show info toast - request sent
+      showToast('Ban Request Sent', `Applying ban for IP ${targetIP}...`, 'info')
+
+      // Refresh security data
+      await loadSecurityData()
+
+      // Wait 2 seconds for agent to process, then verify
+      setTimeout(async () => {
+        await loadSecurityData()
+
+        // Check if the ban appears in the decisions list
+        const banFound = decisions.value.some(d =>
+          d.ip_address === targetIP || d.ip_address === `${targetIP}/32`
+        )
+
+        if (banFound) {
+          showToast('Ban Applied', `IP ${targetIP} has been successfully banned`, 'success')
+        } else {
+          showToast('Ban Verification Failed', `Could not verify ban for IP ${targetIP}`, 'error')
+        }
+      }, 2000)
+    } else {
+      throw new Error(data.message || 'Failed to add ban')
+    }
+  } catch (error) {
+    console.error('Failed to add ban:', error)
+    showToast('Ban Failed', error.message || 'Could not add ban', 'error')
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 // Initialize

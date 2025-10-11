@@ -185,6 +185,7 @@ const userCount = ref(0)
 const interfaceCount = ref(0)
 const peerCount = ref(0)
 const securityAlertsCount = ref(0)
+const activeBansCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -201,32 +202,79 @@ const loadServerCount = async () => {
   }
 }
 
-// Load security alerts count from API
+// Load security alerts count from API (last 1h across all agents)
 const loadSecurityAlertsCount = async () => {
-  // Only load alerts count if user is authenticated
   if (!authStore.isAuthenticated) {
     return
   }
 
   try {
-    const serversData = await apiRequest('/api/servers')
-    let totalAlerts = 0
+    const servers = await apiRequest('/api/servers')
+    if (!servers || servers.length === 0) {
+      securityAlertsCount.value = 0
+      return
+    }
 
-    // Load alerts from all agents
-    for (const server of serversData || []) {
+    let totalAlerts = 0
+    const now = new Date()
+    const oneHourAgo = now - (60 * 60 * 1000)
+
+    for (const server of servers) {
       try {
-        const alertsData = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=100`)
-        if (alertsData.success && alertsData.alerts) {
-          totalAlerts += alertsData.alerts.length
+        const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=100`)
+        if (response.success && response.alerts) {
+          const recentAlerts = response.alerts.filter(alert => {
+            if (!alert.created_at) return false
+            const alertDate = new Date(alert.created_at)
+            return alertDate >= oneHourAgo
+          })
+          totalAlerts += recentAlerts.length
         }
       } catch (error) {
-        // Silent fail for individual agents
+        console.error(`Failed to load alerts for agent ${server.id}:`, error)
       }
     }
 
     securityAlertsCount.value = totalAlerts
   } catch (error) {
     console.error('Failed to load security alerts count:', error)
+    securityAlertsCount.value = 0
+  }
+}
+
+// Load active bans count from API (across all agents)
+const loadActiveBansCount = async () => {
+  // Only load bans count if user is authenticated
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    // Load servers first
+    const servers = await apiRequest('/api/servers')
+    if (!servers || servers.length === 0) {
+      activeBansCount.value = 0
+      return
+    }
+
+    let totalBans = 0
+
+    // Load statistics from all agents
+    for (const server of servers) {
+      try {
+        const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/statistics`)
+        if (response.success && response.statistics) {
+          totalBans += response.statistics.active_bans || 0
+        }
+      } catch (error) {
+        console.error(`Failed to load statistics for agent ${server.id}:`, error)
+      }
+    }
+
+    activeBansCount.value = totalBans
+  } catch (error) {
+    console.error('Failed to load active bans count:', error)
+    activeBansCount.value = 0
   }
 }
 
@@ -315,18 +363,18 @@ const navigationItems = computed(() => [
     name: 'Security',
     to: '/security',
     icon: ShieldCheckIcon,
+    badge: activeBansCount.value > 0 ? activeBansCount.value.toString() : null,
+  },
+  {
+    name: 'Alerts',
+    to: '/alerts',
+    icon: BellIcon,
     badge: securityAlertsCount.value > 0 ? securityAlertsCount.value.toString() : null,
   },
   {
     name: 'Analytics',
     to: '/analytics',
     icon: ChartBarIcon,
-  },
-  {
-    name: 'Alerts',
-    to: '/alerts',
-    icon: BellIcon,
-    badge: '5', // Example badge
   },
   {
     name: 'Documentation',
@@ -382,6 +430,7 @@ onMounted(() => {
   loadInterfaceCount()
   loadPeerCount()
   loadSecurityAlertsCount()
+  loadActiveBansCount()
 })
 
 // Watch for authentication changes
@@ -392,12 +441,14 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadInterfaceCount()
     loadPeerCount()
     loadSecurityAlertsCount()
+    loadActiveBansCount()
   } else {
     serverCount.value = 0
     userCount.value = 0
     interfaceCount.value = 0
     peerCount.value = 0
     securityAlertsCount.value = 0
+    activeBansCount.value = 0
   }
 })
 </script>

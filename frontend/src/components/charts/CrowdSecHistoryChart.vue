@@ -1,6 +1,6 @@
 <template>
-  <div class="crowdsec-history-chart">
-    <div ref="chartRef" class="w-full" :style="{ height: chartHeight }"></div>
+  <div class="crowdsec-history-chart w-full">
+    <div ref="chartRef" class="w-full min-w-0" :style="{ height: chartHeight }"></div>
   </div>
 </template>
 
@@ -12,6 +12,10 @@ const props = defineProps({
   historyData: {
     type: Array,
     default: () => []
+  },
+  timeRange: {
+    type: String,
+    default: '1h'
   },
   metricField: {
     type: String,
@@ -38,6 +42,50 @@ const props = defineProps({
 const chartRef = ref(null)
 let chartInstance = null
 
+// Get time format based on selected range
+const getTimeFormat = (date) => {
+  switch(props.timeRange) {
+    case '1h':
+      // Show HH:mm for 1 hour (every 10 minutes)
+      return date.toLocaleTimeString('de-DE', {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    case '1d':
+      // Show HH:mm for 1 day (every 3 hours)
+      return date.toLocaleTimeString('de-DE', {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    case '1w':
+    case '1W':
+      // Show DD.MM for 1 week
+      return date.toLocaleDateString('de-DE', {
+        day: '2-digit',
+        month: '2-digit'
+      })
+    case '1m':
+    case '1M':
+      // Show DD.MM for 1 month
+      return date.toLocaleDateString('de-DE', {
+        day: '2-digit',
+        month: '2-digit'
+      })
+    case '1y':
+    case '1Y':
+      // Show MM.YY for 1 year
+      return date.toLocaleDateString('de-DE', {
+        month: 'short',
+        year: '2-digit'
+      })
+    default:
+      return date.toLocaleTimeString('de-DE', {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+  }
+}
+
 // Process history data for chart
 const processedData = computed(() => {
   if (!props.historyData || props.historyData.length === 0) {
@@ -51,10 +99,7 @@ const processedData = computed(() => {
   return {
     times: sorted.map(d => {
       const date = new Date(d.time)
-      return date.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit'
-      })
+      return getTimeFormat(date)
     }),
     values: sorted.map(d => d[props.metricField] || 0)
   }
@@ -76,11 +121,13 @@ const stats = computed(() => {
 
 // ECharts option configuration
 const chartOption = computed(() => ({
+  backgroundColor: 'transparent',
   grid: {
-    left: 60,
-    right: 30,
-    top: 40,
-    bottom: 40
+    left: 10,
+    right: 10,
+    top: 10,
+    bottom: 30,
+    containLabel: true
   },
   xAxis: {
     type: 'category',
@@ -94,7 +141,10 @@ const chartOption = computed(() => ({
     axisLabel: {
       color: props.isDark ? '#9ca3af' : '#6b7280',
       fontSize: 11,
-      rotate: 45
+      rotate: 45,
+      interval: 'auto',
+      showMaxLabel: true,
+      showMinLabel: true
     },
     splitLine: {
       show: false
@@ -175,14 +225,23 @@ const initChart = async () => {
     chartInstance.dispose()
   }
 
-  chartInstance = echarts.init(chartRef.value, props.isDark ? 'dark' : 'light')
+  // Get parent width to ensure chart takes full width
+  const parentWidth = chartRef.value.parentElement?.offsetWidth || 800
+  chartRef.value.style.width = parentWidth + 'px'
+
+  chartInstance = echarts.init(chartRef.value, props.isDark ? 'dark' : 'light', {
+    width: parentWidth,
+    renderer: 'canvas'
+  })
   chartInstance.setOption(chartOption.value)
 }
 
 // Handle resize
 const handleResize = () => {
-  if (chartInstance) {
-    chartInstance.resize()
+  if (chartInstance && chartRef.value) {
+    const parentWidth = chartRef.value.parentElement?.offsetWidth || 800
+    chartRef.value.style.width = parentWidth + 'px'
+    chartInstance.resize({ width: parentWidth })
   }
 }
 
@@ -200,7 +259,10 @@ watch(() => props.isDark, () => {
 
 // Lifecycle
 onMounted(() => {
-  initChart()
+  // Delay chart init to ensure parent container has rendered with proper width
+  setTimeout(() => {
+    initChart()
+  }, 100)
   window.addEventListener('resize', handleResize)
 })
 
@@ -218,5 +280,10 @@ defineExpose({ stats })
 <style scoped>
 .crowdsec-history-chart {
   width: 100%;
+  background: transparent;
+}
+
+.crowdsec-history-chart > div {
+  width: 100% !important;
 }
 </style>

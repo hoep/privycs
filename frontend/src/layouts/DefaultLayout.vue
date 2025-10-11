@@ -53,14 +53,27 @@
               <MoonIcon v-else class="h-5 w-5 text-text-secondary" />
             </button>
 
-            <!-- Notifications -->
-            <button
+            <!-- Alerts Notifications -->
+            <router-link
+              to="/alerts"
               class="p-2 rounded-md hover:bg-surface-secondary transition-colors relative"
-              aria-label="Notifications"
+              aria-label="Security Alerts"
             >
               <BellIcon class="h-5 w-5 text-text-secondary" />
-              <span class="absolute top-1 right-1 h-2 w-2 bg-danger-500 rounded-full"></span>
-            </button>
+              <span
+                v-if="securityAlertsCount > 0"
+                :class="[
+                  'absolute -top-1 -right-1',
+                  'flex items-center justify-center',
+                  'min-w-[18px] h-[18px] px-1',
+                  'text-[10px] font-bold text-white',
+                  'bg-red-600 rounded-full',
+                  'ring-2 ring-white dark:ring-gray-800'
+                ]"
+              >
+                {{ securityAlertsCount > 99 ? '99+' : securityAlertsCount }}
+              </span>
+            </router-link>
 
             <!-- User Menu -->
             <UserMenu />
@@ -79,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import {
   Bars3Icon,
   SunIcon,
@@ -91,9 +104,57 @@ import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import UserMenu from '@/components/layout/UserMenu.vue'
 import { useTheme } from '@/composables/useTheme'
 import { useInactivityDetector } from '@/composables/useInactivityDetector'
+import { useAuthStore } from '@/stores/auth'
+import { apiRequest } from '@/config/api'
 
 // Initialize inactivity detector
 useInactivityDetector()
+
+// Auth store
+const authStore = useAuthStore()
+
+// Security alerts count
+const securityAlertsCount = ref(0)
+
+// Load security alerts count from API (last 1h across all agents)
+const loadSecurityAlertsCount = async () => {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const servers = await apiRequest('/api/servers')
+    if (!servers || servers.length === 0) {
+      securityAlertsCount.value = 0
+      return
+    }
+
+    let totalAlerts = 0
+    const now = new Date()
+    const oneHourAgo = now - (60 * 60 * 1000)
+
+    for (const server of servers) {
+      try {
+        const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=100`)
+        if (response.success && response.alerts) {
+          const recentAlerts = response.alerts.filter(alert => {
+            if (!alert.created_at) return false
+            const alertDate = new Date(alert.created_at)
+            return alertDate >= oneHourAgo
+          })
+          totalAlerts += recentAlerts.length
+        }
+      } catch (error) {
+        console.error(`Failed to load alerts for agent ${server.id}:`, error)
+      }
+    }
+
+    securityAlertsCount.value = totalAlerts
+  } catch (error) {
+    console.error('Failed to load security alerts count:', error)
+    securityAlertsCount.value = 0
+  }
+}
 
 // Mobile detection
 const isMobile = ref(false)
@@ -135,9 +196,21 @@ onMounted(() => {
       sidebarCollapsed.value = true
     }
   }
+
+  // Load security alerts count
+  loadSecurityAlertsCount()
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', checkMobile)
+})
+
+// Watch for authentication changes
+watch(() => authStore.isAuthenticated, (isAuthenticated) => {
+  if (isAuthenticated) {
+    loadSecurityAlertsCount()
+  } else {
+    securityAlertsCount.value = 0
+  }
 })
 </script>
