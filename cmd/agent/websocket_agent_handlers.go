@@ -25,7 +25,15 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 	// log.Printf("Received command from gateway: %v", msg.Data)
 
 	command, _ := msg.Data["command"].(string)
-	args, _ := msg.Data["arguments"].(map[string]interface{})
+
+	// Check if args are nested under "arguments" key or directly in Data
+	var args map[string]interface{}
+	if nestedArgs, ok := msg.Data["arguments"].(map[string]interface{}); ok {
+		args = nestedArgs
+	} else {
+		// Args are directly in Data map - use the whole Data map as args
+		args = msg.Data
+	}
 
 	// Execute command and send response
 	result := w.executeCommand(command, args)

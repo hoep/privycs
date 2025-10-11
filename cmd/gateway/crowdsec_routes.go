@@ -122,4 +122,11 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleCrowdSecServiceDisable))))).Methods("POST", "OPTIONS")
+
+	// Deploy CrowdSec (install and configure)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/deploy",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCrowdSecDeploy))))).Methods("POST", "OPTIONS")
 }

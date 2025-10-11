@@ -184,6 +184,7 @@ const serverCount = ref(0)
 const userCount = ref(0)
 const interfaceCount = ref(0)
 const peerCount = ref(0)
+const securityAlertsCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -197,6 +198,35 @@ const loadServerCount = async () => {
     serverCount.value = data.length
   } catch (error) {
     console.error('Failed to load server count:', error)
+  }
+}
+
+// Load security alerts count from API
+const loadSecurityAlertsCount = async () => {
+  // Only load alerts count if user is authenticated
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const serversData = await apiRequest('/api/servers')
+    let totalAlerts = 0
+
+    // Load alerts from all agents
+    for (const server of serversData || []) {
+      try {
+        const alertsData = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=100`)
+        if (alertsData.success && alertsData.alerts) {
+          totalAlerts += alertsData.alerts.length
+        }
+      } catch (error) {
+        // Silent fail for individual agents
+      }
+    }
+
+    securityAlertsCount.value = totalAlerts
+  } catch (error) {
+    console.error('Failed to load security alerts count:', error)
   }
 }
 
@@ -285,6 +315,7 @@ const navigationItems = computed(() => [
     name: 'Security',
     to: '/security',
     icon: ShieldCheckIcon,
+    badge: securityAlertsCount.value > 0 ? securityAlertsCount.value.toString() : null,
   },
   {
     name: 'Analytics',
@@ -350,6 +381,7 @@ onMounted(() => {
   loadUserCount()
   loadInterfaceCount()
   loadPeerCount()
+  loadSecurityAlertsCount()
 })
 
 // Watch for authentication changes
@@ -359,11 +391,13 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadUserCount()
     loadInterfaceCount()
     loadPeerCount()
+    loadSecurityAlertsCount()
   } else {
     serverCount.value = 0
     userCount.value = 0
     interfaceCount.value = 0
     peerCount.value = 0
+    securityAlertsCount.value = 0
   }
 })
 </script>

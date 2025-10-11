@@ -134,6 +134,10 @@ export const API_ENDPOINTS = {
   SSL_AUTO_RENEWAL_STATUS: (domain) => `/api/v1/ssl/auto-renewal/${domain}/status`,
   SSL_AUTO_RENEWAL_CONFIGURE: '/api/v1/ssl/auto-renewal/configure',
 
+  // Email Configuration
+  EMAIL_CONFIG: '/api/v1/email/config',
+  EMAIL_TEST: '/api/v1/email/test',
+
   // WebSocket Endpoints
   WS_METRICS: '/ws/metrics',
   WS_AGENT: '/ws/agent',

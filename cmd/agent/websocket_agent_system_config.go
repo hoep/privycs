@@ -305,14 +305,14 @@ func (w *WebSocketAgent) reportActualState(moduleName string, actualState json.R
 		log.Printf("[INFO] Including pending_id %s in config_applied response", pendingID)
 	}
 
-	// Send via WebSocket
+	// Send via WebSocket (using sendMessage to avoid concurrent write panic)
 	msg := GatewayMessage{
 		Type:      "config_applied",
 		Timestamp: time.Now(),
 		Data:      payload,
 	}
 
-	if err := w.conn.WriteJSON(msg); err != nil {
+	if err := w.sendMessage(msg); err != nil {
 		log.Printf("[ERROR] Failed to send actual state report via WebSocket: %v", err)
 		return
 	}

@@ -140,9 +140,11 @@
       <div class="flex justify-end space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
         <button
           @click="resetToDefaults"
-          class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+          :disabled="isDetecting"
+          class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Reset to Agent Values
+          <span v-if="isDetecting">Detecting IP...</span>
+          <span v-else>Reset to Agent Values</span>
         </button>
         <button
           @click="saveConfiguration"
@@ -477,14 +479,53 @@ const saveConfiguration = async () => {
   await proceedWithSave()
 }
 
-const resetToDefaults = () => {
-  endpoints.value = { ...originalEndpoints.value }
-  originalFQDN.value = originalEndpoints.value.fqdn
-  dnsLookupResult.value = null
-  ipv4Error.value = ''
-  ipv6Error.value = ''
-  fqdnError.value = ''
-  toast.success('Reset to agent-configured values')
+const isDetecting = ref(false)
+
+const resetToDefaults = async () => {
+  isDetecting.value = true
+  try {
+    // Trigger IP detection on agent
+    toast.info('Triggering public IP detection on agent...')
+
+    const response = await apiRequest(`/api/v1/admin/agent/${props.serverId}/endpoints/detect`, {
+      method: 'POST'
+    })
+
+    if (response.success) {
+      toast.success('IP detection triggered successfully')
+
+      // Wait 3 seconds for agent to detect and report new IPs
+      await new Promise(resolve => setTimeout(resolve, 3000))
+
+      // Reload configuration from gateway
+      await loadConfiguration()
+
+      toast.success('Configuration refreshed with detected values')
+    } else {
+      toast.error(response.message || 'Failed to trigger IP detection')
+
+      // Fallback: reset to original values
+      endpoints.value = { ...originalEndpoints.value }
+      originalFQDN.value = originalEndpoints.value.fqdn
+      dnsLookupResult.value = null
+      ipv4Error.value = ''
+      ipv6Error.value = ''
+      fqdnError.value = ''
+    }
+  } catch (error) {
+    console.error('Failed to trigger IP detection:', error)
+    toast.error('Failed to trigger IP detection: ' + (error.message || 'Unknown error'))
+
+    // Fallback: reset to original values
+    endpoints.value = { ...originalEndpoints.value }
+    originalFQDN.value = originalEndpoints.value.fqdn
+    dnsLookupResult.value = null
+    ipv4Error.value = ''
+    ipv6Error.value = ''
+    fqdnError.value = ''
+  } finally {
+    isDetecting.value = false
+  }
 }
 
 const getPreferenceLabel = (pref: string) => {

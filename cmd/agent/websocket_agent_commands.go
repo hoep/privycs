@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"time"
@@ -34,6 +35,10 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.crowdsecBlockIP(args)
 	case "crowdsec_unblock_ip":
 		return w.crowdsecUnblockIP(args)
+	case "crowdsec_deploy":
+		return w.crowdsecDeploy(args)
+	case "detect_public_ip":
+		return w.detectPublicIP(args)
 	default:
 		return &CommandResult{
 			Success: false,
@@ -275,5 +280,28 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 	return &CommandResult{
 		Success: true,
 		Result:  fmt.Sprintf("WireGuard interface %s stopped", interfaceName),
+	}
+}
+
+// detectPublicIP triggers public IP detection and reports to gateway
+func (w *WebSocketAgent) detectPublicIP(args map[string]interface{}) *CommandResult {
+	log.Printf("[INFO] Received command to detect public IP")
+
+	// Use existing PublicIPReporter
+	reporter := NewPublicIPReporter(w.config.GatewayURL, w.config.AgentID)
+
+	// Trigger detection and report
+	if err := reporter.DetectAndReport(); err != nil {
+		log.Printf("[ERROR] Failed to detect and report public IP: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("Failed to detect public IP: %v", err),
+		}
+	}
+
+	log.Printf("[SUCCESS] Public IP detected and reported to gateway")
+	return &CommandResult{
+		Success: true,
+		Result:  "Public IP detection completed successfully",
 	}
 }

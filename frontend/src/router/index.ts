@@ -236,11 +236,47 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/settings',
     name: 'Settings',
-    component: () => import('@/views/UnifiedSettingsView.vue'),
+    component: () => import('@/views/SettingsViewNew.vue'),
     meta: {
       requiresAuth: true,
       title: 'Settings'
-    }
+    },
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/settings/SettingsLayout.vue'),
+        children: [
+          {
+            path: '',
+            redirect: { name: 'settings-ssl' }
+          },
+          {
+            path: 'ssl',
+            name: 'settings-ssl',
+            component: () => import('@/views/settings/SSLConfiguration.vue'),
+            meta: { requiresAuth: true, title: 'SSL Configuration' }
+          },
+          {
+            path: 'system',
+            name: 'settings-system',
+            component: () => import('@/views/UnifiedSettingsView.vue'),
+            meta: { requiresAuth: true, title: 'System Configuration', defaultTab: 'system' }
+          },
+          {
+            path: 'oauth',
+            name: 'settings-oauth',
+            component: () => import('@/views/settings/OAuthProviders.vue'),
+            meta: { requiresAuth: true, title: 'OAuth Providers' }
+          },
+          {
+            path: 'email',
+            name: 'settings-email',
+            component: () => import('@/views/settings/EmailSettings.vue'),
+            meta: { requiresAuth: true, title: 'Email & SMTP Configuration' }
+          }
+        ]
+      }
+    ]
   },
   // User Settings (for user dropdown)
   {

@@ -34,25 +34,29 @@ type CrowdSecDecision struct {
 
 // CrowdSecMetrics represents CrowdSec metrics at a point in time
 type CrowdSecMetrics struct {
-	Time              time.Time `json:"time"`
-	AgentID           string    `json:"agent_id"`
-	TotalDecisions    int       `json:"total_decisions"`
-	ActiveBans        int       `json:"active_bans"`
-	ActiveCaptchas    int       `json:"active_captchas"`
-	ActiveThrottles   int       `json:"active_throttles"`
-	CrowdSecDecisions int       `json:"crowdsec_decisions"`
-	ManualDecisions   int       `json:"manual_decisions"`
-	CapiDecisions     int       `json:"capi_decisions"`
-	ListDecisions     int       `json:"list_decisions"`
-	SSHBruteforce     int       `json:"ssh_bruteforce"`
-	HTTPScan          int       `json:"http_scan"`
-	HTTPExploit       int       `json:"http_exploit"`
-	OtherScenarios    int       `json:"other_scenarios"`
-	IPSetSizeV4       int       `json:"ipset_size_v4"`
-	IPSetSizeV6       int       `json:"ipset_size_v6"`
-	BouncerInstalled  bool      `json:"bouncer_installed"`
-	BouncerMode       *string   `json:"bouncer_mode,omitempty"`
-	ServiceRunning    bool      `json:"service_running"`
+	Time              time.Time       `json:"time"`
+	AgentID           string          `json:"agent_id"`
+	TotalDecisions    int             `json:"total_decisions"`
+	ActiveBans        int             `json:"active_bans"`
+	ActiveCaptchas    int             `json:"active_captchas"`
+	ActiveThrottles   int             `json:"active_throttles"`
+	CrowdSecDecisions int             `json:"crowdsec_decisions"`
+	ManualDecisions   int             `json:"manual_decisions"`
+	CapiDecisions     int             `json:"capi_decisions"`
+	ListDecisions     int             `json:"list_decisions"`
+	SSHBruteforce     int             `json:"ssh_bruteforce"`
+	HTTPScan          int             `json:"http_scan"`
+	HTTPExploit       int             `json:"http_exploit"`
+	OtherScenarios    int             `json:"other_scenarios"`
+	IPSetSizeV4       int             `json:"ipset_size_v4"`
+	IPSetSizeV6       int             `json:"ipset_size_v6"`
+	BouncerInstalled  bool            `json:"bouncer_installed"`
+	BouncerMode       *string         `json:"bouncer_mode,omitempty"`
+	ServiceRunning    bool            `json:"service_running"`
+	CollectionsCount  int             `json:"collections_count"`
+	ScenariosCount    int             `json:"scenarios_count"`
+	CollectionsList   json.RawMessage `json:"collections_list,omitempty"`
+	ScenariosList     json.RawMessage `json:"scenarios_list,omitempty"`
 }
 
 // CrowdSecAlert represents a CrowdSec security alert
@@ -76,23 +80,25 @@ type CrowdSecAlert struct {
 
 // CrowdSecStatistics represents aggregated CrowdSec statistics
 type CrowdSecStatistics struct {
-	TotalDecisions   int       `json:"total_decisions"`
-	ActiveDecisions  int       `json:"active_decisions"`
-	ActiveBans       int       `json:"active_bans"`
-	ExpiredDecisions int       `json:"expired_decisions"`
-	ManualBlocks     int       `json:"manual_blocks"`
-	CommunityBlocks  int       `json:"community_blocks"`
-	Last24hBlocks    int       `json:"last_24h_blocks"`
-	LastHourBlocks   int       `json:"last_hour_blocks"`
-	MostBlockedIPs   []string  `json:"most_blocked_ips"`
-	TopScenarios     []string  `json:"top_scenarios"`
-	BouncerMode      string    `json:"bouncer_mode"`
-	ServiceRunning   bool      `json:"service_running"`
-	IPSetSizeV4      int       `json:"ipset_size_v4"`
-	IPSetSizeV6      int       `json:"ipset_size_v6"`
-	CollectionsCount int       `json:"collections_count"`
-	ScenariosCount   int       `json:"scenarios_count"`
-	LastUpdate       time.Time `json:"last_update"`
+	TotalDecisions   int             `json:"total_decisions"`
+	ActiveDecisions  int             `json:"active_decisions"`
+	ActiveBans       int             `json:"active_bans"`
+	ExpiredDecisions int             `json:"expired_decisions"`
+	ManualBlocks     int             `json:"manual_blocks"`
+	CommunityBlocks  int             `json:"community_blocks"`
+	Last24hBlocks    int             `json:"last_24h_blocks"`
+	LastHourBlocks   int             `json:"last_hour_blocks"`
+	MostBlockedIPs   []string        `json:"most_blocked_ips"`
+	TopScenarios     []string        `json:"top_scenarios"`
+	BouncerMode      string          `json:"bouncer_mode"`
+	ServiceRunning   bool            `json:"service_running"`
+	IPSetSizeV4      int             `json:"ipset_size_v4"`
+	IPSetSizeV6      int             `json:"ipset_size_v6"`
+	CollectionsCount int             `json:"collections_count"`
+	ScenariosCount   int             `json:"scenarios_count"`
+	CollectionsList  json.RawMessage `json:"collections_list,omitempty"`
+	ScenariosList    json.RawMessage `json:"scenarios_list,omitempty"`
+	LastUpdate       time.Time       `json:"last_update"`
 }
 
 // CrowdSecRepository handles database operations for CrowdSec data
@@ -269,8 +275,9 @@ func (r *CrowdSecRepository) RecordMetrics(metrics *CrowdSecMetrics) error {
 			time, agent_id, total_decisions, active_bans, active_captchas, active_throttles,
 			crowdsec_decisions, manual_decisions, capi_decisions, list_decisions,
 			ssh_bruteforce, http_scan, http_exploit, other_scenarios,
-			ipset_size_v4, ipset_size_v6, bouncer_installed, bouncer_mode, service_running
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`
+			ipset_size_v4, ipset_size_v6, bouncer_installed, bouncer_mode, service_running,
+			collections_count, scenarios_count, collections_list, scenarios_list
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`
 
 	_, err := r.getDB().Exec(
 		query,
@@ -293,6 +300,10 @@ func (r *CrowdSecRepository) RecordMetrics(metrics *CrowdSecMetrics) error {
 		metrics.BouncerInstalled,
 		metrics.BouncerMode,
 		metrics.ServiceRunning,
+		metrics.CollectionsCount,
+		metrics.ScenariosCount,
+		metrics.CollectionsList,
+		metrics.ScenariosList,
 	)
 
 	if err != nil {
@@ -309,7 +320,8 @@ func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Tim
 			time, agent_id, total_decisions, active_bans, active_captchas, active_throttles,
 			crowdsec_decisions, manual_decisions, capi_decisions, list_decisions,
 			ssh_bruteforce, http_scan, http_exploit, other_scenarios,
-			ipset_size_v4, ipset_size_v6, bouncer_installed, bouncer_mode, service_running
+			ipset_size_v4, ipset_size_v6, bouncer_installed, bouncer_mode, service_running,
+			collections_count, scenarios_count, collections_list, scenarios_list
 		FROM crowdsec_metrics
 		WHERE agent_id = $1 AND time >= $2 AND time <= $3
 		ORDER BY time ASC`
@@ -328,6 +340,7 @@ func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Tim
 			&m.CrowdSecDecisions, &m.ManualDecisions, &m.CapiDecisions, &m.ListDecisions,
 			&m.SSHBruteforce, &m.HTTPScan, &m.HTTPExploit, &m.OtherScenarios,
 			&m.IPSetSizeV4, &m.IPSetSizeV6, &m.BouncerInstalled, &m.BouncerMode, &m.ServiceRunning,
+			&m.CollectionsCount, &m.ScenariosCount, &m.CollectionsList, &m.ScenariosList,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan metrics: %w", err)
@@ -338,7 +351,97 @@ func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Tim
 	return metrics, nil
 }
 
+// GetAggregatedMetricsHistory retrieves aggregated metrics for an agent with automatic downsampling
+// Aggregation intervals: 1h = 1min buckets, 1d = 5min buckets, 1W = 1h buckets, 1M = 4h buckets, 1Y = 1d buckets
+func (r *CrowdSecRepository) GetAggregatedMetricsHistory(agentID string, from, to time.Time, interval string) ([]CrowdSecMetrics, error) {
+	// Determine bucket size based on time range using date_trunc
+	var bucketTrunc string
+	switch interval {
+	case "1h":
+		bucketTrunc = "minute" // 1-minute buckets
+	case "1d":
+		bucketTrunc = "minute" // 1-minute buckets, will aggregate every 5
+	case "1W":
+		bucketTrunc = "hour" // hourly buckets
+	case "1M":
+		bucketTrunc = "hour" // hourly buckets, will aggregate every 4
+	case "1Y":
+		bucketTrunc = "day" // daily buckets
+	default:
+		bucketTrunc = "minute"
+	}
+
+	// For finer granularity on certain intervals, we'll use EXTRACT(epoch) division
+	var timeExpression string
+	switch interval {
+	case "1d":
+		// 5-minute buckets: divide by 300 seconds (5 min), then multiply back
+		timeExpression = "to_timestamp(floor(EXTRACT(epoch FROM time) / 300) * 300)"
+	case "1M":
+		// 4-hour buckets: divide by 14400 seconds (4 hours), then multiply back
+		timeExpression = "to_timestamp(floor(EXTRACT(epoch FROM time) / 14400) * 14400)"
+	default:
+		// Use date_trunc for other intervals
+		timeExpression = fmt.Sprintf("date_trunc('%s', time)", bucketTrunc)
+	}
+
+	query := fmt.Sprintf(`
+		SELECT
+			%s AS bucket,
+			agent_id,
+			AVG(total_decisions)::integer AS total_decisions,
+			AVG(active_bans)::integer AS active_bans,
+			AVG(active_captchas)::integer AS active_captchas,
+			AVG(active_throttles)::integer AS active_throttles,
+			AVG(crowdsec_decisions)::integer AS crowdsec_decisions,
+			AVG(manual_decisions)::integer AS manual_decisions,
+			AVG(capi_decisions)::integer AS capi_decisions,
+			AVG(list_decisions)::integer AS list_decisions,
+			AVG(ssh_bruteforce)::integer AS ssh_bruteforce,
+			AVG(http_scan)::integer AS http_scan,
+			AVG(http_exploit)::integer AS http_exploit,
+			AVG(other_scenarios)::integer AS other_scenarios,
+			AVG(ipset_size_v4)::integer AS ipset_size_v4,
+			AVG(ipset_size_v6)::integer AS ipset_size_v6,
+			bool_or(bouncer_installed) AS bouncer_installed,
+			(array_agg(bouncer_mode ORDER BY time DESC) FILTER (WHERE bouncer_mode IS NOT NULL))[1] AS bouncer_mode,
+			bool_or(service_running) AS service_running,
+			AVG(collections_count)::integer AS collections_count,
+			AVG(scenarios_count)::integer AS scenarios_count,
+			(array_agg(collections_list ORDER BY time DESC) FILTER (WHERE collections_list IS NOT NULL))[1] AS collections_list,
+			(array_agg(scenarios_list ORDER BY time DESC) FILTER (WHERE scenarios_list IS NOT NULL))[1] AS scenarios_list
+		FROM crowdsec_metrics
+		WHERE agent_id = $1 AND time >= $2 AND time <= $3
+		GROUP BY bucket, agent_id
+		ORDER BY bucket ASC`, timeExpression)
+
+	rows, err := r.getDB().Query(query, agentID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query aggregated metrics history: %w", err)
+	}
+	defer rows.Close()
+
+	var metrics []CrowdSecMetrics
+	for rows.Next() {
+		var m CrowdSecMetrics
+		err := rows.Scan(
+			&m.Time, &m.AgentID, &m.TotalDecisions, &m.ActiveBans, &m.ActiveCaptchas, &m.ActiveThrottles,
+			&m.CrowdSecDecisions, &m.ManualDecisions, &m.CapiDecisions, &m.ListDecisions,
+			&m.SSHBruteforce, &m.HTTPScan, &m.HTTPExploit, &m.OtherScenarios,
+			&m.IPSetSizeV4, &m.IPSetSizeV6, &m.BouncerInstalled, &m.BouncerMode, &m.ServiceRunning,
+			&m.CollectionsCount, &m.ScenariosCount, &m.CollectionsList, &m.ScenariosList,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan aggregated metrics: %w", err)
+		}
+		metrics = append(metrics, m)
+	}
+
+	return metrics, nil
+}
+
 // CreateAlert inserts a new CrowdSec alert into the database
+// Uses ON CONFLICT to prevent duplicate alerts based on alert_id
 func (r *CrowdSecRepository) CreateAlert(alert *CrowdSecAlert) error {
 	query := `
 		INSERT INTO crowdsec_alerts (
@@ -346,6 +449,7 @@ func (r *CrowdSecRepository) CreateAlert(alert *CrowdSecAlert) error {
 			events_count, capacity, leakspeed, simulated,
 			starts_at, stops_at, metadata, decisions
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		ON CONFLICT (agent_id, alert_id) DO NOTHING
 		RETURNING id, created_at`
 
 	var ipStr *string
@@ -372,6 +476,11 @@ func (r *CrowdSecRepository) CreateAlert(alert *CrowdSecAlert) error {
 	).Scan(&alert.ID, &alert.CreatedAt)
 
 	if err != nil {
+		// If no rows returned, it means the alert already exists (ON CONFLICT DO NOTHING)
+		// This is not an error, just a duplicate that we skip
+		if err == sql.ErrNoRows {
+			return nil
+		}
 		return fmt.Errorf("failed to create CrowdSec alert: %w", err)
 	}
 
@@ -505,6 +614,10 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 			ipset_size_v4,
 			ipset_size_v6,
 			active_bans,
+			collections_count,
+			scenarios_count,
+			collections_list,
+			scenarios_list,
 			time
 		FROM crowdsec_metrics
 		WHERE agent_id = $1
@@ -518,6 +631,10 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 		&stats.IPSetSizeV4,
 		&stats.IPSetSizeV6,
 		&stats.ActiveBans,
+		&stats.CollectionsCount,
+		&stats.ScenariosCount,
+		&stats.CollectionsList,
+		&stats.ScenariosList,
 		&stats.LastUpdate,
 	)
 	if err != nil && err != sql.ErrNoRows {
@@ -527,12 +644,6 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 	if bouncerMode != nil {
 		stats.BouncerMode = *bouncerMode
 	}
-
-	// Set collections and scenarios count (these would need to come from agent reporting)
-	// For now, use count of distinct scenarios from decisions as proxy
-	stats.ScenariosCount = len(stats.TopScenarios)
-	// Collections count would need to be reported by agent via cscli
-	stats.CollectionsCount = 0
 
 	return stats, nil
 }

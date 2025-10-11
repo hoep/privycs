@@ -384,7 +384,7 @@ func (w *WebSocketAgent) handleGetActiveFirewallRules(msg GatewayMessage) {
 		},
 	}
 
-	if err := w.conn.WriteJSON(response); err != nil {
+	if err := w.sendMessage(response); err != nil {
 		log.Printf("[ERROR] Failed to send active firewall rules response: %v", err)
 		return
 	}
@@ -498,7 +498,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 		},
 	}
 
-	if err := w.conn.WriteJSON(response); err != nil {
+	if err := w.sendMessage(response); err != nil {
 		log.Printf("[ERROR] Failed to send remove firewall rule response: %v", err)
 		return
 	}

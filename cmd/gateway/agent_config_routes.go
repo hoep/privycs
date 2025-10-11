@@ -92,6 +92,13 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleUpdatePublicEndpoints))))).Methods("POST", "OPTIONS")
 
+	// Trigger agent to re-detect public IP - Admin UI
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/endpoints/detect",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleTriggerIPDetection))))).Methods("POST", "OPTIONS")
+
 	// Agent self-reporting public endpoints (Agent-facing, no auth required for agents)
 	router.HandleFunc("/api/v1/agent/{agent_id}/endpoints",
 		authMiddleware.CORSMiddleware(

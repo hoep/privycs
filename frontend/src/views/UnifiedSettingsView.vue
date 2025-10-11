@@ -1,7 +1,7 @@
 <template>
-  <div class="min-h-screen bg-background">
-    <!-- Header -->
-    <div class="border-b border-border bg-surface">
+  <div :class="isEmbedded ? '' : 'min-h-screen bg-background'">
+    <!-- Header - only show if not embedded -->
+    <div v-if="!isEmbedded" class="border-b border-border bg-surface">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="py-6">
           <div class="md:flex md:items-center md:justify-between">
@@ -18,8 +18,8 @@
       </div>
     </div>
 
-    <!-- Mobile Tab Selector -->
-    <div class="border-b border-border bg-surface md:hidden">
+    <!-- Mobile Tab Selector - only show if not embedded -->
+    <div v-if="!isEmbedded" class="border-b border-border bg-surface md:hidden">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div class="py-4">
           <select
@@ -34,8 +34,8 @@
       </div>
     </div>
 
-    <!-- Desktop Horizontal Tabs -->
-    <div class="border-b border-border bg-surface hidden md:block">
+    <!-- Desktop Horizontal Tabs - only show if not embedded -->
+    <div v-if="!isEmbedded" class="border-b border-border bg-surface hidden md:block">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <nav class="-mb-px flex space-x-8" aria-label="Tabs">
           <button
@@ -65,26 +65,26 @@
     </div>
 
     <!-- Content -->
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-      <div class="divide-y divide-border">
+    <div :class="isEmbedded ? '' : 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8'">
+      <div :class="isEmbedded ? '' : 'divide-y divide-border'">
 
         <!-- SSL Configuration -->
-        <div v-if="activeTab === 'ssl'" class="py-10">
+        <div v-if="activeTab === 'ssl'">
           <SSLConfiguration />
         </div>
 
         <!-- System Configuration with subsections -->
-        <div v-if="activeTab === 'system'" class="py-10">
-          <div class="space-y-12">
+        <div v-if="activeTab === 'system'">
+          <div class="space-y-6">
 
             <!-- General System Settings -->
-            <div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
-              <div class="px-4 sm:px-0">
-                <h2 class="text-base/7 font-semibold text-text">General Settings</h2>
-                <p class="mt-1 text-sm/6 text-text-secondary">Configure basic system settings and preferences from privycs.json configuration file.</p>
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">General Settings</h2>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Configure basic system settings and preferences from privycs.json configuration file.</p>
               </div>
 
-              <form @submit.prevent="saveSystemSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+              <form @submit.prevent="saveSystemSettings" class="space-y-6">
                 <div class="px-4 py-6 sm:p-8">
                   <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
 
@@ -162,13 +162,13 @@
             </div>
 
             <!-- Database Configuration -->
-            <div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
-              <div class="px-4 sm:px-0">
-                <h2 class="text-base/7 font-semibold text-text">Database Configuration</h2>
-                <p class="mt-1 text-sm/6 text-text-secondary">Configure PostgreSQL database connection settings.</p>
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Database Configuration</h2>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Configure PostgreSQL database connection settings.</p>
               </div>
 
-              <form @submit.prevent="saveDatabaseSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+              <form @submit.prevent="saveDatabaseSettings" class="space-y-6">
                 <div class="px-4 py-6 sm:p-8">
                   <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
 
@@ -297,13 +297,13 @@
             </div>
 
             <!-- Network Configuration -->
-            <div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
-              <div class="px-4 sm:px-0">
-                <h2 class="text-base/7 font-semibold text-text">Network Configuration</h2>
-                <p class="mt-1 text-sm/6 text-text-secondary">Configure network ports, hosts, and API endpoints.</p>
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Network Configuration</h2>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Configure network ports, hosts, and API endpoints.</p>
               </div>
 
-              <form @submit.prevent="saveNetworkSettings" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+              <form @submit.prevent="saveNetworkSettings" class="space-y-6">
                 <div class="px-4 py-6 sm:p-8">
                   <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
 
@@ -415,13 +415,13 @@
           <div class="space-y-12">
 
             <!-- OAuth Providers List -->
-            <div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
-              <div class="px-4 sm:px-0">
-                <h2 class="text-base/7 font-semibold text-text">OAuth Providers</h2>
-                <p class="mt-1 text-sm/6 text-text-secondary">Manage OAuth authentication providers for user login. Configure external services like Google, GitHub, or custom OAuth providers.</p>
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">OAuth Providers</h2>
+                <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Manage OAuth authentication providers for user login. Configure external services like Google, GitHub, or custom OAuth providers.</p>
               </div>
 
-              <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+              <div class="space-y-6">
                 <div class="px-4 py-6 sm:p-8">
 
                   <!-- Add Provider Button -->
@@ -599,7 +599,7 @@
         </div>
 
         <!-- Notifications Settings with integrated Email Settings -->
-        <div v-if="activeTab === 'notifications'" class="py-10">
+        <div v-if="activeTab === 'notifications'">
           <!-- Email Settings integrated here -->
           <div class="grid grid-cols-1 gap-x-8 gap-y-8 mb-10 md:grid-cols-3">
             <div class="px-4 sm:px-0">
@@ -799,13 +799,13 @@
           </div>
 
           <!-- Notification preferences -->
-          <div class="grid grid-cols-1 gap-x-8 gap-y-8 md:grid-cols-3">
-            <div class="px-4 sm:px-0">
-              <h2 class="text-base/7 font-semibold text-text">Notification Settings</h2>
-              <p class="mt-1 text-sm/6 text-text-secondary">Configure how and when you receive notifications.</p>
+          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+            <div class="mb-6">
+              <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Notification Settings</h2>
+              <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Configure how and when you receive notifications.</p>
             </div>
 
-            <div class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
+            <div class="space-y-6">
               <div class="px-4 py-6 sm:p-8">
                 <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
 
@@ -1311,7 +1311,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   Cog6ToothIcon,
   UserIcon,
@@ -1347,8 +1348,12 @@ const { showToast } = useToast()
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
 const user = authStore.user
+const route = useRoute()
 
-const activeTab = ref('ssl')
+// Check if component is embedded in new layout
+const isEmbedded = computed(() => route.path.startsWith('/settings/'))
+
+const activeTab = ref(route.meta.defaultTab || 'ssl')
 
 // System configuration from privycs.json
 const systemConfig = ref({

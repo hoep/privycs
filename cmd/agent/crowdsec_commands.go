@@ -33,8 +33,17 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 		reason = "Manual block via Privycs Gateway"
 	}
 
-	log.Printf("[INFO] CrowdSec: Blocking IP %s (type: %s, duration: %s, reason: %s)",
-		ipAddress, decisionType, duration, reason)
+	// Check for permanent ban (duration = "0" means permanent)
+	// CrowdSec doesn't have a true "permanent" mode, so we use 100 years (876000h)
+	isPermanent := (duration == "0")
+	if isPermanent {
+		duration = "876000h" // 100 years - effectively permanent
+		log.Printf("[INFO] CrowdSec: Blocking IP %s PERMANENTLY (100 years) (type: %s, reason: %s)",
+			ipAddress, decisionType, reason)
+	} else {
+		log.Printf("[INFO] CrowdSec: Blocking IP %s (type: %s, duration: %s, reason: %s)",
+			ipAddress, decisionType, duration, reason)
+	}
 
 	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
@@ -45,7 +54,8 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 	}
 
 	// Build cscli command
-	// cscli decisions add --ip 1.2.3.4 --type ban --duration 4h --reason "Manual block"
+	// For permanent: cscli decisions add --ip 1.2.3.4 --type ban --duration 876000h --reason "Manual block"
+	// For temporary: cscli decisions add --ip 1.2.3.4 --type ban --duration 4h --reason "Manual block"
 	cmdArgs := []string{
 		"decisions", "add",
 		"--ip", ipAddress,
@@ -482,5 +492,235 @@ func (w *WebSocketAgent) sendCrowdSecStatusUpdate(action string) {
 		log.Printf("[ERROR] Failed to send CrowdSec status update: %v", err)
 	} else {
 		log.Printf("[SUCCESS] CrowdSec status update sent to gateway")
+	}
+}
+
+// ============================================================================
+// DEPLOYMENT FUNCTIONS
+// ============================================================================
+
+// crowdsecDeploy installs and configures CrowdSec with ipset mode
+func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandResult {
+	log.Printf("[INFO] CrowdSec: Starting deployment")
+
+	// Check if CrowdSec is already installed
+	if isCrowdSecInstalled() {
+		log.Printf("[WARNING] CrowdSec is already installed")
+		return &CommandResult{
+			Success: false,
+			Error:   "CrowdSec is already installed on this agent",
+		}
+	}
+
+	// Get options from args
+	configureIPSet, _ := args["configure_ipset"].(bool)
+	startService, _ := args["start_service"].(bool)
+
+	// Step 1: Add CrowdSec repository and install
+	log.Printf("[INFO] Step 1/5: Installing CrowdSec package")
+	if err := installCrowdSecPackage(); err != nil {
+		log.Printf("[ERROR] Failed to install CrowdSec package: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("Failed to install CrowdSec package: %v", err),
+		}
+	}
+	log.Printf("[SUCCESS] CrowdSec package installed")
+
+	// Step 2: Install firewall bouncer
+	log.Printf("[INFO] Step 2/5: Installing firewall bouncer")
+	if err := installCrowdSecBouncer(); err != nil {
+		log.Printf("[ERROR] Failed to install firewall bouncer: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("Failed to install firewall bouncer: %v", err),
+		}
+	}
+	log.Printf("[SUCCESS] Firewall bouncer installed")
+
+	// Step 3: Configure ipset mode if requested
+	if configureIPSet {
+		log.Printf("[INFO] Step 3/5: Configuring ipset mode")
+		if err := configureCrowdSecIPSetMode(); err != nil {
+			log.Printf("[ERROR] Failed to configure ipset mode: %v", err)
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("Failed to configure ipset mode: %v", err),
+			}
+		}
+		log.Printf("[SUCCESS] IPSet mode configured")
+	} else {
+		log.Printf("[INFO] Step 3/5: Skipping ipset configuration (not requested)")
+	}
+
+	// Step 4: Enable service on boot
+	log.Printf("[INFO] Step 4/5: Enabling CrowdSec service")
+	cmd := exec.Command("sudo", "systemctl", "enable", "crowdsec")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		log.Printf("[WARNING] Failed to enable CrowdSec service: %v - %s", err, string(output))
+	} else {
+		log.Printf("[SUCCESS] CrowdSec service enabled")
+	}
+
+	// Step 5: Start service if requested
+	if startService {
+		log.Printf("[INFO] Step 5/5: Starting CrowdSec service")
+		cmd := exec.Command("sudo", "systemctl", "start", "crowdsec")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			log.Printf("[ERROR] Failed to start CrowdSec service: %v - %s", err, string(output))
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("Failed to start CrowdSec service: %v - %s", err, string(output)),
+			}
+		}
+		log.Printf("[SUCCESS] CrowdSec service started")
+
+		// Wait a moment for service to initialize
+		time.Sleep(2 * time.Second)
+
+		// Ensure ipset infrastructure is created
+		w.ensureCrowdSecInfrastructure()
+	} else {
+		log.Printf("[INFO] Step 5/5: Skipping service start (not requested)")
+	}
+
+	log.Printf("[SUCCESS] CrowdSec deployment completed successfully")
+
+	// Send status update
+	w.sendCrowdSecStatusUpdate("deploy")
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"message":       "CrowdSec deployed successfully",
+			"ipset_mode":    configureIPSet,
+			"service_started": startService,
+		},
+	}
+}
+
+// installCrowdSecPackage installs CrowdSec using distribution package manager
+func installCrowdSecPackage() error {
+	// Detect distribution
+	distro := detectDistribution()
+	log.Printf("[INFO] Detected distribution: %s", distro)
+
+	switch distro {
+	case "debian", "ubuntu":
+		return installCrowdSecDebian()
+	case "rhel", "centos", "rocky", "alma":
+		return installCrowdSecRedHat()
+	default:
+		return fmt.Errorf("unsupported distribution: %s", distro)
+	}
+}
+
+// installCrowdSecDebian installs CrowdSec on Debian/Ubuntu
+func installCrowdSecDebian() error {
+	// Add CrowdSec repository
+	commands := [][]string{
+		{"sudo", "apt-get", "update"},
+		{"sudo", "apt-get", "install", "-y", "curl", "gnupg"},
+		{"sudo", "bash", "-c", "curl -fsSL https://packagecloud.io/crowdsec/crowdsec/gpgkey | gpg --dearmor -o /usr/share/keyrings/crowdsec-archive-keyring.gpg"},
+		{"sudo", "bash", "-c", "echo 'deb [signed-by=/usr/share/keyrings/crowdsec-archive-keyring.gpg] https://packagecloud.io/crowdsec/crowdsec/any/ any main' > /etc/apt/sources.list.d/crowdsec.list"},
+		{"sudo", "apt-get", "update"},
+		{"sudo", "apt-get", "install", "-y", "crowdsec"},
+	}
+
+	for _, cmdArgs := range commands {
+		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("command failed: %v - %s", err, string(output))
+		}
+	}
+
+	return nil
+}
+
+// installCrowdSecRedHat installs CrowdSec on RedHat/CentOS/Rocky/Alma
+func installCrowdSecRedHat() error {
+	// Add CrowdSec repository
+	commands := [][]string{
+		{"sudo", "yum", "install", "-y", "yum-utils"},
+		{"sudo", "yum-config-manager", "--add-repo", "https://packagecloud.io/crowdsec/crowdsec/el/8/$basearch"},
+		{"sudo", "bash", "-c", "curl -fsSL https://packagecloud.io/crowdsec/crowdsec/gpgkey | tee /etc/pki/rpm-gpg/RPM-GPG-KEY-crowdsec"},
+		{"sudo", "yum", "install", "-y", "crowdsec"},
+	}
+
+	for _, cmdArgs := range commands {
+		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("command failed: %v - %s", err, string(output))
+		}
+	}
+
+	return nil
+}
+
+// installCrowdSecBouncer installs the firewall bouncer
+func installCrowdSecBouncer() error {
+	distro := detectDistribution()
+
+	switch distro {
+	case "debian", "ubuntu":
+		cmd := exec.Command("sudo", "apt-get", "install", "-y", "crowdsec-firewall-bouncer-iptables")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("failed to install bouncer: %v - %s", err, string(output))
+		}
+	case "rhel", "centos", "rocky", "alma":
+		cmd := exec.Command("sudo", "yum", "install", "-y", "crowdsec-firewall-bouncer-iptables")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("failed to install bouncer: %v - %s", err, string(output))
+		}
+	default:
+		return fmt.Errorf("unsupported distribution: %s", distro)
+	}
+
+	return nil
+}
+
+// configureCrowdSecIPSetMode configures the bouncer to use ipset mode
+func configureCrowdSecIPSetMode() error {
+	configPath := "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml"
+
+	// Use sed to update the mode configuration
+	cmd := exec.Command("sudo", "sed", "-i", "s/^mode:.*/mode: ipset/", configPath)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to configure ipset mode: %v - %s", err, string(output))
+	}
+
+	// Verify the change
+	cmd = exec.Command("sudo", "grep", "^mode:", configPath)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to verify ipset mode configuration: %v", err)
+	}
+
+	log.Printf("[DEBUG] Bouncer mode configuration: %s", strings.TrimSpace(string(output)))
+
+	return nil
+}
+
+// detectDistribution detects the Linux distribution
+func detectDistribution() string {
+	// Check /etc/os-release
+	cmd := exec.Command("bash", "-c", "source /etc/os-release && echo $ID")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[WARNING] Failed to detect distribution: %v", err)
+		return "unknown"
+	}
+
+	distro := strings.TrimSpace(string(output))
+	distro = strings.ToLower(distro)
+
+	// Map variants to base distributions
+	switch distro {
+	case "debian", "ubuntu", "linuxmint", "pop":
+		return "debian"
+	case "rhel", "centos", "rocky", "almalinux", "fedora":
+		return "rhel"
+	default:
+		return distro
 	}
 }

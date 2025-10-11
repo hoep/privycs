@@ -1,11 +1,9 @@
 <template>
-  <div class="space-y-6">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
     <!-- Header -->
-    <div class="border-b border-gray-200 dark:border-gray-700 pb-6">
-      <h3 class="text-lg font-medium leading-6 text-gray-900 dark:text-white">
-        OAuth Identity Providers
-      </h3>
-      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+    <div class="mb-6">
+      <h2 class="text-2xl font-bold text-gray-900 dark:text-white">OAuth Identity Providers</h2>
+      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
         Configure external OAuth providers for user authentication (Google, Microsoft, GitHub, etc.)
       </p>
     </div>
@@ -24,117 +22,135 @@
         </button>
       </div>
 
-      <!-- Providers Grid -->
-      <div v-if="providers.length > 0" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <!-- Providers List -->
+      <div v-if="providers.length > 0" class="divide-y divide-gray-200 dark:divide-gray-700">
         <div
           v-for="provider in providers"
           :key="provider.id"
-          class="relative group bg-white dark:bg-gray-800 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow"
+          class="py-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-700/50 px-2 rounded-lg transition-colors"
         >
-          <!-- Provider Card -->
-          <div class="p-6">
-            <!-- Header -->
-            <div class="flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <!-- Provider Icon -->
-                <div
-                  class="flex h-10 w-10 items-center justify-center rounded-lg text-white text-sm font-semibold"
-                  :style="{ backgroundColor: provider.button_color }"
+          <!-- Left Side: Icon + Info -->
+          <div class="flex items-center space-x-4 flex-1 min-w-0">
+            <!-- Provider Icon -->
+            <div
+              class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg p-2.5"
+              :style="{
+                backgroundColor: 'transparent',
+                border: '1px solid rgba(229, 231, 235, 0.5)'
+              }"
+            >
+              <!-- Custom/Uploaded Icon -->
+              <img
+                v-if="provider.icon_url && (provider.provider_type === 'custom' || provider.provider_type === 'authentik')"
+                :src="provider.icon_url"
+                :alt="provider.name"
+                class="h-7 w-7 object-contain"
+              />
+
+              <!-- GitHub Icon -->
+              <svg
+                v-else-if="provider.provider_type === 'github'"
+                class="h-7 w-7"
+                fill="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+              </svg>
+
+              <!-- Google Icon -->
+              <svg
+                v-else-if="provider.provider_type === 'google'"
+                class="h-7 w-7"
+                viewBox="0 0 24 24"
+              >
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+
+              <!-- Apple Icon -->
+              <svg
+                v-else-if="provider.provider_type === 'apple'"
+                class="h-7 w-7"
+                fill="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+              </svg>
+
+              <!-- Discord Icon -->
+              <svg
+                v-else-if="provider.provider_type === 'discord'"
+                class="h-7 w-7"
+                fill="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515a.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0a12.64 12.64 0 0 0-.617-1.25a.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057a19.9 19.9 0 0 0 5.993 3.03a.078.078 0 0 0 .084-.028a14.09 14.09 0 0 0 1.226-1.994a.076.076 0 0 0-.041-.106a13.107 13.107 0 0 1-1.872-.892a.077.077 0 0 1-.008-.128a10.2 10.2 0 0 0 .372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127a12.299 12.299 0 0 1-1.873.892a.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028a19.839 19.839 0 0 0 6.002-3.03a.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.956-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.955-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.946 2.418-2.157 2.418z"/>
+              </svg>
+
+              <!-- GitLab Icon -->
+              <svg
+                v-else-if="provider.provider_type === 'gitlab'"
+                class="h-7 w-7"
+                viewBox="0 0 24 24"
+              >
+                <path fill="#E24329" d="M23.955 13.587l-1.342-4.135-2.664-8.189a.455.455 0 0 0-.867 0L16.418 9.45H7.582L4.918 1.263a.455.455 0 0 0-.867 0L1.387 9.452.045 13.587a.924.924 0 0 0 .331 1.023L12 23.054l11.624-8.443a.924.924 0 0 0 .331-1.024"/>
+                <path fill="#FC6D26" d="M12 23.054l4.418-13.605H7.582z"/>
+                <path fill="#FCA326" d="M12 23.054l-4.418-13.605H1.387z"/>
+                <path fill="#FC6D26" d="M1.387 9.452l-1.342 4.135a.924.924 0 0 0 .331 1.023L12 23.054z"/>
+              </svg>
+
+              <!-- Generic fallback icon -->
+              <svg
+                v-else
+                class="h-7 w-7"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+              >
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
+              </svg>
+            </div>
+
+            <!-- Provider Info -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center space-x-2">
+                <h3 class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                  {{ provider.name }}
+                </h3>
+                <span
+                  :class="[
+                    'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
+                    provider.enabled
+                      ? 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-400/10 dark:text-green-400 dark:ring-green-400/20'
+                      : 'bg-gray-50 text-gray-600 ring-gray-500/10 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20'
+                  ]"
                 >
-                  <img
-                    v-if="provider.icon_url"
-                    :src="provider.icon_url"
-                    :alt="provider.name"
-                    class="h-6 w-6 rounded"
-                  >
-                  <span v-else>{{ provider.name.charAt(0) }}</span>
-                </div>
-
-                <!-- Provider Info -->
-                <div>
-                  <h3 class="text-sm font-medium text-gray-900 dark:text-white">
-                    {{ provider.name }}
-                  </h3>
-                  <p class="text-xs text-gray-500 dark:text-gray-400 capitalize">
-                    {{ provider.provider_type }}
-                  </p>
-                </div>
+                  {{ provider.enabled ? 'Enabled' : 'Disabled' }}
+                </span>
               </div>
-
-              <!-- Status Badge -->
-              <span
-                :class="[
-                  'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
-                  provider.enabled
-                    ? 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-400/10 dark:text-green-400 dark:ring-green-400/20'
-                    : 'bg-gray-50 text-gray-600 ring-gray-500/10 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/20'
-                ]"
-              >
-                {{ provider.enabled ? 'Enabled' : 'Disabled' }}
-              </span>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 capitalize">
+                {{ provider.provider_type }} • Order: {{ provider.display_order }}
+              </p>
             </div>
+          </div>
 
-            <!-- Redirect URI -->
-            <div class="mt-4 p-2 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-              <div class="text-xs font-medium text-blue-900 dark:text-blue-200 mb-1">
-                Redirect URI
-              </div>
-              <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-1">
-                <code class="text-xs text-gray-900 dark:text-gray-100 break-all">
-                  https://app.privycs.com/api/v1/oauth/callback/{{ provider.id }}
-                </code>
-              </div>
-            </div>
-
-            <!-- Settings Summary -->
-            <dl class="mt-4 space-y-1">
-              <div class="flex justify-between text-xs">
-                <dt class="text-gray-500 dark:text-gray-400">Client ID</dt>
-                <dd class="font-mono text-gray-900 dark:text-white truncate max-w-32">
-                  {{ provider.client_id }}
-                </dd>
-              </div>
-              <div class="flex justify-between text-xs">
-                <dt class="text-gray-500 dark:text-gray-400">Registration</dt>
-                <dd class="text-gray-900 dark:text-white">
-                  {{ provider.allow_registration ? 'Allowed' : 'Disabled' }}
-                </dd>
-              </div>
-              <div class="flex justify-between text-xs">
-                <dt class="text-gray-500 dark:text-gray-400">Display Order</dt>
-                <dd class="text-gray-900 dark:text-white">
-                  {{ provider.display_order }}
-                </dd>
-              </div>
-            </dl>
-
-            <!-- Actions -->
-            <div class="mt-4 flex space-x-2">
-              <button
-                @click="testProvider(provider)"
-                :disabled="!provider.enabled || isTestingProvider"
-                class="flex-1 inline-flex justify-center items-center px-3 py-2 text-xs font-medium rounded-md text-gray-700 bg-gray-50 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-              >
-                <ClockIcon v-if="isTestingProvider" class="w-3 h-3 mr-1 animate-spin" />
-                <CheckCircleIcon v-else class="w-3 h-3 mr-1" />
-                Test
-              </button>
-
-              <button
-                @click="editProvider(provider)"
-                class="flex-1 inline-flex justify-center items-center px-3 py-2 text-xs font-medium rounded-md text-indigo-700 bg-indigo-50 hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:bg-indigo-900/20 dark:text-indigo-400 dark:hover:bg-indigo-900/30"
-              >
-                <PencilIcon class="w-3 h-3 mr-1" />
-                Edit
-              </button>
-
-              <button
-                @click="confirmDeleteProvider(provider)"
-                class="inline-flex justify-center items-center px-3 py-2 text-xs font-medium rounded-md text-red-700 bg-red-50 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30"
-              >
-                <TrashIcon class="w-3 h-3" />
-              </button>
-            </div>
+          <!-- Right Side: Actions -->
+          <div class="flex items-center space-x-2">
+            <button
+              @click="editProvider(provider)"
+              class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
+              title="Edit provider"
+            >
+              <PencilIcon class="h-5 w-5" />
+            </button>
+            <button
+              @click="confirmDeleteProvider(provider)"
+              class="inline-flex items-center px-3 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300"
+              title="Delete provider"
+            >
+              <TrashIcon class="h-5 w-5" />
+            </button>
           </div>
         </div>
       </div>
@@ -381,6 +397,34 @@
                             </div>
 
                             <div>
+                              <label for="icon-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                Icon URL (Light Mode)
+                              </label>
+                              <input
+                                id="icon-url"
+                                v-model="providerForm.icon_url"
+                                type="text"
+                                placeholder="https://example.com/icon-light.svg"
+                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                              />
+                              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">URL to provider logo (recommended: SVG, 48x48px)</p>
+                            </div>
+
+                            <div>
+                              <label for="icon-dark-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                Icon URL (Dark Mode)
+                              </label>
+                              <input
+                                id="icon-dark-url"
+                                v-model="providerForm.icon_dark_url"
+                                type="text"
+                                placeholder="https://example.com/icon-dark.svg"
+                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                              />
+                              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Different icon for dark mode</p>
+                            </div>
+
+                            <div>
                               <label for="display-order" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                                 Display Order
                               </label>
@@ -592,6 +636,8 @@ const providerForm = reactive({
   scopes: [],
   button_text: '',
   button_color: '#000000',
+  icon_url: '',
+  icon_dark_url: '',
   display_order: 0,
   enabled: true,
   allow_registration: true,
@@ -617,7 +663,8 @@ const providerDefaults = {
     user_info_url: 'https://www.googleapis.com/oauth2/v2/userinfo',
     scopes: ['openid', 'email', 'profile'],
     button_text: 'Sign in with Google',
-    button_color: '#4285F4'
+    button_color: '#4285F4',
+    icon_url: 'https://www.google.com/favicon.ico'
   },
   apple: {
     name: 'Apple',
@@ -626,7 +673,8 @@ const providerDefaults = {
     user_info_url: 'https://appleid.apple.com/.well-known/openid-configuration',
     scopes: ['openid', 'email', 'name'],
     button_text: 'Sign in with Apple',
-    button_color: '#000000'
+    button_color: '#000000',
+    icon_url: 'https://appleid.cdn-apple.com/appleid/button'
   },
   github: {
     name: 'GitHub',
@@ -635,7 +683,8 @@ const providerDefaults = {
     user_info_url: 'https://api.github.com/user',
     scopes: ['user:email', 'read:user'],
     button_text: 'Sign in with GitHub',
-    button_color: '#24292e'
+    button_color: '#24292e',
+    icon_url: 'https://github.githubassets.com/favicons/favicon.png'
   },
   gitlab: {
     name: 'GitLab',
@@ -644,7 +693,8 @@ const providerDefaults = {
     user_info_url: 'https://gitlab.com/api/v4/user',
     scopes: ['read_user', 'email'],
     button_text: 'Sign in with GitLab',
-    button_color: '#FC6D26'
+    button_color: '#FC6D26',
+    icon_url: 'https://about.gitlab.com/ico/favicon-32x32.png'
   },
   discord: {
     name: 'Discord',
@@ -653,7 +703,8 @@ const providerDefaults = {
     user_info_url: 'https://discord.com/api/users/@me',
     scopes: ['identify', 'email'],
     button_text: 'Sign in with Discord',
-    button_color: '#5865F2'
+    button_color: '#5865F2',
+    icon_url: 'https://discord.com/assets/2c21aeda16de354ba5334551a883b481.png'
   }
 }
 

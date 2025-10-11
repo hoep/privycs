@@ -40,6 +40,7 @@ func (r *CrowdSecReporter) Start() {
 
 	// Report immediately on startup
 	go r.reportMetrics()
+	go r.reportRecentAlerts()
 
 	// Then report periodically
 	ticker := time.NewTicker(r.reportInterval)
@@ -49,6 +50,7 @@ func (r *CrowdSecReporter) Start() {
 		select {
 		case <-ticker.C:
 			go r.reportMetrics()
+			go r.reportRecentAlerts()
 		case <-r.stopCh:
 			log.Printf("[INFO] CrowdSec Reporter: Stopped")
 			return
@@ -132,6 +134,14 @@ func (r *CrowdSecReporter) collectMetrics() map[string]interface{} {
 		metrics["ipset_size_v4"] = 0
 		metrics["ipset_size_v6"] = 0
 	}
+
+	// Get collections and scenarios counts
+	metrics["collections_count"] = r.getCollectionsCount()
+	metrics["scenarios_count"] = r.getScenariosCount()
+
+	// Get collections and scenarios full lists
+	metrics["collections_list"] = r.getCollectionsList()
+	metrics["scenarios_list"] = r.getScenariosList()
 
 	return metrics
 }
@@ -302,6 +312,49 @@ func (r *CrowdSecReporter) reportDecision(decision map[string]interface{}) {
 	log.Printf("[SUCCESS] CrowdSec Reporter: Decision sent successfully")
 }
 
+// reportRecentAlerts collects recent CrowdSec alerts and reports them to gateway
+func (r *CrowdSecReporter) reportRecentAlerts() {
+	// Check if CrowdSec is installed
+	if !isCrowdSecInstalled() {
+		log.Printf("[DEBUG] CrowdSec Reporter: CrowdSec not installed, skipping alerts")
+		return
+	}
+
+	log.Printf("[DEBUG] CrowdSec Reporter: Collecting recent alerts...")
+
+	// Get alerts from last hour in JSON format
+	cmd := exec.Command("sudo", "cscli", "alerts", "list", "-o", "json", "--limit", "100")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get alerts: %v", err)
+		return
+	}
+
+	// Parse JSON output
+	var alerts []map[string]interface{}
+	if err := json.Unmarshal(output, &alerts); err != nil {
+		log.Printf("[ERROR] CrowdSec Reporter: Failed to parse alerts JSON: %v", err)
+		return
+	}
+
+	log.Printf("[INFO] CrowdSec Reporter: Found %d alerts", len(alerts))
+
+	// Report each alert to gateway
+	alertCount := 0
+	for _, alert := range alerts {
+		// Add agent_id to alert
+		alert["agent_id"] = r.agentID
+
+		// Report to gateway
+		r.reportAlert(alert)
+		alertCount++
+	}
+
+	if alertCount > 0 {
+		log.Printf("[SUCCESS] CrowdSec Reporter: Reported %d alerts to gateway", alertCount)
+	}
+}
+
 // monitorNewDecisions monitors for new CrowdSec decisions and reports them
 func (r *CrowdSecReporter) monitorNewDecisions() {
 	// This is a placeholder for future implementation
@@ -309,6 +362,120 @@ func (r *CrowdSecReporter) monitorNewDecisions() {
 	// Or use CrowdSec's webhook feature to get real-time notifications
 
 	log.Printf("[INFO] CrowdSec Reporter: Decision monitoring not yet implemented")
+}
+
+// getCollectionsCount counts installed CrowdSec collections
+func (r *CrowdSecReporter) getCollectionsCount() int {
+	cmd := exec.Command("sudo", "cscli", "collections", "list", "-o", "raw")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get collections: %v", err)
+		return 0
+	}
+
+	lines := strings.Split(string(output), "\n")
+	count := 0
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		// Skip empty lines and header
+		if line == "" || strings.HasPrefix(line, "name,") {
+			continue
+		}
+		count++
+	}
+	return count
+}
+
+// getCollectionsList returns full list of installed CrowdSec collections
+func (r *CrowdSecReporter) getCollectionsList() []map[string]interface{} {
+	cmd := exec.Command("sudo", "cscli", "collections", "list", "-o", "raw")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get collections list: %v", err)
+		return []map[string]interface{}{}
+	}
+
+	lines := strings.Split(string(output), "\n")
+	var collections []map[string]interface{}
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		// Skip empty lines and header
+		if line == "" || strings.HasPrefix(line, "name,") {
+			continue
+		}
+
+		// Parse CSV format: name,status,version,description
+		fields := strings.SplitN(line, ",", 4)
+		if len(fields) >= 4 {
+			collection := map[string]interface{}{
+				"name":        fields[0],
+				"status":      fields[1],
+				"version":     fields[2],
+				"description": fields[3],
+			}
+			collections = append(collections, collection)
+		}
+	}
+
+	return collections
+}
+
+// getScenariosCount counts installed CrowdSec scenarios
+func (r *CrowdSecReporter) getScenariosCount() int {
+	cmd := exec.Command("sudo", "cscli", "scenarios", "list", "-o", "raw")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get scenarios: %v", err)
+		return 0
+	}
+
+	lines := strings.Split(string(output), "\n")
+	count := 0
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		// Skip empty lines and header
+		if line == "" || strings.HasPrefix(line, "name,") {
+			continue
+		}
+		count++
+	}
+	return count
+}
+
+// getScenariosList returns full list of installed CrowdSec scenarios
+func (r *CrowdSecReporter) getScenariosList() []map[string]interface{} {
+	cmd := exec.Command("sudo", "cscli", "scenarios", "list", "-o", "raw")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get scenarios list: %v", err)
+		return []map[string]interface{}{}
+	}
+
+	lines := strings.Split(string(output), "\n")
+	var scenarios []map[string]interface{}
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		// Skip empty lines and header
+		if line == "" || strings.HasPrefix(line, "name,") {
+			continue
+		}
+
+		// Parse CSV format: name,status,version,description
+		fields := strings.SplitN(line, ",", 4)
+		if len(fields) >= 4 {
+			scenario := map[string]interface{}{
+				"name":        fields[0],
+				"status":      fields[1],
+				"version":     fields[2],
+				"description": fields[3],
+			}
+			scenarios = append(scenarios, scenario)
+		}
+	}
+
+	return scenarios
 }
 
 // parseInt safely parses an integer from interface{}

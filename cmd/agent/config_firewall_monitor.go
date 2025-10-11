@@ -270,13 +270,13 @@ func (w *WebSocketAgent) reportFirewallDrift(driftItems []DriftItem) {
 		"detected_at": time.Now().Format(time.RFC3339),
 	}
 
-	// Send via WebSocket
+	// Send via WebSocket (using sendMessage to avoid concurrent write panic)
 	msg := GatewayMessage{
 		Type: "drift_detected",
 		Data: driftReport,
 	}
 
-	if err := w.conn.WriteJSON(msg); err != nil {
+	if err := w.sendMessage(msg); err != nil {
 		log.Printf("[ERROR] Failed to send firewall drift report: %v", err)
 		return
 	}

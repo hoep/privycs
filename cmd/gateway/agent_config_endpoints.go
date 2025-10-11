@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -271,4 +272,36 @@ func (g *Gateway) pushEndpointConfigToAgent(agentID string, req *UpdateEndpoints
 	} else {
 		log.Printf("[INFO] Config update successfully pushed to agent %s via WebSocket", agentID)
 	}
+}
+
+// handleTriggerIPDetection triggers agent to re-detect public IPs (Admin UI)
+func (g *Gateway) handleTriggerIPDetection(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	log.Printf("[INFO] Triggering IP detection for agent %s", agentID)
+
+	// Send WebSocket command to agent to trigger IP detection
+	err := g.SendCommandToAgent(agentID, map[string]interface{}{
+		"command": "detect_public_ip",
+		"force":   true,
+	})
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to trigger IP detection for agent %s: %v", agentID, err)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": fmt.Sprintf("Failed to trigger IP detection: %v", err),
+		})
+		return
+	}
+
+	log.Printf("[SUCCESS] IP detection triggered for agent %s", agentID)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "IP detection triggered successfully. New values will be available shortly.",
+	})
 }
