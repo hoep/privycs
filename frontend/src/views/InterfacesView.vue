@@ -183,22 +183,22 @@
 
           <!-- Agent Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
               {{ filters.agent !== 'all' ? filters.agent : 'All Agents' }}
               <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-white/10 rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.agent = 'all'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <ServerIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="filters.agent = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ServerIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       All Agents
                     </button>
                   </MenuItem>
                   <MenuItem v-for="agent in availableAgents" :key="agent" v-slot="{ active }">
-                    <button @click="filters.agent = agent" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <ServerIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="filters.agent = agent" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ServerIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       {{ agent }}
                     </button>
                   </MenuItem>
@@ -209,22 +209,22 @@
 
           <!-- Type Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
               {{ filters.type !== 'all' ? interfaceTypes.find(t => t.value === filters.type)?.label || filters.type : 'All Types' }}
               <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-white/10 rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.type = 'all'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="filters.type = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       All Types
                     </button>
                   </MenuItem>
                   <MenuItem v-for="type in interfaceTypes" :key="type.value" v-slot="{ active }">
-                    <button @click="filters.type = type.value" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <component :is="type.icon" :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="filters.type = type.value" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <component :is="type.icon" :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       {{ type.label }}
                     </button>
                   </MenuItem>
@@ -235,28 +235,28 @@
 
           <!-- Status Filter -->
           <Menu as="div" class="relative inline-block">
-            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white/10 px-3 py-2 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
               {{ filters.status !== 'all' ? filters.status.charAt(0).toUpperCase() + filters.status.slice(1) : 'All Status' }}
               <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-white/10 rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'all'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="filters.status = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       All Status
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'active'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="filters.status = 'active'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       Active
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.status = 'inactive'" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <XCircleIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                    <button @click="filters.status = 'inactive'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <XCircleIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       Inactive
                     </button>
                   </MenuItem>

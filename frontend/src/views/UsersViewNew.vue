@@ -160,35 +160,35 @@
             <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
           </MenuButton>
           <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-white/10 rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10">
+            <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
               <div class="py-1">
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = ''; fetchUsers()" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UsersIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = ''; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UsersIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                     All Roles
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'admin'; fetchUsers()" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <ShieldCheckIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = 'admin'; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <ShieldCheckIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                     Admin
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'manager'; fetchUsers()" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UserGroupIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = 'manager'; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UserGroupIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                     Manager
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'user'; fetchUsers()" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UsersIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = 'user'; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <UsersIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                     User
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'viewer'; fetchUsers()" :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <EyeIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                  <button @click="roleFilter = 'viewer'; fetchUsers()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <EyeIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                     Viewer
                   </button>
                 </MenuItem>
@@ -271,41 +271,41 @@
                         <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-white/10 rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10" v-if="user.id !== currentUserId">
+                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700" v-if="user.id !== currentUserId">
                           <div class="py-1">
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'admin')"
-                                :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                               >
-                                <ShieldCheckIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                                <ShieldCheckIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                                 Admin
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'manager')"
-                                :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                               >
-                                <UserGroupIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                                <UserGroupIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                                 Manager
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'user')"
-                                :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                               >
-                                <UsersIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                                <UsersIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                                 User
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'viewer')"
-                                :class="[active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']"
                               >
-                                <EyeIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                                <EyeIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                                 Viewer
                               </button>
                             </MenuItem>

@@ -16,25 +16,25 @@
         <div
           v-for="toast in toasts"
           :key="toast.id"
-          class="pointer-events-auto w-full max-w-sm rounded-lg bg-gray-800 shadow-lg outline-1 -outline-offset-1 outline-white/10"
+          class="pointer-events-auto w-full max-w-sm rounded-lg bg-white dark:bg-gray-800 shadow-lg border border-gray-200 dark:border-gray-700"
         >
           <div class="p-4">
             <div class="flex items-start">
               <div class="shrink-0">
-                <CheckCircleIcon v-if="toast.type === 'success'" class="size-6 text-green-400" aria-hidden="true" />
-                <ExclamationTriangleIcon v-else-if="toast.type === 'warning'" class="size-6 text-amber-400" aria-hidden="true" />
-                <XCircleIcon v-else-if="toast.type === 'error'" class="size-6 text-red-400" aria-hidden="true" />
-                <InformationCircleIcon v-else class="size-6 text-blue-400" aria-hidden="true" />
+                <CheckCircleIcon v-if="toast.type === 'success'" class="size-6 text-green-500 dark:text-green-400" aria-hidden="true" />
+                <ExclamationTriangleIcon v-else-if="toast.type === 'warning'" class="size-6 text-amber-500 dark:text-amber-400" aria-hidden="true" />
+                <XCircleIcon v-else-if="toast.type === 'error'" class="size-6 text-red-500 dark:text-red-400" aria-hidden="true" />
+                <InformationCircleIcon v-else class="size-6 text-blue-500 dark:text-blue-400" aria-hidden="true" />
               </div>
               <div class="ml-3 w-0 flex-1 pt-0.5">
-                <p v-if="toast.title" class="text-sm font-medium text-white">{{ toast.title }}</p>
-                <p class="text-sm" :class="toast.title ? 'text-gray-400' : 'font-medium text-white'">{{ toast.message }}</p>
+                <p v-if="toast.title" class="text-sm font-medium text-gray-900 dark:text-white">{{ toast.title }}</p>
+                <p class="text-sm" :class="toast.title ? 'text-gray-600 dark:text-gray-400' : 'font-medium text-gray-900 dark:text-white'">{{ toast.message }}</p>
               </div>
               <div class="ml-4 flex shrink-0">
                 <button
                   type="button"
                   @click="removeToast(toast.id)"
-                  class="inline-flex rounded-md text-gray-400 hover:text-white focus:outline-2 focus:outline-offset-2 focus:outline-indigo-500"
+                  class="inline-flex rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white focus:outline-2 focus:outline-offset-2 focus:outline-indigo-500"
                 >
                   <span class="sr-only">Close</span>
                   <XMarkIcon class="size-5" aria-hidden="true" />

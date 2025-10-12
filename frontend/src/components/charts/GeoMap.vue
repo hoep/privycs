@@ -606,11 +606,9 @@ const waitForContainerDimensions = async (): Promise<void> => {
     const checkDimensions = () => {
       if (chartRef.value) {
         const { offsetWidth, offsetHeight } = chartRef.value
-        console.log('[GeoMap] Checking dimensions:', { width: offsetWidth, height: offsetHeight })
 
         // Only proceed when container has non-zero dimensions
         if (offsetWidth > 0 && offsetHeight > 0) {
-          console.log('[GeoMap] Container ready with dimensions:', { width: offsetWidth, height: offsetHeight })
           resolve()
         } else {
           // Keep checking until dimensions are valid

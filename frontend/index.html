@@ -125,10 +125,29 @@
         }, 500);
       });
 
-      // Detect system theme preference
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        document.documentElement.classList.add('dark');
-      }
+      // Initialize theme from localStorage or system preference
+      (function initTheme() {
+        try {
+          // Check if user has saved theme preference
+          const storedTheme = localStorage.getItem('privycs-theme');
+
+          if (storedTheme) {
+            // Use stored theme preference
+            const theme = JSON.parse(storedTheme);
+            if (theme.currentMode === 'dark') {
+              document.documentElement.classList.add('dark');
+            }
+          } else {
+            // No stored preference - use system preference
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+              document.documentElement.classList.add('dark');
+            }
+          }
+        } catch (error) {
+          // Fallback: remove dark class for light mode
+          console.error('Theme initialization error:', error);
+        }
+      })();
     </script>
   </body>
 </html>

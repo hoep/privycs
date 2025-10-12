@@ -174,7 +174,7 @@
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div
-                      class="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
+                      class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
                       @mouseenter="showTooltip($event, alert.ip_address)"
                       @mouseleave="hideTooltip"
                     >
@@ -183,7 +183,7 @@
                         :country-code="getGeoData(alert.ip_address)?.country_code"
                         size="lg"
                       />
-                      <code class="text-sm font-mono text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
+                      <code class="text-sm font-mono text-gray-900 dark:text-white bg-gray-50 dark:bg-gray-800/50 px-2 py-1 rounded">
                         {{ alert.ip_address || 'N/A' }}
                       </code>
                     </div>

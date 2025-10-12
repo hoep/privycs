@@ -334,7 +334,7 @@
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div
-                          class="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
+                          class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
                           @mouseenter="showTooltip($event, decision.ip_address)"
                           @mouseleave="hideTooltip"
                         >
@@ -482,7 +482,7 @@
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div
-                          class="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
+                          class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
                           @mouseenter="showTooltip($event, decision.ip_address)"
                           @mouseleave="hideTooltip"
                         >

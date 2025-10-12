@@ -146,18 +146,18 @@
                 leave-from-class="transform opacity-100 scale-100"
                 leave-to-class="transform opacity-0 scale-95"
               >
-                <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10 shadow-lg">
+                <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg">
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
                       <button
                         @click="settings.banDuration = '1h'"
                         :class="[
-                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
                           settings.banDuration === '1h' ? 'bg-blue-600/20 text-blue-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
-                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span class="flex-1">1 hour</span>
                         <span class="text-xs text-gray-400">lenient</span>
                       </button>
@@ -167,12 +167,12 @@
                       <button
                         @click="settings.banDuration = '2h'"
                         :class="[
-                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
                           settings.banDuration === '2h' ? 'bg-blue-600/20 text-blue-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
-                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span>2 hours</span>
                       </button>
                     </MenuItem>
@@ -181,12 +181,12 @@
                       <button
                         @click="settings.banDuration = '4h'"
                         :class="[
-                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
                           settings.banDuration === '4h' ? 'bg-blue-600/20 text-blue-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
-                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span class="flex-1">4 hours</span>
                         <span class="text-xs text-green-400">recommended</span>
                       </button>
@@ -196,12 +196,12 @@
                       <button
                         @click="settings.banDuration = '8h'"
                         :class="[
-                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
                           settings.banDuration === '8h' ? 'bg-blue-600/20 text-blue-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
-                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span>8 hours</span>
                       </button>
                     </MenuItem>
@@ -210,12 +210,12 @@
                       <button
                         @click="settings.banDuration = '12h'"
                         :class="[
-                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
                           settings.banDuration === '12h' ? 'bg-blue-600/20 text-blue-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
-                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span>12 hours</span>
                       </button>
                     </MenuItem>
@@ -224,12 +224,12 @@
                       <button
                         @click="settings.banDuration = '24h'"
                         :class="[
-                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
                           settings.banDuration === '24h' ? 'bg-blue-600/20 text-blue-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
-                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span class="flex-1">24 hours</span>
                         <span class="text-xs text-orange-400">strict</span>
                       </button>
@@ -239,12 +239,12 @@
                       <button
                         @click="settings.banDuration = '72h'"
                         :class="[
-                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
                           settings.banDuration === '72h' ? 'bg-blue-600/20 text-blue-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
-                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span class="flex-1">72 hours</span>
                         <span class="text-xs text-gray-400">3 days</span>
                       </button>
@@ -254,12 +254,12 @@
                       <button
                         @click="settings.banDuration = '168h'"
                         :class="[
-                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
                           settings.banDuration === '168h' ? 'bg-blue-600/20 text-blue-300' : '',
                           'flex items-center px-4 py-2 text-sm w-full text-left'
                         ]"
                       >
-                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <ClockIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                         <span class="flex-1">168 hours</span>
                         <span class="text-xs text-gray-400">7 days</span>
                       </button>
