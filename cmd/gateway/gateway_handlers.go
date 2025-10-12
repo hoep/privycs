@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/version"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // APIHandlers contains all HTTP API handlers
@@ -245,22 +246,23 @@ func (h *APIHandlers) HandleCertificateStatus(w http.ResponseWriter, r *http.Req
 
 	// If TLS is enabled and certificate file exists, get certificate details
 	if h.gateway.config.TLSEnabled && certFile != "" {
-		if certData, err := os.ReadFile(certFile); err == nil {
-			if block, _ := tls.X509KeyPair(certData, nil); len(block.Certificate) > 0 {
-				if cert, err := x509.ParseCertificate(block.Certificate[0]); err == nil {
-					response["certificate"] = map[string]interface{}{
-						"subject":         cert.Subject.String(),
-						"issuer":          cert.Issuer.String(),
-						"not_before":      cert.NotBefore,
-						"not_after":       cert.NotAfter,
-						"dns_names":       cert.DNSNames,
-						"valid":           time.Now().Before(cert.NotAfter) && time.Now().After(cert.NotBefore),
-						"expires_in_days": int(time.Until(cert.NotAfter).Hours() / 24),
+		// Validate cert file path
+		if err := security.ValidatePath(certFile); err == nil {
+			if certData, err := os.ReadFile(certFile); err == nil {
+				if block, _ := tls.X509KeyPair(certData, nil); len(block.Certificate) > 0 {
+					if cert, err := x509.ParseCertificate(block.Certificate[0]); err == nil {
+						response["certificate"] = map[string]interface{}{
+							"subject":         cert.Subject.String(),
+							"issuer":          cert.Issuer.String(),
+							"not_before":      cert.NotBefore,
+							"not_after":       cert.NotAfter,
+							"dns_names":       cert.DNSNames,
+							"valid":           time.Now().Before(cert.NotAfter) && time.Now().After(cert.NotBefore),
+							"expires_in_days": int(time.Until(cert.NotAfter).Hours() / 24),
+						}
 					}
 				}
 			}
-		} else {
-			response["error"] = fmt.Sprintf("Failed to read certificate file: %v", err)
 		}
 	}
 
@@ -375,10 +377,16 @@ func (h *APIHandlers) HandleConfigPrivycsSystem(w http.ResponseWriter, r *http.R
 
 // saveConfig saves configuration to file
 func (h *APIHandlers) saveConfig(configPath string, config map[string]interface{}) error {
+	// Validate config path
+	if err := security.ValidatePath(configPath); err != nil {
+		return fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
+	}
+
 	// Create a backup
 	backupPath := configPath + ".backup"
 	if data, err := os.ReadFile(configPath); err == nil {
-		os.WriteFile(backupPath, data, 0644)
+		// Configuration backup - owner only for security
+		os.WriteFile(backupPath, data, 0600)
 	}
 
 	// Marshal the configuration with indentation
@@ -389,15 +397,20 @@ func (h *APIHandlers) saveConfig(configPath string, config map[string]interface{
 
 	// Write to a temporary file first
 	tempFile := configPath + ".tmp"
-	if err := os.WriteFile(tempFile, data, 0644); err != nil {
+	// Temporary configuration file - owner only for security
+	if err := os.WriteFile(tempFile, data, 0600); err != nil {
 		return fmt.Errorf("failed to write temporary file: %v", err)
 	}
 
 	// Rename the temporary file to the actual configuration file
 	if err := os.Rename(tempFile, configPath); err != nil {
 		// Try to restore from backup if rename fails
-		if backupData, berr := os.ReadFile(backupPath); berr == nil {
-			os.WriteFile(configPath, backupData, 0644)
+		// Validate backup path (it's derived from configPath, so should be safe, but validate anyway)
+		if verr := security.ValidatePath(backupPath); verr == nil {
+			if backupData, berr := os.ReadFile(backupPath); berr == nil {
+				// Configuration restore - owner only for security
+				os.WriteFile(configPath, backupData, 0600)
+			}
 		}
 		return fmt.Errorf("failed to save configuration: %v", err)
 	}

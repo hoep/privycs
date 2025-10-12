@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // OAuth2Config represents OAuth2 service configuration
@@ -300,6 +302,11 @@ type JSONConfig struct {
 
 // LoadFromJSON loads OAuth2 configuration from JSON file
 func LoadFromJSON(filepath string) (*OAuth2Config, error) {
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(filepath); err != nil {
+		return nil, fmt.Errorf("config path validation failed for '%s': %w", filepath, err)
+	}
+
 	data, err := os.ReadFile(filepath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)

@@ -3,6 +3,7 @@ package metrics
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"strconv"
@@ -447,8 +448,10 @@ func (c *Collector) parseFilesystem(fields []string) (string, FilesystemMetrics,
 		return "", FilesystemMetrics{}, false
 	}
 
-	total := stat.Blocks * uint64(stat.Bsize)
-	available := stat.Bavail * uint64(stat.Bsize)
+	// Safe conversion of block size with validation (should always be positive)
+	blockSize := safeInt64ToUint64(stat.Bsize)
+	total := stat.Blocks * blockSize
+	available := stat.Bavail * blockSize
 	used := total - available
 
 	fsMetrics := FilesystemMetrics{
@@ -466,6 +469,24 @@ func (c *Collector) parseFilesystem(fields []string) (string, FilesystemMetrics,
 // isSupportedFilesystem checks if filesystem type is supported
 func (c *Collector) isSupportedFilesystem(fstype string) bool {
 	return fstype == "ext4" || fstype == "ext3" || fstype == "ext2" || fstype == "xfs" || fstype == "btrfs"
+}
+
+// safeInt64ToUint64 safely converts int64 to uint64 with validation
+// Used for block size conversions which should always be positive
+func safeInt64ToUint64(val int64) uint64 {
+	if val < 0 {
+		return 0 // Block size should never be negative
+	}
+	return uint64(val)
+}
+
+// saturateUint64ToInt safely converts uint64 to int with saturation
+// Used for thread counts and other metrics where overflow is acceptable
+func saturateUint64ToInt(val uint64) int {
+	if val > math.MaxInt {
+		return math.MaxInt
+	}
+	return int(val)
 }
 
 // aggregateDiskMetrics aggregates filesystem metrics into total
@@ -493,7 +514,8 @@ func (c *Collector) collectProcessMetrics() ProcessMetrics {
 	if data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", metrics.PID)); err == nil {
 		fields := strings.Fields(string(data))
 		if len(fields) >= 24 {
-			metrics.Threads = int(parseUint64(fields[19]))
+			// Safe conversion of thread count with saturation
+			metrics.Threads = saturateUint64ToInt(parseUint64(fields[19]))
 		}
 	}
 

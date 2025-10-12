@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // monitorConnection monitors VPN connection and re-enables kill switch if needed
@@ -30,8 +32,23 @@ func (ks *KillSwitch) monitorConnection(ctx context.Context, interval int) {
 
 // isVPNConnected checks if VPN interface is up and connected
 func (ks *KillSwitch) isVPNConnected() bool {
+	// Validate command
+	if err := security.ValidateCommand("ip"); err != nil {
+		return false
+	}
+
+	// Validate interface
+	if err := security.ValidateInterface(ks.vpnInterface); err != nil {
+		return false
+	}
+
 	// Check if interface exists and is up
-	cmd := exec.Command("ip", "link", "show", ks.vpnInterface)
+	args := []string{"link", "show", ks.vpnInterface}
+	if err := security.ValidateArguments(args); err != nil {
+		return false
+	}
+
+	cmd := exec.Command("ip", args...)
 	output, err := cmd.Output()
 	if err != nil {
 		return false

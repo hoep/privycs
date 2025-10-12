@@ -83,11 +83,13 @@ func (m *DNSManager) Initialize(ctx context.Context) error {
 	}
 
 	// Ensure directories exist
-	if err := os.MkdirAll(filepath.Dir(m.configPath), 0755); err != nil {
+	// DNS config directory - owner + group access
+	if err := os.MkdirAll(filepath.Dir(m.configPath), 0750); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
 
-	if err := os.MkdirAll(m.backupPath, 0755); err != nil {
+	// DNS backup directory - owner + group access
+	if err := os.MkdirAll(m.backupPath, 0750); err != nil {
 		return fmt.Errorf("failed to create backup directory: %w", err)
 	}
 
@@ -288,7 +290,8 @@ func (m *DNSManager) backupOriginalConfig(ctx context.Context) error {
 
 	// Write backup file
 	backupFile := filepath.Join(m.backupPath, "resolv.conf.backup")
-	if err := os.WriteFile(backupFile, content, 0644); err != nil {
+	// DNS configuration backup - owner only for security
+	if err := os.WriteFile(backupFile, content, 0600); err != nil {
 		return fmt.Errorf("failed to write backup: %w", err)
 	}
 

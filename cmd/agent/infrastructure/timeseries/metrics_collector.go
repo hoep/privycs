@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hoep/privycs/pkg/security"
 	_ "github.com/lib/pq"
 )
 
@@ -187,19 +188,27 @@ func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]Networ
 
 		// Get interface status
 		status := "down"
-		statusCmd := exec.Command("sh", "-c", fmt.Sprintf("cat /sys/class/net/%s/operstate 2>/dev/null || echo unknown", interfaceName))
-		if statusOut, err := statusCmd.Output(); err == nil {
-			if strings.TrimSpace(string(statusOut)) == "up" {
-				status = "up"
+		statusShellCmd := fmt.Sprintf("cat /sys/class/net/%s/operstate 2>/dev/null || echo unknown", interfaceName)
+		statusArgs := []string{"-c", statusShellCmd}
+		if err := security.ValidateArguments(statusArgs); err == nil {
+			statusCmd := exec.Command("sh", statusArgs...)
+			if statusOut, err := statusCmd.Output(); err == nil {
+				if strings.TrimSpace(string(statusOut)) == "up" {
+					status = "up"
+				}
 			}
 		}
 
 		// Get interface speed
 		speedMbps := 0
-		speedCmd := exec.Command("sh", "-c", fmt.Sprintf("cat /sys/class/net/%s/speed 2>/dev/null || echo 0", interfaceName))
-		if speedOut, err := speedCmd.Output(); err == nil {
-			if s, err := strconv.Atoi(strings.TrimSpace(string(speedOut))); err == nil {
-				speedMbps = s
+		speedShellCmd := fmt.Sprintf("cat /sys/class/net/%s/speed 2>/dev/null || echo 0", interfaceName)
+		speedArgs := []string{"-c", speedShellCmd}
+		if err := security.ValidateArguments(speedArgs); err == nil {
+			speedCmd := exec.Command("sh", speedArgs...)
+			if speedOut, err := speedCmd.Output(); err == nil {
+				if s, err := strconv.Atoi(strings.TrimSpace(string(speedOut))); err == nil {
+					speedMbps = s
+				}
 			}
 		}
 

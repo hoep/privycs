@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/hoep/privycs/pkg/certmanager/proto"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // calculateFingerprint calculates SHA256 fingerprint of certificate
@@ -43,6 +44,11 @@ func (s *Service) getCertificateFileInfo(path string) (*pb.CertificateFile, erro
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
+	}
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(path); err != nil {
+		return nil, fmt.Errorf("path validation failed for '%s': %w", path, err)
 	}
 
 	// Calculate file hash

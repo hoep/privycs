@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // SplitTunnelManager manages split tunneling configurations for VPN connections
@@ -183,7 +185,15 @@ func (stm *SplitTunnelManager) applyInclusiveMode(ctx context.Context, vpnIface,
 	}
 
 	// Add default route through original gateway
-	cmd := exec.CommandContext(ctx, "ip", "route", "add", "default", "via", defaultIface.Gateway, "dev", defaultIface.Name, "table", stm.routeTable)
+	// Validate command and arguments
+	if err := security.ValidateCommand("ip"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+	args := []string{"route", "add", "default", "via", defaultIface.Gateway, "dev", defaultIface.Name, "table", stm.routeTable}
+	if err := security.ValidateArguments(args); err != nil {
+		return fmt.Errorf("argument validation failed for default route: %w", err)
+	}
+	cmd := exec.CommandContext(ctx, "ip", args...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add default route: %w", err)
 	}
@@ -210,6 +220,15 @@ func (stm *SplitTunnelManager) applyInclusiveMode(ctx context.Context, vpnIface,
 	for _, subnet := range policy.BypassSubnets {
 		rule := fmt.Sprintf("-d %s -j MARK --set-mark %s", subnet, stm.mark)
 		args := append([]string{"-t", "mangle", "-A", "OUTPUT"}, strings.Split(rule, " ")...)
+
+		// Validate command and arguments
+		if err := security.ValidateCommand("iptables"); err != nil {
+			return fmt.Errorf("command validation failed: %w", err)
+		}
+		if err := security.ValidateArguments(args); err != nil {
+			return fmt.Errorf("argument validation failed for iptables mark rule: %w", err)
+		}
+
 		cmd := exec.CommandContext(ctx, "iptables", args...)
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to add iptables mark rule: %w", err)
@@ -218,7 +237,15 @@ func (stm *SplitTunnelManager) applyInclusiveMode(ctx context.Context, vpnIface,
 	}
 
 	// Add ip rule for marked packets
-	cmd = exec.CommandContext(ctx, "ip", "rule", "add", "fwmark", stm.mark, "table", stm.routeTable)
+	// Validate command and arguments
+	if err := security.ValidateCommand("ip"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+	ipRuleArgs := []string{"rule", "add", "fwmark", stm.mark, "table", stm.routeTable}
+	if err := security.ValidateArguments(ipRuleArgs); err != nil {
+		return fmt.Errorf("argument validation failed for ip rule: %w", err)
+	}
+	cmd = exec.CommandContext(ctx, "ip", ipRuleArgs...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add ip rule: %w", err)
 	}
@@ -254,6 +281,15 @@ func (stm *SplitTunnelManager) applyExclusiveMode(ctx context.Context, vpnIface,
 		// Mark packets for bypass routing
 		rule := fmt.Sprintf("-d %s -j MARK --set-mark %s", subnet, stm.mark)
 		args := append([]string{"-t", "mangle", "-A", "OUTPUT"}, strings.Split(rule, " ")...)
+
+		// Validate command and arguments
+		if err := security.ValidateCommand("iptables"); err != nil {
+			return fmt.Errorf("command validation failed: %w", err)
+		}
+		if err := security.ValidateArguments(args); err != nil {
+			return fmt.Errorf("argument validation failed for iptables mark rule: %w", err)
+		}
+
 		cmd := exec.CommandContext(ctx, "iptables", args...)
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to add iptables mark rule: %w", err)
@@ -262,7 +298,15 @@ func (stm *SplitTunnelManager) applyExclusiveMode(ctx context.Context, vpnIface,
 	}
 
 	// Add ip rule for marked packets
-	cmd := exec.CommandContext(ctx, "ip", "rule", "add", "fwmark", stm.mark, "table", stm.routeTable)
+	// Validate command and arguments
+	if err := security.ValidateCommand("ip"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+	ipRuleArgs := []string{"rule", "add", "fwmark", stm.mark, "table", stm.routeTable}
+	if err := security.ValidateArguments(ipRuleArgs); err != nil {
+		return fmt.Errorf("argument validation failed for ip rule: %w", err)
+	}
+	cmd := exec.CommandContext(ctx, "ip", ipRuleArgs...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add ip rule: %w", err)
 	}
@@ -301,6 +345,15 @@ func (stm *SplitTunnelManager) configureDNS(ctx context.Context, policy *SplitTu
 		for _, dns := range policy.VPNDNS {
 			rule := fmt.Sprintf("-d %s -p udp --dport 53 -j MARK --set-mark %s", dns, "0x2")
 			args := append([]string{"-t", "mangle", "-A", "OUTPUT"}, strings.Split(rule, " ")...)
+
+			// Validate command and arguments
+			if err := security.ValidateCommand("iptables"); err != nil {
+				return fmt.Errorf("command validation failed: %w", err)
+			}
+			if err := security.ValidateArguments(args); err != nil {
+				return fmt.Errorf("argument validation failed for DNS VPN rule: %w", err)
+			}
+
 			cmd := exec.CommandContext(ctx, "iptables", args...)
 			if err := cmd.Run(); err != nil {
 				return fmt.Errorf("failed to add DNS VPN rule: %w", err)
@@ -312,6 +365,15 @@ func (stm *SplitTunnelManager) configureDNS(ctx context.Context, policy *SplitTu
 		for _, dns := range policy.LocalDNS {
 			rule := fmt.Sprintf("-d %s -p udp --dport 53 -j MARK --set-mark %s", dns, stm.mark)
 			args := append([]string{"-t", "mangle", "-A", "OUTPUT"}, strings.Split(rule, " ")...)
+
+			// Validate command and arguments
+			if err := security.ValidateCommand("iptables"); err != nil {
+				return fmt.Errorf("command validation failed: %w", err)
+			}
+			if err := security.ValidateArguments(args); err != nil {
+				return fmt.Errorf("argument validation failed for DNS local rule: %w", err)
+			}
+
 			cmd := exec.CommandContext(ctx, "iptables", args...)
 			if err := cmd.Run(); err != nil {
 				return fmt.Errorf("failed to add DNS local rule: %w", err)
@@ -337,6 +399,15 @@ func (stm *SplitTunnelManager) configureSplitDNS(ctx context.Context, policy *Sp
 		for _, subnet := range policy.ForceSubnets {
 			rule := fmt.Sprintf("-s %s -d %s -p udp --dport 53 -j ACCEPT", subnet, dns)
 			args := append([]string{"-t", "filter", "-I", "OUTPUT"}, strings.Split(rule, " ")...)
+
+			// Validate command and arguments
+			if err := security.ValidateCommand("iptables"); err != nil {
+				return fmt.Errorf("command validation failed: %w", err)
+			}
+			if err := security.ValidateArguments(args); err != nil {
+				return fmt.Errorf("argument validation failed for split DNS rule: %w", err)
+			}
+
 			cmd := exec.CommandContext(ctx, "iptables", args...)
 			if err := cmd.Run(); err != nil {
 				return fmt.Errorf("failed to add split DNS rule: %w", err)
@@ -354,22 +425,59 @@ func (stm *SplitTunnelManager) configureApplicationRouting(ctx context.Context, 
 
 	// Create cgroup for VPN apps
 	cgroupPath := "/sys/fs/cgroup/net_cls/vpn_apps"
-	cmd := exec.CommandContext(ctx, "mkdir", "-p", cgroupPath)
+	// Validate mkdir command and arguments
+	if err := security.ValidateCommand("mkdir"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+	mkdirArgs := []string{"-p", cgroupPath}
+	if err := security.ValidateArguments(mkdirArgs); err != nil {
+		return fmt.Errorf("argument validation failed for mkdir: %w", err)
+	}
+	cmd := exec.CommandContext(ctx, "mkdir", mkdirArgs...)
 	if err := cmd.Run(); err != nil {
 		// Cgroup might already exist
 		fmt.Printf("Warning: failed to create cgroup: %v\n", err)
 	}
 
-	// Set cgroup class ID
+	// Set cgroup class ID using tee instead of sh -c to avoid command injection
 	classID := "0x00010001"
-	cmd = exec.CommandContext(ctx, "sh", "-c", fmt.Sprintf("echo %s > %s/net_cls.classid", classID, cgroupPath))
-	if err := cmd.Run(); err != nil {
+	classIDFile := cgroupPath + "/net_cls.classid"
+	// Validate tee command and arguments
+	if err := security.ValidateCommand("tee"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+	teeArgs := []string{classIDFile}
+	if err := security.ValidateArguments(teeArgs); err != nil {
+		return fmt.Errorf("argument validation failed for tee: %w", err)
+	}
+	cmd = exec.CommandContext(ctx, "tee", teeArgs...)
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return fmt.Errorf("failed to get stdin pipe: %w", err)
+	}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("failed to start tee command: %w", err)
+	}
+	if _, err := fmt.Fprintf(stdin, "%s\n", classID); err != nil {
+		return fmt.Errorf("failed to write to stdin: %w", err)
+	}
+	stdin.Close()
+	if err := cmd.Wait(); err != nil {
 		return fmt.Errorf("failed to set cgroup class ID: %w", err)
 	}
 
 	// Add iptables rule for cgroup
 	rule := fmt.Sprintf("-m cgroup --cgroup %s -j MARK --set-mark %s", classID, stm.mark)
 	args := append([]string{"-t", "mangle", "-A", "OUTPUT"}, strings.Split(rule, " ")...)
+
+	// Validate command and arguments
+	if err := security.ValidateCommand("iptables"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+	if err := security.ValidateArguments(args); err != nil {
+		return fmt.Errorf("argument validation failed for cgroup iptables rule: %w", err)
+	}
+
 	cmd = exec.CommandContext(ctx, "iptables", args...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add cgroup iptables rule: %w", err)
@@ -406,6 +514,14 @@ func (stm *SplitTunnelManager) addRoute(ctx context.Context, route *RouteConfig)
 		args = append(args, "metric", fmt.Sprintf("%d", route.Metric))
 	}
 
+	// Validate command and arguments
+	if err := security.ValidateCommand("ip"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+	if err := security.ValidateArguments(args); err != nil {
+		return fmt.Errorf("argument validation failed for route: %w", err)
+	}
+
 	cmd := exec.CommandContext(ctx, "ip", args...)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add route: %w", err)
@@ -427,6 +543,17 @@ func (stm *SplitTunnelManager) removeRoutingRules(ctx context.Context) error {
 	for _, rule := range stm.ipRouteRules {
 		parts := strings.Split(rule, " ")
 		args := append([]string{"rule", "del"}, parts...)
+
+		// Validate command and arguments
+		if err := security.ValidateCommand("ip"); err != nil {
+			fmt.Printf("Warning: command validation failed for ip rule removal: %v\n", err)
+			continue
+		}
+		if err := security.ValidateArguments(args); err != nil {
+			fmt.Printf("Warning: argument validation failed for ip rule removal: %v\n", err)
+			continue
+		}
+
 		cmd := exec.CommandContext(ctx, "ip", args...)
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to remove ip rule %s: %v\n", rule, err)
@@ -439,6 +566,17 @@ func (stm *SplitTunnelManager) removeRoutingRules(ctx context.Context) error {
 		if route.Table != "" && route.Table != "main" {
 			args = append(args, "table", route.Table)
 		}
+
+		// Validate command and arguments
+		if err := security.ValidateCommand("ip"); err != nil {
+			fmt.Printf("Warning: command validation failed for route removal: %v\n", err)
+			continue
+		}
+		if err := security.ValidateArguments(args); err != nil {
+			fmt.Printf("Warning: argument validation failed for route removal: %v\n", err)
+			continue
+		}
+
 		cmd := exec.CommandContext(ctx, "ip", args...)
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to remove route %s: %v\n", route.Destination, err)
@@ -459,6 +597,17 @@ func (stm *SplitTunnelManager) removeIptablesRules(ctx context.Context) error {
 		chain := "OUTPUT"
 
 		args := append([]string{"-t", table, "-D", chain}, parts...)
+
+		// Validate command and arguments
+		if err := security.ValidateCommand("iptables"); err != nil {
+			fmt.Printf("Warning: command validation failed for iptables rule removal: %v\n", err)
+			continue
+		}
+		if err := security.ValidateArguments(args); err != nil {
+			fmt.Printf("Warning: argument validation failed for iptables rule removal: %v\n", err)
+			continue
+		}
+
 		cmd := exec.CommandContext(ctx, "iptables", args...)
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to remove iptables rule: %v\n", err)

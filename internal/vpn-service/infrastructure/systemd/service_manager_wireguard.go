@@ -142,7 +142,8 @@ func (sm *ServiceManager) CreateWireGuardServiceOverride(interfaceName string, c
 
 	// Create systemd override directory
 	overrideDir := fmt.Sprintf("/etc/systemd/system/wg-quick@%s.service.d", interfaceName)
-	if err := os.MkdirAll(overrideDir, 0755); err != nil {
+	// Systemd override directory - owner + group access
+	if err := os.MkdirAll(overrideDir, 0750); err != nil {
 		return fmt.Errorf("failed to create override directory: %w", err)
 	}
 
@@ -160,7 +161,8 @@ RestartSec=%d
 WantedBy=%s
 `, config.Description, config.After, config.Restart, config.RestartSec, config.WantedBy)
 
-	if err := os.WriteFile(overrideFile, []byte(content), 0644); err != nil {
+	// Systemd override configuration - owner only for security
+	if err := os.WriteFile(overrideFile, []byte(content), 0600); err != nil {
 		return fmt.Errorf("failed to create override file: %w", err)
 	}
 

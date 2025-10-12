@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // VPNMetricsCollector collects comprehensive VPN metrics
@@ -279,6 +281,11 @@ func (v *VPNMetricsCollector) checkConfigChanges() []map[string]interface{} {
 
 		if !exists || info.ModTime().After(lastMod) {
 			// File is new or modified
+			// Validate path to prevent directory traversal
+			if verr := security.ValidatePath(file); verr != nil {
+				continue // Skip invalid paths
+			}
+
 			content, err := os.ReadFile(file)
 			if err == nil {
 				changes = append(changes, map[string]interface{}{

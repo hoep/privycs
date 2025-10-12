@@ -25,10 +25,12 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 
 	// Step 2: Write the configuration to sites-available using dynamic path
 	configPath := filepath.Join(config.SSL.Nginx.SitesAvailable, domain)
-	if err := os.WriteFile(configPath, []byte(nginxConfig), 0644); err != nil {
+	// Nginx configuration file - owner only, nginx can read via sudo if needed
+	if err := os.WriteFile(configPath, []byte(nginxConfig), 0600); err != nil {
 		log.Printf("Failed to write Nginx config to %s: %v", configPath, err)
 		// Try with sudo
-		cmd := exec.Command("sudo", "tee", configPath)
+		teeArgs := []string{"tee", configPath}
+		cmd := exec.Command("sudo", teeArgs...)
 		cmd.Stdin = strings.NewReader(nginxConfig)
 		if err := cmd.Run(); err != nil {
 			log.Printf("Failed to write Nginx config with sudo: %v", err)
@@ -38,21 +40,24 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 
 	// Step 3: Enable the site (create symlink in sites-enabled) using dynamic path
 	enabledPath := filepath.Join(config.SSL.Nginx.SitesEnabled, domain)
-	cmd := exec.Command("sudo", "ln", "-sf", configPath, enabledPath)
+	lnArgs := []string{"ln", "-sf", configPath, enabledPath}
+	cmd := exec.Command("sudo", lnArgs...)
 	if err := cmd.Run(); err != nil {
 		log.Printf("Failed to enable Nginx site: %v", err)
 		return false
 	}
 
 	// Step 4: Test Nginx configuration
-	cmd = exec.Command("sudo", "nginx", "-t")
+	testArgs := []string{"nginx", "-t"}
+	cmd = exec.Command("sudo", testArgs...)
 	if err := cmd.Run(); err != nil {
 		log.Printf("Nginx configuration test failed: %v", err)
 		return false
 	}
 
 	// Step 5: Reload Nginx to apply changes
-	cmd = exec.Command("sudo", "systemctl", "reload", "nginx")
+	reloadArgs := []string{"systemctl", "reload", "nginx"}
+	cmd = exec.Command("sudo", reloadArgs...)
 	if err := cmd.Run(); err != nil {
 		log.Printf("Failed to reload Nginx: %v", err)
 		return false

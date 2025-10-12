@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // FileManager defines interface for file operations
@@ -31,6 +33,11 @@ func (f *DefaultFileManager) WriteFile(path string, content []byte, perm os.File
 
 // ReadFile reads content from a file
 func (f *DefaultFileManager) ReadFile(path string) ([]byte, error) {
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(path); err != nil {
+		return nil, fmt.Errorf("path validation failed for '%s': %w", path, err)
+	}
+
 	return os.ReadFile(path)
 }
 
@@ -52,6 +59,16 @@ func (f *DefaultFileManager) Exists(path string) bool {
 
 // BackupFile creates a backup copy of a file
 func (f *DefaultFileManager) BackupFile(src, dst string) error {
+	// Validate source path to prevent directory traversal
+	if err := security.ValidatePath(src); err != nil {
+		return fmt.Errorf("source path validation failed for '%s': %w", src, err)
+	}
+
+	// Validate destination path to prevent directory traversal
+	if err := security.ValidatePath(dst); err != nil {
+		return fmt.Errorf("destination path validation failed for '%s': %w", dst, err)
+	}
+
 	srcFile, err := os.Open(src)
 	if err != nil {
 		return fmt.Errorf("failed to open source file: %w", err)

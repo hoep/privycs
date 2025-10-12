@@ -1,6 +1,7 @@
 package performance
 
 import (
+	"math"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -298,6 +299,20 @@ func (pm *PerformanceMetrics) collectSystemMetrics() {
 	}
 }
 
+// saturateUint64ToInt64 safely converts uint64 to int64 with saturation at MaxInt64
+// Used for metrics where overflow is acceptable (display values get capped at max)
+func saturateUint64ToInt64(val uint64) int64 {
+	if val > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(val)
+}
+
+// saturateUint32ToInt64 safely converts uint32 to int64 (always safe but for consistency)
+func saturateUint32ToInt64(val uint32) int64 {
+	return int64(val) // uint32 always fits in int64
+}
+
 // updateSystemMetrics updates system-level metrics
 func (pm *PerformanceMetrics) updateSystemMetrics() {
 	// Update goroutine count
@@ -307,18 +322,22 @@ func (pm *PerformanceMetrics) updateSystemMetrics() {
 	var memStats runtime.MemStats
 	runtime.ReadMemStats(&memStats)
 
-	atomic.StoreInt64(pm.currentMemoryUsage, int64(memStats.Alloc))
+	// Safe conversion with saturation for memory metrics
+	currentMemory := saturateUint64ToInt64(memStats.Alloc)
+	atomic.StoreInt64(pm.currentMemoryUsage, currentMemory)
 
-	if memStats.Alloc > uint64(atomic.LoadInt64(pm.peakMemoryUsage)) {
-		atomic.StoreInt64(pm.peakMemoryUsage, int64(memStats.Alloc))
+	// Safe comparison: convert both to uint64 for accurate comparison
+	peakMemory := atomic.LoadInt64(pm.peakMemoryUsage)
+	if peakMemory < 0 || memStats.Alloc > uint64(peakMemory) {
+		atomic.StoreInt64(pm.peakMemoryUsage, currentMemory)
 	}
 
-	// Update GC stats
-	atomic.StoreInt64(pm.gcCount, int64(memStats.NumGC))
-	atomic.StoreInt64(pm.gcPauseTotal, int64(memStats.PauseTotalNs))
+	// Update GC stats - safe conversions with saturation
+	atomic.StoreInt64(pm.gcCount, saturateUint32ToInt64(memStats.NumGC))
+	atomic.StoreInt64(pm.gcPauseTotal, saturateUint64ToInt64(memStats.PauseTotalNs))
 
 	if memStats.LastGC > 0 {
-		pm.lastGC = time.Unix(0, int64(memStats.LastGC))
+		pm.lastGC = time.Unix(0, saturateUint64ToInt64(memStats.LastGC))
 	}
 }
 

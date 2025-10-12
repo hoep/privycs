@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // FallbackTargets represents fallback DNS servers configuration
@@ -47,6 +49,12 @@ func NewConfigLoader() *ConfigLoader {
 // LoadFallbackTargets loads fallback DNS servers from JSON
 func (cl *ConfigLoader) LoadFallbackTargets() ([]string, error) {
 	file := filepath.Join(cl.configPath, "fallback_targets.json")
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(file); err != nil {
+		return []string{"8.8.8.8", "1.1.1.1"}, nil
+	}
+
 	data, err := os.ReadFile(file)
 	if err != nil {
 		// Return default values if file doesn't exist
@@ -64,6 +72,12 @@ func (cl *ConfigLoader) LoadFallbackTargets() ([]string, error) {
 // LoadGatewayConfig loads gateway discovery configuration from JSON
 func (cl *ConfigLoader) LoadGatewayConfig() (*GatewayConfig, error) {
 	file := filepath.Join(cl.configPath, "gateway_config.json")
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(file); err != nil {
+		return cl.getDefaultGatewayConfig(), nil
+	}
+
 	data, err := os.ReadFile(file)
 	if err != nil {
 		// Return default configuration

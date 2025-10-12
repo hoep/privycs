@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // GeolocationStatus represents the status of the geolocation database
@@ -55,7 +57,8 @@ func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request
 	log.Printf("[INFO] Starting geolocation database deployment")
 
 	// Create directory if not exists
-	if err := os.MkdirAll(geolocationDir, 0755); err != nil {
+	// Standard directory permissions - owner + group access
+	if err := os.MkdirAll(geolocationDir, 0750); err != nil {
 		log.Printf("[ERROR] Failed to create geolocation directory: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
@@ -127,7 +130,8 @@ func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request
 	}
 
 	// Save version info
-	if err := os.WriteFile(versionFile, []byte(release.TagName), 0644); err != nil {
+	// Version tracking file - owner only for security
+	if err := os.WriteFile(versionFile, []byte(release.TagName), 0600); err != nil {
 		log.Printf("[WARN] Failed to save version file: %v", err)
 	}
 
@@ -231,6 +235,11 @@ func (g *Gateway) downloadFile(url, dest string) error {
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download failed with status: %d", resp.StatusCode)
+	}
+
+	// Validate destination path to prevent directory traversal
+	if err := security.ValidatePath(dest); err != nil {
+		return fmt.Errorf("destination path validation failed for '%s': %w", dest, err)
 	}
 
 	// Create destination file

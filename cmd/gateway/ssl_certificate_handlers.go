@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // GenerateCertificate generates a new SSL certificate
@@ -62,6 +63,19 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	cmdArgs := helper.buildCertbotCommand(domain, request.Email, cloudflareIniPath,
 		certbotConfigDir, certbotWorkDir, certbotLogsDir, request.Force, request.DryRun)
 
+	// Validate command and arguments
+	if err := security.ValidateCommand("sudo"); err != nil {
+		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Command validation failed: %v", err), 100)
+		http.Error(w, "Command validation failed", http.StatusInternalServerError)
+		return
+	}
+
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Argument validation failed: %v", err), 100)
+		http.Error(w, "Argument validation failed", http.StatusInternalServerError)
+		return
+	}
+
 	cmd := exec.Command("sudo", cmdArgs...)
 	h.logDeployment(domain, "generation", "in_progress", "info", "Executing certbot command", 50)
 
@@ -92,7 +106,27 @@ func (h *SSLAPIHandler) RenewCertificate(w http.ResponseWriter, r *http.Request)
 	}
 	scriptPath := config.SSL.Scripts.RenewCertificates
 
-	cmd := exec.Command("bash", scriptPath)
+	// Validate command and path
+	if err := security.ValidateCommand("bash"); err != nil {
+		h.logDeployment(domain, "renewal", "failed", "error", fmt.Sprintf("Command validation failed: %v", err), 100)
+		http.Error(w, "Command validation failed", http.StatusInternalServerError)
+		return
+	}
+
+	if err := security.ValidatePathWithBase(scriptPath, config.SSL.ScriptsPath); err != nil {
+		h.logDeployment(domain, "renewal", "failed", "error", fmt.Sprintf("Script path validation failed: %v", err), 100)
+		http.Error(w, "Invalid script path", http.StatusBadRequest)
+		return
+	}
+
+	bashArgs := []string{scriptPath}
+	if err := security.ValidateArguments(bashArgs); err != nil {
+		h.logDeployment(domain, "renewal", "failed", "error", fmt.Sprintf("Argument validation failed: %v", err), 100)
+		http.Error(w, "Argument validation failed", http.StatusInternalServerError)
+		return
+	}
+
+	cmd := exec.Command("bash", bashArgs...)
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
 	)
@@ -147,7 +181,27 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 	}
 	scriptPath := config.SSL.Scripts.DeployCertificates
 
-	cmd := exec.Command("bash", scriptPath)
+	// Validate command and path
+	if err := security.ValidateCommand("bash"); err != nil {
+		h.logDeployment(domain, "deployment", "failed", "error", fmt.Sprintf("Command validation failed: %v", err), 100)
+		http.Error(w, "Command validation failed", http.StatusInternalServerError)
+		return
+	}
+
+	if err := security.ValidatePathWithBase(scriptPath, config.SSL.ScriptsPath); err != nil {
+		h.logDeployment(domain, "deployment", "failed", "error", fmt.Sprintf("Script path validation failed: %v", err), 100)
+		http.Error(w, "Invalid script path", http.StatusBadRequest)
+		return
+	}
+
+	deployArgs := []string{scriptPath}
+	if err := security.ValidateArguments(deployArgs); err != nil {
+		h.logDeployment(domain, "deployment", "failed", "error", fmt.Sprintf("Argument validation failed: %v", err), 100)
+		http.Error(w, "Argument validation failed", http.StatusInternalServerError)
+		return
+	}
+
+	cmd := exec.Command("bash", deployArgs...)
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
 	)
@@ -206,6 +260,12 @@ func (h *SSLAPIHandler) ExportCertificate(w http.ResponseWriter, r *http.Request
 		return
 	}
 	certPath := filepath.Join(config.SSL.BasePath, "ssl", "privycs.crt")
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePathWithBase(certPath, config.SSL.BasePath); err != nil {
+		http.Error(w, "Invalid certificate path", http.StatusBadRequest)
+		return
+	}
 
 	certData, err := os.ReadFile(certPath)
 	if err != nil {

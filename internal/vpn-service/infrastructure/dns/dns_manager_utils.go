@@ -94,7 +94,8 @@ func (m *DNSManager) removeSystemdConfig(ctx context.Context, config *entities.D
 
 // writeResolvConf writes resolv.conf file
 func (m *DNSManager) writeResolvConf(ctx context.Context, content string) error {
-	return os.WriteFile(m.resolvConfPath, []byte(content), 0644)
+	// DNS configuration file - owner only for security
+	return os.WriteFile(m.resolvConfPath, []byte(content), 0600)
 }
 
 // getSystemType returns the detected DNS system type

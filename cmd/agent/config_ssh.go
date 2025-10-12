@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // ============================================================================
@@ -106,6 +108,11 @@ func (w *WebSocketAgent) detectSSHPortConfig() int {
 	}
 
 	for _, path := range configPaths {
+		// Validate path to prevent directory traversal
+		if verr := security.ValidatePath(path); verr != nil {
+			continue // Skip invalid paths
+		}
+
 		data, err := os.ReadFile(path)
 		if err != nil {
 			continue
@@ -164,7 +171,8 @@ func (w *WebSocketAgent) setSSHPort(newPort int) error {
 func (w *WebSocketAgent) setSSHPortSystemd(port int) error {
 	// Create override directory
 	overrideDir := "/etc/systemd/system/ssh.socket.d"
-	if err := os.MkdirAll(overrideDir, 0755); err != nil {
+	// Standard directory permissions - owner + group access only
+	if err := os.MkdirAll(overrideDir, 0750); err != nil {
 		return fmt.Errorf("failed to create override directory: %w", err)
 	}
 
@@ -175,7 +183,8 @@ ListenStream=%d
 `, port)
 
 	configPath := overrideDir + "/listen.conf"
-	if err := os.WriteFile(configPath, []byte(configContent), 0644); err != nil {
+	// Configuration file - owner read/write only for security
+	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
 		return fmt.Errorf("failed to write socket configuration: %w", err)
 	}
 

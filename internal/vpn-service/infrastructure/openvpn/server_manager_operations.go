@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // CreateServer creates a new OpenVPN server configuration
@@ -56,7 +58,8 @@ func (sm *ServerManager) CreateServer(ctx context.Context, config *ServerConfig)
 	}
 
 	// Write configuration file
-	if err := os.WriteFile(configPath, []byte(configContent), 0644); err != nil {
+	// OpenVPN server configuration - owner only for security
+	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
 		return nil, fmt.Errorf("failed to write configuration file: %w", err)
 	}
 
@@ -104,6 +107,31 @@ func (sm *ServerManager) StartServer(ctx context.Context, serverName string) (*S
 			Output:    "Server already running",
 			Timestamp: time.Now(),
 		}, nil
+	}
+
+	// Validate openvpn command
+	if err := security.ValidateCommand("openvpn"); err != nil {
+		return &ServerOperation{
+			Server:    serverName,
+			Operation: "start",
+			Success:   false,
+			Duration:  time.Since(start),
+			Error:     fmt.Sprintf("command validation failed: %v", err),
+			Timestamp: time.Now(),
+		}, err
+	}
+
+	// Validate arguments
+	args := []string{"openvpn", "--config", instance.ConfigPath, "--daemon"}
+	if err := security.ValidateArguments(args); err != nil {
+		return &ServerOperation{
+			Server:    serverName,
+			Operation: "start",
+			Success:   false,
+			Duration:  time.Since(start),
+			Error:     fmt.Sprintf("argument validation failed: %v", err),
+			Timestamp: time.Now(),
+		}, err
 	}
 
 	// Start OpenVPN process
@@ -172,8 +200,24 @@ func (sm *ServerManager) StopServer(ctx context.Context, serverName string) (*Se
 		}
 	}
 
+	// Validate pkill command
+	if err := security.ValidateCommand("pkill"); err != nil {
+		op.Success = false
+		op.Error = fmt.Sprintf("command validation failed: %v", err)
+		return op, err
+	}
+
+	// Validate arguments
+	searchPattern := fmt.Sprintf("openvpn.*%s.conf", serverName)
+	args := []string{"pkill", "-f", searchPattern}
+	if err := security.ValidateArguments(args); err != nil {
+		op.Success = false
+		op.Error = fmt.Sprintf("argument validation failed: %v", err)
+		return op, err
+	}
+
 	// Fallback: use pkill
-	cmd := exec.CommandContext(ctx, "pkill", "-f", fmt.Sprintf("openvpn.*%s.conf", serverName))
+	cmd := exec.CommandContext(ctx, "pkill", "-f", searchPattern)
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {

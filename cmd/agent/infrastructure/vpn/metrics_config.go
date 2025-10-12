@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io/ioutil"
 	"os"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // NetworkConstants represents network configuration structure
@@ -25,6 +27,11 @@ func loadNetworkConstants() ([]string, error) {
 
 	for _, path := range configPaths {
 		if _, statErr := os.Stat(path); statErr == nil {
+			// Validate path to prevent directory traversal
+			if verr := security.ValidatePath(path); verr != nil {
+				continue // Skip invalid paths
+			}
+
 			data, err = ioutil.ReadFile(path)
 			if err == nil {
 				break
@@ -62,6 +69,11 @@ func loadFallbackGateways() []string {
 
 	for _, path := range fallbackPaths {
 		if _, statErr := os.Stat(path); statErr == nil {
+			// Validate path to prevent directory traversal
+			if verr := security.ValidatePath(path); verr != nil {
+				continue // Skip invalid paths
+			}
+
 			if data, err := ioutil.ReadFile(path); err == nil {
 				var fallbackTargets FallbackTargets
 				if err := json.Unmarshal(data, &fallbackTargets); err == nil && len(fallbackTargets.LatencyGateways) > 0 {

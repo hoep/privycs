@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/hoep/privycs/pkg/certmanager/proto"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // GetCertificateStatus returns the status of a certificate
@@ -30,6 +31,11 @@ func (s *Service) GetCertificateStatus(ctx context.Context, req *pb.GetCertifica
 	// Check if certificate file exists
 	if _, err := os.Stat(certPath); os.IsNotExist(err) {
 		return nil, status.Errorf(codes.NotFound, "certificate file not found: %s", certPath)
+	}
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePathWithBase(certPath, s.config.SSLDirectory); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid certificate path: %v", err)
 	}
 
 	// Read and parse certificate

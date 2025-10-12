@@ -20,7 +20,8 @@ func NewServerManager(configDir, logDir, pidDir string) (*ServerManager, error) 
 
 	// Ensure directories exist
 	for _, dir := range []string{configDir, logDir, pidDir} {
-		if err := os.MkdirAll(dir, 0755); err != nil {
+		// OpenVPN directories - owner + group access
+		if err := os.MkdirAll(dir, 0750); err != nil {
 			return nil, fmt.Errorf("failed to create directory %s: %w", dir, err)
 		}
 	}

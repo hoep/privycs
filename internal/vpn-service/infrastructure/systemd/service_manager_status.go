@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // GetServiceStatus gets the status of a systemd service
@@ -99,12 +101,22 @@ func (sm *ServiceManager) ReloadSystemdDaemon(ctx context.Context) (*ServiceOper
 
 // GetServiceJournalLogs gets the journal logs for a service
 func (sm *ServiceManager) GetServiceJournalLogs(ctx context.Context, serviceName string, lines int) ([]string, error) {
-	args := []string{"journalctl", "-u", serviceName, "--no-page"}
+	// Validate command
+	if err := security.ValidateCommand("journalctl"); err != nil {
+		return nil, fmt.Errorf("command validation failed: %w", err)
+	}
+
+	args := []string{"-u", serviceName, "--no-page"}
 	if lines > 0 {
 		args = append(args, "-n", strconv.Itoa(lines))
 	}
 
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	// Validate arguments
+	if err := security.ValidateArguments(args); err != nil {
+		return nil, fmt.Errorf("argument validation failed: %w", err)
+	}
+
+	cmd := exec.CommandContext(ctx, "journalctl", args...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get journal logs: %w", err)

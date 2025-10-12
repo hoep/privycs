@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"math"
 	"time"
 )
 
@@ -263,9 +264,17 @@ func (g *Gateway) calculateThroughputRate(currentRxBytes, currentTxBytes uint64)
 		return "0 B/s"
 	}
 
-	// Calculate byte differences
-	rxDelta := int64(currentRxBytes) - int64(previousData.TotalRxBytes)
-	txDelta := int64(currentTxBytes) - int64(previousData.TotalTxBytes)
+	// Safe conversion with saturation for byte counters
+	saturateUint64 := func(val uint64) int64 {
+		if val > math.MaxInt64 {
+			return math.MaxInt64
+		}
+		return int64(val)
+	}
+
+	// Calculate byte differences with safe conversion
+	rxDelta := saturateUint64(currentRxBytes) - saturateUint64(previousData.TotalRxBytes)
+	txDelta := saturateUint64(currentTxBytes) - saturateUint64(previousData.TotalTxBytes)
 
 	// Handle counter resets (should be rare)
 	if rxDelta < 0 {

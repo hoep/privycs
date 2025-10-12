@@ -2,6 +2,7 @@ package entities
 
 import (
 	"fmt"
+	"math"
 	"math/big"
 	"net"
 	"sync"
@@ -204,8 +205,14 @@ func (p *IPPool) ReleasePeerIPs(peerID string) error {
 		return fmt.Errorf("no IPs found for peer %s", peerID)
 	}
 
-	p.UsedIPs -= uint32(released)
-	p.AvailableIPs += uint32(released)
+	// Safe conversion with validation (IP count should never exceed uint32 range)
+	if released < 0 || released > math.MaxUint32 {
+		return fmt.Errorf("invalid released IP count: %d", released)
+	}
+	releasedUint32 := uint32(released)
+
+	p.UsedIPs -= releasedUint32
+	p.AvailableIPs += releasedUint32
 	p.UpdatedAt = time.Now().UTC()
 
 	return nil

@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"text/template"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // ConfigTemplates manages OpenVPN configuration templates
@@ -464,6 +466,11 @@ set_var EASYRSA_DIGEST         "sha256"
 func readFileContent(path string) (string, error) {
 	if path == "" {
 		return "", fmt.Errorf("file path is empty")
+	}
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(path); err != nil {
+		return "", fmt.Errorf("path validation failed for '%s': %w", path, err)
 	}
 
 	content, err := os.ReadFile(path)

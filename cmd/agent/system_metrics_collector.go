@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"os"
 	"runtime"
 	"strconv"
@@ -56,6 +57,15 @@ type NetworkMetric struct {
 	DropOut         uint64
 }
 
+// saturateUint64ToInt64 safely converts uint64 to int64 with saturation at MaxInt64
+// Used for metrics where overflow is acceptable (display values get capped at max)
+func saturateUint64ToInt64(val uint64) int64 {
+	if val > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(val)
+}
+
 // collectSystemMetrics collects system-level metrics
 func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMetrics {
 	metrics := &SystemMetrics{}
@@ -66,18 +76,18 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 		metrics.CPUUsage = cpuPercent[0]
 	}
 
-	// Memory usage
+	// Memory usage - safe conversion with saturation
 	memInfo, err := mem.VirtualMemoryWithContext(ctx)
 	if err == nil {
 		metrics.MemoryUsage = memInfo.UsedPercent
-		metrics.MemoryTotal = int64(memInfo.Total)
+		metrics.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
 	}
 
-	// Disk usage
+	// Disk usage - safe conversion with saturation
 	diskInfo, err := disk.UsageWithContext(ctx, "/")
 	if err == nil {
 		metrics.DiskUsage = diskInfo.UsedPercent
-		metrics.DiskTotal = int64(diskInfo.Total)
+		metrics.DiskTotal = saturateUint64ToInt64(diskInfo.Total)
 	}
 
 	// Load average (1min, 5min, 15min)

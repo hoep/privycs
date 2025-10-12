@@ -25,7 +25,8 @@ func (ca *CertificateAuthority) getNextSerialNumber() (*big.Int, error) {
 	nextSerial := new(big.Int).Add(serial, big.NewInt(1))
 
 	// Write back the incremented serial number
-	if err := os.WriteFile(ca.serialPath, []byte(fmt.Sprintf("%X\n", nextSerial)), 0644); err != nil {
+	// CA serial tracking - owner only for security
+	if err := os.WriteFile(ca.serialPath, []byte(fmt.Sprintf("%X\n", nextSerial)), 0600); err != nil {
 		return nil, fmt.Errorf("failed to write serial file: %w", err)
 	}
 
@@ -69,7 +70,8 @@ func (ca *CertificateAuthority) updateIndexFile(serialNumber, commonName, status
 
 	// Write back to file
 	content := strings.Join(lines, "\n")
-	return os.WriteFile(ca.indexPath, []byte(content), 0644)
+	// CA index database - owner only for security
+	return os.WriteFile(ca.indexPath, []byte(content), 0600)
 }
 
 // countCertificates counts issued and revoked certificates

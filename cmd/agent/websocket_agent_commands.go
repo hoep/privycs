@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // executeCommand executes a command received from gateway
@@ -85,6 +87,14 @@ func (w *WebSocketAgent) updateConfig(args map[string]interface{}) *CommandResul
 
 // updateWireguardConfig updates WireGuard interface configuration
 func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *CommandResult {
+	// Validate wg-quick command
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
 	interfaceName, _ := args["interface"].(string)
 	configContent, _ := args["config"].(string)
 
@@ -105,8 +115,30 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 	// Write config to /etc/wireguard/
 	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
 
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
 	// Stop interface if running
-	cmd := exec.Command("wg-quick", "down", interfaceName)
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	downArgs := []string{"down", interfaceName}
+	if err := security.ValidateArguments(downArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", downArgs...)
 	cmd.Run() // Ignore errors if interface not running
 
 	// Write new config
@@ -118,7 +150,21 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 	}
 
 	// Start interface with new config
-	cmd = exec.Command("wg-quick", "up", interfaceName)
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	upArgs := []string{"up", interfaceName}
+	if err := security.ValidateArguments(upArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd = exec.Command("wg-quick", upArgs...)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -134,6 +180,14 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 
 // addWireguardPeer adds a peer to existing WireGuard interface
 func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandResult {
+	// Validate wg command
+	if err := security.ValidateCommand("wg"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
 	interfaceName, _ := args["interface"].(string)
 	publicKey, _ := args["public_key"].(string)
 	allowedIPs, _ := args["allowed_ips"].(string)
@@ -146,6 +200,14 @@ func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandR
 		}
 	}
 
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
 	// Build wg command
 	cmdArgs := []string{"set", interfaceName, "peer", publicKey}
 
@@ -155,6 +217,20 @@ func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandR
 
 	if endpoint != "" {
 		cmdArgs = append(cmdArgs, "endpoint", endpoint)
+	}
+
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
 	}
 
 	cmd := exec.Command("wg", cmdArgs...)
@@ -183,7 +259,30 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 		}
 	}
 
-	cmd := exec.Command("wg", "set", interfaceName, "peer", publicKey, "remove")
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	cmdArgs := []string{"set", interfaceName, "peer", publicKey, "remove"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	cmd := exec.Command("wg", cmdArgs...)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -208,15 +307,51 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 		}
 	}
 
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
 	// Stop interface (ignore errors if already stopped)
-	cmd := exec.Command("wg-quick", "down", interfaceName)
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	downArgs := []string{"down", interfaceName}
+	if err := security.ValidateArguments(downArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", downArgs...)
 	cmd.Run() // Ignore error - interface might already be down
 
 	// Wait a moment to ensure clean shutdown
 	time.Sleep(500 * time.Millisecond)
 
 	// Start interface - this is the critical operation
-	cmd = exec.Command("wg-quick", "up", interfaceName)
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	upArgs := []string{"up", interfaceName}
+	if err := security.ValidateArguments(upArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd = exec.Command("wg-quick", upArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -242,8 +377,30 @@ func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *C
 		}
 	}
 
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
 	// Start interface
-	cmd := exec.Command("wg-quick", "up", interfaceName)
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	upArgs := []string{"up", interfaceName}
+	if err := security.ValidateArguments(upArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", upArgs...)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -268,8 +425,30 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 		}
 	}
 
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
 	// Stop interface
-	cmd := exec.Command("wg-quick", "down", interfaceName)
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	downArgs := []string{"down", interfaceName}
+	if err := security.ValidateArguments(downArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", downArgs...)
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,

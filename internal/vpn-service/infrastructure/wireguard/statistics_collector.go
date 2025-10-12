@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // StatisticsCollector collects real-time WireGuard statistics
@@ -57,8 +58,23 @@ func (sc *StatisticsCollector) CollectInterfaceStatistics(interfaceName string) 
 		return nil, fmt.Errorf("invalid interface name: %w", err)
 	}
 
+	// Validate command
+	if err := security.ValidateCommand("wg"); err != nil {
+		return nil, fmt.Errorf("command validation failed: %w", err)
+	}
+
+	// Validate interface name for command injection
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return nil, fmt.Errorf("interface validation failed: %w", err)
+	}
+
 	// Execute wg show command for specific interface
-	cmd := exec.Command("wg", "show", interfaceName, "dump")
+	args := []string{"show", interfaceName, "dump"}
+	if err := security.ValidateArguments(args); err != nil {
+		return nil, fmt.Errorf("argument validation failed: %w", err)
+	}
+
+	cmd := exec.Command("wg", args...)
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute wg show: %w", err)
@@ -74,7 +90,17 @@ func (sc *StatisticsCollector) CollectInterfaceStatistics(interfaceName string) 
 
 // CollectAllStatistics collects statistics for all WireGuard interfaces
 func (sc *StatisticsCollector) CollectAllStatistics() (map[string]*InterfaceStatistics, error) {
-	cmd := exec.Command("wg", "show", "all", "dump")
+	// Validate command
+	if err := security.ValidateCommand("wg"); err != nil {
+		return nil, fmt.Errorf("command validation failed: %w", err)
+	}
+
+	args := []string{"show", "all", "dump"}
+	if err := security.ValidateArguments(args); err != nil {
+		return nil, fmt.Errorf("argument validation failed: %w", err)
+	}
+
+	cmd := exec.Command("wg", args...)
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute wg show all: %w", err)

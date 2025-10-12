@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // GetServiceStatus returns service deployment status
@@ -107,11 +108,24 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 
 		case "agent":
 			// Reload Agent services via systemctl
-			cmd := exec.Command("sudo", "systemctl", "reload", "privycs-agent")
-			if request.ForceRestart {
-				cmd = exec.Command("sudo", "systemctl", "restart", "privycs-agent")
+			// Validate command
+			if err := security.ValidateCommand("sudo"); err != nil {
+				message = fmt.Sprintf("Command validation failed: %v", err)
+				break
 			}
 
+			action := "reload"
+			if request.ForceRestart {
+				action = "restart"
+			}
+
+			args := []string{"systemctl", action, "privycs-agent"}
+			if err := security.ValidateArguments(args); err != nil {
+				message = fmt.Sprintf("Argument validation failed: %v", err)
+				break
+			}
+
+			cmd := exec.Command("sudo", args...)
 			if output, err := cmd.CombinedOutput(); err == nil {
 				success = true
 				message = "Agent service reloaded"

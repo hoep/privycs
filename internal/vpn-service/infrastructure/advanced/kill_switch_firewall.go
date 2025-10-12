@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // applyFirewallRules applies all firewall rules
@@ -13,6 +15,12 @@ func (ks *KillSwitch) applyFirewallRules(ctx context.Context) error {
 	// Apply rules using iptables
 	for _, rule := range ks.rules {
 		args := append([]string{"-t", rule.Table, "-I", rule.Chain, "1"}, strings.Split(rule.Rule, " ")...)
+		if err := security.ValidateCommand("iptables"); err != nil {
+			return fmt.Errorf("command validation failed: %w", err)
+		}
+		if err := security.ValidateArguments(args); err != nil {
+			return fmt.Errorf("argument validation failed: %w", err)
+		}
 		cmd := exec.CommandContext(ctx, "iptables", args...)
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to apply firewall rule: %w", err)
@@ -27,6 +35,14 @@ func (ks *KillSwitch) removeFirewallRules(ctx context.Context) error {
 	for _, rule := range ks.rules {
 		// Convert -I to -D for deletion
 		args := append([]string{"-t", rule.Table, "-D", rule.Chain}, strings.Split(rule.Rule, " ")...)
+		if err := security.ValidateCommand("iptables"); err != nil {
+			fmt.Printf("Warning: command validation failed: %v\n", err)
+			continue
+		}
+		if err := security.ValidateArguments(args); err != nil {
+			fmt.Printf("Warning: argument validation failed: %v\n", err)
+			continue
+		}
 		cmd := exec.CommandContext(ctx, "iptables", args...)
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to remove firewall rule: %v\n", err)

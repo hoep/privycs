@@ -6,6 +6,8 @@ import (
 	"log"
 	"os"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // updateJWTSecret updates the JWT secret in configuration
@@ -63,7 +65,8 @@ func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error 
 	}
 
 	// Write to file
-	if err := os.WriteFile(configPath, updatedData, 0644); err != nil {
+	// Configuration with JWT secret - owner only for security
+	if err := os.WriteFile(configPath, updatedData, 0600); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 
@@ -80,6 +83,12 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 	var err error
 
 	for _, path := range configPaths {
+		// Validate path to prevent directory traversal
+		if err := security.ValidatePath(path); err != nil {
+			log.Printf("Skipping invalid config path '%s': %v", path, err)
+			continue
+		}
+
 		configData, err = os.ReadFile(path)
 		if err == nil {
 			configPath = path
@@ -120,14 +129,16 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 
 	// Create backup before writing
 	backupPath := configPath + ".backup." + time.Now().Format("20060102-150405")
-	if err := os.WriteFile(backupPath, configData, 0644); err != nil {
+	// Configuration backup with credentials - owner only for security
+	if err := os.WriteFile(backupPath, configData, 0600); err != nil {
 		log.Printf("WARNING: Failed to create config backup: %v", err)
 	} else {
 		log.Printf("INFO: Configuration backup created: %s", backupPath)
 	}
 
 	// Write to file
-	if err := os.WriteFile(configPath, updatedData, 0644); err != nil {
+	// Configuration with database credentials - owner only for security
+	if err := os.WriteFile(configPath, updatedData, 0600); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // GetHealthDashboard returns SSL health dashboard data
@@ -153,7 +154,24 @@ func (h *SSLAPIHandler) RunHealthCheck(w http.ResponseWriter, r *http.Request) {
 	config, _ := loadPrivycsConfig()
 	scriptPath := config.SSL.Scripts.HealthMonitor
 
-	cmd := exec.Command("bash", scriptPath)
+	// Validate command and path
+	if err := security.ValidateCommand("bash"); err != nil {
+		http.Error(w, fmt.Sprintf("Command validation failed: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	if err := security.ValidatePathWithBase(scriptPath, config.SSL.ScriptsPath); err != nil {
+		http.Error(w, "Invalid script path", http.StatusBadRequest)
+		return
+	}
+
+	bashArgs := []string{scriptPath}
+	if err := security.ValidateArguments(bashArgs); err != nil {
+		http.Error(w, "Argument validation failed", http.StatusInternalServerError)
+		return
+	}
+
+	cmd := exec.Command("bash", bashArgs...)
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
 	)

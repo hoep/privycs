@@ -28,16 +28,20 @@ func (g *Gateway) GetDashboardStats() map[string]interface{} {
 	}
 }
 
-// GetServerList returns list of production servers (excludes test agents) with health status
+// GetServerList returns list of production servers from DB (includes offline agents)
 func (g *Gateway) GetServerList() []map[string]interface{} {
-	allAgents := g.GetConnectedAgents()
+	// Get all configured agents from database
+	configuredAgents := g.getConfiguredAgentsFromDB()
 
-	// Filter out test agents from production server list
+	// Enrich with real-time connection status and health data
 	productionAgents := make([]map[string]interface{}, 0)
-	for _, agent := range allAgents {
+	for _, agent := range configuredAgents {
 		if g.isProductionAgent(agent) {
+			// Enrich with connection status from WebSocket
+			g.enrichWithConnectionStatus(agent)
+
 			// Add health status from database
-			if agentID, ok := agent["id"].(string); ok && g.dbManager != nil {
+			if agentID, ok := agent["id"].(string); ok {
 				healthStatus := g.getAgentHealthStatus(agentID)
 				if healthStatus != nil {
 					agent["health"] = healthStatus
@@ -48,6 +52,97 @@ func (g *Gateway) GetServerList() []map[string]interface{} {
 	}
 
 	return productionAgents
+}
+
+// getConfiguredAgentsFromDB retrieves all configured agents from database
+func (g *Gateway) getConfiguredAgentsFromDB() []map[string]interface{} {
+	if g.dbManager == nil {
+		log.Printf("[WARNING] Database not available, falling back to connected agents only")
+		return g.GetConnectedAgents()
+	}
+
+	query := `
+		SELECT agent_id, agent_hostname, agent_public_ip, status,
+		       last_seen, public_ipv4, public_ipv6, public_fqdn
+		FROM agent_configurations
+		WHERE status = 'active'
+		ORDER BY agent_id
+	`
+
+	rows, err := g.dbManager.GetDB().Query(query)
+	if err != nil {
+		log.Printf("[ERROR] Failed to query configured agents: %v", err)
+		return g.GetConnectedAgents()
+	}
+	defer rows.Close()
+
+	agents := make([]map[string]interface{}, 0)
+	for rows.Next() {
+		agent := g.scanConfiguredAgent(rows)
+		if agent != nil {
+			agents = append(agents, agent)
+		}
+	}
+
+	return agents
+}
+
+// scanConfiguredAgent scans database row into agent map
+func (g *Gateway) scanConfiguredAgent(rows interface{ Scan(...interface{}) error }) map[string]interface{} {
+	var agentID, hostname, status string
+	var publicIP *string // Nullable - can be NULL in database
+	var lastSeen interface{}
+	var ipv4, ipv6, fqdn *string
+
+	err := rows.Scan(&agentID, &hostname, &publicIP, &status, &lastSeen, &ipv4, &ipv6, &fqdn)
+	if err != nil {
+		log.Printf("[ERROR] Failed to scan agent row: %v", err)
+		return nil
+	}
+
+	agent := map[string]interface{}{
+		"id":        agentID,
+		"location":  hostname,
+		"status":    status,
+		"last_seen": lastSeen,
+		"connected": false, // Will be enriched from WebSocket
+	}
+
+	// Add optional fields if not NULL
+	if publicIP != nil {
+		agent["public_ip"] = *publicIP
+	}
+	if ipv4 != nil {
+		agent["public_ipv4"] = *ipv4
+	}
+	if ipv6 != nil {
+		agent["public_ipv6"] = *ipv6
+	}
+	if fqdn != nil {
+		agent["public_fqdn"] = *fqdn
+	}
+
+	return agent
+}
+
+// enrichWithConnectionStatus adds real-time WebSocket connection info
+func (g *Gateway) enrichWithConnectionStatus(agent map[string]interface{}) {
+	agentID, ok := agent["id"].(string)
+	if !ok {
+		return
+	}
+
+	g.agentsMutex.RLock()
+	connectedAgent, isConnected := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	agent["connected"] = isConnected
+	if isConnected {
+		agent["connected_at"] = connectedAgent.ConnectedAt
+		agent["last_heartbeat"] = connectedAgent.LastHeartbeat
+		agent["remote_addr"] = connectedAgent.RemoteAddr
+		agent["authenticated"] = connectedAgent.Authenticated
+	}
 }
 
 // getAgentHealthStatus retrieves latest health status for an agent from database

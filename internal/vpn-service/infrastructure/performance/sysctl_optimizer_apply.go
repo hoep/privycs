@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strconv"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // OptimizeForUserCount applies sysctl optimizations for the given user count
@@ -160,7 +162,18 @@ func (so *SysctlOptimizer) applySysctlSettings(settings map[string]string) error
 
 // setSysctlParam sets a single sysctl parameter
 func (so *SysctlOptimizer) setSysctlParam(param, value string) error {
-	cmd := exec.Command("sysctl", "-w", param+"="+value)
+	// Validate command
+	if err := security.ValidateCommand("sysctl"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+
+	// Validate arguments
+	args := []string{"-w", param + "=" + value}
+	if err := security.ValidateArguments(args); err != nil {
+		return fmt.Errorf("argument validation failed: %w", err)
+	}
+
+	cmd := exec.Command("sysctl", args...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("sysctl command failed: %s, output: %s", err.Error(), string(output))

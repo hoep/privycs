@@ -3,9 +3,23 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
+	"math"
 	"net/http"
 )
+
+// safeIntToInt32 safely converts int to int32 with validation
+// Used for session timeout values which should fit in int32 range
+func safeIntToInt32(val int) (int32, error) {
+	if val < math.MinInt32 {
+		return 0, fmt.Errorf("value %d is less than MinInt32 (%d)", val, math.MinInt32)
+	}
+	if val > math.MaxInt32 {
+		return 0, fmt.Errorf("value %d exceeds MaxInt32 (%d)", val, math.MaxInt32)
+	}
+	return int32(val), nil
+}
 
 // GetUserSettings retrieves user settings
 func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Request) {
@@ -233,10 +247,16 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		WHERE user_id = $1
 	`
 
-	// Handle nullable session_timeout
+	// Handle nullable session_timeout with safe conversion
 	var sessionTimeout sql.NullInt32
 	if settings.SessionTimeout != nil {
-		sessionTimeout = sql.NullInt32{Int32: int32(*settings.SessionTimeout), Valid: true}
+		timeoutInt32, err := safeIntToInt32(*settings.SessionTimeout)
+		if err != nil {
+			log.Printf("ERROR: Invalid session timeout value: %v", err)
+			http.Error(w, "Invalid session timeout value", http.StatusBadRequest)
+			return
+		}
+		sessionTimeout = sql.NullInt32{Int32: timeoutInt32, Valid: true}
 	} else {
 		sessionTimeout = sql.NullInt32{Valid: false}
 	}

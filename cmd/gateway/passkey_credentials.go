@@ -5,10 +5,23 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log"
+	"math"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 )
+
+// safeInt64ToUint32 safely converts int64 to uint32 with validation
+// Used for SignCount which should never exceed uint32 range
+func safeInt64ToUint32(val int64) (uint32, error) {
+	if val < 0 {
+		return 0, fmt.Errorf("negative value %d cannot be converted to uint32", val)
+	}
+	if val > math.MaxUint32 {
+		return 0, fmt.Errorf("value %d exceeds MaxUint32 (%d)", val, uint32(math.MaxUint32))
+	}
+	return uint32(val), nil
+}
 
 // GetUserCredentials retrieves all passkey credentials for a user
 func (ps *PasskeyService) GetUserCredentials(userID string) ([]webauthn.Credential, error) {
@@ -53,13 +66,20 @@ func (ps *PasskeyService) GetUserCredentials(userID string) ([]webauthn.Credenti
 			}
 		}
 
+		// Safe conversion of sign count with validation
+		signCountUint32, err := safeInt64ToUint32(signCount)
+		if err != nil {
+			log.Printf("ERROR: Invalid sign count for credential: %v", err)
+			continue
+		}
+
 		credential := webauthn.Credential{
 			ID:              credID,
 			PublicKey:       publicKey,
 			AttestationType: "none",
 			Authenticator: webauthn.Authenticator{
 				AAGUID:    aaguid,
-				SignCount: uint32(signCount),
+				SignCount: signCountUint32,
 			},
 		}
 
@@ -169,13 +189,19 @@ func (ps *PasskeyService) getUserByCredentialID(credentialID string) (*User, *we
 		return nil, nil, fmt.Errorf("failed to decode credential ID: %w", err)
 	}
 
+	// Safe conversion of sign count with validation
+	signCountUint32, err := safeInt64ToUint32(pc.SignCount)
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid sign count: %w", err)
+	}
+
 	credential := &webauthn.Credential{
 		ID:              credentialIDBytes,
 		PublicKey:       pc.PublicKey,
 		AttestationType: "",
 		Authenticator: webauthn.Authenticator{
 			AAGUID:    []byte(pc.AAGUID),
-			SignCount: uint32(pc.SignCount),
+			SignCount: signCountUint32,
 		},
 	}
 

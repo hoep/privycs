@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // SubdomainConfig represents subdomain configuration
@@ -191,6 +192,12 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 	}
 
 	// Try to load from file
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(configPath); err != nil {
+		log.Printf("Config path validation failed for '%s', using defaults: %v", configPath, err)
+		return defaultConfig, nil
+	}
+
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		log.Printf("Config file not found at %s, using defaults with environment variables", configPath)

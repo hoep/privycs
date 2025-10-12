@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"runtime"
@@ -70,6 +71,15 @@ type SystemMetricsData struct {
 
 	// External connectivity tests
 	ExternalLatency []LatencyProvider `json:"external_latency"`
+}
+
+// saturateUint64ToInt64 safely converts uint64 to int64 with saturation at MaxInt64
+// Used for metrics where overflow is acceptable (display values get capped at max)
+func saturateUint64ToInt64(val uint64) int64 {
+	if val > math.MaxInt64 {
+		return math.MaxInt64
+	}
+	return int64(val)
 }
 
 // NewSystemMetricsChecker creates a new system metrics checker
@@ -162,28 +172,28 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	// Memory Metrics
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		systemData.MemoryUsage = memInfo.UsedPercent
-		systemData.MemoryTotal = int64(memInfo.Total)
+		systemData.MemoryTotal = saturateUint64ToInt64(memInfo.Total)
 
-		// Convert to ServerMetric format (MB)
+		// Convert to ServerMetric format (MB) - safe conversion with saturation
 		serverMetric.MemoryUsagePercent = memInfo.UsedPercent
-		serverMetric.MemoryTotalMB = int64(memInfo.Total / (1024 * 1024))
-		serverMetric.MemoryUsedMB = int64(memInfo.Used / (1024 * 1024))
-		serverMetric.MemoryAvailableMB = int64(memInfo.Available / (1024 * 1024))
-		serverMetric.MemoryFreeMB = int64(memInfo.Free / (1024 * 1024))
-		serverMetric.MemoryCachedMB = int64(memInfo.Cached / (1024 * 1024))
-		serverMetric.MemoryBuffersMB = int64(memInfo.Buffers / (1024 * 1024))
+		serverMetric.MemoryTotalMB = saturateUint64ToInt64(memInfo.Total / (1024 * 1024))
+		serverMetric.MemoryUsedMB = saturateUint64ToInt64(memInfo.Used / (1024 * 1024))
+		serverMetric.MemoryAvailableMB = saturateUint64ToInt64(memInfo.Available / (1024 * 1024))
+		serverMetric.MemoryFreeMB = saturateUint64ToInt64(memInfo.Free / (1024 * 1024))
+		serverMetric.MemoryCachedMB = saturateUint64ToInt64(memInfo.Cached / (1024 * 1024))
+		serverMetric.MemoryBuffersMB = saturateUint64ToInt64(memInfo.Buffers / (1024 * 1024))
 	}
 
 	// Disk Metrics
 	if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil {
 		systemData.DiskUsage = diskInfo.UsedPercent
-		systemData.DiskTotal = int64(diskInfo.Total)
+		systemData.DiskTotal = saturateUint64ToInt64(diskInfo.Total)
 
-		// Convert to ServerMetric format (GB)
+		// Convert to ServerMetric format (GB) - safe conversion with saturation
 		serverMetric.DiskUsagePercent = diskInfo.UsedPercent
-		serverMetric.DiskTotalGB = int64(diskInfo.Total / (1024 * 1024 * 1024))
-		serverMetric.DiskUsedGB = int64(diskInfo.Used / (1024 * 1024 * 1024))
-		serverMetric.DiskAvailableGB = int64(diskInfo.Free / (1024 * 1024 * 1024))
+		serverMetric.DiskTotalGB = saturateUint64ToInt64(diskInfo.Total / (1024 * 1024 * 1024))
+		serverMetric.DiskUsedGB = saturateUint64ToInt64(diskInfo.Used / (1024 * 1024 * 1024))
+		serverMetric.DiskAvailableGB = saturateUint64ToInt64(diskInfo.Free / (1024 * 1024 * 1024))
 	}
 
 	// Load Average
@@ -432,17 +442,17 @@ func (smc *SystemMetricsChecker) GetCurrentMetrics() map[string]interface{} {
 	// Memory Metrics
 	if memInfo, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		metrics["memory_usage"] = memInfo.UsedPercent
-		metrics["memory_total"] = int64(memInfo.Total)
-		metrics["memory_used"] = int64(memInfo.Used)
-		metrics["memory_available"] = int64(memInfo.Available)
+		metrics["memory_total"] = saturateUint64ToInt64(memInfo.Total)
+		metrics["memory_used"] = saturateUint64ToInt64(memInfo.Used)
+		metrics["memory_available"] = saturateUint64ToInt64(memInfo.Available)
 	}
 
 	// Disk Metrics
 	if diskInfo, err := disk.UsageWithContext(ctx, "/"); err == nil {
 		metrics["disk_usage"] = diskInfo.UsedPercent
-		metrics["disk_total"] = int64(diskInfo.Total)
-		metrics["disk_used"] = int64(diskInfo.Used)
-		metrics["disk_available"] = int64(diskInfo.Free)
+		metrics["disk_total"] = saturateUint64ToInt64(diskInfo.Total)
+		metrics["disk_used"] = saturateUint64ToInt64(diskInfo.Used)
+		metrics["disk_available"] = saturateUint64ToInt64(diskInfo.Free)
 	}
 
 	// Load Average

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"os/exec"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // LatencyMonitor handles latency monitoring functionality
@@ -163,8 +166,25 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult {
 	}
 
 	// Build ping command (Linux/Unix style)
-	cmd := exec.Command("ping", "-c", strconv.Itoa(lm.pingCount), "-W", "2", host)
+	// Validate command
+	if err := security.ValidateCommand("ping"); err != nil {
+		result.Error = fmt.Sprintf("Command validation failed: %v", err)
+		return result
+	}
 
+	// Validate host (ensure no command injection)
+	if err := security.ValidateArgument(host); err != nil {
+		result.Error = fmt.Sprintf("Invalid host: %v", err)
+		return result
+	}
+
+	args := []string{"-c", strconv.Itoa(lm.pingCount), "-W", "2", host}
+	if err := security.ValidateArguments(args); err != nil {
+		result.Error = fmt.Sprintf("Argument validation failed: %v", err)
+		return result
+	}
+
+	cmd := exec.Command("ping", args...)
 	output, err := cmd.Output()
 	if err != nil {
 		result.Error = err.Error()

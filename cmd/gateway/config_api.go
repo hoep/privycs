@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 type ConfigAPIHandler struct {
@@ -353,7 +354,8 @@ func (h *ConfigAPIHandler) saveConfig(config map[string]interface{}) error {
 	// Create a backup of the current configuration
 	backupPath := h.configPath + ".backup"
 	if data, err := ioutil.ReadFile(h.configPath); err == nil {
-		ioutil.WriteFile(backupPath, data, 0644)
+		// Configuration backup - owner only for security
+		ioutil.WriteFile(backupPath, data, 0600)
 	}
 
 	// Marshal the configuration with indentation
@@ -364,15 +366,20 @@ func (h *ConfigAPIHandler) saveConfig(config map[string]interface{}) error {
 
 	// Write to a temporary file first
 	tempFile := h.configPath + ".tmp"
-	if err := ioutil.WriteFile(tempFile, data, 0644); err != nil {
+	// Temporary configuration file - owner only for security
+	if err := ioutil.WriteFile(tempFile, data, 0600); err != nil {
 		return fmt.Errorf("failed to write temporary file: %v", err)
 	}
 
 	// Rename the temporary file to the actual configuration file
 	if err := os.Rename(tempFile, h.configPath); err != nil {
 		// Try to restore from backup if rename fails
-		if backupData, berr := ioutil.ReadFile(backupPath); berr == nil {
-			ioutil.WriteFile(h.configPath, backupData, 0644)
+		// Validate backup path
+		if verr := security.ValidatePath(backupPath); verr == nil {
+			if backupData, berr := ioutil.ReadFile(backupPath); berr == nil {
+				// Configuration restore - owner only for security
+				ioutil.WriteFile(h.configPath, backupData, 0600)
+			}
 		}
 		return fmt.Errorf("failed to save configuration: %v", err)
 	}

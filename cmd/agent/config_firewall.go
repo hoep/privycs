@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // FirewallConfig represents complete firewall configuration
@@ -162,8 +164,25 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 
 	// Step 1: Flush all chains (INPUT, FORWARD, OUTPUT) to remove old rules
 	chains := []string{"INPUT", "FORWARD", "OUTPUT"}
+
+	// Validate command (iptables or ip6tables)
+	if err := security.ValidateCommand(command); err != nil {
+		return nil, fmt.Errorf("command validation failed for %s: %w", command, err)
+	}
+
+	// Validate sudo command
+	if err := security.ValidateCommand("sudo"); err != nil {
+		return nil, fmt.Errorf("sudo command validation failed: %w", err)
+	}
+
 	for _, chain := range chains {
-		cmd := exec.Command("sudo", command, "-F", chain)
+		// Validate arguments
+		args := []string{command, "-F", chain}
+		if err := security.ValidateArguments(args); err != nil {
+			return nil, fmt.Errorf("argument validation failed for flush: %w", err)
+		}
+
+		cmd := exec.Command("sudo", args...)
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			log.Printf("[WARNING] Failed to flush %s %s chain: %v (output: %s)", command, chain, err, string(output))
@@ -175,7 +194,13 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 
 	// Step 2: Set default policies to ACCEPT (to prevent lockout)
 	for _, chain := range chains {
-		cmd := exec.Command("sudo", command, "-P", chain, "ACCEPT")
+		// Validate arguments
+		policyArgs := []string{command, "-P", chain, "ACCEPT"}
+		if err := security.ValidateArguments(policyArgs); err != nil {
+			return nil, fmt.Errorf("argument validation failed for policy: %w", err)
+		}
+
+		cmd := exec.Command("sudo", policyArgs...)
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			log.Printf("[WARNING] Failed to set %s %s policy: %v (output: %s)", command, chain, err, string(output))
@@ -198,10 +223,21 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule) ([]string, error) {
 	var applied []string
 
+	// Validate command (iptables or ip6tables)
+	if err := security.ValidateCommand(command); err != nil {
+		return nil, fmt.Errorf("command validation failed for %s: %w", command, err)
+	}
+
 	for i, rule := range rules {
 		// Use raw rule if provided (backward compatibility)
 		if rule.Rule != "" {
 			args := append([]string{command, "-A", rule.Chain}, strings.Fields(rule.Rule)...)
+
+			// Validate all arguments
+			if err := security.ValidateArguments(args); err != nil {
+				return applied, fmt.Errorf("argument validation failed for rule %d: %w", i, err)
+			}
+
 			cmd := exec.Command("sudo", args...)
 			output, err := cmd.CombinedOutput()
 			if err != nil {
@@ -241,6 +277,11 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 		}
 		if rule.Comment != "" {
 			args = append(args, "-m", "comment", "--comment", rule.Comment)
+		}
+
+		// Validate all arguments
+		if err := security.ValidateArguments(args); err != nil {
+			return applied, fmt.Errorf("argument validation failed for rule %d: %w", i, err)
 		}
 
 		cmd := exec.Command("sudo", args...)
@@ -440,6 +481,44 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	}
 
 	log.Printf("[INFO] Executing: sudo %s", strings.Join(args, " "))
+
+	// Validate command
+	if err := security.ValidateCommand(command); err != nil {
+		errorMessage := fmt.Sprintf("command validation failed: %v", err)
+		log.Printf("[ERROR] %s", errorMessage)
+
+		// Send error response
+		response := GatewayMessage{
+			Type: "remove_firewall_rule_response",
+			Data: map[string]interface{}{
+				"request_id": requestID,
+				"success":    false,
+				"error":      errorMessage,
+				"rule":       ruleData,
+			},
+		}
+		w.sendMessage(response)
+		return
+	}
+
+	// Validate arguments
+	if err := security.ValidateArguments(args); err != nil {
+		errorMessage := fmt.Sprintf("argument validation failed: %v", err)
+		log.Printf("[ERROR] %s", errorMessage)
+
+		// Send error response
+		response := GatewayMessage{
+			Type: "remove_firewall_rule_response",
+			Data: map[string]interface{}{
+				"request_id": requestID,
+				"success":    false,
+				"error":      errorMessage,
+				"rule":       ruleData,
+			},
+		}
+		w.sendMessage(response)
+		return
+	}
 
 	// Execute the delete command
 	cmd := exec.Command("sudo", args...)

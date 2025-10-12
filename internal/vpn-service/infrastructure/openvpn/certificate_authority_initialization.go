@@ -12,6 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // InitializeCA initializes a new Certificate Authority
@@ -88,12 +90,14 @@ func (ca *CertificateAuthority) InitializeCA(commonName, country, province, city
 	}
 
 	// Initialize serial number file
-	if err := os.WriteFile(ca.serialPath, []byte("1000\n"), 0644); err != nil {
+	// CA serial tracking - owner only for security
+	if err := os.WriteFile(ca.serialPath, []byte("1000\n"), 0600); err != nil {
 		return fmt.Errorf("failed to create serial file: %w", err)
 	}
 
 	// Initialize index file
-	if err := os.WriteFile(ca.indexPath, []byte(""), 0644); err != nil {
+	// CA index database - owner only for security
+	if err := os.WriteFile(ca.indexPath, []byte(""), 0600); err != nil {
 		return fmt.Errorf("failed to create index file: %w", err)
 	}
 
@@ -121,21 +125,68 @@ Yq8lF3uGsXWmA4lGuR7t5K/mO6WEJvJdYMxJrP9qXN7TA5P8xHbJ5G5eMYx4J3
 lXhHsYL6g3X6Q4yJwZ1xXOEa5Q4kLsF3X6YUZhA4YyJ1zG3xhXOH1+5HG4r+Y2
 -----END DH PARAMETERS-----`
 
+	// Validate openssl command
+	if err := security.ValidateCommand("openssl"); err != nil {
+		// If openssl is not in whitelist, use embedded DH params
+		// DH parameters - owner only for security
+		return os.WriteFile(ca.dhPath, []byte(dhContent), 0600)
+	}
+
+	// Validate path argument
+	args := []string{"openssl", "dhparam", "-out", ca.dhPath, "512"}
+	if err := security.ValidateArguments(args); err != nil {
+		// DH parameters - owner only for security
+		return os.WriteFile(ca.dhPath, []byte(dhContent), 0600)
+	}
+
 	// Try to use openssl with small key size for speed, fallback to embedded params
-	cmd := exec.Command("openssl", "dhparam", "-out", ca.dhPath, "512")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cmd = exec.CommandContext(ctx, "openssl", "dhparam", "-out", ca.dhPath, "512")
+	cmd := exec.CommandContext(ctx, "openssl", "dhparam", "-out", ca.dhPath, "512")
 
 	if err := cmd.Run(); err != nil {
 		// If openssl is not available or times out, use embedded DH params
-		return os.WriteFile(ca.dhPath, []byte(dhContent), 0644)
+		// DH parameters - owner only for security
+		return os.WriteFile(ca.dhPath, []byte(dhContent), 0600)
 	}
 	return nil
 }
 
 // generateTLSAuthKey generates TLS authentication key
 func (ca *CertificateAuthority) generateTLSAuthKey() error {
+	// Validate openvpn command
+	if err := security.ValidateCommand("openvpn"); err != nil {
+		// If openvpn is not in whitelist, generate a random key
+		key := make([]byte, 256)
+		if _, err := rand.Read(key); err != nil {
+			return err
+		}
+
+		// Format as OpenVPN static key
+		keyContent := fmt.Sprintf(`-----BEGIN OpenVPN Static key V1-----
+%x
+-----END OpenVPN Static key V1-----`, key)
+
+		return os.WriteFile(ca.tlsAuthPath, []byte(keyContent), 0600)
+	}
+
+	// Validate path argument
+	args := []string{"openvpn", "--genkey", "--secret", ca.tlsAuthPath}
+	if err := security.ValidateArguments(args); err != nil {
+		// Fall back to random key generation
+		key := make([]byte, 256)
+		if _, err := rand.Read(key); err != nil {
+			return err
+		}
+
+		// Format as OpenVPN static key
+		keyContent := fmt.Sprintf(`-----BEGIN OpenVPN Static key V1-----
+%x
+-----END OpenVPN Static key V1-----`, key)
+
+		return os.WriteFile(ca.tlsAuthPath, []byte(keyContent), 0600)
+	}
+
 	// Use openvpn --genkey to generate TLS auth key
 	cmd := exec.Command("openvpn", "--genkey", "--secret", ca.tlsAuthPath)
 	if err := cmd.Run(); err != nil {

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // NetworkConfig holds network configuration loaded from JSON
@@ -34,6 +36,11 @@ func LoadNetworkConfig() (*NetworkConfig, error) {
 	configPath := findConfigFile()
 	if configPath == "" {
 		return nil, fmt.Errorf("network configuration file not found")
+	}
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(configPath); err != nil {
+		return nil, fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
 	}
 
 	data, err := os.ReadFile(configPath)

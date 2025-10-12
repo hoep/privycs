@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // TestForLeaks performs comprehensive leak testing
@@ -97,13 +99,24 @@ func (ks *KillSwitch) testWebRTCLeak(ctx context.Context) bool {
 	// Check if STUN servers are accessible
 	stunServers := []string{"stun.l.google.com:19302", "stun1.l.google.com:19302"}
 
+	// Validate command
+	if err := security.ValidateCommand("nc"); err != nil {
+		return false
+	}
+
 	for _, server := range stunServers {
 		parts := strings.Split(server, ":")
 		if len(parts) != 2 {
 			continue
 		}
 
-		cmd := exec.CommandContext(ctx, "nc", "-zvu", parts[0], parts[1], "-w", "1")
+		// Validate arguments
+		args := []string{"-zvu", parts[0], parts[1], "-w", "1"}
+		if err := security.ValidateArguments(args); err != nil {
+			continue
+		}
+
+		cmd := exec.CommandContext(ctx, "nc", args...)
 		if err := cmd.Run(); err == nil {
 			// STUN server is accessible - potential leak
 			return true
@@ -115,7 +128,22 @@ func (ks *KillSwitch) testWebRTCLeak(ctx context.Context) bool {
 
 // getVPNIP gets the current VPN IP address
 func (ks *KillSwitch) getVPNIP() string {
-	cmd := exec.Command("ip", "addr", "show", ks.vpnInterface)
+	// Validate command
+	if err := security.ValidateCommand("ip"); err != nil {
+		return ""
+	}
+
+	// Validate interface
+	if err := security.ValidateInterface(ks.vpnInterface); err != nil {
+		return ""
+	}
+
+	args := []string{"addr", "show", ks.vpnInterface}
+	if err := security.ValidateArguments(args); err != nil {
+		return ""
+	}
+
+	cmd := exec.Command("ip", args...)
 	output, err := cmd.Output()
 	if err != nil {
 		return ""

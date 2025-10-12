@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // GenerateServerCertificate generates a server certificate
@@ -68,6 +70,12 @@ func (ca *CertificateAuthority) GenerateServerCertificate(serverName string) (*C
 
 	// Write server private key
 	serverKeyPath := filepath.Join(ca.caDir, fmt.Sprintf("%s-key.pem", serverName))
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePathWithBase(serverKeyPath, ca.caDir); err != nil {
+		return nil, fmt.Errorf("invalid server key path: %w", err)
+	}
+
 	keyFile, err := os.OpenFile(serverKeyPath, os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create server key file: %w", err)
@@ -85,6 +93,12 @@ func (ca *CertificateAuthority) GenerateServerCertificate(serverName string) (*C
 
 	// Write server certificate
 	serverCertPath := filepath.Join(ca.caDir, fmt.Sprintf("%s-cert.pem", serverName))
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePathWithBase(serverCertPath, ca.caDir); err != nil {
+		return nil, fmt.Errorf("invalid server cert path: %w", err)
+	}
+
 	certFile, err := os.OpenFile(serverCertPath, os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create server certificate file: %w", err)
@@ -185,6 +199,12 @@ func (ca *CertificateAuthority) GenerateClientCertificate(req *ClientCertificate
 
 	// Write client private key
 	clientKeyPath := filepath.Join(ca.caDir, fmt.Sprintf("%s-key.pem", req.CommonName))
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePathWithBase(clientKeyPath, ca.caDir); err != nil {
+		return nil, fmt.Errorf("invalid client key path: %w", err)
+	}
+
 	keyFile, err := os.OpenFile(clientKeyPath, os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create client key file: %w", err)
@@ -202,6 +222,12 @@ func (ca *CertificateAuthority) GenerateClientCertificate(req *ClientCertificate
 
 	// Write client certificate
 	clientCertPath := filepath.Join(ca.caDir, fmt.Sprintf("%s-cert.pem", req.CommonName))
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePathWithBase(clientCertPath, ca.caDir); err != nil {
+		return nil, fmt.Errorf("invalid client cert path: %w", err)
+	}
+
 	certFile, err := os.OpenFile(clientCertPath, os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create client certificate file: %w", err)

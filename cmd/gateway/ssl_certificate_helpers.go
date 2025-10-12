@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // SSLCertificateHelper provides utility functions for SSL certificate operations
@@ -16,6 +18,11 @@ type SSLCertificateHelper struct{}
 
 // parseCertificateFile parses a certificate file and returns the x509 certificate
 func (h *SSLCertificateHelper) parseCertificateFile(certPath string) (*x509.Certificate, error) {
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(certPath); err != nil {
+		return nil, fmt.Errorf("cert path validation failed for '%s': %w", certPath, err)
+	}
+
 	// Read the certificate file with sudo if needed
 	var certData []byte
 	var err error
@@ -25,7 +32,18 @@ func (h *SSLCertificateHelper) parseCertificateFile(certPath string) (*x509.Cert
 	if err != nil {
 		// If permission denied, try with sudo
 		if os.IsPermission(err) {
-			cmd := exec.Command("sudo", "cat", certPath)
+			// Validate cat command
+			if err := security.ValidateCommand("cat"); err != nil {
+				return nil, fmt.Errorf("command validation failed: %w", err)
+			}
+
+			// Validate arguments
+			args := []string{"cat", certPath}
+			if err := security.ValidateArguments(args); err != nil {
+				return nil, fmt.Errorf("argument validation failed: %w", err)
+			}
+
+			cmd := exec.Command("sudo", args...)
 			certData, err = cmd.Output()
 			if err != nil {
 				return nil, fmt.Errorf("failed to read certificate file: %w", err)
@@ -82,7 +100,8 @@ func (h *SSLCertificateHelper) createWorkingDirectories() (string, string, strin
 
 	// Ensure working directories exist
 	for _, dir := range []string{certbotWorkDir, certbotConfigDir, certbotLogsDir} {
-		if err := os.MkdirAll(dir, 0755); err != nil {
+		// Certbot working directories - owner + group access
+		if err := os.MkdirAll(dir, 0750); err != nil {
 			return "", "", "", fmt.Errorf("failed to create directory %s: %w", dir, err)
 		}
 	}

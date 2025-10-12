@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // Config represents the agent configuration
@@ -197,6 +199,11 @@ func Load(configPath string) (*Config, error) {
 		return cfg, nil
 	}
 
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(configPath); err != nil {
+		return nil, fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
+	}
+
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file %s: %w", configPath, err)
@@ -219,7 +226,8 @@ func Load(configPath string) (*Config, error) {
 
 // Save saves configuration to file
 func (c *Config) Save(configPath string) error {
-	if err := os.MkdirAll(filepath.Dir(configPath), 0755); err != nil {
+	// Agent config directory - owner + group access
+	if err := os.MkdirAll(filepath.Dir(configPath), 0750); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
 

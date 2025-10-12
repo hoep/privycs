@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // InterfaceManager handles WireGuard interface creation and management
@@ -115,6 +116,22 @@ func (im *InterfaceManager) StartInterface(interfaceName string) error {
 		return fmt.Errorf("invalid interface name: %w", err)
 	}
 
+	// Validate wg-quick command
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return fmt.Errorf("interface validation failed: %w", err)
+	}
+
+	// Validate arguments
+	args := []string{"wg-quick", "up", interfaceName}
+	if err := security.ValidateArguments(args); err != nil {
+		return fmt.Errorf("argument validation failed: %w", err)
+	}
+
 	cmd := exec.Command("wg-quick", "up", interfaceName)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -128,6 +145,22 @@ func (im *InterfaceManager) StartInterface(interfaceName string) error {
 func (im *InterfaceManager) StopInterface(interfaceName string) error {
 	if err := im.validateInterfaceName(interfaceName); err != nil {
 		return fmt.Errorf("invalid interface name: %w", err)
+	}
+
+	// Validate wg-quick command
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return fmt.Errorf("interface validation failed: %w", err)
+	}
+
+	// Validate arguments
+	args := []string{"wg-quick", "down", interfaceName}
+	if err := security.ValidateArguments(args); err != nil {
+		return fmt.Errorf("argument validation failed: %w", err)
 	}
 
 	cmd := exec.Command("wg-quick", "down", interfaceName)
@@ -173,6 +206,22 @@ func (im *InterfaceManager) DeleteInterface(interfaceName string) error {
 func (im *InterfaceManager) GetInterfaceStatus(interfaceName string) (*entities.InterfaceStatusInfo, error) {
 	if err := im.validateInterfaceName(interfaceName); err != nil {
 		return nil, fmt.Errorf("invalid interface name: %w", err)
+	}
+
+	// Validate wg command
+	if err := security.ValidateCommand("wg"); err != nil {
+		return nil, fmt.Errorf("command validation failed: %w", err)
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return nil, fmt.Errorf("interface validation failed: %w", err)
+	}
+
+	// Validate arguments
+	args := []string{"wg", "show", interfaceName}
+	if err := security.ValidateArguments(args); err != nil {
+		return nil, fmt.Errorf("argument validation failed: %w", err)
 	}
 
 	// Check if interface exists in system
@@ -458,13 +507,28 @@ func (im *InterfaceManager) getConfigFilePath(interfaceName string) string {
 func (im *InterfaceManager) enableInterface(interfaceName string) error {
 	serviceName := fmt.Sprintf("wg-quick@%s", interfaceName)
 
+	// Validate systemctl command
+	if err := security.ValidateCommand("systemctl"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+
 	// Enable service
+	enableArgs := []string{"systemctl", "enable", serviceName}
+	if err := security.ValidateArguments(enableArgs); err != nil {
+		return fmt.Errorf("argument validation failed for enable: %w", err)
+	}
+
 	cmd := exec.Command("systemctl", "enable", serviceName)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to enable service %s: %v, output: %s", serviceName, err, string(output))
 	}
 
 	// Start service
+	startArgs := []string{"systemctl", "start", serviceName}
+	if err := security.ValidateArguments(startArgs); err != nil {
+		return fmt.Errorf("argument validation failed for start: %w", err)
+	}
+
 	cmd = exec.Command("systemctl", "start", serviceName)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to start service %s: %v, output: %s", serviceName, err, string(output))
@@ -477,7 +541,17 @@ func (im *InterfaceManager) enableInterface(interfaceName string) error {
 func (im *InterfaceManager) disableInterface(interfaceName string) error {
 	serviceName := fmt.Sprintf("wg-quick@%s", interfaceName)
 
+	// Validate systemctl command
+	if err := security.ValidateCommand("systemctl"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+
 	// Stop service
+	stopArgs := []string{"systemctl", "stop", serviceName}
+	if err := security.ValidateArguments(stopArgs); err != nil {
+		return fmt.Errorf("argument validation failed for stop: %w", err)
+	}
+
 	cmd := exec.Command("systemctl", "stop", serviceName)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Don't fail if service is already stopped
@@ -487,6 +561,11 @@ func (im *InterfaceManager) disableInterface(interfaceName string) error {
 	}
 
 	// Disable service
+	disableArgs := []string{"systemctl", "disable", serviceName}
+	if err := security.ValidateArguments(disableArgs); err != nil {
+		return fmt.Errorf("argument validation failed for disable: %w", err)
+	}
+
 	cmd = exec.Command("systemctl", "disable", serviceName)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Don't fail if service is already disabled

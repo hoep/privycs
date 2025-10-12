@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // PrivycsConfig represents the main configuration structure
@@ -88,6 +90,12 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 	}
 
 	configPath := getConfigPath()
+
+	// Validate path to prevent directory traversal
+	if err := security.ValidatePath(configPath); err != nil {
+		return nil, fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
+	}
+
 	data, err := ioutil.ReadFile(configPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file %s: %w", configPath, err)
@@ -174,6 +182,11 @@ func loadNetworkConstants() ([]string, error) {
 
 	for _, path := range configPaths {
 		if _, statErr := os.Stat(path); statErr == nil {
+			// Validate path to prevent directory traversal
+			if verr := security.ValidatePath(path); verr != nil {
+				continue // Skip invalid paths
+			}
+
 			data, err = ioutil.ReadFile(path)
 			if err == nil {
 				break

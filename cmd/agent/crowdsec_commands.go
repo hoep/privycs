@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // crowdsecBlockIP blocks an IP address using CrowdSec cscli
@@ -56,16 +58,53 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 	// Build cscli command
 	// For permanent: cscli decisions add --ip 1.2.3.4 --type ban --duration 876000h --reason "Manual block"
 	// For temporary: cscli decisions add --ip 1.2.3.4 --type ban --duration 4h --reason "Manual block"
+
+	// Validate cscli command
+	if err := security.ValidateCommand("cscli"); err != nil {
+		log.Printf("[ERROR] CrowdSec command validation failed: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	// Validate IP address
+	if err := security.ValidateIPAddress(ipAddress); err != nil {
+		log.Printf("[ERROR] Invalid IP address %s: %v", ipAddress, err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid IP address: %v", err),
+		}
+	}
+
+	// Validate sudo command
+	if err := security.ValidateCommand("sudo"); err != nil {
+		log.Printf("[ERROR] sudo command validation failed: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("sudo validation failed: %v", err),
+		}
+	}
+
 	cmdArgs := []string{
-		"decisions", "add",
+		"cscli", "decisions", "add",
 		"--ip", ipAddress,
 		"--type", decisionType,
 		"--duration", duration,
 		"--reason", reason,
 	}
 
+	// Validate all arguments
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		log.Printf("[ERROR] CrowdSec argument validation failed: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
 	// Execute cscli command
-	cmd := exec.Command("sudo", append([]string{"cscli"}, cmdArgs...)...)
+	cmd := exec.Command("sudo", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		log.Printf("[ERROR] CrowdSec block failed for IP %s: %v - %s", ipAddress, err, string(output))
@@ -112,13 +151,50 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 
 	// Build cscli command
 	// cscli decisions delete --ip 1.2.3.4
+
+	// Validate cscli command
+	if err := security.ValidateCommand("cscli"); err != nil {
+		log.Printf("[ERROR] CrowdSec command validation failed: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	// Validate IP address
+	if err := security.ValidateIPAddress(ipAddress); err != nil {
+		log.Printf("[ERROR] Invalid IP address %s: %v", ipAddress, err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid IP address: %v", err),
+		}
+	}
+
+	// Validate sudo command
+	if err := security.ValidateCommand("sudo"); err != nil {
+		log.Printf("[ERROR] sudo command validation failed: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("sudo validation failed: %v", err),
+		}
+	}
+
 	cmdArgs := []string{
-		"decisions", "delete",
+		"cscli", "decisions", "delete",
 		"--ip", ipAddress,
 	}
 
+	// Validate all arguments
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		log.Printf("[ERROR] CrowdSec argument validation failed: %v", err)
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
 	// Execute cscli command
-	cmd := exec.Command("sudo", append([]string{"cscli"}, cmdArgs...)...)
+	cmd := exec.Command("sudo", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Check if error is "no decision found" - this is not a failure
@@ -628,6 +704,16 @@ func installCrowdSecDebian() error {
 	}
 
 	for _, cmdArgs := range commands {
+		// Validate command
+		if err := security.ValidateCommand(cmdArgs[0]); err != nil {
+			return fmt.Errorf("command validation failed for %s: %w", cmdArgs[0], err)
+		}
+
+		// Validate arguments
+		if err := security.ValidateArguments(cmdArgs); err != nil {
+			return fmt.Errorf("argument validation failed: %w", err)
+		}
+
 		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("command failed: %v - %s", err, string(output))
@@ -648,6 +734,16 @@ func installCrowdSecRedHat() error {
 	}
 
 	for _, cmdArgs := range commands {
+		// Validate command
+		if err := security.ValidateCommand(cmdArgs[0]); err != nil {
+			return fmt.Errorf("command validation failed for %s: %w", cmdArgs[0], err)
+		}
+
+		// Validate arguments
+		if err := security.ValidateArguments(cmdArgs); err != nil {
+			return fmt.Errorf("argument validation failed: %w", err)
+		}
+
 		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("command failed: %v - %s", err, string(output))

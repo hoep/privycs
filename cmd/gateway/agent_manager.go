@@ -12,33 +12,47 @@ import (
 
 // RegisterAgent adds a new agent connection
 func (g *Gateway) RegisterAgent(agent *AgentConnection) {
-	g.agentsMutex.Lock()
-	defer g.agentsMutex.Unlock()
+	var isNewAgent bool
 
-	// Check if agent is already registered
-	oldAgent, alreadyRegistered := g.agents[agent.ID]
+	func() {
+		g.agentsMutex.Lock()
+		defer g.agentsMutex.Unlock()
 
-	// If there's an old connection, close it gracefully before replacing
-	if alreadyRegistered && oldAgent != nil && oldAgent.Conn != nil {
-		logger.Debug("Closing old connection for agent %s before registering new one", agent.ID)
-		oldAgent.Conn.Close()
-	}
+		// Check if agent is already registered
+		oldAgent, alreadyRegistered := g.agents[agent.ID]
 
-	g.agents[agent.ID] = agent
-
-	// Only log connection event if this is a new agent (not a re-auth)
-	if !alreadyRegistered {
-		// Enhanced event logging for agent registration
-		logger.LogAgentConnected(agent.ID, agent.Location, "unknown")
-		logger.Debug("Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
-
-		// Log system activity event for agent connection
-		g.LogAgentConnected(agent.ID, agent.Location)
-
-		// Update SystemMetricsChecker with new agent count
-		if g.systemMetricsChecker != nil {
-			g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
+		// If there's an old connection, close it gracefully before replacing
+		if alreadyRegistered && oldAgent != nil && oldAgent.Conn != nil {
+			logger.Debug("Closing old connection for agent %s before registering new one", agent.ID)
+			oldAgent.Conn.Close()
 		}
+
+		g.agents[agent.ID] = agent
+		isNewAgent = !alreadyRegistered
+
+		// Only log connection event if this is a new agent (not a re-auth)
+		if isNewAgent {
+			// Enhanced event logging for agent registration
+			logger.LogAgentConnected(agent.ID, agent.Location, "unknown")
+			logger.Debug("Agent registered - ID=%s, Total agents=%d", agent.ID, len(g.agents))
+
+			// Log system activity event for agent connection
+			g.LogAgentConnected(agent.ID, agent.Location)
+
+			// Update SystemMetricsChecker with new agent count
+			if g.systemMetricsChecker != nil {
+				g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
+			}
+		} else {
+			// Agent re-authenticating or updating connection
+			logger.Debug("Agent re-registered (already connected) - ID=%s", agent.ID)
+		}
+	}()
+
+	// Broadcast and send configs AFTER mutex is unlocked to avoid deadlock
+	if isNewAgent {
+		// Broadcast server count update to frontend clients
+		g.broadcastServerCount()
 
 		// Distribute encryption key to newly registered agent with delay
 		// to ensure connection is fully established
@@ -50,9 +64,6 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 			time.Sleep(100 * time.Millisecond)
 			g.sendConfigBaselinesToAgent(agent)
 		}()
-	} else {
-		// Agent re-authenticating or updating connection
-		logger.Debug("Agent re-registered (already connected) - ID=%s", agent.ID)
 	}
 }
 
@@ -174,6 +185,9 @@ func (g *Gateway) UnregisterAgent(agentID string) {
 		if g.systemMetricsChecker != nil {
 			g.systemMetricsChecker.UpdateConnectedAgents(len(g.agents))
 		}
+
+		// Broadcast server count update to frontend clients
+		g.broadcastServerCount()
 	}
 }
 
