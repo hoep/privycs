@@ -66,7 +66,10 @@ func (w *WebSocketAgent) GetFirewallDriftCheckInterval() time.Duration {
 // UpdateRuntimeConfig updates the agent's runtime configuration from Gateway
 func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval time.Duration) {
 	w.runtimeConfigMutex.Lock()
-	defer w.runtimeConfigMutex.Unlock()
+	oldCrowdSecInterval := time.Duration(0)
+	if w.runtimeConfig != nil {
+		oldCrowdSecInterval = w.runtimeConfig.CrowdSecReportInterval
+	}
 
 	if w.runtimeConfig == nil {
 		w.runtimeConfig = &AgentRuntimeConfig{}
@@ -76,9 +79,21 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval,
 	w.runtimeConfig.WireguardMonitorInterval = wireguardInterval
 	w.runtimeConfig.CrowdSecReportInterval = crowdsecInterval
 	w.runtimeConfig.FirewallDriftCheckInterval = firewallInterval
+	w.runtimeConfigMutex.Unlock()
 
 	log.Printf("[INFO] Runtime config updated: Metrics=%v, WireGuard=%v, CrowdSec=%v, Firewall=%v",
 		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+
+	// Notify CrowdSec reporter if interval changed
+	log.Printf("[DEBUG] Checking CrowdSec reporter notification: reporter=%v, oldInterval=%v, newInterval=%v", w.crowdsecReporter != nil, oldCrowdSecInterval, crowdsecInterval)
+	if w.crowdsecReporter != nil && crowdsecInterval != oldCrowdSecInterval {
+		log.Printf("[INFO] Notifying CrowdSec reporter of interval change: %v -> %v", oldCrowdSecInterval, crowdsecInterval)
+		w.crowdsecReporter.UpdateInterval(crowdsecInterval)
+	} else if w.crowdsecReporter == nil {
+		log.Printf("[DEBUG] CrowdSec reporter is nil, cannot notify")
+	} else if crowdsecInterval == oldCrowdSecInterval {
+		log.Printf("[DEBUG] CrowdSec interval unchanged (%v), no notification needed", crowdsecInterval)
+	}
 }
 
 // Start starts the WebSocket agent

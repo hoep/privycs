@@ -138,11 +138,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { apiRequest } from '@/config/api'
+import { useWebSocket } from '@/composables/useWebSocket'
 import {
   HomeIcon,
   ServerIcon,
@@ -326,7 +327,7 @@ const loadPeerCount = async () => {
 
 const navigationItems = computed(() => [
   {
-    name: 'Home',
+    name: 'Dashboard',
     to: '/dashboard',
     icon: HomeIcon,
   },
@@ -431,6 +432,27 @@ onMounted(() => {
   loadPeerCount()
   loadSecurityAlertsCount()
   loadActiveBansCount()
+
+  // Subscribe to real-time alert count updates via WebSocket
+  const { on } = useWebSocket()
+  const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      securityAlertsCount.value = data.count
+    }
+  })
+
+  // Subscribe to real-time active bans count updates
+  const unsubscribeBanCount = on('security_ban_count_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      activeBansCount.value = data.count
+    }
+  })
+
+  // Cleanup on unmount
+  onUnmounted(() => {
+    unsubscribeAlertCount()
+    unsubscribeBanCount()
+  })
 })
 
 // Watch for authentication changes

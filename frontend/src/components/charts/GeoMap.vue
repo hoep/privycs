@@ -1,0 +1,660 @@
+<template>
+  <div class="space-y-6">
+    <!-- Header with Filters -->
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
+          {{ selectedDataType === 'bans' ? 'Global Ban Distribution' : 'Global Alerts Distribution' }}
+        </h2>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          {{ selectedDataType === 'bans' ? 'Geographic distribution of banned IPs across all agents' : 'Geographic distribution of suspicious IPs across all agents' }}
+        </p>
+      </div>
+      <div class="flex items-center space-x-3">
+        <!-- Data Type Filter -->
+        <div class="flex items-center space-x-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-1">
+          <button
+            v-for="type in dataTypes"
+            :key="type.value"
+            @click="selectDataType(type.value)"
+            :disabled="isLoading"
+            :class="[
+              selectedDataType === type.value
+                ? 'bg-blue-600 text-white font-semibold'
+                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+              'px-4 py-1.5 text-sm rounded-md transition-all disabled:opacity-50'
+            ]"
+          >
+            {{ type.label }}
+          </button>
+        </div>
+
+        <!-- Time Range Filter -->
+        <div class="flex items-center space-x-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-1">
+          <button
+            v-for="range in timeRanges"
+            :key="range.value"
+            @click="selectTimeRange(range.value)"
+            :disabled="isLoading"
+            :class="[
+              selectedTimeRange === range.value
+                ? 'bg-red-600 text-white font-semibold'
+                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+              'px-3 py-1.5 text-sm rounded-md transition-all disabled:opacity-50'
+            ]"
+          >
+            {{ range.label }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <!-- Total Bans/Alerts -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                {{ selectedDataType === 'bans' ? 'Total Bans' : 'Total Alerts' }}
+              </p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ totalBans }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">In selected time range</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+      </div>
+
+      <!-- Countries -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Countries</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ totalCountries }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">With security events</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+      </div>
+
+      <!-- Top Country -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Top Country</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ topCountry.name || '-' }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-yellow-600 dark:text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ topCountry.count || 0 }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-yellow-500 to-yellow-600"></div>
+      </div>
+
+      <!-- Unique IPs -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Unique IPs</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ uniqueIPs }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                <svg class="h-7 w-7 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+      </div>
+    </div>
+
+    <!-- Map Container -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div v-if="isLoading" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
+        <div class="text-center">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mx-auto"></div>
+          <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading geographic data...</p>
+        </div>
+      </div>
+      <div v-else-if="hasError" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
+        <div class="text-center">
+          <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">Failed to load geographic data</p>
+        </div>
+      </div>
+      <div v-else ref="chartRef" class="w-full" style="height: 70vh; min-height: 500px;"></div>
+    </div>
+
+    <!-- Top Countries List -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        {{ selectedDataType === 'bans' ? 'Top 10 Countries by Bans' : 'Top 10 Countries by Alerts' }}
+      </h3>
+      <div v-if="topCountriesList.length > 0" class="space-y-3">
+        <div v-for="(country, index) in topCountriesList" :key="country.name" class="flex items-center">
+          <div class="flex items-center space-x-3 flex-1">
+            <span class="text-sm font-medium text-gray-500 dark:text-gray-400 w-6">{{ index + 1 }}.</span>
+            <FlagIcon :country-code="country.code" size="md" />
+            <span class="text-sm font-medium text-gray-900 dark:text-white">{{ country.name }}</span>
+          </div>
+          <div class="flex items-center space-x-4">
+            <div class="w-32 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+              <div
+                class="bg-gradient-to-r from-yellow-500 to-red-600 h-2 rounded-full transition-all duration-500"
+                :style="{ width: country.percentage + '%' }"
+              ></div>
+            </div>
+            <span class="text-sm font-semibold text-gray-900 dark:text-white w-16 text-right">{{ country.count }}</span>
+          </div>
+        </div>
+      </div>
+      <div v-else class="text-center py-8">
+        <p class="text-sm text-gray-500 dark:text-gray-400">No ban data available for the selected time range</p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import * as echarts from 'echarts'
+import { apiRequest } from '@/config/api'
+import { useGeolocation } from '@/composables/useGeolocation'
+import { useTheme } from '@/composables/useTheme'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
+
+interface GeoBanData {
+  country: string
+  country_code: string
+  count: number
+  latitude: number
+  longitude: number
+  ips: string[]
+}
+
+const props = defineProps<{
+  serverId?: string // Optional - if provided, shows data for single server, otherwise all servers
+}>()
+
+const { isDark } = useTheme()
+const { batchLookupIPs } = useGeolocation()
+
+const chartRef = ref<HTMLElement | null>(null)
+let chartInstance: echarts.ECharts | null = null
+
+const isLoading = ref(true)
+const hasError = ref(false)
+const selectedDataType = ref('bans')
+const selectedTimeRange = ref('1w')
+const geoBanData = ref<GeoBanData[]>([])
+
+const dataTypes = [
+  { label: 'Bans', value: 'bans' },
+  { label: 'Alerts', value: 'alerts' }
+]
+
+const timeRanges = [
+  { label: '1H', value: '1h' },
+  { label: '1D', value: '1d' },
+  { label: '1W', value: '1w' },
+  { label: '1M', value: '1m' },
+  { label: '1Y', value: '1y' }
+]
+
+// Computed statistics
+const totalBans = computed(() => {
+  return geoBanData.value.reduce((sum, item) => sum + item.count, 0)
+})
+
+const totalCountries = computed(() => {
+  return new Set(geoBanData.value.map(item => item.country_code)).size
+})
+
+const uniqueIPs = computed(() => {
+  const allIPs = new Set<string>()
+  geoBanData.value.forEach(item => {
+    item.ips.forEach(ip => allIPs.add(ip))
+  })
+  return allIPs.size
+})
+
+const topCountry = computed(() => {
+  if (geoBanData.value.length === 0) return { name: null, count: 0 }
+
+  const countryTotals = new Map<string, { name: string, count: number }>()
+  geoBanData.value.forEach(item => {
+    const existing = countryTotals.get(item.country_code) || { name: item.country, count: 0 }
+    existing.count += item.count
+    countryTotals.set(item.country_code, existing)
+  })
+
+  const sortedCountries = Array.from(countryTotals.values()).sort((a, b) => b.count - a.count)
+  return sortedCountries[0] || { name: null, count: 0 }
+})
+
+const topCountriesList = computed(() => {
+  const countryTotals = new Map<string, { name: string, code: string, count: number }>()
+
+  geoBanData.value.forEach(item => {
+    const existing = countryTotals.get(item.country_code) || {
+      name: item.country,
+      code: item.country_code,
+      count: 0
+    }
+    existing.count += item.count
+    countryTotals.set(item.country_code, existing)
+  })
+
+  const sortedCountries = Array.from(countryTotals.values()).sort((a, b) => b.count - a.count).slice(0, 10)
+  const maxCount = sortedCountries[0]?.count || 1
+
+  return sortedCountries.map(country => ({
+    ...country,
+    percentage: (country.count / maxCount) * 100
+  }))
+})
+
+// Load ban/alert data with geolocation
+const loadBanData = async () => {
+  isLoading.value = true
+  hasError.value = false
+
+  try {
+    // Calculate time range
+    const now = new Date()
+    let startTime: Date
+
+    switch (selectedTimeRange.value) {
+      case '1h':
+        startTime = new Date(now.getTime() - 60 * 60 * 1000)
+        break
+      case '1d':
+        startTime = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+        break
+      case '1w':
+        startTime = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+        break
+      case '1m':
+        startTime = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+        break
+      case '1y':
+        startTime = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000)
+        break
+      default:
+        startTime = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+    }
+
+    // Load servers
+    const servers = await apiRequest('/api/servers')
+    if (!servers || servers.length === 0) {
+      geoBanData.value = []
+      return
+    }
+
+    // Filter servers if serverId is provided
+    const targetServers = props.serverId
+      ? servers.filter(s => s.id === props.serverId)
+      : servers
+
+    // Collect all IPs from all agents with their counts
+    const ipCounts = new Map<string, number>()
+
+    if (selectedDataType.value === 'bans') {
+      // Load Bans
+      for (const server of targetServers) {
+        try {
+          // Load CrowdSec decisions (bans)
+          const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/decisions`)
+
+          if (response.success && response.decisions) {
+            response.decisions.forEach((decision: any) => {
+              if (!decision.ip_address) return
+
+              // Check if ban is within time range
+              const banTime = decision.created_at ? new Date(decision.created_at) : null
+              if (banTime && banTime >= startTime) {
+                const currentCount = ipCounts.get(decision.ip_address) || 0
+                ipCounts.set(decision.ip_address, currentCount + 1)
+              }
+            })
+          }
+        } catch (error) {
+          console.error(`Failed to load decisions for agent ${server.id}:`, error)
+        }
+      }
+    } else {
+      // Load Alerts
+      for (const server of targetServers) {
+        try {
+          // Load CrowdSec alerts
+          const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=1000`)
+
+          if (response.success && response.alerts) {
+            response.alerts.forEach((alert: any) => {
+              if (!alert.ip_address) return
+
+              // Check if alert is within time range
+              const alertTime = alert.created_at ? new Date(alert.created_at) : null
+              if (alertTime && alertTime >= startTime) {
+                const currentCount = ipCounts.get(alert.ip_address) || 0
+                ipCounts.set(alert.ip_address, currentCount + 1)
+              }
+            })
+          }
+        } catch (error) {
+          console.error(`Failed to load alerts for agent ${server.id}:`, error)
+        }
+      }
+    }
+
+    // Get unique IPs
+    const uniqueIPsList = Array.from(ipCounts.keys())
+
+    if (uniqueIPsList.length === 0) {
+      geoBanData.value = []
+      return
+    }
+
+    // Batch lookup geolocation for all IPs
+    const geoResults = await batchLookupIPs(uniqueIPsList)
+
+    // Aggregate by location (group by coordinates rounded to ~100km)
+    const locationMap = new Map<string, GeoBanData>()
+
+    geoResults.forEach((geoData, ip) => {
+      if (!geoData || !geoData.latitude || !geoData.longitude) return
+
+      // Round coordinates to ~1 degree (~100km)
+      const roundedLat = Math.round(geoData.latitude)
+      const roundedLng = Math.round(geoData.longitude)
+      const locationKey = `${geoData.country_code}_${roundedLat}_${roundedLng}`
+
+      const existing = locationMap.get(locationKey)
+      const banCount = ipCounts.get(ip) || 1
+
+      if (existing) {
+        existing.count += banCount
+        existing.ips.push(ip)
+      } else {
+        locationMap.set(locationKey, {
+          country: geoData.country,
+          country_code: geoData.country_code,
+          count: banCount,
+          latitude: geoData.latitude,
+          longitude: geoData.longitude,
+          ips: [ip]
+        })
+      }
+    })
+
+    geoBanData.value = Array.from(locationMap.values())
+  } catch (error) {
+    console.error('Failed to load ban data:', error)
+    hasError.value = true
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Create ECharts map
+const createChart = async () => {
+  if (!chartRef.value) return
+
+  await nextTick()
+
+  // Dispose existing chart
+  if (chartInstance) {
+    chartInstance.dispose()
+    chartInstance = null
+  }
+
+  // Initialize chart with container size
+  chartInstance = echarts.init(chartRef.value, isDark.value ? 'dark' : undefined)
+
+  // Aggregate data by country for choropleth
+  const countryData = new Map<string, number>()
+  geoBanData.value.forEach(item => {
+    const existing = countryData.get(item.country) || 0
+    countryData.set(item.country, existing + item.count)
+  })
+
+  const countryMapData = Array.from(countryData.entries()).map(([name, value]) => ({
+    name,
+    value
+  }))
+
+  // Prepare scatter data (bubbles at coordinates)
+  const dataLabel = selectedDataType.value === 'bans' ? 'bans' : 'alerts'
+  const scatterData = geoBanData.value.map(item => ({
+    name: `${item.country} - ${item.count} ${dataLabel}`,
+    value: [item.longitude, item.latitude, item.count]
+  }))
+
+  const maxBans = Math.max(...geoBanData.value.map(d => d.count), 1)
+  const minBans = Math.min(...geoBanData.value.map(d => d.count), 0)
+
+  const option: echarts.EChartsOption = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: any) => {
+        const label = selectedDataType.value === 'bans' ? 'Bans' : 'Alerts'
+        if (params.seriesType === 'scatter') {
+          return `${params.data.name}`
+        } else if (params.seriesType === 'map') {
+          return `${params.name}<br/>Total ${label}: ${params.value || 0}`
+        }
+        return params.name
+      },
+      backgroundColor: isDark.value ? 'rgba(0, 0, 0, 0.9)' : 'rgba(255, 255, 255, 0.9)',
+      borderColor: isDark.value ? '#444' : '#ddd',
+      textStyle: {
+        color: isDark.value ? '#fff' : '#333'
+      }
+    },
+    visualMap: [
+      {
+        // For scatter bubbles
+        show: false,
+        seriesIndex: 0,
+        min: minBans,
+        max: maxBans,
+        dimension: 2,
+        inRange: {
+          symbolSize: [10, 50]
+        }
+      },
+      {
+        // For country coloring
+        left: 'left',
+        bottom: '20px',
+        seriesIndex: 1,
+        min: 0,
+        max: Math.max(...Array.from(countryData.values()), 1),
+        text: ['High', 'Low'],
+        calculable: true,
+        inRange: {
+          color: ['#FEF3C7', '#FCD34D', '#FBBF24', '#F59E0B', '#EF4444', '#DC2626'] // Yellow to Red
+        },
+        textStyle: {
+          color: isDark.value ? '#9CA3AF' : '#6B7280'
+        }
+      }
+    ],
+    geo: {
+      map: 'world',
+      roam: true,
+      itemStyle: {
+        areaColor: isDark.value ? '#4B5563' : '#F3F4F6', // Hellgrau im Dark Mode, Standard im Light Mode
+        borderColor: isDark.value ? '#6B7280' : '#D1D5DB'
+      },
+      emphasis: {
+        itemStyle: {
+          areaColor: isDark.value ? '#6B7280' : '#E5E7EB'
+        },
+        label: {
+          show: false
+        }
+      },
+      label: {
+        show: false
+      }
+    },
+    series: [
+      {
+        name: 'Regional Bans',
+        type: 'scatter',
+        coordinateSystem: 'geo',
+        data: scatterData,
+        symbolSize: (val: any) => {
+          const count = val[2]
+          const size = 10 + (count / maxBans) * 40
+          return Math.min(Math.max(size, 10), 50)
+        },
+        itemStyle: {
+          color: 'rgba(239, 68, 68, 0.8)', // Red with transparency
+          shadowBlur: 10,
+          shadowColor: 'rgba(239, 68, 68, 0.5)'
+        },
+        emphasis: {
+          itemStyle: {
+            color: 'rgba(220, 38, 38, 1)',
+            shadowBlur: 20,
+            shadowColor: 'rgba(220, 38, 38, 0.8)'
+          }
+        }
+      },
+      {
+        name: 'Country Bans',
+        type: 'map',
+        geoIndex: 0,
+        data: countryMapData,
+        emphasis: {
+          label: {
+            show: true,
+            color: isDark.value ? '#fff' : '#000'
+          }
+        }
+      }
+    ]
+  }
+
+  chartInstance.setOption(option)
+}
+
+// Data type selection
+const selectDataType = async (type: string) => {
+  selectedDataType.value = type
+  await loadBanData()
+  await createChart()
+}
+
+// Time range selection
+const selectTimeRange = async (range: string) => {
+  selectedTimeRange.value = range
+  await loadBanData()
+  await createChart()
+}
+
+// Handle theme changes
+watch(isDark, async () => {
+  await createChart()
+})
+
+// Handle window resize
+const handleResize = () => {
+  if (chartInstance) {
+    chartInstance.resize()
+  }
+}
+
+// Wait for container to have valid dimensions
+const waitForContainerDimensions = async (): Promise<void> => {
+  return new Promise((resolve) => {
+    const checkDimensions = () => {
+      if (chartRef.value) {
+        const { offsetWidth, offsetHeight } = chartRef.value
+        console.log('[GeoMap] Checking dimensions:', { width: offsetWidth, height: offsetHeight })
+
+        // Only proceed when container has non-zero dimensions
+        if (offsetWidth > 0 && offsetHeight > 0) {
+          console.log('[GeoMap] Container ready with dimensions:', { width: offsetWidth, height: offsetHeight })
+          resolve()
+        } else {
+          // Keep checking until dimensions are valid
+          requestAnimationFrame(checkDimensions)
+        }
+      } else {
+        // Container ref not available yet, check again
+        requestAnimationFrame(checkDimensions)
+      }
+    }
+    checkDimensions()
+  })
+}
+
+onMounted(async () => {
+  // Register world map dynamically
+  try {
+    await import('echarts-countries-js/echarts-countries-js/world')
+  } catch (error) {
+    console.error('Failed to load world map:', error)
+    hasError.value = true
+    return
+  }
+
+  // Load data first
+  await loadBanData()
+
+  // Wait for Vue to finish rendering the DOM
+  await nextTick()
+
+  // Wait for container to have actual dimensions before creating chart
+  await waitForContainerDimensions()
+
+  // Now create the chart with proper dimensions
+  await createChart()
+
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  if (chartInstance) {
+    chartInstance.dispose()
+    chartInstance = null
+  }
+  window.removeEventListener('resize', handleResize)
+})
+</script>

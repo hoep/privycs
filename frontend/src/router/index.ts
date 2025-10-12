@@ -232,6 +232,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Security'
     }
   },
+  // Security Alerts
+  {
+    path: '/alerts',
+    name: 'Alerts',
+    component: () => import('@/views/AlertsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Security Alerts'
+    }
+  },
   // Settings (Unified Settings)
   {
     path: '/settings',
@@ -273,6 +283,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-email',
             component: () => import('@/views/settings/EmailSettings.vue'),
             meta: { requiresAuth: true, title: 'Email & SMTP Configuration' }
+          },
+          {
+            path: 'tools',
+            name: 'settings-tools',
+            component: () => import('@/views/settings/ToolsSettings.vue'),
+            meta: { requiresAuth: true, title: 'Tools' }
           }
         ]
       }

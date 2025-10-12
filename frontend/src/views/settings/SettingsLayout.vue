@@ -35,7 +35,8 @@ import {
   LockClosedIcon,
   Cog6ToothIcon,
   ShieldCheckIcon,
-  EnvelopeIcon
+  EnvelopeIcon,
+  WrenchScrewdriverIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -62,6 +63,12 @@ const sections = [
     name: 'Email & SMTP',
     icon: EnvelopeIcon,
     to: '/settings/email'
+  },
+  {
+    id: 'tools',
+    name: 'Tools',
+    icon: WrenchScrewdriverIcon,
+    to: '/settings/tools'
   }
 ]
 </script>

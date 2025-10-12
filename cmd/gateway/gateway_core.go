@@ -31,9 +31,11 @@ func (g *Gateway) Start() error {
 	g.registerServiceRoutes(router, authMiddleware)
 	g.registerAgentConfigRoutes(router, authMiddleware)
 	g.registerCrowdSecRoutes(router, authMiddleware)
+	registerGeolocationRoutes(router, g, authMiddleware)
 
 	log.Println("Configuration API endpoints registered")
 	log.Println("CrowdSec API endpoints registered")
+	log.Println("Geolocation API endpoints registered")
 
 	// CORS is handled by nginx reverse proxy
 	// No need for CORS middleware in the gateway

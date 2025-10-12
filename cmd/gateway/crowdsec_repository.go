@@ -132,6 +132,16 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 		durationInterval = &interval
 	}
 
+	// Handle empty json.RawMessage - PostgreSQL needs NULL, not empty byte slice
+	var metadataValue interface{} = decision.Metadata
+	if len(decision.Metadata) == 0 {
+		metadataValue = nil // Send NULL instead of empty byte slice
+	}
+
+	// Debug: Log what we're about to insert
+	fmt.Printf("[DEBUG] CreateDecision - IP: %s, Type: %s, Origin: %s, Metadata len: %d, Metadata: %s, sending NULL: %v\n",
+		decision.IPAddress.String(), decision.DecisionType, decision.Origin, len(decision.Metadata), string(decision.Metadata), metadataValue == nil)
+
 	err := r.getDB().QueryRow(
 		query,
 		decision.AgentID,
@@ -145,7 +155,7 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 		durationInterval,
 		decision.ExpiresAt,
 		decision.Reason,
-		decision.Metadata,
+		metadataValue,
 		decision.CreatedBy,
 	).Scan(&decision.ID, &decision.CreatedAt, &decision.UpdatedAt)
 
@@ -178,11 +188,12 @@ func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecis
 		var d CrowdSecDecision
 		var ipStr string
 		var durationStr *string
+		var metadataBytes []byte
 
 		err := rows.Scan(
 			&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.DecisionType, &d.Origin,
 			&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
-			&d.DeletedAt, &d.IsActive, &d.Reason, &d.Metadata, &d.CreatedBy, &d.UpdatedAt,
+			&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan decision: %w", err)
@@ -192,6 +203,11 @@ func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecis
 		if durationStr != nil {
 			duration, _ := time.ParseDuration(*durationStr)
 			d.Duration = &duration
+		}
+
+		// Convert NULL-safe byte slice to json.RawMessage
+		if len(metadataBytes) > 0 {
+			d.Metadata = json.RawMessage(metadataBytes)
 		}
 
 		decisions = append(decisions, d)
@@ -215,11 +231,12 @@ func (r *CrowdSecRepository) GetDecisionByIP(agentID string, ipAddress net.IP) (
 	var d CrowdSecDecision
 	var ipStr string
 	var durationStr *string
+	var metadataBytes []byte
 
 	err := r.getDB().QueryRow(query, agentID, ipAddress.String()).Scan(
 		&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.DecisionType, &d.Origin,
 		&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
-		&d.DeletedAt, &d.IsActive, &d.Reason, &d.Metadata, &d.CreatedBy, &d.UpdatedAt,
+		&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
 	)
 
 	if err == sql.ErrNoRows {
@@ -227,6 +244,11 @@ func (r *CrowdSecRepository) GetDecisionByIP(agentID string, ipAddress net.IP) (
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get decision by IP: %w", err)
+	}
+
+	// Convert NULL-safe byte slice to json.RawMessage
+	if len(metadataBytes) > 0 {
+		d.Metadata = json.RawMessage(metadataBytes)
 	}
 
 	d.IPAddress = net.ParseIP(ipStr)
@@ -259,6 +281,62 @@ func (r *CrowdSecRepository) DeleteDecision(agentID string, ipAddress net.IP) er
 }
 
 // ExpireDecisions marks expired decisions as inactive
+// GetExpiredDecisions returns decisions that are expired (for broadcasting before deletion)
+func (r *CrowdSecRepository) GetExpiredDecisions() ([]CrowdSecDecision, error) {
+	query := `
+		SELECT id, agent_id, decision_id, ip_address, decision_type, origin, scenario, scope,
+		       value, duration, created_at, expires_at, deleted_at, is_active, reason, metadata, created_by, updated_at
+		FROM crowdsec_decisions
+		WHERE is_active = true
+		  AND expires_at IS NOT NULL
+		  AND expires_at <= NOW()
+		ORDER BY expires_at ASC`
+
+	rows, err := r.getDB().Query(query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query expired decisions: %w", err)
+	}
+	defer rows.Close()
+
+	var decisions []CrowdSecDecision
+	for rows.Next() {
+		var d CrowdSecDecision
+		var ipStr string
+		var durationStr *string
+		var metadataBytes []byte
+
+		err := rows.Scan(
+			&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.DecisionType, &d.Origin,
+			&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
+			&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan expired decision: %w", err)
+		}
+
+		// Parse IP address
+		if ip := net.ParseIP(ipStr); ip != nil {
+			d.IPAddress = ip
+		}
+
+		// Parse duration
+		if durationStr != nil {
+			if duration, err := time.ParseDuration(*durationStr); err == nil {
+				d.Duration = &duration
+			}
+		}
+
+		// Convert NULL-safe byte slice to json.RawMessage
+		if len(metadataBytes) > 0 {
+			d.Metadata = json.RawMessage(metadataBytes)
+		}
+
+		decisions = append(decisions, d)
+	}
+
+	return decisions, nil
+}
+
 func (r *CrowdSecRepository) ExpireDecisions() error {
 	query := `SELECT expire_crowdsec_decisions()`
 	_, err := r.getDB().Exec(query)
@@ -278,6 +356,17 @@ func (r *CrowdSecRepository) RecordMetrics(metrics *CrowdSecMetrics) error {
 			ipset_size_v4, ipset_size_v6, bouncer_installed, bouncer_mode, service_running,
 			collections_count, scenarios_count, collections_list, scenarios_list
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`
+
+	// Handle empty json.RawMessage - PostgreSQL needs NULL, not empty byte slice
+	var collectionsListValue interface{} = metrics.CollectionsList
+	if len(metrics.CollectionsList) == 0 {
+		collectionsListValue = nil
+	}
+
+	var scenariosListValue interface{} = metrics.ScenariosList
+	if len(metrics.ScenariosList) == 0 {
+		scenariosListValue = nil
+	}
 
 	_, err := r.getDB().Exec(
 		query,
@@ -302,8 +391,8 @@ func (r *CrowdSecRepository) RecordMetrics(metrics *CrowdSecMetrics) error {
 		metrics.ServiceRunning,
 		metrics.CollectionsCount,
 		metrics.ScenariosCount,
-		metrics.CollectionsList,
-		metrics.ScenariosList,
+		collectionsListValue,
+		scenariosListValue,
 	)
 
 	if err != nil {
@@ -335,16 +424,28 @@ func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Tim
 	var metrics []CrowdSecMetrics
 	for rows.Next() {
 		var m CrowdSecMetrics
+		var collectionsListBytes []byte
+		var scenariosListBytes []byte
+
 		err := rows.Scan(
 			&m.Time, &m.AgentID, &m.TotalDecisions, &m.ActiveBans, &m.ActiveCaptchas, &m.ActiveThrottles,
 			&m.CrowdSecDecisions, &m.ManualDecisions, &m.CapiDecisions, &m.ListDecisions,
 			&m.SSHBruteforce, &m.HTTPScan, &m.HTTPExploit, &m.OtherScenarios,
 			&m.IPSetSizeV4, &m.IPSetSizeV6, &m.BouncerInstalled, &m.BouncerMode, &m.ServiceRunning,
-			&m.CollectionsCount, &m.ScenariosCount, &m.CollectionsList, &m.ScenariosList,
+			&m.CollectionsCount, &m.ScenariosCount, &collectionsListBytes, &scenariosListBytes,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan metrics: %w", err)
 		}
+
+		// Convert NULL-safe byte slices to json.RawMessage
+		if len(collectionsListBytes) > 0 {
+			m.CollectionsList = json.RawMessage(collectionsListBytes)
+		}
+		if len(scenariosListBytes) > 0 {
+			m.ScenariosList = json.RawMessage(scenariosListBytes)
+		}
+
 		metrics = append(metrics, m)
 	}
 
@@ -424,16 +525,28 @@ func (r *CrowdSecRepository) GetAggregatedMetricsHistory(agentID string, from, t
 	var metrics []CrowdSecMetrics
 	for rows.Next() {
 		var m CrowdSecMetrics
+		var collectionsListBytes []byte
+		var scenariosListBytes []byte
+
 		err := rows.Scan(
 			&m.Time, &m.AgentID, &m.TotalDecisions, &m.ActiveBans, &m.ActiveCaptchas, &m.ActiveThrottles,
 			&m.CrowdSecDecisions, &m.ManualDecisions, &m.CapiDecisions, &m.ListDecisions,
 			&m.SSHBruteforce, &m.HTTPScan, &m.HTTPExploit, &m.OtherScenarios,
 			&m.IPSetSizeV4, &m.IPSetSizeV6, &m.BouncerInstalled, &m.BouncerMode, &m.ServiceRunning,
-			&m.CollectionsCount, &m.ScenariosCount, &m.CollectionsList, &m.ScenariosList,
+			&m.CollectionsCount, &m.ScenariosCount, &collectionsListBytes, &scenariosListBytes,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan aggregated metrics: %w", err)
 		}
+
+		// Convert NULL-safe byte slices to json.RawMessage
+		if len(collectionsListBytes) > 0 {
+			m.CollectionsList = json.RawMessage(collectionsListBytes)
+		}
+		if len(scenariosListBytes) > 0 {
+			m.ScenariosList = json.RawMessage(scenariosListBytes)
+		}
+
 		metrics = append(metrics, m)
 	}
 
@@ -613,7 +726,6 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 			service_running,
 			ipset_size_v4,
 			ipset_size_v6,
-			active_bans,
 			collections_count,
 			scenarios_count,
 			collections_list,
@@ -625,16 +737,18 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 		LIMIT 1`
 
 	var bouncerMode *string
+	var collectionsListBytes []byte
+	var scenariosListBytes []byte
+
 	err = r.getDB().QueryRow(metricsQuery, agentID).Scan(
 		&bouncerMode,
 		&stats.ServiceRunning,
 		&stats.IPSetSizeV4,
 		&stats.IPSetSizeV6,
-		&stats.ActiveBans,
 		&stats.CollectionsCount,
 		&stats.ScenariosCount,
-		&stats.CollectionsList,
-		&stats.ScenariosList,
+		&collectionsListBytes,
+		&scenariosListBytes,
 		&stats.LastUpdate,
 	)
 	if err != nil && err != sql.ErrNoRows {
@@ -644,6 +758,17 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 	if bouncerMode != nil {
 		stats.BouncerMode = *bouncerMode
 	}
+
+	// Convert NULL-safe byte slices to json.RawMessage
+	if len(collectionsListBytes) > 0 {
+		stats.CollectionsList = json.RawMessage(collectionsListBytes)
+	}
+	if len(scenariosListBytes) > 0 {
+		stats.ScenariosList = json.RawMessage(scenariosListBytes)
+	}
+
+	// Use ActiveDecisions count for ActiveBans (includes manual + crowdsec + all origins)
+	stats.ActiveBans = stats.ActiveDecisions
 
 	return stats, nil
 }

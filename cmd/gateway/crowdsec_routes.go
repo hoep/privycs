@@ -129,4 +129,22 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleCrowdSecDeploy))))).Methods("POST", "OPTIONS")
+
+	// ========================================================================
+	// CROWDSEC SETTINGS ENDPOINTS
+	// ========================================================================
+
+	// Get CrowdSec settings (ban duration, progressive ban, etc.)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/settings",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCrowdSecSettings))))).Methods("GET", "OPTIONS")
+
+	// Update CrowdSec settings
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/settings",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleUpdateCrowdSecSettings))))).Methods("PUT", "OPTIONS")
 }

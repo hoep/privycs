@@ -1,36 +1,36 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
 	"os/exec"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// CrowdSecReporter handles periodic reporting of CrowdSec metrics and alerts
+// CrowdSecReporter handles periodic reporting of CrowdSec metrics and alerts via WebSocket
 type CrowdSecReporter struct {
-	agent          *WebSocketAgent
-	gatewayBaseURL string // e.g., "https://gateway.privycs.local:8090"
-	agentID        string
-	token          string
-	stopCh         chan bool
-	reportInterval time.Duration
+	agent            *WebSocketAgent
+	agentID          string
+	stopCh           chan bool
+	configChangeCh   chan time.Duration // Notifies when config interval changes
+	reportInterval   time.Duration
+	lastDecisionSync time.Time
+	knownDecisions   map[string]bool // Track decision IDs we've already reported
 }
 
 // NewCrowdSecReporter creates a new CrowdSec reporter
-func NewCrowdSecReporter(agent *WebSocketAgent, gatewayBaseURL, agentID, token string, reportInterval time.Duration) *CrowdSecReporter {
+func NewCrowdSecReporter(agent *WebSocketAgent, agentID string, reportInterval time.Duration) *CrowdSecReporter {
 	return &CrowdSecReporter{
-		agent:          agent,
-		gatewayBaseURL: strings.TrimSuffix(gatewayBaseURL, "/"),
-		agentID:        agentID,
-		token:          token,
-		stopCh:         make(chan bool),
-		reportInterval: reportInterval,
+		agent:            agent,
+		agentID:          agentID,
+		stopCh:           make(chan bool),
+		configChangeCh:   make(chan time.Duration, 1), // Buffered channel for config changes
+		reportInterval:   reportInterval,
+		lastDecisionSync: time.Time{}, // Zero time
+		knownDecisions:   make(map[string]bool),
 	}
 }
 
@@ -41,8 +41,9 @@ func (r *CrowdSecReporter) Start() {
 	// Report immediately on startup
 	go r.reportMetrics()
 	go r.reportRecentAlerts()
+	go r.syncDecisions()
 
-	// Then report periodically
+	// Create ticker with current interval
 	ticker := time.NewTicker(r.reportInterval)
 	defer ticker.Stop()
 
@@ -51,6 +52,14 @@ func (r *CrowdSecReporter) Start() {
 		case <-ticker.C:
 			go r.reportMetrics()
 			go r.reportRecentAlerts()
+			go r.syncDecisions()
+		case newInterval := <-r.configChangeCh:
+			// Runtime config changed - restart ticker with new interval
+			log.Printf("[INFO] CrowdSec Reporter: Config changed - updating interval from %v to %v", r.reportInterval, newInterval)
+			r.reportInterval = newInterval
+			ticker.Stop()
+			ticker = time.NewTicker(newInterval)
+			log.Printf("[SUCCESS] CrowdSec Reporter: Now using %v interval", newInterval)
 		case <-r.stopCh:
 			log.Printf("[INFO] CrowdSec Reporter: Stopped")
 			return
@@ -63,7 +72,18 @@ func (r *CrowdSecReporter) Stop() {
 	r.stopCh <- true
 }
 
-// reportMetrics collects and reports CrowdSec metrics to gateway
+// UpdateInterval notifies the reporter that the reporting interval has changed
+func (r *CrowdSecReporter) UpdateInterval(newInterval time.Duration) {
+	select {
+	case r.configChangeCh <- newInterval:
+		log.Printf("[DEBUG] CrowdSec Reporter: Sent interval update notification (%v)", newInterval)
+	default:
+		// Channel buffer full, config change already pending
+		log.Printf("[DEBUG] CrowdSec Reporter: Config change already pending")
+	}
+}
+
+// reportMetrics collects and reports CrowdSec metrics to gateway via WebSocket
 func (r *CrowdSecReporter) reportMetrics() {
 	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
@@ -76,38 +96,20 @@ func (r *CrowdSecReporter) reportMetrics() {
 	// Collect metrics
 	metrics := r.collectMetrics()
 
-	// Send metrics to gateway via HTTP POST
-	url := fmt.Sprintf("%s/api/v1/agent/%s/crowdsec/metrics", r.gatewayBaseURL, r.agentID)
+	// Send metrics to gateway via WebSocket
+	msg := GatewayMessage{
+		Type:      "crowdsec_metrics",
+		AgentID:   r.agentID,
+		Timestamp: time.Now(),
+		Data:      metrics,
+	}
 
-	jsonData, err := json.Marshal(metrics)
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to marshal metrics: %v", err)
+	if err := r.agent.SendMessage(msg); err != nil {
+		log.Printf("[ERROR] CrowdSec Reporter: Failed to send metrics via WebSocket: %v", err)
 		return
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to create request: %v", err)
-		return
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", r.token))
-
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to send metrics: %v", err)
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		log.Printf("[ERROR] CrowdSec Reporter: Gateway returned status %d", resp.StatusCode)
-		return
-	}
-
-	log.Printf("[SUCCESS] CrowdSec Reporter: Metrics sent successfully")
+	log.Printf("[SUCCESS] CrowdSec Reporter: Metrics sent successfully via WebSocket")
 }
 
 // collectMetrics collects current CrowdSec metrics
@@ -242,74 +244,38 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 
 // reportAlert reports a CrowdSec alert to gateway
 func (r *CrowdSecReporter) reportAlert(alert map[string]interface{}) {
-	// Send alert to gateway via HTTP POST
-	url := fmt.Sprintf("%s/api/v1/agent/%s/crowdsec/alert", r.gatewayBaseURL, r.agentID)
+	// Send alert to gateway via WebSocket
+	msg := GatewayMessage{
+		Type:      "crowdsec_alert",
+		AgentID:   r.agentID,
+		Timestamp: time.Now(),
+		Data:      alert,
+	}
 
-	jsonData, err := json.Marshal(alert)
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to marshal alert: %v", err)
+	if err := r.agent.SendMessage(msg); err != nil {
+		log.Printf("[ERROR] CrowdSec Reporter: Failed to send alert via WebSocket: %v", err)
 		return
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to create alert request: %v", err)
-		return
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", r.token))
-
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to send alert: %v", err)
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		log.Printf("[ERROR] CrowdSec Reporter: Gateway returned status %d for alert", resp.StatusCode)
-		return
-	}
-
-	log.Printf("[SUCCESS] CrowdSec Reporter: Alert sent successfully")
+	log.Printf("[SUCCESS] CrowdSec Reporter: Alert sent successfully via WebSocket")
 }
 
 // reportDecision reports a CrowdSec decision to gateway
 func (r *CrowdSecReporter) reportDecision(decision map[string]interface{}) {
-	// Send decision to gateway via HTTP POST
-	url := fmt.Sprintf("%s/api/v1/agent/%s/crowdsec/decision", r.gatewayBaseURL, r.agentID)
+	// Send decision to gateway via WebSocket
+	msg := GatewayMessage{
+		Type:      "crowdsec_decision",
+		AgentID:   r.agentID,
+		Timestamp: time.Now(),
+		Data:      decision,
+	}
 
-	jsonData, err := json.Marshal(decision)
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to marshal decision: %v", err)
+	if err := r.agent.SendMessage(msg); err != nil {
+		log.Printf("[ERROR] CrowdSec Reporter: Failed to send decision via WebSocket: %v", err)
 		return
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to create decision request: %v", err)
-		return
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", r.token))
-
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to send decision: %v", err)
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		log.Printf("[ERROR] CrowdSec Reporter: Gateway returned status %d for decision", resp.StatusCode)
-		return
-	}
-
-	log.Printf("[SUCCESS] CrowdSec Reporter: Decision sent successfully")
+	log.Printf("[SUCCESS] CrowdSec Reporter: Decision sent successfully via WebSocket")
 }
 
 // reportRecentAlerts collects recent CrowdSec alerts and reports them to gateway
@@ -355,14 +321,142 @@ func (r *CrowdSecReporter) reportRecentAlerts() {
 	}
 }
 
-// monitorNewDecisions monitors for new CrowdSec decisions and reports them
-func (r *CrowdSecReporter) monitorNewDecisions() {
-	// This is a placeholder for future implementation
-	// Would need to poll cscli decisions list and compare with previous state
-	// Or use CrowdSec's webhook feature to get real-time notifications
+// syncDecisions synchronizes CrowdSec decisions with gateway
+func (r *CrowdSecReporter) syncDecisions() {
+	log.Printf("[DEBUG] CrowdSec Reporter: Syncing decisions with gateway")
 
-	log.Printf("[INFO] CrowdSec Reporter: Decision monitoring not yet implemented")
+	// Get all active decisions from CrowdSec
+	cmd := exec.Command("sudo", "cscli", "decisions", "list", "-o", "json")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[ERROR] CrowdSec Reporter: Failed to get decisions: %v", err)
+		return
+	}
+
+	// Parse JSON output
+	var decisionsData []map[string]interface{}
+	if err := json.Unmarshal(output, &decisionsData); err != nil {
+		log.Printf("[ERROR] CrowdSec Reporter: Failed to parse decisions JSON: %v", err)
+		return
+	}
+
+	log.Printf("[DEBUG] CrowdSec Reporter: Found %d decision entries from cscli", len(decisionsData))
+
+	// Track current decisions for cleanup
+	currentDecisions := make(map[string]bool)
+	decisionsReported := 0
+
+	// Process each decision entry (each can contain multiple sub-decisions)
+	for _, entry := range decisionsData {
+		// Each entry has a "decisions" array
+		decisions, ok := entry["decisions"].([]interface{})
+		if !ok || len(decisions) == 0 {
+			continue
+		}
+
+		// Process each sub-decision
+		for _, decisionInterface := range decisions {
+			decision, ok := decisionInterface.(map[string]interface{})
+			if !ok {
+				continue
+			}
+
+			// Extract decision ID
+			decisionIDFloat, ok := decision["id"].(float64)
+			if !ok {
+				continue
+			}
+			decisionID := fmt.Sprintf("%d", int64(decisionIDFloat))
+
+			// Mark as current
+			currentDecisions[decisionID] = true
+
+			// Skip if we've already reported this decision
+			if r.knownDecisions[decisionID] {
+				continue
+			}
+
+			// Extract decision data
+			ipAddress := ""
+			if val, ok := decision["value"].(string); ok {
+				ipAddress = val
+			}
+
+			decisionType := "ban"
+			if val, ok := decision["type"].(string); ok {
+				decisionType = val
+			}
+
+			origin := "crowdsec"
+			if val, ok := decision["origin"].(string); ok {
+				origin = val
+			}
+
+			scenario := ""
+			if val, ok := decision["scenario"].(string); ok {
+				scenario = val
+			}
+
+			scope := "Ip"
+			if val, ok := decision["scope"].(string); ok {
+				scope = val
+			}
+
+			duration := ""
+			if val, ok := decision["duration"].(string); ok {
+				duration = val
+			}
+
+			// Calculate expiry time
+			var expiresAt *time.Time
+			if duration != "" && duration != "0s" {
+				parsedDuration, err := time.ParseDuration(duration)
+				if err == nil {
+					expiry := time.Now().Add(parsedDuration)
+					expiresAt = &expiry
+				}
+			}
+
+			// Create decision payload for gateway
+			payload := map[string]interface{}{
+				"decision_id":   decisionID,
+				"ip_address":    ipAddress,
+				"decision_type": decisionType,
+				"origin":        origin,
+				"scenario":      scenario,
+				"scope":         scope,
+				"value":         ipAddress,
+				"duration":      duration,
+				"is_active":     true,
+			}
+
+			if expiresAt != nil {
+				payload["expires_at"] = expiresAt.Format(time.RFC3339)
+			}
+
+			// Send to gateway via WebSocket
+			r.reportDecision(payload)
+			r.knownDecisions[decisionID] = true
+			decisionsReported++
+			log.Printf("[DEBUG] CrowdSec Reporter: Reported decision %s for IP %s (scenario: %s)", decisionID, ipAddress, scenario)
+		}
+	}
+
+	// Clean up known decisions that are no longer active
+	for decisionID := range r.knownDecisions {
+		if !currentDecisions[decisionID] {
+			delete(r.knownDecisions, decisionID)
+			log.Printf("[DEBUG] CrowdSec Reporter: Removed expired decision %s from tracking", decisionID)
+		}
+	}
+
+	if decisionsReported > 0 {
+		log.Printf("[INFO] CrowdSec Reporter: Reported %d new decisions to gateway", decisionsReported)
+	}
+
+	r.lastDecisionSync = time.Now()
 }
+
 
 // getCollectionsCount counts installed CrowdSec collections
 func (r *CrowdSecReporter) getCollectionsCount() int {

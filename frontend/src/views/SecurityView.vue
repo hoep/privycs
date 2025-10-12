@@ -35,40 +35,18 @@
         <div class="mt-6">
           <nav class="flex space-x-8">
             <button
-              @click="activeTab = 'metrics'"
+              v-for="tab in securityTabs"
+              :key="tab.id"
+              @click="activeTab = tab.id"
               :class="[
-                activeTab === 'metrics'
+                activeTab === tab.id
                   ? 'text-red-600 dark:text-red-400 font-semibold'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                 'whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'metrics' && 'bg-red-50 dark:bg-red-900/20'
+                activeTab === tab.id && 'bg-red-50 dark:bg-red-900/20'
               ]"
             >
-              Metrics
-            </button>
-            <button
-              @click="activeTab = 'bans'"
-              :class="[
-                activeTab === 'bans'
-                  ? 'text-red-600 dark:text-red-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
-                'whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'bans' && 'bg-red-50 dark:bg-red-900/20'
-              ]"
-            >
-              Bans
-            </button>
-            <button
-              @click="activeTab = 'analytics'"
-              :class="[
-                activeTab === 'analytics'
-                  ? 'text-red-600 dark:text-red-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
-                'whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'analytics' && 'bg-red-50 dark:bg-red-900/20'
-              ]"
-            >
-              Analytics
+              {{ tab.name }}
             </button>
           </nav>
         </div>
@@ -355,7 +333,16 @@
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="flex items-center">
+                        <div
+                          class="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
+                          @mouseenter="showTooltip($event, decision.ip_address)"
+                          @mouseleave="hideTooltip"
+                        >
+                          <FlagIcon
+                            v-if="geolocationAvailable && getGeoData(decision.ip_address)"
+                            :country-code="getGeoData(decision.ip_address)?.country_code"
+                            size="lg"
+                          />
                           <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.ip_address }}</code>
                         </div>
                       </td>
@@ -494,7 +481,16 @@
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="flex items-center">
+                        <div
+                          class="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
+                          @mouseenter="showTooltip($event, decision.ip_address)"
+                          @mouseleave="hideTooltip"
+                        >
+                          <FlagIcon
+                            v-if="geolocationAvailable && getGeoData(decision.ip_address)"
+                            :country-code="getGeoData(decision.ip_address)?.country_code"
+                            size="lg"
+                          />
                           <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.ip_address }}</code>
                         </div>
                       </td>
@@ -694,6 +690,11 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Geo Tab -->
+        <div v-show="activeTab === 'geo'">
+          <GeoMap />
         </div>
       </template>
     </div>
@@ -897,12 +898,20 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Geolocation Tooltip -->
+    <GeolocationTooltip
+      :geo-data="tooltipGeoData"
+      :target-element="tooltipTargetElement"
+      :is-visible="tooltipVisible"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useWebSocket } from '@/composables/useWebSocket'
 import {
   ShieldCheckIcon,
   ExclamationTriangleIcon,
@@ -920,10 +929,28 @@ import {
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
+import GeoMap from '@/components/charts/GeoMap.vue'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
+import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { useToast } from '@/composables/useToast'
+import { useGeolocation } from '@/composables/useGeolocation'
 
 const router = useRouter()
 const { showToast } = useToast()
+
+// Geolocation integration
+const {
+  geolocationAvailable,
+  checkGeolocationStatus,
+  batchLookupIPs
+} = useGeolocation()
+
+const geoLookupResults = ref(new Map())
+
+// Tooltip state
+const tooltipVisible = ref(false)
+const tooltipGeoData = ref(null)
+const tooltipTargetElement = ref(null)
 
 const isLoading = ref(true)
 const isRefreshing = ref(false)
@@ -984,6 +1011,22 @@ const selectedDurationOption = computed(() => {
   return durationOptions.find(opt => opt.value === manualBan.value.duration) || durationOptions[2]
 })
 
+// Security tabs with conditional Geo tab
+const securityTabs = computed(() => {
+  const tabs = [
+    { id: 'metrics', name: 'Metrics' },
+    { id: 'bans', name: 'Bans' },
+    { id: 'analytics', name: 'Analytics' }
+  ]
+
+  // Only show Geo tab if geolocation database is installed
+  if (geolocationAvailable.value) {
+    tabs.push({ id: 'geo', name: 'Geo' })
+  }
+
+  return tabs
+})
+
 // Filter decisions to show only manual bans
 const manualBans = computed(() => {
   return decisions.value.filter(d => d.origin === 'manual' || d.origin === 'cscli')
@@ -991,7 +1034,28 @@ const manualBans = computed(() => {
 
 // Filter decisions to show only CrowdSec automatic bans
 const crowdsecBans = computed(() => {
-  return decisions.value.filter(d => d.origin !== 'manual' && d.origin !== 'cscli')
+  const now = new Date()
+  return decisions.value.filter(d => {
+    // Filter out manual and cscli bans
+    if (d.origin === 'manual' || d.origin === 'cscli') {
+      return false
+    }
+
+    // Only show active bans (not expired)
+    if (d.is_active === false) {
+      return false
+    }
+
+    // If expires_at exists, check if it's in the future
+    if (d.expires_at) {
+      const expiresAt = new Date(d.expires_at)
+      if (expiresAt <= now) {
+        return false // Expired
+      }
+    }
+
+    return true
+  })
 })
 
 // Sorted manual bans (3-state sorting: asc → desc → none)
@@ -1066,6 +1130,42 @@ const sortedCrowdsecBans = computed(() => {
   return sorted
 })
 
+// Geolocation helper functions
+const getGeoData = (ip) => {
+  if (!ip || !geolocationAvailable.value) return null
+  return geoLookupResults.value.get(ip) || null
+}
+
+const performGeoLookups = async () => {
+  if (!geolocationAvailable.value) return
+
+  const ips = [...new Set(decisions.value.map(d => d.ip_address).filter(Boolean))]
+  if (ips.length === 0) return
+
+  try {
+    const results = await batchLookupIPs(ips)
+    geoLookupResults.value = results
+  } catch (error) {
+    console.error('[SecurityView] Failed to perform geolocation lookups:', error)
+  }
+}
+
+// Tooltip handlers
+const showTooltip = (event, ip) => {
+  const geoData = getGeoData(ip)
+  if (!geoData) return
+
+  tooltipGeoData.value = geoData
+  tooltipTargetElement.value = event.currentTarget
+  tooltipVisible.value = true
+}
+
+const hideTooltip = () => {
+  tooltipVisible.value = false
+  tooltipGeoData.value = null
+  tooltipTargetElement.value = null
+}
+
 // Load all security data
 const loadSecurityData = async () => {
   try {
@@ -1106,18 +1206,14 @@ const loadSecurityData = async () => {
 
         // Load decisions for this agent
         const decisionsData = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decisions`)
-        console.log(`[SecurityView] Decisions for agent ${agent.id}:`, decisionsData)
         if (decisionsData.success && decisionsData.decisions) {
           agent.recent_alerts = decisionsData.decisions.length
-          console.log(`[SecurityView] Found ${decisionsData.decisions.length} decisions for agent ${agent.id}`)
           // Add agent_id to each decision for display
           const agentDecisions = decisionsData.decisions.map(d => ({
             ...d,
             agent_id: agent.id
           }))
           allDecisions.push(...agentDecisions)
-        } else {
-          console.log(`[SecurityView] No decisions or failed response for agent ${agent.id}`)
         }
       } catch (error) {
         console.error(`Failed to load security data for agent ${agent.id}:`, error)
@@ -1135,8 +1231,6 @@ const loadSecurityData = async () => {
       return new Date(a.expires_at) - new Date(b.expires_at)
     })
     decisions.value = allDecisions
-    console.log(`[SecurityView] Total decisions loaded: ${allDecisions.length}`)
-    console.log(`[SecurityView] Manual bans: ${manualBans.value.length}, CrowdSec bans: ${crowdsecBans.value.length}`)
 
     stats.value.totalBans = totalBans
     stats.value.blockedIPs = totalBlockedIPs
@@ -1146,6 +1240,9 @@ const loadSecurityData = async () => {
 
     // Calculate top scenarios
     calculateTopScenarios(allAlerts)
+
+    // Perform geolocation lookups for all IPs
+    await performGeoLookups()
   } catch (error) {
     console.error('Failed to load security data:', error)
   }
@@ -1197,10 +1294,8 @@ const loadHistory = async () => {
 
     if (data && data.metrics) {
       historyData.value = data.metrics
-      console.log(`[SecurityView] Loaded ${data.metrics.length} metrics for range ${selectedTimeRange.value}:`, data.metrics[0])
     } else {
       historyData.value = []
-      console.log(`[SecurityView] No metrics data received for range ${selectedTimeRange.value}`)
     }
   } catch (error) {
     console.error('Failed to load history:', error)
@@ -1423,10 +1518,15 @@ const addManualBan = async () => {
   }
 }
 
+// WebSocket setup for real-time updates
+const { on } = useWebSocket()
+
 // Initialize
 onMounted(async () => {
   isLoading.value = true
   try {
+    // Check geolocation status first
+    await checkGeolocationStatus()
     await loadSecurityData()
     await loadHistory()
   } catch (error) {
@@ -1434,5 +1534,24 @@ onMounted(async () => {
   } finally {
     isLoading.value = false
   }
+
+  // Subscribe to real-time security updates
+  const unsubscribeBanCount = on('security_ban_count_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      stats.value.totalBans = data.count
+    }
+  })
+
+  const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      stats.value.recentAlerts = data.count
+    }
+  })
+
+  // Cleanup on unmount
+  onUnmounted(() => {
+    unsubscribeBanCount()
+    unsubscribeAlertCount()
+  })
 })
 </script>

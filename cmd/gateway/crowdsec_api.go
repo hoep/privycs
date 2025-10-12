@@ -56,17 +56,42 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	var req CrowdSecMetrics
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	// First decode into a generic map to handle collections_list and scenarios_list arrays
+	var rawData map[string]interface{}
+	if err := json.NewDecoder(r.Body).Decode(&rawData); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
 	// Validate agent_id matches
-	if req.AgentID != agentID {
+	if rawAgentID, ok := rawData["agent_id"].(string); !ok || rawAgentID != agentID {
 		http.Error(w, "Agent ID mismatch", http.StatusBadRequest)
 		return
 	}
+
+	// Convert back to JSON and then to CrowdSecMetrics struct
+	// This ensures arrays are properly converted to json.RawMessage
+	jsonBytes, err := json.Marshal(rawData)
+	if err != nil {
+		log.Printf("ERROR: Failed to marshal metrics data: %v", err)
+		http.Error(w, "Failed to process metrics", http.StatusInternalServerError)
+		return
+	}
+
+	// Debug log to see what we're receiving
+	log.Printf("[DEBUG] CrowdSec metrics received for agent %s - collections_list present: %v, scenarios_list present: %v",
+		agentID, rawData["collections_list"] != nil, rawData["scenarios_list"] != nil)
+
+	var req CrowdSecMetrics
+	if err := json.Unmarshal(jsonBytes, &req); err != nil {
+		log.Printf("ERROR: Failed to unmarshal metrics data: %v", err)
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Debug log after unmarshalling
+	log.Printf("[DEBUG] CrowdSec metrics after unmarshal - CollectionsList length: %d, ScenariosList length: %d",
+		len(req.CollectionsList), len(req.ScenariosList))
 
 	// Store metrics in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
@@ -500,6 +525,13 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	log.Printf("[SUCCESS] Manual block created for agent %s (IP: %s, Type: %s)", agentID, decision.IPAddress, decision.DecisionType)
+
+	// Broadcast updates to frontend
+	g.broadcastSecurityBanCreated(decision)
+	g.broadcastActiveBansCount()
+	g.broadcastSecurityAlertCount()
+
 	// Send command to agent via WebSocket
 	// Extract duration string value (req.Duration is a pointer)
 	durationStr := ""
@@ -551,6 +583,12 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	log.Printf("[SUCCESS] Manual unblock completed for agent %s (IP: %s)", agentID, req.IPAddress)
+
+	// Broadcast updates to frontend
+	g.broadcastActiveBansCount()
+	g.broadcastSecurityAlertCount()
+
 	// Send command to agent via WebSocket
 	g.SendCommandToAgent(agentID, map[string]interface{}{
 		"command":    "crowdsec_unblock_ip",
@@ -579,6 +617,21 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 			"message": "Failed to get statistics",
 		})
 		return
+	}
+
+	// Recalculate active_bans with expired filter (exclude expired bans)
+	query := `SELECT COUNT(*) FROM crowdsec_decisions
+	          WHERE agent_id = $1
+	          AND is_active = true
+	          AND (expires_at IS NULL OR expires_at > NOW())`
+	var activeBansCount int
+	if err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(&activeBansCount); err != nil {
+		log.Printf("[ERROR] Failed to count non-expired active bans for agent %s: %v", agentID, err)
+		// Continue with original stats.ActiveBans if query fails
+	} else {
+		// Override active_bans with real-time filtered count
+		stats.ActiveBans = activeBansCount
+		log.Printf("[DEBUG] Recalculated active_bans for agent %s: %d (non-expired only)", agentID, activeBansCount)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -805,6 +858,183 @@ func (g *Gateway) handleCrowdSecStatusUpdate(agent *AgentConnection, msg Gateway
 	log.Printf("SUCCESS: CrowdSec status updated in database for agent %s: service_running=%v", agentID, serviceRunning)
 }
 
+// handleCrowdSecMetrics handles CrowdSec metrics from agent via WebSocket
+func (g *Gateway) handleCrowdSecMetrics(agent *AgentConnection, msg GatewayMessage) {
+	agentID := agent.ID
+	log.Printf("[DEBUG] Received CrowdSec metrics from agent %s via WebSocket", agentID)
+
+	// Convert msg.Data to CrowdSecMetrics
+	metrics := &CrowdSecMetrics{
+		AgentID: agentID,
+		Time:    msg.Timestamp,
+	}
+
+	// Extract fields from Data map
+	if val, ok := msg.Data["service_running"].(bool); ok {
+		metrics.ServiceRunning = val
+	}
+	if val, ok := msg.Data["bouncer_installed"].(bool); ok {
+		metrics.BouncerInstalled = val
+	}
+	if val, ok := msg.Data["bouncer_mode"].(string); ok {
+		metrics.BouncerMode = &val
+	}
+	if val, ok := msg.Data["total_decisions"].(float64); ok {
+		intVal := int(val)
+		metrics.TotalDecisions = intVal
+	}
+	if val, ok := msg.Data["active_bans"].(float64); ok {
+		intVal := int(val)
+		metrics.ActiveBans = intVal
+	}
+	if val, ok := msg.Data["active_captchas"].(float64); ok {
+		intVal := int(val)
+		metrics.ActiveCaptchas = intVal
+	}
+	if val, ok := msg.Data["active_throttles"].(float64); ok {
+		intVal := int(val)
+		metrics.ActiveThrottles = intVal
+	}
+	if val, ok := msg.Data["ipset_size_v4"].(float64); ok {
+		intVal := int(val)
+		metrics.IPSetSizeV4 = intVal
+	}
+	if val, ok := msg.Data["ipset_size_v6"].(float64); ok {
+		intVal := int(val)
+		metrics.IPSetSizeV6 = intVal
+	}
+	if val, ok := msg.Data["collections_count"].(float64); ok {
+		intVal := int(val)
+		metrics.CollectionsCount = intVal
+	}
+	if val, ok := msg.Data["scenarios_count"].(float64); ok {
+		intVal := int(val)
+		metrics.ScenariosCount = intVal
+	}
+
+	// Extract collections_list and scenarios_list arrays
+	if val, ok := msg.Data["collections_list"]; ok && val != nil {
+		// Convert to JSON
+		if jsonBytes, err := json.Marshal(val); err == nil {
+			metrics.CollectionsList = json.RawMessage(jsonBytes)
+			log.Printf("[DEBUG] Extracted collections_list (%d bytes) for agent %s", len(jsonBytes), agentID)
+		} else {
+			log.Printf("[ERROR] Failed to marshal collections_list: %v", err)
+		}
+	}
+	if val, ok := msg.Data["scenarios_list"]; ok && val != nil {
+		// Convert to JSON
+		if jsonBytes, err := json.Marshal(val); err == nil {
+			metrics.ScenariosList = json.RawMessage(jsonBytes)
+			log.Printf("[DEBUG] Extracted scenarios_list (%d bytes) for agent %s", len(jsonBytes), agentID)
+		} else {
+			log.Printf("[ERROR] Failed to marshal scenarios_list: %v", err)
+		}
+	}
+
+	// Store in database
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	if err := repo.RecordMetrics(metrics); err != nil {
+		log.Printf("[ERROR] Failed to store CrowdSec metrics for agent %s: %v", agentID, err)
+		return
+	}
+
+	log.Printf("[SUCCESS] CrowdSec metrics stored for agent %s (collections: %d, scenarios: %d)",
+		agentID, metrics.CollectionsCount, metrics.ScenariosCount)
+}
+
+// handleCrowdSecAlert handles CrowdSec alerts from agent via WebSocket
+func (g *Gateway) handleCrowdSecAlert(agent *AgentConnection, msg GatewayMessage) {
+	agentID := agent.ID
+	log.Printf("[DEBUG] Received CrowdSec alert from agent %s via WebSocket", agentID)
+
+	// Parse alert from msg.Data
+	alert := g.convertRawAlertToStruct(agentID, msg.Data)
+
+	// Store in database
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	if err := repo.CreateAlert(alert); err != nil {
+		log.Printf("[ERROR] Failed to store CrowdSec alert for agent %s: %v", agentID, err)
+		return
+	}
+
+	log.Printf("[SUCCESS] CrowdSec alert stored for agent %s", agentID)
+
+	// Broadcast alert count update to frontend clients for badge updates
+	g.broadcastSecurityAlertCount()
+}
+
+// handleCrowdSecDecision handles CrowdSec decisions from agent via WebSocket
+func (g *Gateway) handleCrowdSecDecision(agent *AgentConnection, msg GatewayMessage) {
+	agentID := agent.ID
+	log.Printf("[DEBUG] Received CrowdSec decision from agent %s via WebSocket", agentID)
+	log.Printf("[DEBUG] Decision Data keys: %v", getMapKeys(msg.Data))
+
+	// Parse decision from msg.Data
+	decision := &CrowdSecDecision{
+		AgentID:  agentID,
+		IsActive: true,
+	}
+
+	// Extract fields from Data map
+	if val, ok := msg.Data["decision_id"].(string); ok {
+		decision.DecisionID = &val
+	}
+	if val, ok := msg.Data["ip_address"].(string); ok {
+		if ip := net.ParseIP(val); ip != nil {
+			decision.IPAddress = ip
+		}
+	}
+	if val, ok := msg.Data["decision_type"].(string); ok {
+		decision.DecisionType = val
+	}
+	if val, ok := msg.Data["origin"].(string); ok {
+		decision.Origin = val
+	}
+	if val, ok := msg.Data["scenario"].(string); ok {
+		decision.Scenario = &val
+	}
+	if val, ok := msg.Data["scope"].(string); ok {
+		decision.Scope = &val
+	}
+	if val, ok := msg.Data["value"].(string); ok {
+		decision.Value = &val
+	}
+	if val, ok := msg.Data["duration"].(string); ok {
+		if d, err := time.ParseDuration(val); err == nil {
+			decision.Duration = &d
+		}
+	}
+	if val, ok := msg.Data["expires_at"].(string); ok {
+		if t, err := time.Parse(time.RFC3339, val); err == nil {
+			decision.ExpiresAt = &t
+		}
+	}
+
+	// Debug: Log extracted decision fields
+	log.Printf("[DEBUG] Decision parsed - ID: %v, IP: %v, Type: %s, Origin: %s, Metadata: %v",
+		decision.DecisionID, decision.IPAddress, decision.DecisionType, decision.Origin, decision.Metadata)
+
+	// Store in database
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	if err := repo.CreateDecision(decision); err != nil {
+		log.Printf("[ERROR] Failed to store CrowdSec decision for agent %s: %v", agentID, err)
+		log.Printf("[ERROR] Decision details - IP: %v, Type: %s, Origin: %s", decision.IPAddress, decision.DecisionType, decision.Origin)
+		return
+	}
+
+	log.Printf("[SUCCESS] CrowdSec decision stored for agent %s (IP: %s, Type: %s)", agentID, decision.IPAddress, decision.DecisionType)
+
+	// Broadcast new ban event to frontend clients for real-time updates
+	g.broadcastSecurityBanCreated(decision)
+
+	// Update alert count for frontend badges
+	g.broadcastSecurityAlertCount()
+
+	// Update total active bans count for Security badge
+	g.broadcastActiveBansCount()
+}
+
 // ============================================================================
 // BACKGROUND TASKS
 // ============================================================================
@@ -817,12 +1047,193 @@ func (g *Gateway) ExpireDecisionsPeriodically() {
 	for {
 		select {
 		case <-ticker.C:
+			// Get decisions that will be expired (before expiring them)
 			repo := NewCrowdSecRepository(g.dbManager.GetDB)
+			expiredDecisions, err := repo.GetExpiredDecisions()
+			if err != nil {
+				log.Printf("ERROR: Failed to get expired decisions: %v", err)
+			}
+
+			// Expire the decisions
 			if err := repo.ExpireDecisions(); err != nil {
 				log.Printf("ERROR: Failed to expire CrowdSec decisions: %v", err)
 			} else {
 				log.Printf("DEBUG: CrowdSec decisions expiration check completed")
+
+				// Broadcast expired bans to frontend clients
+				if expiredDecisions != nil && len(expiredDecisions) > 0 {
+					for _, decision := range expiredDecisions {
+						g.broadcastSecurityBanExpired(&decision)
+					}
+					log.Printf("[INFO] Broadcast %d expired ban(s) to frontend clients", len(expiredDecisions))
+
+					// Update total active bans count for Security badge
+					g.broadcastActiveBansCount()
+				}
 			}
 		}
 	}
+}
+
+// ============================================================================
+// WEBSOCKET BROADCAST FUNCTIONS
+// ============================================================================
+
+// broadcastSecurityBanCreated broadcasts new ban creation to frontend clients
+func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
+	// Get scenario description (short)
+	scenarioDesc := "security violation"
+	if decision.Scenario != nil && *decision.Scenario != "" {
+		scenarioDesc = *decision.Scenario
+	}
+
+	// Log to system_activity_events table for persistence
+	activityEvent := &SystemActivityEvent{
+		EventType:      "security_ban_created",
+		EventCategory:  "security",
+		EventTimestamp: time.Now(),
+		ActorType:      "agent",
+		ActorID:        decision.AgentID,
+		TargetType:     "ip_address",
+		TargetID:       decision.IPAddress.String(),
+		TargetName:     decision.IPAddress.String(),
+		Severity:       "warning",
+		Success:        true,
+		Metadata: map[string]interface{}{
+			"ip_address":    decision.IPAddress.String(),
+			"scenario":      scenarioDesc,
+			"decision_type": decision.DecisionType,
+			"origin":        decision.Origin,
+		},
+	}
+	if err := g.LogSystemEvent(activityEvent); err != nil {
+		log.Printf("[ERROR] Failed to log security ban created event: %v", err)
+	}
+
+	// Create broadcast message for Live Activity (real-time)
+	message := map[string]interface{}{
+		"type": "security_ban_created",
+		"data": map[string]interface{}{
+			"ip_address":    decision.IPAddress.String(),
+			"agent_id":      decision.AgentID,
+			"scenario":      scenarioDesc,
+			"decision_type": decision.DecisionType,
+			"origin":        decision.Origin,
+			"timestamp":     time.Now().Unix(),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+	log.Printf("[DEBUG] Broadcast security_ban_created: IP %s by %s (%s)", decision.IPAddress, decision.AgentID, scenarioDesc)
+}
+
+// broadcastSecurityBanExpired broadcasts ban expiration to frontend clients
+func (g *Gateway) broadcastSecurityBanExpired(decision *CrowdSecDecision) {
+	// Log to system_activity_events table for persistence
+	activityEvent := &SystemActivityEvent{
+		EventType:      "security_ban_expired",
+		EventCategory:  "security",
+		EventTimestamp: time.Now(),
+		ActorType:      "system",
+		ActorID:        decision.AgentID,
+		TargetType:     "ip_address",
+		TargetID:       decision.IPAddress.String(),
+		TargetName:     decision.IPAddress.String(),
+		Severity:       "info",
+		Success:        true,
+		Metadata: map[string]interface{}{
+			"ip_address": decision.IPAddress.String(),
+		},
+	}
+	if err := g.LogSystemEvent(activityEvent); err != nil {
+		log.Printf("[ERROR] Failed to log security ban expired event: %v", err)
+	}
+
+	// Create broadcast message for Live Activity (real-time)
+	message := map[string]interface{}{
+		"type": "security_ban_expired",
+		"data": map[string]interface{}{
+			"ip_address": decision.IPAddress.String(),
+			"agent_id":   decision.AgentID,
+			"timestamp":  time.Now().Unix(),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+	log.Printf("[DEBUG] Broadcast security_ban_expired: IP %s", decision.IPAddress)
+}
+
+// broadcastSecurityAlertCount broadcasts updated alert count to frontend clients
+func (g *Gateway) broadcastSecurityAlertCount() {
+	// Query alerts from last hour across all agents
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+
+	// Get all agents
+	query := `SELECT agent_id FROM agent_configurations WHERE status = 'active'`
+	rows, err := g.dbManager.GetDB().Query(query)
+	if err != nil {
+		log.Printf("[ERROR] Failed to query agents for alert count: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	totalAlerts := 0
+	oneHourAgo := time.Now().Add(-1 * time.Hour)
+
+	for rows.Next() {
+		var agentID string
+		if err := rows.Scan(&agentID); err != nil {
+			continue
+		}
+
+		// Get recent alerts for this agent
+		alerts, err := repo.GetAlerts(agentID, 100)
+		if err != nil {
+			continue
+		}
+
+		// Count alerts from last hour
+		for _, alert := range alerts {
+			if alert.CreatedAt.After(oneHourAgo) {
+				totalAlerts++
+			}
+		}
+	}
+
+	// Broadcast alert count update
+	message := map[string]interface{}{
+		"type": "security_alert_count_update",
+		"data": map[string]interface{}{
+			"count":     totalAlerts,
+			"timestamp": time.Now().Unix(),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+	log.Printf("[DEBUG] Broadcast security_alert_count_update: %d alerts in last hour", totalAlerts)
+}
+
+// broadcastActiveBansCount broadcasts total active bans count to frontend clients
+func (g *Gateway) broadcastActiveBansCount() {
+	// Query total active bans across all agents (Manual + CrowdSec)
+	// Only count non-expired bans: is_active = true AND (expires_at IS NULL OR expires_at > NOW())
+	query := `SELECT COUNT(*) FROM crowdsec_decisions WHERE is_active = true AND (expires_at IS NULL OR expires_at > NOW())`
+	var totalBans int
+	err := g.dbManager.GetDB().QueryRow(query).Scan(&totalBans)
+	if err != nil {
+		log.Printf("[ERROR] Failed to query active bans count: %v", err)
+		return
+	}
+
+	// Broadcast active bans count update
+	message := map[string]interface{}{
+		"type": "security_ban_count_update",
+		"data": map[string]interface{}{
+			"count":     totalBans,
+			"timestamp": time.Now().Unix(),
+		},
+	}
+
+	g.BroadcastToFrontendClients(message)
+	log.Printf("[DEBUG] Broadcast security_ban_count_update: %d active non-expired bans", totalBans)
 }

@@ -1,25 +1,42 @@
 <template>
-  <div class="min-h-screen bg-background">
-    <div class="sm:flex sm:items-center">
-      <div class="sm:flex-auto">
-        <h1 class="text-2xl font-semibold text-text">Users</h1>
-        <p class="mt-2 text-sm text-text-secondary">
-          Manage user accounts, roles and permissions
-        </p>
-      </div>
-      <div class="mt-4 sm:mt-0 sm:ml-16 sm:flex-none">
-        <button
-          @click="showAddUserModal = true"
-          type="button"
-          class="block rounded-md bg-primary-600 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-        >
-          Add user
-        </button>
+  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <!-- Header -->
+    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto px-6 py-6">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-gradient-to-br from-purple-600 to-pink-600 rounded-lg flex items-center justify-center">
+                <UserGroupIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  Users
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Manage user accounts, roles and permissions
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center space-x-3">
+            <button
+              @click="showAddUserModal = true"
+              type="button"
+              class="inline-flex items-center px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
+            >
+              <PlusIcon class="h-5 w-5 mr-2" />
+              Add user
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Enhanced Stats Overview Cards -->
-    <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <!-- Content -->
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Enhanced Stats Overview Cards -->
+      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
         <div class="flex items-start justify-between">
           <div class="flex items-center space-x-3">
@@ -666,6 +683,7 @@
           </div>
         </div>
       </div>
+    </div>
     </div>
 
     <!-- Add User Modal -->

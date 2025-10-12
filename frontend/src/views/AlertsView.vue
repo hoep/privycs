@@ -1,0 +1,440 @@
+<template>
+  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <!-- Header -->
+    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto px-6 py-6">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-gradient-to-br from-red-600 to-pink-600 rounded-lg flex items-center justify-center">
+                <BellIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  Security Alerts
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Real-time security alerts across all agents
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center space-x-3">
+            <!-- Time Range Selector -->
+            <div class="flex items-center space-x-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-1">
+              <button
+                v-for="range in timeRanges"
+                :key="range.value"
+                @click="selectTimeRange(range.value)"
+                :class="[
+                  selectedTimeRange === range.value
+                    ? 'bg-blue-600 text-white font-semibold'
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                  'px-3 py-1.5 text-sm rounded-md transition-all'
+                ]"
+              >
+                {{ range.label }}
+              </button>
+            </div>
+            <button
+              @click="refreshAlerts"
+              :disabled="isRefreshing"
+              class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            >
+              <ArrowPathIcon :class="['h-4 w-4 mr-2', isRefreshing && 'animate-spin']" />
+              Refresh
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Loading State -->
+      <div v-if="isLoading" class="flex items-center justify-center py-12">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
+      </div>
+
+      <template v-else>
+        <!-- Stats Summary -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <!-- Total Alerts -->
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Alerts</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ totalAlerts }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                    <BellIcon class="h-7 w-7 text-red-600 dark:text-red-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">In selected time range</p>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+          </div>
+
+          <!-- Active Alerts -->
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Alerts</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ activeAlerts }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
+                    <ExclamationTriangleIcon class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Last hour only</p>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-yellow-500 to-yellow-600"></div>
+          </div>
+
+          <!-- Affected Agents -->
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Affected Agents</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ affectedAgents }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                    <ServerIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">With security events</p>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+          </div>
+
+          <!-- Total Events -->
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Events</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ totalEvents }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                    <ShieldCheckIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all alerts</p>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+          </div>
+        </div>
+
+        <!-- Alerts Table -->
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+              <thead class="bg-gray-50 dark:bg-gray-900/50">
+                <tr>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Events</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Time</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tr v-if="alerts.length === 0">
+                  <td colspan="6" class="px-6 py-12 text-center">
+                    <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No security alerts in selected time range</p>
+                    <p class="text-xs text-gray-400">All systems secure</p>
+                  </td>
+                </tr>
+                <tr v-for="alert in alerts" :key="alert.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="flex items-center">
+                      <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+                        <ServerIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div class="ml-3">
+                        <div class="text-sm font-medium text-gray-900 dark:text-white">{{ getAgentName(alert.agent_id) }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-6 py-4">
+                    <div class="text-sm text-gray-900 dark:text-white">{{ alert.scenario }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ alert.message }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div
+                      class="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
+                      @mouseenter="showTooltip($event, alert.ip_address)"
+                      @mouseleave="hideTooltip"
+                    >
+                      <FlagIcon
+                        v-if="geolocationAvailable && getGeoData(alert.ip_address)"
+                        :country-code="getGeoData(alert.ip_address)?.country_code"
+                        size="lg"
+                      />
+                      <code class="text-sm font-mono text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">
+                        {{ alert.ip_address || 'N/A' }}
+                      </code>
+                    </div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
+                      {{ alert.events_count }} events
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                    {{ formatDate(alert.created_at) }}
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span v-if="alert.simulated" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
+                      Simulated
+                    </span>
+                    <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300">
+                      Active
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <!-- Geolocation Tooltip -->
+    <GeolocationTooltip
+      :geo-data="tooltipGeoData"
+      :target-element="tooltipTargetElement"
+      :is-visible="tooltipVisible"
+    />
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, watch } from 'vue'
+import {
+  BellIcon,
+  ArrowPathIcon,
+  ExclamationTriangleIcon,
+  ServerIcon,
+  ShieldCheckIcon
+} from '@heroicons/vue/24/outline'
+import { apiRequest } from '@/config/api'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
+import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
+import { useGeolocation } from '@/composables/useGeolocation'
+
+const alerts = ref([])
+const agents = ref([])
+const isLoading = ref(true)
+const isRefreshing = ref(false)
+const selectedTimeRange = ref('1h')
+
+const {
+  geolocationAvailable,
+  checkGeolocationStatus,
+  batchLookupIPs
+} = useGeolocation()
+
+const geoLookupResults = ref(new Map())
+
+// Tooltip state
+const tooltipVisible = ref(false)
+const tooltipGeoData = ref(null)
+const tooltipTargetElement = ref(null)
+
+const timeRanges = [
+  { label: '1H', value: '1h' },
+  { label: '1D', value: '1d' },
+  { label: '1W', value: '1w' },
+  { label: '1M', value: '1m' },
+  { label: '1Y', value: '1y' }
+]
+
+const totalAlerts = computed(() => alerts.value.length)
+const activeAlerts = computed(() => {
+  const now = new Date()
+  const oneHour = 60 * 60 * 1000 // 1 hour in milliseconds
+
+  return alerts.value.filter(alert => {
+    if (alert.simulated) return false
+    if (!alert.created_at) return false
+
+    const alertDate = new Date(alert.created_at)
+    const timeDiff = now - alertDate
+    return timeDiff <= oneHour
+  }).length
+})
+const affectedAgents = computed(() => {
+  const agentIds = new Set(alerts.value.map(a => a.agent_id))
+  return agentIds.size
+})
+const totalEvents = computed(() => alerts.value.reduce((sum, a) => sum + (a.events_count || 0), 0))
+
+onMounted(async () => {
+  await checkGeolocationStatus()
+  await loadData()
+})
+
+const loadData = async () => {
+  isLoading.value = true
+  try {
+    // First load agents
+    await loadAgents()
+    // Then load alerts from all agents
+    await loadAlerts()
+    // Perform geolocation lookups if available
+    await performGeoLookups()
+  } catch (error) {
+    console.error('Failed to load alerts data:', error)
+  } finally {
+    isLoading.value = false
+  }
+}
+
+const performGeoLookups = async () => {
+  if (!geolocationAvailable.value) return
+
+  // Extract unique IPs from alerts
+  const ips = [...new Set(alerts.value.map(a => a.ip_address).filter(Boolean))]
+
+  if (ips.length === 0) return
+
+  try {
+    const results = await batchLookupIPs(ips)
+    geoLookupResults.value = results
+  } catch (error) {
+    console.error('Failed to perform geolocation lookups:', error)
+  }
+}
+
+const getGeoData = (ip) => {
+  if (!ip || !geolocationAvailable.value) return null
+  return geoLookupResults.value.get(ip) || null
+}
+
+// Tooltip handlers
+const showTooltip = (event, ip) => {
+  const geoData = getGeoData(ip)
+  if (!geoData) return
+
+  tooltipGeoData.value = geoData
+  tooltipTargetElement.value = event.currentTarget
+  tooltipVisible.value = true
+}
+
+const hideTooltip = () => {
+  tooltipVisible.value = false
+  tooltipGeoData.value = null
+  tooltipTargetElement.value = null
+}
+
+const loadAgents = async () => {
+  try {
+    const response = await apiRequest('/api/servers')
+    agents.value = response || []
+  } catch (error) {
+    console.error('Failed to load agents:', error)
+    agents.value = []
+  }
+}
+
+const loadAlerts = async () => {
+  try {
+    const allAlerts = []
+
+    // Load alerts from all agents
+    for (const agent of agents.value) {
+      try {
+        const response = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=100`)
+        if (response.success && response.alerts) {
+          // Add agent_id to each alert for display
+          const agentAlerts = response.alerts.map(alert => ({
+            ...alert,
+            agent_id: agent.id
+          }))
+          allAlerts.push(...agentAlerts)
+        }
+      } catch (error) {
+        console.error(`Failed to load alerts for agent ${agent.id}:`, error)
+      }
+    }
+
+    // Filter by time range
+    const now = new Date()
+    const timeRangeMs = getTimeRangeMs(selectedTimeRange.value)
+
+    const filteredAlerts = allAlerts.filter(alert => {
+      if (!alert.created_at) return false
+      const alertDate = new Date(alert.created_at)
+      return (now - alertDate) <= timeRangeMs
+    })
+
+    // Sort by date (newest first)
+    filteredAlerts.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+
+    alerts.value = filteredAlerts
+  } catch (error) {
+    console.error('Failed to load alerts:', error)
+    alerts.value = []
+  }
+}
+
+const getTimeRangeMs = (range) => {
+  const ranges = {
+    '1h': 60 * 60 * 1000,
+    '1d': 24 * 60 * 60 * 1000,
+    '1w': 7 * 24 * 60 * 60 * 1000,
+    '1m': 30 * 24 * 60 * 60 * 1000,
+    '1y': 365 * 24 * 60 * 60 * 1000
+  }
+  return ranges[range] || ranges['1h']
+}
+
+const selectTimeRange = async (range) => {
+  selectedTimeRange.value = range
+  await loadAlerts()
+  await performGeoLookups()
+}
+
+const refreshAlerts = async () => {
+  isRefreshing.value = true
+  try {
+    await loadAlerts()
+    await performGeoLookups()
+  } finally {
+    isRefreshing.value = false
+  }
+}
+
+const getAgentName = (agentId) => {
+  return agentId
+}
+
+const formatDate = (dateString) => {
+  if (!dateString) return 'N/A'
+  const date = new Date(dateString)
+  const now = new Date()
+  const diff = now - date
+  const minutes = Math.floor(diff / 60000)
+  const hours = Math.floor(diff / 3600000)
+  const days = Math.floor(diff / 86400000)
+
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes}m ago`
+  if (hours < 24) return `${hours}h ago`
+  if (days < 7) return `${days}d ago`
+  return date.toLocaleDateString()
+}
+</script>

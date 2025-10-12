@@ -222,8 +222,67 @@ const handleSystemActivityUpdate = (data) => {
   }
 }
 
+// Handle security ban created via WebSocket
+const handleSecurityBanCreated = (data) => {
+  console.log('[LiveActivity] Security ban created:', data)
+
+  // Create security ban activity event
+  const newActivity = {
+    id: `ws_security_ban_${Date.now()}_${Math.random()}`,
+    type: 'security',
+    event_type: 'ban_created',
+    interface_name: data.agent_id || '',
+    agent_id: data.agent_id || '',
+    ip_address: data.ip_address,
+    scenario: data.scenario,
+    decision_type: data.decision_type,
+    origin: data.origin,
+    timestamp: new Date(data.timestamp * 1000),
+    severity: 'warning'
+  }
+
+  // Add to beginning of list
+  activities.value.unshift(newActivity)
+
+  // Keep only recent 20 events
+  if (activities.value.length > 20) {
+    activities.value = activities.value.slice(0, 20)
+  }
+}
+
+// Handle security ban expired via WebSocket
+const handleSecurityBanExpired = (data) => {
+  console.log('[LiveActivity] Security ban expired:', data)
+
+  // Create security ban expired activity event
+  const newActivity = {
+    id: `ws_security_ban_expired_${Date.now()}_${Math.random()}`,
+    type: 'security',
+    event_type: 'ban_expired',
+    interface_name: data.agent_id || '',
+    agent_id: data.agent_id || '',
+    ip_address: data.ip_address,
+    timestamp: new Date(data.timestamp * 1000),
+    severity: 'info'
+  }
+
+  // Add to beginning of list
+  activities.value.unshift(newActivity)
+
+  // Keep only recent 20 events
+  if (activities.value.length > 20) {
+    activities.value = activities.value.slice(0, 20)
+  }
+}
+
 // Activity helpers
 const getActivityIcon = (type, eventType) => {
+  // Security events (can be type='security' or event_type starting with 'security_')
+  if (type === 'security' || eventType === 'security_ban_created' || eventType === 'security_ban_expired') {
+    if (eventType === 'ban_created' || eventType === 'security_ban_created') return ExclamationTriangleIcon
+    if (eventType === 'ban_expired' || eventType === 'security_ban_expired') return InformationCircleIcon
+  }
+
   // System events
   if (type === 'system') {
     // Service events
@@ -264,6 +323,14 @@ const getActivityIcon = (type, eventType) => {
 }
 
 const getActivityColor = (eventType, severity) => {
+  // Security events
+  if (eventType === 'ban_created' || eventType === 'security_ban_created') {
+    return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+  }
+  if (eventType === 'ban_expired' || eventType === 'security_ban_expired') {
+    return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+  }
+
   // Use severity for system events
   if (severity === 'critical' || severity === 'error') {
     return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
@@ -298,6 +365,20 @@ const getActivityColor = (eventType, severity) => {
 }
 
 const getActivityMessage = (activity) => {
+  // Security events (can be type='security' from WebSocket or type='system' from DB)
+  if (activity.type === 'security' || activity.event_type === 'security_ban_created' || activity.event_type === 'security_ban_expired') {
+    if (activity.event_type === 'ban_created' || activity.event_type === 'security_ban_created') {
+      const ipAddress = activity.ip_address || activity.target_name
+      const scenario = activity.scenario || (activity.metadata && activity.metadata.scenario) || 'security violation'
+      const agentId = activity.agent_id || 'system'
+      return `IP ${ipAddress} was banned by ${agentId} because of ${scenario}`
+    }
+    if (activity.event_type === 'ban_expired' || activity.event_type === 'security_ban_expired') {
+      const ipAddress = activity.ip_address || activity.target_name
+      return `Ban for IP ${ipAddress} expired`
+    }
+  }
+
   // System events
   if (activity.type === 'system') {
     // Service events
@@ -402,12 +483,16 @@ onMounted(() => {
   const unsubscribePeer = on('peer_activity_update', handlePeerActivityUpdate)
   const unsubscribeInterface = on('interface_status_update', handleInterfaceStatusUpdate)
   const unsubscribeSystem = on('system_activity_update', handleSystemActivityUpdate)
+  const unsubscribeBanCreated = on('security_ban_created', handleSecurityBanCreated)
+  const unsubscribeBanExpired = on('security_ban_expired', handleSecurityBanExpired)
 
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribePeer()
     unsubscribeInterface()
     unsubscribeSystem()
+    unsubscribeBanCreated()
+    unsubscribeBanExpired()
   })
 })
 </script>

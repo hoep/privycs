@@ -1,17 +1,22 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
     <!-- Header -->
-    <div class="border-b border-border bg-surface">
-      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div class="py-6">
-          <div class="md:flex md:items-center md:justify-between">
-            <div class="min-w-0 flex-1">
-              <h1 class="text-2xl font-bold leading-7 text-text sm:truncate sm:text-3xl">
-                User Settings
-              </h1>
-              <p class="mt-1 text-sm text-text-secondary">
-                Manage your personal account preferences and settings
-              </p>
+    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto px-6 py-6">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center">
+                <UserCircleIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  User Settings
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Manage your personal account preferences and settings
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -19,8 +24,8 @@
     </div>
 
     <!-- Horizontal Tabs -->
-    <div class="border-b border-border bg-surface">
-      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <div class="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+      <div class="max-w-7xl mx-auto px-6">
         <nav class="-mb-px flex space-x-8" aria-label="Tabs">
           <button
             v-for="tab in userTabs"
@@ -29,8 +34,8 @@
             :class="[
               'group inline-flex items-center border-b-2 py-4 px-1 text-sm font-medium whitespace-nowrap',
               activeTab === tab.id
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:text-text hover:border-border-secondary'
+                ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600'
             ]"
           >
             <component
@@ -38,8 +43,8 @@
               :class="[
                 'mr-2 h-5 w-5',
                 activeTab === tab.id
-                  ? 'text-primary-500 dark:text-primary-400'
-                  : 'text-text-tertiary group-hover:text-text-secondary'
+                  ? 'text-indigo-500 dark:text-indigo-400'
+                  : 'text-gray-400 group-hover:text-gray-500 dark:group-hover:text-gray-300'
               ]"
             />
             {{ tab.name }}
@@ -49,8 +54,8 @@
     </div>
 
     <!-- Content -->
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-      <div class="divide-y divide-border">
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <div class="divide-y divide-gray-200 dark:divide-gray-700">
 
         <!-- Profile Settings -->
         <div v-if="activeTab === 'profile'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
@@ -841,6 +846,7 @@ import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   UserIcon,
+  UserCircleIcon,
   ShieldCheckIcon,
   BellIcon,
   MoonIcon,

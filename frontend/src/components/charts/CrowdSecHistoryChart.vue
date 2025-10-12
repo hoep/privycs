@@ -41,6 +41,7 @@ const props = defineProps({
 
 const chartRef = ref(null)
 let chartInstance = null
+let resizeObserver = null
 
 // Get time format based on selected range
 const getTimeFormat = (date) => {
@@ -119,15 +120,49 @@ const stats = computed(() => {
   }
 })
 
+// Calculate optimal label interval based on data points and time range
+const labelInterval = computed(() => {
+  const dataCount = processedData.value.times.length
+  if (dataCount === 0) return 0
+
+  // Target: show 6-8 labels for optimal readability
+  const targetLabels = 7
+  const calculatedInterval = Math.max(1, Math.floor(dataCount / targetLabels))
+
+  // Adjust based on time range for cleaner intervals
+  switch(props.timeRange) {
+    case '1h':
+      // For 1 hour: show every 10 minutes (every 10th point if 1min intervals)
+      return dataCount > 60 ? Math.floor(dataCount / 6) : calculatedInterval
+    case '1d':
+      // For 1 day: show every 3-4 hours
+      return dataCount > 100 ? Math.floor(dataCount / 8) : calculatedInterval
+    case '1w':
+    case '1W':
+      // For 1 week: show every day
+      return dataCount > 50 ? Math.floor(dataCount / 7) : calculatedInterval
+    case '1m':
+    case '1M':
+      // For 1 month: show every 4-5 days
+      return dataCount > 50 ? Math.floor(dataCount / 7) : calculatedInterval
+    case '1y':
+    case '1Y':
+      // For 1 year: show every 1-2 months
+      return dataCount > 50 ? Math.floor(dataCount / 6) : calculatedInterval
+    default:
+      return calculatedInterval
+  }
+})
+
 // ECharts option configuration
 const chartOption = computed(() => ({
   backgroundColor: 'transparent',
   grid: {
-    left: 10,
-    right: 10,
-    top: 10,
-    bottom: 30,
-    containLabel: true
+    left: '3%',
+    right: '2%',
+    top: '3%',
+    bottom: '12%',
+    containLabel: false
   },
   xAxis: {
     type: 'category',
@@ -140,11 +175,14 @@ const chartOption = computed(() => ({
     },
     axisLabel: {
       color: props.isDark ? '#9ca3af' : '#6b7280',
-      fontSize: 11,
-      rotate: 45,
-      interval: 'auto',
+      fontSize: 10,
+      rotate: 0,
+      interval: labelInterval.value,
       showMaxLabel: true,
-      showMinLabel: true
+      showMinLabel: true,
+      margin: 10,
+      overflow: 'truncate',
+      width: 60
     },
     splitLine: {
       show: false
@@ -226,8 +264,13 @@ const initChart = async () => {
   }
 
   // Get parent width to ensure chart takes full width
-  const parentWidth = chartRef.value.parentElement?.offsetWidth || 800
-  chartRef.value.style.width = parentWidth + 'px'
+  // Go up to grandparent to get the actual card width (skipping wrapper divs)
+  const container = chartRef.value.parentElement?.parentElement || chartRef.value.parentElement
+  const parentWidth = container?.offsetWidth || chartRef.value.parentElement?.offsetWidth || 800
+
+  // Force full width
+  chartRef.value.style.width = '100%'
+  chartRef.value.style.minWidth = '100%'
 
   chartInstance = echarts.init(chartRef.value, props.isDark ? 'dark' : 'light', {
     width: parentWidth,
@@ -257,6 +300,13 @@ watch(() => props.isDark, () => {
   initChart()
 })
 
+// Watch for time range changes
+watch(() => props.timeRange, () => {
+  if (chartInstance) {
+    chartInstance.setOption(chartOption.value)
+  }
+})
+
 // Lifecycle
 onMounted(() => {
   // Delay chart init to ensure parent container has rendered with proper width
@@ -264,6 +314,14 @@ onMounted(() => {
     initChart()
   }, 100)
   window.addEventListener('resize', handleResize)
+
+  // Use ResizeObserver to detect container size changes
+  if (chartRef.value && chartRef.value.parentElement) {
+    resizeObserver = new ResizeObserver(() => {
+      handleResize()
+    })
+    resizeObserver.observe(chartRef.value.parentElement)
+  }
 })
 
 onUnmounted(() => {
@@ -271,6 +329,9 @@ onUnmounted(() => {
     chartInstance.dispose()
   }
   window.removeEventListener('resize', handleResize)
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+  }
 })
 
 // Expose stats for parent component

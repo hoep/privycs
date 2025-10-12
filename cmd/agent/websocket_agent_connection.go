@@ -142,6 +142,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleRemoveFirewallRule(msg)
 		case "crowdsec_service_control":
 			w.handleCrowdSecServiceControl(msg)
+		case "crowdsec_settings_update":
+			w.handleCrowdSecSettingsUpdate(msg.Data)
 		default:
 			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
 		}

@@ -109,6 +109,247 @@
         </div>
       </div>
 
+      <!-- Ban Settings -->
+      <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center">
+            <AdjustmentsHorizontalIcon class="h-5 w-5 mr-2 text-blue-600" />
+            Ban Settings
+          </h3>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Configure ban duration and progressive escalation for repeat offenders</p>
+        </div>
+
+        <div class="px-6 py-6 space-y-6">
+          <!-- Ban Duration -->
+          <div>
+            <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+              Standard Ban Duration
+            </label>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
+              How long should an IP be banned on first offense?
+            </p>
+
+            <Menu as="div" class="relative inline-block w-full">
+              <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-white/10 px-4 py-2.5 text-sm font-semibold text-white inset-ring-1 inset-ring-white/5 hover:bg-white/20 transition-colors">
+                <div class="flex items-center">
+                  <ClockIcon class="h-5 w-5 mr-2 text-blue-400" />
+                  <span>{{ getBanDurationLabel(settings.banDuration) }}</span>
+                </div>
+                <ChevronDownIcon class="size-5 text-gray-400" aria-hidden="true" />
+              </MenuButton>
+
+              <transition
+                enter-active-class="transition ease-out duration-100"
+                enter-from-class="transform opacity-0 scale-95"
+                enter-to-class="transform opacity-100 scale-100"
+                leave-active-class="transition ease-in duration-75"
+                leave-from-class="transform opacity-100 scale-100"
+                leave-to-class="transform opacity-0 scale-95"
+              >
+                <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-gray-800 outline-1 -outline-offset-1 outline-white/10 shadow-lg">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="settings.banDuration = '1h'"
+                        :class="[
+                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          settings.banDuration === '1h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          'flex items-center px-4 py-2 text-sm w-full text-left'
+                        ]"
+                      >
+                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <span class="flex-1">1 hour</span>
+                        <span class="text-xs text-gray-400">lenient</span>
+                      </button>
+                    </MenuItem>
+
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="settings.banDuration = '2h'"
+                        :class="[
+                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          settings.banDuration === '2h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          'flex items-center px-4 py-2 text-sm w-full text-left'
+                        ]"
+                      >
+                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <span>2 hours</span>
+                      </button>
+                    </MenuItem>
+
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="settings.banDuration = '4h'"
+                        :class="[
+                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          settings.banDuration === '4h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          'flex items-center px-4 py-2 text-sm w-full text-left'
+                        ]"
+                      >
+                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <span class="flex-1">4 hours</span>
+                        <span class="text-xs text-green-400">recommended</span>
+                      </button>
+                    </MenuItem>
+
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="settings.banDuration = '8h'"
+                        :class="[
+                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          settings.banDuration === '8h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          'flex items-center px-4 py-2 text-sm w-full text-left'
+                        ]"
+                      >
+                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <span>8 hours</span>
+                      </button>
+                    </MenuItem>
+
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="settings.banDuration = '12h'"
+                        :class="[
+                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          settings.banDuration === '12h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          'flex items-center px-4 py-2 text-sm w-full text-left'
+                        ]"
+                      >
+                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <span>12 hours</span>
+                      </button>
+                    </MenuItem>
+
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="settings.banDuration = '24h'"
+                        :class="[
+                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          settings.banDuration === '24h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          'flex items-center px-4 py-2 text-sm w-full text-left'
+                        ]"
+                      >
+                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <span class="flex-1">24 hours</span>
+                        <span class="text-xs text-orange-400">strict</span>
+                      </button>
+                    </MenuItem>
+
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="settings.banDuration = '72h'"
+                        :class="[
+                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          settings.banDuration === '72h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          'flex items-center px-4 py-2 text-sm w-full text-left'
+                        ]"
+                      >
+                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <span class="flex-1">72 hours</span>
+                        <span class="text-xs text-gray-400">3 days</span>
+                      </button>
+                    </MenuItem>
+
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="settings.banDuration = '168h'"
+                        :class="[
+                          active ? 'bg-white/5 text-white outline-hidden' : 'text-gray-300',
+                          settings.banDuration === '168h' ? 'bg-blue-600/20 text-blue-300' : '',
+                          'flex items-center px-4 py-2 text-sm w-full text-left'
+                        ]"
+                      >
+                        <ClockIcon :class="[active ? 'text-white' : 'text-gray-500', 'mr-3 size-5']" aria-hidden="true" />
+                        <span class="flex-1">168 hours</span>
+                        <span class="text-xs text-gray-400">7 days</span>
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+          </div>
+
+          <!-- Progressive Ban Toggle -->
+          <div class="border-t border-gray-200 dark:border-gray-700 pt-6">
+            <div class="flex items-start justify-between">
+              <div class="flex-1">
+                <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+                  Progressive Ban Escalation
+                </label>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  Increase ban duration for repeat offenders exponentially
+                </p>
+              </div>
+              <button
+                type="button"
+                @click="settings.progressiveBan = !settings.progressiveBan"
+                :class="[
+                  settings.progressiveBan ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-700',
+                  'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2'
+                ]"
+              >
+                <span
+                  :class="[
+                    settings.progressiveBan ? 'translate-x-5' : 'translate-x-0',
+                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                  ]"
+                />
+              </button>
+            </div>
+
+            <!-- Progressive Multiplier (only show when enabled) -->
+            <div v-if="settings.progressiveBan" class="mt-4 pl-4 border-l-2 border-blue-200 dark:border-blue-800">
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+                Escalation Multiplier
+              </label>
+              <div class="space-y-2">
+                <label v-for="mult in [2, 3, 4]" :key="mult" class="flex items-center cursor-pointer group">
+                  <input
+                    type="radio"
+                    :value="mult"
+                    v-model="settings.progressiveMultiplier"
+                    class="h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-600"
+                  />
+                  <span class="ml-3 text-sm">
+                    <span class="font-medium text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                      {{ mult }}x
+                    </span>
+                    <span class="text-gray-500 dark:text-gray-400 ml-2">
+                      {{ mult === 2 ? '(Mild - Slower escalation)' : mult === 3 ? '(Recommended - Balanced)' : '(Aggressive - Fast escalation)' }}
+                    </span>
+                  </span>
+                </label>
+              </div>
+
+              <!-- Preview -->
+              <div class="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <p class="text-xs font-semibold text-blue-900 dark:text-blue-300 mb-2">Escalation Preview:</p>
+                <div class="space-y-1 text-xs text-blue-800 dark:text-blue-200">
+                  <div>1st offense: {{ settings.banDuration }}</div>
+                  <div>2nd offense: {{ calculateProgressive(1) }}</div>
+                  <div>3rd offense: {{ calculateProgressive(2) }}</div>
+                  <div>4th offense: {{ calculateProgressive(3) }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Save Button -->
+          <div class="flex justify-end pt-4 border-t border-gray-200 dark:border-gray-700">
+            <button
+              @click="saveSettings"
+              :disabled="isSavingSettings"
+              class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              <ArrowPathIcon v-if="isSavingSettings" class="animate-spin -ml-1 mr-2 h-4 w-4" />
+              <CheckIcon v-else class="-ml-1 mr-2 h-4 w-4" />
+              {{ isSavingSettings ? 'Applying...' : 'Save Settings' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Configuration Options -->
       <div>
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">CrowdSec Configuration</h3>
@@ -621,7 +862,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   ShieldCheckIcon,
   ExclamationTriangleIcon,
@@ -637,10 +878,12 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  ChevronUpDownIcon
+  ChevronUpDownIcon,
+  AdjustmentsHorizontalIcon
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
+import { useWebSocket } from '@/composables/useWebSocket'
 import { apiRequest } from '@/config/api.js'
 
 const props = defineProps<{
@@ -648,6 +891,7 @@ const props = defineProps<{
 }>()
 
 const { showToast } = useToast()
+const { on } = useWebSocket()
 
 const isLoading = ref(true)
 const isRefreshing = ref(false)
@@ -688,6 +932,30 @@ const manualBan = ref({
   duration: '24h',
   reason: ''
 })
+
+// CrowdSec Settings
+const settings = ref({
+  banDuration: '4h',
+  progressiveBan: false,
+  progressiveMultiplier: 3,
+  debugMode: false
+})
+const isSavingSettings = ref(false)
+
+// Helper function to get ban duration label
+const getBanDurationLabel = (duration: string) => {
+  const labels = {
+    '1h': '1 hour (lenient)',
+    '2h': '2 hours',
+    '4h': '4 hours (recommended)',
+    '8h': '8 hours',
+    '12h': '12 hours',
+    '24h': '24 hours (strict)',
+    '72h': '72 hours (3 days)',
+    '168h': '168 hours (7 days)'
+  }
+  return labels[duration] || duration
+}
 
 // Duration options for ban selection
 const durationOptions = [
@@ -1175,16 +1443,116 @@ const deployCrowdSec = async () => {
   }
 }
 
+// ============================================================================
+// CROWDSEC SETTINGS FUNCTIONS
+// ============================================================================
+
+// Load settings from API
+const loadSettings = async () => {
+  try {
+    const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/settings`)
+    if (data.success && data.settings) {
+      settings.value = {
+        banDuration: data.settings.ban_duration || '4h',
+        progressiveBan: data.settings.progressive_ban || false,
+        progressiveMultiplier: data.settings.progressive_multiplier || 3,
+        debugMode: data.settings.debug_mode || false
+      }
+    }
+  } catch (error) {
+    console.error('Failed to load CrowdSec settings:', error)
+    // Use defaults on error
+  }
+}
+
+// Save settings via API
+const saveSettings = async () => {
+  isSavingSettings.value = true
+  try {
+    const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ban_duration: settings.value.banDuration,
+        progressive_ban: settings.value.progressiveBan,
+        progressive_multiplier: settings.value.progressiveMultiplier,
+        debug_mode: settings.value.debugMode
+      })
+    })
+
+    if (data.success) {
+      showToast('Settings Sent', 'Applying settings on agent... Please wait.', 'info', 4000)
+    } else {
+      throw new Error(data.message || 'Failed to save settings')
+    }
+  } catch (error) {
+    console.error('Failed to save CrowdSec settings:', error)
+    showToast('Save Failed', error.message || 'Could not save settings', 'error')
+  } finally {
+    isSavingSettings.value = false
+  }
+}
+
+// Calculate progressive ban duration
+const calculateProgressive = (offenseNumber: number) => {
+  if (!settings.value.progressiveBan) {
+    return settings.value.banDuration
+  }
+
+  // Extract base hours (e.g., "4h" -> 4)
+  const baseHours = parseInt(settings.value.banDuration)
+  const multiplier = settings.value.progressiveMultiplier
+
+  // Calculate: baseHours * (multiplier ^ offenseNumber)
+  const resultHours = baseHours * Math.pow(multiplier, offenseNumber)
+
+  // Format result
+  if (resultHours >= 24) {
+    const days = Math.floor(resultHours / 24)
+    const remainingHours = resultHours % 24
+    if (remainingHours === 0) {
+      return `${resultHours}h (${days}d)`
+    } else {
+      return `${resultHours}h (${days}d ${remainingHours}h)`
+    }
+  }
+
+  return `${resultHours}h`
+}
+
 // Initialize
 onMounted(async () => {
   isLoading.value = true
   try {
-    await Promise.all([loadStats(), loadDecisions(), loadAlerts()])
+    await Promise.all([loadStats(), loadDecisions(), loadAlerts(), loadSettings()])
   } catch (error) {
     console.error('Failed to load CrowdSec data:', error)
     showToast('Load Failed', 'Could not load CrowdSec configuration', 'error')
   } finally {
     isLoading.value = false
   }
+
+  // WebSocket listeners for settings update responses
+  const unsubscribeSuccess = on('crowdsec_settings_update_success', (data) => {
+    if (data.agent_id === props.serverId) {
+      console.log('[CrowdSec] Settings update success:', data)
+      showToast('Settings Applied', data.message || 'CrowdSec settings updated successfully', 'success', 4000)
+      // Reload settings to confirm
+      loadSettings()
+    }
+  })
+
+  const unsubscribeError = on('crowdsec_settings_update_error', (data) => {
+    if (data.agent_id === props.serverId) {
+      console.error('[CrowdSec] Settings update error:', data)
+      showToast('Settings Failed', data.error || 'Failed to apply settings on agent', 'error', 6000)
+    }
+  })
+
+  // Cleanup on unmount
+  onUnmounted(() => {
+    unsubscribeSuccess()
+    unsubscribeError()
+  })
 })
 </script>

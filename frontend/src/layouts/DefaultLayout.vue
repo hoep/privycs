@@ -106,6 +106,7 @@ import { useTheme } from '@/composables/useTheme'
 import { useInactivityDetector } from '@/composables/useInactivityDetector'
 import { useAuthStore } from '@/stores/auth'
 import { apiRequest } from '@/config/api'
+import { useWebSocket } from '@/composables/useWebSocket'
 
 // Initialize inactivity detector
 useInactivityDetector()
@@ -199,6 +200,20 @@ onMounted(() => {
 
   // Load security alerts count
   loadSecurityAlertsCount()
+
+  // Subscribe to real-time alert count updates via WebSocket
+  const { on } = useWebSocket()
+  const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      securityAlertsCount.value = data.count
+    }
+  })
+
+  // Store unsubscribe function for cleanup
+  onUnmounted(() => {
+    window.removeEventListener('resize', checkMobile)
+    unsubscribeAlertCount()
+  })
 })
 
 onUnmounted(() => {

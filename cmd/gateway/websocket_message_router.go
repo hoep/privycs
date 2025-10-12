@@ -54,6 +54,14 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleRemoveFirewallRuleResponse(agent, msg)
 	case "crowdsec_status_update":
 		g.handleCrowdSecStatusUpdate(agent, msg)
+	case "crowdsec_metrics":
+		g.handleCrowdSecMetrics(agent, msg)
+	case "crowdsec_alert":
+		g.handleCrowdSecAlert(agent, msg)
+	case "crowdsec_decision":
+		g.handleCrowdSecDecision(agent, msg)
+	case "crowdsec_settings_update_response":
+		g.handleCrowdSecSettingsUpdateResponse(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

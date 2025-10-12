@@ -121,10 +121,8 @@ func (a *Agent) Start(ctx context.Context) error {
 
 			// Start CrowdSec reporter (if CrowdSec is installed)
 			if isCrowdSecInstalled() {
-				gatewayBaseURL := "http://localhost:8090"
-				token := a.wsAgent.config.Token
 				reportInterval := a.wsAgent.GetCrowdSecReportInterval()
-				a.crowdsecReporter = NewCrowdSecReporter(a.wsAgent, gatewayBaseURL, a.serverID, token, reportInterval)
+				a.crowdsecReporter = NewCrowdSecReporter(a.wsAgent, a.serverID, reportInterval)
 				a.wsAgent.SetCrowdSecReporter(a.crowdsecReporter) // Allow agent to trigger metric reports
 				go a.crowdsecReporter.Start()
 				log.Printf("[INFO] CrowdSec reporter started (interval: %v)", reportInterval)
