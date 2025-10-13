@@ -113,7 +113,7 @@ type ConfigUpdateResponse struct {
 	Success        bool
 	Error          string
 	ApplyStatus    string
-	ActualState    json.RawMessage        // Actual state from agent after applying config
+	ActualState    json.RawMessage // Actual state from agent after applying config
 	ChangesApplied map[string]interface{}
 	DurationMS     int
 }

@@ -1,0 +1,280 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/security"
+)
+
+// ============================================================================
+// CROWDSEC WHITELIST API - EXACT MANUAL BAN PATTERN (FIRE-AND-FORGET)
+// ============================================================================
+// This file uses EXACTLY the same pattern as Manual Ban implementation:
+// 1. API Handler creates entry in DB
+// 2. Broadcast update to Frontend
+// 3. DIRECT SendCommandToAgent call (NO queue, NO worker, NO response tracking)
+
+// ============================================================================
+// API HANDLERS
+// ============================================================================
+
+// handleGetWhitelistEntries returns all whitelist entries for an agent
+func (g *Gateway) handleGetWhitelistEntries(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	entries, err := repo.GetAllEntries(agentID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get whitelist entries for agent %s: %v", agentID, err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "Failed to get whitelist entries",
+		})
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"entries": entries,
+	})
+}
+
+// handleAddWhitelistEntry adds a new whitelist entry
+func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	var req WhitelistEntryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Validate CIDR notation
+	isIP, isCIDR, err := security.ValidateIPOrCIDR(req.CIDRNotation)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid IP/CIDR: %v", err), http.StatusBadRequest)
+		return
+	}
+
+	// Determine whitelist type
+	whitelistType := "cidr"
+	if isIP {
+		whitelistType = "ip"
+	}
+
+	// Get username from request
+	username := r.Header.Get("X-User-Email")
+	if username == "" {
+		username = "admin"
+	}
+
+	// Create entry
+	entry := &WhitelistEntry{
+		AgentID:       agentID,
+		IPAddress:     req.CIDRNotation,
+		CIDRNotation:  req.CIDRNotation,
+		WhitelistType: whitelistType,
+		Reason:        &req.Reason,
+		CreatedBy:     &username,
+		CreatedAt:     time.Now(),
+		IsActive:      true,
+	}
+
+	// Store in database
+	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	if err := repo.CreateEntry(entry); err != nil {
+		log.Printf("[ERROR] Failed to create whitelist entry for agent %s: %v", agentID, err)
+		http.Error(w, "Failed to create whitelist entry", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("[SUCCESS] Whitelist entry created for agent %s (IP/CIDR: %s)", agentID, req.CIDRNotation)
+
+	// Broadcast update to frontend
+	g.broadcastWhitelistUpdate(agentID, "created", entry)
+
+	// DIRECT SendCommandToAgent call - EXACT manual ban pattern
+	sendWhitelistSyncCommand(g, agentID)
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": fmt.Sprintf("Whitelist entry added: %s", req.CIDRNotation),
+		"entry":   entry,
+		"is_cidr": isCIDR,
+	})
+}
+
+// handleUpdateWhitelistEntry updates an existing whitelist entry
+func (g *Gateway) handleUpdateWhitelistEntry(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+	entryIDStr := vars["entry_id"]
+
+	entryID, err := strconv.ParseInt(entryIDStr, 10, 64)
+	if err != nil {
+		http.Error(w, "Invalid entry ID", http.StatusBadRequest)
+		return
+	}
+
+	var req WhitelistEntryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Validate CIDR notation
+	isIP, _, err := security.ValidateIPOrCIDR(req.CIDRNotation)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid IP/CIDR: %v", err), http.StatusBadRequest)
+		return
+	}
+
+	// Determine whitelist type
+	whitelistType := "cidr"
+	if isIP {
+		whitelistType = "ip"
+	}
+
+	// Update entry
+	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	updatedAt := time.Now()
+	entry := &WhitelistEntry{
+		ID:            entryID,
+		AgentID:       agentID,
+		IPAddress:     req.CIDRNotation,
+		CIDRNotation:  req.CIDRNotation,
+		WhitelistType: whitelistType,
+		Reason:        &req.Reason,
+		UpdatedAt:     &updatedAt,
+		IsActive:      true,
+	}
+
+	if err := repo.UpdateEntry(entry); err != nil {
+		log.Printf("[ERROR] Failed to update whitelist entry %d for agent %s: %v", entryID, agentID, err)
+		http.Error(w, "Failed to update whitelist entry", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("[SUCCESS] Whitelist entry updated for agent %s (ID: %d)", agentID, entryID)
+
+	// Broadcast update to frontend
+	g.broadcastWhitelistUpdate(agentID, "updated", entry)
+
+	// DIRECT SendCommandToAgent call - EXACT manual ban pattern
+	sendWhitelistSyncCommand(g, agentID)
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Whitelist entry updated",
+		"entry":   entry,
+	})
+}
+
+// handleDeleteWhitelistEntry deletes a whitelist entry
+func (g *Gateway) handleDeleteWhitelistEntry(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+	entryIDStr := vars["entry_id"]
+
+	entryID, err := strconv.ParseInt(entryIDStr, 10, 64)
+	if err != nil {
+		http.Error(w, "Invalid entry ID", http.StatusBadRequest)
+		return
+	}
+
+	// Delete from database
+	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	if err := repo.DeleteEntryByID(entryID, agentID); err != nil {
+		log.Printf("[ERROR] Failed to delete whitelist entry %d for agent %s: %v", entryID, agentID, err)
+		http.Error(w, "Failed to delete whitelist entry", http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("[SUCCESS] Whitelist entry deleted for agent %s (ID: %d)", agentID, entryID)
+
+	// Broadcast update to frontend
+	g.broadcastWhitelistUpdate(agentID, "deleted", nil)
+
+	// DIRECT SendCommandToAgent call - EXACT manual ban pattern
+	sendWhitelistSyncCommand(g, agentID)
+
+	// Return success
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Whitelist entry deleted",
+	})
+}
+
+// handleTriggerWhitelistSync manually triggers whitelist sync
+func (g *Gateway) handleTriggerWhitelistSync(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	// DIRECT SendCommandToAgent call - EXACT manual ban pattern
+	sendWhitelistSyncCommand(g, agentID)
+
+	// Broadcast sync event to frontend
+	g.broadcastWhitelistUpdate(agentID, "synced", nil)
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Whitelist sync triggered",
+	})
+}
+
+// ============================================================================
+// WEBSOCKET COMMUNICATION - EXACT MANUAL BAN PATTERN (FIRE-AND-FORGET)
+// ============================================================================
+
+// sendWhitelistSyncCommand sends whitelist sync command to agent
+// Uses EXACT same pattern as sendBlockCommandToAgent in manual ban
+func sendWhitelistSyncCommand(g *Gateway, agentID string) {
+	// Get all active entries for this agent
+	repo := NewWhitelistRepository(g.dbManager.GetDB)
+	entries, err := repo.GetAllEntries(agentID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get whitelist entries for sync: %v", err)
+		return
+	}
+
+	// DIRECT SendCommandToAgent call - NO queue, NO worker, NO response tracking
+	// EXACTLY like manual ban: sendBlockCommandToAgent(g, agentID, req)
+	err = g.SendCommandToAgent(agentID, map[string]interface{}{
+		"command": "crowdsec_whitelist_sync",
+		"entries": entries,
+	})
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to send whitelist sync command to agent %s: %v", agentID, err)
+		return
+	}
+
+	log.Printf("[WHITELIST] Sync command sent to agent %s (%d entries)", agentID, len(entries))
+}
+
+// ============================================================================
+// REQUEST/RESPONSE TYPES
+// ============================================================================
+
+// WhitelistEntryRequest represents API request for whitelist entry
+type WhitelistEntryRequest struct {
+	CIDRNotation string `json:"cidr_notation"`
+	Reason       string `json:"reason"`
+}

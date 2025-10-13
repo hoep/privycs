@@ -39,6 +39,18 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.crowdsecUnblockIP(args)
 	case "crowdsec_deploy":
 		return w.crowdsecDeploy(args)
+	case "crowdsec_whitelist_sync":
+		// Handle whitelist sync - this is special case handled differently
+		if err := w.handleWhitelistSync(args); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("Whitelist sync failed: %v", err),
+			}
+		}
+		return &CommandResult{
+			Success: true,
+			Result:  "Whitelist sync initiated",
+		}
 	case "detect_public_ip":
 		return w.detectPublicIP(args)
 	default:
@@ -139,7 +151,7 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd.Run() // Ignore errors if interface not running
+	cmd.Run()                                    // Ignore errors if interface not running
 
 	// Write new config
 	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
@@ -331,7 +343,7 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 		}
 	}
 	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	cmd.Run() // Ignore error - interface might already be down
+	cmd.Run()                                    // Ignore error - interface might already be down
 
 	// Wait a moment to ensure clean shutdown
 	time.Sleep(500 * time.Millisecond)

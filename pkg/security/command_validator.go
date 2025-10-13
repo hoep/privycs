@@ -3,6 +3,7 @@ package security
 import (
 	"errors"
 	"fmt"
+	"net"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -30,6 +31,7 @@ var safeCommands = map[string]bool{
 	"wg-quick":   true,
 	"ifconfig":   true,
 	"route":      true,
+	"ping":       true, // Latency monitoring
 
 	// System management
 	"systemctl":  true,
@@ -192,17 +194,21 @@ func ValidateInterface(iface string) error {
 }
 
 // ValidateIPAddress validates an IP address (IPv4 or IPv6)
+// Supports all valid IPv6 formats: compressed (2001:db8::1), full, mixed notation
 func ValidateIPAddress(ip string) error {
 	if ip == "" {
 		return errors.New("IP address cannot be empty")
 	}
 
-	// Simple IPv4 validation
-	ipv4Pattern := regexp.MustCompile(`^(\d{1,3}\.){3}\d{1,3}$`)
-	// Simple IPv6 validation
-	ipv6Pattern := regexp.MustCompile(`^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$|^::$|^::1$`)
-
-	if !ipv4Pattern.MatchString(ip) && !ipv6Pattern.MatchString(ip) {
+	// Use Go's native net.ParseIP for robust IPv4/IPv6 validation
+	// This supports ALL valid IPv6 formats:
+	// - Compressed: 2001:db8::1
+	// - Full: 2001:0db8:0000:0000:0000:0000:0000:0001
+	// - Mixed: ::ffff:192.0.2.1
+	// - Link-local: fe80::1
+	// - Loopback: ::1
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
 		return fmt.Errorf("invalid IP address: %s", ip)
 	}
 
@@ -210,45 +216,21 @@ func ValidateIPAddress(ip string) error {
 }
 
 // ValidateCIDR validates a CIDR notation (e.g., 192.168.1.0/24 or 2001:db8::/32)
+// Supports all valid IPv6 CIDR formats using Go's native net.ParseCIDR
 func ValidateCIDR(cidr string) error {
 	if cidr == "" {
 		return errors.New("CIDR notation cannot be empty")
 	}
 
-	// Split IP and prefix length
-	parts := strings.Split(cidr, "/")
-	if len(parts) != 2 {
-		return fmt.Errorf("invalid CIDR notation: %s (must be in format IP/prefix)", cidr)
-	}
-
-	ipPart := parts[0]
-	prefixPart := parts[1]
-
-	// Validate IP part
-	if err := ValidateIPAddress(ipPart); err != nil {
-		return fmt.Errorf("invalid CIDR IP part: %w", err)
-	}
-
-	return validateCIDRPrefix(ipPart, prefixPart)
-}
-
-// validateCIDRPrefix validates the prefix length for CIDR notation
-func validateCIDRPrefix(ip, prefix string) error {
-	// Parse prefix length
-	var prefixLen int
-	if _, err := fmt.Sscanf(prefix, "%d", &prefixLen); err != nil {
-		return fmt.Errorf("invalid CIDR prefix length: %s", prefix)
-	}
-
-	// Determine if IPv4 or IPv6
-	isIPv4 := strings.Contains(ip, ".")
-
-	// Validate prefix range
-	if isIPv4 && (prefixLen < 0 || prefixLen > 32) {
-		return fmt.Errorf("invalid IPv4 CIDR prefix: %d (must be 0-32)", prefixLen)
-	}
-	if !isIPv4 && (prefixLen < 0 || prefixLen > 128) {
-		return fmt.Errorf("invalid IPv6 CIDR prefix: %d (must be 0-128)", prefixLen)
+	// Use Go's native net.ParseCIDR for robust IPv4/IPv6 CIDR validation
+	// This supports ALL valid formats:
+	// - IPv4: 192.168.1.0/24
+	// - IPv6 full: 2001:0db8:0000:0000:0000:0000:0000:0000/32
+	// - IPv6 compressed: 2001:db8::/32
+	// - IPv6 mixed: ::ffff:192.0.2.0/120
+	_, _, err := net.ParseCIDR(cidr)
+	if err != nil {
+		return fmt.Errorf("invalid CIDR notation: %s (%w)", cidr, err)
 	}
 
 	return nil

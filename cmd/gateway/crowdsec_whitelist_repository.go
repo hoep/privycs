@@ -1,0 +1,411 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"time"
+)
+
+// ============================================================================
+// DOMAIN ENTITIES
+// ============================================================================
+
+// WhitelistEntry represents a whitelisted IP or CIDR subnet
+type WhitelistEntry struct {
+	ID            int64      `json:"id"`
+	AgentID       string     `json:"agent_id"`
+	IPAddress     string     `json:"ip_address"` // CIDR notation string for PostgreSQL INET
+	CIDRNotation  string     `json:"cidr_notation"`
+	WhitelistType string     `json:"whitelist_type"`
+	Reason        *string    `json:"reason,omitempty"`
+	CreatedBy     *string    `json:"created_by,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
+	IsActive      bool       `json:"is_active"`
+}
+
+// WhitelistSyncStatus tracks synchronization state per agent
+type WhitelistSyncStatus struct {
+	ID             int64      `json:"id"`
+	AgentID        string     `json:"agent_id"`
+	LastSyncAt     *time.Time `json:"last_sync_at,omitempty"`
+	SyncStatus     string     `json:"sync_status"`
+	SyncError      *string    `json:"sync_error,omitempty"`
+	EntriesCount   int        `json:"entries_count"`
+	ParserVerified bool       `json:"parser_verified"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      *time.Time `json:"updated_at,omitempty"`
+}
+
+// ============================================================================
+// REPOSITORY INTERFACE
+// ============================================================================
+
+// WhitelistRepository provides database access for whitelist operations
+type WhitelistRepository struct {
+	getDB func() *sql.DB
+}
+
+// NewWhitelistRepository creates a new whitelist repository instance
+func NewWhitelistRepository(getDB func() *sql.DB) *WhitelistRepository {
+	return &WhitelistRepository{
+		getDB: getDB,
+	}
+}
+
+// ============================================================================
+// WHITELIST ENTRY OPERATIONS
+// ============================================================================
+
+// CreateEntry adds a new whitelist entry to the database
+func (r *WhitelistRepository) CreateEntry(entry *WhitelistEntry) error {
+	query := `
+		INSERT INTO crowdsec_whitelist (
+			agent_id, ip_address, cidr_notation, whitelist_type,
+			reason, created_by, is_active
+		) VALUES ($1, $2, $3, $4, $5, $6, $7)
+		ON CONFLICT (agent_id, ip_address, is_active)
+		DO UPDATE SET
+			updated_at = NOW(),
+			cidr_notation = EXCLUDED.cidr_notation,
+			whitelist_type = EXCLUDED.whitelist_type,
+			reason = EXCLUDED.reason
+		RETURNING id, created_at, updated_at`
+
+	err := r.getDB().QueryRow(
+		query,
+		entry.AgentID,
+		entry.CIDRNotation, // Use CIDR string directly for INET field
+		entry.CIDRNotation,
+		entry.WhitelistType,
+		entry.Reason,
+		entry.CreatedBy,
+		entry.IsActive,
+	).Scan(&entry.ID, &entry.CreatedAt, &entry.UpdatedAt)
+
+	if err != nil {
+		return fmt.Errorf("failed to create whitelist entry: %w", err)
+	}
+
+	log.Printf("[WHITELIST] Created entry %d for agent %s: %s", entry.ID, entry.AgentID, entry.CIDRNotation)
+	return nil
+}
+
+// GetActiveEntries retrieves all active whitelist entries for an agent
+func (r *WhitelistRepository) GetActiveEntries(agentID string) ([]WhitelistEntry, error) {
+	query := `
+		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
+		       reason, created_by, created_at, updated_at, is_active
+		FROM crowdsec_whitelist
+		WHERE agent_id = $1 AND is_active = true
+		ORDER BY created_at DESC`
+
+	rows, err := r.getDB().Query(query, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query whitelist entries: %w", err)
+	}
+	defer rows.Close()
+
+	return r.scanWhitelistEntries(rows)
+}
+
+// GetAllEntries retrieves all whitelist entries (including inactive)
+func (r *WhitelistRepository) GetAllEntries(agentID string) ([]WhitelistEntry, error) {
+	query := `
+		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
+		       reason, created_by, created_at, updated_at, is_active
+		FROM crowdsec_whitelist
+		WHERE agent_id = $1
+		ORDER BY created_at DESC`
+
+	rows, err := r.getDB().Query(query, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query all entries: %w", err)
+	}
+	defer rows.Close()
+
+	return r.scanWhitelistEntries(rows)
+}
+
+// GetEntryByID retrieves a specific whitelist entry by ID
+func (r *WhitelistRepository) GetEntryByID(id int64) (*WhitelistEntry, error) {
+	query := `
+		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
+		       reason, created_by, created_at, updated_at, is_active
+		FROM crowdsec_whitelist
+		WHERE id = $1`
+
+	entry := &WhitelistEntry{}
+	err := r.getDB().QueryRow(query, id).Scan(
+		&entry.ID,
+		&entry.AgentID,
+		&entry.IPAddress,
+		&entry.CIDRNotation,
+		&entry.WhitelistType,
+		&entry.Reason,
+		&entry.CreatedBy,
+		&entry.CreatedAt,
+		&entry.UpdatedAt,
+		&entry.IsActive,
+	)
+
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("whitelist entry %d not found", id)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get entry: %w", err)
+	}
+
+	return entry, nil
+}
+
+// UpdateEntry updates an existing whitelist entry
+func (r *WhitelistRepository) UpdateEntry(entry *WhitelistEntry) error {
+	query := `
+		UPDATE crowdsec_whitelist
+		SET cidr_notation = $1,
+		    whitelist_type = $2,
+		    reason = $3,
+		    updated_at = NOW()
+		WHERE id = $4 AND agent_id = $5
+		RETURNING updated_at`
+
+	err := r.getDB().QueryRow(
+		query,
+		entry.CIDRNotation,
+		entry.WhitelistType,
+		entry.Reason,
+		entry.ID,
+		entry.AgentID,
+	).Scan(&entry.UpdatedAt)
+
+	if err == sql.ErrNoRows {
+		return fmt.Errorf("entry %d not found or access denied", entry.ID)
+	}
+	if err != nil {
+		return fmt.Errorf("failed to update entry: %w", err)
+	}
+
+	log.Printf("[WHITELIST] Updated entry %d for agent %s", entry.ID, entry.AgentID)
+	return nil
+}
+
+// DeleteEntry performs soft delete on a whitelist entry
+func (r *WhitelistRepository) DeleteEntry(agentID string, ipAddress string) error {
+	query := `
+		UPDATE crowdsec_whitelist
+		SET is_active = false,
+		    updated_at = NOW()
+		WHERE agent_id = $1 AND ip_address = $2 AND is_active = true`
+
+	result, err := r.getDB().Exec(query, agentID, ipAddress)
+	if err != nil {
+		return fmt.Errorf("failed to delete entry: %w", err)
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get affected rows: %w", err)
+	}
+
+	if affected == 0 {
+		return fmt.Errorf("no active entry found for %s", ipAddress)
+	}
+
+	log.Printf("[WHITELIST] Deleted entry for agent %s: %s", agentID, ipAddress)
+	return nil
+}
+
+// DeleteEntryByID performs soft delete by entry ID
+func (r *WhitelistRepository) DeleteEntryByID(id int64, agentID string) error {
+	query := `
+		UPDATE crowdsec_whitelist
+		SET is_active = false,
+		    updated_at = NOW()
+		WHERE id = $1 AND agent_id = $2 AND is_active = true`
+
+	result, err := r.getDB().Exec(query, id, agentID)
+	if err != nil {
+		return fmt.Errorf("failed to delete entry: %w", err)
+	}
+
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get affected rows: %w", err)
+	}
+
+	if affected == 0 {
+		return fmt.Errorf("entry %d not found or already deleted", id)
+	}
+
+	log.Printf("[WHITELIST] Deleted entry %d for agent %s", id, agentID)
+	return nil
+}
+
+// ============================================================================
+// SYNC STATUS OPERATIONS
+// ============================================================================
+
+// GetSyncStatus retrieves synchronization status for an agent
+func (r *WhitelistRepository) GetSyncStatus(agentID string) (*WhitelistSyncStatus, error) {
+	query := `
+		SELECT id, agent_id, last_sync_at, sync_status, sync_error,
+		       entries_count, parser_verified, created_at, updated_at
+		FROM crowdsec_whitelist_sync
+		WHERE agent_id = $1`
+
+	status := &WhitelistSyncStatus{}
+	err := r.getDB().QueryRow(query, agentID).Scan(
+		&status.ID,
+		&status.AgentID,
+		&status.LastSyncAt,
+		&status.SyncStatus,
+		&status.SyncError,
+		&status.EntriesCount,
+		&status.ParserVerified,
+		&status.CreatedAt,
+		&status.UpdatedAt,
+	)
+
+	if err == sql.ErrNoRows {
+		return nil, nil // No sync status yet - not an error
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get sync status: %w", err)
+	}
+
+	return status, nil
+}
+
+// CreateOrUpdateSyncStatus creates or updates sync status
+func (r *WhitelistRepository) CreateOrUpdateSyncStatus(status *WhitelistSyncStatus) error {
+	query := `
+		INSERT INTO crowdsec_whitelist_sync (
+			agent_id, last_sync_at, sync_status, sync_error,
+			entries_count, parser_verified
+		) VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (agent_id)
+		DO UPDATE SET
+			last_sync_at = EXCLUDED.last_sync_at,
+			sync_status = EXCLUDED.sync_status,
+			sync_error = EXCLUDED.sync_error,
+			entries_count = EXCLUDED.entries_count,
+			parser_verified = EXCLUDED.parser_verified,
+			updated_at = NOW()
+		RETURNING id, created_at, updated_at`
+
+	err := r.getDB().QueryRow(
+		query,
+		status.AgentID,
+		status.LastSyncAt,
+		status.SyncStatus,
+		status.SyncError,
+		status.EntriesCount,
+		status.ParserVerified,
+	).Scan(&status.ID, &status.CreatedAt, &status.UpdatedAt)
+
+	if err != nil {
+		return fmt.Errorf("failed to upsert sync status: %w", err)
+	}
+
+	return nil
+}
+
+// UpdateSyncStatusField updates specific sync status field
+func (r *WhitelistRepository) UpdateSyncStatusField(agentID, field string, value interface{}) error {
+	allowedFields := map[string]bool{
+		"sync_status":     true,
+		"sync_error":      true,
+		"parser_verified": true,
+	}
+
+	if !allowedFields[field] {
+		return fmt.Errorf("field %s not allowed for update", field)
+	}
+
+	query := fmt.Sprintf(`
+		UPDATE crowdsec_whitelist_sync
+		SET %s = $1, updated_at = NOW()
+		WHERE agent_id = $2`, field)
+
+	_, err := r.getDB().Exec(query, value, agentID)
+	if err != nil {
+		return fmt.Errorf("failed to update %s: %w", field, err)
+	}
+
+	return nil
+}
+
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+// scanWhitelistEntries scans SQL rows into WhitelistEntry slice
+func (r *WhitelistRepository) scanWhitelistEntries(rows *sql.Rows) ([]WhitelistEntry, error) {
+	var entries []WhitelistEntry
+
+	for rows.Next() {
+		var entry WhitelistEntry
+		err := rows.Scan(
+			&entry.ID,
+			&entry.AgentID,
+			&entry.IPAddress,
+			&entry.CIDRNotation,
+			&entry.WhitelistType,
+			&entry.Reason,
+			&entry.CreatedBy,
+			&entry.CreatedAt,
+			&entry.UpdatedAt,
+			&entry.IsActive,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan row: %w", err)
+		}
+		entries = append(entries, entry)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("row iteration error: %w", err)
+	}
+
+	return entries, nil
+}
+
+// GetActiveEntriesCount returns count of active entries for agent
+func (r *WhitelistRepository) GetActiveEntriesCount(agentID string) (int, error) {
+	query := `SELECT COUNT(*) FROM crowdsec_whitelist WHERE agent_id = $1 AND is_active = true`
+
+	var count int
+	err := r.getDB().QueryRow(query, agentID).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("failed to count entries: %w", err)
+	}
+
+	return count, nil
+}
+
+// ============================================================================
+// WEBSOCKET MESSAGE TYPES
+// ============================================================================
+
+// WhitelistSyncRequest represents sync request from Gateway to Agent
+type WhitelistSyncRequest struct {
+	AgentID  string           `json:"agent_id"`
+	Entries  []WhitelistEntry `json:"entries"`
+	SyncID   string           `json:"sync_id"`
+	Metadata json.RawMessage  `json:"metadata,omitempty"`
+}
+
+// WhitelistSyncResponse represents sync response from Agent to Gateway
+type WhitelistSyncResponse struct {
+	AgentID        string          `json:"agent_id"`
+	SyncID         string          `json:"sync_id"`
+	Success        bool            `json:"success"`
+	Error          *string         `json:"error,omitempty"`
+	EntriesWritten int             `json:"entries_written"`
+	ParserLoaded   bool            `json:"parser_loaded"`
+	ParserName     string          `json:"parser_name"`
+	Metadata       json.RawMessage `json:"metadata,omitempty"`
+}

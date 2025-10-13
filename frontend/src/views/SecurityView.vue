@@ -705,6 +705,11 @@
           </div>
         </div>
 
+        <!-- Whitelist Tab -->
+        <div v-show="activeTab === 'whitelist'">
+          <WhitelistManagement :agents="agents" />
+        </div>
+
         <!-- Geo Tab -->
         <div v-show="activeTab === 'geo'">
           <GeoMap />
@@ -772,19 +777,56 @@
                     <label for="agent" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                       Target Agent <span class="text-red-500">*</span>
                     </label>
-                    <div class="mt-2">
-                      <select
-                        id="agent"
-                        v-model="manualBan.agentId"
-                        required
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:ring-2 focus:ring-inset focus:ring-red-600 dark:focus:ring-red-500 sm:text-sm sm:leading-6 transition-all"
+                    <Menu as="div" class="relative mt-2">
+                      <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-700 py-2.5 pl-4 pr-10 text-left text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-red-600 dark:focus:ring-red-500 sm:text-sm sm:leading-6 hover:ring-gray-400 dark:hover:ring-gray-500 transition-all">
+                        <span class="flex items-center">
+                          <ServerIcon class="h-5 w-5 flex-shrink-0 text-gray-400 dark:text-gray-500" aria-hidden="true" />
+                          <span class="ml-3 block truncate">{{ manualBan.agentId || 'Select an agent' }}</span>
+                        </span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-3">
+                          <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                        </span>
+                      </MenuButton>
+
+                      <transition
+                        enter-active-class="transition ease-out duration-100"
+                        enter-from-class="transform opacity-0 scale-95"
+                        enter-to-class="transform opacity-100 scale-100"
+                        leave-active-class="transition ease-in duration-75"
+                        leave-from-class="transform opacity-100 scale-100"
+                        leave-to-class="transform opacity-0 scale-95"
                       >
-                        <option value="">Select an agent</option>
-                        <option v-for="agent in agents" :key="agent.id" :value="agent.id">
-                          {{ agent.id }}
-                        </option>
-                      </select>
-                    </div>
+                        <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                            <button
+                              @click="manualBan.agentId = agent.id"
+                              type="button"
+                              :class="[
+                                active ? 'bg-red-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                                'relative cursor-pointer select-none py-2.5 pl-3 pr-9 w-full text-left transition-colors'
+                              ]"
+                            >
+                              <div class="flex items-center">
+                                <ServerIcon :class="[active ? 'text-white' : 'text-gray-400 dark:text-gray-500', 'h-5 w-5 flex-shrink-0']" aria-hidden="true" />
+                                <span :class="[manualBan.agentId === agent.id ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
+                                  {{ agent.id }}
+                                </span>
+                              </div>
+
+                              <span
+                                v-if="manualBan.agentId === agent.id"
+                                :class="[
+                                  active ? 'text-white' : 'text-red-600',
+                                  'absolute inset-y-0 right-0 flex items-center pr-4'
+                                ]"
+                              >
+                                <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                              </span>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
                   </div>
 
                   <!-- IP Address or CIDR Input -->
@@ -1029,6 +1071,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
+import WhitelistManagement from '@/components/WhitelistManagement.vue'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
 import GeoMap from '@/components/charts/GeoMap.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
@@ -1196,7 +1239,8 @@ const securityTabs = computed(() => {
   const tabs = [
     { id: 'metrics', name: 'Metrics' },
     { id: 'bans', name: 'Bans' },
-    { id: 'analytics', name: 'Analytics' }
+    { id: 'analytics', name: 'Analytics' },
+    { id: 'whitelist', name: 'Whitelist' }
   ]
 
   // Only show Geo tab if geolocation database is installed
