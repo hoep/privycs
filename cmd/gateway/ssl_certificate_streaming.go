@@ -46,7 +46,7 @@ func (h *SSLAPIHandler) executeWithStreaming(w http.ResponseWriter, cmd *exec.Cm
 	}
 
 	// Start the command
-	if err := cmd.Start(); err != nil {
+ if err := cmd.Start(); err != nil {
 		w.Write([]byte(fmt.Sprintf(`{"type":"error","success":false,"message":"Failed to start certbot: %s"}`+"\n", err.Error())))
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()

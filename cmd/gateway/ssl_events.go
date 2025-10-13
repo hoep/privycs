@@ -11,6 +11,8 @@ import (
 )
 
 // GetEvents returns SSL events
+
+
 func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
@@ -90,7 +92,7 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(events)
+	h.respondJSON(w, events)
 }
 
 // Helper method for logging events

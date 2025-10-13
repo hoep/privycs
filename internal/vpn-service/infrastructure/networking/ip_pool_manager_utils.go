@@ -143,15 +143,24 @@ func (m *IPPoolManager) removePoolFirewall(ctx context.Context, pool *entities.I
 
 	// Remove internal traffic rule
 	args := []string{"-D", "FORWARD", "-s", network, "-d", network, "-i", interfaceName, "-o", interfaceName, "-j", "ACCEPT"}
-	m.commandRunner.Execute(ctx, "iptables", args...)
+	if _, err := m.commandRunner.Execute(ctx, "iptables", args...); err != nil {
+		// Log error but continue - rule might not exist
+		fmt.Printf("Warning: Failed to remove internal traffic iptables rule: %v\n", err)
+	}
 
 	// Remove outbound traffic rule
 	args = []string{"-D", "FORWARD", "-s", network, "-i", interfaceName, "-j", "ACCEPT"}
-	m.commandRunner.Execute(ctx, "iptables", args...)
+	if _, err := m.commandRunner.Execute(ctx, "iptables", args...); err != nil {
+		// Log error but continue - rule might not exist
+		fmt.Printf("Warning: Failed to remove outbound traffic iptables rule: %v\n", err)
+	}
 
 	// Remove return traffic rule
 	args = []string{"-D", "FORWARD", "-d", network, "-o", interfaceName, "-m", "state", "--state", "ESTABLISHED,RELATED", "-j", "ACCEPT"}
-	m.commandRunner.Execute(ctx, "iptables", args...)
+	if _, err := m.commandRunner.Execute(ctx, "iptables", args...); err != nil {
+		// Log error but continue - rule might not exist
+		fmt.Printf("Warning: Failed to remove return traffic iptables rule: %v\n", err)
+	}
 
 	return nil
 }

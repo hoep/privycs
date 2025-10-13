@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"time"
 
@@ -41,10 +42,11 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 // handleConnection manages browser WebSocket connection
 func (c *BrowserClient) handleConnection() {
 	// Configure WebSocket keepalive
-	c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+ if err := c.conn.SetReadDeadline(time.Now().Add(60 * time.Second)); err != nil {
+		log.Printf("Warning: Failed to set initial read deadline for browser client: %v", err)
+	}
 	c.conn.SetPongHandler(func(string) error {
-		c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
-		return nil
+		return c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 	})
 
 	// Send initial status
@@ -74,7 +76,9 @@ func (c *BrowserClient) handleConnection() {
 			}
 
 			// Reset read deadline on any message
-			c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+   if err := c.conn.SetReadDeadline(time.Now().Add(60 * time.Second)); err != nil {
+				log.Printf("Warning: Failed to reset read deadline for browser client: %v", err)
+			}
 
 			// Handle browser requests
 			c.handleBrowserMessage(msg)
@@ -88,8 +92,10 @@ func (c *BrowserClient) handleConnection() {
 			c.sendMetricsUpdate()
 		case <-pingTicker.C:
 			// Send WebSocket protocol-level ping
-			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+   if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
+				log.Printf("Warning: Failed to set write deadline for browser client: %v", err)
+			}
+   if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 				return
 			}
 		case <-done:
@@ -239,9 +245,11 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 	}
 
 	// Set write deadline to prevent hanging
-	c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+ if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		log.Printf("Warning: Failed to set write deadline for browser client: %v", err)
+	}
 
-	if err := c.conn.WriteJSON(msg); err != nil {
+ if err := c.conn.WriteJSON(msg); err != nil {
 		if websocket.IsCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNormalClosure) {
 			// Connection already closed - this is normal during shutdown
 			return

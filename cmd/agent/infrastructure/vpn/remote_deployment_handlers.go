@@ -4,12 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"time"
 )
 
 // handleDeploy handles VPN deployment requests
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (rds *RemoteDeploymentService) respondJSON(w http.ResponseWriter, data interface{}) {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (rds *RemoteDeploymentService) handleDeploy(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -137,7 +146,7 @@ func (rds *RemoteDeploymentService) handleStop(w http.ResponseWriter, r *http.Re
 // handleSimpleHealth handles simple health check (no auth)
 func (rds *RemoteDeploymentService) handleSimpleHealth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{"status": "healthy"})
+	rds.respondJSON(w, map[string]string{"status": "healthy"})
 }
 
 // handleDashboardStats provides dashboard statistics for frontend compatibility
@@ -159,10 +168,7 @@ func (rds *RemoteDeploymentService) handleDashboardStats(w http.ResponseWriter, 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(stats); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	rds.respondJSON(w, stats)
 }
 
 // handleServers provides server list for frontend compatibility
@@ -190,10 +196,7 @@ func (rds *RemoteDeploymentService) handleServers(w http.ResponseWriter, r *http
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(servers); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
+	rds.respondJSON(w, servers)
 }
 
 // sendSuccessResponse sends a success response
@@ -207,7 +210,7 @@ func (rds *RemoteDeploymentService) sendSuccessResponse(w http.ResponseWriter, m
 		Data:    data,
 	}
 
-	json.NewEncoder(w).Encode(response)
+	rds.respondJSON(w, response)
 }
 
 // sendErrorResponse sends an error response
@@ -220,5 +223,5 @@ func (rds *RemoteDeploymentService) sendErrorResponse(w http.ResponseWriter, mes
 		Message: message,
 	}
 
-	json.NewEncoder(w).Encode(response)
+	rds.respondJSON(w, response)
 }

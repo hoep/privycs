@@ -8,6 +8,8 @@ import (
 )
 
 // GetUserProfile retrieves user profile information
+
+
 func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
@@ -64,7 +66,7 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 
 	// Return profile data
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	api.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"profile": profile,
 	})
@@ -84,7 +86,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 
 	// Parse request body
 	var profile UserProfile
-	if err := json.NewDecoder(r.Body).Decode(&profile); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&profile); err != nil {
 		log.Printf("ERROR: Failed to decode profile data: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -115,7 +117,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	api.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Profile updated successfully",
 	})

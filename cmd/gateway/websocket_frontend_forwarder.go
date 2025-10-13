@@ -16,7 +16,7 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 			"type": "metrics",
 			"data": metricsData,
 		}
-		if err := client.conn.WriteJSON(message); err != nil {
+  if err := client.conn.WriteJSON(message); err != nil {
 			log.Printf("Failed to send consolidated metrics to browser client: %v", err)
 		} else {
 		}

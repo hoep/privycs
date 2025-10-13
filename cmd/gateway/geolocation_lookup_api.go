@@ -33,13 +33,15 @@ type BatchGeolocationResponse struct {
 }
 
 // handleGeolocationLookup performs a single IP geolocation lookup
+
+
 func (g *Gateway) handleGeolocationLookup(w http.ResponseWriter, r *http.Request) {
 	// Get IP from query parameter
 	ipStr := r.URL.Query().Get("ip")
 	if ipStr == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "IP parameter is required",
 		})
@@ -50,7 +52,7 @@ func (g *Gateway) handleGeolocationLookup(w http.ResponseWriter, r *http.Request
 	if !g.isGeolocationDBAvailable() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Geolocation database not installed",
 		})
@@ -63,7 +65,7 @@ func (g *Gateway) handleGeolocationLookup(w http.ResponseWriter, r *http.Request
 		log.Printf("[ERROR] Geolocation lookup failed for IP %s: %v", ipStr, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": fmt.Sprintf("Lookup failed: %v", err),
 		})
@@ -71,7 +73,7 @@ func (g *Gateway) handleGeolocationLookup(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    result,
 	})
@@ -80,10 +82,10 @@ func (g *Gateway) handleGeolocationLookup(w http.ResponseWriter, r *http.Request
 // handleBatchGeolocationLookup performs batch IP geolocation lookups
 func (g *Gateway) handleBatchGeolocationLookup(w http.ResponseWriter, r *http.Request) {
 	var req BatchGeolocationRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Invalid request body",
 		})
@@ -94,7 +96,7 @@ func (g *Gateway) handleBatchGeolocationLookup(w http.ResponseWriter, r *http.Re
 	if !g.isGeolocationDBAvailable() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Geolocation database not installed",
 		})
@@ -117,7 +119,7 @@ func (g *Gateway) handleBatchGeolocationLookup(w http.ResponseWriter, r *http.Re
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(BatchGeolocationResponse{
+	g.respondJSON(w, BatchGeolocationResponse{
 		Success: true,
 		Results: results,
 	})

@@ -103,14 +103,14 @@ func (cfw *ConfigFileWatcher) handleConfigChange() {
 	}
 
 	// Try to test current connection with new password
-	if err := cfw.testCurrentConnection(); err != nil {
+ if err := cfw.testCurrentConnection(); err != nil {
 		log.Printf("WARNING: Current database connection failed: %v", err)
 		log.Printf("INFO: Attempting automatic password rotation")
 		
 		cfw.logActivityEvent("DB_AUTH_FAILURE_DETECTED", "warning", fmt.Sprintf("Connection test failed: %v", err))
 		
 		// Trigger hot-swap with new password
-		if err := cfw.poolManager.RotatePassword(newConfig.Password); err != nil {
+  if err := cfw.poolManager.RotatePassword(newConfig.Password); err != nil {
 			log.Printf("ERROR: Automatic password rotation failed: %v", err)
 			cfw.logActivityEvent("DB_PASSWORD_ROTATION_FAILED", "critical", err.Error())
 		} else {

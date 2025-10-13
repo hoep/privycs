@@ -34,7 +34,7 @@ func (g *Gateway) handleCrowdSecStatusUpdate(agent *AgentConnection, msg Gateway
 		Time:             msg.Timestamp,
 	}
 
-	if err := repo.RecordMetrics(metrics); err != nil {
+ if err := repo.RecordMetrics(metrics); err != nil {
 		log.Printf("ERROR: Failed to record CrowdSec status update for agent %s: %v", agentID, err)
 		return
 	}
@@ -59,7 +59,7 @@ func (g *Gateway) handleCrowdSecMetrics(agent *AgentConnection, msg GatewayMessa
 
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.RecordMetrics(metrics); err != nil {
+ if err := repo.RecordMetrics(metrics); err != nil {
 		log.Printf("[ERROR] Failed to store CrowdSec metrics for agent %s: %v", agentID, err)
 		return
 	}
@@ -142,7 +142,7 @@ func (g *Gateway) handleCrowdSecAlert(agent *AgentConnection, msg GatewayMessage
 
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.CreateAlert(alert); err != nil {
+ if err := repo.CreateAlert(alert); err != nil {
 		log.Printf("[ERROR] Failed to store CrowdSec alert for agent %s: %v", agentID, err)
 		return
 	}
@@ -174,7 +174,7 @@ func (g *Gateway) handleCrowdSecDecision(agent *AgentConnection, msg GatewayMess
 
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.CreateDecision(decision); err != nil {
+ if err := repo.CreateDecision(decision); err != nil {
 		log.Printf("[ERROR] Failed to store CrowdSec decision for agent %s: %v", agentID, err)
 		log.Printf("[ERROR] Decision details - IP: %v, Type: %s, Origin: %s", decision.IPAddress, decision.DecisionType, decision.Origin)
 		return

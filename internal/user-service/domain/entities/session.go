@@ -399,7 +399,10 @@ func (s *Session) HasRole(role string) bool {
 
 func generateSessionID() SessionID {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		// Crypto random failure is critical - panic is appropriate for security operations
+		panic(fmt.Sprintf("CRITICAL: Failed to generate secure SessionID: %v", err))
+	}
 	return SessionID(fmt.Sprintf("sess_%s_%d",
 		base64.RawURLEncoding.EncodeToString(b)[:16],
 		time.Now().UnixNano()))
@@ -407,7 +410,10 @@ func generateSessionID() SessionID {
 
 func generateSecureToken(length int) string {
 	b := make([]byte, length)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		// Crypto random failure is critical - panic is appropriate for security operations
+		panic(fmt.Sprintf("CRITICAL: Failed to generate secure token: %v", err))
+	}
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 

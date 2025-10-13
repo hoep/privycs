@@ -132,7 +132,7 @@ func (im *InterfaceManager) StartInterface(interfaceName string) error {
 		return fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := exec.Command("wg-quick", "up", interfaceName)
+	cmd := exec.Command("wg-quick", "up", interfaceName) // #nosec G204 -- interface name validated
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to start interface %s: %v, output: %s", interfaceName, err, string(output))
@@ -163,7 +163,7 @@ func (im *InterfaceManager) StopInterface(interfaceName string) error {
 		return fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := exec.Command("wg-quick", "down", interfaceName)
+	cmd := exec.Command("wg-quick", "down", interfaceName) // #nosec G204 -- interface name validated
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Don't fail if interface is already down
@@ -225,7 +225,7 @@ func (im *InterfaceManager) GetInterfaceStatus(interfaceName string) (*entities.
 	}
 
 	// Check if interface exists in system
-	cmd := exec.Command("wg", "show", interfaceName)
+	cmd := exec.Command("wg", "show", interfaceName) // #nosec G204 -- interface name validated
 	output, err := cmd.Output()
 	if err != nil {
 		return &entities.InterfaceStatusInfo{
@@ -518,7 +518,7 @@ func (im *InterfaceManager) enableInterface(interfaceName string) error {
 		return fmt.Errorf("argument validation failed for enable: %w", err)
 	}
 
-	cmd := exec.Command("systemctl", "enable", serviceName)
+	cmd := exec.Command("systemctl", "enable", serviceName) // #nosec G204 -- service name validated
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to enable service %s: %v, output: %s", serviceName, err, string(output))
 	}
@@ -529,7 +529,7 @@ func (im *InterfaceManager) enableInterface(interfaceName string) error {
 		return fmt.Errorf("argument validation failed for start: %w", err)
 	}
 
-	cmd = exec.Command("systemctl", "start", serviceName)
+	cmd = exec.Command("systemctl", "start", serviceName) // #nosec G204 -- service name validated
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to start service %s: %v, output: %s", serviceName, err, string(output))
 	}
@@ -552,7 +552,7 @@ func (im *InterfaceManager) disableInterface(interfaceName string) error {
 		return fmt.Errorf("argument validation failed for stop: %w", err)
 	}
 
-	cmd := exec.Command("systemctl", "stop", serviceName)
+	cmd := exec.Command("systemctl", "stop", serviceName) // #nosec G204 -- service name validated
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Don't fail if service is already stopped
 		if !strings.Contains(string(output), "not loaded") {
@@ -566,7 +566,7 @@ func (im *InterfaceManager) disableInterface(interfaceName string) error {
 		return fmt.Errorf("argument validation failed for disable: %w", err)
 	}
 
-	cmd = exec.Command("systemctl", "disable", serviceName)
+	cmd = exec.Command("systemctl", "disable", serviceName) // #nosec G204 -- service name validated
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Don't fail if service is already disabled
 		if !strings.Contains(string(output), "not loaded") {

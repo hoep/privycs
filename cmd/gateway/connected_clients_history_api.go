@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -34,6 +33,8 @@ type ConnectedClientsHistorySummary struct {
 }
 
 // handleConnectedClientsHistory handles requests for historical connected clients data
+
+
 func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	timeRange := vars["range"]
@@ -69,7 +70,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // getTimeWindowAndInterval returns the time window, aggregation interval, and max points for a given range

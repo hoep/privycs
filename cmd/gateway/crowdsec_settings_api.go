@@ -36,6 +36,8 @@ type CrowdSecSettingsUpdateRequest struct {
 // ============================================================================
 
 // handleGetCrowdSecSettings returns CrowdSec settings for an agent
+
+
 func (g *Gateway) handleGetCrowdSecSettings(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -62,7 +64,7 @@ func (g *Gateway) handleGetCrowdSecSettings(w http.ResponseWriter, r *http.Reque
 
 		// Return default settings if not found
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": true,
 			"settings": CrowdSecSettings{
 				AgentID:               agentID,
@@ -77,7 +79,7 @@ func (g *Gateway) handleGetCrowdSecSettings(w http.ResponseWriter, r *http.Reque
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":  true,
 		"settings": settings,
 	})
@@ -90,11 +92,11 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 
 	// Parse request body
 	var req CrowdSecSettingsUpdateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("[ERROR] Failed to parse CrowdSec settings update request: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Invalid request body",
 		})
@@ -109,7 +111,7 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 	if !validDurations[req.BanDuration] {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Invalid ban_duration. Must be one of: 1h, 2h, 4h, 8h, 12h, 24h, 48h, 72h, 168h",
 		})
@@ -120,7 +122,7 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 	if req.ProgressiveMultiplier < 2 || req.ProgressiveMultiplier > 4 {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Invalid progressive_multiplier. Must be 2, 3, or 4",
 		})
@@ -152,7 +154,7 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 		log.Printf("[ERROR] Failed to update CrowdSec settings for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Failed to save settings",
 		})
@@ -169,7 +171,7 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 		log.Printf("[ERROR] Failed to send CrowdSec settings update to agent %s via WebSocket", agentID)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Settings saved but failed to notify agent. Agent may be offline.",
 		})
@@ -178,7 +180,7 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 
 	// Return success immediately - agent will send response via WebSocket
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Settings update sent to agent. Please wait for confirmation...",
 		"settings": CrowdSecSettings{
@@ -219,7 +221,7 @@ func (g *Gateway) sendCrowdSecSettingsUpdate(agentID string, settings CrowdSecSe
 	agent.mutex.Lock()
 	defer agent.mutex.Unlock()
 
-	if err := agent.Conn.WriteJSON(message); err != nil {
+ if err := agent.Conn.WriteJSON(message); err != nil {
 		log.Printf("[ERROR] Failed to send crowdsec_settings_update to agent %s: %v", agentID, err)
 		return false
 	}

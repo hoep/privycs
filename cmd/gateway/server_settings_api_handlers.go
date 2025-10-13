@@ -65,6 +65,14 @@ type BackupSettings struct {
 }
 
 // RegisterServerSettingsRoutes registers all server settings API routes
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (h *ServerSettingsAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (h *ServerSettingsAPIHandler) RegisterServerSettingsRoutes(router *mux.Router) {
 	// Main settings endpoints
 	router.HandleFunc("/api/v1/server/settings", h.GetSettings).Methods("GET")
@@ -80,7 +88,7 @@ func (h *ServerSettingsAPIHandler) RegisterServerSettingsRoutes(router *mux.Rout
 // GetSettings retrieves all server settings
 func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	// First ensure the table exists
-	if err := h.ensureServerSettingsTable(); err != nil {
+ if err := h.ensureServerSettingsTable(); err != nil {
 		log.Printf("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
@@ -182,13 +190,13 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
 		Settings SystemSettings `json:"settings"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		h.sendError(w, "Invalid JSON payload", http.StatusBadRequest)
 		return
 	}
 
 	// First ensure the table exists
-	if err := h.ensureServerSettingsTable(); err != nil {
+ if err := h.ensureServerSettingsTable(); err != nil {
 		log.Printf("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
@@ -228,13 +236,13 @@ func (h *ServerSettingsAPIHandler) SaveNetworkSettings(w http.ResponseWriter, r 
 		Settings NetworkSettings `json:"settings"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		h.sendError(w, "Invalid JSON payload", http.StatusBadRequest)
 		return
 	}
 
 	// First ensure the table exists
-	if err := h.ensureServerSettingsTable(); err != nil {
+ if err := h.ensureServerSettingsTable(); err != nil {
 		log.Printf("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
@@ -274,13 +282,13 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
 		Settings SecuritySettings `json:"settings"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		h.sendError(w, "Invalid JSON payload", http.StatusBadRequest)
 		return
 	}
 
 	// First ensure the table exists
-	if err := h.ensureServerSettingsTable(); err != nil {
+ if err := h.ensureServerSettingsTable(); err != nil {
 		log.Printf("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
@@ -320,13 +328,13 @@ func (h *ServerSettingsAPIHandler) SaveBackupSettings(w http.ResponseWriter, r *
 		Settings BackupSettings `json:"settings"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		h.sendError(w, "Invalid JSON payload", http.StatusBadRequest)
 		return
 	}
 
 	// First ensure the table exists
-	if err := h.ensureServerSettingsTable(); err != nil {
+ if err := h.ensureServerSettingsTable(); err != nil {
 		log.Printf("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
@@ -364,13 +372,13 @@ func (h *ServerSettingsAPIHandler) SaveBackupSettings(w http.ResponseWriter, r *
 func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *http.Request) {
 	var request ServerSettings
 
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		h.sendError(w, "Invalid JSON payload", http.StatusBadRequest)
 		return
 	}
 
 	// First ensure the table exists
-	if err := h.ensureServerSettingsTable(); err != nil {
+ if err := h.ensureServerSettingsTable(); err != nil {
 		log.Printf("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
@@ -500,14 +508,16 @@ func (h *ServerSettingsAPIHandler) ensureServerSettingsTable() error {
 // sendJSON sends a JSON response
 func (h *ServerSettingsAPIHandler) sendJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(data)
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
 }
 
 // sendError sends an error response
 func (h *ServerSettingsAPIHandler) sendError(w http.ResponseWriter, message string, statusCode int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": false,
 		"message": message,
 	})

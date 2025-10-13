@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -25,6 +26,14 @@ func NewAPIHandlers(gateway *Gateway) *APIHandlers {
 }
 
 // HandleConfig returns the runtime configuration for frontend
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (h *APIHandlers) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (h *APIHandlers) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	// CORS headers are handled by nginx reverse proxy
 	// Only set Vary header to indicate that response varies by origin
@@ -44,14 +53,14 @@ func (h *APIHandlers) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var config map[string]interface{}
-	if err := json.Unmarshal(configData, &config); err != nil {
+ if err := json.Unmarshal(configData, &config); err != nil {
 		http.Error(w, "Invalid configuration", http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(config)
+	h.respondJSON(w, config)
 }
 
 // HandleStatus returns gateway and agents status
@@ -102,12 +111,12 @@ func (h *APIHandlers) HandleCommand(w http.ResponseWriter, r *http.Request) {
 		Command map[string]interface{} `json:"command"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
 		h.sendError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	if err := h.gateway.SendCommandToAgent(cmd.AgentID, cmd.Command); err != nil {
+ if err := h.gateway.SendCommandToAgent(cmd.AgentID, cmd.Command); err != nil {
 		h.sendError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -136,7 +145,7 @@ func (h *APIHandlers) HandleHealth(w http.ResponseWriter, r *http.Request) {
 		"version": version.GetInfo(),
 	}
 
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // HandleDashboardStats returns dashboard statistics
@@ -160,14 +169,16 @@ func (h *APIHandlers) HandleInterfaces(w http.ResponseWriter, r *http.Request) {
 // sendJSON sends JSON response
 func (h *APIHandlers) sendJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(data)
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
 }
 
 // sendError sends error response
 func (h *APIHandlers) sendError(w http.ResponseWriter, message string, status int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{
+	h.respondJSON(w, map[string]string{
 		"error": message,
 	})
 }
@@ -297,7 +308,7 @@ func (h *APIHandlers) HandleConfigPrivycs(w http.ResponseWriter, r *http.Request
 
 	// Parse the configuration
 	var config map[string]interface{}
-	if err := json.Unmarshal(data, &config); err != nil {
+ if err := json.Unmarshal(data, &config); err != nil {
 		h.sendJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
@@ -321,7 +332,7 @@ func (h *APIHandlers) HandleConfigPrivycsSystem(w http.ResponseWriter, r *http.R
 
 	// Read the request body
 	var updates map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		h.sendJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Invalid request body: %v", err),
@@ -341,7 +352,7 @@ func (h *APIHandlers) HandleConfigPrivycsSystem(w http.ResponseWriter, r *http.R
 	}
 
 	var config map[string]interface{}
-	if err := json.Unmarshal(data, &config); err != nil {
+ if err := json.Unmarshal(data, &config); err != nil {
 		h.sendJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
@@ -361,7 +372,7 @@ func (h *APIHandlers) HandleConfigPrivycsSystem(w http.ResponseWriter, r *http.R
 	}
 
 	// Save the updated configuration
-	if err := h.saveConfig(configPath, config); err != nil {
+ if err := h.saveConfig(configPath, config); err != nil {
 		h.sendJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to save configuration: %v", err),
@@ -378,7 +389,7 @@ func (h *APIHandlers) HandleConfigPrivycsSystem(w http.ResponseWriter, r *http.R
 // saveConfig saves configuration to file
 func (h *APIHandlers) saveConfig(configPath string, config map[string]interface{}) error {
 	// Validate config path
-	if err := security.ValidatePath(configPath); err != nil {
+ if err := security.ValidatePath(configPath); err != nil {
 		return fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
 	}
 
@@ -398,12 +409,12 @@ func (h *APIHandlers) saveConfig(configPath string, config map[string]interface{
 	// Write to a temporary file first
 	tempFile := configPath + ".tmp"
 	// Temporary configuration file - owner only for security
-	if err := os.WriteFile(tempFile, data, 0600); err != nil {
+ if err := os.WriteFile(tempFile, data, 0600); err != nil {
 		return fmt.Errorf("failed to write temporary file: %v", err)
 	}
 
 	// Rename the temporary file to the actual configuration file
-	if err := os.Rename(tempFile, configPath); err != nil {
+ if err := os.Rename(tempFile, configPath); err != nil {
 		// Try to restore from backup if rename fails
 		// Validate backup path (it's derived from configPath, so should be safe, but validate anyway)
 		if verr := security.ValidatePath(backupPath); verr == nil {

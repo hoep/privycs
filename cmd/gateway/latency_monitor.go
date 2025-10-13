@@ -69,6 +69,14 @@ func NewLatencyMonitor(config *GatewayConfig) *LatencyMonitor {
 }
 
 // Start begins the latency monitoring
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (lm *LatencyMonitor) respondJSON(w http.ResponseWriter, data interface{}) {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (lm *LatencyMonitor) Start() error {
 	if lm.running {
 		return nil
@@ -178,13 +186,19 @@ func (lm *LatencyMonitor) pingHost(provider, host string) LatencyResult {
 		return result
 	}
 
+	// Validate ping command
+	if err := security.ValidateCommand("ping"); err != nil {
+		result.Error = fmt.Sprintf("Command validation failed: %v", err)
+		return result
+	}
+
 	args := []string{"-c", strconv.Itoa(lm.pingCount), "-W", "2", host}
 	if err := security.ValidateArguments(args); err != nil {
 		result.Error = fmt.Sprintf("Argument validation failed: %v", err)
 		return result
 	}
 
-	cmd := exec.Command("ping", args...)
+	cmd := exec.Command("ping", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.Output()
 	if err != nil {
 		result.Error = err.Error()
@@ -286,11 +300,7 @@ func (lm *LatencyMonitor) HandleLatencyAPI(w http.ResponseWriter, r *http.Reques
 		response.Results = []LatencyResult{}
 	}
 
-	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("Error encoding latency response: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
-		return
-	}
+	lm.respondJSON(w, response)
 
 	log.Printf("Served latency data: %d results", len(results))
 }

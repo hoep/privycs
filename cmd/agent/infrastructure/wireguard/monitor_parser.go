@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // parseConfigFile parses a WireGuard configuration file
@@ -190,7 +192,18 @@ func (m *WireGuardMonitor) assignPeerTypes(iface *Interface) {
 
 // derivePublicKey derives the public key from a private key
 func (m *WireGuardMonitor) derivePublicKey(privateKey string) (string, error) {
-	cmd := exec.Command("sh", "-c", fmt.Sprintf("echo '%s' | sudo wg pubkey", privateKey))
+	// Validate sh command
+	if err := security.ValidateCommand("sh"); err != nil {
+		return "", fmt.Errorf("command validation failed: %w", err)
+	}
+
+	shellCmd := fmt.Sprintf("echo '%s' | sudo wg pubkey", privateKey)
+	args := []string{"-c", shellCmd}
+	if err := security.ValidateArguments(args); err != nil {
+		return "", fmt.Errorf("argument validation failed: %w", err)
+	}
+
+	cmd := exec.Command("sh", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to derive public key: %w", err)

@@ -401,7 +401,7 @@ func TestBroadcastSecurityAlertCount(t *testing.T) {
 			}
 
 			// Verify all expectations were met
-			if err := mock.ExpectationsWereMet(); err != nil {
+   if err := mock.ExpectationsWereMet(); err != nil {
 				t.Errorf("Unfulfilled expectations: %v", err)
 			}
 		})
@@ -488,7 +488,7 @@ func TestBroadcastActiveBansCount(t *testing.T) {
 			}
 
 			// Verify all expectations were met
-			if err := mock.ExpectationsWereMet(); err != nil {
+   if err := mock.ExpectationsWereMet(); err != nil {
 				t.Errorf("Unfulfilled expectations: %v", err)
 			}
 		})
@@ -614,7 +614,7 @@ func TestExpireDecisionsPeriodically_Integration(t *testing.T) {
 			}
 
 			// Verify all expectations were met
-			if err := mock.ExpectationsWereMet(); err != nil {
+   if err := mock.ExpectationsWereMet(); err != nil {
 				t.Errorf("Unfulfilled expectations: %v", err)
 			}
 		})

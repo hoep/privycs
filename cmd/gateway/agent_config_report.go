@@ -10,6 +10,8 @@ import (
 )
 
 // handleAgentConfigReport handles actual state reports from agents
+
+
 func (g *Gateway) handleAgentConfigReport(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -45,7 +47,7 @@ func (g *Gateway) handleAgentConfigReport(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Actual state report received and processed",
 	})

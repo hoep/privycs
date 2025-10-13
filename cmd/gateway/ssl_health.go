@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -14,6 +13,8 @@ import (
 )
 
 // GetHealthDashboard returns SSL health dashboard data
+
+
 func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Request) {
 	query := `
 		SELECT domain, auto_renewal, renewal_threshold, certificate_id,
@@ -74,7 +75,7 @@ func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(dashboard)
+	h.respondJSON(w, dashboard)
 }
 
 // GetHealthMetrics returns SSL health metrics
@@ -142,7 +143,7 @@ func (h *SSLAPIHandler) GetHealthMetrics(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(metrics)
+	h.respondJSON(w, metrics)
 }
 
 // RunHealthCheck runs a health check for SSL configuration
@@ -188,7 +189,7 @@ func (h *SSLAPIHandler) RunHealthCheck(w http.ResponseWriter, r *http.Request) {
 	h.storeHealthMetric(domain, "health_check", 1.0, "boolean", status)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": success,
 		"status":  status,
 		"output":  string(output),

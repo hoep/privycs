@@ -67,6 +67,14 @@ type BackupCodesResponse struct {
 }
 
 // RegisterTOTPRoutes registers all TOTP-related routes
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (api *TOTPApi) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (api *TOTPApi) RegisterTOTPRoutes(router *mux.Router) {
 	// Get authentication middleware from gateway
 	// Note: This will need to be adapted to your existing auth middleware
@@ -131,7 +139,7 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 
 	// Parse request
 	var req TOTPSetupRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode TOTP setup request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -162,7 +170,7 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 }
 
 // VerifyTOTP verifies the initial TOTP setup
@@ -179,7 +187,7 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 
 	// Parse request
 	var req TOTPVerifyRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode TOTP verify request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -187,7 +195,7 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 
 	if req.Code == "" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(TOTPResponse{
+		api.respondJSON(w, TOTPResponse{
 			Success: false,
 			Message: "TOTP code is required",
 		})
@@ -209,11 +217,11 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 			Message: "TOTP setup verified successfully. Two-factor authentication is now enabled.",
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(response)
+		api.respondJSON(w, response)
 	} else {
 		log.Printf("Invalid TOTP code provided by user %s during setup", userID)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(TOTPResponse{
+		api.respondJSON(w, TOTPResponse{
 			Success: false,
 			Message: "Invalid TOTP code. Please check your authenticator app and try again.",
 		})
@@ -248,7 +256,7 @@ func (api *TOTPApi) DisableTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 }
 
 // GetTOTPStatus returns the current TOTP status
@@ -283,7 +291,7 @@ func (api *TOTPApi) GetTOTPStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 }
 
 // GetBackupCodes returns the user's backup codes
@@ -313,14 +321,14 @@ func (api *TOTPApi) GetBackupCodes(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 }
 
 // TOTPChallenge handles TOTP challenge during login
 func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	// Parse TOTP challenge request
 	var req TOTPChallengeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode TOTP challenge request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -328,7 +336,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 
 	if req.Code == "" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(TOTPResponse{
+		api.respondJSON(w, TOTPResponse{
 			Success: false,
 			Message: "TOTP code is required",
 		})
@@ -373,7 +381,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("ERROR: TOTP validation failed for user %s: %v", claims.UserID, err)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(TOTPResponse{
+		api.respondJSON(w, TOTPResponse{
 			Success: false,
 			Message: "TOTP validation failed",
 		})
@@ -383,7 +391,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	if !valid {
 		log.Printf("Invalid TOTP code provided by user %s during login challenge", claims.UserID)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(TOTPResponse{
+		api.respondJSON(w, TOTPResponse{
 			Success: false,
 			Message: "Invalid TOTP code",
 		})
@@ -426,14 +434,14 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(loginResponse)
+	api.respondJSON(w, loginResponse)
 }
 
 // BackupCodeChallenge handles backup code challenge during login
 func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) {
 	// Parse backup code challenge request
 	var req TOTPChallengeRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode backup code challenge request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -441,7 +449,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 
 	if req.Code == "" {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(TOTPResponse{
+		api.respondJSON(w, TOTPResponse{
 			Success: false,
 			Message: "Backup code is required",
 		})
@@ -486,7 +494,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		log.Printf("ERROR: Backup code validation failed for user %s: %v", claims.UserID, err)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(TOTPResponse{
+		api.respondJSON(w, TOTPResponse{
 			Success: false,
 			Message: "Backup code validation failed",
 		})
@@ -496,7 +504,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	if !valid {
 		log.Printf("Invalid backup code provided by user %s during login challenge", claims.UserID)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(TOTPResponse{
+		api.respondJSON(w, TOTPResponse{
 			Success: false,
 			Message: "Invalid backup code",
 		})
@@ -539,7 +547,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(loginResponse)
+	api.respondJSON(w, loginResponse)
 }
 
 // Helper methods for middleware and user claims access

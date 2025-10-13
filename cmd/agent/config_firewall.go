@@ -182,7 +182,7 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 			return nil, fmt.Errorf("argument validation failed for flush: %w", err)
 		}
 
-		cmd := exec.Command("sudo", args...)
+		cmd := exec.Command("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			log.Printf("[WARNING] Failed to flush %s %s chain: %v (output: %s)", command, chain, err, string(output))
@@ -200,7 +200,7 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 			return nil, fmt.Errorf("argument validation failed for policy: %w", err)
 		}
 
-		cmd := exec.Command("sudo", policyArgs...)
+		cmd := exec.Command("sudo", policyArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			log.Printf("[WARNING] Failed to set %s %s policy: %v (output: %s)", command, chain, err, string(output))
@@ -238,7 +238,7 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 				return applied, fmt.Errorf("argument validation failed for rule %d: %w", i, err)
 			}
 
-			cmd := exec.Command("sudo", args...)
+			cmd := exec.Command("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 			output, err := cmd.CombinedOutput()
 			if err != nil {
 				return applied, fmt.Errorf("failed to apply rule %d: %w (output: %s)", i, err, string(output))
@@ -284,7 +284,7 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 			return applied, fmt.Errorf("argument validation failed for rule %d: %w", i, err)
 		}
 
-		cmd := exec.Command("sudo", args...)
+		cmd := exec.Command("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			return applied, fmt.Errorf("failed to apply rule %d: %w (output: %s)", i, err, string(output))
@@ -521,7 +521,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	}
 
 	// Execute the delete command
-	cmd := exec.Command("sudo", args...)
+	cmd := exec.Command("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 
 	var success bool

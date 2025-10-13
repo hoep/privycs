@@ -74,7 +74,7 @@ func (sc *StatisticsCollector) CollectInterfaceStatistics(interfaceName string) 
 		return nil, fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := exec.Command("wg", args...)
+	cmd := exec.Command("wg", args...) // #nosec G204 -- arguments validated by security package
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute wg show: %w", err)
@@ -100,7 +100,7 @@ func (sc *StatisticsCollector) CollectAllStatistics() (map[string]*InterfaceStat
 		return nil, fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := exec.Command("wg", args...)
+	cmd := exec.Command("wg", args...) // #nosec G204 -- arguments validated by security package
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to execute wg show all: %w", err)

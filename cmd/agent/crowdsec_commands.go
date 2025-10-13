@@ -104,7 +104,7 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 	}
 
 	// Execute cscli command
-	cmd := exec.Command("sudo", cmdArgs...)
+	cmd := exec.Command("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		log.Printf("[ERROR] CrowdSec block failed for IP %s: %v - %s", ipAddress, err, string(output))
@@ -194,7 +194,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 	}
 
 	// Execute cscli command
-	cmd := exec.Command("sudo", cmdArgs...)
+	cmd := exec.Command("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Check if error is "no decision found" - this is not a failure
@@ -714,7 +714,7 @@ func installCrowdSecDebian() error {
 			return fmt.Errorf("argument validation failed: %w", err)
 		}
 
-		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("command failed: %v - %s", err, string(output))
 		}
@@ -744,7 +744,7 @@ func installCrowdSecRedHat() error {
 			return fmt.Errorf("argument validation failed: %w", err)
 		}
 
-		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
+		cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("command failed: %v - %s", err, string(output))
 		}

@@ -17,6 +17,8 @@ import (
 // Admins can start, stop, restart, enable, disable, and deploy CrowdSec
 
 // handleCrowdSecServiceStart starts the CrowdSec service
+
+
 func (g *Gateway) handleCrowdSecServiceStart(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -27,7 +29,7 @@ func (g *Gateway) handleCrowdSecServiceStart(w http.ResponseWriter, r *http.Requ
 	success, message := g.sendCrowdSecServiceCommand(agentID, "start")
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": success,
 		"message": message,
 	})
@@ -44,7 +46,7 @@ func (g *Gateway) handleCrowdSecServiceStop(w http.ResponseWriter, r *http.Reque
 	success, message := g.sendCrowdSecServiceCommand(agentID, "stop")
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": success,
 		"message": message,
 	})
@@ -61,7 +63,7 @@ func (g *Gateway) handleCrowdSecServiceRestart(w http.ResponseWriter, r *http.Re
 	success, message := g.sendCrowdSecServiceCommand(agentID, "restart")
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": success,
 		"message": message,
 	})
@@ -78,7 +80,7 @@ func (g *Gateway) handleCrowdSecServiceEnable(w http.ResponseWriter, r *http.Req
 	success, message := g.sendCrowdSecServiceCommand(agentID, "enable")
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": success,
 		"message": message,
 	})
@@ -95,7 +97,7 @@ func (g *Gateway) handleCrowdSecServiceDisable(w http.ResponseWriter, r *http.Re
 	success, message := g.sendCrowdSecServiceCommand(agentID, "disable")
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": success,
 		"message": message,
 	})
@@ -130,7 +132,7 @@ func (g *Gateway) handleCrowdSecDeploy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Send deploy command to agent
-	if err := g.sendCrowdSecDeployCommand(agent, agentID, req); err != nil {
+ if err := g.sendCrowdSecDeployCommand(agent, agentID, req); err != nil {
 		g.respondDeployCommandFailed(w, agentID, err)
 		return
 	}
@@ -139,7 +141,7 @@ func (g *Gateway) handleCrowdSecDeploy(w http.ResponseWriter, r *http.Request) {
 		agentID, req.ConfigureIPSet, req.StartService)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "CrowdSec deployment initiated",
 	})
@@ -148,7 +150,7 @@ func (g *Gateway) handleCrowdSecDeploy(w http.ResponseWriter, r *http.Request) {
 // parseCrowdSecDeployRequest parses and validates the deployment request body
 func (g *Gateway) parseCrowdSecDeployRequest(r *http.Request) (*CrowdSecDeployRequest, error) {
 	var req CrowdSecDeployRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		return nil, fmt.Errorf("failed to decode JSON: %w", err)
 	}
 	return &req, nil
@@ -167,7 +169,7 @@ func (g *Gateway) respondAgentNotFound(w http.ResponseWriter, agentID string) {
 	log.Printf("ERROR: Agent %s not connected", agentID)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusNotFound)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": false,
 		"message": "Agent not connected",
 	})
@@ -178,7 +180,7 @@ func (g *Gateway) respondDeployCommandFailed(w http.ResponseWriter, agentID stri
 	log.Printf("ERROR: Failed to send CrowdSec deploy command to agent %s: %v", agentID, err)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusInternalServerError)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": false,
 		"message": fmt.Sprintf("Failed to send deploy command: %v", err),
 	})
@@ -195,7 +197,7 @@ func (g *Gateway) sendCrowdSecDeployCommand(agent *AgentConnection, agentID stri
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(message); err != nil {
+ if err := agent.Conn.WriteJSON(message); err != nil {
 		return fmt.Errorf("WebSocket write failed: %w", err)
 	}
 
@@ -223,7 +225,7 @@ func (g *Gateway) sendCrowdSecServiceCommand(agentID string, action string) (boo
 		},
 	}
 
-	if err := agent.Conn.WriteJSON(message); err != nil {
+ if err := agent.Conn.WriteJSON(message); err != nil {
 		log.Printf("ERROR: Failed to send CrowdSec service command to agent %s: %v", agentID, err)
 		return false, fmt.Sprintf("Failed to send command: %v", err)
 	}

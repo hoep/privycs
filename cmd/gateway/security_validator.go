@@ -126,7 +126,7 @@ func (sv *SecurityValidator) ValidateDatabasePasswordRotation(r *http.Request, u
 	}
 
 	// Validate username
-	if err := sv.validateDatabaseUsername(username); err != nil {
+ if err := sv.validateDatabaseUsername(username); err != nil {
 		result.Valid = false
 		result.Errors = append(result.Errors, SecurityValidationError{
 			Field:   "username",

@@ -271,7 +271,7 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 	// SystemMetricsChecker storing metrics
 	if smc.gateway != nil && smc.gateway.dbManager != nil {
 		// Writing server metrics to database
-		if err := smc.gateway.dbManager.WriteServerMetrics([]*ServerMetric{serverMetric}); err != nil {
+  if err := smc.gateway.dbManager.WriteServerMetrics([]*ServerMetric{serverMetric}); err != nil {
 			fmt.Printf("Failed to write server metrics to database: %v\n", err)
 		}
 	}

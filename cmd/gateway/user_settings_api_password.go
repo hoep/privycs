@@ -9,6 +9,14 @@ import (
 )
 
 // ChangePassword handles user password change
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (api *UserSettingsAPI) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
@@ -22,7 +30,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 
 	// Parse request body
 	var req ChangePasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode password change request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -38,7 +46,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	// Validate new password strength (basic validation)
 	if len(req.NewPassword) < 8 {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		api.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "New password must be at least 8 characters long",
 		})
@@ -60,7 +68,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	err = bcrypt.CompareHashAndPassword([]byte(currentHashedPassword), []byte(req.CurrentPassword))
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		api.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Current password is incorrect",
 		})
@@ -95,7 +103,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	api.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Password changed successfully",
 	})

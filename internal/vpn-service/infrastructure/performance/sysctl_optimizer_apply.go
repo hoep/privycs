@@ -173,7 +173,7 @@ func (so *SysctlOptimizer) setSysctlParam(param, value string) error {
 		return fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := exec.Command("sysctl", args...)
+	cmd := exec.Command("sysctl", args...) // #nosec G204 -- arguments validated by security package
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("sysctl command failed: %s, output: %s", err.Error(), string(output))

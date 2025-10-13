@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -31,6 +30,8 @@ type ActivityEvent struct {
 }
 
 // HandleGetActivity returns consolidated activity events from peer_activity_events and interface_control_events
+
+
 func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 	// Parse query parameters
 	timeRange := r.URL.Query().Get("range") // "1h", "24h", "7d", "all"
@@ -189,7 +190,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 
 	// Return JSON response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"status": "success",
 		"count":  len(events),
 		"range":  timeRange,

@@ -9,6 +9,14 @@ import (
 )
 
 // RotateDatabasePassword handles database password rotation with zero downtime
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (api *SecurityRotationAPI) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
@@ -43,7 +51,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 			claims.UserID, validationResult.Errors)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		api.respondJSON(w, map[string]interface{}{
 			"success":    false,
 			"message":    "Password validation failed",
 			"validation": validationResult,
@@ -131,7 +139,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(SecurityRotationResponse{
+	api.respondJSON(w, SecurityRotationResponse{
 		Success:   true,
 		Message:   "Database password successfully rotated",
 		Operation: "database_password_rotation",
@@ -178,7 +186,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 			claims.UserID, validationResult.Errors)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		api.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "JWT secret validation failed",
 			"errors":  validationResult.Errors,
@@ -237,7 +245,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(SecurityRotationResponse{
+	api.respondJSON(w, SecurityRotationResponse{
 		Success:   true,
 		Message:   "JWT secret successfully rotated. All users will be logged out and must re-authenticate.",
 		Operation: "jwt_secret_rotation",
@@ -277,7 +285,7 @@ func (api *SecurityRotationAPI) ValidatePassword(w http.ResponseWriter, r *http.
 
 	// Return validation result
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(result)
+	api.respondJSON(w, result)
 }
 
 // GeneratePassword generates a secure random password
@@ -327,7 +335,7 @@ func (api *SecurityRotationAPI) GeneratePassword(w http.ResponseWriter, r *http.
 
 	// Return generated password with validation
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	api.respondJSON(w, map[string]interface{}{
 		"password":   password,
 		"length":     len(password),
 		"validation": validation,

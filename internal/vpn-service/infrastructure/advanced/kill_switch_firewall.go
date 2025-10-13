@@ -21,7 +21,7 @@ func (ks *KillSwitch) applyFirewallRules(ctx context.Context) error {
 		if err := security.ValidateArguments(args); err != nil {
 			return fmt.Errorf("argument validation failed: %w", err)
 		}
-		cmd := exec.CommandContext(ctx, "iptables", args...)
+		cmd := exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to apply firewall rule: %w", err)
 		}
@@ -43,7 +43,7 @@ func (ks *KillSwitch) removeFirewallRules(ctx context.Context) error {
 			fmt.Printf("Warning: argument validation failed: %v\n", err)
 			continue
 		}
-		cmd := exec.CommandContext(ctx, "iptables", args...)
+		cmd := exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to remove firewall rule: %v\n", err)
 		}

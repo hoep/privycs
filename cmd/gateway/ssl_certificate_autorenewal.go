@@ -11,6 +11,8 @@ import (
 )
 
 // ConfigureAutoRenewal configures automatic SSL certificate renewal
+
+
 func (h *SSLAPIHandler) ConfigureAutoRenewal(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Domain   string `json:"domain"`
@@ -18,7 +20,7 @@ func (h *SSLAPIHandler) ConfigureAutoRenewal(w http.ResponseWriter, r *http.Requ
 		Schedule string `json:"schedule,omitempty"` // cron schedule, default: "0 2 * * *" (2 AM daily)
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -40,11 +42,11 @@ func (h *SSLAPIHandler) ConfigureAutoRenewal(w http.ResponseWriter, r *http.Requ
 
 	if req.Enabled {
 		// Enable auto-renewal by adding cron job
-		if err := h.addAutoRenewalCronJob(req.Domain, req.Schedule); err != nil {
+  if err := h.addAutoRenewalCronJob(req.Domain, req.Schedule); err != nil {
 			response["message"] = fmt.Sprintf("Failed to enable auto-renewal: %s", err.Error())
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
-			json.NewEncoder(w).Encode(response)
+			h.respondJSON(w, response)
 			return
 		}
 		response["message"] = "Auto-renewal enabled successfully"
@@ -53,11 +55,11 @@ func (h *SSLAPIHandler) ConfigureAutoRenewal(w http.ResponseWriter, r *http.Requ
 		})
 	} else {
 		// Disable auto-renewal by removing cron job
-		if err := h.removeAutoRenewalCronJob(req.Domain); err != nil {
+  if err := h.removeAutoRenewalCronJob(req.Domain); err != nil {
 			response["message"] = fmt.Sprintf("Failed to disable auto-renewal: %s", err.Error())
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
-			json.NewEncoder(w).Encode(response)
+			h.respondJSON(w, response)
 			return
 		}
 		response["message"] = "Auto-renewal disabled successfully"
@@ -66,7 +68,7 @@ func (h *SSLAPIHandler) ConfigureAutoRenewal(w http.ResponseWriter, r *http.Requ
 
 	response["success"] = true
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // GetAutoRenewalStatus returns the current auto-renewal configuration
@@ -93,7 +95,7 @@ func (h *SSLAPIHandler) GetAutoRenewalStatus(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // addAutoRenewalCronJob adds a cron job for SSL auto-renewal

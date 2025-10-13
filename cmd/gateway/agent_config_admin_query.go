@@ -14,6 +14,8 @@ import (
 // ============================================================================
 
 // handleListAgents returns all agents with their configuration status
+
+
 func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	db := g.dbManager.GetDB()
 
@@ -142,12 +144,10 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"agents":  agents,
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	})
 }
 
 // handleGetAgentConfig returns full configuration for an agent
@@ -269,13 +269,11 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"agent":   ac,
 		"modules": modules,
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	})
 }
 
 // handleGetAgentDrift returns unresolved drift items for an agent
@@ -330,11 +328,9 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":     true,
 		"agent_id":    agentID,
 		"drift_items": driftItems,
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	})
 }

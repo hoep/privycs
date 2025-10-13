@@ -143,7 +143,7 @@ func TestHandleCrowdSecServiceStart_AgentNotFound(t *testing.T) {
 	}
 
 	var response map[string]interface{}
-	if err := json.NewDecoder(rr.Body).Decode(&response); err != nil {
+ if err := json.NewDecoder(rr.Body).Decode(&response); err != nil {
 		t.Fatalf("Failed to parse response: %v", err)
 	}
 
@@ -174,7 +174,7 @@ func TestHandleCrowdSecServiceStart_ResponseFormat(t *testing.T) {
 
 	// Check response is valid JSON
 	var response map[string]interface{}
-	if err := json.NewDecoder(rr.Body).Decode(&response); err != nil {
+ if err := json.NewDecoder(rr.Body).Decode(&response); err != nil {
 		t.Fatalf("Response is not valid JSON: %v", err)
 	}
 
@@ -264,7 +264,7 @@ func TestHandleCrowdSecServiceRestart_ResponseFormat(t *testing.T) {
 	}
 
 	var response map[string]interface{}
-	if err := json.NewDecoder(rr.Body).Decode(&response); err != nil {
+ if err := json.NewDecoder(rr.Body).Decode(&response); err != nil {
 		t.Fatalf("Invalid JSON response: %v", err)
 	}
 }
@@ -524,7 +524,7 @@ func TestAllHandlers_MuxVariables(t *testing.T) {
 			}
 
 			var response map[string]interface{}
-			if err := json.NewDecoder(rr.Body).Decode(&response); err != nil {
+   if err := json.NewDecoder(rr.Body).Decode(&response); err != nil {
 				t.Fatalf("Failed to decode response: %v", err)
 			}
 

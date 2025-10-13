@@ -22,6 +22,8 @@ func safeIntToInt32(val int) (int32, error) {
 }
 
 // GetUserSettings retrieves user settings
+
+
 func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
@@ -171,7 +173,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 
 	// Return settings
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	api.respondJSON(w, map[string]interface{}{
 		"success":  true,
 		"settings": settings,
 	})
@@ -311,7 +313,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	api.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Settings updated successfully",
 	})
@@ -373,7 +375,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	api.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Settings updated successfully",
 		"updated": updates,

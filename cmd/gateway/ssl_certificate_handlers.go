@@ -14,6 +14,8 @@ import (
 )
 
 // GenerateCertificate generates a new SSL certificate
+
+
 func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
@@ -150,7 +152,7 @@ func (h *SSLAPIHandler) RenewCertificate(w http.ResponseWriter, r *http.Request)
 	h.logEvent(domain, "certificate_renewed", "info", "Certificate renewed", nil)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Certificate renewed successfully",
 		"output":  string(output),
@@ -237,7 +239,7 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 	})
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Certificate deployed successfully",
 		"output":  string(output),

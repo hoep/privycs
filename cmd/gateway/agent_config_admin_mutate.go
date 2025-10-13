@@ -18,6 +18,14 @@ import (
 // ============================================================================
 
 // handleUpdateAgentConfig updates agent configuration with Two-Phase Commit
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (g *Gateway) respondJSON(w http.ResponseWriter, data interface{}) {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -109,7 +117,7 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 
 		// Success!
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success":         true,
 			"module_version":  newVersion,
 			"message":         "Configuration applied successfully",
@@ -182,12 +190,10 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Drift resolved successfully",
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	})
 }
 
 // handleRollbackConfig rolls back a module to a previous version
@@ -291,11 +297,9 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 	g.notifyAgentConfigUpdated(agentID, req.ModuleName)
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":        true,
 		"message":        fmt.Sprintf("Rolled back to version %d", req.TargetVersion),
 		"module_version": newVersion,
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	})
 }

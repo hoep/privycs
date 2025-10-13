@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -18,6 +17,8 @@ type DNSLookupResponse struct {
 }
 
 // HandleDNSLookup performs DNS resolution for a given FQDN
+
+
 func (g *Gateway) HandleDNSLookup(w http.ResponseWriter, r *http.Request) {
 	// Only allow GET requests
 	if r.Method != http.MethodGet {
@@ -30,7 +31,7 @@ func (g *Gateway) HandleDNSLookup(w http.ResponseWriter, r *http.Request) {
 	if fqdn == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(DNSLookupResponse{
+		g.respondJSON(w, DNSLookupResponse{
 			Success: false,
 			Error:   "FQDN parameter is required",
 		})
@@ -41,7 +42,7 @@ func (g *Gateway) HandleDNSLookup(w http.ResponseWriter, r *http.Request) {
 	if !isValidFQDN(fqdn) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(DNSLookupResponse{
+		g.respondJSON(w, DNSLookupResponse{
 			Success: false,
 			FQDN:    fqdn,
 			Error:   "Invalid FQDN format",
@@ -54,7 +55,7 @@ func (g *Gateway) HandleDNSLookup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(DNSLookupResponse{
+		g.respondJSON(w, DNSLookupResponse{
 			Success: false,
 			FQDN:    fqdn,
 			Error:   fmt.Sprintf("DNS lookup failed: %v", err),
@@ -86,7 +87,7 @@ func (g *Gateway) HandleDNSLookup(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // isValidFQDN validates FQDN format

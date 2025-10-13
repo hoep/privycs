@@ -18,6 +18,8 @@ type AgentIntervalsConfig struct {
 }
 
 // handleGetAgentIntervals returns current intervals for an agent
+
+
 func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -61,7 +63,7 @@ func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":   true,
 		"intervals": intervals,
 	})
@@ -132,7 +134,7 @@ func (g *Gateway) handleUpdateAgentIntervals(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Configuration updated successfully",
 	})

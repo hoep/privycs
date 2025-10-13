@@ -250,7 +250,10 @@ func (r *Role) CanAssignRole(targetRole *Role) bool {
 
 func generateRoleID(name string) RoleID {
 	b := make([]byte, 8)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		// Crypto random failure is critical - panic is appropriate for security operations
+		panic(fmt.Sprintf("CRITICAL: Failed to generate secure RoleID: %v", err))
+	}
 	return RoleID(fmt.Sprintf("role_%s_%s",
 		strings.ReplaceAll(strings.ToLower(name), " ", "_"),
 		base64.RawURLEncoding.EncodeToString(b)[:8]))

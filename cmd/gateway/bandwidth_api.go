@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -39,6 +38,8 @@ type BandwidthHistoryResponse struct {
 }
 
 // handleCurrentBandwidth handles requests for current bandwidth usage
+
+
 func (h *AgentMetricsAPIHandler) handleCurrentBandwidth(w http.ResponseWriter, r *http.Request) {
 	bandwidthData, err := h.gateway.dbManager.GetCurrentBandwidth()
 	if err != nil {
@@ -53,7 +54,7 @@ func (h *AgentMetricsAPIHandler) handleCurrentBandwidth(w http.ResponseWriter, r
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // handleBandwidthHistory handles requests for historical bandwidth data
@@ -81,7 +82,7 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // GetCurrentBandwidth calculates current bandwidth from the last two database entries

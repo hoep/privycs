@@ -12,6 +12,8 @@ import (
 )
 
 // SendInterfaceControlCommand sends an interface control command with request tracking
+
+
 func (g *Gateway) SendInterfaceControlCommand(agentID string, interfaceID int, interfaceName, commandType, userEmail string, command map[string]interface{}) (string, error) {
 	g.agentsMutex.RLock()
 	agent, exists := g.agents[agentID]
@@ -146,7 +148,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Interface start command sent successfully",
 	})
@@ -217,7 +219,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Interface stop command sent successfully",
 	})
@@ -288,7 +290,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Interface restart command sent successfully",
 	})

@@ -66,13 +66,13 @@ func (s *EmailService) GetEmailTemplates(category string) ([]*EmailTemplate, err
 		}
 
 		// Parse JSON arrays
-		if err := json.Unmarshal([]byte(requiredVariablesJSON), &template.RequiredVariables); err != nil {
+  if err := json.Unmarshal([]byte(requiredVariablesJSON), &template.RequiredVariables); err != nil {
 			log.Printf("Warning: failed to parse required variables for template %s: %v", template.ID, err)
 			template.RequiredVariables = []string{}
 		}
 
 		if optionalVariablesJSON.Valid {
-			if err := json.Unmarshal([]byte(optionalVariablesJSON.String), &template.OptionalVariables); err != nil {
+   if err := json.Unmarshal([]byte(optionalVariablesJSON.String), &template.OptionalVariables); err != nil {
 				log.Printf("Warning: failed to parse optional variables for template %s: %v", template.ID, err)
 			}
 		}
@@ -117,7 +117,7 @@ func (s *EmailService) RenderEmailTemplate(templateKey string, variables map[str
 	}
 
 	// Parse required variables
-	if err := json.Unmarshal([]byte(requiredVariablesJSON), &template.RequiredVariables); err != nil {
+ if err := json.Unmarshal([]byte(requiredVariablesJSON), &template.RequiredVariables); err != nil {
 		return nil, fmt.Errorf("failed to parse required variables: %w", err)
 	}
 

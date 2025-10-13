@@ -227,7 +227,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	testFile := "/tmp/crowdsec_profiles_test.yaml"
 	cmdCopy := exec.Command("sudo", "cp", tmpFile, testFile)
 	if output, err := cmdCopy.CombinedOutput(); err != nil {
-		os.Remove(tmpFile)
+		_ = os.Remove(tmpFile) // Best-effort cleanup
 		return fmt.Errorf("failed to create test file: %v - %s", err, string(output))
 	}
 
@@ -236,16 +236,16 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	backupFile := profilesPath + ".backup"
 	cmdBackup := exec.Command("sudo", "cp", profilesPath, backupFile)
 	if output, err := cmdBackup.CombinedOutput(); err != nil {
-		os.Remove(tmpFile)
-		os.Remove(testFile)
+		_ = os.Remove(tmpFile)  // Best-effort cleanup
+		_ = os.Remove(testFile) // Best-effort cleanup
 		return fmt.Errorf("failed to create backup: %v - %s", err, string(output))
 	}
 
 	// Replace profiles.yaml with new version for testing
 	cmdReplace := exec.Command("sudo", "cp", tmpFile, profilesPath)
 	if output, err := cmdReplace.CombinedOutput(); err != nil {
-		os.Remove(tmpFile)
-		os.Remove(testFile)
+		_ = os.Remove(tmpFile)  // Best-effort cleanup
+		_ = os.Remove(testFile) // Best-effort cleanup
 		return fmt.Errorf("failed to copy test file: %v - %s", err, string(output))
 	}
 
@@ -264,9 +264,9 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 		}
 
 		// Cleanup
-		os.Remove(tmpFile)
-		os.Remove(testFile)
-		exec.Command("sudo", "rm", backupFile).Run()
+		_ = os.Remove(tmpFile)  // Best-effort cleanup
+		_ = os.Remove(testFile) // Best-effort cleanup
+		_ = exec.Command("sudo", "rm", backupFile).Run() // Best-effort cleanup
 
 		return fmt.Errorf("CrowdSec config validation failed: %v - %s", validateErr, string(validateOutput))
 	}
@@ -275,9 +275,9 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	log.Printf("[SUCCESS] CrowdSec config validation PASSED!")
 
 	// Clean up backup and temp files
-	exec.Command("sudo", "rm", backupFile).Run()
-	os.Remove(tmpFile)
-	os.Remove(testFile)
+	_ = exec.Command("sudo", "rm", backupFile).Run() // Best-effort cleanup
+	_ = os.Remove(tmpFile)  // Best-effort cleanup
+	_ = os.Remove(testFile) // Best-effort cleanup
 
 	log.Printf("[SUCCESS] CrowdSec profiles.yaml updated and validated successfully")
 	return nil

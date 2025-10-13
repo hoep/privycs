@@ -3,6 +3,7 @@ package openvpn
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 	"time"
 )
@@ -77,10 +78,16 @@ func (sm *ServerManager) DeleteServer(ctx context.Context, serverName string) (*
 		}, err
 	}
 
-	// Remove log files
-	os.Remove(instance.LogPath)
-	os.Remove(instance.StatusPath)
-	os.Remove(instance.PidPath)
+	// Remove log files (best-effort cleanup, errors are non-critical)
+	if err := os.Remove(instance.LogPath); err != nil && !os.IsNotExist(err) {
+		log.Printf("Warning: Failed to remove log file %s: %v", instance.LogPath, err)
+	}
+	if err := os.Remove(instance.StatusPath); err != nil && !os.IsNotExist(err) {
+		log.Printf("Warning: Failed to remove status file %s: %v", instance.StatusPath, err)
+	}
+	if err := os.Remove(instance.PidPath); err != nil && !os.IsNotExist(err) {
+		log.Printf("Warning: Failed to remove PID file %s: %v", instance.PidPath, err)
+	}
 
 	// Remove from servers map
 	delete(sm.servers, serverName)

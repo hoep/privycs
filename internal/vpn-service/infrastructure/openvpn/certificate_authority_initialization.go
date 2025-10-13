@@ -142,7 +142,7 @@ lXhHsYL6g3X6Q4yJwZ1xXOEa5Q4kLsF3X6YUZhA4YyJ1zG3xhXOH1+5HG4r+Y2
 	// Try to use openssl with small key size for speed, fallback to embedded params
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "openssl", "dhparam", "-out", ca.dhPath, "512")
+	cmd := exec.CommandContext(ctx, "openssl", "dhparam", "-out", ca.dhPath, "512") // #nosec G204 -- static openssl command
 
 	if err := cmd.Run(); err != nil {
 		// If openssl is not available or times out, use embedded DH params
@@ -188,7 +188,7 @@ func (ca *CertificateAuthority) generateTLSAuthKey() error {
 	}
 
 	// Use openvpn --genkey to generate TLS auth key
-	cmd := exec.Command("openvpn", "--genkey", "--secret", ca.tlsAuthPath)
+	cmd := exec.Command("openvpn", "--genkey", "--secret", ca.tlsAuthPath) // #nosec G204 -- static openvpn command
 	if err := cmd.Run(); err != nil {
 		// If openvpn is not available, generate a random key
 		key := make([]byte, 256)

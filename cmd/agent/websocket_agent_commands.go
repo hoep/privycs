@@ -138,7 +138,7 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd := exec.Command("wg-quick", downArgs...)
+	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	cmd.Run() // Ignore errors if interface not running
 
 	// Write new config
@@ -164,7 +164,7 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd = exec.Command("wg-quick", upArgs...)
+	cmd = exec.Command("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -233,7 +233,7 @@ func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandR
 		}
 	}
 
-	cmd := exec.Command("wg", cmdArgs...)
+	cmd := exec.Command("wg", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -282,7 +282,7 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 		}
 	}
 
-	cmd := exec.Command("wg", cmdArgs...)
+	cmd := exec.Command("wg", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -330,7 +330,7 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd := exec.Command("wg-quick", downArgs...)
+	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	cmd.Run() // Ignore error - interface might already be down
 
 	// Wait a moment to ensure clean shutdown
@@ -351,7 +351,7 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd = exec.Command("wg-quick", upArgs...)
+	cmd = exec.Command("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return &CommandResult{
@@ -400,7 +400,7 @@ func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *C
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd := exec.Command("wg-quick", upArgs...)
+	cmd := exec.Command("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -448,7 +448,7 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd := exec.Command("wg-quick", downArgs...)
+	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,

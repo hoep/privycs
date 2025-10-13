@@ -32,7 +32,7 @@ func (ebl *EmailBusinessLogic) GetSMTPConfiguration(configID string) (*SMTPConfi
 // CreateSMTPConfiguration creates new SMTP configuration
 func (ebl *EmailBusinessLogic) CreateSMTPConfiguration(config *SMTPConfiguration, userID string) error {
 	// Validate configuration
-	if err := validateSMTPConfiguration(config, false); err != nil {
+ if err := validateSMTPConfiguration(config, false); err != nil {
 		return err
 	}
 
@@ -42,7 +42,7 @@ func (ebl *EmailBusinessLogic) CreateSMTPConfiguration(config *SMTPConfiguration
 // UpdateSMTPConfiguration updates existing SMTP configuration
 func (ebl *EmailBusinessLogic) UpdateSMTPConfiguration(configID string, updates *SMTPConfiguration, userID string) error {
 	// Validate updates
-	if err := validateSMTPConfiguration(updates, true); err != nil {
+ if err := validateSMTPConfiguration(updates, true); err != nil {
 		return err
 	}
 
@@ -62,7 +62,7 @@ func (ebl *EmailBusinessLogic) TestSMTPConfiguration(configID string) error {
 // SendTestEmail sends test email using specific configuration
 func (ebl *EmailBusinessLogic) SendTestEmail(configID string, req *TestEmailRequest) error {
 	// Validate request
-	if err := validateTestEmailRequest(req); err != nil {
+ if err := validateTestEmailRequest(req); err != nil {
 		return err
 	}
 
@@ -97,7 +97,7 @@ func (ebl *EmailBusinessLogic) GetEmailTemplates(category string) ([]*EmailTempl
 // SendEmailFromTemplate sends email using template
 func (ebl *EmailBusinessLogic) SendEmailFromTemplate(req *TemplateEmailRequest, userID string) (*EmailQueueItem, error) {
 	// Validate request
-	if err := validateTemplateEmailRequest(req); err != nil {
+ if err := validateTemplateEmailRequest(req); err != nil {
 		return nil, err
 	}
 
@@ -197,7 +197,7 @@ func (ebl *EmailBusinessLogic) GetActiveEmailConfig() (*SMTPConfiguration, error
 // SaveFrontendEmailConfig saves email configuration from frontend
 func (ebl *EmailBusinessLogic) SaveFrontendEmailConfig(config *FrontendEmailConfig, userID string) error {
 	// Validate configuration
-	if err := validateFrontendEmailConfig(config); err != nil {
+ if err := validateFrontendEmailConfig(config); err != nil {
 		return err
 	}
 

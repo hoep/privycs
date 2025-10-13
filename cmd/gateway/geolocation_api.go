@@ -42,11 +42,13 @@ const (
 )
 
 // handleGetGeolocationStatus returns the current status of the geolocation database
+
+
 func (g *Gateway) handleGetGeolocationStatus(w http.ResponseWriter, r *http.Request) {
 	status := g.getGeolocationStatus()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"status":  status,
 	})
@@ -58,11 +60,11 @@ func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request
 
 	// Create directory if not exists
 	// Standard directory permissions - owner + group access
-	if err := os.MkdirAll(geolocationDir, 0750); err != nil {
+ if err := os.MkdirAll(geolocationDir, 0750); err != nil {
 		log.Printf("[ERROR] Failed to create geolocation directory: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": fmt.Sprintf("Failed to create directory: %v", err),
 		})
@@ -75,7 +77,7 @@ func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request
 		log.Printf("[ERROR] Failed to fetch latest release: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": fmt.Sprintf("Failed to fetch latest release: %v", err),
 		})
@@ -95,7 +97,7 @@ func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request
 		log.Printf("[ERROR] GeoLite2-City.mmdb not found in release assets")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "GeoLite2-City.mmdb not found in latest release",
 		})
@@ -105,11 +107,11 @@ func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request
 	// Download database
 	log.Printf("[INFO] Downloading GeoLite2-City.mmdb from: %s", downloadURL)
 	tmpFile := geolocationDBPath + ".tmp"
-	if err := g.downloadFile(downloadURL, tmpFile); err != nil {
+ if err := g.downloadFile(downloadURL, tmpFile); err != nil {
 		log.Printf("[ERROR] Failed to download database: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": fmt.Sprintf("Failed to download database: %v", err),
 		})
@@ -117,12 +119,12 @@ func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request
 	}
 
 	// Atomic move (rename)
-	if err := os.Rename(tmpFile, geolocationDBPath); err != nil {
+ if err := os.Rename(tmpFile, geolocationDBPath); err != nil {
 		log.Printf("[ERROR] Failed to install database: %v", err)
-		os.Remove(tmpFile)
+		_ = os.Remove(tmpFile) // Best-effort cleanup
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": fmt.Sprintf("Failed to install database: %v", err),
 		})
@@ -131,14 +133,14 @@ func (g *Gateway) handleDeployGeolocation(w http.ResponseWriter, r *http.Request
 
 	// Save version info
 	// Version tracking file - owner only for security
-	if err := os.WriteFile(versionFile, []byte(release.TagName), 0600); err != nil {
+ if err := os.WriteFile(versionFile, []byte(release.TagName), 0600); err != nil {
 		log.Printf("[WARN] Failed to save version file: %v", err)
 	}
 
 	log.Printf("[SUCCESS] Geolocation database deployed successfully (version: %s)", release.TagName)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": fmt.Sprintf("Geolocation database deployed successfully (version: %s)", release.TagName),
 		"version": release.TagName,
@@ -161,7 +163,7 @@ func (g *Gateway) handleCheckGeolocationUpdate(w http.ResponseWriter, r *http.Re
 		log.Printf("[ERROR] Failed to fetch latest release: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": fmt.Sprintf("Failed to check for updates: %v", err),
 		})
@@ -171,7 +173,7 @@ func (g *Gateway) handleCheckGeolocationUpdate(w http.ResponseWriter, r *http.Re
 	updateAvailable := currentVersion != release.TagName
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":          true,
 		"update_available": updateAvailable,
 		"current_version":  currentVersion,
@@ -213,7 +215,7 @@ func (g *Gateway) fetchLatestRelease() (*GitHubRelease, error) {
 	}
 
 	var release GitHubRelease
-	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+ if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
 		return nil, fmt.Errorf("failed to decode GitHub response: %w", err)
 	}
 
@@ -238,7 +240,7 @@ func (g *Gateway) downloadFile(url, dest string) error {
 	}
 
 	// Validate destination path to prevent directory traversal
-	if err := security.ValidatePath(dest); err != nil {
+ if err := security.ValidatePath(dest); err != nil {
 		return fmt.Errorf("destination path validation failed for '%s': %w", dest, err)
 	}
 
@@ -288,7 +290,7 @@ func ensureGeolocationDirectory() error {
 
 // init function to ensure directory exists on startup
 func init() {
-	if err := ensureGeolocationDirectory(); err != nil {
+ if err := ensureGeolocationDirectory(); err != nil {
 		log.Printf("[ERROR] Failed to ensure geolocation directory: %v", err)
 	}
 }

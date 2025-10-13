@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -21,6 +22,14 @@ func NewServerMetricsAPIHandler(gateway *Gateway) *ServerMetricsAPIHandler {
 }
 
 // HandleLatestServerMetrics returns the latest server metrics
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (h *ServerMetricsAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	serverID := vars["serverID"]
@@ -41,7 +50,7 @@ func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWrite
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(metric)
+	h.respondJSON(w, metric)
 }
 
 // HandleServerMetricsHistory returns historical CPU/Memory data for dashboard
@@ -81,7 +90,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsHistory(w http.ResponseWrit
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // HandleServerMetricsTimeSeries returns time-series data for a specific metric
@@ -133,7 +142,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(series)
+	h.respondJSON(w, series)
 }
 
 // HandleServersList returns list of servers with latest metrics
@@ -142,7 +151,7 @@ func (h *ServerMetricsAPIHandler) HandleServersList(w http.ResponseWriter, r *ht
 		// Fallback to connected agents
 		agents := h.gateway.GetConnectedAgents()
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"servers": agents,
 			"source":  "connected_agents",
 		})
@@ -155,7 +164,7 @@ func (h *ServerMetricsAPIHandler) HandleServersList(w http.ResponseWriter, r *ht
 	if err != nil {
 		// Return empty list if no metrics available
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"servers": []interface{}{},
 			"source":  "database_empty",
 		})
@@ -176,7 +185,7 @@ func (h *ServerMetricsAPIHandler) HandleServersList(w http.ResponseWriter, r *ht
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"servers": servers,
 		"source":  "database",
 	})
@@ -216,7 +225,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsCleanup(w http.ResponseWrit
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // RegisterServerMetricsRoutes registers all server metrics API routes

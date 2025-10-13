@@ -77,7 +77,7 @@ func (g *Gateway) CreateSMTPConfigurationHandler(w http.ResponseWriter, r *http.
 
 	// Parse request
 	var config SMTPConfiguration
-	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
 		writeBadRequestResponse(w, "Invalid JSON")
 		return
 	}
@@ -119,7 +119,7 @@ func (g *Gateway) UpdateSMTPConfigurationHandler(w http.ResponseWriter, r *http.
 
 	// Parse request
 	var updates SMTPConfiguration
-	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		writeBadRequestResponse(w, "Invalid JSON")
 		return
 	}
@@ -236,7 +236,7 @@ func (g *Gateway) SendTestEmailHandler(w http.ResponseWriter, r *http.Request) {
 
 	// Parse request
 	var requestBody TestEmailRequest
-	if err := json.NewDecoder(r.Body).Decode(&requestBody); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&requestBody); err != nil {
 		writeBadRequestResponse(w, "Invalid JSON")
 		return
 	}
@@ -304,7 +304,7 @@ func (g *Gateway) SendEmailFromTemplateHandler(w http.ResponseWriter, r *http.Re
 
 	// Parse request
 	var requestBody TemplateEmailRequest
-	if err := json.NewDecoder(r.Body).Decode(&requestBody); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&requestBody); err != nil {
 		writeBadRequestResponse(w, "Invalid JSON")
 		return
 	}
@@ -393,7 +393,7 @@ func (g *Gateway) SaveEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 
 	// Parse request
 	var configRequest FrontendEmailConfig
-	if err := json.NewDecoder(r.Body).Decode(&configRequest); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&configRequest); err != nil {
 		writeBadRequestResponse(w, "Invalid JSON")
 		return
 	}
@@ -430,7 +430,7 @@ func (g *Gateway) TestEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 
 	// Parse request
 	var testRequest FrontendEmailTestRequest
-	if err := json.NewDecoder(r.Body).Decode(&testRequest); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&testRequest); err != nil {
 		writeBadRequestResponse(w, "Invalid JSON")
 		return
 	}

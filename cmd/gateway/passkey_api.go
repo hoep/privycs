@@ -30,6 +30,14 @@ func NewPasskeyAPI(gateway *Gateway, passkeyService *PasskeyService) *PasskeyAPI
 }
 
 // RegisterPasskeyEndpoints registers all passkey API endpoints
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (api *PasskeyAPI) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (api *PasskeyAPI) RegisterPasskeyEndpoints(router *mux.Router, authMiddleware *AuthMiddleware) {
 	log.Println("Registering Passkey API endpoints...")
 
@@ -101,7 +109,7 @@ func (api *PasskeyAPI) BeginPasskeyRegistration(w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 
 	log.Printf("SUCCESS: Passkey registration started for user %s with session %s", userID, sessionID)
 }
@@ -125,7 +133,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 		Credential interface{} `json:"credential"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&requestData); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&requestData); err != nil {
 		log.Printf("ERROR: Failed to decode JSON request body: %v", err)
 		api.sendJSONError(w, "Invalid JSON request body", http.StatusBadRequest)
 		return
@@ -173,7 +181,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 
 	log.Printf("Passkey registration completed for user %s with name: %s", userID, name)
 }
@@ -187,7 +195,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 		Usernameless bool   `json:"usernameless"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode passkey login request: %v", err)
 		api.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -230,7 +238,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(response)
+		api.respondJSON(w, response)
 		return
 	}
 
@@ -268,7 +276,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 
 	log.Printf("Passkey login started for user %s", userID)
 }
@@ -284,7 +292,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		Usernameless bool        `json:"usernameless"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode passkey login request: %v", err)
 		api.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -365,7 +373,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(response)
+		api.respondJSON(w, response)
 
 		log.Printf("SUCCESS: Usernameless passkey authentication completed for user %s", user.ID)
 		return
@@ -456,7 +464,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 
 	log.Printf("Passkey login completed successfully for user %s", userID)
 }
@@ -489,7 +497,7 @@ func (api *PasskeyAPI) ListUserPasskeys(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 
 	log.Printf("Listed %d passkeys for user %s", len(passkeys), userID)
 }
@@ -536,7 +544,7 @@ func (api *PasskeyAPI) DeletePasskey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 
 	log.Printf("Passkey %s deleted for user %s", passkeyID, userID)
 }
@@ -551,7 +559,7 @@ func (api *PasskeyAPI) sendJSONError(w http.ResponseWriter, message string, stat
 		"message": message,
 	}
 
-	json.NewEncoder(w).Encode(response)
+	api.respondJSON(w, response)
 }
 
 // getClientIP extracts the client IP address from the request

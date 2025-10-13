@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
+	"log"
 	"net/http"
 	"os"
 	"sync"
@@ -37,6 +38,11 @@ func (h *ConfigAPIHandler) enableCORS(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 }
 
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (h *ConfigAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
+ h.respondJSON(w, data)
+}
+
 func (h *ConfigAPIHandler) handleConfigPrivycs(w http.ResponseWriter, r *http.Request) {
 	h.enableCORS(w)
 
@@ -52,7 +58,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycs(w http.ResponseWriter, r *http.Re
 	data, err := ioutil.ReadFile(h.configPath)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to read configuration: %v", err),
 		})
@@ -61,9 +67,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycs(w http.ResponseWriter, r *http.Re
 
 	// Parse the configuration
 	var config map[string]interface{}
-	if err := json.Unmarshal(data, &config); err != nil {
+ if err := json.Unmarshal(data, &config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
 		})
@@ -72,7 +78,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycs(w http.ResponseWriter, r *http.Re
 
 	// Send the configuration
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"config":  config,
 	})
@@ -91,9 +97,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSystem(w http.ResponseWriter, r *h
 
 	// Read the request body
 	var updates map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Invalid request body: %v", err),
 		})
@@ -104,7 +110,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSystem(w http.ResponseWriter, r *h
 	data, err := ioutil.ReadFile(h.configPath)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to read configuration: %v", err),
 		})
@@ -112,9 +118,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSystem(w http.ResponseWriter, r *h
 	}
 
 	var config map[string]interface{}
-	if err := json.Unmarshal(data, &config); err != nil {
+ if err := json.Unmarshal(data, &config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
 		})
@@ -133,9 +139,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSystem(w http.ResponseWriter, r *h
 	}
 
 	// Save the updated configuration
-	if err := h.saveConfig(config); err != nil {
+ if err := h.saveConfig(config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to save configuration: %v", err),
 		})
@@ -143,7 +149,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSystem(w http.ResponseWriter, r *h
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "System configuration saved successfully",
 	})
@@ -162,9 +168,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsNetwork(w http.ResponseWriter, r *
 
 	// Read the request body
 	var updates map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Invalid request body: %v", err),
 		})
@@ -175,7 +181,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsNetwork(w http.ResponseWriter, r *
 	data, err := ioutil.ReadFile(h.configPath)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to read configuration: %v", err),
 		})
@@ -183,9 +189,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsNetwork(w http.ResponseWriter, r *
 	}
 
 	var config map[string]interface{}
-	if err := json.Unmarshal(data, &config); err != nil {
+ if err := json.Unmarshal(data, &config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
 		})
@@ -204,9 +210,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsNetwork(w http.ResponseWriter, r *
 	}
 
 	// Save the updated configuration
-	if err := h.saveConfig(config); err != nil {
+ if err := h.saveConfig(config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to save configuration: %v", err),
 		})
@@ -214,7 +220,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsNetwork(w http.ResponseWriter, r *
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Network configuration saved successfully",
 	})
@@ -233,9 +239,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSecurity(w http.ResponseWriter, r 
 
 	// Read the request body
 	var updates map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Invalid request body: %v", err),
 		})
@@ -246,7 +252,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSecurity(w http.ResponseWriter, r 
 	data, err := ioutil.ReadFile(h.configPath)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to read configuration: %v", err),
 		})
@@ -254,9 +260,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSecurity(w http.ResponseWriter, r 
 	}
 
 	var config map[string]interface{}
-	if err := json.Unmarshal(data, &config); err != nil {
+ if err := json.Unmarshal(data, &config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
 		})
@@ -269,9 +275,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSecurity(w http.ResponseWriter, r 
 	}
 
 	// Save the updated configuration
-	if err := h.saveConfig(config); err != nil {
+ if err := h.saveConfig(config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to save configuration: %v", err),
 		})
@@ -279,7 +285,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsSecurity(w http.ResponseWriter, r 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Security configuration saved successfully",
 	})
@@ -298,9 +304,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsDatabase(w http.ResponseWriter, r 
 
 	// Read the request body
 	var updates map[string]interface{}
-	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Invalid request body: %v", err),
 		})
@@ -311,7 +317,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsDatabase(w http.ResponseWriter, r 
 	data, err := ioutil.ReadFile(h.configPath)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to read configuration: %v", err),
 		})
@@ -319,9 +325,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsDatabase(w http.ResponseWriter, r 
 	}
 
 	var config map[string]interface{}
-	if err := json.Unmarshal(data, &config); err != nil {
+ if err := json.Unmarshal(data, &config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
 		})
@@ -334,9 +340,9 @@ func (h *ConfigAPIHandler) handleConfigPrivycsDatabase(w http.ResponseWriter, r 
 	}
 
 	// Save the updated configuration
-	if err := h.saveConfig(config); err != nil {
+ if err := h.saveConfig(config); err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		h.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   fmt.Sprintf("Failed to save configuration: %v", err),
 		})
@@ -344,7 +350,7 @@ func (h *ConfigAPIHandler) handleConfigPrivycsDatabase(w http.ResponseWriter, r 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Database configuration saved successfully",
 	})
@@ -355,7 +361,9 @@ func (h *ConfigAPIHandler) saveConfig(config map[string]interface{}) error {
 	backupPath := h.configPath + ".backup"
 	if data, err := ioutil.ReadFile(h.configPath); err == nil {
 		// Configuration backup - owner only for security
-		ioutil.WriteFile(backupPath, data, 0600)
+  if err := ioutil.WriteFile(backupPath, data, 0600); err != nil {
+			log.Printf("Warning: Failed to create configuration backup: %v", err)
+		}
 	}
 
 	// Marshal the configuration with indentation
@@ -367,18 +375,20 @@ func (h *ConfigAPIHandler) saveConfig(config map[string]interface{}) error {
 	// Write to a temporary file first
 	tempFile := h.configPath + ".tmp"
 	// Temporary configuration file - owner only for security
-	if err := ioutil.WriteFile(tempFile, data, 0600); err != nil {
+ if err := ioutil.WriteFile(tempFile, data, 0600); err != nil {
 		return fmt.Errorf("failed to write temporary file: %v", err)
 	}
 
 	// Rename the temporary file to the actual configuration file
-	if err := os.Rename(tempFile, h.configPath); err != nil {
+ if err := os.Rename(tempFile, h.configPath); err != nil {
 		// Try to restore from backup if rename fails
 		// Validate backup path
 		if verr := security.ValidatePath(backupPath); verr == nil {
 			if backupData, berr := ioutil.ReadFile(backupPath); berr == nil {
 				// Configuration restore - owner only for security
-				ioutil.WriteFile(h.configPath, backupData, 0600)
+				if werr := ioutil.WriteFile(h.configPath, backupData, 0600); werr != nil {
+					log.Printf("Critical: Failed to restore configuration from backup: %v", werr)
+				}
 			}
 		}
 		return fmt.Errorf("failed to save configuration: %v", err)

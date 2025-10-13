@@ -19,6 +19,8 @@ import (
 // Admins can query status, decisions, alerts, and manage blocks
 
 // handleGetCrowdSecStatus returns current CrowdSec status for an agent
+
+
 func (g *Gateway) handleGetCrowdSecStatus(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -62,7 +64,7 @@ func (g *Gateway) handleGetCrowdSecStatus(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // handleGetCrowdSecDecisions returns active decisions for an agent
@@ -75,7 +77,7 @@ func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		log.Printf("ERROR: Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Failed to get decisions",
 		})
@@ -83,7 +85,7 @@ func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":   true,
 		"decisions": decisions,
 	})
@@ -108,7 +110,7 @@ func (g *Gateway) handleGetCrowdSecAlerts(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		log.Printf("ERROR: Failed to get CrowdSec alerts for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Failed to get alerts",
 		})
@@ -116,7 +118,7 @@ func (g *Gateway) handleGetCrowdSecAlerts(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"alerts":  alerts,
 	})
@@ -151,7 +153,7 @@ func (g *Gateway) handleGetCrowdSecMetricsHistory(w http.ResponseWriter, r *http
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"agent_id": agentID,
 		"from":     timeRange.from,
 		"to":       timeRange.to,
@@ -168,7 +170,7 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	agentID := vars["agent_id"]
 
 	var req CrowdSecDecisionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -227,7 +229,7 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.CreateDecision(decision); err != nil {
+ if err := repo.CreateDecision(decision); err != nil {
 		log.Printf("ERROR: Failed to create manual block for agent %s: %v", agentID, err)
 		http.Error(w, "Failed to create block", http.StatusInternalServerError)
 		return
@@ -255,7 +257,7 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	})
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":     true,
 		"message":     fmt.Sprintf("IP %s blocked successfully", req.IPAddress),
 		"decision_id": decision.ID,
@@ -270,7 +272,7 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IPAddress string `json:"ip_address"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -284,7 +286,7 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 
 	// Delete decision from database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.DeleteDecision(agentID, ipAddress); err != nil {
+ if err := repo.DeleteDecision(agentID, ipAddress); err != nil {
 		log.Printf("ERROR: Failed to delete decision for agent %s: %v", agentID, err)
 		http.Error(w, fmt.Sprintf("Failed to unblock IP: %v", err), http.StatusInternalServerError)
 		return
@@ -303,7 +305,7 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 	})
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": fmt.Sprintf("IP %s unblocked successfully", req.IPAddress),
 	})
@@ -319,7 +321,7 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		log.Printf("ERROR: Failed to get CrowdSec statistics for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": "Failed to get statistics",
 		})
@@ -332,7 +334,7 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	          AND is_active = true
 	          AND (expires_at IS NULL OR expires_at > NOW())`
 	var activeBansCount int
-	if err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(&activeBansCount); err != nil {
+ if err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(&activeBansCount); err != nil {
 		log.Printf("[ERROR] Failed to count non-expired active bans for agent %s: %v", agentID, err)
 		// Continue with original stats.ActiveBans if query fails
 	} else {
@@ -342,7 +344,7 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":    true,
 		"statistics": stats,
 	})

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -71,6 +72,14 @@ type AgentStatusDetail struct {
 }
 
 // HandleAgentSummary returns aggregated summary of all active agents
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (h *AgentMetricsAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *http.Request) {
 	if h.gateway.dbManager == nil {
 		// Fallback to connected agents when database unavailable

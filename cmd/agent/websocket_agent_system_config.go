@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // handleConfigApplied handles config_applied message from gateway (baseline restoration on reconnect)
@@ -200,8 +202,25 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 	for key, value := range params {
 		valueStr := fmt.Sprintf("%v", value)
 
+		// Validate sudo command
+		if err := security.ValidateCommand("sudo"); err != nil {
+			errMsg := fmt.Sprintf("%s: command validation failed: %v", key, err)
+			errors = append(errors, errMsg)
+			log.Printf("[ERROR] Failed to validate sudo command for sysctl %s: %v", key, err)
+			continue
+		}
+
+		// Build arguments
+		cmdArgs := []string{"/sbin/sysctl", "-w", fmt.Sprintf("%s=%s", key, valueStr)}
+		if err := security.ValidateArguments(cmdArgs); err != nil {
+			errMsg := fmt.Sprintf("%s: argument validation failed: %v", key, err)
+			errors = append(errors, errMsg)
+			log.Printf("[ERROR] Failed to validate arguments for sysctl %s: %v", key, err)
+			continue
+		}
+
 		// Apply parameter immediately - use sudo since agent runs as non-root user
-		cmd := exec.Command("sudo", "/sbin/sysctl", "-w", fmt.Sprintf("%s=%s", key, valueStr))
+		cmd := exec.Command("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			errMsg := fmt.Sprintf("%s: %v (output: %s)", key, err, string(output))
@@ -258,25 +277,44 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	}
 	tmpFile.Close()
 
+	// Validate sudo command
+	if err := security.ValidateCommand("sudo"); err != nil {
+		return fmt.Errorf("sudo command validation failed: %w", err)
+	}
+
 	// Use sudo to copy temp file to /etc/sysctl.d/
-	cmd := exec.Command("sudo", "cp", tmpPath, sysctlFile)
+	cpArgs := []string{"cp", tmpPath, sysctlFile}
+	if err := security.ValidateArguments(cpArgs); err != nil {
+		return fmt.Errorf("argument validation failed for cp: %w", err)
+	}
+	cmd := exec.Command("sudo", cpArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to copy sysctl config file: %v (output: %s)", err, string(output))
 	}
 
 	// Set correct permissions
-	cmd = exec.Command("sudo", "chmod", "0644", sysctlFile)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		log.Printf("[WARNING] Failed to set permissions on sysctl config: %v (output: %s)", err, string(output))
+	chmodArgs := []string{"chmod", "0644", sysctlFile}
+	if err := security.ValidateArguments(chmodArgs); err != nil {
+		log.Printf("[WARNING] Argument validation failed for chmod: %v", err)
+	} else {
+		cmd = exec.Command("sudo", chmodArgs...)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			log.Printf("[WARNING] Failed to set permissions on sysctl config: %v (output: %s)", err, string(output))
+		}
 	}
 
 	log.Printf("[SUCCESS] Sysctl parameters persisted to %s", sysctlFile)
 
 	// Reload sysctl to verify persistence - use sudo
-	cmd = exec.Command("sudo", "/sbin/sysctl", "-p", sysctlFile)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		log.Printf("[WARNING] Failed to reload sysctl config: %v (output: %s)", err, string(output))
-		// Don't fail here - parameters are already applied
+	sysctlArgs := []string{"/sbin/sysctl", "-p", sysctlFile}
+	if err := security.ValidateArguments(sysctlArgs); err != nil {
+		log.Printf("[WARNING] Argument validation failed for sysctl reload: %v", err)
+	} else {
+		cmd = exec.Command("sudo", sysctlArgs...)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			log.Printf("[WARNING] Failed to reload sysctl config: %v (output: %s)", err, string(output))
+			// Don't fail here - parameters are already applied
+		}
 	}
 
 	return nil

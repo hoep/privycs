@@ -46,16 +46,16 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 	}
 
 	// Write to database - each writer handles both legacy and nested formats
-	if err := g.dbManager.WriteNetworkMetrics(agentID, networkMetrics); err != nil {
+ if err := g.dbManager.WriteNetworkMetrics(agentID, networkMetrics); err != nil {
 		log.Printf("Failed to write network metrics: %v", err)
 	}
-	if err := g.dbManager.WriteSystemMetrics(agentID, systemMetrics); err != nil {
+ if err := g.dbManager.WriteSystemMetrics(agentID, systemMetrics); err != nil {
 		log.Printf("Failed to write system metrics: %v", err)
 	}
-	if err := g.dbManager.WriteVPNMetrics(agentID, vpnMetrics); err != nil {
+ if err := g.dbManager.WriteVPNMetrics(agentID, vpnMetrics); err != nil {
 		log.Printf("Failed to write VPN metrics: %v", err)
 	}
-	if err := g.dbManager.WriteHealthStatus(agentID, healthMetrics); err != nil {
+ if err := g.dbManager.WriteHealthStatus(agentID, healthMetrics); err != nil {
 		log.Printf("Failed to write health status: %v", err)
 	}
 }
@@ -103,12 +103,12 @@ func (g *Gateway) startHTTPServer(handler http.Handler) error {
 	}
 
 	// Start SystemMetricsChecker for local Privycs server metrics
-	if err := g.systemMetricsChecker.Start(); err != nil {
+ if err := g.systemMetricsChecker.Start(); err != nil {
 		log.Printf("Warning: Failed to start SystemMetricsChecker: %v", err)
 	}
 
 	// Start LatencyMonitor for network latency monitoring
-	if err := g.latencyMonitor.Start(); err != nil {
+ if err := g.latencyMonitor.Start(); err != nil {
 		log.Printf("Warning: Failed to start LatencyMonitor: %v", err)
 	}
 

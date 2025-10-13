@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // calculateAverageLatency calculates average latency for connected WireGuard peers with caching
@@ -15,8 +17,17 @@ func (ws *MetricsWebSocketService) calculateAverageLatency() int {
 		gateways = loadFallbackGateways()
 	}
 
+	// Validate ping command
+	if err := security.ValidateCommand("ping"); err != nil {
+		return lastVPNLatency
+	}
+
 	for _, gateway := range gateways {
-		pingCmd := exec.Command("ping", "-c", "1", "-W", "1", gateway)
+		pingArgs := []string{"-c", "1", "-W", "1", gateway}
+		if err := security.ValidateArguments(pingArgs); err != nil {
+			continue
+		}
+		pingCmd := exec.Command("ping", pingArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		if pingOutput, pingErr := pingCmd.Output(); pingErr == nil {
 			pingLines := strings.Split(string(pingOutput), "\n")
 			for _, pingLine := range pingLines {
@@ -74,7 +85,17 @@ func (ws *MetricsWebSocketService) calculateLatencyAsync(startTime time.Time) {
 
 // pingTarget pings a single target and returns average latency
 func (ws *MetricsWebSocketService) pingTarget(target string) float64 {
-	cmd := exec.Command("ping", "-c", "1", "-W", "1", target)
+	// Validate ping command
+	if err := security.ValidateCommand("ping"); err != nil {
+		return 0
+	}
+
+	args := []string{"-c", "1", "-W", "1", target}
+	if err := security.ValidateArguments(args); err != nil {
+		return 0
+	}
+
+	cmd := exec.Command("ping", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.Output()
 	if err != nil {
 		return 0

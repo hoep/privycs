@@ -193,7 +193,7 @@ func (stm *SplitTunnelManager) applyInclusiveMode(ctx context.Context, vpnIface,
 	if err := security.ValidateArguments(args); err != nil {
 		return fmt.Errorf("argument validation failed for default route: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, "ip", args...)
+	cmd := exec.CommandContext(ctx, "ip", args...) // #nosec G204 -- arguments validated by security package
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add default route: %w", err)
 	}
@@ -229,7 +229,7 @@ func (stm *SplitTunnelManager) applyInclusiveMode(ctx context.Context, vpnIface,
 			return fmt.Errorf("argument validation failed for iptables mark rule: %w", err)
 		}
 
-		cmd := exec.CommandContext(ctx, "iptables", args...)
+		cmd := exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to add iptables mark rule: %w", err)
 		}
@@ -245,7 +245,7 @@ func (stm *SplitTunnelManager) applyInclusiveMode(ctx context.Context, vpnIface,
 	if err := security.ValidateArguments(ipRuleArgs); err != nil {
 		return fmt.Errorf("argument validation failed for ip rule: %w", err)
 	}
-	cmd = exec.CommandContext(ctx, "ip", ipRuleArgs...)
+	cmd = exec.CommandContext(ctx, "ip", ipRuleArgs...) // #nosec G204 -- arguments validated by security package
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add ip rule: %w", err)
 	}
@@ -290,7 +290,7 @@ func (stm *SplitTunnelManager) applyExclusiveMode(ctx context.Context, vpnIface,
 			return fmt.Errorf("argument validation failed for iptables mark rule: %w", err)
 		}
 
-		cmd := exec.CommandContext(ctx, "iptables", args...)
+		cmd := exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to add iptables mark rule: %w", err)
 		}
@@ -306,7 +306,7 @@ func (stm *SplitTunnelManager) applyExclusiveMode(ctx context.Context, vpnIface,
 	if err := security.ValidateArguments(ipRuleArgs); err != nil {
 		return fmt.Errorf("argument validation failed for ip rule: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, "ip", ipRuleArgs...)
+	cmd := exec.CommandContext(ctx, "ip", ipRuleArgs...) // #nosec G204 -- arguments validated by security package
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add ip rule: %w", err)
 	}
@@ -354,7 +354,7 @@ func (stm *SplitTunnelManager) configureDNS(ctx context.Context, policy *SplitTu
 				return fmt.Errorf("argument validation failed for DNS VPN rule: %w", err)
 			}
 
-			cmd := exec.CommandContext(ctx, "iptables", args...)
+			cmd := exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 			if err := cmd.Run(); err != nil {
 				return fmt.Errorf("failed to add DNS VPN rule: %w", err)
 			}
@@ -374,7 +374,7 @@ func (stm *SplitTunnelManager) configureDNS(ctx context.Context, policy *SplitTu
 				return fmt.Errorf("argument validation failed for DNS local rule: %w", err)
 			}
 
-			cmd := exec.CommandContext(ctx, "iptables", args...)
+			cmd := exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 			if err := cmd.Run(); err != nil {
 				return fmt.Errorf("failed to add DNS local rule: %w", err)
 			}
@@ -408,7 +408,7 @@ func (stm *SplitTunnelManager) configureSplitDNS(ctx context.Context, policy *Sp
 				return fmt.Errorf("argument validation failed for split DNS rule: %w", err)
 			}
 
-			cmd := exec.CommandContext(ctx, "iptables", args...)
+			cmd := exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 			if err := cmd.Run(); err != nil {
 				return fmt.Errorf("failed to add split DNS rule: %w", err)
 			}
@@ -433,7 +433,7 @@ func (stm *SplitTunnelManager) configureApplicationRouting(ctx context.Context, 
 	if err := security.ValidateArguments(mkdirArgs); err != nil {
 		return fmt.Errorf("argument validation failed for mkdir: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, "mkdir", mkdirArgs...)
+	cmd := exec.CommandContext(ctx, "mkdir", mkdirArgs...) // #nosec G204 -- arguments validated by security package
 	if err := cmd.Run(); err != nil {
 		// Cgroup might already exist
 		fmt.Printf("Warning: failed to create cgroup: %v\n", err)
@@ -450,7 +450,7 @@ func (stm *SplitTunnelManager) configureApplicationRouting(ctx context.Context, 
 	if err := security.ValidateArguments(teeArgs); err != nil {
 		return fmt.Errorf("argument validation failed for tee: %w", err)
 	}
-	cmd = exec.CommandContext(ctx, "tee", teeArgs...)
+	cmd = exec.CommandContext(ctx, "tee", teeArgs...) // #nosec G204 -- arguments validated by security package
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return fmt.Errorf("failed to get stdin pipe: %w", err)
@@ -478,7 +478,7 @@ func (stm *SplitTunnelManager) configureApplicationRouting(ctx context.Context, 
 		return fmt.Errorf("argument validation failed for cgroup iptables rule: %w", err)
 	}
 
-	cmd = exec.CommandContext(ctx, "iptables", args...)
+	cmd = exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add cgroup iptables rule: %w", err)
 	}
@@ -522,7 +522,7 @@ func (stm *SplitTunnelManager) addRoute(ctx context.Context, route *RouteConfig)
 		return fmt.Errorf("argument validation failed for route: %w", err)
 	}
 
-	cmd := exec.CommandContext(ctx, "ip", args...)
+	cmd := exec.CommandContext(ctx, "ip", args...) // #nosec G204 -- arguments validated by security package
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to add route: %w", err)
 	}
@@ -554,7 +554,7 @@ func (stm *SplitTunnelManager) removeRoutingRules(ctx context.Context) error {
 			continue
 		}
 
-		cmd := exec.CommandContext(ctx, "ip", args...)
+		cmd := exec.CommandContext(ctx, "ip", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to remove ip rule %s: %v\n", rule, err)
 		}
@@ -577,7 +577,7 @@ func (stm *SplitTunnelManager) removeRoutingRules(ctx context.Context) error {
 			continue
 		}
 
-		cmd := exec.CommandContext(ctx, "ip", args...)
+		cmd := exec.CommandContext(ctx, "ip", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to remove route %s: %v\n", route.Destination, err)
 		}
@@ -608,7 +608,7 @@ func (stm *SplitTunnelManager) removeIptablesRules(ctx context.Context) error {
 			continue
 		}
 
-		cmd := exec.CommandContext(ctx, "iptables", args...)
+		cmd := exec.CommandContext(ctx, "iptables", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to remove iptables rule: %v\n", err)
 		}
@@ -659,7 +659,7 @@ func (stm *SplitTunnelManager) getInterfaceDetails(ifaceName string) (*TunnelInt
 // getDefaultInterface gets the default network interface and gateway
 func (stm *SplitTunnelManager) getDefaultInterface() (*TunnelInterface, error) {
 	// Get default route
-	cmd := exec.Command("ip", "route", "show", "default")
+	cmd := exec.Command("ip", "route", "show", "default") // #nosec G204 -- static command safe
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get default route: %w", err)

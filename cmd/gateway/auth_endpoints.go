@@ -60,7 +60,7 @@ func (ae *AuthEndpoints) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	} else {
 		w.WriteHeader(http.StatusUnauthorized)
 	}
-	json.NewEncoder(w).Encode(loginResp)
+	ae.respondJSON(w, loginResp)
 }
 
 // HandleLogout processes user logout requests
@@ -104,7 +104,7 @@ func (ae *AuthEndpoints) HandleLogout(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	ae.respondJSON(w, response)
 }
 
 // HandleRefreshToken processes token refresh requests
@@ -147,7 +147,7 @@ func (ae *AuthEndpoints) HandleRefreshToken(w http.ResponseWriter, r *http.Reque
 	} else {
 		w.WriteHeader(http.StatusUnauthorized)
 	}
-	json.NewEncoder(w).Encode(loginResp)
+	ae.respondJSON(w, loginResp)
 }
 
 // HandleChangePassword processes password change requests
@@ -196,7 +196,7 @@ func (ae *AuthEndpoints) HandleChangePassword(w http.ResponseWriter, r *http.Req
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	ae.respondJSON(w, response)
 }
 
 // HandleUserProfile returns current user profile information
@@ -244,7 +244,7 @@ func (ae *AuthEndpoints) HandleUserProfile(w http.ResponseWriter, r *http.Reques
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	ae.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    profile,
 	})
@@ -277,7 +277,7 @@ func (ae *AuthEndpoints) HandleAuthStatus(w http.ResponseWriter, r *http.Request
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	ae.respondJSON(w, response)
 }
 
 // HandleCreateAdminSession creates emergency admin session (development only)
@@ -304,7 +304,7 @@ func (ae *AuthEndpoints) HandleCreateAdminSession(w http.ResponseWriter, r *http
 	// Return session response
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(loginResp)
+	ae.respondJSON(w, loginResp)
 }
 
 // HandleMe returns current authenticated user info for OAuth cookie detection
@@ -356,7 +356,7 @@ func (ae *AuthEndpoints) HandleMe(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	ae.respondJSON(w, response)
 }
 
 // HandleAuthHealthCheck returns authentication system health status
@@ -377,7 +377,7 @@ func (ae *AuthEndpoints) HandleAuthHealthCheck(w http.ResponseWriter, r *http.Re
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(health)
+	ae.respondJSON(w, health)
 }
 
 // RegisterAuthRoutes registers all authentication routes with Gorilla Mux
@@ -443,6 +443,13 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 
 // Helper methods
 
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (ae *AuthEndpoints) respondJSON(w http.ResponseWriter, data interface{}) {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
 func (ae *AuthEndpoints) getClientIP(r *http.Request) string {
 	// Check X-Forwarded-For header (proxy/load balancer)
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
@@ -489,7 +496,7 @@ func (ae *AuthEndpoints) sendErrorResponse(w http.ResponseWriter, statusCode int
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(response)
+	ae.respondJSON(w, response)
 }
 
 // HandleRegister processes user self-registration
@@ -578,5 +585,5 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(response)
+	ae.respondJSON(w, response)
 }

@@ -327,7 +327,10 @@ func (u *User) GenerateBackupCodes() []string {
 	codes := make([]string, 10)
 	for i := range codes {
 		b := make([]byte, 8)
-		rand.Read(b)
+		if _, err := rand.Read(b); err != nil {
+			// Crypto random failure is critical - panic is appropriate for security operations
+			panic(fmt.Sprintf("CRITICAL: Failed to generate secure MFA backup codes: %v", err))
+		}
 		codes[i] = base64.RawURLEncoding.EncodeToString(b)
 	}
 	u.MFABackupCodes = codes // Should be encrypted before storage

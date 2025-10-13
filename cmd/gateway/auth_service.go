@@ -171,7 +171,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	}
 
 	// Verify password
-	if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
+ if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
 		// Increment failed attempts
 		as.IncrementFailedAttempts(user.ID)
 		as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid password")
@@ -413,7 +413,7 @@ func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, 
 	}
 
 	// Verify current password
-	if err := as.VerifyPassword(user.PasswordHash, req.CurrentPassword); err != nil {
+ if err := as.VerifyPassword(user.PasswordHash, req.CurrentPassword); err != nil {
 		as.LogAuthEvent(userID, user.Email, "password_change", ipAddress, userAgent, false, "Invalid current password")
 		return fmt.Errorf("current password is incorrect")
 	}

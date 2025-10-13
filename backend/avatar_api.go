@@ -141,7 +141,9 @@ func writeSuccessResponse(w http.ResponseWriter, message string, data any) {
 	}
 
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
 }
 
 func writeErrorResponse(w http.ResponseWriter, message string, statusCode int) {
@@ -151,7 +153,9 @@ func writeErrorResponse(w http.ResponseWriter, message string, statusCode int) {
 	}
 
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
 }
 
 func main() {

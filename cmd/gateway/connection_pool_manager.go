@@ -83,7 +83,7 @@ func NewConnectionPoolManager(config DatabaseConfig, configPath string) (*Connec
 		log.Printf("WARNING: Failed to initialize config file watcher: %v", err)
 	} else {
 		manager.configWatcher = configWatcher
-		if err := configWatcher.Start(); err != nil {
+  if err := configWatcher.Start(); err != nil {
 			log.Printf("WARNING: Failed to start config file watcher: %v", err)
 		}
 	}
@@ -306,7 +306,7 @@ func (cpm *ConnectionPoolManager) startConfigReloadMonitor() {
 			// Check if current connection is healthy
 			if !cpm.IsHealthy() {
 				log.Printf("WARNING: Database connection unhealthy, attempting config reload")
-				if err := cpm.ReloadConfigFromFile(); err != nil {
+    if err := cpm.ReloadConfigFromFile(); err != nil {
 					log.Printf("ERROR: Config reload failed: %v", err)
 				}
 			}
@@ -314,7 +314,7 @@ func (cpm *ConnectionPoolManager) startConfigReloadMonitor() {
 		case newConfig := <-cpm.configReloadChan:
 			log.Printf("INFO: Received config reload request")
 			if newConfig.Password != cpm.config.Password {
-				if err := cpm.RotatePassword(newConfig.Password); err != nil {
+    if err := cpm.RotatePassword(newConfig.Password); err != nil {
 					log.Printf("ERROR: Password rotation failed: %v", err)
 				}
 			}
@@ -329,7 +329,7 @@ func (cpm *ConnectionPoolManager) startConfigReloadMonitor() {
 // TriggerConfigReload manually triggers a configuration reload
 func (cpm *ConnectionPoolManager) TriggerConfigReload() {
 	go func() {
-		if err := cpm.ReloadConfigFromFile(); err != nil {
+  if err := cpm.ReloadConfigFromFile(); err != nil {
 			log.Printf("ERROR: Manual config reload failed: %v", err)
 		}
 	}()
@@ -350,7 +350,7 @@ func (cpm *ConnectionPoolManager) ForceConnectionTest() error {
 	defer testDB.Close()
 
 	// Test the connection
-	if err := testDB.Ping(); err != nil {
+ if err := testDB.Ping(); err != nil {
 		return fmt.Errorf("connection ping failed: %w", err)
 	}
 

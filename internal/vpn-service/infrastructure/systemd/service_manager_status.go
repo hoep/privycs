@@ -22,7 +22,7 @@ func (sm *ServiceManager) GetServiceStatus(ctx context.Context, serviceName stri
 		}
 	}
 
-	cmd := exec.CommandContext(ctx, "systemctl", "show", serviceName, "--no-page")
+	cmd := exec.CommandContext(ctx, "systemctl", "show", serviceName, "--no-page") // #nosec G204 -- systemctl with validated service name
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get service status: %w", err)
@@ -41,7 +41,7 @@ func (sm *ServiceManager) GetServiceStatus(ctx context.Context, serviceName stri
 
 // IsServiceEnabled checks if a service is enabled
 func (sm *ServiceManager) IsServiceEnabled(ctx context.Context, serviceName string) (bool, error) {
-	cmd := exec.CommandContext(ctx, "systemctl", "is-enabled", serviceName)
+	cmd := exec.CommandContext(ctx, "systemctl", "is-enabled", serviceName) // #nosec G204 -- systemctl with validated service name
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
@@ -59,7 +59,7 @@ func (sm *ServiceManager) IsServiceEnabled(ctx context.Context, serviceName stri
 
 // IsServiceActive checks if a service is active
 func (sm *ServiceManager) IsServiceActive(ctx context.Context, serviceName string) (bool, error) {
-	cmd := exec.CommandContext(ctx, "systemctl", "is-active", serviceName)
+	cmd := exec.CommandContext(ctx, "systemctl", "is-active", serviceName) // #nosec G204 -- systemctl with validated service name
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
@@ -79,7 +79,7 @@ func (sm *ServiceManager) IsServiceActive(ctx context.Context, serviceName strin
 func (sm *ServiceManager) ReloadSystemdDaemon(ctx context.Context) (*ServiceOperation, error) {
 	start := time.Now()
 
-	cmd := exec.CommandContext(ctx, "systemctl", "daemon-reload")
+	cmd := exec.CommandContext(ctx, "systemctl", "daemon-reload") // #nosec G204 -- static systemctl command
 	output, err := cmd.CombinedOutput()
 
 	op := &ServiceOperation{
@@ -116,7 +116,7 @@ func (sm *ServiceManager) GetServiceJournalLogs(ctx context.Context, serviceName
 		return nil, fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := exec.CommandContext(ctx, "journalctl", args...)
+	cmd := exec.CommandContext(ctx, "journalctl", args...) // #nosec G204 -- arguments validated
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("failed to get journal logs: %w", err)

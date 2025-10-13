@@ -27,7 +27,7 @@ func (g *Gateway) ExpireDecisionsPeriodically() {
 			}
 
 			// Expire the decisions
-			if err := repo.ExpireDecisions(); err != nil {
+   if err := repo.ExpireDecisions(); err != nil {
 				log.Printf("ERROR: Failed to expire CrowdSec decisions: %v", err)
 			} else {
 				log.Printf("DEBUG: CrowdSec decisions expiration check completed")
@@ -74,7 +74,7 @@ func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
 			"origin":        decision.Origin,
 		},
 	}
-	if err := g.LogSystemEvent(activityEvent); err != nil {
+ if err := g.LogSystemEvent(activityEvent); err != nil {
 		log.Printf("[ERROR] Failed to log security ban created event: %v", err)
 	}
 
@@ -113,7 +113,7 @@ func (g *Gateway) broadcastSecurityBanExpired(decision *CrowdSecDecision) {
 			"ip_address": decision.IPAddress.String(),
 		},
 	}
-	if err := g.LogSystemEvent(activityEvent); err != nil {
+ if err := g.LogSystemEvent(activityEvent); err != nil {
 		log.Printf("[ERROR] Failed to log security ban expired event: %v", err)
 	}
 
@@ -150,7 +150,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 
 	for rows.Next() {
 		var agentID string
-		if err := rows.Scan(&agentID); err != nil {
+  if err := rows.Scan(&agentID); err != nil {
 			continue
 		}
 

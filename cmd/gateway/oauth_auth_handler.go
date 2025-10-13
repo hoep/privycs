@@ -84,7 +84,7 @@ func (s *OAuthProviderService) ExchangeCodeForToken(provider *OAuthProvider, cod
 	}
 
 	var tokenResponse map[string]interface{}
-	if err := json.Unmarshal(body, &tokenResponse); err != nil {
+ if err := json.Unmarshal(body, &tokenResponse); err != nil {
 		return nil, fmt.Errorf("failed to parse token response: %w", err)
 	}
 
@@ -119,7 +119,7 @@ func (s *OAuthProviderService) GetUserInfo(provider *OAuthProvider, accessToken 
 	}
 
 	var rawUserInfo map[string]interface{}
-	if err := json.Unmarshal(body, &rawUserInfo); err != nil {
+ if err := json.Unmarshal(body, &rawUserInfo); err != nil {
 		return nil, fmt.Errorf("failed to parse user info response: %w", err)
 	}
 
@@ -187,7 +187,7 @@ func (s *OAuthProviderService) getGitHubUserEmails(accessToken string) ([]map[st
 	}
 
 	var emails []map[string]interface{}
-	if err := json.Unmarshal(body, &emails); err != nil {
+ if err := json.Unmarshal(body, &emails); err != nil {
 		return nil, fmt.Errorf("failed to parse GitHub emails response: %w", err)
 	}
 

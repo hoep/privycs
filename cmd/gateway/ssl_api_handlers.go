@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -23,6 +24,14 @@ func NewSSLAPIHandler(gateway *Gateway) *SSLAPIHandler {
 }
 
 // RegisterSSLRoutes registers all SSL API routes
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (h *SSLAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router) {
 	// Configuration endpoints with CORS support
 	router.HandleFunc("/api/v1/ssl/config/{domain}", h.GetConfiguration).Methods("GET", "OPTIONS")
@@ -67,7 +76,7 @@ func (h *SSLAPIHandler) TestConfiguration(w http.ResponseWriter, r *http.Request
 		DNSCredentials json.RawMessage `json:"dnsCredentials"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -100,7 +109,7 @@ func (h *SSLAPIHandler) TestConfiguration(w http.ResponseWriter, r *http.Request
 	h.logDeployment(config.Domain, "test", status, "info", message, 100)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": success,
 		"message": message,
 	})

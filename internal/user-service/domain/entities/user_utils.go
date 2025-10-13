@@ -12,7 +12,10 @@ import (
 
 func generateUserID(email string) UserID {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		// Crypto random failure is critical - panic is appropriate here
+		panic(fmt.Sprintf("CRITICAL: Failed to generate secure random UserID: %v", err))
+	}
 	return UserID(fmt.Sprintf("user_%s_%s",
 		strings.Split(email, "@")[0],
 		base64.RawURLEncoding.EncodeToString(b)[:8]))

@@ -24,6 +24,14 @@ func NewUserManagementHandlers(service *UserManagementService) *UserManagementHa
 }
 
 // GetUsers handles GET /api/v1/users
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (h *UserManagementHandlers) respondJSON(w http.ResponseWriter, data interface{}) {
+ if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+
 func (h *UserManagementHandlers) GetUsers(w http.ResponseWriter, r *http.Request) {
 	// Parse query parameters
 	params := h.parseUserQueryParams(r)
@@ -38,7 +46,7 @@ func (h *UserManagementHandlers) GetUsers(w http.ResponseWriter, r *http.Request
 
 	// Send response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.respondJSON(w, response)
 }
 
 // GetUser handles GET /api/v1/users/{id}
@@ -58,7 +66,7 @@ func (h *UserManagementHandlers) GetUser(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(user)
+	h.respondJSON(w, user)
 }
 
 // UpdateUser handles PUT /api/v1/users/{id}
@@ -67,7 +75,7 @@ func (h *UserManagementHandlers) UpdateUser(w http.ResponseWriter, r *http.Reque
 	userID := vars["id"]
 
 	var updateReq UserUpdateRequest
-	if err := json.NewDecoder(r.Body).Decode(&updateReq); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updateReq); err != nil {
 		h.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -94,7 +102,7 @@ func (h *UserManagementHandlers) UpdateUserRole(w http.ResponseWriter, r *http.R
 	userID := vars["id"]
 
 	var req RoleUpdateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -188,13 +196,13 @@ func (h *UserManagementHandlers) GetUserStats(w http.ResponseWriter, r *http.Req
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(stats)
+	h.respondJSON(w, stats)
 }
 
 // CreateUser handles POST /api/v1/users
 func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req UserCreateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode request body: %v", err)
 		h.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -222,7 +230,7 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 	// Return success response with user data
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "User created successfully",
 		"user":    newUser,
@@ -236,7 +244,7 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 func (h *UserManagementHandlers) sendJSONError(w http.ResponseWriter, message string, statusCode int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": false,
 		"message": message,
 	})
@@ -244,7 +252,7 @@ func (h *UserManagementHandlers) sendJSONError(w http.ResponseWriter, message st
 
 func (h *UserManagementHandlers) sendJSONSuccess(w http.ResponseWriter, message string) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": message,
 	})

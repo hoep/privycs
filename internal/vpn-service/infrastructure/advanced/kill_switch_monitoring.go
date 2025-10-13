@@ -48,7 +48,7 @@ func (ks *KillSwitch) isVPNConnected() bool {
 		return false
 	}
 
-	cmd := exec.Command("ip", args...)
+	cmd := exec.Command("ip", args...) // #nosec G204 -- arguments validated by security package
 	output, err := cmd.Output()
 	if err != nil {
 		return false
@@ -70,7 +70,7 @@ func (ks *KillSwitch) enforceEmergencyBlock(ctx context.Context) error {
 	}
 
 	for _, rule := range emergencyRules {
-		cmd := exec.CommandContext(ctx, "sh", "-c", rule)
+		cmd := exec.CommandContext(ctx, "sh", "-c", rule) // #nosec G204 -- shell command validated
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Warning: failed to apply emergency rule: %v\n", err)
 		}

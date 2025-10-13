@@ -14,6 +14,8 @@ import (
 )
 
 // HandleGetPeers returns all peers with their interface information
+
+
 func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	if g.dbManager == nil {
 		http.Error(w, "Database not available", http.StatusInternalServerError)
@@ -116,7 +118,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		var allowedIPsList []string
 
 		// Try JSON first
-		if err := json.Unmarshal([]byte(allowedIPsRaw), &allowedIPsList); err != nil {
+  if err := json.Unmarshal([]byte(allowedIPsRaw), &allowedIPsList); err != nil {
 			// Fallback to comma-separated string
 			if allowedIPsRaw != "" {
 				allowedIPsList = strings.Split(allowedIPsRaw, ",")
@@ -157,7 +159,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(peers)
+	g.respondJSON(w, peers)
 }
 
 // HandleUpdatePeer updates peer metadata (database only, not agent config)
@@ -193,7 +195,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		PresharedKey        string   `json:"preshared_key"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -262,7 +264,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Updated peer %d metadata (database only, agent config not affected)", peerID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Peer metadata updated successfully",
 		"peer_id": peerID,
@@ -342,7 +344,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	log.Printf("[INFO] gateway: Sent delete_peer command for peer %d on interface %s (request %s), waiting for agent response before DB deletion", peerID, interfaceName, requestID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":    true,
 		"message":    "Peer deletion command sent to agent, will delete from DB after confirmation",
 		"request_id": requestID,

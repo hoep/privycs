@@ -382,7 +382,10 @@ func (a *AuditLog) IsRetentionExpired() bool {
 
 func generateAuditLogID() AuditLogID {
 	b := make([]byte, 12)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		// Crypto random failure is critical - panic is appropriate for security operations
+		panic(fmt.Sprintf("CRITICAL: Failed to generate secure AuditLogID: %v", err))
+	}
 	return AuditLogID(fmt.Sprintf("audit_%d_%s",
 		time.Now().UnixNano(),
 		base64.RawURLEncoding.EncodeToString(b)[:12]))

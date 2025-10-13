@@ -19,6 +19,13 @@ type AlertsHandler struct {
 	hostname   string
 }
 
+// respondJSON encodes and sends JSON response, logging any encoding errors
+func (h *AlertsHandler) respondJSON(w http.ResponseWriter, data interface{}) {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		fmt.Printf("ERROR: Failed to encode JSON response: %v\n", err)
+	}
+}
+
 // NewAlertsHandler creates a new alerts handler
 func NewAlertsHandler(getDB func() *sql.DB) *AlertsHandler {
 	hostname, _ := os.Hostname()
@@ -81,7 +88,7 @@ func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 		inCooldown, err := h.repository.CheckAlertCooldown(alert.AlertType)
 		if err == nil && inCooldown {
 			w.WriteHeader(http.StatusTooManyRequests)
-			json.NewEncoder(w).Encode(map[string]string{
+			h.respondJSON(w, map[string]string{
 				"status":  "cooldown",
 				"message": "Alert type is in cooldown period",
 			})
@@ -111,7 +118,7 @@ func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 	fmt.Printf("Alert created: [%s] %s - %s\n", alert.Severity, alert.Title, alert.Message)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(alert)
+	h.respondJSON(w, alert)
 }
 
 // GetActiveAlerts handles GET /api/v1/alerts/active
@@ -128,7 +135,7 @@ func (h *AlertsHandler) GetActiveAlerts(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"status": "success",
 		"count":  len(alerts),
 		"alerts": alerts,
@@ -160,7 +167,7 @@ func (h *AlertsHandler) GetAlertHistory(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"status":   "success",
 		"hours":    hours,
 		"category": category,
@@ -184,7 +191,7 @@ func (h *AlertsHandler) GetAlertStatistics(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"status":     "success",
 		"statistics": stats,
 		"timestamp":  time.Now().Unix(),
@@ -227,7 +234,7 @@ func (h *AlertsHandler) AcknowledgeAlert(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	h.respondJSON(w, map[string]string{
 		"status":  "success",
 		"message": "Alert acknowledged successfully",
 	})
@@ -276,7 +283,7 @@ func (h *AlertsHandler) ResolveAlert(w http.ResponseWriter, r *http.Request) {
 	fmt.Printf("Alert resolved: %s by %s (%s)\n", req.AlertID, req.ResolvedBy, req.Method)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	h.respondJSON(w, map[string]string{
 		"status":  "success",
 		"message": "Alert resolved successfully",
 	})
@@ -295,7 +302,7 @@ func (h *AlertsHandler) AutoResolveOldAlerts(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	h.respondJSON(w, map[string]string{
 		"status":  "success",
 		"message": "Old alerts auto-resolved successfully",
 	})

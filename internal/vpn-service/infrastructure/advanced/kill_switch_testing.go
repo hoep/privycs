@@ -116,7 +116,7 @@ func (ks *KillSwitch) testWebRTCLeak(ctx context.Context) bool {
 			continue
 		}
 
-		cmd := exec.CommandContext(ctx, "nc", args...)
+		cmd := exec.CommandContext(ctx, "nc", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err == nil {
 			// STUN server is accessible - potential leak
 			return true
@@ -143,7 +143,7 @@ func (ks *KillSwitch) getVPNIP() string {
 		return ""
 	}
 
-	cmd := exec.Command("ip", args...)
+	cmd := exec.Command("ip", args...) // #nosec G204 -- arguments validated by security package
 	output, err := cmd.Output()
 	if err != nil {
 		return ""

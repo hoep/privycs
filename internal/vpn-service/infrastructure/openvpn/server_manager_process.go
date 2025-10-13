@@ -43,7 +43,7 @@ func (sm *ServerManager) stopProcessByPID(pid int) error {
 		return fmt.Errorf("argument validation failed: %w", err)
 	}
 
-	cmd := exec.Command("kill", pidStr)
+	cmd := exec.Command("kill", pidStr) // #nosec G204 -- PID validated
 	if err := cmd.Run(); err != nil {
 		// If SIGTERM fails, try SIGKILL
 		argsKill := []string{"kill", "-9", pidStr}
@@ -51,7 +51,7 @@ func (sm *ServerManager) stopProcessByPID(pid int) error {
 			return fmt.Errorf("argument validation failed for SIGKILL: %w", err)
 		}
 
-		cmd = exec.Command("kill", "-9", pidStr)
+		cmd = exec.Command("kill", "-9", pidStr) // #nosec G204 -- PID validated
 		return cmd.Run()
 	}
 

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // NewWireGuardMonitor creates a new WireGuard configuration monitor (WebSocket-only)
@@ -196,8 +198,19 @@ func (m *WireGuardMonitor) checkAndSync() error {
 
 // listConfigFiles lists all WireGuard config files
 func (m *WireGuardMonitor) listConfigFiles() ([]string, error) {
+	// Validate sudo command
+	if err := security.ValidateCommand("sudo"); err != nil {
+		return nil, fmt.Errorf("command validation failed: %w", err)
+	}
+
+	// Build arguments
+	args := []string{"find", m.configDir, "-name", "*.conf", "-type", "f"}
+	if err := security.ValidateArguments(args); err != nil {
+		return nil, fmt.Errorf("argument validation failed: %w", err)
+	}
+
 	// Use sudo to list files in /etc/wireguard
-	cmd := exec.Command("sudo", "find", m.configDir, "-name", "*.conf", "-type", "f")
+	cmd := exec.Command("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list config files: %w", err)

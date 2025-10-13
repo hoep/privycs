@@ -11,6 +11,8 @@ import (
 )
 
 // GetDeploymentLogs returns deployment logs
+
+
 func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
@@ -89,7 +91,7 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(logs)
+	h.respondJSON(w, logs)
 }
 
 // ClearDeploymentLogs clears deployment logs
@@ -123,7 +125,7 @@ func (h *SSLAPIHandler) ClearDeploymentLogs(w http.ResponseWriter, r *http.Reque
 	rowsAffected, _ := result.RowsAffected()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success":     true,
 		"rowsDeleted": rowsAffected,
 		"message":     fmt.Sprintf("Cleared %d log entries", rowsAffected),

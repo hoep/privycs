@@ -81,7 +81,7 @@ func (r *ServerMetricsRepository) EnsureTableExists() error {
 
 // Insert inserts a single server metric
 func (r *ServerMetricsRepository) Insert(metric *ServerMetric) error {
-	if err := metric.Validate(); err != nil {
+ if err := metric.Validate(); err != nil {
 		return fmt.Errorf("validation failed: %w", err)
 	}
 
@@ -152,7 +152,7 @@ func (r *ServerMetricsRepository) InsertBatch(metrics []*ServerMetric) error {
 
 	// Validate all metrics first
 	for _, metric := range metrics {
-		if err := metric.Validate(); err != nil {
+  if err := metric.Validate(); err != nil {
 			return fmt.Errorf("validation failed for metric: %w", err)
 		}
 	}
@@ -293,7 +293,7 @@ func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration 
 		var timestamp time.Time
 		var cpuUsage, memoryUsage float64
 
-		if err := rows.Scan(&timestamp, &cpuUsage, &memoryUsage); err != nil {
+  if err := rows.Scan(&timestamp, &cpuUsage, &memoryUsage); err != nil {
 			return nil, nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 
@@ -310,7 +310,7 @@ func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration 
 		})
 	}
 
-	if err := rows.Err(); err != nil {
+ if err := rows.Err(); err != nil {
 		return nil, nil, fmt.Errorf("row iteration error: %w", err)
 	}
 
@@ -371,7 +371,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 		var timestamp time.Time
 		var value float64
 
-		if err := rows.Scan(&timestamp, &value); err != nil {
+  if err := rows.Scan(&timestamp, &value); err != nil {
 			return nil, fmt.Errorf("failed to scan time series row: %w", err)
 		}
 
@@ -382,7 +382,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 		})
 	}
 
-	if err := rows.Err(); err != nil {
+ if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("time series row iteration error: %w", err)
 	}
 

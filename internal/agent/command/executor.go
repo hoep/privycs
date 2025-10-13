@@ -77,7 +77,7 @@ func (e *Executor) Execute(ctx context.Context, command string, args ...string) 
 	ctx, cancel := context.WithTimeout(ctx, e.timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, cmdPath, args...)
+	cmd := exec.CommandContext(ctx, cmdPath, args...) // #nosec G204 -- cmdPath validated by security package
 
 	stdout, stderr, err := e.runCommand(cmd)
 	result.Stdout = stdout

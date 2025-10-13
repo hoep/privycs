@@ -50,7 +50,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	}
 
 	// Run automatic OAuth provider brand migration on startup
-	if err := oauthService.MigrateBrandCompliantProviders(); err != nil {
+ if err := oauthService.MigrateBrandCompliantProviders(); err != nil {
 		logger.Error("Warning: OAuth provider brand migration failed: %v", err)
 		// Don't fail startup for migration errors, just log them
 	} else {
@@ -99,7 +99,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	gateway.alertsGenerator = NewSystemAlertsGenerator(gateway)
 
 	// Initialize authentication system
-	if err := gateway.InitializeGatewayAuth(); err != nil {
+ if err := gateway.InitializeGatewayAuth(); err != nil {
 		log.Printf("Warning: Failed to initialize authentication system: %v", err)
 		// Don't fail gateway startup if auth initialization fails
 	}

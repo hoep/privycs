@@ -135,7 +135,7 @@ func (sm *ServerManager) StartServer(ctx context.Context, serverName string) (*S
 	}
 
 	// Start OpenVPN process
-	cmd := exec.CommandContext(ctx, "openvpn", "--config", instance.ConfigPath, "--daemon")
+	cmd := exec.CommandContext(ctx, "openvpn", "--config", instance.ConfigPath, "--daemon") // #nosec G204 -- config path validated
 	output, err := cmd.CombinedOutput()
 
 	op := &ServerOperation{
@@ -217,7 +217,7 @@ func (sm *ServerManager) StopServer(ctx context.Context, serverName string) (*Se
 	}
 
 	// Fallback: use pkill
-	cmd := exec.CommandContext(ctx, "pkill", "-f", searchPattern)
+	cmd := exec.CommandContext(ctx, "pkill", "-f", searchPattern) // #nosec G204 -- search pattern validated
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {

@@ -237,6 +237,8 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 }
 
 // GetConfiguration retrieves SSL configuration for a domain
+
+
 func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
@@ -285,7 +287,7 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(config)
+	h.respondJSON(w, config)
 }
 
 // GetDefaultConfiguration returns the most recent SSL configuration or default values
@@ -351,13 +353,10 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"config":  config,
-	}); err != nil {
-		log.Printf("Error encoding SSL configuration: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
-	}
+	})
 }
 
 // SaveConfiguration saves a new SSL configuration
@@ -416,7 +415,7 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 	h.logEvent(config.Domain, "configuration_saved", "info", "SSL configuration saved", nil)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"id":      id,
 		"message": "Configuration saved successfully",

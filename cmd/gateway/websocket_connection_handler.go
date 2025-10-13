@@ -55,13 +55,17 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 	}()
 
 	// Set read deadline to prevent hanging connections (24 hours to match nginx proxy timeout)
-	agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour))
+ if err := agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour)); err != nil {
+		log.Printf("Warning: Failed to set initial read deadline for agent %s: %v", agent.ID, err)
+	}
 
 	for {
 		var msg GatewayMessage
 
 		// Reset read deadline for each message (24 hours to match nginx proxy timeout)
-		agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour))
+  if err := agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour)); err != nil {
+			log.Printf("Warning: Failed to set read deadline for agent %s: %v", agent.ID, err)
+		}
 
 		err := agent.Conn.ReadJSON(&msg)
 		if err != nil {
@@ -93,7 +97,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 // sendCommandsToAgent sends queued commands to agent
 func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 	for cmd := range agent.commandChannel {
-		if err := agent.Conn.WriteJSON(cmd); err != nil {
+  if err := agent.Conn.WriteJSON(cmd); err != nil {
 			log.Printf("Failed to send command to agent %s: %v", agent.ID, err)
 			break
 		}

@@ -16,6 +16,8 @@ import (
 // ============================================================================
 
 // handleGetDesiredState returns the desired configuration state for a module
+
+
 func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -52,9 +54,7 @@ func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) 
 	_, _ = db.Exec("UPDATE agent_configurations SET last_seen = NOW() WHERE agent_id = $1", agentID)
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(module); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	g.respondJSON(w, module)
 }
 
 // handleReportActualState handles agent reporting its actual state
@@ -101,12 +101,10 @@ func (g *Gateway) handleReportActualState(w http.ResponseWriter, r *http.Request
 	)
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Actual state updated successfully",
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	})
 }
 
 // handleReportDrift handles drift reporting from agent
@@ -150,13 +148,10 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":     true,
 		"drift_count": len(req.DriftItems),
-		"message":     "Drift reported successfully",
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	})
 }
 
 // handleDriftDetected handles drift_detected messages from agent via WebSocket
@@ -345,9 +340,7 @@ func (g *Gateway) handleGetActiveFirewallRules(w http.ResponseWriter, r *http.Re
 	case response := <-responseChan:
 		// Return active rules to client
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(response.Data); err != nil {
-			log.Printf("ERROR: Failed to encode response: %v", err)
-		}
+		g.respondJSON(w, response.Data)
 	case <-time.After(10 * time.Second):
 		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
 	}
@@ -445,9 +438,7 @@ func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.
 	case response := <-responseChan:
 		// Return result to client
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(response.Data); err != nil {
-			log.Printf("ERROR: Failed to encode response: %v", err)
-		}
+		g.respondJSON(w, response.Data)
 	case <-time.After(10 * time.Second):
 		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
 	}

@@ -19,7 +19,7 @@ type SSLCertificateHelper struct{}
 // parseCertificateFile parses a certificate file and returns the x509 certificate
 func (h *SSLCertificateHelper) parseCertificateFile(certPath string) (*x509.Certificate, error) {
 	// Validate path to prevent directory traversal
-	if err := security.ValidatePath(certPath); err != nil {
+ if err := security.ValidatePath(certPath); err != nil {
 		return nil, fmt.Errorf("cert path validation failed for '%s': %w", certPath, err)
 	}
 
@@ -33,13 +33,13 @@ func (h *SSLCertificateHelper) parseCertificateFile(certPath string) (*x509.Cert
 		// If permission denied, try with sudo
 		if os.IsPermission(err) {
 			// Validate cat command
-			if err := security.ValidateCommand("cat"); err != nil {
+   if err := security.ValidateCommand("cat"); err != nil {
 				return nil, fmt.Errorf("command validation failed: %w", err)
 			}
 
 			// Validate arguments
 			args := []string{"cat", certPath}
-			if err := security.ValidateArguments(args); err != nil {
+   if err := security.ValidateArguments(args); err != nil {
 				return nil, fmt.Errorf("argument validation failed: %w", err)
 			}
 
@@ -101,7 +101,7 @@ func (h *SSLCertificateHelper) createWorkingDirectories() (string, string, strin
 	// Ensure working directories exist
 	for _, dir := range []string{certbotWorkDir, certbotConfigDir, certbotLogsDir} {
 		// Certbot working directories - owner + group access
-		if err := os.MkdirAll(dir, 0750); err != nil {
+  if err := os.MkdirAll(dir, 0750); err != nil {
 			return "", "", "", fmt.Errorf("failed to create directory %s: %w", dir, err)
 		}
 	}
@@ -121,13 +121,13 @@ func (h *SSLCertificateHelper) createCloudflareConfig(apiToken string) (string, 
 	cloudflareIniPath := filepath.Join(configDir, "cloudflare.ini")
 
 	// Ensure config directory exists
-	if err := os.MkdirAll(configDir, 0700); err != nil {
+ if err := os.MkdirAll(configDir, 0700); err != nil {
 		return "", fmt.Errorf("failed to create config directory: %w", err)
 	}
 
 	// Write cloudflare configuration
 	cloudflareConfig := fmt.Sprintf("# Cloudflare API credentials for DNS challenge\n# Get your API token from: https://dash.cloudflare.com/profile/api-tokens\n# Required permissions: Zone:Read, DNS:Edit for all zones\n\ndns_cloudflare_api_token = %s\n", apiToken)
-	if err := os.WriteFile(cloudflareIniPath, []byte(cloudflareConfig), 0600); err != nil {
+ if err := os.WriteFile(cloudflareIniPath, []byte(cloudflareConfig), 0600); err != nil {
 		return "", fmt.Errorf("failed to write cloudflare config: %w", err)
 	}
 

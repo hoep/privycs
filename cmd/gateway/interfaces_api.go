@@ -89,6 +89,8 @@ type PeerCreateRequest struct {
 }
 
 // HandleGetInterfaces returns list of all interfaces with optional filtering
+
+
 func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	// Parse query parameters for filtering
 	agentID := r.URL.Query().Get("agent_id")
@@ -187,7 +189,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(interfaces)
+	g.respondJSON(w, interfaces)
 }
 
 // HandleGetInterface returns single interface with peers
@@ -333,13 +335,13 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(iface)
+	g.respondJSON(w, iface)
 }
 
 // HandleCreateInterface creates new interface via agent command
 func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) {
 	var req InterfaceCreateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -420,7 +422,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	// We return success to frontend immediately
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success":        true,
 		"message":        fmt.Sprintf("Interface %s created successfully", req.InterfaceName),
 		"agent_response": response.Data["result"],
@@ -433,7 +435,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	interfaceID := vars["id"]
 
 	var req InterfaceCreateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -515,7 +517,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	g.LogInterfaceUpdated(userID.(string), userEmail.(string), interfaceID, req.InterfaceName, nil)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": fmt.Sprintf("Interface %s updated successfully", req.InterfaceName),
 	})
@@ -598,7 +600,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 	g.LogInterfaceDeleted(userID.(string), userEmail.(string), interfaceID, interfaceName, agentID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": fmt.Sprintf("Interface %s deleted successfully", interfaceName),
 	})
@@ -680,7 +682,7 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 	}()
 
 	// Send command
-	if err := agent.Conn.WriteJSON(msg); err != nil {
+ if err := agent.Conn.WriteJSON(msg); err != nil {
 		return nil, fmt.Errorf("failed to send command: %w", err)
 	}
 

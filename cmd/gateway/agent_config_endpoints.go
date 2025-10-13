@@ -19,6 +19,8 @@ type UpdateEndpointsRequest struct {
 }
 
 // handleUpdatePublicEndpoints updates agent public endpoints (Admin UI)
+
+
 func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -177,12 +179,10 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 	g.pushEndpointConfigToAgent(agentID, req)
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Public endpoints updated successfully and pushed to agent",
-	}); err != nil {
-		log.Printf("ERROR: Failed to encode response: %v", err)
-	}
+	})
 }
 
 // logEndpointConfigurationChange logs system activity event for endpoint configuration changes
@@ -290,7 +290,7 @@ func (g *Gateway) handleTriggerIPDetection(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		log.Printf("[ERROR] Failed to trigger IP detection for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"message": fmt.Sprintf("Failed to trigger IP detection: %v", err),
 		})
@@ -300,7 +300,7 @@ func (g *Gateway) handleTriggerIPDetection(w http.ResponseWriter, r *http.Reques
 	log.Printf("[SUCCESS] IP detection triggered for agent %s", agentID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "IP detection triggered successfully. New values will be available shortly.",
 	})

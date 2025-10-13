@@ -14,6 +14,8 @@ import (
 // OAuth API Handlers for provider management and authentication flow
 
 // GetOAuthProvidersHandler returns all OAuth providers (public endpoint for login page)
+
+
 func (g *Gateway) GetOAuthProvidersHandler(w http.ResponseWriter, r *http.Request) {
 	// This endpoint is public to show available providers on login page
 	enabledOnly := r.URL.Query().Get("enabled_only") == "true"
@@ -46,7 +48,7 @@ func (g *Gateway) GetOAuthProvidersHandler(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // GetOAuthProviderHandler returns a specific OAuth provider (admin only)
@@ -75,7 +77,7 @@ func (g *Gateway) GetOAuthProviderHandler(w http.ResponseWriter, r *http.Request
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // GetOAuthProviderConfigHandler returns OAuth provider configuration (admin only)
@@ -100,7 +102,7 @@ func (g *Gateway) GetOAuthProviderConfigHandler(w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // CreateOAuthProviderHandler creates a new OAuth provider (admin only)
@@ -113,7 +115,7 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	}
 
 	var provider OAuthProvider
-	if err := json.NewDecoder(r.Body).Decode(&provider); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&provider); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
@@ -180,7 +182,7 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // UpdateOAuthProviderHandler updates an OAuth provider (admin only)
@@ -196,7 +198,7 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	providerID := vars["id"]
 
 	var updates OAuthProvider
-	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
@@ -218,7 +220,7 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // DeleteOAuthProviderHandler deletes an OAuth provider (admin only)
@@ -248,7 +250,7 @@ func (g *Gateway) DeleteOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // TestOAuthProviderHandler tests OAuth provider configuration (admin only)
@@ -267,7 +269,7 @@ func (g *Gateway) TestOAuthProviderHandler(w http.ResponseWriter, r *http.Reques
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(response)
+		g.respondJSON(w, response)
 		return
 	}
 
@@ -277,7 +279,7 @@ func (g *Gateway) TestOAuthProviderHandler(w http.ResponseWriter, r *http.Reques
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // StartOAuthHandler initiates OAuth authentication flow (public endpoint)
@@ -493,7 +495,7 @@ func (g *Gateway) GetUserOAuthAccountsHandler(w http.ResponseWriter, r *http.Req
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // UnlinkOAuthAccountHandler unlinks an OAuth account (authenticated users)
@@ -525,7 +527,7 @@ func (g *Gateway) UnlinkOAuthAccountHandler(w http.ResponseWriter, r *http.Reque
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	g.respondJSON(w, response)
 }
 
 // getCookieDomainFromConfig reads the domain from config/privycs.json for OAuth cookie domain
@@ -541,7 +543,7 @@ func (g *Gateway) getCookieDomainFromConfig() string {
 	}
 
 	var config map[string]interface{}
-	if err := json.Unmarshal(configData, &config); err != nil {
+ if err := json.Unmarshal(configData, &config); err != nil {
 		log.Printf("WARNING: Could not parse config/privycs.json for cookie domain: %v", err)
 		return defaultDomain
 	}
@@ -572,7 +574,7 @@ func (g *Gateway) getFrontendURLFromConfig() string {
 	}
 
 	var config map[string]interface{}
-	if err := json.Unmarshal(configData, &config); err != nil {
+ if err := json.Unmarshal(configData, &config); err != nil {
 		log.Printf("WARNING: Could not parse config/privycs.json for frontend URL: %v", err)
 		return defaultURL
 	}

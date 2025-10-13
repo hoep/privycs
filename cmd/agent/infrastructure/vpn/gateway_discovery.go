@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // SubnetGateway represents a discovered subnet gateway
@@ -247,9 +249,18 @@ func (ws *MetricsWebSocketService) testGatewayCandidates(subnetCIDR string, cand
 // pingGateway pings target with timeout
 func (ws *MetricsWebSocketService) pingGateway(target string) float64 {
 	config, _ := configLoader.LoadGatewayConfig()
-	cmd := exec.Command(config.PingConfig.Command, "-c", "1", "-W",
-		strconv.Itoa(config.PingConfig.TimeoutSeconds), target)
 
+	// Validate command
+	if err := security.ValidateCommand(config.PingConfig.Command); err != nil {
+		return 0
+	}
+
+	args := []string{"-c", "1", "-W", strconv.Itoa(config.PingConfig.TimeoutSeconds), target}
+	if err := security.ValidateArguments(args); err != nil {
+		return 0
+	}
+
+	cmd := exec.Command(config.PingConfig.Command, args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.Output()
 	if err != nil {
 		return 0

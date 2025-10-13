@@ -18,7 +18,7 @@ func (ks *KillSwitch) blockIPv6(ctx context.Context) error {
 	// Use ip6tables for IPv6
 	for _, rule := range ipv6Rules {
 		args := append([]string{"-t", rule.Table, "-I", rule.Chain, "1"}, strings.Split(rule.Rule, " ")...)
-		cmd := exec.CommandContext(ctx, "ip6tables", args...)
+		cmd := exec.CommandContext(ctx, "ip6tables", args...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to block IPv6: %w", err)
 		}

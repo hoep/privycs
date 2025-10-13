@@ -690,7 +690,7 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 
 	for rows.Next() {
 		var ip string
-		if err := rows.Scan(&ip); err != nil {
+  if err := rows.Scan(&ip); err != nil {
 			continue
 		}
 		stats.MostBlockedIPs = append(stats.MostBlockedIPs, ip)
@@ -713,7 +713,7 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 
 	for rows.Next() {
 		var scenario string
-		if err := rows.Scan(&scenario); err != nil {
+  if err := rows.Scan(&scenario); err != nil {
 			continue
 		}
 		stats.TopScenarios = append(stats.TopScenarios, scenario)

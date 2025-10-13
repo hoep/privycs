@@ -28,7 +28,9 @@ func NewEncryptionService(encryptionKey string) (*EncryptionService, error) {
 		masterKey = make([]byte, 32)
 		for i := 0; i < 32; i++ {
 			var b byte
-			fmt.Sscanf(encryptionKey[i*2:i*2+2], "%02x", &b)
+			if _, err := fmt.Sscanf(encryptionKey[i*2:i*2+2], "%02x", &b); err != nil {
+				return nil, fmt.Errorf("failed to decode hex encryption key at position %d: %w", i, err)
+			}
 			masterKey[i] = b
 		}
 	} else {
@@ -131,6 +133,9 @@ func (e *EncryptionService) ClearKey(key *string) {
 
 	// Overwrite with random data
 	keyBytes := []byte(*key)
-	rand.Read(keyBytes)
+	if _, err := rand.Read(keyBytes); err != nil {
+		// Log error but continue - this is a best-effort secure cleanup
+		fmt.Fprintf(os.Stderr, "Warning: Failed to securely clear key from memory: %v\n", err)
+	}
 	*key = ""
 }

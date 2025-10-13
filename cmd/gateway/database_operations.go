@@ -58,7 +58,7 @@ func NewDatabaseManager(connectionPool *ConnectionPoolManager) (*DatabaseManager
 	}
 
 	// Test connection
-	if err := db.Ping(); err != nil {
+ if err := db.Ping(); err != nil {
 		return nil, fmt.Errorf("failed to ping database via connection pool: %w", err)
 	}
 
@@ -68,7 +68,7 @@ func NewDatabaseManager(connectionPool *ConnectionPoolManager) (*DatabaseManager
 	})
 
 	// Ensure server metrics table exists
-	if err := serverMetricsRepo.EnsureTableExists(); err != nil {
+ if err := serverMetricsRepo.EnsureTableExists(); err != nil {
 		log.Printf("WARNING: Failed to create server metrics table: %v", err)
 	} else {
 		log.Printf("SUCCESS: Server metrics table ready")

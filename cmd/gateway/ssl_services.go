@@ -14,6 +14,8 @@ import (
 )
 
 // GetServiceStatus returns service deployment status
+
+
 func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
@@ -66,7 +68,7 @@ func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(services)
+	h.respondJSON(w, services)
 }
 
 // ReloadServices reloads certificates in services
@@ -76,7 +78,7 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 		ForceRestart bool     `json:"forceRestart"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+ if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -109,7 +111,7 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 		case "agent":
 			// Reload Agent services via systemctl
 			// Validate command
-			if err := security.ValidateCommand("sudo"); err != nil {
+   if err := security.ValidateCommand("sudo"); err != nil {
 				message = fmt.Sprintf("Command validation failed: %v", err)
 				break
 			}
@@ -120,7 +122,7 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 			}
 
 			args := []string{"systemctl", action, "privycs-agent"}
-			if err := security.ValidateArguments(args); err != nil {
+   if err := security.ValidateArguments(args); err != nil {
 				message = fmt.Sprintf("Argument validation failed: %v", err)
 				break
 			}
@@ -151,7 +153,7 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	h.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"results": results,
 	})
@@ -181,5 +183,5 @@ func (h *SSLAPIHandler) GetAvailableServices(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(services)
+	h.respondJSON(w, services)
 }
