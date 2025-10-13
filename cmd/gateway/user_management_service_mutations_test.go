@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/lib/pq"
@@ -27,7 +28,12 @@ func setupUserManagementTest(t *testing.T) (*UserManagementService, sqlmock.Sqlm
 		config:    authConfig,
 	}
 	authManager := &AuthManager{authService: authService}
-	jwtManager := &JWTManager{}
+
+	// Properly initialize JWTManager with required fields
+	jwtManager := &JWTManager{
+		invalidatedSessions: make(map[string]time.Time),
+		stopChan:            make(chan bool),
+	}
 
 	service := &UserManagementService{
 		db:          db,

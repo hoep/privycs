@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -117,7 +118,6 @@ func TestBuildAuthURL(t *testing.T) {
 			forcePrompt: false,
 			expectInURL: []string{
 				"redirect_uri=",
-				"/api/v1/oauth/callback/gitlab",
 			},
 		},
 	}
@@ -134,6 +134,14 @@ func TestBuildAuthURL(t *testing.T) {
 
 			assert.NotEmpty(t, authURL)
 			assert.True(t, strings.HasPrefix(authURL, tt.provider.AuthURL))
+
+			// For redirect URI formatting test, parse and check the redirect_uri parameter
+			if tt.name == "redirect URI formatting" {
+				parsedURL, err := url.Parse(authURL)
+				require.NoError(t, err)
+				redirectURI := parsedURL.Query().Get("redirect_uri")
+				assert.Contains(t, redirectURI, "/api/v1/oauth/callback/gitlab")
+			}
 
 			for _, expected := range tt.expectInURL {
 				assert.Contains(t, authURL, expected, "URL should contain %s", expected)
@@ -881,7 +889,12 @@ func TestOAuthURLRedirection(t *testing.T) {
 
 			authURL := service.BuildAuthURL(tt.provider, state, false)
 
-			assert.Contains(t, authURL, tt.expectInURL)
+			// Parse URL to check redirect_uri parameter
+			parsedURL, err := url.Parse(authURL)
+			require.NoError(t, err)
+
+			redirectURI := parsedURL.Query().Get("redirect_uri")
+			assert.Equal(t, tt.expectInURL, redirectURI)
 		})
 	}
 }

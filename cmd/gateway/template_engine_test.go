@@ -129,16 +129,12 @@ func TestGetEmailTemplates_ScanError(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
 	defer db.Close()
 
+	// Create rows with wrong number of columns to trigger scan error
 	rows := sqlmock.NewRows([]string{
-		"id", "template_key", "name", "description", "subject",
-		"html_content", "text_content", "required_variables",
-		"optional_variables", "category", "priority", "enabled",
-		"created_at", "updated_at", "created_by", "version",
+		"id", "template_key",
 	}).AddRow(
-		"tmpl-001", "test", "Test", "Test", "Test",
-		"Test", "Test", "invalid-json", nil,
-		"test", 1, true, time.Now(), time.Now(), "admin", "invalid-version",
-	).RowError(0, fmt.Errorf("scan error"))
+		"tmpl-001", "test",
+	)
 
 	mock.ExpectQuery("SELECT id, template_key, name").
 		WillReturnRows(rows)
@@ -364,7 +360,7 @@ func TestRenderEmailTemplate_HTMLRenderError(t *testing.T) {
 		"text_content", "required_variables", "priority",
 	}).AddRow(
 		"tmpl-001", "test-template", "Test",
-		"Valid Subject", "<html>{{.missing}}</html>",
+		"Valid Subject", "<html>{{.user.email}}</html>",
 		"Test", string(requiredJSON), 1,
 	)
 
@@ -372,7 +368,10 @@ func TestRenderEmailTemplate_HTMLRenderError(t *testing.T) {
 		WithArgs("test-template").
 		WillReturnRows(row)
 
-	variables := map[string]interface{}{}
+	// Pass nil user to cause execution error when accessing .user.email
+	variables := map[string]interface{}{
+		"user": nil,
+	}
 
 	email, err := service.RenderEmailTemplate("test-template", variables)
 
@@ -394,14 +393,17 @@ func TestRenderEmailTemplate_TextRenderError(t *testing.T) {
 	}).AddRow(
 		"tmpl-001", "test-template", "Test",
 		"Valid Subject", "<html>Valid HTML</html>",
-		"{{.missing}}", string(requiredJSON), 1,
+		"{{.user.email}}", string(requiredJSON), 1,
 	)
 
 	mock.ExpectQuery("SELECT id, template_key, name, subject").
 		WithArgs("test-template").
 		WillReturnRows(row)
 
-	variables := map[string]interface{}{}
+	// Pass nil user to cause execution error when accessing .user.email
+	variables := map[string]interface{}{
+		"user": nil,
+	}
 
 	email, err := service.RenderEmailTemplate("test-template", variables)
 
@@ -522,12 +524,12 @@ func TestRenderTemplate_ParseError(t *testing.T) {
 			template: "Hello {{.name",
 		},
 		{
-			name:     "invalid syntax",
-			template: "Hello {{.}}",
+			name:     "invalid action syntax",
+			template: "Hello {{.name.}}", // Trailing dot is invalid
 		},
 		{
-			name:     "mismatched braces",
-			template: "Hello {{.name}}}}",
+			name:     "unclosed action",
+			template: "Hello {{range .items}}", // Range without end
 		},
 	}
 
@@ -552,17 +554,17 @@ func TestRenderTemplate_ExecuteError(t *testing.T) {
 		variables map[string]interface{}
 	}{
 		{
-			name:     "missing variable",
-			template: "Hello {{.name}}",
-			variables: map[string]interface{}{
-				"username": "John",
-			},
-		},
-		{
-			name:     "nil nested field",
+			name:     "nil nested field access",
 			template: "Email: {{.user.email}}",
 			variables: map[string]interface{}{
 				"user": nil,
+			},
+		},
+		{
+			name:     "nil nested struct field",
+			template: "Name: {{.person.name}}, Age: {{.person.age}}",
+			variables: map[string]interface{}{
+				"person": nil,
 			},
 		},
 	}

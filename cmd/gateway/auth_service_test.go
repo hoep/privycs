@@ -252,15 +252,15 @@ func TestLogin_Success(t *testing.T) {
 	hash, _ := authService.HashPassword(password)
 	user.PasswordHash = hash
 
-	// Mock GetUserByEmail
+	// Mock GetUserByEmail - Must match actual query with ALL 17 columns
 	rows := sqlmock.NewRows([]string{
-		"id", "email", "password_hash", "role", "first_name", "last_name",
-		"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled",
-		"failed_attempts", "locked_until", "created_at", "updated_at",
+		"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
+		"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
+		"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
 	}).AddRow(
-		user.ID, user.Email, user.PasswordHash, user.Role, user.FirstName, user.LastName,
-		user.IsActive, user.MFAEnabled, user.TOTPEnabled, user.PasskeyEnabled,
-		user.FailedAttempts, nil, user.CreatedAt, user.UpdatedAt,
+		user.ID, user.Email, user.PasswordHash, user.Role, user.FirstName, user.LastName, user.Avatar,
+		user.IsActive, user.MFAEnabled, user.TOTPEnabled, user.PasskeyEnabled, user.LastLoginAt,
+		user.FailedAttempts, user.LockedUntil, user.PasswordChangedAt, user.CreatedAt, user.UpdatedAt,
 	)
 	mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 		WithArgs(user.Email).
@@ -278,26 +278,20 @@ func TestLogin_Success(t *testing.T) {
 		WithArgs(user.ID).
 		WillReturnRows(settingsRows)
 
-	// Mock CreateSession
+	// Mock CreateSession (needs 7 parameters)
 	mock.ExpectExec("INSERT INTO user_sessions").
 		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
-			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	// Mock UpdateLastLogin
-	mock.ExpectExec("UPDATE users SET last_login_at").
+	// Mock UpdateLastLogin (single query updates BOTH last_login_at and login_count)
+	mock.ExpectExec("UPDATE users SET last_login_at = CURRENT_TIMESTAMP, login_count").
 		WithArgs(user.ID).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	// Mock increment login count
-	mock.ExpectExec("UPDATE users SET login_count").
-		WithArgs(user.ID).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-
-	// Mock LogAuthEvent
+	// Mock LogAuthEvent (needs 7 parameters: user_id, email, action, ip, ua, success, error_message)
 	mock.ExpectExec("INSERT INTO auth_audit_log").
-		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
-			sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WithArgs(user.ID, user.Email, "login", "127.0.0.1", "TestAgent", true, "").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	req := LoginRequest{
@@ -330,15 +324,15 @@ func TestLogin_MFARequired(t *testing.T) {
 	hash, _ := authService.HashPassword(password)
 	user.PasswordHash = hash
 
-	// Mock GetUserByEmail
+	// Mock GetUserByEmail - Must match actual query with ALL 17 columns
 	rows := sqlmock.NewRows([]string{
-		"id", "email", "password_hash", "role", "first_name", "last_name",
-		"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled",
-		"failed_attempts", "locked_until", "created_at", "updated_at",
+		"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
+		"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
+		"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
 	}).AddRow(
-		user.ID, user.Email, user.PasswordHash, user.Role, user.FirstName, user.LastName,
-		user.IsActive, user.MFAEnabled, user.TOTPEnabled, user.PasskeyEnabled,
-		user.FailedAttempts, nil, user.CreatedAt, user.UpdatedAt,
+		user.ID, user.Email, user.PasswordHash, user.Role, user.FirstName, user.LastName, user.Avatar,
+		user.IsActive, user.MFAEnabled, user.TOTPEnabled, user.PasskeyEnabled, user.LastLoginAt,
+		user.FailedAttempts, user.LockedUntil, user.PasswordChangedAt, user.CreatedAt, user.UpdatedAt,
 	)
 	mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 		WithArgs(user.Email).
@@ -399,13 +393,13 @@ func TestLogin_FailedCases(t *testing.T) {
 				lockedUntil := time.Now().Add(10 * time.Minute)
 				u.LockedUntil = &lockedUntil
 				rows := sqlmock.NewRows([]string{
-					"id", "email", "password_hash", "role", "first_name", "last_name",
-					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled",
-					"failed_attempts", "locked_until", "created_at", "updated_at",
+					"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
+					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
+					"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
 				}).AddRow(
-					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName,
-					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled,
-					u.FailedAttempts, lockedUntil, u.CreatedAt, u.UpdatedAt,
+					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, u.Avatar,
+					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled, u.LastLoginAt,
+					u.FailedAttempts, lockedUntil, u.PasswordChangedAt, u.CreatedAt, u.UpdatedAt,
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 					WithArgs(u.Email).
@@ -423,13 +417,13 @@ func TestLogin_FailedCases(t *testing.T) {
 			setupMock: func(mock sqlmock.Sqlmock, u *User) {
 				u.IsActive = false
 				rows := sqlmock.NewRows([]string{
-					"id", "email", "password_hash", "role", "first_name", "last_name",
-					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled",
-					"failed_attempts", "locked_until", "created_at", "updated_at",
+					"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
+					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
+					"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
 				}).AddRow(
-					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName,
-					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled,
-					u.FailedAttempts, nil, u.CreatedAt, u.UpdatedAt,
+					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, u.Avatar,
+					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled, u.LastLoginAt,
+					u.FailedAttempts, u.LockedUntil, u.PasswordChangedAt, u.CreatedAt, u.UpdatedAt,
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 					WithArgs(u.Email).
@@ -446,21 +440,24 @@ func TestLogin_FailedCases(t *testing.T) {
 			name: "invalid password",
 			setupMock: func(mock sqlmock.Sqlmock, u *User) {
 				rows := sqlmock.NewRows([]string{
-					"id", "email", "password_hash", "role", "first_name", "last_name",
-					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled",
-					"failed_attempts", "locked_until", "created_at", "updated_at",
+					"id", "email", "password_hash", "role", "first_name", "last_name", "avatar",
+					"is_active", "mfa_enabled", "totp_enabled", "passkey_enabled", "last_login_at",
+					"failed_attempts", "locked_until", "password_changed_at", "created_at", "updated_at",
 				}).AddRow(
-					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName,
-					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled,
-					u.FailedAttempts, nil, u.CreatedAt, u.UpdatedAt,
+					u.ID, u.Email, u.PasswordHash, u.Role, u.FirstName, u.LastName, u.Avatar,
+					u.IsActive, u.MFAEnabled, u.TOTPEnabled, u.PasskeyEnabled, u.LastLoginAt,
+					u.FailedAttempts, u.LockedUntil, u.PasswordChangedAt, u.CreatedAt, u.UpdatedAt,
 				)
 				mock.ExpectQuery("SELECT (.+) FROM users WHERE email").
 					WithArgs(u.Email).
 					WillReturnRows(rows)
+				// IncrementFailedAttempts expects 2 params: MaxFailedAttempts (int) and userID (string)
 				mock.ExpectExec("UPDATE users SET failed_attempts").
-					WithArgs(u.ID).
+					WithArgs(sqlmock.AnyArg(), u.ID).
 					WillReturnResult(sqlmock.NewResult(1, 1))
 				mock.ExpectExec("INSERT INTO auth_audit_log").
+					WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
+						sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 					WillReturnResult(sqlmock.NewResult(1, 1))
 			},
 			user:          createTestUser(),
@@ -509,19 +506,14 @@ func TestGenerateTokens(t *testing.T) {
 		WithArgs(user.ID).
 		WillReturnRows(settingsRows)
 
-	// Mock CreateSession
+	// Mock CreateSession (needs 7 parameters)
 	mock.ExpectExec("INSERT INTO user_sessions").
 		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(),
-			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	// Mock UpdateLastLogin
-	mock.ExpectExec("UPDATE users SET last_login_at").
-		WithArgs(user.ID).
-		WillReturnResult(sqlmock.NewResult(1, 1))
-
-	// Mock increment login count
-	mock.ExpectExec("UPDATE users SET login_count").
+	// Mock UpdateLastLogin (single query updates BOTH last_login_at and login_count)
+	mock.ExpectExec("UPDATE users SET last_login_at = CURRENT_TIMESTAMP, login_count").
 		WithArgs(user.ID).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
@@ -533,6 +525,12 @@ func TestGenerateTokens(t *testing.T) {
 	assert.NotEmpty(t, token)
 	assert.NotEmpty(t, refreshToken)
 	assert.NotEmpty(t, sessionID)
+
+	// Mock IsSessionValid for token validation
+	countRows := sqlmock.NewRows([]string{"count"}).AddRow(1)
+	mock.ExpectQuery("SELECT COUNT\\(\\*\\) FROM user_sessions").
+		WithArgs(sqlmock.AnyArg()).
+		WillReturnRows(countRows)
 
 	// Verify token can be parsed
 	claims, err := authService.ValidateToken(token)

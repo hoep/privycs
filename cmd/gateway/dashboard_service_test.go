@@ -17,16 +17,24 @@ func TestGetDashboardStats(t *testing.T) {
 	tests := []struct {
 		name           string
 		setupAgents    func(*Gateway)
-		dbHealthy      bool
+		setupDB        func() (*sql.DB, sqlmock.Sqlmock, error)
 		expectDBStatus bool
 		expectAgents   int
+		noDBManager    bool
 	}{
 		{
 			name: "no agents connected, healthy database",
 			setupAgents: func(g *Gateway) {
 				// No agents
 			},
-			dbHealthy:      true,
+			setupDB: func() (*sql.DB, sqlmock.Sqlmock, error) {
+				db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
+				if err != nil {
+					return nil, nil, err
+				}
+				mock.ExpectPing().WillReturnError(nil)
+				return db, mock, nil
+			},
 			expectDBStatus: true,
 			expectAgents:   0,
 		},
@@ -37,7 +45,14 @@ func TestGetDashboardStats(t *testing.T) {
 				g.agents["agent2"] = &AgentConnection{ID: "agent2"}
 				g.agents["agent3"] = &AgentConnection{ID: "agent3"}
 			},
-			dbHealthy:      true,
+			setupDB: func() (*sql.DB, sqlmock.Sqlmock, error) {
+				db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
+				if err != nil {
+					return nil, nil, err
+				}
+				mock.ExpectPing().WillReturnError(nil)
+				return db, mock, nil
+			},
 			expectDBStatus: true,
 			expectAgents:   3,
 		},
@@ -46,7 +61,14 @@ func TestGetDashboardStats(t *testing.T) {
 			setupAgents: func(g *Gateway) {
 				g.agents["agent1"] = &AgentConnection{ID: "agent1"}
 			},
-			dbHealthy:      false,
+			setupDB: func() (*sql.DB, sqlmock.Sqlmock, error) {
+				db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
+				if err != nil {
+					return nil, nil, err
+				}
+				mock.ExpectPing().WillReturnError(sql.ErrConnDone)
+				return db, mock, nil
+			},
 			expectDBStatus: false,
 			expectAgents:   1,
 		},
@@ -55,7 +77,7 @@ func TestGetDashboardStats(t *testing.T) {
 			setupAgents: func(g *Gateway) {
 				g.agents["agent1"] = &AgentConnection{ID: "agent1"}
 			},
-			dbHealthy:      false,
+			noDBManager:    true,
 			expectDBStatus: false,
 			expectAgents:   1,
 		},
@@ -68,9 +90,15 @@ func TestGetDashboardStats(t *testing.T) {
 				agentsMutex: sync.RWMutex{},
 			}
 
-			if tt.name != "no database manager" {
-				mockDB := &DatabaseManager{}
-				g.dbManager = mockDB
+			if !tt.noDBManager {
+				db, mock, err := tt.setupDB()
+				require.NoError(t, err)
+				defer db.Close()
+
+				g.dbManager = &DatabaseManager{
+					connectionPool: &ConnectionPoolManager{currentDB: db},
+				}
+				defer mock.ExpectationsWereMet()
 			}
 
 			tt.setupAgents(g)
@@ -103,16 +131,16 @@ func TestGetServerList(t *testing.T) {
 					"agent_id", "agent_hostname", "agent_public_ip", "status",
 					"last_seen", "public_ipv4", "public_ipv6", "public_fqdn",
 				}).
-					AddRow("agent1", "server1.example.com", "1.2.3.4", "active",
+					AddRow("agent-privycs-prod", "privycs-prod-01.example.com", "1.2.3.4", "active",
 						time.Now(), "1.2.3.4", "2001:db8::1", "server1.fqdn.com").
-					AddRow("agent2", "server2.example.com", "5.6.7.8", "active",
+					AddRow("agent-privycs-staging", "privycs-staging-01.example.com", "5.6.7.8", "active",
 						time.Now(), "5.6.7.8", nil, nil)
 
 				mock.ExpectQuery("SELECT agent_id, agent_hostname").WillReturnRows(rows)
 			},
 			setupAgents: func(g *Gateway) {
-				g.agents["agent1"] = &AgentConnection{
-					ID:            "agent1",
+				g.agents["agent-privycs-prod"] = &AgentConnection{
+					ID:            "agent-privycs-prod",
 					ConnectedAt:   time.Now(),
 					LastHeartbeat: time.Now(),
 					RemoteAddr:    "1.2.3.4:5000",
@@ -129,8 +157,9 @@ func TestGetServerList(t *testing.T) {
 					WillReturnError(sql.ErrConnDone)
 			},
 			setupAgents: func(g *Gateway) {
-				g.agents["agent1"] = &AgentConnection{
-					ID:            "agent1",
+				g.agents["agent-privycs-prod"] = &AgentConnection{
+					ID:            "agent-privycs-prod",
+					Location:      "privycs-prod-01",
 					ConnectedAt:   time.Now(),
 					LastHeartbeat: time.Now(),
 				}
@@ -339,7 +368,7 @@ func TestEnrichWithConnectionStatus(t *testing.T) {
 			},
 			setupConnection: func(g *Gateway) {},
 			expectConnected: false,
-			expectFields:    []string{},
+			expectFields:    []string{}, // connected field not set (early return)
 		},
 		{
 			name: "missing agent ID",
@@ -348,7 +377,7 @@ func TestEnrichWithConnectionStatus(t *testing.T) {
 			},
 			setupConnection: func(g *Gateway) {},
 			expectConnected: false,
-			expectFields:    []string{},
+			expectFields:    []string{}, // connected field not set (early return)
 		},
 	}
 
@@ -362,13 +391,22 @@ func TestEnrichWithConnectionStatus(t *testing.T) {
 			tt.setupConnection(g)
 			g.enrichWithConnectionStatus(tt.agentData)
 
-			assert.Equal(t, tt.expectConnected, tt.agentData["connected"])
+			// Check if connected field exists
+			connectedValue, hasConnected := tt.agentData["connected"]
+
+			// For invalid ID or missing ID cases, connected field won't be set
+			if tt.name == "invalid agent ID type" || tt.name == "missing agent ID" {
+				assert.False(t, hasConnected, "connected field should not be set for invalid/missing ID")
+			} else {
+				assert.True(t, hasConnected, "connected field should be set")
+				assert.Equal(t, tt.expectConnected, connectedValue)
+			}
 
 			for _, field := range tt.expectFields {
 				assert.Contains(t, tt.agentData, field, "should contain field %s", field)
 			}
 
-			if !tt.expectConnected {
+			if !tt.expectConnected && hasConnected {
 				for _, field := range []string{"connected_at", "last_heartbeat", "remote_addr", "authenticated"} {
 					if _, exists := tt.agentData[field]; exists && field != "connected" {
 						t.Errorf("field %s should not be present when not connected", field)
@@ -486,7 +524,12 @@ func TestGetAgentHealthStatus(t *testing.T) {
 				assert.Equal(t, tt.expectTotal, result["total_services"])
 				assert.Equal(t, tt.expectPercent, result["health_percentage"])
 				assert.Equal(t, tt.expectState, result["deployment_state"])
-				assert.Equal(t, tt.expectUnhealthy, result["unhealthy_services"])
+
+				// unhealthy_services is pq.StringArray type, convert for comparison
+				unhealthyServices, ok := result["unhealthy_services"].(pq.StringArray)
+				require.True(t, ok, "unhealthy_services should be pq.StringArray type")
+				assert.Equal(t, tt.expectUnhealthy, []string(unhealthyServices))
+
 				assert.NotNil(t, result["last_check"])
 			}
 		})
@@ -623,11 +666,20 @@ func TestIsProductionAgent(t *testing.T) {
 		expect    bool
 	}{
 		{
-			name: "production agent with valid status",
+			name: "production agent with privycs pattern",
 			agent: map[string]interface{}{
-				"id":       "agent1",
+				"id":       "agent-privycs-prod",
 				"status":   "active",
-				"location": "production-server",
+				"location": "privycs-prod-server",
+			},
+			expect: true,
+		},
+		{
+			name: "production agent with staging pattern",
+			agent: map[string]interface{}{
+				"id":       "agent-staging-01",
+				"status":   "active",
+				"location": "privycs-staging",
 			},
 			expect: true,
 		},
@@ -637,6 +689,15 @@ func TestIsProductionAgent(t *testing.T) {
 				"id":       "test-agent",
 				"status":   "active",
 				"location": "test-server",
+			},
+			expect: false,
+		},
+		{
+			name: "agent without production pattern",
+			agent: map[string]interface{}{
+				"id":       "agent1",
+				"status":   "active",
+				"location": "server1",
 			},
 			expect: false,
 		},
@@ -792,10 +853,19 @@ func stringPtrDash(s string) *string {
 
 
 func TestDashboardServiceJSONMarshaling(t *testing.T) {
+	db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
+	require.NoError(t, err)
+	defer db.Close()
+
+	// Mock successful ping for health check
+	mock.ExpectPing().WillReturnError(nil)
+
 	g := &Gateway{
 		agents:      make(map[string]*AgentConnection),
 		agentsMutex: sync.RWMutex{},
-		dbManager:   &DatabaseManager{},
+		dbManager: &DatabaseManager{
+			connectionPool: &ConnectionPoolManager{currentDB: db},
+		},
 	}
 
 	g.agents["agent1"] = &AgentConnection{ID: "agent1"}
@@ -812,4 +882,6 @@ func TestDashboardServiceJSONMarshaling(t *testing.T) {
 	assert.Equal(t, float64(1), unmarshaled["active_agents"])
 	assert.Equal(t, true, unmarshaled["database_status"])
 	assert.Equal(t, "operational", unmarshaled["gateway_status"])
+
+	assert.NoError(t, mock.ExpectationsWereMet())
 }
