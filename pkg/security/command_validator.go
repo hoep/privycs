@@ -209,6 +209,74 @@ func ValidateIPAddress(ip string) error {
 	return nil
 }
 
+// ValidateCIDR validates a CIDR notation (e.g., 192.168.1.0/24 or 2001:db8::/32)
+func ValidateCIDR(cidr string) error {
+	if cidr == "" {
+		return errors.New("CIDR notation cannot be empty")
+	}
+
+	// Split IP and prefix length
+	parts := strings.Split(cidr, "/")
+	if len(parts) != 2 {
+		return fmt.Errorf("invalid CIDR notation: %s (must be in format IP/prefix)", cidr)
+	}
+
+	ipPart := parts[0]
+	prefixPart := parts[1]
+
+	// Validate IP part
+	if err := ValidateIPAddress(ipPart); err != nil {
+		return fmt.Errorf("invalid CIDR IP part: %w", err)
+	}
+
+	return validateCIDRPrefix(ipPart, prefixPart)
+}
+
+// validateCIDRPrefix validates the prefix length for CIDR notation
+func validateCIDRPrefix(ip, prefix string) error {
+	// Parse prefix length
+	var prefixLen int
+	if _, err := fmt.Sscanf(prefix, "%d", &prefixLen); err != nil {
+		return fmt.Errorf("invalid CIDR prefix length: %s", prefix)
+	}
+
+	// Determine if IPv4 or IPv6
+	isIPv4 := strings.Contains(ip, ".")
+
+	// Validate prefix range
+	if isIPv4 && (prefixLen < 0 || prefixLen > 32) {
+		return fmt.Errorf("invalid IPv4 CIDR prefix: %d (must be 0-32)", prefixLen)
+	}
+	if !isIPv4 && (prefixLen < 0 || prefixLen > 128) {
+		return fmt.Errorf("invalid IPv6 CIDR prefix: %d (must be 0-128)", prefixLen)
+	}
+
+	return nil
+}
+
+// ValidateIPOrCIDR validates either an IP address or CIDR notation
+func ValidateIPOrCIDR(input string) (isIP bool, isCIDR bool, err error) {
+	if input == "" {
+		return false, false, errors.New("input cannot be empty")
+	}
+
+	// Check if input contains CIDR notation
+	if strings.Contains(input, "/") {
+		err = ValidateCIDR(input)
+		if err != nil {
+			return false, false, err
+		}
+		return false, true, nil
+	}
+
+	// Validate as single IP
+	err = ValidateIPAddress(input)
+	if err != nil {
+		return false, false, err
+	}
+	return true, false, nil
+}
+
 // ValidatePort validates a port number
 func ValidatePort(port int) error {
 	if port < 1 || port > 65535 {

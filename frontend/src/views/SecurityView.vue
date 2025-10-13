@@ -311,11 +311,14 @@
                           </span>
                         </button>
                       </th>
+                      <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                     <tr v-if="sortedManualBans.length === 0">
-                      <td colspan="6" class="px-6 py-12 text-center">
+                      <td colspan="7" class="px-6 py-12 text-center">
                         <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
                         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No manual bans</p>
                         <p class="text-xs text-gray-400">All manual ban decisions will appear here</p>
@@ -335,7 +338,7 @@
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div
                           class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
-                          @mouseenter="showTooltip($event, decision.ip_address)"
+                          @mouseenter="showTooltip($event, decision.cidr_range || decision.ip_address)"
                           @mouseleave="hideTooltip"
                         >
                           <FlagIcon
@@ -343,7 +346,7 @@
                             :country-code="getGeoData(decision.ip_address)?.country_code"
                             size="lg"
                           />
-                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.ip_address }}</code>
+                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.cidr_range || decision.ip_address }}</code>
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
@@ -361,6 +364,16 @@
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                         {{ formatExpiry(decision.expires_at) }}
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button
+                          @click="deleteManualBan(decision)"
+                          class="inline-flex items-center px-3 py-1.5 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                          title="Delete ban"
+                        >
+                          <TrashIcon class="h-4 w-4 mr-1.5" />
+                          Delete
+                        </button>
                       </td>
                     </tr>
                   </tbody>
@@ -483,7 +496,7 @@
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div
                           class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
-                          @mouseenter="showTooltip($event, decision.ip_address)"
+                          @mouseenter="showTooltip($event, decision.cidr_range || decision.ip_address)"
                           @mouseleave="hideTooltip"
                         >
                           <FlagIcon
@@ -491,7 +504,7 @@
                             :country-code="getGeoData(decision.ip_address)?.country_code"
                             size="lg"
                           />
-                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.ip_address }}</code>
+                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.cidr_range || decision.ip_address }}</code>
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
@@ -774,20 +787,35 @@
                     </div>
                   </div>
 
-                  <!-- IP Address Input -->
+                  <!-- IP Address or CIDR Input -->
                   <div>
                     <label for="ip-address" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
-                      IP Address <span class="text-red-500">*</span>
+                      IP Address or CIDR Subnet <span class="text-red-500">*</span>
                     </label>
-                    <div class="mt-2">
+                    <div class="mt-2 space-y-2">
                       <input
                         id="ip-address"
                         v-model="manualBan.ipAddress"
                         type="text"
                         required
-                        placeholder="e.g., 192.168.1.100 or 2001:db8::1"
-                        class="block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-2 focus:ring-inset focus:ring-red-600 dark:focus:ring-red-500 sm:text-sm sm:leading-6 transition-all"
+                        @input="validateIPOrCIDR"
+                        placeholder="e.g., 192.168.1.100 or 192.168.1.0/24"
+                        :class="[
+                          'block w-full rounded-lg border-0 px-4 py-2.5 text-gray-900 dark:text-white shadow-sm ring-1 ring-inset focus:ring-2 focus:ring-inset sm:text-sm sm:leading-6 transition-all',
+                          ipValidationError
+                            ? 'bg-red-50 dark:bg-red-900/20 ring-red-300 dark:ring-red-600 focus:ring-red-600 dark:focus:ring-red-500'
+                            : 'bg-white dark:bg-gray-700 ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:ring-red-600 dark:focus:ring-red-500'
+                        ]"
                       />
+                      <p v-if="ipValidationError" class="text-sm text-red-600 dark:text-red-400">
+                        {{ ipValidationError }}
+                      </p>
+                      <p v-else-if="manualBan.ipAddress && !ipValidationError" class="text-sm text-green-600 dark:text-green-400">
+                        Valid {{ isCIDR ? 'CIDR subnet' : 'IP address' }}
+                      </p>
+                      <p class="text-xs text-gray-500 dark:text-gray-400">
+                        Enter a single IP (e.g., 192.168.1.100) or CIDR subnet (e.g., 192.168.1.0/24)
+                      </p>
                     </div>
                   </div>
 
@@ -899,6 +927,78 @@
       </Dialog>
     </TransitionRoot>
 
+    <!-- Delete Confirmation Modal -->
+    <TransitionRoot :show="showDeleteConfirmModal" as="template">
+      <Dialog as="div" class="relative z-50" @close="showDeleteConfirmModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-gray-900/75 backdrop-blur-sm transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform overflow-hidden rounded-xl bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+                <div class="sm:flex sm:items-start">
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                  </div>
+                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
+                    <DialogTitle as="h3" class="text-xl font-semibold leading-6 text-gray-900 dark:text-white">
+                      Delete Manual Ban
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                        Are you sure you want to delete the ban for
+                        <span class="font-semibold text-gray-900 dark:text-white">
+                          {{ banToDelete?.cidr_range || banToDelete?.ip_address }}
+                        </span>?
+                      </p>
+                      <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                        This action cannot be undone. The IP/subnet will be immediately unblocked on the agent.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse gap-3">
+                  <button
+                    type="button"
+                    @click="confirmDeleteBan"
+                    class="inline-flex w-full justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2 sm:w-auto transition-colors"
+                  >
+                    Delete Ban
+                  </button>
+                  <button
+                    type="button"
+                    @click="showDeleteConfirmModal = false; banToDelete = null"
+                    class="mt-3 inline-flex w-full justify-center rounded-lg bg-white dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
     <!-- Geolocation Tooltip -->
     <GeolocationTooltip
       :geo-data="tooltipGeoData"
@@ -924,7 +1024,8 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  ChevronUpDownIcon
+  ChevronUpDownIcon,
+  TrashIcon
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
@@ -957,6 +1058,8 @@ const isRefreshing = ref(false)
 const isLoadingHistory = ref(false)
 const isSubmitting = ref(false)
 const showAddBanModal = ref(false)
+const showDeleteConfirmModal = ref(false)
+const banToDelete = ref(null)
 
 const alerts = ref([])
 const agents = ref([])
@@ -996,6 +1099,83 @@ const manualBan = ref({
   reason: '',
   agentId: ''
 })
+
+// IP/CIDR validation state
+const ipValidationError = ref('')
+const isCIDR = ref(false)
+
+// Validate IP or CIDR notation
+const validateIPOrCIDR = () => {
+  const input = manualBan.value.ipAddress.trim()
+
+  if (!input) {
+    ipValidationError.value = ''
+    isCIDR.value = false
+    return
+  }
+
+  // Check for CIDR notation
+  if (input.includes('/')) {
+    const parts = input.split('/')
+    if (parts.length !== 2) {
+      ipValidationError.value = 'Invalid CIDR format. Use IP/prefix (e.g., 192.168.1.0/24)'
+      isCIDR.value = false
+      return
+    }
+
+    const [ip, prefix] = parts
+
+    // Validate IP part
+    if (!isValidIP(ip)) {
+      ipValidationError.value = 'Invalid IP address in CIDR notation'
+      isCIDR.value = false
+      return
+    }
+
+    // Validate prefix
+    const prefixNum = parseInt(prefix, 10)
+    const isIPv4 = ip.includes('.')
+    const maxPrefix = isIPv4 ? 32 : 128
+
+    if (isNaN(prefixNum) || prefixNum < 0 || prefixNum > maxPrefix) {
+      ipValidationError.value = `Invalid CIDR prefix. Must be 0-${maxPrefix} for ${isIPv4 ? 'IPv4' : 'IPv6'}`
+      isCIDR.value = false
+      return
+    }
+
+    ipValidationError.value = ''
+    isCIDR.value = true
+  } else {
+    // Validate as single IP
+    if (!isValidIP(input)) {
+      ipValidationError.value = 'Invalid IP address format'
+      isCIDR.value = false
+      return
+    }
+
+    ipValidationError.value = ''
+    isCIDR.value = false
+  }
+}
+
+// Helper function to validate IP address
+const isValidIP = (ip) => {
+  // IPv4 pattern
+  const ipv4Pattern = /^(\d{1,3}\.){3}\d{1,3}$/
+  // IPv6 pattern (simplified)
+  const ipv6Pattern = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$|^::$|^::1$/
+
+  if (ipv4Pattern.test(ip)) {
+    // Validate IPv4 octets
+    const octets = ip.split('.')
+    return octets.every(octet => {
+      const num = parseInt(octet, 10)
+      return num >= 0 && num <= 255
+    })
+  }
+
+  return ipv6Pattern.test(ip)
+}
 
 // Duration options for ban selection
 const durationOptions = [
@@ -1496,15 +1676,23 @@ const addManualBan = async () => {
       setTimeout(async () => {
         await loadSecurityData()
 
-        // Check if the ban appears in the decisions list
-        const banFound = decisions.value.some(d =>
-          d.ip_address === targetIP || d.ip_address === `${targetIP}/32`
-        )
+        // Check if the ban appears in the decisions list (CIDR-aware)
+        const banFound = decisions.value.some(d => {
+          // Extract base IP from CIDR if present
+          const baseIP = targetIP.includes('/') ? targetIP.split('/')[0] : targetIP
+          const decisionIP = d.ip_address
+
+          // Match: exact IP, IP with /32 (IPv4) or /128 (IPv6), or base IP from CIDR
+          return decisionIP === targetIP ||
+                 decisionIP === `${targetIP}/32` ||
+                 decisionIP === baseIP ||
+                 decisionIP === `${baseIP}/32`
+        })
 
         if (banFound) {
-          showToast('Ban Applied', `IP ${targetIP} has been successfully banned`, 'success')
+          showToast('Ban Applied', `${targetIP} has been successfully banned`, 'success')
         } else {
-          showToast('Ban Verification Failed', `Could not verify ban for IP ${targetIP}`, 'error')
+          showToast('Ban Verification Failed', `Could not verify ban for ${targetIP}`, 'error')
         }
       }, 2000)
     } else {
@@ -1515,6 +1703,41 @@ const addManualBan = async () => {
     showToast('Ban Failed', error.message || 'Could not add ban', 'error')
   } finally {
     isSubmitting.value = false
+  }
+}
+
+// Delete manual ban - open confirmation modal
+const deleteManualBan = (decision) => {
+  banToDelete.value = decision
+  showDeleteConfirmModal.value = true
+}
+
+// Confirm and execute ban deletion
+const confirmDeleteBan = async () => {
+  if (!banToDelete.value) return
+
+  const decision = banToDelete.value
+  showDeleteConfirmModal.value = false
+
+  try {
+    const data = await apiRequest(`/api/v1/admin/agent/${decision.agent_id}/crowdsec/unblock`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ip_address: decision.ip_address
+      })
+    })
+
+    if (data.success) {
+      showToast('Ban Deleted', `Successfully removed ban for ${decision.cidr_range || decision.ip_address}`, 'success')
+      await loadSecurityData()
+    } else {
+      throw new Error(data.message || 'Failed to delete ban')
+    }
+  } catch (error) {
+    console.error('Failed to delete ban:', error)
+    showToast('Delete Failed', error.message || 'Could not delete ban', 'error')
+  } finally {
+    banToDelete.value = null
   }
 }
 

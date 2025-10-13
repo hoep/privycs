@@ -7,9 +7,11 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // ============================================================================
@@ -164,103 +166,60 @@ func (g *Gateway) handleGetCrowdSecMetricsHistory(w http.ResponseWriter, r *http
 	})
 }
 
-// handleBlockIP manually blocks an IP address
+// handleBlockIP manually blocks an IP address or CIDR subnet
 func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
 	var req CrowdSecDecisionRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
-	// Validate IP address
-	ipAddress := net.ParseIP(req.IPAddress)
-	if ipAddress == nil {
-		http.Error(w, "Invalid IP address", http.StatusBadRequest)
+	// Validate IP/CIDR using security package
+	isIP, isCIDR, err := validateIPOrCIDRInput(req.IPAddress)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid IP/CIDR: %v", err), http.StatusBadRequest)
 		return
 	}
 
-	// Validate decision type
-	if req.DecisionType != "ban" && req.DecisionType != "captcha" && req.DecisionType != "throttle" {
-		req.DecisionType = "ban" // Default to ban
+	// Parse IP for database storage (use first IP from CIDR or single IP)
+	ipAddress := parseIPForStorage(req.IPAddress, isIP, isCIDR)
+	if ipAddress == nil {
+		http.Error(w, "Failed to parse IP address", http.StatusBadRequest)
+		return
 	}
 
-	// Get user from context (set by auth middleware)
-	username := r.Header.Get("X-User-Email")
-	if username == "" {
-		username = "admin"
+	// Validate decision type and get username
+	req.DecisionType = normalizeDecisionType(req.DecisionType)
+	username := extractUsername(r)
+
+	// Calculate ban duration
+	banConfig, err := calculateBanConfig(req.Duration, req.IPAddress)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Invalid duration: %v", err), http.StatusBadRequest)
+		return
 	}
 
-	// Calculate expiration
-	var banConfig *banDurationConfig
-	if req.Duration != nil && *req.Duration != "" {
-		var err error
-		banConfig, err = calculateBanDuration(*req.Duration)
-		if err != nil {
-			log.Printf("ERROR: Failed to calculate ban duration for IP %s: %v", req.IPAddress, err)
-			http.Error(w, fmt.Sprintf("Invalid duration: %v", err), http.StatusBadRequest)
-			return
-		}
-		log.Printf("INFO: Creating ban for IP %s", req.IPAddress)
-	}
-
-	// Create decision with proper JSON metadata
-	emptyMetadata := json.RawMessage([]byte("{}"))
-
-	decision := &CrowdSecDecision{
-		AgentID:      agentID,
-		IPAddress:    ipAddress,
-		DecisionType: req.DecisionType,
-		Origin:       "manual",
-		Duration:     nil,
-		ExpiresAt:    nil,
-		IsActive:     true,
-		Reason:       req.Reason,
-		CreatedBy:    &username,
-		Metadata:     emptyMetadata,
-	}
-
-	// Apply ban configuration if calculated
-	if banConfig != nil {
-		decision.Duration = banConfig.duration
-		decision.ExpiresAt = banConfig.expiresAt
-	}
-
-	repo := NewCrowdSecRepository(g.dbManager.GetDB)
- if err := repo.CreateDecision(decision); err != nil {
-		log.Printf("ERROR: Failed to create manual block for agent %s: %v", agentID, err)
+	// Create and store decision
+	decision := createDecision(agentID, ipAddress, req, username, banConfig)
+	if err := storeDecision(g, agentID, decision); err != nil {
 		http.Error(w, "Failed to create block", http.StatusInternalServerError)
 		return
 	}
 
-	log.Printf("[SUCCESS] Manual block created for agent %s (IP: %s, Type: %s)", agentID, decision.IPAddress, decision.DecisionType)
+	// Broadcast and notify
+	broadcastDecisionUpdates(g, decision)
+	sendBlockCommandToAgent(g, agentID, req)
 
-	// Broadcast updates to frontend
-	g.broadcastSecurityBanCreated(decision)
-	g.broadcastActiveBansCount()
-	g.broadcastSecurityAlertCount()
-
-	// Send command to agent via WebSocket
-	durationStr := ""
-	if req.Duration != nil {
-		durationStr = *req.Duration
-	}
-
-	g.SendCommandToAgent(agentID, map[string]interface{}{
-		"command":       "crowdsec_block_ip",
-		"ip_address":    req.IPAddress,
-		"decision_type": req.DecisionType,
-		"duration":      durationStr,
-		"reason":        req.Reason,
-	})
-
+	// Return success response
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":     true,
-		"message":     fmt.Sprintf("IP %s blocked successfully", req.IPAddress),
+		"message":     fmt.Sprintf("%s blocked successfully", req.IPAddress),
 		"decision_id": decision.ID,
+		"is_cidr":     isCIDR,
 	})
 }
 
@@ -347,5 +306,142 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	g.respondJSON(w, map[string]interface{}{
 		"success":    true,
 		"statistics": stats,
+	})
+}
+// Helper functions for handleBlockIP refactoring (CLAUDE.md compliance)
+
+// validateIPOrCIDRInput validates IP or CIDR notation input
+func validateIPOrCIDRInput(input string) (isIP bool, isCIDR bool, err error) {
+	// Import security package functions
+	isIP, isCIDR, err = security.ValidateIPOrCIDR(input)
+	if err != nil {
+		log.Printf("[ERROR] Invalid IP/CIDR input: %s - %v", input, err)
+	}
+	return
+}
+
+// parseIPForStorage parses IP address for database storage
+func parseIPForStorage(input string, isIP, isCIDR bool) net.IP {
+	if isIP {
+		return net.ParseIP(input)
+	}
+	if isCIDR {
+		// For CIDR, parse the network address
+		parts := strings.Split(input, "/")
+		if len(parts) == 2 {
+			return net.ParseIP(parts[0])
+		}
+	}
+	return nil
+}
+
+// normalizeDecisionType validates and normalizes decision type
+func normalizeDecisionType(decisionType string) string {
+	if decisionType != "ban" && decisionType != "captcha" && decisionType != "throttle" {
+		return "ban" // Default to ban
+	}
+	return decisionType
+}
+
+// extractUsername extracts username from request headers
+func extractUsername(r *http.Request) string {
+	username := r.Header.Get("X-User-Email")
+	if username == "" {
+		username = "admin"
+	}
+	return username
+}
+
+// calculateBanConfig calculates ban duration configuration
+func calculateBanConfig(duration *string, ipAddress string) (*banDurationConfig, error) {
+	if duration != nil && *duration != "" {
+		banConfig, err := calculateBanDuration(*duration)
+		if err != nil {
+			log.Printf("ERROR: Failed to calculate ban duration for %s: %v", ipAddress, err)
+			return nil, err
+		}
+		log.Printf("INFO: Creating ban for %s", ipAddress)
+		return banConfig, nil
+	}
+	return nil, nil
+}
+
+// createDecision creates a new CrowdSec decision object
+func createDecision(agentID string, ipAddress net.IP, req CrowdSecDecisionRequest, username string, banConfig *banDurationConfig) *CrowdSecDecision {
+	emptyMetadata := json.RawMessage([]byte("{}"))
+
+	// Generate unique decision ID for manual bans
+	decisionID := generateDecisionID(ipAddress, req.DecisionType)
+
+	// Store original CIDR notation if provided
+	var cidrRange *string
+	if strings.Contains(req.IPAddress, "/") {
+		cidrRange = &req.IPAddress
+	}
+
+	decision := &CrowdSecDecision{
+		AgentID:      agentID,
+		DecisionID:   &decisionID,
+		IPAddress:    ipAddress,
+		CIDRRange:    cidrRange,
+		DecisionType: req.DecisionType,
+		Origin:       "manual",
+		Duration:     nil,
+		ExpiresAt:    nil,
+		IsActive:     true,
+		Reason:       req.Reason,
+		CreatedBy:    &username,
+		Metadata:     emptyMetadata,
+	}
+
+	// Apply ban configuration if calculated
+	if banConfig != nil {
+		decision.Duration = banConfig.duration
+		decision.ExpiresAt = banConfig.expiresAt
+	}
+
+	return decision
+}
+
+// generateDecisionID generates a unique decision ID for manual bans
+func generateDecisionID(ipAddress net.IP, decisionType string) string {
+	return fmt.Sprintf("manual_%s_%s_%d",
+		strings.ReplaceAll(ipAddress.String(), ":", "_"),
+		decisionType,
+		time.Now().Unix())
+}
+
+// storeDecision stores decision in database
+func storeDecision(g *Gateway, agentID string, decision *CrowdSecDecision) error {
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	if err := repo.CreateDecision(decision); err != nil {
+		log.Printf("ERROR: Failed to create manual block for agent %s: %v", agentID, err)
+		return err
+	}
+
+	log.Printf("[SUCCESS] Manual block created for agent %s (IP: %s, Type: %s)", agentID, decision.IPAddress, decision.DecisionType)
+	return nil
+}
+
+// broadcastDecisionUpdates broadcasts decision updates to frontend
+func broadcastDecisionUpdates(g *Gateway, decision *CrowdSecDecision) {
+	g.broadcastSecurityBanCreated(decision)
+	g.broadcastActiveBansCount()
+	g.broadcastSecurityAlertCount()
+}
+
+// sendBlockCommandToAgent sends block command to agent via WebSocket
+func sendBlockCommandToAgent(g *Gateway, agentID string, req CrowdSecDecisionRequest) {
+	durationStr := ""
+	if req.Duration != nil {
+		durationStr = *req.Duration
+	}
+
+	g.SendCommandToAgent(agentID, map[string]interface{}{
+		"command":       "crowdsec_block_ip",
+		"ip_address":    req.IPAddress,
+		"decision_type": req.DecisionType,
+		"duration":      durationStr,
+		"reason":        req.Reason,
 	})
 }

@@ -16,8 +16,9 @@ type CrowdSecDecision struct {
 	AgentID      string          `json:"agent_id"`
 	DecisionID   *string         `json:"decision_id,omitempty"`
 	IPAddress    net.IP          `json:"ip_address"`
-	DecisionType string          `json:"decision_type"` // 'ban', 'captcha', 'throttle'
-	Origin       string          `json:"origin"`        // 'crowdsec', 'manual', 'capi', 'list'
+	CIDRRange    *string         `json:"cidr_range,omitempty"` // Original CIDR input (e.g., "192.168.1.0/24")
+	DecisionType string          `json:"decision_type"`        // 'ban', 'captcha', 'throttle'
+	Origin       string          `json:"origin"`               // 'crowdsec', 'manual', 'capi', 'list'
 	Scenario     *string         `json:"scenario,omitempty"`
 	Scope        *string         `json:"scope,omitempty"`
 	Value        *string         `json:"value,omitempty"`
@@ -115,15 +116,16 @@ func NewCrowdSecRepository(getDB func() *sql.DB) *CrowdSecRepository {
 func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 	query := `
 		INSERT INTO crowdsec_decisions (
-			agent_id, decision_id, ip_address, decision_type, origin,
+			agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
 			scenario, scope, value, duration, expires_at,
 			reason, metadata, created_by
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		ON CONFLICT (agent_id, ip_address, is_active)
 		DO UPDATE SET
 			updated_at = NOW(),
 			expires_at = EXCLUDED.expires_at,
-			duration = EXCLUDED.duration
+			duration = EXCLUDED.duration,
+			cidr_range = EXCLUDED.cidr_range
 		RETURNING id, created_at, updated_at`
 
 	var durationInterval *string
@@ -139,14 +141,15 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 	}
 
 	// Debug: Log what we're about to insert
-	fmt.Printf("[DEBUG] CreateDecision - IP: %s, Type: %s, Origin: %s, Metadata len: %d, Metadata: %s, sending NULL: %v\n",
-		decision.IPAddress.String(), decision.DecisionType, decision.Origin, len(decision.Metadata), string(decision.Metadata), metadataValue == nil)
+	fmt.Printf("[DEBUG] CreateDecision - IP: %s, CIDR: %v, Type: %s, Origin: %s\n",
+		decision.IPAddress.String(), decision.CIDRRange, decision.DecisionType, decision.Origin)
 
 	err := r.getDB().QueryRow(
 		query,
 		decision.AgentID,
 		decision.DecisionID,
 		decision.IPAddress.String(),
+		decision.CIDRRange,
 		decision.DecisionType,
 		decision.Origin,
 		decision.Scenario,
@@ -170,7 +173,7 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecision, error) {
 	query := `
 		SELECT
-			id, agent_id, decision_id, ip_address, decision_type, origin,
+			id, agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
 			scenario, scope, value, duration, created_at, expires_at,
 			deleted_at, is_active, reason, metadata, created_by, updated_at
 		FROM crowdsec_decisions
@@ -191,7 +194,7 @@ func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecis
 		var metadataBytes []byte
 
 		err := rows.Scan(
-			&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.DecisionType, &d.Origin,
+			&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.CIDRRange, &d.DecisionType, &d.Origin,
 			&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
 			&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
 		)

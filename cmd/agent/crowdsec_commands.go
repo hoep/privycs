@@ -10,7 +10,7 @@ import (
 	"github.com/hoep/privycs/pkg/security"
 )
 
-// crowdsecBlockIP blocks an IP address using CrowdSec cscli
+// crowdsecBlockIP blocks an IP address or CIDR subnet using CrowdSec cscli
 func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandResult {
 	ipAddress, _ := args["ip_address"].(string)
 	decisionType, _ := args["decision_type"].(string)
@@ -24,28 +24,13 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 		}
 	}
 
-	// Default values
-	if decisionType == "" {
-		decisionType = "ban"
-	}
-	if duration == "" {
-		duration = "4h" // Default 4 hours
-	}
-	if reason == "" {
-		reason = "Manual block via Privycs Gateway"
-	}
+	// Set default values
+	decisionType = setDecisionTypeDefault(decisionType)
+	duration = setDurationDefault(duration)
+	reason = setReasonDefault(reason)
 
-	// Check for permanent ban (duration = "0" means permanent)
-	// CrowdSec doesn't have a true "permanent" mode, so we use 100 years (876000h)
-	isPermanent := (duration == "0")
-	if isPermanent {
-		duration = "876000h" // 100 years - effectively permanent
-		log.Printf("[INFO] CrowdSec: Blocking IP %s PERMANENTLY (100 years) (type: %s, reason: %s)",
-			ipAddress, decisionType, reason)
-	} else {
-		log.Printf("[INFO] CrowdSec: Blocking IP %s (type: %s, duration: %s, reason: %s)",
-			ipAddress, decisionType, duration, reason)
-	}
+	// Check for permanent ban
+	duration = convertPermanentDuration(duration, &ipAddress, decisionType, reason)
 
 	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
@@ -55,66 +40,123 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 		}
 	}
 
-	// Build cscli command
-	// For permanent: cscli decisions add --ip 1.2.3.4 --type ban --duration 876000h --reason "Manual block"
-	// For temporary: cscli decisions add --ip 1.2.3.4 --type ban --duration 4h --reason "Manual block"
-
-	// Validate cscli command
-	if err := security.ValidateCommand("cscli"); err != nil {
-		log.Printf("[ERROR] CrowdSec command validation failed: %v", err)
+	// Validate IP/CIDR and build command
+	cmdArgs, err := buildBlockCommand(ipAddress, decisionType, duration, reason)
+	if err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("command validation failed: %v", err),
+			Error:   err.Error(),
 		}
 	}
 
-	// Validate IP address
-	if err := security.ValidateIPAddress(ipAddress); err != nil {
-		log.Printf("[ERROR] Invalid IP address %s: %v", ipAddress, err)
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("invalid IP address: %v", err),
-		}
+	// Execute block command
+	return executeBlockCommand(cmdArgs, ipAddress, decisionType, duration, reason)
+}
+
+// setDecisionTypeDefault returns default decision type if empty
+func setDecisionTypeDefault(dt string) string {
+	if dt == "" {
+		return "ban"
+	}
+	return dt
+}
+
+// setDurationDefault returns default duration if empty
+func setDurationDefault(d string) string {
+	if d == "" {
+		return "4h" // Default 4 hours
+	}
+	return d
+}
+
+// setReasonDefault returns default reason if empty
+func setReasonDefault(r string) string {
+	if r == "" {
+		return "Manual block via Privycs Gateway"
+	}
+	return r
+}
+
+// convertPermanentDuration converts "0" duration to 100 years
+func convertPermanentDuration(duration string, ip *string, decisionType, reason string) string {
+	isPermanent := (duration == "0")
+	if isPermanent {
+		log.Printf("[INFO] CrowdSec: Blocking %s PERMANENTLY (100 years) (type: %s, reason: %s)",
+			*ip, decisionType, reason)
+		return "876000h" // 100 years - effectively permanent
+	}
+
+	log.Printf("[INFO] CrowdSec: Blocking %s (type: %s, duration: %s, reason: %s)",
+		*ip, decisionType, duration, reason)
+	return duration
+}
+
+// buildBlockCommand builds and validates cscli block command
+func buildBlockCommand(ipAddress, decisionType, duration, reason string) ([]string, error) {
+	// Validate cscli command
+	if err := security.ValidateCommand("cscli"); err != nil {
+		log.Printf("[ERROR] CrowdSec command validation failed: %v", err)
+		return nil, fmt.Errorf("command validation failed: %v", err)
 	}
 
 	// Validate sudo command
 	if err := security.ValidateCommand("sudo"); err != nil {
 		log.Printf("[ERROR] sudo command validation failed: %v", err)
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("sudo validation failed: %v", err),
-		}
+		return nil, fmt.Errorf("sudo validation failed: %v", err)
 	}
 
-	cmdArgs := []string{
-		"cscli", "decisions", "add",
-		"--ip", ipAddress,
-		"--type", decisionType,
-		"--duration", duration,
-		"--reason", reason,
+	// Validate IP/CIDR
+	isIP, isCIDR, err := security.ValidateIPOrCIDR(ipAddress)
+	if err != nil {
+		log.Printf("[ERROR] Invalid IP/CIDR %s: %v", ipAddress, err)
+		return nil, fmt.Errorf("invalid IP/CIDR: %v", err)
 	}
+
+	// Build command based on type
+	cmdArgs := buildCscliCommand(ipAddress, isIP, isCIDR, decisionType, duration, reason)
 
 	// Validate all arguments
 	if err := security.ValidateArguments(cmdArgs); err != nil {
 		log.Printf("[ERROR] CrowdSec argument validation failed: %v", err)
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("argument validation failed: %v", err),
-		}
+		return nil, fmt.Errorf("argument validation failed: %v", err)
 	}
 
-	// Execute cscli command
+	return cmdArgs, nil
+}
+
+// buildCscliCommand constructs cscli command arguments
+func buildCscliCommand(target string, isIP, isCIDR bool, decisionType, duration, reason string) []string {
+	cmdArgs := []string{"cscli", "decisions", "add"}
+
+	// Use --ip for single IP, --range for CIDR
+	if isIP {
+		cmdArgs = append(cmdArgs, "--ip", target)
+	} else if isCIDR {
+		cmdArgs = append(cmdArgs, "--range", target)
+	}
+
+	cmdArgs = append(cmdArgs,
+		"--type", decisionType,
+		"--duration", duration,
+		"--reason", reason,
+	)
+
+	return cmdArgs
+}
+
+// executeBlockCommand executes the cscli block command
+func executeBlockCommand(cmdArgs []string, ipAddress, decisionType, duration, reason string) *CommandResult {
 	cmd := exec.Command("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec block failed for IP %s: %v - %s", ipAddress, err, string(output))
+		log.Printf("[ERROR] CrowdSec block failed for %s: %v - %s", ipAddress, err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("cscli command failed: %v - %s", err, string(output)),
 		}
 	}
 
-	log.Printf("[SUCCESS] CrowdSec: IP %s blocked successfully", ipAddress)
+	log.Printf("[SUCCESS] CrowdSec: %s blocked successfully", ipAddress)
 
 	return &CommandResult{
 		Success: true,
