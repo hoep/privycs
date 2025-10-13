@@ -218,50 +218,50 @@
 
     <!-- Table View -->
     <div v-if="viewMode === 'table'" class="mt-8">
-      <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-border">
-                <thead class="bg-surface-secondary">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-900/50">
                 <tr>
-                  <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-text sm:pl-6">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('name')" class="group inline-flex">
                       User
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                         <ChevronDownIcon v-if="sortColumn === 'name' && sortOrder === 'desc'" class="h-5 w-5" />
                         <ChevronUpIcon v-else-if="sortColumn === 'name' && sortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('role')" class="group inline-flex">
                       Role
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                         <ChevronDownIcon v-if="sortColumn === 'role' && sortOrder === 'desc'" class="h-5 w-5" />
                         <ChevronUpIcon v-else-if="sortColumn === 'role' && sortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">Status</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">Security</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Security</th>
+                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('last_login_at')" class="group inline-flex">
                       Last Login
-                      <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                         <ChevronDownIcon v-if="sortColumn === 'last_login_at' && sortOrder === 'desc'" class="h-5 w-5" />
                         <ChevronUpIcon v-else-if="sortColumn === 'last_login_at' && sortOrder === 'asc'" class="h-5 w-5" />
-                        <ChevronUpDownIcon v-else class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6">
-                    <span class="sr-only">Actions</span>
+                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    Actions
                   </th>
                 </tr>
               </thead>
-                <tbody class="divide-y divide-border bg-surface">
-                <tr v-for="(user, index) in users" :key="user.id" class="hover:bg-surface-secondary">
+                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tr v-for="(user, index) in users" :key="user.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                   <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
                     <div class="flex items-center">
                       <div class="h-10 w-10 flex-shrink-0">

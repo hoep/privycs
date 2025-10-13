@@ -295,73 +295,73 @@
 
       <!-- Table View -->
       <div v-else-if="viewMode === 'table' && filteredInterfaces.length > 0" class="mt-8 pb-12">
-        <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
           <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-border">
-            <thead class="bg-surface-secondary">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <thead class="bg-gray-50 dark:bg-gray-900/50">
               <tr>
-                <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-text sm:pl-6">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('agent_id')" class="group inline-flex">
                     Agent
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                       <ChevronDownIcon v-if="sortColumn === 'agent_id' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'agent_id' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('interface_name')" class="group inline-flex">
                     Interface
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                       <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('interface_type')" class="group inline-flex">
                     Type
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                       <ChevronDownIcon v-if="sortColumn === 'interface_type' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'interface_type' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">Port</th>
-                <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">Address</th>
-                <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Port</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Address</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('peer_count')" class="group inline-flex">
                     Peers
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                       <ChevronDownIcon v-if="sortColumn === 'peer_count' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'peer_count' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <button @click="sortBy('status')" class="group inline-flex">
                     Status
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:visible group-focus:visible">
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
                       <ChevronDownIcon v-if="sortColumn === 'status' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'status' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-3 py-3.5 text-left text-sm font-semibold text-text">
+                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-border bg-surface">
+            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                 <tr
                   v-for="iface in sortedInterfaces"
                   :key="iface.id"
-                  class="hover:bg-surface-secondary"
+                  class="hover:bg-gray-50 dark:hover:bg-gray-700/50"
                 >
                   <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-text sm:pl-6">
                     {{ iface.agent_id }}
