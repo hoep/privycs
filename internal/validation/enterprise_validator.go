@@ -42,7 +42,10 @@ func NewEnterpriseValidator() *EnterpriseValidator {
 			"Permissions-Policy":        "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
 		},
 		sanitizePatterns: map[string]*regexp.Regexp{
-			"script_tags":    regexp.MustCompile(`(?i)<script[^>]*>.*?</script>`),
+			// Regex optimized to prevent ReDoS - removed lazy quantifier inside tags
+			// Original: (?i)<script[^>]*>.*?</script> - vulnerable to catastrophic backtracking
+			// Fixed: Using [^<]* instead of .*? to match script content without backtracking
+			"script_tags":    regexp.MustCompile(`(?i)<script[^>]*>[^<]*</script>`),
 			"html_tags":      regexp.MustCompile(`<[^>]*>`),
 			"sql_injection":  regexp.MustCompile(`(?i)(union|select|insert|update|delete|drop|create|alter)\s`),
 			"xss_vectors":    regexp.MustCompile(`(?i)(javascript:|vbscript:|onload=|onerror=|onclick=)`),

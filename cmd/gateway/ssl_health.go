@@ -14,7 +14,6 @@ import (
 
 // GetHealthDashboard returns SSL health dashboard data
 
-
 func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Request) {
 	query := `
 		SELECT domain, auto_renewal, renewal_threshold, certificate_id,
@@ -172,7 +171,7 @@ func (h *SSLAPIHandler) RunHealthCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cmd := exec.Command("bash", bashArgs...)
+	cmd := exec.Command("bash", bashArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
 	)

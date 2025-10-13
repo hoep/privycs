@@ -96,7 +96,7 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 		return nil, fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
 	}
 
-	data, err := ioutil.ReadFile(configPath)
+	data, err := ioutil.ReadFile(configPath) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file %s: %w", configPath, err)
 	}
@@ -187,7 +187,7 @@ func loadNetworkConstants() ([]string, error) {
 				continue // Skip invalid paths
 			}
 
-			data, err = ioutil.ReadFile(path)
+			data, err = ioutil.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
 			if err == nil {
 				break
 			}

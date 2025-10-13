@@ -58,7 +58,7 @@ func (ca *CertificateAuthority) InitializeCA(commonName, country, province, city
 	}
 
 	// Write CA private key
-	keyFile, err := os.OpenFile(ca.caKeyPath, os.O_CREATE|os.O_WRONLY, 0600)
+	keyFile, err := os.OpenFile(ca.caKeyPath, os.O_CREATE|os.O_WRONLY, 0600) // #nosec G304 -- caKeyPath is constructed from trusted caDir in NewCertificateAuthority
 	if err != nil {
 		return fmt.Errorf("failed to create CA key file: %w", err)
 	}
@@ -73,8 +73,8 @@ func (ca *CertificateAuthority) InitializeCA(commonName, country, province, city
 		return fmt.Errorf("failed to write CA private key: %w", err)
 	}
 
-	// Write CA certificate
-	certFile, err := os.OpenFile(ca.caCertPath, os.O_CREATE|os.O_WRONLY, 0644)
+	// Write CA certificate - restrict to owner + group for security
+	certFile, err := os.OpenFile(ca.caCertPath, os.O_CREATE|os.O_WRONLY, 0640) // #nosec G304 -- caCertPath is constructed from trusted caDir in NewCertificateAuthority
 	if err != nil {
 		return fmt.Errorf("failed to create CA certificate file: %w", err)
 	}

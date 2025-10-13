@@ -1,11 +1,11 @@
 package main
 
 import (
-	"log"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -28,11 +28,10 @@ func NewAPIHandlers(gateway *Gateway) *APIHandlers {
 // HandleConfig returns the runtime configuration for frontend
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *APIHandlers) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (h *APIHandlers) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	// CORS headers are handled by nginx reverse proxy
@@ -53,7 +52,7 @@ func (h *APIHandlers) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var config map[string]interface{}
- if err := json.Unmarshal(configData, &config); err != nil {
+	if err := json.Unmarshal(configData, &config); err != nil {
 		http.Error(w, "Invalid configuration", http.StatusInternalServerError)
 		return
 	}
@@ -111,12 +110,12 @@ func (h *APIHandlers) HandleCommand(w http.ResponseWriter, r *http.Request) {
 		Command map[string]interface{} `json:"command"`
 	}
 
- if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
 		h.sendError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
- if err := h.gateway.SendCommandToAgent(cmd.AgentID, cmd.Command); err != nil {
+	if err := h.gateway.SendCommandToAgent(cmd.AgentID, cmd.Command); err != nil {
 		h.sendError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -169,7 +168,7 @@ func (h *APIHandlers) HandleInterfaces(w http.ResponseWriter, r *http.Request) {
 // sendJSON sends JSON response
 func (h *APIHandlers) sendJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
@@ -259,7 +258,7 @@ func (h *APIHandlers) HandleCertificateStatus(w http.ResponseWriter, r *http.Req
 	if h.gateway.config.TLSEnabled && certFile != "" {
 		// Validate cert file path
 		if err := security.ValidatePath(certFile); err == nil {
-			if certData, err := os.ReadFile(certFile); err == nil {
+			if certData, err := os.ReadFile(certFile); err == nil { // #nosec G304 -- path validated by security.ValidatePath above
 				if block, _ := tls.X509KeyPair(certData, nil); len(block.Certificate) > 0 {
 					if cert, err := x509.ParseCertificate(block.Certificate[0]); err == nil {
 						response["certificate"] = map[string]interface{}{
@@ -287,144 +286,7 @@ func (h *APIHandlers) enableCORS(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 }
 
-// HandleConfigPrivycs returns the full privycs.json configuration
-func (h *APIHandlers) HandleConfigPrivycs(w http.ResponseWriter, r *http.Request) {
-	h.enableCORS(w)
-	if r.Method == "OPTIONS" {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
-	// Read the configuration file
-	configPath := "/home/privycs/projects/privycs/config/privycs.json"
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		h.sendJSON(w, map[string]interface{}{
-			"success": false,
-			"error":   fmt.Sprintf("Failed to read configuration: %v", err),
-		})
-		return
-	}
-
-	// Parse the configuration
-	var config map[string]interface{}
- if err := json.Unmarshal(data, &config); err != nil {
-		h.sendJSON(w, map[string]interface{}{
-			"success": false,
-			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
-		})
-		return
-	}
-
-	h.sendJSON(w, map[string]interface{}{
-		"success": true,
-		"config":  config,
-	})
-}
-
-// HandleConfigPrivycsSystem saves system configuration
-func (h *APIHandlers) HandleConfigPrivycsSystem(w http.ResponseWriter, r *http.Request) {
-	h.enableCORS(w)
-	if r.Method == "OPTIONS" {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
-	// Read the request body
-	var updates map[string]interface{}
- if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
-		h.sendJSON(w, map[string]interface{}{
-			"success": false,
-			"error":   fmt.Sprintf("Invalid request body: %v", err),
-		})
-		return
-	}
-
-	// Read existing configuration
-	configPath := "/home/privycs/projects/privycs/config/privycs.json"
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		h.sendJSON(w, map[string]interface{}{
-			"success": false,
-			"error":   fmt.Sprintf("Failed to read configuration: %v", err),
-		})
-		return
-	}
-
-	var config map[string]interface{}
- if err := json.Unmarshal(data, &config); err != nil {
-		h.sendJSON(w, map[string]interface{}{
-			"success": false,
-			"error":   fmt.Sprintf("Failed to parse configuration: %v", err),
-		})
-		return
-	}
-
-	// Update system configuration
-	if env, ok := updates["environment"]; ok {
-		config["environment"] = env
-	}
-	if sysConfig, ok := updates["system_config"]; ok {
-		config["system_config"] = sysConfig
-	}
-	if logging, ok := updates["logging"]; ok {
-		config["logging"] = logging
-	}
-
-	// Save the updated configuration
- if err := h.saveConfig(configPath, config); err != nil {
-		h.sendJSON(w, map[string]interface{}{
-			"success": false,
-			"error":   fmt.Sprintf("Failed to save configuration: %v", err),
-		})
-		return
-	}
-
-	h.sendJSON(w, map[string]interface{}{
-		"success": true,
-		"message": "System configuration saved successfully",
-	})
-}
-
-// saveConfig saves configuration to file
-func (h *APIHandlers) saveConfig(configPath string, config map[string]interface{}) error {
-	// Validate config path
- if err := security.ValidatePath(configPath); err != nil {
-		return fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
-	}
-
-	// Create a backup
-	backupPath := configPath + ".backup"
-	if data, err := os.ReadFile(configPath); err == nil {
-		// Configuration backup - owner only for security
-		os.WriteFile(backupPath, data, 0600)
-	}
-
-	// Marshal the configuration with indentation
-	data, err := json.MarshalIndent(config, "", "  ")
-	if err != nil {
-		return fmt.Errorf("failed to marshal configuration: %v", err)
-	}
-
-	// Write to a temporary file first
-	tempFile := configPath + ".tmp"
-	// Temporary configuration file - owner only for security
- if err := os.WriteFile(tempFile, data, 0600); err != nil {
-		return fmt.Errorf("failed to write temporary file: %v", err)
-	}
-
-	// Rename the temporary file to the actual configuration file
- if err := os.Rename(tempFile, configPath); err != nil {
-		// Try to restore from backup if rename fails
-		// Validate backup path (it's derived from configPath, so should be safe, but validate anyway)
-		if verr := security.ValidatePath(backupPath); verr == nil {
-			if backupData, berr := os.ReadFile(backupPath); berr == nil {
-				// Configuration restore - owner only for security
-				os.WriteFile(configPath, backupData, 0600)
-			}
-		}
-		return fmt.Errorf("failed to save configuration: %v", err)
-	}
-
-	return nil
-}
+// Configuration handlers moved to gateway_handlers_config.go for better code organization
+// - HandleConfigPrivycs: Reads and returns the entire Privycs configuration
+// - HandleConfigPrivycsSystem: Updates system configuration
+// - saveConfig: Saves configuration to file with backup and atomic write

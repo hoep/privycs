@@ -96,7 +96,7 @@ func (c *WSMetricsCollector) calculatePacketLoss(packetLossData map[string]inter
 
 // calculateRealThroughput calculates actual network throughput delta for WireGuard interfaces
 func (c *WSMetricsCollector) calculateRealThroughput() string {
-	file, err := os.Open("/proc/net/dev")
+	file, err := os.Open("/proc/net/dev") // #nosec G304 -- static system proc path
 	if err != nil {
 		return "0 B/s"
 	}

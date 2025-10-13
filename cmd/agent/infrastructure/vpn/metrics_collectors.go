@@ -26,7 +26,7 @@ func (ws *MetricsWebSocketService) getSystemMetrics() SystemMetrics {
 
 // getCPUMetrics retrieves CPU usage statistics efficiently
 func (ws *MetricsWebSocketService) getCPUMetrics() CPUMetrics {
-	data, err := os.ReadFile("/proc/stat")
+	data, err := os.ReadFile("/proc/stat") // #nosec G304 -- static system proc path
 	if err != nil {
 		return CPUMetrics{
 			Cores:   runtime.NumCPU(),
@@ -100,7 +100,7 @@ func (ws *MetricsWebSocketService) getCPUMetrics() CPUMetrics {
 
 // getMemoryMetrics retrieves memory usage statistics efficiently
 func (ws *MetricsWebSocketService) getMemoryMetrics() MemoryMetrics {
-	data, err := os.ReadFile("/proc/meminfo")
+	data, err := os.ReadFile("/proc/meminfo") // #nosec G304 -- static system proc path
 	if err != nil {
 		return MemoryMetrics{}
 	}
@@ -304,7 +304,7 @@ func (ws *MetricsWebSocketService) getActiveNetworkConnections() int {
 	udpCount := 0
 
 	// Count TCP connections directly from /proc/net/tcp (state 01 = ESTABLISHED)
-	if data, err := os.ReadFile("/proc/net/tcp"); err == nil {
+	if data, err := os.ReadFile("/proc/net/tcp"); err == nil { // #nosec G304 -- static system proc path
 		lines := strings.Split(string(data), "\n")
 		for _, line := range lines[1:] { // Skip header
 			if strings.Contains(line, " 01 ") {
@@ -315,7 +315,7 @@ func (ws *MetricsWebSocketService) getActiveNetworkConnections() int {
 	}
 
 	// Count TCP6 connections if available
-	if data, err := os.ReadFile("/proc/net/tcp6"); err == nil {
+	if data, err := os.ReadFile("/proc/net/tcp6"); err == nil { // #nosec G304 -- static system proc path
 		lines := strings.Split(string(data), "\n")
 		for _, line := range lines[1:] { // Skip header
 			if strings.Contains(line, " 01 ") {
@@ -326,7 +326,7 @@ func (ws *MetricsWebSocketService) getActiveNetworkConnections() int {
 	}
 
 	// Count UDP connections (active sockets)
-	if data, err := os.ReadFile("/proc/net/udp"); err == nil {
+	if data, err := os.ReadFile("/proc/net/udp"); err == nil { // #nosec G304 -- static system proc path
 		lines := strings.Split(string(data), "\n")
 		udpCount = len(lines) - 2 // Subtract header and empty line
 		if udpCount < 0 {

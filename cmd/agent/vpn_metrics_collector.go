@@ -286,7 +286,7 @@ func (v *VPNMetricsCollector) checkConfigChanges() []map[string]interface{} {
 				continue // Skip invalid paths
 			}
 
-			content, err := os.ReadFile(file)
+			content, err := os.ReadFile(file) // #nosec G304 -- path validated by security.ValidatePath above
 			if err == nil {
 				changes = append(changes, map[string]interface{}{
 					"file":     baseName,

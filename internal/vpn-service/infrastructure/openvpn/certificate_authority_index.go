@@ -10,7 +10,7 @@ import (
 
 // getNextSerialNumber gets the next serial number and increments it
 func (ca *CertificateAuthority) getNextSerialNumber() (*big.Int, error) {
-	serialData, err := os.ReadFile(ca.serialPath)
+	serialData, err := os.ReadFile(ca.serialPath) // #nosec G304 -- serialPath is constructed from trusted caDir in NewCertificateAuthority
 	if err != nil {
 		return nil, fmt.Errorf("failed to read serial file: %w", err)
 	}
@@ -37,7 +37,7 @@ func (ca *CertificateAuthority) getNextSerialNumber() (*big.Int, error) {
 func (ca *CertificateAuthority) updateIndexFile(serialNumber, commonName, status string) error {
 	// Read current index
 	var lines []string
-	if data, err := os.ReadFile(ca.indexPath); err == nil {
+	if data, err := os.ReadFile(ca.indexPath); err == nil { // #nosec G304 -- indexPath is constructed from trusted caDir in NewCertificateAuthority
 		lines = strings.Split(string(data), "\n")
 	}
 
@@ -76,7 +76,7 @@ func (ca *CertificateAuthority) updateIndexFile(serialNumber, commonName, status
 
 // countCertificates counts issued and revoked certificates
 func (ca *CertificateAuthority) countCertificates() (int, int) {
-	data, err := os.ReadFile(ca.indexPath)
+	data, err := os.ReadFile(ca.indexPath) // #nosec G304 -- indexPath is constructed from trusted caDir in NewCertificateAuthority
 	if err != nil {
 		return 0, 0
 	}

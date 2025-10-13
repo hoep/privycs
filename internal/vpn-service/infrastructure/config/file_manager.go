@@ -38,7 +38,7 @@ func (f *DefaultFileManager) ReadFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("path validation failed for '%s': %w", path, err)
 	}
 
-	return os.ReadFile(path)
+	return os.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
 }
 
 // RemoveFile removes a file
@@ -69,7 +69,7 @@ func (f *DefaultFileManager) BackupFile(src, dst string) error {
 		return fmt.Errorf("destination path validation failed for '%s': %w", dst, err)
 	}
 
-	srcFile, err := os.Open(src)
+	srcFile, err := os.Open(src) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		return fmt.Errorf("failed to open source file: %w", err)
 	}

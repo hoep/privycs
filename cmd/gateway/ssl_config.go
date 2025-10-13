@@ -198,7 +198,7 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 		return defaultConfig, nil
 	}
 
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		log.Printf("Config file not found at %s, using defaults with environment variables", configPath)
 		return defaultConfig, nil
@@ -237,7 +237,6 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 }
 
 // GetConfiguration retrieves SSL configuration for a domain
-
 
 func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

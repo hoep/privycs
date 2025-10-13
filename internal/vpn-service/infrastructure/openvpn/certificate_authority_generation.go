@@ -76,7 +76,7 @@ func (ca *CertificateAuthority) GenerateServerCertificate(serverName string) (*C
 		return nil, fmt.Errorf("invalid server key path: %w", err)
 	}
 
-	keyFile, err := os.OpenFile(serverKeyPath, os.O_CREATE|os.O_WRONLY, 0600)
+	keyFile, err := os.OpenFile(serverKeyPath, os.O_CREATE|os.O_WRONLY, 0600) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
 		return nil, fmt.Errorf("failed to create server key file: %w", err)
 	}
@@ -99,7 +99,8 @@ func (ca *CertificateAuthority) GenerateServerCertificate(serverName string) (*C
 		return nil, fmt.Errorf("invalid server cert path: %w", err)
 	}
 
-	certFile, err := os.OpenFile(serverCertPath, os.O_CREATE|os.O_WRONLY, 0644)
+	// VPN certificate file - restrict to owner + group for security
+	certFile, err := os.OpenFile(serverCertPath, os.O_CREATE|os.O_WRONLY, 0640) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
 		return nil, fmt.Errorf("failed to create server certificate file: %w", err)
 	}
@@ -205,7 +206,7 @@ func (ca *CertificateAuthority) GenerateClientCertificate(req *ClientCertificate
 		return nil, fmt.Errorf("invalid client key path: %w", err)
 	}
 
-	keyFile, err := os.OpenFile(clientKeyPath, os.O_CREATE|os.O_WRONLY, 0600)
+	keyFile, err := os.OpenFile(clientKeyPath, os.O_CREATE|os.O_WRONLY, 0600) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
 		return nil, fmt.Errorf("failed to create client key file: %w", err)
 	}
@@ -228,7 +229,8 @@ func (ca *CertificateAuthority) GenerateClientCertificate(req *ClientCertificate
 		return nil, fmt.Errorf("invalid client cert path: %w", err)
 	}
 
-	certFile, err := os.OpenFile(clientCertPath, os.O_CREATE|os.O_WRONLY, 0644)
+	// VPN client certificate file - restrict to owner + group for security
+	certFile, err := os.OpenFile(clientCertPath, os.O_CREATE|os.O_WRONLY, 0640) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
 		return nil, fmt.Errorf("failed to create client certificate file: %w", err)
 	}

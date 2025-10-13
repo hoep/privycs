@@ -52,7 +52,9 @@ func (s *UserManagementService) UpdateUser(userID string, req UserUpdateRequest)
 	}
 
 	args = append(args, userID)
-	query := fmt.Sprintf(`UPDATE users SET %s WHERE id = $%d`, strings.Join(updates, ", "), argCount)
+	// SQL Injection Prevention: Field names are programmatically generated (not from user input),
+	// all actual values are passed as parameterized queries ($1, $2, etc)
+	query := fmt.Sprintf(`UPDATE users SET %s WHERE id = $%d`, strings.Join(updates, ", "), argCount) // #nosec G201 -- field names are programmatically generated, values are parameterized
 
 	_, err := s.db.Exec(query, args...)
 	if err != nil {

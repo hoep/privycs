@@ -125,7 +125,7 @@ func (m *DNSManager) getActiveDNSServers(ctx context.Context) ([]string, error) 
 	}
 
 	// Parse resolv.conf
-	content, err := os.ReadFile(m.resolvConfPath)
+	content, err := os.ReadFile(m.resolvConfPath) // #nosec G304 -- resolvConfPath is set in NewDNSManager, typically /etc/resolv.conf
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +135,7 @@ func (m *DNSManager) getActiveDNSServers(ctx context.Context) ([]string, error) 
 
 // getSearchDomains gets currently configured search domains
 func (m *DNSManager) getSearchDomains(ctx context.Context) ([]string, error) {
-	content, err := os.ReadFile(m.resolvConfPath)
+	content, err := os.ReadFile(m.resolvConfPath) // #nosec G304 -- resolvConfPath is set in NewDNSManager, typically /etc/resolv.conf
 	if err != nil {
 		return nil, err
 	}

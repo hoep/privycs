@@ -39,7 +39,7 @@ func (s *Service) GetCertificateStatus(ctx context.Context, req *pb.GetCertifica
 	}
 
 	// Read and parse certificate
-	certData, err := os.ReadFile(certPath)
+	certData, err := os.ReadFile(certPath) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to read certificate: %v", err)
 	}

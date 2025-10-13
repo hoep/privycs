@@ -55,7 +55,7 @@ func (cl *ConfigLoader) LoadFallbackTargets() ([]string, error) {
 		return []string{"8.8.8.8", "1.1.1.1"}, nil
 	}
 
-	data, err := os.ReadFile(file)
+	data, err := os.ReadFile(file) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		// Return default values if file doesn't exist
 		return []string{"8.8.8.8", "1.1.1.1"}, nil
@@ -78,7 +78,7 @@ func (cl *ConfigLoader) LoadGatewayConfig() (*GatewayConfig, error) {
 		return cl.getDefaultGatewayConfig(), nil
 	}
 
-	data, err := os.ReadFile(file)
+	data, err := os.ReadFile(file) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		// Return default configuration
 		return cl.getDefaultGatewayConfig(), nil

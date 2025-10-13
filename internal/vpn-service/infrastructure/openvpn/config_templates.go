@@ -473,7 +473,7 @@ func readFileContent(path string) (string, error) {
 		return "", fmt.Errorf("path validation failed for '%s': %w", path, err)
 	}
 
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		return "", err
 	}

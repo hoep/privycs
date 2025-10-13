@@ -27,7 +27,7 @@ func (c *WSMetricsCollector) collectWgShowData() map[string]interface{} {
 
 // collectInterfaceTraffic collects traffic data from /proc/net/dev for WireGuard interfaces
 func (c *WSMetricsCollector) collectInterfaceTraffic() map[string]interface{} {
-	file, err := os.Open("/proc/net/dev")
+	file, err := os.Open("/proc/net/dev") // #nosec G304 -- static system proc path
 	if err != nil {
 		return map[string]interface{}{"error": err.Error()}
 	}
@@ -118,7 +118,7 @@ func (c *WSMetricsCollector) collectPeerLatencies() map[string]interface{} {
 
 // collectInterfacePacketLoss calculates packet loss for WireGuard interfaces
 func (c *WSMetricsCollector) collectInterfacePacketLoss() map[string]interface{} {
-	file, err := os.Open("/proc/net/dev")
+	file, err := os.Open("/proc/net/dev") // #nosec G304 -- static system proc path
 	if err != nil {
 		return map[string]interface{}{"error": err.Error()}
 	}

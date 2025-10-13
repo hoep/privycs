@@ -43,7 +43,7 @@ func LoadNetworkConfig() (*NetworkConfig, error) {
 		return nil, fmt.Errorf("config path validation failed for '%s': %w", configPath, err)
 	}
 
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		return nil, fmt.Errorf("failed to read network config: %w", err)
 	}

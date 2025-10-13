@@ -44,7 +44,7 @@ func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error 
 
 	// Parse JSON
 	var config map[string]interface{}
- if err := json.Unmarshal(configData, &config); err != nil {
+	if err := json.Unmarshal(configData, &config); err != nil {
 		return fmt.Errorf("failed to parse config JSON: %w", err)
 	}
 
@@ -66,7 +66,7 @@ func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error 
 
 	// Write to file
 	// Configuration with JWT secret - owner only for security
- if err := os.WriteFile(configPath, updatedData, 0600); err != nil {
+	if err := os.WriteFile(configPath, updatedData, 0600); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 
@@ -84,12 +84,12 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 
 	for _, path := range configPaths {
 		// Validate path to prevent directory traversal
-  if err := security.ValidatePath(path); err != nil {
+		if err := security.ValidatePath(path); err != nil {
 			log.Printf("Skipping invalid config path '%s': %v", path, err)
 			continue
 		}
 
-		configData, err = os.ReadFile(path)
+		configData, err = os.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
 		if err == nil {
 			configPath = path
 			break
@@ -102,7 +102,7 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 
 	// Parse JSON
 	var config map[string]interface{}
- if err := json.Unmarshal(configData, &config); err != nil {
+	if err := json.Unmarshal(configData, &config); err != nil {
 		return fmt.Errorf("failed to parse config JSON: %w", err)
 	}
 
@@ -130,7 +130,7 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 	// Create backup before writing
 	backupPath := configPath + ".backup." + time.Now().Format("20060102-150405")
 	// Configuration backup with credentials - owner only for security
- if err := os.WriteFile(backupPath, configData, 0600); err != nil {
+	if err := os.WriteFile(backupPath, configData, 0600); err != nil {
 		log.Printf("WARNING: Failed to create config backup: %v", err)
 	} else {
 		log.Printf("INFO: Configuration backup created: %s", backupPath)
@@ -138,7 +138,7 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 
 	// Write to file
 	// Configuration with database credentials - owner only for security
- if err := os.WriteFile(configPath, updatedData, 0600); err != nil {
+	if err := os.WriteFile(configPath, updatedData, 0600); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 

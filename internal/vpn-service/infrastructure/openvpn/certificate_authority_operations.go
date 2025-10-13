@@ -43,7 +43,7 @@ func (ca *CertificateAuthority) GetCAStatus() (*CAStatus, error) {
 		status.RevokedCerts = revoked
 
 		// Get current serial number
-		if serialData, err := os.ReadFile(ca.serialPath); err == nil {
+		if serialData, err := os.ReadFile(ca.serialPath); err == nil { // #nosec G304 -- serialPath is constructed from trusted caDir in NewCertificateAuthority
 			status.SerialNumber = strings.TrimSpace(string(serialData))
 		}
 	}

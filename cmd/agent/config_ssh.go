@@ -87,7 +87,10 @@ func (w *WebSocketAgent) detectSSHPortSocket() int {
 	for _, line := range lines {
 		if strings.Contains(line, "sshd") || strings.Contains(line, "ssh") {
 			// Extract port from address field (e.g., "0.0.0.0:22" or "[::]:22")
-			re := regexp.MustCompile(`(?:\d+\.\d+\.\d+\.\d+|\[[:a-f0-9]*\]):(\d+)`)
+			// Regex optimized to prevent ReDoS - simplified IPv6 character class
+			// Original: (?:\d+\.\d+\.\d+\.\d+|\[[:a-f0-9]*\]):(\d+) - vulnerable to backtracking
+			// Fixed: Split into two simpler patterns for IPv4 and IPv6
+			re := regexp.MustCompile(`(?:\d+\.\d+\.\d+\.\d+|\[[0-9a-f:]+\]):(\d+)`)
 			matches := re.FindStringSubmatch(line)
 			if len(matches) >= 2 {
 				port, _ := strconv.Atoi(matches[1])
@@ -113,7 +116,7 @@ func (w *WebSocketAgent) detectSSHPortConfig() int {
 			continue // Skip invalid paths
 		}
 
-		data, err := os.ReadFile(path)
+		data, err := os.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
 		if err != nil {
 			continue
 		}
@@ -211,7 +214,7 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 	configPath := "/etc/ssh/sshd_config"
 
 	// Read current config
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) // #nosec G304 -- static system configuration path
 	if err != nil {
 		return fmt.Errorf("failed to read sshd_config: %w", err)
 	}

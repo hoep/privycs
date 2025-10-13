@@ -235,6 +235,9 @@ func (r *PostgreSQLServerMetricRepository) GetTimeSeries(serverID string, metric
 		return nil, fmt.Errorf("unknown metric name: %s", metricName)
 	}
 
+	// SQL Injection Prevention: Column name is validated against whitelist map above
+	// Only predefined column names from columnMap are allowed
+	// #nosec G201 -- column name validated against whitelist map, no user input in SQL structure
 	query := fmt.Sprintf(`
 		SELECT timestamp, %s
 		FROM server_metrics_timeseries

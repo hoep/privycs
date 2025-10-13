@@ -46,7 +46,7 @@ func (sm *ServerManager) updateServerPID(serverName string) {
 	}
 
 	// Try to read PID from PID file
-	if pidData, err := os.ReadFile(instance.PidPath); err == nil {
+	if pidData, err := os.ReadFile(instance.PidPath); err == nil { // #nosec G304 -- PidPath is constructed from trusted pidDir in CreateServer
 		if pid, err := strconv.Atoi(strings.TrimSpace(string(pidData))); err == nil {
 			if sm.isProcessRunning(pid) {
 				instance.PID = pid
@@ -63,7 +63,7 @@ func (sm *ServerManager) updateServerClients(instance *ServerInstance) {
 		return
 	}
 
-	file, err := os.Open(instance.StatusPath)
+	file, err := os.Open(instance.StatusPath) // #nosec G304 -- StatusPath is constructed from trusted logDir in CreateServer
 	if err != nil {
 		return
 	}

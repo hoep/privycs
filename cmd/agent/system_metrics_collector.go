@@ -106,7 +106,7 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 	}
 
 	// System uptime - read directly from /proc/uptime for accuracy
-	uptimeData, err := os.ReadFile("/proc/uptime")
+	uptimeData, err := os.ReadFile("/proc/uptime") // #nosec G304 -- static system proc path
 	if err == nil {
 		// /proc/uptime format: "uptime_seconds idle_seconds"
 		parts := strings.Fields(string(uptimeData))
@@ -126,7 +126,7 @@ func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMe
 // collectStaticSystemInfo collects static system information
 func (c *WSMetricsCollector) collectStaticSystemInfo(metrics *SystemMetrics) {
 	// OS Information from /etc/os-release
-	if osData, err := os.ReadFile("/etc/os-release"); err == nil {
+	if osData, err := os.ReadFile("/etc/os-release"); err == nil { // #nosec G304 -- static system configuration path
 		lines := strings.Split(string(osData), "\n")
 		for _, line := range lines {
 			if strings.HasPrefix(line, "PRETTY_NAME=") {
@@ -138,7 +138,7 @@ func (c *WSMetricsCollector) collectStaticSystemInfo(metrics *SystemMetrics) {
 	}
 
 	// Kernel Version
-	if unameData, err := os.ReadFile("/proc/version"); err == nil {
+	if unameData, err := os.ReadFile("/proc/version"); err == nil { // #nosec G304 -- static system proc path
 		parts := strings.Fields(string(unameData))
 		if len(parts) >= 3 {
 			metrics.KernelVersion = parts[2]
@@ -149,7 +149,7 @@ func (c *WSMetricsCollector) collectStaticSystemInfo(metrics *SystemMetrics) {
 	metrics.Architecture = runtime.GOARCH
 
 	// CPU Information from /proc/cpuinfo
-	if cpuData, err := os.ReadFile("/proc/cpuinfo"); err == nil {
+	if cpuData, err := os.ReadFile("/proc/cpuinfo"); err == nil { // #nosec G304 -- static system proc path
 		lines := strings.Split(string(cpuData), "\n")
 		physicalCores := make(map[string]bool)
 		logicalCores := 0

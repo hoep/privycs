@@ -18,7 +18,7 @@ func (sm *ServerManager) GetServerLogs(ctx context.Context, serverName string, l
 	}
 
 	// Read log file
-	file, err := os.Open(instance.LogPath)
+	file, err := os.Open(instance.LogPath) // #nosec G304 -- LogPath is constructed from trusted logDir in CreateServer
 	if err != nil {
 		return nil, fmt.Errorf("failed to open log file: %w", err)
 	}

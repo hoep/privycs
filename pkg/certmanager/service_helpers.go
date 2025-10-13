@@ -52,7 +52,7 @@ func (s *Service) getCertificateFileInfo(path string) (*pb.CertificateFile, erro
 	}
 
 	// Calculate file hash
-	file, err := os.Open(path)
+	file, err := os.Open(path) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		return nil, err
 	}

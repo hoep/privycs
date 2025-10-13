@@ -307,7 +307,7 @@ func LoadFromJSON(filepath string) (*OAuth2Config, error) {
 		return nil, fmt.Errorf("config path validation failed for '%s': %w", filepath, err)
 	}
 
-	data, err := os.ReadFile(filepath)
+	data, err := os.ReadFile(filepath) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}

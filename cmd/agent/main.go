@@ -250,7 +250,7 @@ func main() {
 	logLevel := logger.INFO // Default to INFO level
 
 	// Try to read log level from config file
-	if configData, err := os.ReadFile("config/privycs.json"); err == nil {
+	if configData, err := os.ReadFile("config/privycs.json"); err == nil { // #nosec G304 -- static configuration path
 		var config map[string]interface{}
 		if err := json.Unmarshal(configData, &config); err == nil {
 			if loggingConfig, ok := config["logging"].(map[string]interface{}); ok {

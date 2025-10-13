@@ -9,7 +9,7 @@ import (
 
 // getInterfaceTrafficBytes reads actual traffic bytes from /proc/net/dev for a specific interface
 func (c *WSMetricsCollector) getInterfaceTrafficBytes(interfaceName string) (uint64, uint64) {
-	file, err := os.Open("/proc/net/dev")
+	file, err := os.Open("/proc/net/dev") // #nosec G304 -- static system proc path
 	if err != nil {
 		return 0, 0
 	}
@@ -32,7 +32,7 @@ func (c *WSMetricsCollector) getInterfaceTrafficBytes(interfaceName string) (uin
 
 // getInterfacePacketLoss calculates packet loss percentage for a specific interface
 func (c *WSMetricsCollector) getInterfacePacketLoss(interfaceName string) float64 {
-	file, err := os.Open("/proc/net/dev")
+	file, err := os.Open("/proc/net/dev") // #nosec G304 -- static system proc path
 	if err != nil {
 		return 0.0
 	}

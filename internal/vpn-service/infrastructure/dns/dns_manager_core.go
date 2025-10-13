@@ -281,7 +281,7 @@ func (m *DNSManager) backupOriginalConfig(ctx context.Context) error {
 		return nil // No resolv.conf to backup
 	}
 
-	content, err := os.ReadFile(m.resolvConfPath)
+	content, err := os.ReadFile(m.resolvConfPath) // #nosec G304 -- resolvConfPath is set in NewDNSManager, typically /etc/resolv.conf
 	if err != nil {
 		return fmt.Errorf("failed to read resolv.conf: %w", err)
 	}

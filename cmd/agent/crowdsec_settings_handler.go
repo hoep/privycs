@@ -65,7 +65,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	log.Printf("[DEBUG] Reading CrowdSec profiles from %s", profilesPath)
 
 	// Read profiles.yaml
-	file, err := os.Open(profilesPath)
+	file, err := os.Open(profilesPath) // #nosec G304 -- static CrowdSec configuration path
 	if err != nil {
 		return fmt.Errorf("failed to open profiles.yaml: %w", err)
 	}

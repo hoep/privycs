@@ -32,7 +32,7 @@ func loadNetworkConstants() ([]string, error) {
 				continue // Skip invalid paths
 			}
 
-			data, err = ioutil.ReadFile(path)
+			data, err = ioutil.ReadFile(path) // #nosec G304 -- path validated by security.ValidatePath above
 			if err == nil {
 				break
 			}
@@ -74,7 +74,7 @@ func loadFallbackGateways() []string {
 				continue // Skip invalid paths
 			}
 
-			if data, err := ioutil.ReadFile(path); err == nil {
+			if data, err := ioutil.ReadFile(path); err == nil { // #nosec G304 -- path validated by security.ValidatePath above
 				var fallbackTargets FallbackTargets
 				if err := json.Unmarshal(data, &fallbackTargets); err == nil && len(fallbackTargets.LatencyGateways) > 0 {
 					return fallbackTargets.LatencyGateways

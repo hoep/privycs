@@ -15,7 +15,6 @@ import (
 
 // GenerateCertificate generates a new SSL certificate
 
-
 func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
@@ -78,7 +77,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	cmd := exec.Command("sudo", cmdArgs...)
+	cmd := exec.Command("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	h.logDeployment(domain, "generation", "in_progress", "info", "Executing certbot command", 50)
 
 	// Execute certificate generation with streaming output
@@ -128,7 +127,7 @@ func (h *SSLAPIHandler) RenewCertificate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	cmd := exec.Command("bash", bashArgs...)
+	cmd := exec.Command("bash", bashArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
 	)
@@ -203,7 +202,7 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	cmd := exec.Command("bash", deployArgs...)
+	cmd := exec.Command("bash", deployArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	cmd.Env = append(os.Environ(),
 		fmt.Sprintf("PRIVYCS_DOMAIN=%s", domain),
 	)
@@ -269,7 +268,7 @@ func (h *SSLAPIHandler) ExportCertificate(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	certData, err := os.ReadFile(certPath)
+	certData, err := os.ReadFile(certPath) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
 		http.Error(w, "Certificate not found", http.StatusNotFound)
 		return

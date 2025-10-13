@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // autoConfigureNginx automatically configures Nginx with SSL termination after certificate generation
@@ -26,13 +28,17 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	// Step 2: Write the configuration to sites-available using dynamic path
 	configPath := filepath.Join(config.SSL.Nginx.SitesAvailable, domain)
 	// Nginx configuration file - owner only, nginx can read via sudo if needed
- if err := os.WriteFile(configPath, []byte(nginxConfig), 0600); err != nil {
+	if err := os.WriteFile(configPath, []byte(nginxConfig), 0600); err != nil {
 		log.Printf("Failed to write Nginx config to %s: %v", configPath, err)
 		// Try with sudo
 		teeArgs := []string{"tee", configPath}
-		cmd := exec.Command("sudo", teeArgs...)
+		if err := security.ValidateArguments(teeArgs); err != nil {
+			log.Printf("Argument validation failed: %v", err)
+			return false
+		}
+		cmd := exec.Command("sudo", teeArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		cmd.Stdin = strings.NewReader(nginxConfig)
-  if err := cmd.Run(); err != nil {
+		if err := cmd.Run(); err != nil {
 			log.Printf("Failed to write Nginx config with sudo: %v", err)
 			return false
 		}
@@ -41,8 +47,12 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	// Step 3: Enable the site (create symlink in sites-enabled) using dynamic path
 	enabledPath := filepath.Join(config.SSL.Nginx.SitesEnabled, domain)
 	lnArgs := []string{"ln", "-sf", configPath, enabledPath}
-	cmd := exec.Command("sudo", lnArgs...)
- if err := cmd.Run(); err != nil {
+	if err := security.ValidateArguments(lnArgs); err != nil {
+		log.Printf("Argument validation failed: %v", err)
+		return false
+	}
+	cmd := exec.Command("sudo", lnArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if err := cmd.Run(); err != nil {
 		log.Printf("Failed to enable Nginx site: %v", err)
 		return false
 	}
@@ -50,7 +60,7 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	// Step 4: Test Nginx configuration
 	testArgs := []string{"nginx", "-t"}
 	cmd = exec.Command("sudo", testArgs...)
- if err := cmd.Run(); err != nil {
+	if err := cmd.Run(); err != nil {
 		log.Printf("Nginx configuration test failed: %v", err)
 		return false
 	}
@@ -58,7 +68,7 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	// Step 5: Reload Nginx to apply changes
 	reloadArgs := []string{"systemctl", "reload", "nginx"}
 	cmd = exec.Command("sudo", reloadArgs...)
- if err := cmd.Run(); err != nil {
+	if err := cmd.Run(); err != nil {
 		log.Printf("Failed to reload Nginx: %v", err)
 		return false
 	}

@@ -17,7 +17,7 @@ func (ca *CertificateAuthority) loadCACertAndKey() (*x509.Certificate, *rsa.Priv
 	}
 
 	// Load CA private key
-	keyData, err := os.ReadFile(ca.caKeyPath)
+	keyData, err := os.ReadFile(ca.caKeyPath) // #nosec G304 -- caKeyPath is constructed from trusted caDir in NewCertificateAuthority
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to read CA private key: %w", err)
 	}
@@ -37,7 +37,7 @@ func (ca *CertificateAuthority) loadCACertAndKey() (*x509.Certificate, *rsa.Priv
 
 // loadCACertificate loads the CA certificate
 func (ca *CertificateAuthority) loadCACertificate() (*x509.Certificate, error) {
-	certData, err := os.ReadFile(ca.caCertPath)
+	certData, err := os.ReadFile(ca.caCertPath) // #nosec G304 -- caCertPath is constructed from trusted caDir in NewCertificateAuthority
 	if err != nil {
 		return nil, fmt.Errorf("failed to read CA certificate: %w", err)
 	}
