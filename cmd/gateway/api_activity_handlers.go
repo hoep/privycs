@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -15,11 +16,10 @@ type ActivityEvent struct {
 	AgentID       string    `json:"agent_id"`       // Always present
 	Timestamp     time.Time `json:"timestamp"`
 	// Peer specific fields
-	PeerKey          string `json:"peer_key,omitempty"`
-	PeerName         string `json:"peer_name,omitempty"`
-	PeerType         string `json:"peer_type,omitempty"`
-	PeerEndpoint     string `json:"peer_endpoint,omitempty"`
-	DisconnectReason string `json:"disconnect_reason,omitempty"`
+	PeerKey      string `json:"peer_key,omitempty"`
+	PeerName     string `json:"peer_name,omitempty"`
+	PeerType     string `json:"peer_type,omitempty"`
+	PeerEndpoint string `json:"peer_endpoint,omitempty"`
 	// Interface specific fields
 	TriggeredBy string `json:"triggered_by,omitempty"`
 	Success     bool   `json:"success,omitempty"`
@@ -30,165 +30,19 @@ type ActivityEvent struct {
 }
 
 // HandleGetActivity returns consolidated activity events from peer_activity_events and interface_control_events
-
-
 func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
-	// Parse query parameters
-	timeRange := r.URL.Query().Get("range") // "1h", "24h", "7d", "all"
-	limitStr := r.URL.Query().Get("limit")
+	timeRange := r.URL.Query().Get("range")
+	limit := parseActivityLimit(r.URL.Query().Get("limit"))
+	timeFilter := calculateActivityTimeFilter(timeRange)
 
-	limit := 50 // default
-	if limitStr != "" {
-		if parsed, err := strconv.Atoi(limitStr); err == nil {
-			limit = parsed
-		}
-	}
+	log.Printf("[DEBUG] Activity API: range=%s, timeFilter=%s, limit=%d", timeRange, timeFilter, limit)
 
-	// Calculate time filter
-	var timeFilter string
-	switch timeRange {
-	case "1h":
-		timeFilter = "NOW() - INTERVAL '1 hour'"
-	case "24h":
-		timeFilter = "NOW() - INTERVAL '24 hours'"
-	case "7d":
-		timeFilter = "NOW() - INTERVAL '7 days'"
-	default:
-		// No time filter for "all"
-		timeFilter = "'1970-01-01'" // Unix epoch
-	}
-
-	// Query combined events from peer, interface, and system activity tables
-	query := `
-		SELECT
-			'interface' as type,
-			event_id,
-			event_type,
-			interface_name,
-			agent_id,
-			event_timestamp,
-			'' as peer_key,
-			'' as peer_name,
-			'other' as peer_type,
-			'' as peer_endpoint,
-			'' as disconnect_reason,
-			triggered_by,
-			success,
-			'' as actor_username,
-			'' as target_name,
-			'info' as severity
-		FROM interface_control_events
-		WHERE event_timestamp >= ` + timeFilter + `
-
-		UNION ALL
-
-		SELECT
-			'peer' as type,
-			pae.event_id,
-			pae.event_type,
-			pae.interface_name,
-			pae.server_id as agent_id,
-			pae.event_timestamp,
-			pae.peer_public_key as peer_key,
-			COALESCE(wp.peer_name, '') as peer_name,
-			COALESCE(wp.peer_type, 'other') as peer_type,
-			pae.peer_endpoint,
-			pae.disconnect_reason,
-			'' as triggered_by,
-			true as success,
-			'' as actor_username,
-			'' as target_name,
-			'info' as severity
-		FROM peer_activity_events pae
-		LEFT JOIN wireguard_peers wp ON pae.peer_public_key = wp.public_key
-		WHERE pae.event_timestamp >= ` + timeFilter + `
-
-		UNION ALL
-
-		SELECT
-			'system' as type,
-			event_id,
-			event_type,
-			COALESCE(target_name, '') as interface_name,
-			COALESCE(actor_id, '') as agent_id,
-			event_timestamp,
-			'' as peer_key,
-			'' as peer_name,
-			'other' as peer_type,
-			'' as peer_endpoint,
-			COALESCE(error_message, '') as disconnect_reason,
-			COALESCE(actor_type, '') as triggered_by,
-			success,
-			COALESCE(actor_username, '') as actor_username,
-			COALESCE(target_name, '') as target_name,
-			COALESCE(severity, 'info') as severity
-		FROM system_activity_events
-		WHERE event_timestamp >= ` + timeFilter + `
-
-		ORDER BY event_timestamp DESC
-		LIMIT $1
-	`
-
-	rows, err := g.dbManager.GetDB().Query(query, limit)
+	events, err := g.queryActivityEvents(timeFilter, limit)
 	if err != nil {
 		http.Error(w, "Failed to query activity events", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
 
-	events := []ActivityEvent{}
-
-	for rows.Next() {
-		var evt ActivityEvent
-		var eventType, triggeredBy, peerKey, peerName, peerType, peerEndpoint, disconnectReason string
-		var actorUsername, targetName, severity string
-		var success bool
-
-		err := rows.Scan(
-			&evt.Type,
-			&evt.ID,
-			&eventType,
-			&evt.InterfaceName,
-			&evt.AgentID,
-			&evt.Timestamp,
-			&peerKey,
-			&peerName,
-			&peerType,
-			&peerEndpoint,
-			&disconnectReason,
-			&triggeredBy,
-			&success,
-			&actorUsername,
-			&targetName,
-			&severity,
-		)
-		if err != nil {
-			continue
-		}
-
-		evt.EventType = eventType
-
-		// Set type-specific fields
-		if evt.Type == "peer" {
-			evt.PeerKey = peerKey
-			evt.PeerName = peerName
-			evt.PeerType = peerType
-			evt.PeerEndpoint = peerEndpoint
-			evt.DisconnectReason = disconnectReason
-		} else if evt.Type == "interface" {
-			evt.TriggeredBy = triggeredBy
-			evt.Success = success
-		} else if evt.Type == "system" {
-			evt.ActorUsername = actorUsername
-			evt.TargetName = targetName
-			evt.Severity = severity
-			evt.Success = success
-		}
-
-		events = append(events, evt)
-	}
-
-	// Return JSON response
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"status": "success",
@@ -196,4 +50,124 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 		"range":  timeRange,
 		"events": events,
 	})
+}
+
+// parseActivityLimit parses limit parameter or returns default
+func parseActivityLimit(limitStr string) int {
+	if limitStr != "" {
+		if parsed, err := strconv.Atoi(limitStr); err == nil {
+			return parsed
+		}
+	}
+	return 50
+}
+
+// calculateActivityTimeFilter converts time range to SQL time filter
+func calculateActivityTimeFilter(timeRange string) string {
+	switch timeRange {
+	case "1h":
+		return "NOW() - INTERVAL '1 hour'"
+	case "24h":
+		return "NOW() - INTERVAL '24 hours'"
+	case "7d":
+		return "NOW() - INTERVAL '7 days'"
+	default:
+		return "'1970-01-01'"
+	}
+}
+
+// queryActivityEvents queries and scans activity events from database
+func (g *Gateway) queryActivityEvents(timeFilter string, limit int) ([]ActivityEvent, error) {
+	query := buildActivityQuery(timeFilter)
+	rows, err := g.dbManager.GetDB().Query(query, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	return scanActivityEvents(rows)
+}
+
+// buildActivityQuery builds SQL query for activity events
+func buildActivityQuery(timeFilter string) string {
+	return `
+		SELECT 'interface' as type, event_id, event_type, interface_name, agent_id, event_timestamp,
+			'' as peer_key, '' as peer_name, 'other' as peer_type, '' as peer_endpoint,
+			triggered_by, success, '' as actor_username, '' as target_name, 'info' as severity
+		FROM interface_control_events WHERE event_timestamp >= ` + timeFilter + `
+		UNION ALL
+		SELECT 'peer' as type, pae.event_id, pae.event_type, pae.interface_name, pae.server_id as agent_id, pae.event_timestamp,
+			pae.peer_public_key as peer_key, COALESCE(wp.peer_name, '') as peer_name, COALESCE(wp.peer_type, 'other') as peer_type,
+			pae.peer_endpoint, '' as triggered_by, true as success,
+			'' as actor_username, '' as target_name, 'info' as severity
+		FROM peer_activity_events pae LEFT JOIN wireguard_peers wp ON pae.peer_public_key = wp.public_key
+		WHERE pae.event_timestamp >= ` + timeFilter + `
+		UNION ALL
+		SELECT 'system' as type, event_id, event_type, COALESCE(target_name, '') as interface_name,
+			COALESCE(actor_id, '') as agent_id, event_timestamp, '' as peer_key, '' as peer_name, 'other' as peer_type,
+			'' as peer_endpoint, COALESCE(actor_type, '') as triggered_by,
+			success, COALESCE(actor_username, '') as actor_username, COALESCE(target_name, '') as target_name,
+			COALESCE(severity, 'info') as severity
+		FROM system_activity_events WHERE event_timestamp >= ` + timeFilter + `
+		ORDER BY event_timestamp DESC LIMIT $1`
+}
+
+// scanActivityEvents scans database rows into ActivityEvent structs
+func scanActivityEvents(rows interface {
+	Next() bool
+	Scan(...interface{}) error
+}) ([]ActivityEvent, error) {
+	events := []ActivityEvent{}
+	for rows.Next() {
+		evt, err := scanActivityRow(rows)
+		if err != nil {
+			continue
+		}
+		events = append(events, evt)
+	}
+	return events, nil
+}
+
+// activityRowFields holds scanned database fields for activity event
+type activityRowFields struct {
+	eventType, triggeredBy, peerKey, peerName, peerType, peerEndpoint string
+	actorUsername, targetName, severity                               string
+	success                                                           bool
+}
+
+// scanActivityRow scans single database row into ActivityEvent
+func scanActivityRow(rows interface{ Scan(...interface{}) error }) (ActivityEvent, error) {
+	var evt ActivityEvent
+	var fields activityRowFields
+
+	err := rows.Scan(&evt.Type, &evt.ID, &fields.eventType, &evt.InterfaceName, &evt.AgentID, &evt.Timestamp,
+		&fields.peerKey, &fields.peerName, &fields.peerType, &fields.peerEndpoint,
+		&fields.triggeredBy, &fields.success, &fields.actorUsername, &fields.targetName, &fields.severity)
+
+	if err != nil {
+		return evt, err
+	}
+
+	evt.EventType = fields.eventType
+	setActivityEventTypeFields(&evt, &fields)
+	return evt, nil
+}
+
+// setActivityEventTypeFields sets type-specific fields for activity event
+func setActivityEventTypeFields(evt *ActivityEvent, fields *activityRowFields) {
+	switch evt.Type {
+	case "peer":
+		evt.PeerKey = fields.peerKey
+		evt.PeerName = fields.peerName
+		evt.PeerType = fields.peerType
+		evt.PeerEndpoint = fields.peerEndpoint
+	case "interface":
+		evt.TriggeredBy = fields.triggeredBy
+		evt.Success = fields.success
+	case "system":
+		evt.ActorUsername = fields.actorUsername
+		evt.TargetName = fields.targetName
+		evt.Severity = fields.severity
+		evt.Success = fields.success
+	}
 }

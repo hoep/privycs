@@ -132,7 +132,7 @@ const { connected, connect, disconnect, on } = useWebSocket()
 const loadActivity = async () => {
   isLoading.value = true
   try {
-    const response = await apiRequest(`/api/v1/activity?range=${selectedRange.value}&limit=20`)
+    const response = await apiRequest(`/api/v1/activity?range=${selectedRange.value}&limit=1000`)
     if (response.status === 'success') {
       activities.value = response.events || []
     }
@@ -140,6 +140,25 @@ const loadActivity = async () => {
     console.error('[LiveActivity] Failed to load activity:', error)
   } finally {
     isLoading.value = false
+  }
+}
+
+// Helper function to check if event is within selected time range
+const isWithinTimeRange = (eventTimestamp) => {
+  const now = new Date()
+  const eventTime = new Date(eventTimestamp)
+
+  switch (selectedRange.value) {
+    case '1h':
+      return (now - eventTime) <= (1 * 60 * 60 * 1000)
+    case '24h':
+      return (now - eventTime) <= (24 * 60 * 60 * 1000)
+    case '7d':
+      return (now - eventTime) <= (7 * 24 * 60 * 60 * 1000)
+    case 'all':
+      return true
+    default:
+      return true
   }
 }
 
@@ -159,12 +178,10 @@ const handleInterfaceStatusUpdate = (data) => {
     success: true
   }
 
-  // Add to beginning of list
-  activities.value.unshift(newActivity)
-
-  // Keep only recent 20 events
-  if (activities.value.length > 20) {
-    activities.value = activities.value.slice(0, 20)
+  // Only add to list if within selected time range
+  if (isWithinTimeRange(newActivity.timestamp)) {
+    // Add to beginning of list
+    activities.value.unshift(newActivity)
   }
 }
 
@@ -185,12 +202,10 @@ const handlePeerActivityUpdate = (data) => {
     timestamp: new Date(data.timestamp * 1000),
   }
 
-  // Add to beginning of list
-  activities.value.unshift(newActivity)
-
-  // Keep only recent 20 events
-  if (activities.value.length > 20) {
-    activities.value = activities.value.slice(0, 20)
+  // Only add to list if within selected time range
+  if (isWithinTimeRange(newActivity.timestamp)) {
+    // Add to beginning of list
+    activities.value.unshift(newActivity)
   }
 }
 
@@ -213,12 +228,10 @@ const handleSystemActivityUpdate = (data) => {
     success: data.success
   }
 
-  // Add to beginning of list
-  activities.value.unshift(newActivity)
-
-  // Keep only recent 20 events
-  if (activities.value.length > 20) {
-    activities.value = activities.value.slice(0, 20)
+  // Only add to list if within selected time range
+  if (isWithinTimeRange(newActivity.timestamp)) {
+    // Add to beginning of list
+    activities.value.unshift(newActivity)
   }
 }
 
@@ -241,12 +254,10 @@ const handleSecurityBanCreated = (data) => {
     severity: 'warning'
   }
 
-  // Add to beginning of list
-  activities.value.unshift(newActivity)
-
-  // Keep only recent 20 events
-  if (activities.value.length > 20) {
-    activities.value = activities.value.slice(0, 20)
+  // Only add to list if within selected time range
+  if (isWithinTimeRange(newActivity.timestamp)) {
+    // Add to beginning of list
+    activities.value.unshift(newActivity)
   }
 }
 
@@ -266,12 +277,10 @@ const handleSecurityBanExpired = (data) => {
     severity: 'info'
   }
 
-  // Add to beginning of list
-  activities.value.unshift(newActivity)
-
-  // Keep only recent 20 events
-  if (activities.value.length > 20) {
-    activities.value = activities.value.slice(0, 20)
+  // Only add to list if within selected time range
+  if (isWithinTimeRange(newActivity.timestamp)) {
+    // Add to beginning of list
+    activities.value.unshift(newActivity)
   }
 }
 

@@ -132,9 +132,18 @@
           const storedTheme = localStorage.getItem('privycs-theme');
 
           if (storedTheme) {
-            // Use stored theme preference
-            const theme = JSON.parse(storedTheme);
-            if (theme.currentMode === 'dark') {
+            // Handle both JSON object format and plain string format
+            let isDark = false;
+            try {
+              // Try parsing as JSON object
+              const theme = JSON.parse(storedTheme);
+              isDark = theme.currentMode === 'dark';
+            } catch {
+              // If JSON parsing fails, treat as plain string
+              isDark = storedTheme === 'dark';
+            }
+
+            if (isDark) {
               document.documentElement.classList.add('dark');
             }
           } else {

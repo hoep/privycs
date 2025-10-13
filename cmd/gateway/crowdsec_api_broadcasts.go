@@ -27,7 +27,7 @@ func (g *Gateway) ExpireDecisionsPeriodically() {
 			}
 
 			// Expire the decisions
-   if err := repo.ExpireDecisions(); err != nil {
+			if err := repo.ExpireDecisions(); err != nil {
 				log.Printf("ERROR: Failed to expire CrowdSec decisions: %v", err)
 			} else {
 				log.Printf("DEBUG: CrowdSec decisions expiration check completed")
@@ -49,6 +49,14 @@ func (g *Gateway) ExpireDecisionsPeriodically() {
 
 // broadcastSecurityBanCreated broadcasts new ban creation to frontend clients
 func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
+	ipAddress := decision.IPAddress.String()
+
+	// State-Change-Detection: Check if IP is already banned
+	if g.isIPAlreadyBanned(ipAddress) {
+		log.Printf("[DEBUG] Suppressed duplicate security_ban_created for IP %s (already banned)", ipAddress)
+		return
+	}
+
 	// Get scenario description (short)
 	scenarioDesc := "security violation"
 	if decision.Scenario != nil && *decision.Scenario != "" {
@@ -62,27 +70,27 @@ func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
 		EventTimestamp: time.Now(),
 		ActorType:      "agent",
 		ActorID:        decision.AgentID,
-		TargetType:     "ip_address",
-		TargetID:       decision.IPAddress.String(),
-		TargetName:     decision.IPAddress.String(),
+		TargetID:       ipAddress,
+		TargetName:     ipAddress,
 		Severity:       "warning",
 		Success:        true,
 		Metadata: map[string]interface{}{
-			"ip_address":    decision.IPAddress.String(),
+			"ip_address":    ipAddress,
 			"scenario":      scenarioDesc,
 			"decision_type": decision.DecisionType,
 			"origin":        decision.Origin,
 		},
 	}
- if err := g.LogSystemEvent(activityEvent); err != nil {
+	if err := g.LogSystemEvent(activityEvent); err != nil {
 		log.Printf("[ERROR] Failed to log security ban created event: %v", err)
+		return
 	}
 
 	// Create broadcast message for Live Activity (real-time)
 	message := map[string]interface{}{
 		"type": "security_ban_created",
 		"data": map[string]interface{}{
-			"ip_address":    decision.IPAddress.String(),
+			"ip_address":    ipAddress,
 			"agent_id":      decision.AgentID,
 			"scenario":      scenarioDesc,
 			"decision_type": decision.DecisionType,
@@ -92,11 +100,35 @@ func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
 	}
 
 	g.BroadcastToFrontendClients(message)
-	log.Printf("[DEBUG] Broadcast security_ban_created: IP %s by %s (%s)", decision.IPAddress, decision.AgentID, scenarioDesc)
+	log.Printf("[DEBUG] Broadcast security_ban_created: IP %s by %s (%s)", ipAddress, decision.AgentID, scenarioDesc)
+}
+
+// isIPAlreadyBanned checks if IP has active ban event (last event was ban_created)
+func (g *Gateway) isIPAlreadyBanned(ipAddress string) bool {
+	var lastEventType string
+	err := g.dbManager.GetDB().QueryRow(`
+		SELECT event_type FROM system_activity_events
+		WHERE target_id = $1 AND event_type IN ('security_ban_created', 'security_ban_expired')
+		ORDER BY event_timestamp DESC LIMIT 1
+	`, ipAddress).Scan(&lastEventType)
+
+	if err != nil {
+		return false
+	}
+
+	return lastEventType == "security_ban_created"
 }
 
 // broadcastSecurityBanExpired broadcasts ban expiration to frontend clients
 func (g *Gateway) broadcastSecurityBanExpired(decision *CrowdSecDecision) {
+	ipAddress := decision.IPAddress.String()
+
+	// State-Change-Detection: Check if IP was actually banned before expiring
+	if !g.wasIPBannedBefore(ipAddress) {
+		log.Printf("[DEBUG] Suppressed security_ban_expired for IP %s (was not banned or already expired)", ipAddress)
+		return
+	}
+
 	// Log to system_activity_events table for persistence
 	activityEvent := &SystemActivityEvent{
 		EventType:      "security_ban_expired",
@@ -104,31 +136,47 @@ func (g *Gateway) broadcastSecurityBanExpired(decision *CrowdSecDecision) {
 		EventTimestamp: time.Now(),
 		ActorType:      "system",
 		ActorID:        decision.AgentID,
-		TargetType:     "ip_address",
-		TargetID:       decision.IPAddress.String(),
-		TargetName:     decision.IPAddress.String(),
+		TargetID:       ipAddress,
+		TargetName:     ipAddress,
 		Severity:       "info",
 		Success:        true,
 		Metadata: map[string]interface{}{
-			"ip_address": decision.IPAddress.String(),
+			"ip_address": ipAddress,
 		},
 	}
- if err := g.LogSystemEvent(activityEvent); err != nil {
+	if err := g.LogSystemEvent(activityEvent); err != nil {
 		log.Printf("[ERROR] Failed to log security ban expired event: %v", err)
+		return
 	}
 
 	// Create broadcast message for Live Activity (real-time)
 	message := map[string]interface{}{
 		"type": "security_ban_expired",
 		"data": map[string]interface{}{
-			"ip_address": decision.IPAddress.String(),
+			"ip_address": ipAddress,
 			"agent_id":   decision.AgentID,
 			"timestamp":  time.Now().Unix(),
 		},
 	}
 
 	g.BroadcastToFrontendClients(message)
-	log.Printf("[DEBUG] Broadcast security_ban_expired: IP %s", decision.IPAddress)
+	log.Printf("[DEBUG] Broadcast security_ban_expired: IP %s", ipAddress)
+}
+
+// wasIPBannedBefore checks if IP had previous ban event (last event was ban_created)
+func (g *Gateway) wasIPBannedBefore(ipAddress string) bool {
+	var lastEventType string
+	err := g.dbManager.GetDB().QueryRow(`
+		SELECT event_type FROM system_activity_events
+		WHERE target_id = $1 AND event_type IN ('security_ban_created', 'security_ban_expired')
+		ORDER BY event_timestamp DESC LIMIT 1
+	`, ipAddress).Scan(&lastEventType)
+
+	if err != nil {
+		return false
+	}
+
+	return lastEventType == "security_ban_created"
 }
 
 // broadcastSecurityAlertCount broadcasts updated alert count to frontend clients
@@ -150,7 +198,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 
 	for rows.Next() {
 		var agentID string
-  if err := rows.Scan(&agentID); err != nil {
+		if err := rows.Scan(&agentID); err != nil {
 			continue
 		}
 

@@ -34,7 +34,7 @@ func (g *Gateway) handleCrowdSecStatusUpdate(agent *AgentConnection, msg Gateway
 		Time:             msg.Timestamp,
 	}
 
- if err := repo.RecordMetrics(metrics); err != nil {
+	if err := repo.RecordMetrics(metrics); err != nil {
 		log.Printf("ERROR: Failed to record CrowdSec status update for agent %s: %v", agentID, err)
 		return
 	}
@@ -59,7 +59,7 @@ func (g *Gateway) handleCrowdSecMetrics(agent *AgentConnection, msg GatewayMessa
 
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
- if err := repo.RecordMetrics(metrics); err != nil {
+	if err := repo.RecordMetrics(metrics); err != nil {
 		log.Printf("[ERROR] Failed to store CrowdSec metrics for agent %s: %v", agentID, err)
 		return
 	}
@@ -85,6 +85,15 @@ func extractMetricsFields(metrics *CrowdSecMetrics, data map[string]interface{})
 
 // extractMetricsIntFields extracts integer metric fields from data map
 func extractMetricsIntFields(metrics *CrowdSecMetrics, data map[string]interface{}) {
+	extractDecisionCounts(metrics, data)
+	extractDecisionOrigins(metrics, data)
+	extractAttackTypes(metrics, data)
+	extractIPSetSizes(metrics, data)
+	extractCounters(metrics, data)
+}
+
+// extractDecisionCounts extracts decision count metrics
+func extractDecisionCounts(metrics *CrowdSecMetrics, data map[string]interface{}) {
 	if val, ok := data["total_decisions"].(float64); ok {
 		metrics.TotalDecisions = int(val)
 	}
@@ -97,12 +106,52 @@ func extractMetricsIntFields(metrics *CrowdSecMetrics, data map[string]interface
 	if val, ok := data["active_throttles"].(float64); ok {
 		metrics.ActiveThrottles = int(val)
 	}
+}
+
+// extractDecisionOrigins extracts decision origin breakdown metrics
+func extractDecisionOrigins(metrics *CrowdSecMetrics, data map[string]interface{}) {
+	if val, ok := data["crowdsec_decisions"].(float64); ok {
+		metrics.CrowdSecDecisions = int(val)
+	}
+	if val, ok := data["manual_decisions"].(float64); ok {
+		metrics.ManualDecisions = int(val)
+	}
+	if val, ok := data["capi_decisions"].(float64); ok {
+		metrics.CapiDecisions = int(val)
+	}
+	if val, ok := data["list_decisions"].(float64); ok {
+		metrics.ListDecisions = int(val)
+	}
+}
+
+// extractAttackTypes extracts attack type scenario metrics
+func extractAttackTypes(metrics *CrowdSecMetrics, data map[string]interface{}) {
+	if val, ok := data["ssh_bruteforce"].(float64); ok {
+		metrics.SSHBruteforce = int(val)
+	}
+	if val, ok := data["http_scan"].(float64); ok {
+		metrics.HTTPScan = int(val)
+	}
+	if val, ok := data["http_exploit"].(float64); ok {
+		metrics.HTTPExploit = int(val)
+	}
+	if val, ok := data["other_scenarios"].(float64); ok {
+		metrics.OtherScenarios = int(val)
+	}
+}
+
+// extractIPSetSizes extracts IPSet size metrics
+func extractIPSetSizes(metrics *CrowdSecMetrics, data map[string]interface{}) {
 	if val, ok := data["ipset_size_v4"].(float64); ok {
 		metrics.IPSetSizeV4 = int(val)
 	}
 	if val, ok := data["ipset_size_v6"].(float64); ok {
 		metrics.IPSetSizeV6 = int(val)
 	}
+}
+
+// extractCounters extracts collection and scenario counters
+func extractCounters(metrics *CrowdSecMetrics, data map[string]interface{}) {
 	if val, ok := data["collections_count"].(float64); ok {
 		metrics.CollectionsCount = int(val)
 	}
@@ -142,7 +191,7 @@ func (g *Gateway) handleCrowdSecAlert(agent *AgentConnection, msg GatewayMessage
 
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
- if err := repo.CreateAlert(alert); err != nil {
+	if err := repo.CreateAlert(alert); err != nil {
 		log.Printf("[ERROR] Failed to store CrowdSec alert for agent %s: %v", agentID, err)
 		return
 	}
@@ -174,7 +223,7 @@ func (g *Gateway) handleCrowdSecDecision(agent *AgentConnection, msg GatewayMess
 
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
- if err := repo.CreateDecision(decision); err != nil {
+	if err := repo.CreateDecision(decision); err != nil {
 		log.Printf("[ERROR] Failed to store CrowdSec decision for agent %s: %v", agentID, err)
 		log.Printf("[ERROR] Decision details - IP: %v, Type: %s, Origin: %s", decision.IPAddress, decision.DecisionType, decision.Origin)
 		return

@@ -20,62 +20,92 @@ func (g *Gateway) handleInterfaceStateChange(agent *AgentConnection, msg Gateway
 		return
 	}
 
-	timestamp := msg.Data["timestamp"]
-	log.Printf("[INFO] gateway: Interface %s state changed to %s on agent %s at %v",
-		interfaceName, state, agent.ID, timestamp)
+	log.Printf("[INFO] gateway: Interface %s state changed to %s on agent %s", interfaceName, state, agent.ID)
 
-	// Map state to database status
-	var newStatus string
-	if state == "up" {
-		newStatus = "active"
-	} else {
-		newStatus = "inactive"
+	newStatus := mapStateToStatus(state)
+
+	// State-Change-Detection: Skip if status unchanged
+	if !g.checkInterfaceStatusChanged(interfaceName, agent.ID, newStatus) {
+		return
 	}
 
-	// Update interface status in database
+	// Update database
+	if !g.updateInterfaceStatusInDB(interfaceName, agent.ID, newStatus) {
+		return
+	}
+
+	// Log event
+	g.logInterfaceStateChangeEvent(interfaceName, agent.ID, state)
+
+	log.Printf("[INFO] gateway: Interface %s status updated to %s", interfaceName, newStatus)
+	g.broadcastInterfaceStatusChange(interfaceName, agent.ID, newStatus, state)
+}
+
+// mapStateToStatus converts interface state to database status
+func mapStateToStatus(state string) string {
+	if state == "up" {
+		return "active"
+	}
+	return "inactive"
+}
+
+// checkInterfaceStatusChanged checks if interface status actually changed
+func (g *Gateway) checkInterfaceStatusChanged(interfaceName, agentID, newStatus string) bool {
+	var currentStatus string
+	err := g.dbManager.GetDB().QueryRow(`
+		SELECT status FROM wireguard_interfaces
+		WHERE interface_name = $1 AND agent_id = $2
+	`, interfaceName, agentID).Scan(&currentStatus)
+
+	if err != nil {
+		log.Printf("[ERROR] gateway: Failed to query interface status for %s: %v", interfaceName, err)
+		return false
+	}
+
+	if currentStatus == newStatus {
+		log.Printf("[DEBUG] gateway: Interface %s status unchanged (%s), skipping duplicate event", interfaceName, currentStatus)
+		return false
+	}
+
+	return true
+}
+
+// updateInterfaceStatusInDB updates interface status in database
+func (g *Gateway) updateInterfaceStatusInDB(interfaceName, agentID, newStatus string) bool {
 	result, err := g.dbManager.GetDB().Exec(`
 		UPDATE wireguard_interfaces
 		SET status = $1, updated_at = NOW()
 		WHERE interface_name = $2 AND agent_id = $3
-	`, newStatus, interfaceName, agent.ID)
+	`, newStatus, interfaceName, agentID)
 
 	if err != nil {
 		log.Printf("[ERROR] gateway: Failed to update interface status for %s: %v", interfaceName, err)
-		return
+		return false
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		log.Printf("[WARN] gateway: No interface found to update for %s on agent %s", interfaceName, agent.ID)
-		return
+		log.Printf("[WARN] gateway: No interface found to update for %s on agent %s", interfaceName, agentID)
+		return false
 	}
 
-	// Log the state change event with timestamp
+	return true
+}
+
+// logInterfaceStateChangeEvent logs interface state change to database
+func (g *Gateway) logInterfaceStateChangeEvent(interfaceName, agentID, state string) {
 	eventID := fmt.Sprintf("state_change_%s_%d", interfaceName, time.Now().UnixNano())
 	eventType := "state_change_" + state
 
-	_, err = g.dbManager.GetDB().Exec(`
+	_, err := g.dbManager.GetDB().Exec(`
 		INSERT INTO interface_control_events (
-			event_id,
-			interface_name,
-			agent_id,
-			event_type,
-			triggered_by,
-			success,
-			error_message
+			event_id, interface_name, agent_id, event_type, triggered_by, success, error_message
 		) VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, eventID, interfaceName, agent.ID, eventType, "system", true, "")
+	`, eventID, interfaceName, agentID, eventType, "system", true, "")
 
 	if err != nil {
 		log.Printf("[ERROR] gateway: Failed to log interface state change event: %v", err)
-	} else {
-		log.Printf("[DEBUG] gateway: Interface state change event logged with ID: %s", eventID)
 	}
-
-	log.Printf("[INFO] gateway: Interface %s status updated to %s (state: %s)", interfaceName, newStatus, state)
-
-	// Broadcast status change to all connected frontend clients for real-time UI update
-	g.broadcastInterfaceStatusChange(interfaceName, agent.ID, newStatus, state)
 }
 
 // broadcastInterfaceStatusChange sends interface status update to all frontend WebSocket clients
