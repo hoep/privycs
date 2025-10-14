@@ -19,13 +19,13 @@
               </div>
             </div>
           </div>
-          <div class="flex items-center space-x-3">
+          <div class="flex items-center space-x-2">
             <button
               @click="refreshAll"
               :disabled="isRefreshing"
-              class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              class="inline-flex items-center px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
             >
-              <ArrowPathIcon :class="['h-4 w-4 mr-2', isRefreshing && 'animate-spin']" />
+              <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
               Refresh
             </button>
           </div>
@@ -551,7 +551,7 @@
                 Historical security events and metrics over time
               </p>
             </div>
-            <div class="flex items-center space-x-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-1">
+            <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
               <button
                 v-for="range in timeRanges"
                 :key="range.value"
@@ -560,7 +560,7 @@
                   selectedTimeRange === range.value
                     ? 'bg-red-600 text-white font-semibold'
                     : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-                  'px-3 py-1.5 text-sm rounded-md transition-all'
+                  'px-2.5 py-1.5 text-xs rounded-md transition-all'
                 ]"
               >
                 {{ range.label }}

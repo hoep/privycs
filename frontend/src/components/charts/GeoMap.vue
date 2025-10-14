@@ -10,9 +10,9 @@
           {{ selectedDataType === 'bans' ? 'Geographic distribution of banned IPs across all agents' : 'Geographic distribution of suspicious IPs across all agents' }}
         </p>
       </div>
-      <div class="flex items-center space-x-3">
+      <div class="flex items-center space-x-2 flex-wrap gap-1.5">
         <!-- Data Type Filter -->
-        <div class="flex items-center space-x-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-1">
+        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
           <button
             v-for="type in dataTypes"
             :key="type.value"
@@ -22,7 +22,7 @@
               selectedDataType === type.value
                 ? 'bg-blue-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-              'px-4 py-1.5 text-sm rounded-md transition-all disabled:opacity-50'
+              'px-3 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
           >
             {{ type.label }}
@@ -30,7 +30,7 @@
         </div>
 
         <!-- Time Range Filter -->
-        <div class="flex items-center space-x-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-1">
+        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
           <button
             v-for="range in timeRanges"
             :key="range.value"
@@ -40,7 +40,40 @@
               selectedTimeRange === range.value
                 ? 'bg-red-600 text-white font-semibold'
                 : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-              'px-3 py-1.5 text-sm rounded-md transition-all disabled:opacity-50'
+              'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
+            ]"
+          >
+            {{ range.label }}
+          </button>
+        </div>
+
+        <!-- Vectors Toggle (only for Alerts) -->
+        <div v-if="selectedDataType === 'alerts'" class="flex items-center bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg px-2.5 py-1.5">
+          <label class="flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              v-model="showAttackVectors"
+              @change="createChart"
+              class="w-3.5 h-3.5 text-red-600 bg-gray-100 border-gray-300 rounded focus:ring-red-500 dark:focus:ring-red-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+            />
+            <span class="ml-1.5 text-xs font-medium text-gray-700 dark:text-gray-300">
+              Vectors
+            </span>
+          </label>
+        </div>
+
+        <!-- Attack Vector Time Range (only when enabled) -->
+        <div v-if="selectedDataType === 'alerts' && showAttackVectors" class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+          <button
+            v-for="range in attackVectorTimeRanges"
+            :key="range.value"
+            @click="selectAttackVectorTimeRange(range.value)"
+            :disabled="isLoading"
+            :class="[
+              attackVectorTimeRange === range.value
+                ? 'bg-orange-600 text-white font-semibold'
+                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+              'px-2.5 py-1.5 text-xs rounded-md transition-all disabled:opacity-50'
             ]"
           >
             {{ range.label }}
@@ -204,6 +237,14 @@ interface GeoBanData {
   ips: string[]
 }
 
+interface AttackVector {
+  from: [number, number] // [longitude, latitude] of attacker
+  to: [number, number]   // [longitude, latitude] of agent
+  attackerIp: string
+  agentId: string
+  timestamp: Date
+}
+
 const props = defineProps<{
   serverId?: string // Optional - if provided, shows data for single server, otherwise all servers
 }>()
@@ -219,6 +260,9 @@ const hasError = ref(false)
 const selectedDataType = ref('bans')
 const selectedTimeRange = ref('1w')
 const geoBanData = ref<GeoBanData[]>([])
+const attackVectors = ref<AttackVector[]>([])
+const showAttackVectors = ref(false) // Default: hidden
+const attackVectorTimeRange = ref('1d') // Default: 1 day
 
 const dataTypes = [
   { label: 'Bans', value: 'bans' },
@@ -231,6 +275,13 @@ const timeRanges = [
   { label: '1W', value: '1w' },
   { label: '1M', value: '1m' },
   { label: '1Y', value: '1y' }
+]
+
+const attackVectorTimeRanges = [
+  { label: '1H', value: '1h' },
+  { label: '1D', value: '1d' },
+  { label: '1W', value: '1w' },
+  { label: '1M', value: '1m' }
 ]
 
 // Computed statistics
@@ -333,6 +384,9 @@ const loadBanData = async () => {
 
     if (selectedDataType.value === 'bans') {
       // Load Bans
+      // Clear attack vectors when showing bans
+      attackVectors.value = []
+
       for (const server of targetServers) {
         try {
           // Load CrowdSec decisions (bans)
@@ -356,12 +410,16 @@ const loadBanData = async () => {
       }
     } else {
       // Load Alerts
+      // Collect alert data for attack vectors (only for 1h timeframe)
+      const alertsForVectors: Array<{ attackerIp: string, agentId: string, agentPublicIp: string, timestamp: Date }> = []
+
       for (const server of targetServers) {
         try {
           // Load CrowdSec alerts
           const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=1000`)
 
           if (response.success && response.alerts) {
+
             response.alerts.forEach((alert: any) => {
               if (!alert.ip_address) return
 
@@ -370,12 +428,77 @@ const loadBanData = async () => {
               if (alertTime && alertTime >= startTime) {
                 const currentCount = ipCounts.get(alert.ip_address) || 0
                 ipCounts.set(alert.ip_address, currentCount + 1)
+
+                // Collect for attack vectors based on selected timeframe
+                let vectorTimeLimit: Date
+                switch (attackVectorTimeRange.value) {
+                  case '1h':
+                    vectorTimeLimit = new Date(now.getTime() - 60 * 60 * 1000)
+                    break
+                  case '1d':
+                    vectorTimeLimit = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+                    break
+                  case '1w':
+                    vectorTimeLimit = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+                    break
+                  case '1m':
+                    vectorTimeLimit = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+                    break
+                  default:
+                    vectorTimeLimit = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+                }
+
+                if (alertTime >= vectorTimeLimit) {
+                  // Try multiple fields for agent IP
+                  const targetIp = server.public_ip || server.publicIp || server.public_ipv4 || server.endpoint || server.host || null
+
+                  if (targetIp) {
+                    alertsForVectors.push({
+                      attackerIp: alert.ip_address,
+                      agentId: server.id,
+                      agentPublicIp: targetIp,
+                      timestamp: alertTime
+                    })
+                  }
+                }
               }
             })
           }
         } catch (error) {
           console.error(`Failed to load alerts for agent ${server.id}:`, error)
         }
+      }
+
+      // Build attack vectors based on selected timeframe
+      if (alertsForVectors.length > 0) {
+        // Collect all IPs that need geolocation (attackers + agents)
+        const attackerIps = [...new Set(alertsForVectors.map(a => a.attackerIp))]
+        const agentIps = [...new Set(alertsForVectors.map(a => a.agentPublicIp))]
+        const allVectorIps = [...attackerIps, ...agentIps]
+
+        // Batch lookup geolocation for all IPs
+        const vectorGeoResults = await batchLookupIPs(allVectorIps)
+
+        // Build attack vectors
+        const vectors: AttackVector[] = []
+        alertsForVectors.forEach(alert => {
+          const attackerGeo = vectorGeoResults.get(alert.attackerIp)
+          const agentGeo = vectorGeoResults.get(alert.agentPublicIp)
+
+          if (attackerGeo && agentGeo && attackerGeo.longitude && attackerGeo.latitude && agentGeo.longitude && agentGeo.latitude) {
+            vectors.push({
+              from: [attackerGeo.longitude, attackerGeo.latitude],
+              to: [agentGeo.longitude, agentGeo.latitude],
+              attackerIp: alert.attackerIp,
+              agentId: alert.agentId,
+              timestamp: alert.timestamp
+            })
+          }
+        })
+
+        attackVectors.value = vectors
+      } else {
+        attackVectors.value = []
       }
     }
 
@@ -567,7 +690,44 @@ const createChart = async () => {
             color: isDark.value ? '#fff' : '#000'
           }
         }
-      }
+      },
+      // Attack Vectors (animated curved lines) - only show when enabled
+      ...(showAttackVectors.value && attackVectors.value.length > 0 ? [{
+        name: 'Attack Vectors',
+        type: 'lines',
+        coordinateSystem: 'geo',
+        zlevel: 2,
+        effect: {
+          show: true,
+          period: 4,
+          trailLength: 0.4,
+          color: '#EF4444',
+          symbolSize: 4,
+          symbol: 'circle',
+          loop: true
+        },
+        lineStyle: {
+          color: '#DC2626',
+          width: 2,
+          opacity: 0.6,
+          curveness: 0.3
+        },
+        emphasis: {
+          lineStyle: {
+            width: 3,
+            opacity: 0.9
+          }
+        },
+        data: attackVectors.value.map(vector => ({
+          coords: [vector.from, vector.to],
+          lineStyle: {
+            color: '#DC2626',
+            width: 2,
+            opacity: 0.6,
+            curveness: 0.3
+          }
+        }))
+      }] : [])
     ]
   }
 
@@ -584,6 +744,13 @@ const selectDataType = async (type: string) => {
 // Time range selection
 const selectTimeRange = async (range: string) => {
   selectedTimeRange.value = range
+  await loadBanData()
+  await createChart()
+}
+
+// Attack vector time range selection
+const selectAttackVectorTimeRange = async (range: string) => {
+  attackVectorTimeRange.value = range
   await loadBanData()
   await createChart()
 }
