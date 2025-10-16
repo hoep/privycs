@@ -180,7 +180,21 @@ export const buildWSUrl = (endpoint) => {
 // Fetch wrapper with error handling and dynamic URL building
 export const apiRequest = async (url, options = {}) => {
   try {
-    const fullUrl = buildApiUrl(url)
+    let fullUrl = buildApiUrl(url)
+
+    // Handle query parameters if provided
+    if (options.params) {
+      const queryParams = new URLSearchParams()
+      Object.entries(options.params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) {
+          queryParams.append(key, value)
+        }
+      })
+      const queryString = queryParams.toString()
+      if (queryString) {
+        fullUrl = `${fullUrl}?${queryString}`
+      }
+    }
 
     // Add JWT token if available
     const token = localStorage.getItem('auth-token')
@@ -195,7 +209,7 @@ export const apiRequest = async (url, options = {}) => {
 
     // Merge options but ensure headers are not overwritten
     // Convert 'data' to 'body' if present (axios-style API)
-    const { headers: optionsHeaders, data: requestData, ...restOptions } = options
+    const { headers: optionsHeaders, data: requestData, params, ...restOptions } = options
     const fetchOptions = {
       ...restOptions,
       headers

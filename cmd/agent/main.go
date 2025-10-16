@@ -29,6 +29,7 @@ type Agent struct {
 	wireguardMonitor  *wireguard.WireGuardMonitor
 	wsAgent           *WebSocketAgent
 	crowdsecReporter  *CrowdSecReporter
+	suricataReporter  *SuricataReporter
 	apiPort           int
 	metricsPort       int
 	monitoringEnabled bool
@@ -128,6 +129,15 @@ func (a *Agent) Start(ctx context.Context) error {
 				log.Printf("[INFO] CrowdSec reporter started (interval: %v)", reportInterval)
 			} else {
 				log.Printf("[DEBUG] CrowdSec not installed, reporter disabled")
+			}
+
+			// Start Suricata reporter (if Suricata is installed)
+			if isSuricataInstalled() {
+				a.suricataReporter = NewSuricataReporter(a.wsAgent)
+				go a.suricataReporter.Start()
+				log.Printf("[INFO] Suricata reporter started")
+			} else {
+				log.Printf("[DEBUG] Suricata not installed, reporter disabled")
 			}
 
 			// Ensure CrowdSec ipset infrastructure (if in ipset mode)

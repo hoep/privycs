@@ -93,18 +93,42 @@
                 <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ stats.bouncerMode || 'N/A' }}</span>
               </div>
               <div>
+                <span class="text-gray-500 dark:text-gray-400">Version:</span>
+                <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ crowdsecVersion || 'Unknown' }}</span>
+                <button
+                  v-if="updateInfo.updateAvailable"
+                  @click="performUpdate"
+                  :disabled="isUpdating"
+                  class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 rounded transition-colors"
+                >
+                  <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdating && 'animate-spin']" />
+                  Update to {{ updateInfo.availableVersion }}
+                </button>
+              </div>
+              <div>
                 <span class="text-gray-500 dark:text-gray-400">Last Update:</span>
                 <span class="ml-2 font-medium text-gray-700 dark:text-gray-300">{{ formatDate(stats.lastUpdate) }}</span>
               </div>
             </div>
-            <button
-              @click="refreshAll"
-              :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
-            >
-              <ArrowPathIcon :class="['h-4 w-4 mr-2', isRefreshing && 'animate-spin']" />
-              Refresh All
-            </button>
+            <div class="flex items-center space-x-2">
+              <button
+                @click="checkForUpdates"
+                :disabled="isCheckingUpdates"
+                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+                title="Check for CrowdSec updates"
+              >
+                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingUpdates && 'animate-spin']" />
+                Check Updates
+              </button>
+              <button
+                @click="refreshAll"
+                :disabled="isRefreshing"
+                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+              >
+                <ArrowPathIcon :class="['h-4 w-4 mr-2', isRefreshing && 'animate-spin']" />
+                Refresh All
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -902,6 +926,15 @@ const showAddBanModal = ref(false)
 const showRemoveModal = ref(false)
 const selectedDecision = ref(null)
 
+// Update management state
+const crowdsecVersion = ref(null)
+const isCheckingUpdates = ref(false)
+const isUpdating = ref(false)
+const updateInfo = ref({
+  updateAvailable: false,
+  availableVersion: null
+})
+
 const stats = ref({
   activeBans: 0,
   totalDecisions: 0,
@@ -1444,6 +1477,52 @@ const deployCrowdSec = async () => {
 }
 
 // ============================================================================
+// CROWDSEC UPDATE MANAGEMENT
+// ============================================================================
+
+// Check for CrowdSec updates
+const checkForUpdates = async () => {
+  isCheckingUpdates.value = true
+  try {
+    const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/check-update`, {
+      method: 'POST'
+    })
+
+    if (data.success) {
+      showToast('Checking for updates...', 'info')
+    } else {
+      throw new Error(data.message || 'Failed to initiate update check')
+    }
+  } catch (error) {
+    console.error('Failed to check for CrowdSec updates:', error)
+    showToast(`Failed to check for updates: ${error.message}`, 'error')
+    isCheckingUpdates.value = false
+  }
+}
+
+// Perform CrowdSec update
+const performUpdate = async () => {
+  isUpdating.value = true
+  try {
+    const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/update`, {
+      method: 'POST'
+    })
+
+    if (data.success) {
+      showToast('CrowdSec update started', 'success')
+      updateInfo.value.updateAvailable = false
+      updateInfo.value.availableVersion = null
+    } else {
+      throw new Error(data.message || 'Failed to initiate update')
+    }
+  } catch (error) {
+    console.error('Failed to update CrowdSec:', error)
+    showToast(`Failed to update: ${error.message}`, 'error')
+    isUpdating.value = false
+  }
+}
+
+// ============================================================================
 // CROWDSEC SETTINGS FUNCTIONS
 // ============================================================================
 
@@ -1549,10 +1628,59 @@ onMounted(async () => {
     }
   })
 
+  // WebSocket listeners for update check results
+  const unsubscribeCheckUpdate = on('crowdsec_check_update_result', (data) => {
+    if (data.agent_id !== props.serverId) return
+
+    isCheckingUpdates.value = false
+    const result = data.result || {}
+
+    if (result.success === false) {
+      showToast(result.error || 'Failed to check for updates', 'error')
+      return
+    }
+
+    const checkResult = result.result || {}
+    crowdsecVersion.value = checkResult.current_version || null
+    updateInfo.value.updateAvailable = checkResult.update_available || false
+    updateInfo.value.availableVersion = checkResult.available_version || null
+
+    if (checkResult.update_available) {
+      showToast(`Update available: ${checkResult.current_version} → ${checkResult.available_version}`, 'success')
+    } else {
+      showToast(`No update available - already on version ${checkResult.current_version || 'latest'}`, 'success')
+    }
+  })
+
+  // WebSocket listeners for update execution results
+  const unsubscribePerformUpdate = on('crowdsec_perform_update_result', (data) => {
+    if (data.agent_id !== props.serverId) return
+
+    isUpdating.value = false
+
+    if (!data.success) {
+      showToast(data.error || 'Failed to update CrowdSec', 'error')
+      return
+    }
+
+    const result = data.result || {}
+    const newVersion = result.new_version || 'unknown'
+    crowdsecVersion.value = newVersion
+
+    showToast(`CrowdSec updated successfully to version ${newVersion}`, 'success')
+
+    // Refresh stats after update
+    setTimeout(() => {
+      loadStats()
+    }, 2000)
+  })
+
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeSuccess()
     unsubscribeError()
+    unsubscribeCheckUpdate()
+    unsubscribePerformUpdate()
   })
 })
 </script>

@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -14,6 +15,7 @@ type BrowserClient struct {
 	gateway       *Gateway
 	authenticated bool
 	clientID      string
+	writeMutex    sync.Mutex  // Protects concurrent writes to WebSocket
 }
 
 // HandleBrowserWebSocket handles WebSocket connections from browsers
@@ -243,6 +245,10 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 		"timestamp": time.Now(),
 		"data":      data,
 	}
+
+	// Protect against concurrent writes to the same WebSocket connection
+	c.writeMutex.Lock()
+	defer c.writeMutex.Unlock()
 
 	// Set write deadline to prevent hanging
  if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {

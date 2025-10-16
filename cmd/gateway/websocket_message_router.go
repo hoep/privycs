@@ -62,6 +62,18 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleCrowdSecDecision(agent, msg)
 	case "crowdsec_settings_update_response":
 		g.handleCrowdSecSettingsUpdateResponse(agent, msg)
+	case "crowdsec_check_update_response":
+		g.handleCrowdSecCheckUpdateResponse(agent, msg)
+	case "crowdsec_perform_update_response":
+		g.handleCrowdSecPerformUpdateResponse(agent, msg)
+	case "suricata_install_progress":
+		g.handleSuricataInstallProgress(agent, msg)
+	case "suricata_status_update":
+		g.handleSuricataStatusUpdate(agent, msg)
+	case "suricata_check_update_response":
+		g.handleSuricataCheckUpdateResponse(agent, msg)
+	case "suricata_check_ruleset_update_response":
+		g.handleSuricataCheckRulesetUpdateResponse(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

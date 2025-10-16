@@ -38,8 +38,21 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 	// Execute command and send response
 	result := w.executeCommand(command, args)
 
+	// Determine response message type based on command
+	responseType := "response"
+	switch command {
+	case "suricata_check_update":
+		responseType = "suricata_check_update_response"
+	case "suricata_check_ruleset_update":
+		responseType = "suricata_check_ruleset_update_response"
+	case "crowdsec_check_update":
+		responseType = "crowdsec_check_update_response"
+	case "crowdsec_perform_update":
+		responseType = "crowdsec_perform_update_response"
+	}
+
 	response := GatewayMessage{
-		Type:      "response",
+		Type:      responseType,
 		AgentID:   w.config.AgentID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{

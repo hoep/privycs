@@ -110,7 +110,10 @@ import {
   ExclamationTriangleIcon,
   InformationCircleIcon,
   ServerIcon,
-  ComputerDesktopIcon
+  ComputerDesktopIcon,
+  ShieldExclamationIcon,
+  ShieldCheckIcon,
+  ExclamationCircleIcon
 } from '@heroicons/vue/24/outline'
 
 // State
@@ -284,8 +287,59 @@ const handleSecurityBanExpired = (data) => {
   }
 }
 
+// Handle Suricata activity updates via WebSocket
+const handleSuricataActivityUpdate = (data) => {
+  console.log('[LiveActivity] Suricata activity update:', data)
+
+  // Create Suricata activity event from WebSocket data
+  const newActivity = {
+    id: `ws_suricata_${Date.now()}_${Math.random()}`,
+    type: data.activity_type || 'security_suricata', // security_suricata, security_autoban, etc.
+    event_type: data.event_type, // suricata_alert, suricata_alert_banned, suricata_auto_ban, etc.
+    interface_name: data.agent_id || '',
+    agent_id: data.agent_id || '',
+    timestamp: new Date(data.event_timestamp * 1000),
+    severity: data.severity || 'info',
+    // Suricata-specific fields
+    src_ip: data.src_ip,
+    dest_ip: data.dest_ip,
+    signature: data.signature,
+    signature_id: data.signature_id,
+    category: data.category,
+    ip_address: data.ip_address, // For auto-ban events
+    action: data.action,
+    auto_ban: data.auto_ban
+  }
+
+  // Only add to list if within selected time range
+  if (isWithinTimeRange(newActivity.timestamp)) {
+    // Add to beginning of list
+    activities.value.unshift(newActivity)
+  }
+}
+
 // Activity helpers
 const getActivityIcon = (type, eventType) => {
+  // Suricata security events
+  if (type === 'security_suricata' || eventType === 'suricata_alert' || eventType === 'suricata_alert_banned') {
+    if (eventType === 'suricata_alert_banned') return ShieldExclamationIcon // Alert with auto-ban
+    return ExclamationCircleIcon // Regular alert
+  }
+
+  // Suricata auto-ban events
+  if (type === 'security_autoban' || eventType === 'suricata_auto_ban') {
+    return ShieldExclamationIcon
+  }
+
+  // Suricata service/deployment events
+  if (eventType && eventType.startsWith('suricata_')) {
+    if (eventType.includes('install') || eventType.includes('deploy')) return ShieldCheckIcon
+    if (eventType.includes('service_start')) return PlayIcon
+    if (eventType.includes('service_stop')) return StopIcon
+    if (eventType.includes('config') || eventType.includes('rules')) return InformationCircleIcon
+    return ShieldCheckIcon
+  }
+
   // Security events (can be type='security' or event_type starting with 'security_')
   if (type === 'security' || eventType === 'security_ban_created' || eventType === 'security_ban_expired') {
     if (eventType === 'ban_created' || eventType === 'security_ban_created') return ExclamationTriangleIcon
@@ -332,6 +386,31 @@ const getActivityIcon = (type, eventType) => {
 }
 
 const getActivityColor = (eventType, severity) => {
+  // Suricata alert events - color by severity
+  if (eventType === 'suricata_alert' || eventType === 'suricata_alert_banned') {
+    if (severity === 'critical') return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+    if (severity === 'high') return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200'
+    if (severity === 'medium') return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200'
+    if (severity === 'low') return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+    return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' // Default for Suricata
+  }
+
+  // Suricata auto-ban events - always red (critical action)
+  if (eventType === 'suricata_auto_ban') {
+    return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+  }
+
+  // Suricata service events - purple theme (Suricata brand color)
+  if (eventType && eventType.startsWith('suricata_')) {
+    if (eventType.includes('success') || eventType.includes('install') || eventType.includes('start')) {
+      return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200'
+    }
+    if (eventType.includes('error') || eventType.includes('failed')) {
+      return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+    }
+    return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200'
+  }
+
   // Security events
   if (eventType === 'ban_created' || eventType === 'security_ban_created') {
     return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
@@ -374,6 +453,37 @@ const getActivityColor = (eventType, severity) => {
 }
 
 const getActivityMessage = (activity) => {
+  // Suricata alert events
+  if (activity.type === 'security_suricata' || activity.event_type === 'suricata_alert' || activity.event_type === 'suricata_alert_banned') {
+    const signature = activity.signature || 'Security threat'
+    const srcIp = activity.src_ip || 'unknown'
+    const autoBan = activity.auto_ban || activity.event_type === 'suricata_alert_banned'
+
+    if (autoBan) {
+      return `${signature} detected from ${srcIp} (auto-banned)`
+    }
+    return `${signature} detected from ${srcIp}`
+  }
+
+  // Suricata auto-ban events
+  if (activity.type === 'security_autoban' || activity.event_type === 'suricata_auto_ban') {
+    const ipAddress = activity.ip_address || activity.src_ip || 'unknown'
+    const signature = activity.signature || 'security threat'
+    return `Auto-banned ${ipAddress} for ${signature}`
+  }
+
+  // Suricata service/deployment events
+  if (activity.event_type && activity.event_type.startsWith('suricata_')) {
+    if (activity.event_type === 'suricata_service_start') return 'Suricata service started'
+    if (activity.event_type === 'suricata_service_stop') return 'Suricata service stopped'
+    if (activity.event_type === 'suricata_service_restart') return 'Suricata service restarted'
+    if (activity.event_type.includes('install')) return 'Suricata installed'
+    if (activity.event_type.includes('config')) return 'Suricata configuration updated'
+    if (activity.event_type.includes('rules')) return 'Suricata rules reloaded'
+    // Format event type (replace underscores with spaces, capitalize first letter)
+    return activity.event_type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+  }
+
   // Security events (can be type='security' from WebSocket or type='system' from DB)
   if (activity.type === 'security' || activity.event_type === 'security_ban_created' || activity.event_type === 'security_ban_expired') {
     if (activity.event_type === 'ban_created' || activity.event_type === 'security_ban_created') {
@@ -494,6 +604,7 @@ onMounted(() => {
   const unsubscribeSystem = on('system_activity_update', handleSystemActivityUpdate)
   const unsubscribeBanCreated = on('security_ban_created', handleSecurityBanCreated)
   const unsubscribeBanExpired = on('security_ban_expired', handleSecurityBanExpired)
+  const unsubscribeSuricata = on('suricata_activity_update', handleSuricataActivityUpdate)
 
   // Cleanup on unmount
   onUnmounted(() => {
@@ -502,6 +613,7 @@ onMounted(() => {
     unsubscribeSystem()
     unsubscribeBanCreated()
     unsubscribeBanExpired()
+    unsubscribeSuricata()
   })
 })
 </script>

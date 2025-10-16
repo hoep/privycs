@@ -144,6 +144,18 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleCrowdSecServiceControl(msg)
 		case "crowdsec_settings_update":
 			w.handleCrowdSecSettingsUpdate(msg.Data)
+		case "suricata_install":
+			w.handleSuricataInstall(msg)
+		case "suricata_start", "suricata_stop", "suricata_restart":
+			w.handleSuricataServiceControl(msg)
+		case "suricata_get_status":
+			w.handleSuricataGetStatus(msg)
+		case "suricata_get_alerts":
+			w.handleSuricataGetAlerts(msg)
+		case "suricata_reload_rules":
+			w.handleSuricataReloadRules(msg)
+		case "suricata_config_update":
+			w.handleSuricataConfigUpdate(msg)
 		default:
 			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
 		}
@@ -218,4 +230,82 @@ func (w *WebSocketAgent) connectionManager() {
 			return
 		}
 	}
+}
+
+// ============================================================================
+// SURICATA MESSAGE HANDLERS
+// ============================================================================
+
+// handleSuricataInstall handles Suricata installation request from gateway
+func (w *WebSocketAgent) handleSuricataInstall(msg GatewayMessage) {
+	log.Printf("[INFO] Received Suricata installation request from gateway")
+
+	// Call the existing suricataInstall function with msg.Data
+	result := w.suricataInstall(msg.Data)
+
+	if !result.Success {
+		log.Printf("[ERROR] Suricata installation failed: %s", result.Error)
+	}
+}
+
+// handleSuricataServiceControl handles Suricata service control (start/stop/restart)
+func (w *WebSocketAgent) handleSuricataServiceControl(msg GatewayMessage) {
+	action := msg.Type // "suricata_start", "suricata_stop", "suricata_restart"
+	log.Printf("[INFO] Received Suricata service control request: %s", action)
+
+	var result *CommandResult
+	switch action {
+	case "suricata_start":
+		result = w.suricataStart(msg.Data)
+	case "suricata_stop":
+		result = w.suricataStop(msg.Data)
+	case "suricata_restart":
+		result = w.suricataRestart(msg.Data)
+	}
+
+	if result != nil && !result.Success {
+		log.Printf("[ERROR] Suricata service control (%s) failed: %s", action, result.Error)
+	}
+}
+
+// handleSuricataGetStatus handles Suricata status query
+func (w *WebSocketAgent) handleSuricataGetStatus(msg GatewayMessage) {
+	log.Printf("[INFO] Received Suricata status query from gateway")
+
+	result := w.suricataGetStatus(msg.Data)
+
+	if !result.Success {
+		log.Printf("[ERROR] Suricata status query failed: %s", result.Error)
+	}
+}
+
+// handleSuricataGetAlerts handles Suricata alerts query
+func (w *WebSocketAgent) handleSuricataGetAlerts(msg GatewayMessage) {
+	log.Printf("[INFO] Received Suricata alerts query from gateway")
+
+	result := w.suricataGetAlerts(msg.Data)
+
+	if !result.Success {
+		log.Printf("[ERROR] Suricata alerts query failed: %s", result.Error)
+	}
+}
+
+// handleSuricataReloadRules handles Suricata rules reload
+func (w *WebSocketAgent) handleSuricataReloadRules(msg GatewayMessage) {
+	log.Printf("[INFO] Received Suricata reload rules request from gateway")
+
+	result := w.suricataReloadRules(msg.Data)
+
+	if !result.Success {
+		log.Printf("[ERROR] Suricata reload rules failed: %s", result.Error)
+	}
+}
+
+// handleSuricataConfigUpdate handles Suricata configuration update
+func (w *WebSocketAgent) handleSuricataConfigUpdate(msg GatewayMessage) {
+	log.Printf("[INFO] Received Suricata config update from gateway")
+
+	// This would call a suricataConfigUpdate function if it exists
+	// For now, just log that we received it
+	log.Printf("[INFO] Suricata config update received (handler not yet implemented)")
 }

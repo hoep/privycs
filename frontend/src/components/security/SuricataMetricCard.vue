@@ -1,0 +1,166 @@
+<template>
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+    <div class="p-6 h-[150px] flex flex-col justify-between">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <div :class="iconBgClass" class="p-2 rounded-lg">
+            <component :is="iconComponent" :class="iconColorClass" class="h-6 w-6" />
+          </div>
+          <div>
+            <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+              {{ title }}
+            </p>
+          </div>
+        </div>
+        <div v-if="trend !== null" class="flex items-center space-x-1 text-xs">
+          <component :is="trendIcon" :class="trendColorClass" class="h-4 w-4" />
+          <span :class="trendColorClass" class="font-medium">{{ Math.abs(trend) }}%</span>
+        </div>
+      </div>
+      <div>
+        <p class="text-4xl font-bold text-gray-900 dark:text-white">
+          {{ formattedValue }}
+        </p>
+        <p v-if="subtitle" class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          {{ subtitle }}
+        </p>
+      </div>
+    </div>
+    <div :class="gradientClass" class="h-1"></div>
+  </div>
+</template>
+
+<script>
+import { computed } from 'vue'
+import {
+  BoltIcon,
+  ExclamationTriangleIcon,
+  CpuChipIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  ChartBarIcon,
+  ArrowTrendingUpIcon,
+  ArrowTrendingDownIcon
+} from '@heroicons/vue/24/outline'
+
+export default {
+  name: 'SuricataMetricCard',
+  components: {
+    BoltIcon,
+    ExclamationTriangleIcon,
+    CpuChipIcon,
+    ServerIcon,
+    ShieldCheckIcon,
+    ChartBarIcon,
+    ArrowTrendingUpIcon,
+    ArrowTrendingDownIcon
+  },
+  props: {
+    title: {
+      type: String,
+      required: true
+    },
+    value: {
+      type: [Number, String],
+      required: true
+    },
+    subtitle: {
+      type: String,
+      default: null
+    },
+    icon: {
+      type: String,
+      default: 'ChartBarIcon'
+    },
+    color: {
+      type: String,
+      default: 'blue',
+      validator: (value) => ['blue', 'green', 'purple', 'orange', 'red', 'yellow'].includes(value)
+    },
+    trend: {
+      type: Number,
+      default: null
+    }
+  },
+  setup(props) {
+    const iconComponent = computed(() => {
+      const iconMap = {
+        BoltIcon,
+        ExclamationTriangleIcon,
+        CpuChipIcon,
+        ServerIcon,
+        ShieldCheckIcon,
+        ChartBarIcon
+      }
+      return iconMap[props.icon] || ChartBarIcon
+    })
+
+    const colorClasses = computed(() => {
+      const colors = {
+        blue: {
+          bg: 'bg-blue-100 dark:bg-blue-900/20',
+          icon: 'text-blue-600 dark:text-blue-400',
+          gradient: 'bg-gradient-to-r from-blue-500 to-blue-600'
+        },
+        green: {
+          bg: 'bg-green-100 dark:bg-green-900/20',
+          icon: 'text-green-600 dark:text-green-400',
+          gradient: 'bg-gradient-to-r from-green-500 to-green-600'
+        },
+        purple: {
+          bg: 'bg-purple-100 dark:bg-purple-900/20',
+          icon: 'text-purple-600 dark:text-purple-400',
+          gradient: 'bg-gradient-to-r from-purple-500 to-purple-600'
+        },
+        orange: {
+          bg: 'bg-orange-100 dark:bg-orange-900/20',
+          icon: 'text-orange-600 dark:text-orange-400',
+          gradient: 'bg-gradient-to-r from-orange-500 to-orange-600'
+        },
+        red: {
+          bg: 'bg-red-100 dark:bg-red-900/20',
+          icon: 'text-red-600 dark:text-red-400',
+          gradient: 'bg-gradient-to-r from-red-500 to-red-600'
+        },
+        yellow: {
+          bg: 'bg-yellow-100 dark:bg-yellow-900/20',
+          icon: 'text-yellow-600 dark:text-yellow-400',
+          gradient: 'bg-gradient-to-r from-yellow-500 to-yellow-600'
+        }
+      }
+      return colors[props.color] || colors.blue
+    })
+
+    const iconBgClass = computed(() => colorClasses.value.bg)
+    const iconColorClass = computed(() => colorClasses.value.icon)
+    const gradientClass = computed(() => colorClasses.value.gradient)
+
+    const trendIcon = computed(() => {
+      if (props.trend === null) return null
+      return props.trend > 0 ? ArrowTrendingUpIcon : ArrowTrendingDownIcon
+    })
+
+    const trendColorClass = computed(() => {
+      if (props.trend === null) return ''
+      return props.trend > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+    })
+
+    const formattedValue = computed(() => {
+      if (typeof props.value === 'number') {
+        return props.value.toLocaleString()
+      }
+      return props.value
+    })
+
+    return {
+      iconComponent,
+      iconBgClass,
+      iconColorClass,
+      gradientClass,
+      trendIcon,
+      trendColorClass,
+      formattedValue
+    }
+  }
+}
+</script>

@@ -1,0 +1,167 @@
+<template>
+  <div
+    class="px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-900/50 cursor-pointer transition-colors"
+    @click="$emit('click', alert)"
+  >
+    <div class="flex items-start space-x-4">
+      <!-- Severity Badge -->
+      <div class="flex-shrink-0">
+        <span
+          :class="severityClasses"
+          class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold"
+        >
+          <component :is="severityIcon" class="h-4 w-4 mr-1" />
+          {{ severityLabel }}
+        </span>
+      </div>
+
+      <!-- Alert Content -->
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between">
+          <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">
+            {{ alert.signature }}
+          </p>
+          <time class="ml-2 flex-shrink-0 text-xs text-gray-500 dark:text-gray-400">
+            {{ formatTime(alert.timestamp) }}
+          </time>
+        </div>
+
+        <div class="mt-1 flex items-center space-x-4 text-sm text-gray-600 dark:text-gray-400">
+          <div class="flex items-center">
+            <span class="font-medium">Source:</span>
+            <span class="ml-1">{{ alert.src_ip }}</span>
+            <span v-if="alert.src_port" class="ml-0.5">:{{ alert.src_port }}</span>
+          </div>
+          <span class="text-gray-300 dark:text-gray-600">→</span>
+          <div class="flex items-center">
+            <span class="font-medium">Dest:</span>
+            <span class="ml-1">{{ alert.dest_ip }}</span>
+            <span v-if="alert.dest_port" class="ml-0.5">:{{ alert.dest_port }}</span>
+          </div>
+          <div v-if="alert.category" class="flex items-center">
+            <span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded text-xs">
+              {{ formatCategory(alert.category) }}
+            </span>
+          </div>
+        </div>
+
+        <div v-if="alert.auto_ban_triggered" class="mt-2">
+          <span class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300">
+            <ShieldExclamationIcon class="h-3 w-3 mr-1" />
+            Auto-ban triggered
+          </span>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="flex items-center space-x-2">
+        <button
+          @click.stop="$emit('ban', alert)"
+          class="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+          title="Ban IP"
+        >
+          <ShieldExclamationIcon class="h-5 w-5" />
+        </button>
+        <button
+          @click.stop="$emit('details', alert)"
+          class="p-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+          title="View Details"
+        >
+          <ChevronRightIcon class="h-5 w-5" />
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import { computed } from 'vue'
+import {
+  ExclamationCircleIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
+  ShieldExclamationIcon,
+  ChevronRightIcon
+} from '@heroicons/vue/24/outline'
+import { formatCategory as formatCategoryHelper } from '@/services/suricataApi'
+
+export default {
+  name: 'SuricataAlertCard',
+  components: {
+    ExclamationCircleIcon,
+    ExclamationTriangleIcon,
+    InformationCircleIcon,
+    ShieldExclamationIcon,
+    ChevronRightIcon
+  },
+  props: {
+    alert: {
+      type: Object,
+      required: true
+    }
+  },
+  emits: ['click', 'ban', 'details'],
+  setup(props) {
+    const severityMap = {
+      critical: {
+        label: 'Critical',
+        classes: 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300',
+        icon: ExclamationCircleIcon
+      },
+      high: {
+        label: 'High',
+        classes: 'bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300',
+        icon: ExclamationTriangleIcon
+      },
+      medium: {
+        label: 'Medium',
+        classes: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300',
+        icon: InformationCircleIcon
+      },
+      low: {
+        label: 'Low',
+        classes: 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300',
+        icon: InformationCircleIcon
+      }
+    }
+
+    const severityInfo = computed(() => {
+      return severityMap[props.alert.severity] || severityMap.medium
+    })
+
+    const severityLabel = computed(() => severityInfo.value.label)
+    const severityClasses = computed(() => severityInfo.value.classes)
+    const severityIcon = computed(() => severityInfo.value.icon)
+
+    const formatTime = (timestamp) => {
+      const date = new Date(timestamp)
+      const now = new Date()
+      const diff = now - date
+
+      if (diff < 60000) {
+        return 'Just now'
+      } else if (diff < 3600000) {
+        const minutes = Math.floor(diff / 60000)
+        return `${minutes}m ago`
+      } else if (diff < 86400000) {
+        const hours = Math.floor(diff / 3600000)
+        return `${hours}h ago`
+      } else {
+        return date.toLocaleString()
+      }
+    }
+
+    const formatCategory = (category) => {
+      return formatCategoryHelper(category)
+    }
+
+    return {
+      severityLabel,
+      severityClasses,
+      severityIcon,
+      formatTime,
+      formatCategory
+    }
+  }
+}
+</script>

@@ -147,4 +147,22 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleUpdateCrowdSecSettings))))).Methods("PUT", "OPTIONS")
+
+	// ========================================================================
+	// CROWDSEC UPDATE MANAGEMENT ENDPOINTS
+	// ========================================================================
+
+	// Check for CrowdSec updates
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/check-update",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCrowdSecCheckUpdate))))).Methods("POST", "OPTIONS")
+
+	// Perform CrowdSec update
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/update",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCrowdSecPerformUpdate))))).Methods("POST", "OPTIONS")
 }

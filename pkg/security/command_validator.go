@@ -58,9 +58,17 @@ var safeCommands = map[string]bool{
 	"cscli":      true,
 	"crowdsec":   true,
 
+	// Suricata IDS/IPS
+	"suricata":        true,
+	"suricata-update": true,
+	"suricatasc":      true,
+
 	// OpenVPN
 	"openvpn":    true,
 	"easy-rsa":   true,
+
+	// Package management (read-only operations)
+	"apt-cache": true,
 
 	// Other system tools
 	"cat":        true,

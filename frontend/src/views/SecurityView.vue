@@ -539,6 +539,151 @@
           </div>
         </div>
 
+        <!-- Intrusion Tab -->
+        <div v-show="activeTab === 'intrusion'">
+          <!-- Section Header -->
+          <div class="mb-6">
+            <div class="flex items-center space-x-3">
+              <div class="p-3 bg-gradient-to-br from-purple-600 to-pink-600 rounded-lg">
+                <ShieldExclamationIcon class="h-8 w-8 text-white" />
+              </div>
+              <div>
+                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
+                  Intrusion Detection System
+                </h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  Suricata IDS/IPS alerts and threat detection across all agents
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alert Statistics Grid -->
+          <div class="mb-8">
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">
+              Alert Statistics (Last 24h)
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <!-- Critical Alerts -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-6 h-[150px] flex flex-col justify-between">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Critical</p>
+                      <p class="mt-3 text-4xl font-bold text-red-600 dark:text-red-400 tabular-nums">
+                        {{ suricataStats.alerts_critical }}
+                      </p>
+                    </div>
+                    <div class="flex-shrink-0 ml-4">
+                      <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                        <ExclamationTriangleIcon class="h-7 w-7 text-red-600 dark:text-red-400" />
+                      </div>
+                    </div>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Highest severity threats</p>
+                </div>
+                <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
+              </div>
+
+              <!-- High Severity Alerts -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-6 h-[150px] flex flex-col justify-between">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">High</p>
+                      <p class="mt-3 text-4xl font-bold text-orange-600 dark:text-orange-400 tabular-nums">
+                        {{ suricataStats.alerts_high }}
+                      </p>
+                    </div>
+                    <div class="flex-shrink-0 ml-4">
+                      <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                        <ExclamationTriangleIcon class="h-7 w-7 text-orange-600 dark:text-orange-400" />
+                      </div>
+                    </div>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">High priority threats</p>
+                </div>
+                <div class="h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
+              </div>
+
+              <!-- Medium Severity Alerts -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-6 h-[150px] flex flex-col justify-between">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Medium</p>
+                      <p class="mt-3 text-4xl font-bold text-yellow-600 dark:text-yellow-400 tabular-nums">
+                        {{ suricataStats.alerts_medium }}
+                      </p>
+                    </div>
+                    <div class="flex-shrink-0 ml-4">
+                      <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
+                        <BellIcon class="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
+                      </div>
+                    </div>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Moderate threats</p>
+                </div>
+                <div class="h-1 bg-gradient-to-r from-yellow-500 to-yellow-600"></div>
+              </div>
+
+              <!-- Low Severity Alerts -->
+              <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+                <div class="p-6 h-[150px] flex flex-col justify-between">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                      <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Low</p>
+                      <p class="mt-3 text-4xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                        {{ suricataStats.alerts_low }}
+                      </p>
+                    </div>
+                    <div class="flex-shrink-0 ml-4">
+                      <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                        <BellIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                      </div>
+                    </div>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Low priority events</p>
+                </div>
+                <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Alerts Stream -->
+          <div v-if="suricataAlerts.length > 0" class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
+            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Recent Alerts</h4>
+                  <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                    Latest {{ suricataAlerts.length }} intrusion detection alerts
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div class="divide-y divide-gray-200 dark:divide-gray-700 max-h-[600px] overflow-y-auto">
+              <SuricataAlertCard
+                v-for="alert in suricataAlerts"
+                :key="alert.alert_id || alert.timestamp"
+                :alert="alert"
+                @click="selectedSuricataAlert = alert"
+              />
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div v-else class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 p-12">
+            <div class="text-center">
+              <ShieldExclamationIcon class="mx-auto h-16 w-16 text-gray-400" />
+              <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">No Alerts Detected</h3>
+              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                Suricata is monitoring your network. Alerts will appear here when threats are detected.
+              </p>
+            </div>
+          </div>
+        </div>
+
         <!-- Analytics Tab -->
         <div v-show="activeTab === 'analytics'">
           <!-- Section Header -->
@@ -1067,7 +1212,8 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
-  TrashIcon
+  TrashIcon,
+  ShieldExclamationIcon
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
@@ -1076,6 +1222,7 @@ import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
 import GeoMap from '@/components/charts/GeoMap.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
+import SuricataAlertCard from '@/components/security/SuricataAlertCard.vue'
 import { useToast } from '@/composables/useToast'
 import { useGeolocation } from '@/composables/useGeolocation'
 
@@ -1129,6 +1276,18 @@ const stats = ref({
 })
 
 const topScenarios = ref([])
+
+// Suricata/Intrusion Detection System data
+const suricataStats = ref({
+  alerts_critical: 0,
+  alerts_high: 0,
+  alerts_medium: 0,
+  alerts_low: 0,
+  total_alerts: 0
+})
+
+const suricataAlerts = ref([])
+const selectedSuricataAlert = ref(null)
 
 // Sorting state for ban tables
 const manualBansSortColumn = ref<string | null>(null)
@@ -1239,6 +1398,7 @@ const securityTabs = computed(() => {
   const tabs = [
     { id: 'metrics', name: 'Metrics' },
     { id: 'bans', name: 'Bans' },
+    { id: 'intrusion', name: 'Intrusion' },
     { id: 'analytics', name: 'Analytics' },
     { id: 'whitelist', name: 'Whitelist' }
   ]
@@ -1472,6 +1632,75 @@ const loadSecurityData = async () => {
   }
 }
 
+// Load Suricata/IDS data from all agents
+const loadSuricataData = async () => {
+  try {
+    if (agents.value.length === 0) {
+      return
+    }
+
+    // Reset stats
+    suricataStats.value = {
+      alerts_critical: 0,
+      alerts_high: 0,
+      alerts_medium: 0,
+      alerts_low: 0,
+      total_alerts: 0
+    }
+
+    const allSuricataAlerts = []
+
+    // Load Suricata data from all agents
+    for (const agent of agents.value) {
+      try {
+        // Load Suricata status (includes alert counts)
+        const statusResponse = await apiRequest(`/api/v1/admin/suricata/status?agent_id=${agent.id}`)
+        if (statusResponse.status === 'success' && statusResponse.data) {
+          const data = statusResponse.data
+
+          // Aggregate alert counts
+          suricataStats.value.alerts_critical += data.alerts_critical || 0
+          suricataStats.value.alerts_high += data.alerts_high || 0
+          suricataStats.value.alerts_medium += data.alerts_medium || 0
+          suricataStats.value.alerts_low += data.alerts_low || 0
+        }
+
+        // Load recent alerts
+        const alertsResponse = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=50`)
+        if (alertsResponse.status === 'success' && alertsResponse.data?.alerts) {
+          // Add agent info to each alert
+          const agentAlerts = alertsResponse.data.alerts.map(alert => ({
+            ...alert,
+            agent_id: agent.id,
+            agent_name: agent.hostname || agent.id
+          }))
+          allSuricataAlerts.push(...agentAlerts)
+        }
+      } catch (error) {
+        console.error(`Failed to load Suricata data for agent ${agent.id}:`, error)
+      }
+    }
+
+    // Calculate total
+    suricataStats.value.total_alerts =
+      suricataStats.value.alerts_critical +
+      suricataStats.value.alerts_high +
+      suricataStats.value.alerts_medium +
+      suricataStats.value.alerts_low
+
+    // Sort alerts by timestamp (newest first)
+    allSuricataAlerts.sort((a, b) => {
+      const aTime = new Date(a.timestamp || a.created_at || 0)
+      const bTime = new Date(b.timestamp || b.created_at || 0)
+      return bTime - aTime
+    })
+
+    suricataAlerts.value = allSuricataAlerts.slice(0, 100) // Show latest 100 alerts
+  } catch (error) {
+    console.error('Failed to load Suricata data:', error)
+  }
+}
+
 // Calculate top attack scenarios
 const calculateTopScenarios = (alertsList) => {
   const scenarioCounts = {}
@@ -1560,7 +1789,7 @@ const peakBans = computed(() => {
 const refreshAll = async () => {
   isRefreshing.value = true
   try {
-    await Promise.all([loadSecurityData(), loadHistory()])
+    await Promise.all([loadSecurityData(), loadSuricataData(), loadHistory()])
   } catch (error) {
     console.error('Failed to refresh security data:', error)
   } finally {
@@ -1795,6 +2024,7 @@ onMounted(async () => {
     // Check geolocation status first
     await checkGeolocationStatus()
     await loadSecurityData()
+    await loadSuricataData()
     await loadHistory()
   } catch (error) {
     console.error('Failed to load security data:', error)

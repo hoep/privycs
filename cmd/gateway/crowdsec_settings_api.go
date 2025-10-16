@@ -282,3 +282,184 @@ func (g *Gateway) broadcastCrowdSecSettingsUpdateError(agentID, errorMsg string)
 	g.BroadcastToFrontendClients(broadcastMsg)
 	log.Printf("[DEBUG] Broadcast crowdsec_settings_update_error to frontend for agent %s", agentID)
 }
+
+// ============================================================================
+// CROWDSEC UPDATE MANAGEMENT
+// ============================================================================
+
+// handleCrowdSecCheckUpdateResponse handles response from agent after checking for updates
+func (g *Gateway) handleCrowdSecCheckUpdateResponse(agent *AgentConnection, msg GatewayMessage) {
+	agentID := agent.ID
+	log.Printf("[INFO] Received check update response from agent %s: %+v", agentID, msg.Data)
+
+	// Broadcast result to frontend
+	broadcastData := map[string]interface{}{
+		"type": "crowdsec_check_update_result",
+		"data": map[string]interface{}{
+			"agent_id": agentID,
+			"result":   msg.Data,
+		},
+	}
+
+	log.Printf("[DEBUG] Broadcasting crowdsec_check_update_result to frontend clients")
+	g.BroadcastToFrontendClients(broadcastData)
+}
+
+// handleCrowdSecPerformUpdateResponse handles response from agent after performing update
+func (g *Gateway) handleCrowdSecPerformUpdateResponse(agent *AgentConnection, msg GatewayMessage) {
+	agentID := agent.ID
+	log.Printf("[INFO] Received perform update response from agent %s: %+v", agentID, msg.Data)
+
+	// Extract response data
+	success, _ := msg.Data["success"].(bool)
+	errorMsg, _ := msg.Data["error"].(string)
+	result, _ := msg.Data["result"].(map[string]interface{})
+
+	if success {
+		newVersion := ""
+		if result != nil {
+			newVersion, _ = result["new_version"].(string)
+		}
+		log.Printf("[SUCCESS] CrowdSec updated successfully on agent %s to version %s", agentID, newVersion)
+	} else {
+		log.Printf("[ERROR] CrowdSec update failed on agent %s: %s", agentID, errorMsg)
+	}
+
+	// Broadcast result to frontend
+	broadcastData := map[string]interface{}{
+		"type": "crowdsec_perform_update_result",
+		"data": map[string]interface{}{
+			"agent_id": agentID,
+			"success":  success,
+			"error":    errorMsg,
+			"result":   result,
+		},
+	}
+
+	log.Printf("[DEBUG] Broadcasting crowdsec_perform_update_result to frontend clients")
+	g.BroadcastToFrontendClients(broadcastData)
+}
+
+// ============================================================================
+// API HANDLERS FOR UPDATE MANAGEMENT
+// ============================================================================
+
+// handleCrowdSecCheckUpdate triggers update check on agent via WebSocket
+func (g *Gateway) handleCrowdSecCheckUpdate(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	log.Printf("[INFO] Checking for CrowdSec updates on agent %s", agentID)
+
+	// Check if agent is connected
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		log.Printf("[ERROR] Agent %s not connected", agentID)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "Agent not connected",
+		})
+		return
+	}
+
+	// Send command to agent via WebSocket
+	requestID := generateRequestID()
+	message := GatewayMessage{
+		Type:      "command",
+		RequestID: requestID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command": "crowdsec_check_update",
+		},
+	}
+
+	agent.mutex.Lock()
+	err := agent.Conn.WriteJSON(message)
+	agent.mutex.Unlock()
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to send check update command to agent %s: %v", agentID, err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "Failed to send command to agent",
+		})
+		return
+	}
+
+	log.Printf("[DEBUG] Sent crowdsec_check_update command to agent %s", agentID)
+
+	// Return success - result will be broadcast via WebSocket
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success":    true,
+		"message":    "Update check initiated",
+		"request_id": requestID,
+	})
+}
+
+// handleCrowdSecPerformUpdate triggers update execution on agent via WebSocket
+func (g *Gateway) handleCrowdSecPerformUpdate(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	log.Printf("[INFO] Performing CrowdSec update on agent %s", agentID)
+
+	// Check if agent is connected
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		log.Printf("[ERROR] Agent %s not connected", agentID)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "Agent not connected",
+		})
+		return
+	}
+
+	// Send command to agent via WebSocket
+	requestID := generateRequestID()
+	message := GatewayMessage{
+		Type:      "command",
+		RequestID: requestID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command": "crowdsec_perform_update",
+		},
+	}
+
+	agent.mutex.Lock()
+	err := agent.Conn.WriteJSON(message)
+	agent.mutex.Unlock()
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to send perform update command to agent %s: %v", agentID, err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "Failed to send command to agent",
+		})
+		return
+	}
+
+	log.Printf("[DEBUG] Sent crowdsec_perform_update command to agent %s", agentID)
+
+	// Return success - result will be broadcast via WebSocket
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success":    true,
+		"message":    "Update initiated",
+		"request_id": requestID,
+	})
+}

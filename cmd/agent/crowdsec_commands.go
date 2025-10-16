@@ -862,3 +862,230 @@ func detectDistribution() string {
 		return distro
 	}
 }
+
+// ============================================================================
+// VERSION AND UPDATE MANAGEMENT
+// ============================================================================
+
+// getCrowdSecVersion retrieves installed CrowdSec version
+func getCrowdSecVersion() string {
+	cmd := exec.Command("crowdsec", "-version")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return "unknown"
+	}
+
+	// Parse version from output: "version: v1.7.1-debian-pragmatic-amd64-259d0f2e"
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "version:") {
+			parts := strings.Split(line, ":")
+			if len(parts) >= 2 {
+				version := strings.TrimSpace(parts[1])
+				// Remove leading 'v' if present
+				version = strings.TrimPrefix(version, "v")
+
+				// Extract only numeric version (e.g., "1.7.1-debian-..." -> "1.7.1")
+				// This ensures we compare only semantic versions, not build metadata
+				if strings.Contains(version, "-") {
+					versionParts := strings.Split(version, "-")
+					version = versionParts[0]
+				}
+
+				return version
+			}
+		}
+	}
+
+	return "unknown"
+}
+
+// crowdsecCheckUpdate checks for available CrowdSec updates
+func (w *WebSocketAgent) crowdsecCheckUpdate(args map[string]interface{}) *CommandResult {
+	log.Printf("[INFO] CrowdSec: Checking for updates")
+
+	if !isCrowdSecInstalled() {
+		return &CommandResult{
+			Success: false,
+			Error:   "CrowdSec is not installed",
+		}
+	}
+
+	currentVersion := getCrowdSecVersion()
+	distro := detectDistribution()
+
+	var availableVersion string
+	var updateAvailable bool
+
+	// Check available version based on distribution
+	switch distro {
+	case "debian":
+		// Use apt-cache policy to check available version
+		cmd := exec.Command("apt-cache", "policy", "crowdsec")
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("Failed to check for updates: %v", err),
+			}
+		}
+
+		availableVersion = parseAvailableVersionFromApt(string(output))
+
+	case "rhel":
+		// Use yum check-update to check available version
+		cmd := exec.Command("yum", "list", "updates", "crowdsec")
+		output, err := cmd.CombinedOutput()
+		// yum returns exit code 0 if updates available, 1 if not
+		if err == nil {
+			availableVersion = parseAvailableVersionFromYum(string(output))
+		} else {
+			// No updates available
+			availableVersion = currentVersion
+		}
+
+	default:
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("Unsupported distribution: %s", distro),
+		}
+	}
+
+	updateAvailable = currentVersion != availableVersion && availableVersion != "unknown" && availableVersion != ""
+
+	log.Printf("[SUCCESS] CrowdSec version check completed (current=%s, available=%s, update_available=%v)",
+		currentVersion, availableVersion, updateAvailable)
+
+	return &CommandResult{
+		Success: true,
+		Error:   "Version check completed",
+		Result: map[string]interface{}{
+			"current_version":   currentVersion,
+			"available_version": availableVersion,
+			"update_available":  updateAvailable,
+		},
+	}
+}
+
+// parseAvailableVersionFromApt parses available version from apt-cache policy output
+func parseAvailableVersionFromApt(output string) string {
+	lines := strings.Split(output, "\n")
+	for i, line := range lines {
+		if strings.Contains(line, "Candidate:") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				version := parts[1]
+				// Remove epoch if present (e.g., "1:1.5.6-1" -> "1.5.6-1")
+				if strings.Contains(version, ":") {
+					versionParts := strings.Split(version, ":")
+					if len(versionParts) == 2 {
+						version = versionParts[1]
+					}
+				}
+				// Remove package suffix (e.g., "1.5.6-1" -> "1.5.6")
+				if strings.Contains(version, "-") {
+					versionParts := strings.Split(version, "-")
+					version = versionParts[0]
+				}
+				return version
+			}
+		}
+		// Also check for "Installed:" line context
+		if i > 0 && strings.Contains(lines[i-1], "Installed:") {
+			continue
+		}
+	}
+	return "unknown"
+}
+
+// parseAvailableVersionFromYum parses available version from yum list updates output
+func parseAvailableVersionFromYum(output string) string {
+	lines := strings.Split(output, "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "crowdsec.") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				version := parts[1]
+				// Remove package suffix
+				if strings.Contains(version, "-") {
+					versionParts := strings.Split(version, "-")
+					version = versionParts[0]
+				}
+				return version
+			}
+		}
+	}
+	return "unknown"
+}
+
+// crowdsecPerformUpdate performs CrowdSec package update
+func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *CommandResult {
+	log.Printf("[INFO] CrowdSec: Starting update")
+
+	if !isCrowdSecInstalled() {
+		return &CommandResult{
+			Success: false,
+			Error:   "CrowdSec is not installed",
+		}
+	}
+
+	distro := detectDistribution()
+	var cmd *exec.Cmd
+
+	switch distro {
+	case "debian":
+		// Update CrowdSec on Debian/Ubuntu
+		cmd = exec.Command("sudo", "apt-get", "update")
+		if err := cmd.Run(); err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("Failed to update package list: %v", err),
+			}
+		}
+
+		cmd = exec.Command("sudo", "apt-get", "install", "--only-upgrade", "-y", "crowdsec", "crowdsec-firewall-bouncer-iptables")
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("Failed to upgrade CrowdSec: %v - %s", err, string(output)),
+			}
+		}
+
+	case "rhel":
+		// Update CrowdSec on RedHat/CentOS
+		cmd = exec.Command("sudo", "yum", "update", "-y", "crowdsec", "crowdsec-firewall-bouncer-iptables")
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			return &CommandResult{
+				Success: false,
+				Error:   fmt.Sprintf("Failed to upgrade CrowdSec: %v - %s", err, string(output)),
+			}
+		}
+
+	default:
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("Unsupported distribution: %s", distro),
+		}
+	}
+
+	// Restart CrowdSec service to apply update
+	cmd = exec.Command("sudo", "systemctl", "restart", "crowdsec")
+	if err := cmd.Run(); err != nil {
+		log.Printf("[WARN] Failed to restart CrowdSec service: %v", err)
+	}
+
+	// Get new version
+	newVersion := getCrowdSecVersion()
+
+	log.Printf("[SUCCESS] CrowdSec updated successfully (new version: %s)", newVersion)
+
+	return &CommandResult{
+		Success: true,
+		Error:   "CrowdSec updated successfully",
+		Result: map[string]interface{}{
+			"new_version": newVersion,
+		},
+	}
+}

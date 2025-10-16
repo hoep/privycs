@@ -1,0 +1,711 @@
+<template>
+  <div class="space-y-6">
+    <!-- Loading State -->
+    <div v-if="isLoading" class="flex items-center justify-center py-12">
+      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+    </div>
+
+    <template v-else>
+      <!-- Suricata Status Header -->
+      <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-4">
+              <div class="p-3 bg-white/10 backdrop-blur-sm rounded-lg">
+                <ShieldExclamationIcon class="h-8 w-8 text-white" />
+              </div>
+              <div>
+                <h3 class="text-xl font-bold text-white">Suricata IDS/IPS</h3>
+                <p class="text-sm text-purple-100">Deep packet inspection with signature-based threat detection</p>
+              </div>
+            </div>
+            <div class="flex items-center space-x-3">
+              <!-- Service Status Badge -->
+              <span
+                :class="[
+                  status.service_running
+                    ? 'bg-green-400/20 text-green-100 ring-2 ring-green-400'
+                    : 'bg-gray-400/20 text-gray-100 ring-2 ring-gray-400',
+                  'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold backdrop-blur-sm'
+                ]"
+              >
+                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="status.service_running ? 'bg-green-300' : 'bg-gray-300'"></span>
+                {{ status.service_running ? 'Service Active' : 'Service Inactive' }}
+              </span>
+
+              <!-- Service Control Buttons -->
+              <div class="flex items-center space-x-2">
+                <!-- Deploy Button -->
+                <button
+                  v-if="!status.installed"
+                  @click="openDeploymentModal"
+                  :disabled="isDeploying"
+                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 disabled:from-gray-600 disabled:to-gray-600 rounded-lg shadow-lg transition-all transform hover:scale-105"
+                >
+                  <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
+                  {{ isDeploying ? 'Deploying...' : 'Deploy Suricata' }}
+                </button>
+
+                <!-- Service Control Buttons -->
+                <template v-if="status.installed">
+                  <button
+                    v-if="!status.service_running"
+                    @click="serviceControl('start')"
+                    :disabled="isControlling"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-green-600 hover:bg-green-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                  >
+                    <PlayIcon class="h-4 w-4 mr-1" />
+                    Start
+                  </button>
+                  <button
+                    v-if="status.service_running"
+                    @click="serviceControl('stop')"
+                    :disabled="isControlling"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                  >
+                    <StopIcon class="h-4 w-4 mr-1" />
+                    Stop
+                  </button>
+                  <button
+                    @click="serviceControl('restart')"
+                    :disabled="isControlling"
+                    class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-600 rounded-lg transition-colors"
+                  >
+                    <ArrowPathIcon :class="['h-4 w-4 mr-1', isControlling && 'animate-spin']" />
+                    Restart
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Service Info -->
+        <div class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between text-sm">
+            <div class="flex items-center space-x-6">
+              <div>
+                <span class="text-gray-500 dark:text-gray-400">Mode:</span>
+                <span class="ml-2 font-semibold text-gray-900 dark:text-white uppercase">{{ status.mode || 'N/A' }}</span>
+              </div>
+              <div>
+                <span class="text-gray-500 dark:text-gray-400">Interface:</span>
+                <span class="ml-2 font-medium text-gray-700 dark:text-gray-300">{{ status.interface || 'N/A' }}</span>
+              </div>
+              <div>
+                <span class="text-gray-500 dark:text-gray-400">Engine Version:</span>
+                <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.version || 'Unknown' }}</span>
+                <button
+                  v-if="updateInfo.engine.updateAvailable"
+                  @click="performEngineUpdate"
+                  :disabled="isUpdatingEngine"
+                  class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 rounded transition-colors"
+                >
+                  <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingEngine && 'animate-spin']" />
+                  Update to {{ updateInfo.engine.availableVersion }}
+                </button>
+              </div>
+              <div>
+                <span class="text-gray-500 dark:text-gray-400">Ruleset Version:</span>
+                <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.ruleset_version || 'Unknown' }}</span>
+                <button
+                  v-if="updateInfo.ruleset.updateAvailable"
+                  @click="performRulesetUpdate"
+                  :disabled="isUpdatingRuleset"
+                  class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 rounded transition-colors"
+                >
+                  <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingRuleset && 'animate-spin']" />
+                  Update Available
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button
+                @click="checkEngineUpdates"
+                :disabled="isCheckingEngineUpdates"
+                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+                title="Check for Suricata engine updates"
+              >
+                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingEngineUpdates && 'animate-spin']" />
+                Check Engine Updates
+              </button>
+              <button
+                @click="checkRulesetUpdates"
+                :disabled="isCheckingRulesetUpdates"
+                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+                title="Check for ruleset updates"
+              >
+                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingRulesetUpdates && 'animate-spin']" />
+                Check Ruleset Updates
+              </button>
+              <button
+                @click="refreshStatus"
+                :disabled="isRefreshing"
+                class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 rounded-lg transition-colors"
+              >
+                <ArrowPathIcon :class="['h-4 w-4 mr-1.5', isRefreshing && 'animate-spin']" />
+                Refresh
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Metrics Grid -->
+      <div v-if="status.installed && status.service_running" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <SuricataMetricCard
+          title="Packets/sec"
+          :value="status.packets_per_second"
+          icon="BoltIcon"
+          color="blue"
+          :trend="null"
+        />
+        <SuricataMetricCard
+          title="Drop Rate"
+          :value="`${status.drop_rate}%`"
+          icon="ExclamationTriangleIcon"
+          color="orange"
+          :trend="null"
+        />
+        <SuricataMetricCard
+          title="CPU Usage"
+          :value="`${status.cpu_usage}%`"
+          icon="CpuChipIcon"
+          color="green"
+          :trend="null"
+        />
+        <SuricataMetricCard
+          title="Memory"
+          :value="`${status.memory_usage_mb} MB`"
+          icon="ServerIcon"
+          color="purple"
+          :trend="null"
+        />
+      </div>
+
+      <!-- Version & Updates Section -->
+      <div v-if="status.installed" class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Version & Updates</h4>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Manage Suricata engine and threat detection rules</p>
+        </div>
+        <div class="p-6 space-y-4">
+          <!-- Suricata Engine -->
+          <div class="flex items-center justify-between">
+            <div class="flex-1">
+              <div class="text-sm font-medium text-gray-700 dark:text-gray-300">Suricata Engine</div>
+              <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                Installed: {{ status.version || 'Unknown' }}
+                <span v-if="updateInfo.engine.availableVersion" class="ml-2 text-green-600 dark:text-green-400">
+                  → {{ updateInfo.engine.availableVersion }} available
+                </span>
+              </div>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button
+                @click="checkEngineUpdates"
+                :disabled="isCheckingEngineUpdates"
+                class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 rounded-lg transition-colors"
+              >
+                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingEngineUpdates && 'animate-spin']" />
+                Check Updates
+              </button>
+              <button
+                @click="performEngineUpdate"
+                :disabled="!updateInfo.engine.updateAvailable || isUpdatingEngine"
+                class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg transition-colors"
+              >
+                <ArrowDownTrayIcon :class="['h-4 w-4 mr-2', isUpdatingEngine && 'animate-bounce']" />
+                {{ isUpdatingEngine ? 'Updating...' : 'Update Engine' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Threat Detection Rules -->
+          <div class="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
+            <div class="flex-1">
+              <div class="text-sm font-medium text-gray-700 dark:text-gray-300">Threat Detection Rules</div>
+              <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                ET Open Ruleset: {{ status.ruleset_version || 'Unknown' }}
+                <span class="ml-2">
+                  ({{ status.rules_loaded || 0 }} rules loaded)
+                </span>
+                <span v-if="updateInfo.ruleset.updateAvailable" class="ml-2 text-green-600 dark:text-green-400">
+                  Update available
+                </span>
+              </div>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button
+                @click="checkRulesetUpdates"
+                :disabled="isCheckingRulesetUpdates"
+                class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 rounded-lg transition-colors"
+              >
+                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingRulesetUpdates && 'animate-spin']" />
+                Check Updates
+              </button>
+              <button
+                @click="performRulesetUpdate"
+                :disabled="!updateInfo.ruleset.updateAvailable || isUpdatingRuleset"
+                class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 rounded-lg transition-colors"
+              >
+                <ArrowDownTrayIcon :class="['h-4 w-4 mr-2', isUpdatingRuleset && 'animate-bounce']" />
+                {{ isUpdatingRuleset ? 'Downloading...' : 'Download Rulesets' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Configuration Section -->
+      <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Auto-Ban Configuration</h4>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Configure automatic IP banning based on alert severity</p>
+        </div>
+        <div class="p-6 space-y-6">
+          <!-- Auto-Ban Enable -->
+          <div class="flex items-center justify-between">
+            <div>
+              <label class="text-sm font-medium text-gray-900 dark:text-white">Enable Auto-Ban</label>
+              <p class="text-sm text-gray-500 dark:text-gray-400">Automatically ban IPs triggering alerts</p>
+            </div>
+            <button
+              @click="config.auto_ban_enabled = !config.auto_ban_enabled"
+              :class="[
+                config.auto_ban_enabled ? 'bg-purple-600' : 'bg-gray-200 dark:bg-gray-700',
+                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-purple-600 focus:ring-offset-2'
+              ]"
+            >
+              <span
+                :class="[
+                  config.auto_ban_enabled ? 'translate-x-5' : 'translate-x-0',
+                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                ]"
+              />
+            </button>
+          </div>
+
+          <!-- Severity-based Auto-Ban -->
+          <div v-if="config.auto_ban_enabled" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Critical -->
+              <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                <div>
+                  <span class="text-sm font-medium text-gray-900 dark:text-white">Critical Alerts</span>
+                  <input
+                    v-model="config.ban_duration_critical"
+                    type="text"
+                    placeholder="168h"
+                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                  />
+                </div>
+                <input type="checkbox" v-model="config.auto_ban_critical" class="h-4 w-4 text-purple-600 rounded" />
+              </div>
+
+              <!-- High -->
+              <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                <div>
+                  <span class="text-sm font-medium text-gray-900 dark:text-white">High Severity</span>
+                  <input
+                    v-model="config.ban_duration_high"
+                    type="text"
+                    placeholder="24h"
+                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                  />
+                </div>
+                <input type="checkbox" v-model="config.auto_ban_high" class="h-4 w-4 text-purple-600 rounded" />
+              </div>
+            </div>
+
+            <!-- Whitelist Respect -->
+            <div class="flex items-center justify-between p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <div>
+                <label class="text-sm font-medium text-gray-900 dark:text-white">Respect CrowdSec Whitelist</label>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Skip auto-ban for whitelisted IPs</p>
+              </div>
+              <input type="checkbox" v-model="config.respect_crowdsec_whitelist" class="h-4 w-4 text-purple-600 rounded" />
+            </div>
+
+            <!-- Save Button -->
+            <div class="flex justify-end">
+              <button
+                @click="saveConfiguration"
+                :disabled="isSaving"
+                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 rounded-lg transition-colors"
+              >
+                <CheckIcon class="h-4 w-4 mr-2" />
+                {{ isSaving ? 'Saving...' : 'Save Configuration' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Deployment Modal -->
+    <SuricataDeploymentModal
+      v-if="showDeploymentModal"
+      :server-id="serverId"
+      @close="showDeploymentModal = false"
+      @deployed="handleDeployed"
+    />
+
+    <!-- Alert Detail Modal -->
+    <SuricataAlertDetailModal
+      v-if="selectedAlert"
+      :alert="selectedAlert"
+      :server-id="serverId"
+      @close="selectedAlert = null"
+    />
+  </div>
+</template>
+
+<script>
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
+import {
+  ShieldExclamationIcon,
+  ArrowPathIcon,
+  ArrowDownTrayIcon,
+  PlayIcon,
+  StopIcon,
+  CheckIcon,
+  BoltIcon,
+  ExclamationTriangleIcon,
+  CpuChipIcon,
+  ServerIcon
+} from '@heroicons/vue/24/outline'
+import SuricataMetricCard from '@/components/security/SuricataMetricCard.vue'
+import SuricataDeploymentModal from '@/components/security/SuricataDeploymentModal.vue'
+import {
+  getSuricataStatus,
+  controlSuricataService,
+  updateSuricataConfig
+} from '@/services/suricataApi'
+import { useToast } from '@/composables/useToast'
+import { useWebSocket } from '@/composables/useWebSocket'
+import { apiRequest } from '@/config/api'
+
+export default {
+  name: 'SuricataConfig',
+  components: {
+    ShieldExclamationIcon,
+    ArrowPathIcon,
+    ArrowDownTrayIcon,
+    PlayIcon,
+    StopIcon,
+    CheckIcon,
+    SuricataMetricCard,
+    SuricataDeploymentModal
+  },
+  props: {
+    serverId: {
+      type: String,
+      required: true
+    }
+  },
+  setup(props) {
+    const route = useRoute()
+    const { showToast } = useToast()
+    const { on } = useWebSocket()
+
+    const isLoading = ref(true)
+    const isRefreshing = ref(false)
+    const isControlling = ref(false)
+    const isDeploying = ref(false)
+    const isSaving = ref(false)
+    const showDeploymentModal = ref(false)
+    const isCheckingEngineUpdates = ref(false)
+    const isCheckingRulesetUpdates = ref(false)
+    const isUpdatingEngine = ref(false)
+    const isUpdatingRuleset = ref(false)
+
+    const updateInfo = ref({
+      engine: {
+        updateAvailable: false,
+        availableVersion: null
+      },
+      ruleset: {
+        updateAvailable: false
+      }
+    })
+
+    const status = ref({
+      installed: false,
+      service_running: false,
+      version: null,
+      ruleset_version: null,
+      interface: null,
+      home_net: null,
+      mode: 'ids',
+      packets_per_second: 0,
+      drop_rate: 0,
+      cpu_usage: 0,
+      memory_usage_mb: 0,
+      rules_loaded: 0,
+      rules_enabled: 0,
+      alerts_critical: 0,
+      alerts_high: 0,
+      alerts_medium: 0,
+      alerts_low: 0
+    })
+
+    const config = ref({
+      auto_ban_enabled: false,
+      auto_ban_critical: true,
+      auto_ban_high: true,
+      auto_ban_medium: false,
+      auto_ban_low: false,
+      ban_duration_critical: '168h',
+      ban_duration_high: '24h',
+      ban_duration_medium: '4h',
+      ban_duration_low: '1h',
+      respect_crowdsec_whitelist: true
+    })
+
+    const fetchStatus = async () => {
+      try {
+        const response = await getSuricataStatus(props.serverId)
+        if (response.status === 'success') {
+          status.value = { ...status.value, ...response.data }
+
+          // Load config from backend if available
+          if (response.data.config) {
+            config.value = {
+              ...config.value,
+              ...response.data.config
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch Suricata status:', error)
+        showToast('Failed to load Suricata status', 'error')
+      }
+    }
+
+    const refreshStatus = async () => {
+      isRefreshing.value = true
+      try {
+        await fetchStatus()
+        showToast('Status refreshed successfully', 'success')
+      } finally {
+        isRefreshing.value = false
+      }
+    }
+
+    const serviceControl = async (action) => {
+      isControlling.value = true
+      try {
+        const response = await controlSuricataService(props.serverId, action)
+        if (response.status === 'success') {
+          showToast(`Service ${action}ed successfully`, 'success')
+          setTimeout(() => fetchStatus(), 2000)
+        }
+      } catch (error) {
+        showToast(`Failed to ${action} service`, 'error')
+      } finally {
+        isControlling.value = false
+      }
+    }
+
+    const openDeploymentModal = () => {
+      showDeploymentModal.value = true
+    }
+
+    const handleDeployed = () => {
+      showDeploymentModal.value = false
+      fetchStatus()
+      showToast('Suricata deployed successfully', 'success')
+    }
+
+    const saveConfiguration = async () => {
+      isSaving.value = true
+      try {
+        const response = await updateSuricataConfig(props.serverId, config.value)
+        if (response.status === 'success') {
+          showToast('Configuration saved successfully', 'success')
+        }
+      } catch (error) {
+        showToast('Failed to save configuration', 'error')
+      } finally {
+        isSaving.value = false
+      }
+    }
+
+    // WebSocket subscriptions
+    const unsubscribeStatus = on('suricata_status_update', (data) => {
+      if (data.agent_id === props.serverId) {
+        status.value = { ...status.value, ...data }
+      }
+    })
+
+    onMounted(async () => {
+      isLoading.value = true
+      try {
+        await fetchStatus()
+      } finally {
+        isLoading.value = false
+      }
+
+      // WebSocket listeners for update check results
+      on('suricata_check_update_result', (data) => {
+        if (data.agent_id !== props.serverId) return
+
+        isCheckingEngineUpdates.value = false
+        const result = data.result || {}
+
+        if (result.success === false) {
+          showToast(result.error || 'Failed to check for updates', 'error')
+          return
+        }
+
+        const checkResult = result.result || {}
+        updateInfo.value.engine.updateAvailable = checkResult.update_available || false
+        updateInfo.value.engine.availableVersion = checkResult.available_version || null
+
+        if (checkResult.update_available) {
+          showToast(`Update available: ${checkResult.current_version} → ${checkResult.available_version}`, 'success')
+        } else {
+          showToast(`No update available - already on version ${checkResult.current_version || 'latest'}`, 'success')
+        }
+      })
+
+      on('suricata_check_ruleset_update_result', (data) => {
+        if (data.agent_id !== props.serverId) return
+
+        isCheckingRulesetUpdates.value = false
+        const result = data.result || {}
+
+        if (result.success === false) {
+          showToast(result.error || 'Failed to check ruleset updates', 'error')
+          return
+        }
+
+        const checkResult = result.result || {}
+        updateInfo.value.ruleset.updateAvailable = checkResult.update_available || false
+
+        if (checkResult.update_available) {
+          showToast(`Ruleset update available - current: ${checkResult.current_version || 'unknown'}`, 'success')
+        } else {
+          showToast(`No ruleset update available - current: ${checkResult.current_version || 'up to date'}`, 'success')
+        }
+      })
+    })
+
+    // Check for Suricata engine updates
+    const checkEngineUpdates = async () => {
+      isCheckingEngineUpdates.value = true
+      try {
+        const response = await apiRequest(`/api/v1/admin/suricata/check-update?agent_id=${props.serverId}`)
+        if (response.status !== 'success') {
+          showToast('Failed to send check update command', 'error')
+          isCheckingEngineUpdates.value = false
+        }
+        // Result will be received via WebSocket
+      } catch (error) {
+        console.error('Failed to check for updates:', error)
+        showToast(`Failed to check for updates: ${error.message}`, 'error')
+        isCheckingEngineUpdates.value = false
+      }
+    }
+
+    // Check for ruleset updates
+    const checkRulesetUpdates = async () => {
+      isCheckingRulesetUpdates.value = true
+      try {
+        const response = await apiRequest(`/api/v1/admin/suricata/check-ruleset-update?agent_id=${props.serverId}`)
+        if (response.status !== 'success') {
+          showToast('Failed to send check ruleset update command', 'error')
+          isCheckingRulesetUpdates.value = false
+        }
+        // Result will be received via WebSocket
+      } catch (error) {
+        console.error('Failed to check ruleset updates:', error)
+        showToast(`Failed to check ruleset updates: ${error.message}`, 'error')
+        isCheckingRulesetUpdates.value = false
+      }
+    }
+
+    // Perform Suricata engine update
+    const performEngineUpdate = async () => {
+      isUpdatingEngine.value = true
+      try {
+        const response = await apiRequest('/api/v1/admin/suricata/update', {
+          method: 'POST',
+          body: JSON.stringify({ agent_id: props.serverId })
+        })
+        if (response.status === 'success') {
+          showToast('Suricata engine update started', 'success')
+          // Reset update info
+          updateInfo.value.engine.updateAvailable = false
+          updateInfo.value.engine.availableVersion = null
+          // Refresh status after delay
+          setTimeout(async () => {
+            await refreshStatus()
+          }, 5000)
+        }
+      } catch (error) {
+        console.error('Failed to update Suricata:', error)
+        showToast(`Failed to update engine: ${error.message}`, 'error')
+      } finally {
+        isUpdatingEngine.value = false
+      }
+    }
+
+    // Perform ruleset update
+    const performRulesetUpdate = async () => {
+      isUpdatingRuleset.value = true
+      try {
+        const response = await apiRequest('/api/v1/admin/suricata/update-rules', {
+          method: 'POST',
+          body: JSON.stringify({ agent_id: props.serverId })
+        })
+        if (response.status === 'success') {
+          showToast('Downloading latest ET Open rulesets', 'success')
+          // Reset update info
+          updateInfo.value.ruleset.updateAvailable = false
+          // Refresh status after delay
+          setTimeout(async () => {
+            await refreshStatus()
+          }, 8000)
+        }
+      } catch (error) {
+        console.error('Failed to update rulesets:', error)
+        showToast(`Failed to download rulesets: ${error.message}`, 'error')
+      } finally {
+        isUpdatingRuleset.value = false
+      }
+    }
+
+    onUnmounted(() => {
+      unsubscribeStatus()
+    })
+
+    return {
+      isLoading,
+      isRefreshing,
+      isControlling,
+      isDeploying,
+      isSaving,
+      showDeploymentModal,
+      isCheckingEngineUpdates,
+      isCheckingRulesetUpdates,
+      isUpdatingEngine,
+      isUpdatingRuleset,
+      updateInfo,
+      status,
+      config,
+      refreshStatus,
+      serviceControl,
+      openDeploymentModal,
+      handleDeployed,
+      saveConfiguration,
+      checkEngineUpdates,
+      checkRulesetUpdates,
+      performEngineUpdate,
+      performRulesetUpdate
+    }
+  }
+}
+</script>

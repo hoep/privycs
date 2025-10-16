@@ -39,6 +39,10 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.crowdsecUnblockIP(args)
 	case "crowdsec_deploy":
 		return w.crowdsecDeploy(args)
+	case "crowdsec_check_update":
+		return w.crowdsecCheckUpdate(args)
+	case "crowdsec_perform_update":
+		return w.crowdsecPerformUpdate(args)
 	case "crowdsec_whitelist_sync":
 		// Handle whitelist sync - this is special case handled differently
 		if err := w.handleWhitelistSync(args); err != nil {
@@ -53,6 +57,28 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		}
 	case "detect_public_ip":
 		return w.detectPublicIP(args)
+	case "suricata_install":
+		return w.suricataInstall(args)
+	case "suricata_start":
+		return w.suricataStart(args)
+	case "suricata_stop":
+		return w.suricataStop(args)
+	case "suricata_restart":
+		return w.suricataRestart(args)
+	case "suricata_get_status":
+		return w.suricataGetStatus(args)
+	case "suricata_get_alerts":
+		return w.suricataGetAlerts(args)
+	case "suricata_reload_rules":
+		return w.suricataReloadRules(args)
+	case "suricata_check_update":
+		return w.suricataCheckUpdate(args)
+	case "suricata_update":
+		return w.suricataUpdate(args)
+	case "suricata_check_ruleset_update":
+		return w.suricataCheckRulesetUpdate(args)
+	case "suricata_update_rules":
+		return w.suricataUpdateRules(args)
 	default:
 		return &CommandResult{
 			Success: false,

@@ -57,6 +57,8 @@ type Gateway struct {
 	oauthService *OAuthProviderService
 	emailService *EmailService
 	shutdownCh   chan struct{}
+	// Suricata installation progress streaming
+	suricataSessionManager *SuricataSessionManager
 	// Command response tracking for agent commands
 	pendingCommands      map[string]chan *GatewayMessage
 	pendingCommandsMutex sync.RWMutex

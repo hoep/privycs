@@ -55,11 +55,9 @@
           <CrowdSecConfig :server-id="serverId" />
         </div>
 
-        <!-- Suricata Tab (Placeholder) -->
-        <div v-else-if="activeTab === 'suricata'" class="text-center py-12">
-          <EyeIcon class="mx-auto h-12 w-12 text-gray-400" />
-          <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">Suricata IDS</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Network intrusion detection system - Coming soon</p>
+        <!-- Suricata Tab -->
+        <div v-else-if="activeTab === 'suricata'">
+          <SuricataConfig :server-id="serverId" />
         </div>
 
         <!-- Geo Tab -->
@@ -79,6 +77,7 @@ import {
   GlobeAltIcon
 } from '@heroicons/vue/24/outline'
 import CrowdSecConfig from './security/CrowdSecConfig.vue'
+import SuricataConfig from './security/SuricataConfig.vue'
 import GeoConfig from './security/GeoConfig.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 
@@ -110,7 +109,7 @@ const securityTabs = computed(() => {
       id: 'suricata',
       name: 'Suricata IDS',
       icon: EyeIcon,
-      badge: 'Soon' // Coming soon badge
+      badge: null
     }
   ]
 
