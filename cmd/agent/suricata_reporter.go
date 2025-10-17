@@ -271,6 +271,14 @@ func (r *SuricataReporter) handleAlertEvent(alert map[string]interface{}) {
 	signature := r.extractNestedString(alert, []string{"alert", "signature"})
 	severity := r.extractSeverity(alert)
 
+	// Filter: Only send high and critical alerts to Gateway
+	if severity != "high" && severity != "critical" {
+		// Log locally but don't send to Gateway
+		log.Printf("[ALERT-FILTERED] Suricata: %s (severity=%s, src=%s, dest=%s)",
+			signature, severity, srcIP, destIP)
+		return
+	}
+
 	log.Printf("[ALERT] Suricata: %s (severity=%s, src=%s, dest=%s)",
 		signature, severity, srcIP, destIP)
 
