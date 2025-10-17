@@ -1,0 +1,422 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"time"
+
+	"github.com/hoep/privycs/pkg/security"
+)
+
+// ============================================================================
+// WEBSOCKET AGENT COMMANDS - WIREGUARD INTERFACE MANAGEMENT
+// ============================================================================
+//
+// This file implements WireGuard-specific interface management commands
+// received from the gateway via WebSocket.
+//
+// Supported operations:
+// - updateWireguardConfig: Update interface configuration and restart
+// - addWireguardPeer: Add peer to running interface
+// - removeWireguardPeer: Remove peer from interface
+// - startWireguardInterface: Bring interface up
+// - stopWireguardInterface: Bring interface down
+// - restartWireguardInterface: Full interface restart
+//
+// Security:
+// - All commands validated via security.ValidateCommand()
+// - All arguments validated via security.ValidateArguments()
+// - Interface names validated via security.ValidateInterface()
+// - #nosec annotations document validation
+//
+// Core command routing is in websocket_agent_commands.go
+
+// ============================================================================
+// CONFIGURATION MANAGEMENT
+// ============================================================================
+
+// updateWireguardConfig updates WireGuard interface configuration
+func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *CommandResult {
+	// Validate wg-quick command
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	interfaceName, _ := args["interface"].(string)
+	configContent, _ := args["config"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	if configContent == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "config content required",
+		}
+	}
+
+	// Write config to /etc/wireguard/
+	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
+	// Stop interface if running
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	downArgs := []string{"down", interfaceName}
+	if err := security.ValidateArguments(downArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd.Run()                                    // Ignore errors if interface not running
+
+	// Write new config
+	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write config: %v", err),
+		}
+	}
+
+	// Start interface with new config
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	upArgs := []string{"up", interfaceName}
+	if err := security.ValidateArguments(upArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd = exec.Command("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start interface: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s updated and restarted", interfaceName),
+	}
+}
+
+// ============================================================================
+// PEER MANAGEMENT
+// ============================================================================
+
+// addWireguardPeer adds a peer to existing WireGuard interface
+func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandResult {
+	// Validate wg command
+	if err := security.ValidateCommand("wg"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+
+	interfaceName, _ := args["interface"].(string)
+	publicKey, _ := args["public_key"].(string)
+	allowedIPs, _ := args["allowed_ips"].(string)
+	endpoint, _ := args["endpoint"].(string)
+
+	if interfaceName == "" || publicKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface and public_key required",
+		}
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
+	// Build wg command
+	cmdArgs := []string{"set", interfaceName, "peer", publicKey}
+
+	if allowedIPs != "" {
+		cmdArgs = append(cmdArgs, "allowed-ips", allowedIPs)
+	}
+
+	if endpoint != "" {
+		cmdArgs = append(cmdArgs, "endpoint", endpoint)
+	}
+
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	cmd := exec.Command("wg", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to add peer: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Peer %s added to interface %s", publicKey[:12]+"...", interfaceName),
+	}
+}
+
+// removeWireguardPeer removes a peer from WireGuard interface
+func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	publicKey, _ := args["public_key"].(string)
+
+	if interfaceName == "" || publicKey == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface and public_key required",
+		}
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	cmdArgs := []string{"set", interfaceName, "peer", publicKey, "remove"}
+	if err := security.ValidateArguments(cmdArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+
+	cmd := exec.Command("wg", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to remove peer: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Peer %s removed from interface %s", publicKey[:12]+"...", interfaceName),
+	}
+}
+
+// ============================================================================
+// INTERFACE LIFECYCLE MANAGEMENT
+// ============================================================================
+
+// restartWireguardInterface restarts a WireGuard interface
+func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
+	// Stop interface (ignore errors if already stopped)
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	downArgs := []string{"down", interfaceName}
+	if err := security.ValidateArguments(downArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd.Run()                                    // Ignore error - interface might already be down
+
+	// Wait a moment to ensure clean shutdown
+	time.Sleep(500 * time.Millisecond)
+
+	// Start interface - this is the critical operation
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	upArgs := []string{"up", interfaceName}
+	if err := security.ValidateArguments(upArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd = exec.Command("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start interface: %v - %s", err, string(output)),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s restarted", interfaceName),
+	}
+}
+
+// startWireguardInterface starts a WireGuard interface
+func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
+	// Start interface
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	upArgs := []string{"up", interfaceName}
+	if err := security.ValidateArguments(upArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to start interface: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s started", interfaceName),
+	}
+}
+
+// stopWireguardInterface stops a WireGuard interface
+func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
+	// Stop interface
+	// Validate command and arguments
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	downArgs := []string{"down", interfaceName}
+	if err := security.ValidateArguments(downArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to stop interface: %v", err),
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s stopped", interfaceName),
+	}
+}
