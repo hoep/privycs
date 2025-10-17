@@ -473,10 +473,11 @@ export default {
           // Load home_net networks from status
           if (response.data.home_net) {
             // Parse home_net string (can be single network or comma-separated list)
-            // Remove brackets if present: "[192.168.1.0/24,10.0.0.0/8]" → "192.168.1.0/24,10.0.0.0/8"
+            // Remove brackets and quotes: "[192.168.1.0/24,10.0.0.0/8]" → "192.168.1.0/24,10.0.0.0/8"
             let homeNetStr = response.data.home_net.trim()
-            homeNetStr = homeNetStr.replace(/^\[|\]$/g, '') // Remove leading [ and trailing ]
-            homeNetStr = homeNetStr.replace(/^"|"$/g, '') // Remove quotes if present
+            homeNetStr = homeNetStr.replace(/^"|"$/g, '') // Remove outer quotes first
+            homeNetStr = homeNetStr.replace(/^\[/, '') // Remove leading [
+            homeNetStr = homeNetStr.replace(/\]$/, '') // Remove trailing ]
 
             const networks = homeNetStr.split(',').map(n => n.trim()).filter(n => n)
             homeNetworks.value = networks
@@ -513,8 +514,9 @@ export default {
       }
 
       // Clean input (remove brackets and quotes)
-      let cleanedInput = input.replace(/^\[|\]$/g, '')
-      cleanedInput = cleanedInput.replace(/^"|"$/g, '')
+      let cleanedInput = input.replace(/^"|"$/g, '') // Remove outer quotes
+      cleanedInput = cleanedInput.replace(/^\[/, '') // Remove leading [
+      cleanedInput = cleanedInput.replace(/\]$/, '') // Remove trailing ]
       cleanedInput = cleanedInput.trim()
 
       // Validate CIDR notation
@@ -538,8 +540,9 @@ export default {
       }
 
       // Remove brackets and quotes if user entered them: "[192.168.1.0/24]" → "192.168.1.0/24"
-      network = network.replace(/^\[|\]$/g, '')
-      network = network.replace(/^"|"$/g, '')
+      network = network.replace(/^"|"$/g, '') // Remove outer quotes
+      network = network.replace(/^\[/, '') // Remove leading [
+      network = network.replace(/\]$/, '') // Remove trailing ]
       network = network.trim()
 
       // Validate CIDR notation
