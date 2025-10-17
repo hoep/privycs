@@ -467,9 +467,13 @@ const getActivityMessage = (activity) => {
 
   // Suricata auto-ban events
   if (activity.type === 'security_autoban' || activity.event_type === 'suricata_auto_ban') {
-    const ipAddress = activity.ip_address || activity.src_ip || 'unknown'
-    const signature = activity.signature || 'security threat'
-    return `Auto-banned ${ipAddress} for ${signature}`
+    const ipAddress = activity.ip_address || activity.src_ip ||
+                      (activity.metadata && activity.metadata.ip_address) ||
+                      activity.target_id || 'unknown'
+    const signature = activity.signature ||
+                      (activity.metadata && activity.metadata.signature) ||
+                      'security threat'
+    return `Suricata auto-banned ${ipAddress} for ${signature}`
   }
 
   // Suricata service/deployment events
@@ -487,10 +491,26 @@ const getActivityMessage = (activity) => {
   // Security events (can be type='security' from WebSocket or type='system' from DB)
   if (activity.type === 'security' || activity.event_type === 'security_ban_created' || activity.event_type === 'security_ban_expired') {
     if (activity.event_type === 'ban_created' || activity.event_type === 'security_ban_created') {
-      const ipAddress = activity.ip_address || activity.target_name
+      const ipAddress = activity.ip_address || activity.target_id || activity.target_name ||
+                        (activity.metadata && activity.metadata.ip_address)
       const scenario = activity.scenario || (activity.metadata && activity.metadata.scenario) || 'security violation'
-      const agentId = activity.agent_id || 'system'
-      return `IP ${ipAddress} was banned by ${agentId} because of ${scenario}`
+      const origin = activity.origin || (activity.metadata && activity.metadata.origin) || 'system'
+
+      // Check if this is a Suricata auto-ban
+      if (origin === 'suricata' || origin === 'cscli' && scenario.includes('Suricata')) {
+        // Extract clean signature from scenario if it's a Suricata alert
+        let signature = scenario
+        if (scenario.includes('Suricata IDS Alert:')) {
+          signature = scenario.replace('Suricata IDS Alert:', '').trim()
+          // Remove severity suffix if present
+          signature = signature.replace(/\s*\(Severity:.*\)$/, '')
+        } else if (scenario.startsWith('suricata:')) {
+          signature = scenario.split(':').slice(2).join(':').trim()
+        }
+        return `Suricata auto-banned ${ipAddress} for ${signature}`
+      }
+
+      return `${origin} banned ${ipAddress} for ${scenario}`
     }
     if (activity.event_type === 'ban_expired' || activity.event_type === 'security_ban_expired') {
       const ipAddress = activity.ip_address || activity.target_name
