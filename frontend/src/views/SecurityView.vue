@@ -227,22 +227,45 @@
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Decisions (Manual Bans)</h3>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Manually blocked IPs across all agents</p>
                   </div>
-                  <div class="flex items-center space-x-3">
-                    <button
-                      @click="openAddBanModal"
-                      class="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors"
-                    >
-                      <PlusIcon class="h-5 w-5 mr-2" />
-                      Add Manual Ban
-                    </button>
-                    <button
-                      @click="refreshAll"
-                      :disabled="isRefreshing"
-                      class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
-                    >
-                      <ArrowPathIcon :class="['h-5 w-5 mr-2', isRefreshing && 'animate-spin']" />
-                      Refresh
-                    </button>
+                  <div class="flex items-center space-x-4">
+                    <!-- Pagination Controls -->
+                    <div v-if="manualBansTotalPages > 1" class="flex items-center space-x-2">
+                      <button
+                        @click="manualBansPage = Math.max(1, manualBansPage - 1)"
+                        :disabled="manualBansPage === 1"
+                        class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <ChevronLeftIcon class="h-5 w-5" />
+                      </button>
+                      <span class="text-sm text-gray-600 dark:text-gray-400">
+                        Page {{ manualBansPage }} of {{ manualBansTotalPages }}
+                      </span>
+                      <button
+                        @click="manualBansPage = Math.min(manualBansTotalPages, manualBansPage + 1)"
+                        :disabled="manualBansPage === manualBansTotalPages"
+                        class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <ChevronRightIcon class="h-5 w-5" />
+                      </button>
+                    </div>
+
+                    <div class="flex items-center space-x-3">
+                      <button
+                        @click="openAddBanModal"
+                        class="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors"
+                      >
+                        <PlusIcon class="h-5 w-5 mr-2" />
+                        Add Manual Ban
+                      </button>
+                      <button
+                        @click="refreshAll"
+                        :disabled="isRefreshing"
+                        class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                      >
+                        <ArrowPathIcon :class="['h-5 w-5 mr-2', isRefreshing && 'animate-spin']" />
+                        Refresh
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -324,7 +347,7 @@
                         <p class="text-xs text-gray-400">All manual ban decisions will appear here</p>
                       </td>
                     </tr>
-                    <tr v-for="decision in sortedManualBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                    <tr v-for="decision in paginatedManualBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div class="flex items-center">
                           <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
@@ -355,7 +378,9 @@
                         </span>
                       </td>
                       <td class="px-6 py-4">
-                        <div class="text-sm text-gray-900 dark:text-white">{{ decision.scenario || 'Manual Ban' }}</div>
+                        <div class="text-sm text-gray-900 dark:text-white">
+                          {{ decision.origin === 'manual' ? 'Manual ban' : (decision.scenario || 'Manual Ban') }}
+                        </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
                         <span :class="getOriginClass(decision.origin)" class="px-2 py-1 text-xs font-medium rounded-full">
@@ -383,7 +408,7 @@
               <div v-if="sortedManualBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-gray-500 dark:text-gray-400">
-                    Showing {{ sortedManualBans.length }} manual ban(s)
+                    Showing {{ ((manualBansPage - 1) * manualBansPerPage) + 1 }} to {{ Math.min(manualBansPage * manualBansPerPage, sortedManualBans.length) }} of {{ sortedManualBans.length }} manual ban(s)
                   </span>
                 </div>
               </div>
@@ -398,6 +423,26 @@
                   <div>
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Decisions (CrowdSec)</h3>
                     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Automatically blocked IPs by CrowdSec across all agents</p>
+                  </div>
+                  <!-- Pagination Controls -->
+                  <div v-if="crowdsecBansTotalPages > 1" class="flex items-center space-x-2">
+                    <button
+                      @click="crowdsecBansPage = Math.max(1, crowdsecBansPage - 1)"
+                      :disabled="crowdsecBansPage === 1"
+                      class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeftIcon class="h-5 w-5" />
+                    </button>
+                    <span class="text-sm text-gray-600 dark:text-gray-400">
+                      Page {{ crowdsecBansPage }} of {{ crowdsecBansTotalPages }}
+                    </span>
+                    <button
+                      @click="crowdsecBansPage = Math.min(crowdsecBansTotalPages, crowdsecBansPage + 1)"
+                      :disabled="crowdsecBansPage === crowdsecBansTotalPages"
+                      class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ChevronRightIcon class="h-5 w-5" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -482,7 +527,7 @@
                         </p>
                       </td>
                     </tr>
-                    <tr v-for="decision in sortedCrowdsecBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                    <tr v-for="decision in paginatedCrowdsecBans" :key="decision.id + '-' + decision.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div class="flex items-center">
                           <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
@@ -531,7 +576,7 @@
               <div v-if="sortedCrowdsecBans.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-gray-500 dark:text-gray-400">
-                    Showing {{ sortedCrowdsecBans.length }} automatic ban(s)
+                    Showing {{ ((crowdsecBansPage - 1) * crowdsecBansPerPage) + 1 }} to {{ Math.min(crowdsecBansPage * crowdsecBansPerPage, sortedCrowdsecBans.length) }} of {{ sortedCrowdsecBans.length }} automatic ban(s)
                   </span>
                 </div>
               </div>
@@ -1195,6 +1240,8 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   TrashIcon,
   ShieldExclamationIcon
 } from '@heroicons/vue/24/outline'
@@ -1277,6 +1324,12 @@ const manualBansSortColumn = ref<string | null>(null)
 const manualBansSortOrder = ref<'asc' | 'desc' | null>(null)
 const crowdsecBansSortColumn = ref<string | null>(null)
 const crowdsecBansSortOrder = ref<'asc' | 'desc' | null>(null)
+
+// Pagination state for ban tables
+const manualBansPage = ref(1)
+const manualBansPerPage = ref(10)
+const crowdsecBansPage = ref(1)
+const crowdsecBansPerPage = ref(10)
 
 const manualBan = ref({
   ipAddress: '',
@@ -1461,6 +1514,17 @@ const sortedManualBans = computed(() => {
   return sorted
 })
 
+// Paginated manual bans
+const paginatedManualBans = computed(() => {
+  const start = (manualBansPage.value - 1) * manualBansPerPage.value
+  const end = start + manualBansPerPage.value
+  return sortedManualBans.value.slice(start, end)
+})
+
+const manualBansTotalPages = computed(() => {
+  return Math.ceil(sortedManualBans.value.length / manualBansPerPage.value)
+})
+
 // Sorted CrowdSec bans (3-state sorting: asc → desc → none)
 const sortedCrowdsecBans = computed(() => {
   if (!crowdsecBansSortColumn.value || !crowdsecBansSortOrder.value) {
@@ -1495,6 +1559,17 @@ const sortedCrowdsecBans = computed(() => {
   })
 
   return sorted
+})
+
+// Paginated CrowdSec bans
+const paginatedCrowdsecBans = computed(() => {
+  const start = (crowdsecBansPage.value - 1) * crowdsecBansPerPage.value
+  const end = start + crowdsecBansPerPage.value
+  return sortedCrowdsecBans.value.slice(start, end)
+})
+
+const crowdsecBansTotalPages = computed(() => {
+  return Math.ceil(sortedCrowdsecBans.value.length / crowdsecBansPerPage.value)
 })
 
 // Geolocation helper functions
@@ -1845,6 +1920,10 @@ const formatExpiry = (expiresAt) => {
 
   const hours = Math.floor(diff / (1000 * 60 * 60))
   const days = Math.floor(hours / 24)
+  const years = Math.floor(days / 365)
+
+  // If expiry is more than 20 years in the future, consider it permanent
+  if (years > 20) return 'Permanent'
 
   if (days > 0) return `${days}d ${hours % 24}h`
   if (hours > 0) return `${hours}h`

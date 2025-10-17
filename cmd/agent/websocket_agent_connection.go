@@ -156,6 +156,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleSuricataReloadRules(msg)
 		case "suricata_config_update":
 			w.handleSuricataConfigUpdate(msg)
+		case "suricata_update_home_net":
+			w.handleSuricataUpdateHomeNet(msg)
 		default:
 			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
 		}
@@ -308,4 +310,47 @@ func (w *WebSocketAgent) handleSuricataConfigUpdate(msg GatewayMessage) {
 	// This would call a suricataConfigUpdate function if it exists
 	// For now, just log that we received it
 	log.Printf("[INFO] Suricata config update received (handler not yet implemented)")
+}
+
+// handleSuricataUpdateHomeNet handles HOME_NET configuration update
+func (w *WebSocketAgent) handleSuricataUpdateHomeNet(msg GatewayMessage) {
+	log.Printf("[INFO] Received Suricata HOME_NET update request from gateway")
+
+	// Extract home_net from message data
+	homeNet, ok := msg.Data["home_net"].(string)
+	if !ok || homeNet == "" {
+		log.Printf("[ERROR] Missing or invalid home_net value in message")
+		w.sendHomeNetUpdateResponse(msg.RequestID, false, "Missing or invalid home_net value")
+		return
+	}
+
+	log.Printf("[INFO] Updating HOME_NET to: %s", homeNet)
+
+	// Call the updateSuricataHomeNet function from suricata_config_manager.go
+	if err := updateSuricataHomeNet(homeNet); err != nil {
+		log.Printf("[ERROR] Failed to update HOME_NET: %v", err)
+		w.sendHomeNetUpdateResponse(msg.RequestID, false, fmt.Sprintf("Failed to update HOME_NET: %v", err))
+		return
+	}
+
+	log.Printf("[SUCCESS] HOME_NET updated successfully")
+	w.sendHomeNetUpdateResponse(msg.RequestID, true, "HOME_NET updated and Suricata reloaded successfully")
+}
+
+// sendHomeNetUpdateResponse sends the HOME_NET update result back to gateway
+func (w *WebSocketAgent) sendHomeNetUpdateResponse(requestID string, success bool, message string) {
+	response := GatewayMessage{
+		Type:      "suricata_home_net_update_result",
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"success": success,
+			"message": message,
+		},
+	}
+
+	if err := w.sendMessage(response); err != nil {
+		log.Printf("[ERROR] Failed to send HOME_NET update response to gateway: %v", err)
+	} else {
+		log.Printf("[DEBUG] HOME_NET update response sent to gateway: success=%v", success)
+	}
 }

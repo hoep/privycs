@@ -467,9 +467,12 @@ const getActivityMessage = (activity) => {
 
   // Suricata auto-ban events
   if (activity.type === 'security_autoban' || activity.event_type === 'suricata_auto_ban') {
-    const ipAddress = activity.ip_address || activity.src_ip ||
+    // IP address is primarily in target_id/target_name (DB schema), fallback to other sources
+    const ipAddress = activity.target_id || activity.target_name ||
+                      activity.src_ip ||
                       (activity.metadata && activity.metadata.ip_address) ||
-                      activity.target_id || 'unknown'
+                      activity.ip_address ||
+                      'N/A'
     const signature = activity.signature ||
                       (activity.metadata && activity.metadata.signature) ||
                       'security threat'
@@ -491,10 +494,12 @@ const getActivityMessage = (activity) => {
   // Security events (can be type='security' from WebSocket or type='system' from DB)
   if (activity.type === 'security' || activity.event_type === 'security_ban_created' || activity.event_type === 'security_ban_expired') {
     if (activity.event_type === 'ban_created' || activity.event_type === 'security_ban_created') {
-      const ipAddress = activity.ip_address || activity.target_id || activity.target_name ||
-                        (activity.metadata && activity.metadata.ip_address)
+      // IP address is stored in target_id or target_name (primary source from DB schema)
+      const ipAddress = activity.target_id || activity.target_name ||
+                        (activity.metadata && activity.metadata.ip_address) ||
+                        activity.ip_address
       const scenario = activity.scenario || (activity.metadata && activity.metadata.scenario) || 'security violation'
-      const origin = activity.origin || (activity.metadata && activity.metadata.origin) || 'system'
+      const origin = (activity.metadata && activity.metadata.origin) || activity.origin || 'crowdsec'
 
       // Check if this is a Suricata auto-ban
       if (origin === 'suricata' || (origin === 'cscli' && scenario.includes('Suricata'))) {
@@ -516,6 +521,11 @@ const getActivityMessage = (activity) => {
         displayOrigin = 'CrowdSec'
       } else if (origin === 'suricata') {
         displayOrigin = 'Suricata'
+      } else if (origin === 'manual') {
+        displayOrigin = 'Manual'
+      } else {
+        // Default to CrowdSec if origin is unknown/system
+        displayOrigin = 'CrowdSec'
       }
 
       return `${displayOrigin} banned ${ipAddress} for ${scenario}`

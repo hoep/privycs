@@ -151,112 +151,6 @@
         </div>
       </div>
 
-      <!-- Metrics Grid -->
-      <div v-if="status.installed && status.service_running" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <SuricataMetricCard
-          title="Packets/sec"
-          :value="status.packets_per_second"
-          icon="BoltIcon"
-          color="blue"
-          :trend="null"
-        />
-        <SuricataMetricCard
-          title="Drop Rate"
-          :value="`${status.drop_rate}%`"
-          icon="ExclamationTriangleIcon"
-          color="orange"
-          :trend="null"
-        />
-        <SuricataMetricCard
-          title="CPU Usage"
-          :value="`${status.cpu_usage}%`"
-          icon="CpuChipIcon"
-          color="green"
-          :trend="null"
-        />
-        <SuricataMetricCard
-          title="Memory"
-          :value="`${status.memory_usage_mb} MB`"
-          icon="ServerIcon"
-          color="purple"
-          :trend="null"
-        />
-      </div>
-
-      <!-- Version & Updates Section -->
-      <div v-if="status.installed" class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
-        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
-          <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Version & Updates</h4>
-          <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Manage Suricata engine and threat detection rules</p>
-        </div>
-        <div class="p-6 space-y-4">
-          <!-- Suricata Engine -->
-          <div class="flex items-center justify-between">
-            <div class="flex-1">
-              <div class="text-sm font-medium text-gray-700 dark:text-gray-300">Suricata Engine</div>
-              <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                Installed: {{ status.version || 'Unknown' }}
-                <span v-if="updateInfo.engine.availableVersion" class="ml-2 text-green-600 dark:text-green-400">
-                  → {{ updateInfo.engine.availableVersion }} available
-                </span>
-              </div>
-            </div>
-            <div class="flex items-center space-x-2">
-              <button
-                @click="checkEngineUpdates"
-                :disabled="isCheckingEngineUpdates"
-                class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 rounded-lg transition-colors"
-              >
-                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingEngineUpdates && 'animate-spin']" />
-                Check Updates
-              </button>
-              <button
-                @click="performEngineUpdate"
-                :disabled="!updateInfo.engine.updateAvailable || isUpdatingEngine"
-                class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg transition-colors"
-              >
-                <ArrowDownTrayIcon :class="['h-4 w-4 mr-2', isUpdatingEngine && 'animate-bounce']" />
-                {{ isUpdatingEngine ? 'Updating...' : 'Update Engine' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Threat Detection Rules -->
-          <div class="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-gray-700">
-            <div class="flex-1">
-              <div class="text-sm font-medium text-gray-700 dark:text-gray-300">Threat Detection Rules</div>
-              <div class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                ET Open Ruleset: {{ status.ruleset_version || 'Unknown' }}
-                <span class="ml-2">
-                  ({{ status.rules_loaded || 0 }} rules loaded)
-                </span>
-                <span v-if="updateInfo.ruleset.updateAvailable" class="ml-2 text-green-600 dark:text-green-400">
-                  Update available
-                </span>
-              </div>
-            </div>
-            <div class="flex items-center space-x-2">
-              <button
-                @click="checkRulesetUpdates"
-                :disabled="isCheckingRulesetUpdates"
-                class="inline-flex items-center px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 rounded-lg transition-colors"
-              >
-                <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingRulesetUpdates && 'animate-spin']" />
-                Check Updates
-              </button>
-              <button
-                @click="performRulesetUpdate"
-                :disabled="!updateInfo.ruleset.updateAvailable || isUpdatingRuleset"
-                class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 rounded-lg transition-colors"
-              >
-                <ArrowDownTrayIcon :class="['h-4 w-4 mr-2', isUpdatingRuleset && 'animate-bounce']" />
-                {{ isUpdatingRuleset ? 'Downloading...' : 'Download Rulesets' }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- Configuration Section -->
       <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
         <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
@@ -341,6 +235,93 @@
           </div>
         </div>
       </div>
+
+      <!-- Home Networks Configuration -->
+      <div v-if="status.installed" class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+          <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Home Networks (Whitelist)</h4>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Define trusted networks that Suricata should protect (HOME_NET)</p>
+        </div>
+        <div class="p-6 space-y-4">
+          <!-- Current Networks Display -->
+          <div>
+            <label class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">Current Networks</label>
+            <div v-if="homeNetworks.length > 0" class="space-y-2">
+              <div
+                v-for="(network, index) in homeNetworks"
+                :key="index"
+                class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg"
+              >
+                <div class="flex items-center space-x-3">
+                  <code class="text-sm font-mono text-purple-600 dark:text-purple-400">{{ network }}</code>
+                </div>
+                <button
+                  @click="removeHomeNetwork(index)"
+                  class="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                  title="Remove network"
+                >
+                  <XMarkIcon class="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+            <div v-else class="p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg text-center text-sm text-gray-500 dark:text-gray-400">
+              No networks configured. Add networks below.
+            </div>
+          </div>
+
+          <!-- Add New Network -->
+          <div class="pt-4 border-t border-gray-200 dark:border-gray-700">
+            <label class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">Add Network</label>
+            <div class="flex items-start space-x-2">
+              <div class="flex-1">
+                <input
+                  v-model="newNetwork"
+                  type="text"
+                  placeholder="e.g., 192.168.1.0/24 or 2001:db8::/32"
+                  :class="[
+                    'w-full px-3 py-2 text-sm border-2 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors',
+                    newNetwork.trim() && isValidNetworkInput ? 'border-green-500 dark:border-green-500 focus:ring-2 focus:ring-green-600' :
+                    newNetwork.trim() && !isValidNetworkInput ? 'border-red-500 dark:border-red-500 focus:ring-2 focus:ring-red-600' :
+                    'border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-purple-600'
+                  ]"
+                  @keyup.enter="addHomeNetwork"
+                  @input="validateNetworkInput"
+                />
+                <p v-if="networkValidationError" class="mt-1 text-xs text-red-600 dark:text-red-400">
+                  {{ networkValidationError }}
+                </p>
+                <p v-else-if="newNetwork.trim() && isValidNetworkInput" class="mt-1 text-xs text-green-600 dark:text-green-400">
+                  ✓ Valid CIDR notation
+                </p>
+                <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Supports IPv4 (192.168.1.0/24) and IPv6 (2001:db8::/32) CIDR notation
+                </p>
+              </div>
+              <button
+                @click="addHomeNetwork"
+                :disabled="!newNetwork.trim() || !isValidNetworkInput"
+                class="px-4 py-2 text-sm font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-lg transition-colors"
+              >
+                <PlusIcon class="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          <!-- Save Button -->
+          <div class="pt-4 border-t border-gray-200 dark:border-gray-700">
+            <div class="flex justify-end">
+              <button
+                @click="saveHomeNetworks"
+                :disabled="isSavingNetworks"
+                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 rounded-lg transition-colors"
+              >
+                <CheckIcon class="h-4 w-4 mr-2" />
+                {{ isSavingNetworks ? 'Saving...' : 'Save Home Networks' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </template>
 
     <!-- Deployment Modal -->
@@ -374,7 +355,9 @@ import {
   BoltIcon,
   ExclamationTriangleIcon,
   CpuChipIcon,
-  ServerIcon
+  ServerIcon,
+  XMarkIcon,
+  PlusIcon
 } from '@heroicons/vue/24/outline'
 import SuricataMetricCard from '@/components/security/SuricataMetricCard.vue'
 import SuricataDeploymentModal from '@/components/security/SuricataDeploymentModal.vue'
@@ -396,6 +379,8 @@ export default {
     PlayIcon,
     StopIcon,
     CheckIcon,
+    XMarkIcon,
+    PlusIcon,
     SuricataMetricCard,
     SuricataDeploymentModal
   },
@@ -420,6 +405,7 @@ export default {
     const isCheckingRulesetUpdates = ref(false)
     const isUpdatingEngine = ref(false)
     const isUpdatingRuleset = ref(false)
+    const isSavingNetworks = ref(false)
 
     const updateInfo = ref({
       engine: {
@@ -430,6 +416,12 @@ export default {
         updateAvailable: false
       }
     })
+
+    // Home Networks state
+    const homeNetworks = ref([])
+    const newNetwork = ref('')
+    const networkValidationError = ref('')
+    const isValidNetworkInput = ref(false)
 
     const status = ref({
       installed: false,
@@ -477,10 +469,130 @@ export default {
               ...response.data.config
             }
           }
+
+          // Load home_net networks from status
+          if (response.data.home_net) {
+            // Parse home_net string (can be single network or comma-separated list)
+            // Remove brackets if present: "[192.168.1.0/24,10.0.0.0/8]" → "192.168.1.0/24,10.0.0.0/8"
+            let homeNetStr = response.data.home_net.trim()
+            homeNetStr = homeNetStr.replace(/^\[|\]$/g, '') // Remove leading [ and trailing ]
+            homeNetStr = homeNetStr.replace(/^"|"$/g, '') // Remove quotes if present
+
+            const networks = homeNetStr.split(',').map(n => n.trim()).filter(n => n)
+            homeNetworks.value = networks
+          }
         }
       } catch (error) {
         console.error('Failed to fetch Suricata status:', error)
         showToast('Failed to load Suricata status', 'error')
+      }
+    }
+
+    // Validate CIDR notation (IPv4 and IPv6)
+    const validateCIDR = (cidr) => {
+      // IPv4 CIDR pattern: xxx.xxx.xxx.xxx/xx
+      const ipv4Pattern = /^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\/(3[0-2]|[12]?[0-9])$/
+
+      // IPv6 CIDR pattern: simplified version supporting common formats
+      const ipv6Pattern = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|::)\/([0-9]|[1-9][0-9]|1[01][0-9]|12[0-8])$/
+
+      return ipv4Pattern.test(cidr) || ipv6Pattern.test(cidr)
+    }
+
+    // Real-time validation while typing
+    const validateNetworkInput = () => {
+      // Clear previous error
+      networkValidationError.value = ''
+
+      const input = newNetwork.value.trim()
+
+      // Empty input is neutral (no validation)
+      if (!input) {
+        isValidNetworkInput.value = false
+        return
+      }
+
+      // Clean input (remove brackets and quotes)
+      let cleanedInput = input.replace(/^\[|\]$/g, '')
+      cleanedInput = cleanedInput.replace(/^"|"$/g, '')
+      cleanedInput = cleanedInput.trim()
+
+      // Validate CIDR notation
+      const isValid = validateCIDR(cleanedInput)
+      isValidNetworkInput.value = isValid
+
+      // Show error message for invalid input (after user has typed at least 7 chars for IPv4)
+      if (!isValid && input.length >= 7) {
+        networkValidationError.value = 'Invalid CIDR notation. Format: 192.168.1.0/24 or 2001:db8::/32'
+      }
+    }
+
+    // Add new home network
+    const addHomeNetwork = () => {
+      networkValidationError.value = ''
+      let network = newNetwork.value.trim()
+
+      if (!network) {
+        networkValidationError.value = 'Network cannot be empty'
+        return
+      }
+
+      // Remove brackets and quotes if user entered them: "[192.168.1.0/24]" → "192.168.1.0/24"
+      network = network.replace(/^\[|\]$/g, '')
+      network = network.replace(/^"|"$/g, '')
+      network = network.trim()
+
+      // Validate CIDR notation
+      if (!validateCIDR(network)) {
+        networkValidationError.value = 'Invalid CIDR notation. Use format: 192.168.1.0/24 or 2001:db8::/32'
+        return
+      }
+
+      // Check for duplicates
+      if (homeNetworks.value.includes(network)) {
+        networkValidationError.value = 'Network already exists in the list'
+        return
+      }
+
+      // Add network to list
+      homeNetworks.value.push(network)
+      newNetwork.value = ''
+      networkValidationError.value = ''
+    }
+
+    // Remove home network
+    const removeHomeNetwork = (index) => {
+      homeNetworks.value.splice(index, 1)
+    }
+
+    // Save home networks to backend
+    const saveHomeNetworks = async () => {
+      if (homeNetworks.value.length === 0) {
+        showToast('Please add at least one network', 'error')
+        return
+      }
+
+      isSavingNetworks.value = true
+      try {
+        const response = await apiRequest(`/api/v1/admin/agent/${props.serverId}/suricata/home-networks`, {
+          method: 'POST',
+          body: JSON.stringify({
+            home_net: homeNetworks.value.join(',')
+          })
+        })
+
+        if (response.status === 'success') {
+          showToast('Networks added successfully', 'success')
+          // Refresh status to get updated home_net from database
+          await fetchStatus()
+        } else {
+          showToast('Failed: Networks could not be added', 'error')
+        }
+      } catch (error) {
+        console.error('Failed to save home networks:', error)
+        showToast('Failed: Networks could not be added', 'error')
+      } finally {
+        isSavingNetworks.value = false
       }
     }
 
@@ -688,6 +800,7 @@ export default {
       isControlling,
       isDeploying,
       isSaving,
+      isSavingNetworks,
       showDeploymentModal,
       isCheckingEngineUpdates,
       isCheckingRulesetUpdates,
@@ -696,11 +809,19 @@ export default {
       updateInfo,
       status,
       config,
+      homeNetworks,
+      newNetwork,
+      networkValidationError,
+      isValidNetworkInput,
       refreshStatus,
       serviceControl,
       openDeploymentModal,
       handleDeployed,
       saveConfiguration,
+      validateNetworkInput,
+      addHomeNetwork,
+      removeHomeNetwork,
+      saveHomeNetworks,
       checkEngineUpdates,
       checkRulesetUpdates,
       performEngineUpdate,

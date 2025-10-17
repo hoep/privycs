@@ -85,40 +85,17 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 
 	// Get latest status from database
 	status, err := repo.GetLatestStatus(r.Context(), agentID)
-	if err != nil {
-		// If no status found, return defaults (not installed)
-		response := SuricataStatusResponse{
-			Status:    "success",
-			AgentID:   agentID,
-			Installed: false,
-			Running:   false,
-			Version:   "",
-			Metrics:   nil,
-			Config:    nil,
-		}
+	hasStatus := (err == nil)
 
-		// Wrap response in standard format with data field
-		wrappedResponse := map[string]interface{}{
-			"status": "success",
-			"data": map[string]interface{}{
-				"installed":       response.Installed,
-				"service_running": response.Running,
-				"version":         response.Version,
-				"ruleset_version": "",
-				"mode":            "",
-				"interface":       "",
-				"home_net":        "",
-				"metrics":         response.Metrics,
-				"config":          response.Config,
-			},
+	// Use defaults if no status found
+	if !hasStatus {
+		status = &SuricataStatus{
+			AgentID:        agentID,
+			Installed:      false,
+			ServiceRunning: false,
+			Version:        "",
 		}
-
-		// Send success response
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Request-ID", requestID)
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(wrappedResponse)
-		return
+		log.Printf("WARN: [Suricata API] No status found for agent %s, using defaults", agentID)
 	}
 
 	// Get configuration from database
@@ -142,6 +119,43 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 		log.Printf("WARN: [Suricata API] No config found for agent %s: %v", agentID, err)
 	}
 
+	// Query alert count statistics from repository (last 24h)
+	statsFilters := &AlertFilters{
+		AgentID:   agentID,
+		TimeRange: "24h",
+		Limit:     0, // We only need counts
+	}
+
+	var alertsCritical, alertsHigh, alertsMedium, alertsLow int
+
+	// Query critical alerts
+	statsFilters.Severity = "critical"
+	criticalAlerts, err := repo.GetAlerts(r.Context(), agentID, statsFilters)
+	if err == nil {
+		alertsCritical = len(criticalAlerts)
+	}
+
+	// Query high alerts
+	statsFilters.Severity = "high"
+	highAlerts, err := repo.GetAlerts(r.Context(), agentID, statsFilters)
+	if err == nil {
+		alertsHigh = len(highAlerts)
+	}
+
+	// Query medium alerts
+	statsFilters.Severity = "medium"
+	mediumAlerts, err := repo.GetAlerts(r.Context(), agentID, statsFilters)
+	if err == nil {
+		alertsMedium = len(mediumAlerts)
+	}
+
+	// Query low alerts
+	statsFilters.Severity = "low"
+	lowAlerts, err := repo.GetAlerts(r.Context(), agentID, statsFilters)
+	if err == nil {
+		alertsLow = len(lowAlerts)
+	}
+
 	response := SuricataStatusResponse{
 		Status:    "success",
 		AgentID:   agentID,
@@ -154,8 +168,8 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 
 	// Log performance metric
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Status query completed - AgentID: %s, Duration: %dms",
-		agentID, elapsed.Milliseconds())
+	log.Printf("INFO: [Suricata API] Status query completed - AgentID: %s, Duration: %dms, Alerts: C:%d H:%d M:%d L:%d",
+		agentID, elapsed.Milliseconds(), alertsCritical, alertsHigh, alertsMedium, alertsLow)
 
 	// Wrap response in standard format with data field including config
 	wrappedResponse := map[string]interface{}{
@@ -174,10 +188,10 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 			"memory_usage_mb":    status.MemoryUsageMB,
 			"rules_loaded":       status.RulesLoaded,
 			"rules_enabled":      status.RulesEnabled,
-			"alerts_critical":    status.AlertsCritical,
-			"alerts_high":        status.AlertsHigh,
-			"alerts_medium":      status.AlertsMedium,
-			"alerts_low":         status.AlertsLow,
+			"alerts_critical":    alertsCritical,
+			"alerts_high":        alertsHigh,
+			"alerts_medium":      alertsMedium,
+			"alerts_low":         alertsLow,
 			"config":             configData,
 		},
 	}

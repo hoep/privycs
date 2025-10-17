@@ -240,4 +240,23 @@ func (g *Gateway) registerSuricataRoutes(router *mux.Router, authMiddleware *Aut
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleCheckRulesetUpdate))))).Methods("GET", "OPTIONS")
+
+	// ========================================================================
+	// HOME NETWORKS CONFIGURATION ENDPOINT
+	// ========================================================================
+
+	// UpdateHomeNetworks updates Suricata HOME_NET configuration (trusted networks whitelist)
+	// Route: POST /api/v1/admin/agent/{agent_id}/suricata/home-networks
+	// Path: agent_id (required, uuid)
+	// Body: {home_net (required, comma-separated CIDR networks)}
+	// Response: {status, message}
+	// Process: Validate CIDR → Send to agent via WebSocket → Agent updates suricata.yaml → Reload Suricata →
+	//          Agent confirms success → Update DB → Return success/error toast message
+	// Security: All config changes audited, CIDR validation prevents invalid network definitions
+	// Errors: 400 (invalid CIDR), 401, 403, 404 (agent not found), 500
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/suricata/home-networks",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleUpdateHomeNetworks))))).Methods("POST", "OPTIONS")
 }

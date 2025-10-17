@@ -98,26 +98,48 @@ func (g *Gateway) HandleGetAlerts(w http.ResponseWriter, r *http.Request) {
 		claims.Email, filters.AgentID, filters.TimeRange, filters.Severity, filters.Limit, filters.Offset)
 
 	// Query repository for alerts with filters
-	// NOTE: Repository implementation is TODO-005 - this is the integration point
-	// For now, return mock data structure to demonstrate API contract
-	response := SuricataAlertsResponse{
-		Status: "success",
-		Count:  0,
-		Alerts: []SuricataAlertData{},
+	repo := NewSuricataRepository(g.dbManager.GetDB)
+
+	// Build repository filter from request filters
+	repoFilters := &AlertFilters{
+		AgentID:   filters.AgentID,
+		TimeRange: filters.TimeRange,
+		Severity:  filters.Severity,
+		Category:  filters.Category,
+		Limit:     filters.Limit,
+		Offset:    filters.Offset,
 	}
 
-	// TODO-005: Replace with actual repository query
-	// Example: alerts, count, err := g.suricataRepo.QueryAlerts(r.Context(), filters)
-	// if err != nil {
-	//     g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
-	//         "INTERNAL_ERROR", "Failed to query alerts", err.Error())
-	//     return
-	// }
-	// response = SuricataAlertsResponse{
-	//     Status: "success",
-	//     Count:  count,
-	//     Alerts: alerts,
-	// }
+	// Query database for alerts
+	alerts, err := repo.GetAlerts(r.Context(), filters.AgentID, repoFilters)
+	if err != nil {
+		log.Printf("ERROR: [Suricata API] Failed to query alerts: %v", err)
+		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
+			"INTERNAL_ERROR", "Failed to query alerts from database", err.Error())
+		return
+	}
+
+	// Convert to API response format
+	alertData := make([]SuricataAlertData, 0, len(alerts))
+	for _, alert := range alerts {
+		alertData = append(alertData, SuricataAlertData{
+			ID:               alert.AlertID,
+			AgentID:          alert.AgentID,
+			Timestamp:        alert.Timestamp,
+			Signature:        alert.Signature,
+			Severity:         alert.Severity,
+			Category:         alert.Category,
+			SrcIP:            alert.SrcIP,
+			DestIP:           alert.DestIP,
+			AutoBanTriggered: alert.AutoBanTriggered,
+		})
+	}
+
+	response := SuricataAlertsResponse{
+		Status: "success",
+		Count:  len(alertData),
+		Alerts: alertData,
+	}
 
 	// Log performance metric
 	elapsed := time.Since(startTime)
