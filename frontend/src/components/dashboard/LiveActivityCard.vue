@@ -497,7 +497,7 @@ const getActivityMessage = (activity) => {
       const origin = activity.origin || (activity.metadata && activity.metadata.origin) || 'system'
 
       // Check if this is a Suricata auto-ban
-      if (origin === 'suricata' || origin === 'cscli' && scenario.includes('Suricata')) {
+      if (origin === 'suricata' || (origin === 'cscli' && scenario.includes('Suricata'))) {
         // Extract clean signature from scenario if it's a Suricata alert
         let signature = scenario
         if (scenario.includes('Suricata IDS Alert:')) {
@@ -510,7 +510,15 @@ const getActivityMessage = (activity) => {
         return `Suricata auto-banned ${ipAddress} for ${signature}`
       }
 
-      return `${origin} banned ${ipAddress} for ${scenario}`
+      // Map origin to friendly names
+      let displayOrigin = origin
+      if (origin === 'cscli' || origin === 'crowdsec') {
+        displayOrigin = 'CrowdSec'
+      } else if (origin === 'suricata') {
+        displayOrigin = 'Suricata'
+      }
+
+      return `${displayOrigin} banned ${ipAddress} for ${scenario}`
     }
     if (activity.event_type === 'ban_expired' || activity.event_type === 'security_ban_expired') {
       const ipAddress = activity.ip_address || activity.target_name

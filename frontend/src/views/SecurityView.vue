@@ -541,23 +541,6 @@
 
         <!-- Intrusion Tab -->
         <div v-show="activeTab === 'intrusion'">
-          <!-- Section Header -->
-          <div class="mb-6">
-            <div class="flex items-center space-x-3">
-              <div class="p-3 bg-gradient-to-br from-purple-600 to-pink-600 rounded-lg">
-                <ShieldExclamationIcon class="h-8 w-8 text-white" />
-              </div>
-              <div>
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-                  Intrusion Detection System
-                </h2>
-                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  Suricata IDS/IPS alerts and threat detection across all agents
-                </p>
-              </div>
-            </div>
-          </div>
-
           <!-- Alert Statistics Grid -->
           <div class="mb-8">
             <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">
