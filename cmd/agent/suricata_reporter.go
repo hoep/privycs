@@ -39,6 +39,7 @@ const (
 	defaultAlertBatchSize  = 10               // Batch 10 alerts before sending
 	defaultAlertBatchDelay = 5 * time.Second  // Or send after 5 seconds
 	defaultReconnectDelay  = 10 * time.Second // Retry after 10 seconds on error
+	positionFile           = "/var/lib/privycs/suricata_eve_position"
 )
 
 // SuricataReporter handles Suricata event monitoring and reporting
@@ -60,7 +61,7 @@ func NewSuricataReporter(agent *WebSocketAgent) *SuricataReporter {
 		evePath = defaultEVELogPath
 	}
 
-	return &SuricataReporter{
+	reporter := &SuricataReporter{
 		agent:        agent,
 		eveLogPath:   evePath,
 		stopChan:     make(chan struct{}),
@@ -68,6 +69,11 @@ func NewSuricataReporter(agent *WebSocketAgent) *SuricataReporter {
 		lastPosition: 0,
 		isRunning:    false,
 	}
+
+	// Load last position from disk
+	reporter.loadLastPosition()
+
+	return reporter
 }
 
 // ============================================================================
@@ -123,6 +129,9 @@ func (r *SuricataReporter) Stop() {
 
 	// Flush remaining alerts
 	r.flushAlertBuffer()
+
+	// Save final position
+	r.saveLastPosition()
 
 	r.isRunning = false
 
@@ -204,6 +213,11 @@ func (r *SuricataReporter) tailEVELog() error {
 			// Update position
 			r.lastPosition += int64(len(line)) + 1 // +1 for newline
 
+			// Save position every 100 lines for persistence
+			if r.lastPosition%10000 == 0 {
+				r.saveLastPosition()
+			}
+
 			// Parse and process EVE entry
 			r.processEVEEntry(line)
 		}
@@ -276,9 +290,10 @@ func (r *SuricataReporter) handleAlertEvent(alert map[string]interface{}) {
 func (r *SuricataReporter) convertToSuricataAlert(entry map[string]interface{}) map[string]interface{} {
 	alert := make(map[string]interface{})
 
-	// Generate alert ID (timestamp + flow_id)
+	// Generate unique alert ID (timestamp with nanoseconds + flow_id)
+	timestamp := r.extractTimestamp(entry)
 	alertID := fmt.Sprintf("suricata-%s-%d",
-		r.extractTimestamp(entry).Format("20060102150405"),
+		timestamp.Format("20060102150405.000000000"),
 		r.extractInt64(entry, "flow_id"))
 	alert["alert_id"] = alertID
 
@@ -476,91 +491,48 @@ func (r *SuricataReporter) reportStatus() {
 }
 
 // ============================================================================
-// HELPER FUNCTIONS
+// PERSISTENT POSITION TRACKING
 // ============================================================================
+// Helper functions moved to suricata_reporter_helpers.go
 
-// extractTimestamp extracts timestamp from EVE entry
-func (r *SuricataReporter) extractTimestamp(entry map[string]interface{}) time.Time {
-	if ts, ok := entry["timestamp"].(string); ok {
-		t, err := time.Parse(time.RFC3339Nano, ts)
-		if err == nil {
-			return t
+// loadLastPosition loads the last read position from disk
+func (r *SuricataReporter) loadLastPosition() {
+	data, err := os.ReadFile(positionFile)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			log.Printf("[WARN] Failed to load last position: %v", err)
 		}
+		// Start from beginning if file doesn't exist
+		r.lastPosition = 0
+		return
 	}
-	return time.Now()
+
+	var position int64
+	if _, err := fmt.Sscanf(string(data), "%d", &position); err != nil {
+		log.Printf("[WARN] Failed to parse last position: %v", err)
+		r.lastPosition = 0
+		return
+	}
+
+	r.lastPosition = position
+	log.Printf("[INFO] Resuming from position: %d", r.lastPosition)
 }
 
-// extractString extracts string field from entry
-func (r *SuricataReporter) extractString(entry map[string]interface{}, key string) string {
-	if val, ok := entry[key].(string); ok {
-		return val
-	}
-	return ""
-}
-
-// extractNestedString extracts nested string field
-func (r *SuricataReporter) extractNestedString(entry map[string]interface{}, keys []string) string {
-	current := entry
-	for i, key := range keys {
-		if i == len(keys)-1 {
-			// Last key - extract string
-			if val, ok := current[key].(string); ok {
-				return val
-			}
-			return ""
-		}
-		// Intermediate key - navigate down
-		if next, ok := current[key].(map[string]interface{}); ok {
-			current = next
-		} else {
-			return ""
-		}
-	}
-	return ""
-}
-
-// extractInt extracts int field from entry
-func (r *SuricataReporter) extractInt(entry map[string]interface{}, key string) int {
-	if val, ok := entry[key].(float64); ok {
-		return int(val)
-	}
-	return 0
-}
-
-// extractInt64 extracts int64 field from entry
-func (r *SuricataReporter) extractInt64(entry map[string]interface{}, key string) int64 {
-	if val, ok := entry[key].(float64); ok {
-		return int64(val)
-	}
-	return 0
-}
-
-// extractSeverity extracts severity from alert object
-func (r *SuricataReporter) extractSeverity(entry map[string]interface{}) string {
-	if alertObj, ok := entry["alert"].(map[string]interface{}); ok {
-		return r.extractSeverityFromInt(alertObj)
-	}
-	return "unknown"
-}
-
-// extractSeverityFromInt converts Suricata severity int to string
-func (r *SuricataReporter) extractSeverityFromInt(alertObj map[string]interface{}) string {
-	severity, ok := alertObj["severity"].(float64)
-	if !ok {
-		return "medium"
+// saveLastPosition saves the current read position to disk
+func (r *SuricataReporter) saveLastPosition() {
+	// Create directory if it doesn't exist
+	dir := "/var/lib/privycs"
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		log.Printf("[ERROR] Failed to create position directory: %v", err)
+		return
 	}
 
-	// Suricata severity: 1=critical, 2=high, 3=medium, 4=low
-	switch int(severity) {
-	case 1:
-		return "critical"
-	case 2:
-		return "high"
-	case 3:
-		return "medium"
-	case 4:
-		return "low"
-	default:
-		return "medium"
+	// Write position to file
+	data := fmt.Sprintf("%d", r.lastPosition)
+	if err := os.WriteFile(positionFile, []byte(data), 0644); err != nil {
+		log.Printf("[ERROR] Failed to save position: %v", err)
+		return
 	}
+
+	log.Printf("[DEBUG] Position saved: %d", r.lastPosition)
 }

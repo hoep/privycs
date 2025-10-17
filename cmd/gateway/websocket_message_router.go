@@ -74,6 +74,8 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleSuricataCheckUpdateResponse(agent, msg)
 	case "suricata_check_ruleset_update_response":
 		g.handleSuricataCheckRulesetUpdateResponse(agent, msg)
+	case "suricata_alert":
+		g.handleSuricataAlertEvent(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}
