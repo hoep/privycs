@@ -69,8 +69,10 @@ func updateSuricataHomeNet(homeNet string) error {
 		return fmt.Errorf("failed to read suricata config: %w", err)
 	}
 
-	// Create backup of current configuration
-	if err := os.WriteFile(suricataConfigBackupPath, content, 0644); err != nil {
+	// Create backup of current configuration using sudo
+	backupCmd := exec.Command("sudo", "tee", suricataConfigBackupPath) // #nosec G204
+	backupCmd.Stdin = strings.NewReader(string(content))
+	if _, err := backupCmd.CombinedOutput(); err != nil {
 		log.Printf("[WARN] Failed to create config backup: %v", err)
 		// Continue anyway - backup is optional
 	} else {
@@ -83,26 +85,27 @@ func updateSuricataHomeNet(homeNet string) error {
 		return fmt.Errorf("failed to update HOME_NET in config: %w", err)
 	}
 
-	// Write updated configuration atomically (write to temp file, then rename)
-	tempPath := suricataConfigPath + ".tmp"
-	if err := os.WriteFile(tempPath, []byte(updatedContent), 0644); err != nil {
-		return fmt.Errorf("failed to write temp config file: %w", err)
-	}
-
-	// Atomic rename (this ensures no partial writes)
-	if err := os.Rename(tempPath, suricataConfigPath); err != nil {
-		os.Remove(tempPath) // Cleanup temp file
-		return fmt.Errorf("failed to update config file: %w", err)
+	// Write updated configuration using sudo (agent runs as non-root user)
+	// Use sudo tee to write with elevated privileges
+	cmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
+	cmd.Stdin = strings.NewReader(updatedContent)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to write config file with sudo: %w\nOutput: %s", err, string(output))
 	}
 
 	log.Printf("[INFO] Successfully updated Suricata configuration file")
 
 	// Validate new configuration
 	if err := validateSuricataConfig(); err != nil {
-		// Rollback to backup
+		// Rollback to backup using sudo
 		log.Printf("[ERROR] New config validation failed, rolling back: %v", err)
 		if backupContent, readErr := os.ReadFile(suricataConfigBackupPath); readErr == nil {
-			os.WriteFile(suricataConfigPath, backupContent, 0644)
+			rollbackCmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
+			rollbackCmd.Stdin = strings.NewReader(string(backupContent))
+			if rollbackErr := rollbackCmd.Run(); rollbackErr != nil {
+				return fmt.Errorf("config validation failed and rollback also failed: %w", rollbackErr)
+			}
 			return fmt.Errorf("config validation failed, rolled back to previous config: %w", err)
 		}
 		return fmt.Errorf("config validation failed and rollback also failed: %w", err)

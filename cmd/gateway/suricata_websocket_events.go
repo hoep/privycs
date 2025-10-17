@@ -454,3 +454,36 @@ func (g *Gateway) handleSuricataCheckRulesetUpdateResponse(agent *AgentConnectio
 	log.Printf("[DEBUG] Broadcasting suricata_check_ruleset_update_result to frontend clients")
 	g.BroadcastToFrontendClients(broadcastData)
 }
+
+// handleSuricataHomeNetUpdateResponse handles HOME_NET update response from agent
+func (g *Gateway) handleSuricataHomeNetUpdateResponse(agent *AgentConnection, msg GatewayMessage) {
+	agentID := agent.ID
+
+	log.Printf("[INFO] Received HOME_NET update response from agent %s: %+v", agentID, msg.Data)
+
+	// Extract success status and message from response
+	success, _ := msg.Data["success"].(bool)
+	message, _ := msg.Data["message"].(string)
+
+	if success {
+		log.Printf("[SUCCESS] HOME_NET updated successfully on agent %s", agentID)
+		// Database was already updated optimistically in the handler
+		// We could add additional verification here if needed
+	} else {
+		log.Printf("[ERROR] HOME_NET update failed on agent %s: %s", agentID, message)
+		// TODO: Could rollback database changes here if needed
+	}
+
+	// Broadcast result to frontend for toast notification
+	broadcastData := map[string]interface{}{
+		"type": "suricata_home_net_update_result",
+		"data": map[string]interface{}{
+			"agent_id": agentID,
+			"success":  success,
+			"message":  message,
+		},
+	}
+
+	log.Printf("[DEBUG] Broadcasting suricata_home_net_update_result to frontend clients")
+	g.BroadcastToFrontendClients(broadcastData)
+}

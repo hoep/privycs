@@ -74,6 +74,8 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleSuricataCheckUpdateResponse(agent, msg)
 	case "suricata_check_ruleset_update_response":
 		g.handleSuricataCheckRulesetUpdateResponse(agent, msg)
+	case "suricata_home_net_update_result":
+		g.handleSuricataHomeNetUpdateResponse(agent, msg)
 	case "suricata_alert":
 		g.handleSuricataAlertEvent(agent, msg)
 	default:

@@ -171,6 +171,12 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 	log.Printf("INFO: [Suricata API] Status query completed - AgentID: %s, Duration: %dms, Alerts: C:%d H:%d M:%d L:%d",
 		agentID, elapsed.Milliseconds(), alertsCritical, alertsHigh, alertsMedium, alertsLow)
 
+	// Determine home_net source: prefer config over status
+	homeNet := status.HomeNet // Default to status table
+	if config != nil && config.HomeNet != "" {
+		homeNet = config.HomeNet // Prefer config table (source of truth for user changes)
+	}
+
 	// Wrap response in standard format with data field including config
 	wrappedResponse := map[string]interface{}{
 		"status": "success",
@@ -181,7 +187,7 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 			"ruleset_version":    status.RulesetVersion,
 			"mode":               status.Mode,
 			"interface":          status.Interface,
-			"home_net":           status.HomeNet,
+			"home_net":           homeNet,
 			"packets_per_second": status.PacketsPerSecond,
 			"drop_rate":          status.DropRate,
 			"cpu_usage":          status.CPUUsage,
