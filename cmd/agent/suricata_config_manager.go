@@ -129,8 +129,9 @@ func updateSuricataHomeNet(homeNet string) error {
 //
 // YAML structure:
 // vars:
-//   address-groups:
-//     HOME_NET: "[192.168.1.0/24,10.0.0.0/8]"
+//
+//	address-groups:
+//	  HOME_NET: "[192.168.1.0/24,10.0.0.0/8]"
 //
 // Parameters:
 //   - yamlContent: Original YAML content as string
