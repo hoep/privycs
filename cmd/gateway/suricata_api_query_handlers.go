@@ -328,7 +328,11 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 			"WEBSOCKET_ERROR", "Failed to upgrade connection to WebSocket", err.Error())
 		return
 	}
-	defer conn.Close()
+	defer func() {
+		if err := conn.Close(); err != nil {
+			// Failed to close conn
+		}
+	}()
 
 	log.Printf("INFO: [Suricata API] WebSocket connection established - User: %s, SessionID: %s",
 		claims.Email, sessionID)

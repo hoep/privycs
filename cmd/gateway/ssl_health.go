@@ -28,7 +28,11 @@ func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var dashboard []map[string]interface{}
 	for rows.Next() {
@@ -114,7 +118,11 @@ func (h *SSLAPIHandler) GetHealthMetrics(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	metrics := []map[string]interface{}{}
 	for rows.Next() {

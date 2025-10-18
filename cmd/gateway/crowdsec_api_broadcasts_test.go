@@ -59,7 +59,9 @@ func setupBroadcastTestGateway(t *testing.T) (*BroadcastTestGateway, sqlmock.Sql
 	}
 
 	cleanup := func() {
-		db.Close()
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
 	}
 
 	return mockGateway, mock, cleanup

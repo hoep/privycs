@@ -93,7 +93,11 @@ func TestGetDashboardStats(t *testing.T) {
 			if !tt.noDBManager {
 				db, mock, err := tt.setupDB()
 				require.NoError(t, err)
-				defer db.Close()
+				defer func() {
+					if err := db.Close(); err != nil {
+						// Failed to close db
+					}
+				}()
 
 				g.dbManager = &DatabaseManager{
 					connectionPool: &ConnectionPoolManager{currentDB: db},
@@ -185,7 +189,11 @@ func TestGetServerList(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			g := &Gateway{
 				dbManager: &DatabaseManager{
@@ -291,7 +299,11 @@ func TestGetConfiguredAgentsFromDB(t *testing.T) {
 			if !tt.noDBManager {
 				db, mock, err := sqlmock.New()
 				require.NoError(t, err)
-				defer db.Close()
+				defer func() {
+					if err := db.Close(); err != nil {
+						// Failed to close db
+					}
+				}()
 
 				if tt.setupDB != nil {
 					tt.setupDB(mock)
@@ -506,7 +518,11 @@ func TestGetAgentHealthStatus(t *testing.T) {
 			} else {
 				db, mock, err := sqlmock.New()
 				require.NoError(t, err)
-				defer db.Close()
+				defer func() {
+					if err := db.Close(); err != nil {
+						// Failed to close db
+					}
+				}()
 
 				tt.setupDB(mock)
 				g = &Gateway{dbManager: &DatabaseManager{
@@ -630,7 +646,11 @@ func TestGetNetworkInterfaces(t *testing.T) {
 			} else {
 				db, mock, err := sqlmock.New()
 				require.NoError(t, err)
-				defer db.Close()
+				defer func() {
+					if err := db.Close(); err != nil {
+						// Failed to close db
+					}
+				}()
 
 				tt.setupDB(mock)
 				g = &Gateway{dbManager: &DatabaseManager{
@@ -855,7 +875,11 @@ func stringPtrDash(s string) *string {
 func TestDashboardServiceJSONMarshaling(t *testing.T) {
 	db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	// Mock successful ping for health check
 	mock.ExpectPing().WillReturnError(nil)

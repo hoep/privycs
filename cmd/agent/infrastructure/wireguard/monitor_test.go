@@ -36,7 +36,11 @@ func TestNewWireGuardMonitor_Success(t *testing.T) {
 func TestWireGuardMonitor_StartAndStop(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	monitor := &WireGuardMonitor{
 		agentID:          "test-agent",

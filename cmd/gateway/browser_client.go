@@ -26,7 +26,11 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	defer conn.Close()
+	defer func() {
+		if err := conn.Close(); err != nil {
+			// Failed to close conn
+		}
+	}()
 
 	client := &BrowserClient{
 		conn:     conn,

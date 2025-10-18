@@ -227,7 +227,11 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 			// Fallback: Generate 20 zero-value data points if query fails
 			return dm.generateFallbackDataPoints(20, time.Hour), nil
 		}
-		defer rows.Close()
+		defer func() {
+			if err := rows.Close(); err != nil {
+				// Failed to close rows
+			}
+		}()
 
 		var dataPoints []ConnectedClientsHistoryPoint
 		for rows.Next() {
@@ -327,7 +331,11 @@ func (dm *DatabaseManager) GetConnectedClientsHistory(timeWindow time.Duration, 
 	if err != nil {
 		return nil, fmt.Errorf("failed to query connected clients history: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var dataPoints []ConnectedClientsHistoryPoint
 

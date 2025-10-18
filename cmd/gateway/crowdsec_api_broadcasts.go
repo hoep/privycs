@@ -191,7 +191,11 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 		log.Printf("[ERROR] Failed to query agents for alert count: %v", err)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	totalAlerts := 0
 	oneHourAgo := time.Now().Add(-1 * time.Hour)

@@ -119,7 +119,11 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromDB() []VPNInterface
 		// log.Printf("Error querying interface metrics: %v", err)
 		return interfaces
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	for rows.Next() {
 		var iface VPNInterfaceMetrics

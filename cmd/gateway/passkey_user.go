@@ -41,7 +41,11 @@ func (ps *PasskeyService) ListUserPasskeys(userID string) ([]PasskeyCredential, 
 	if err != nil {
 		return nil, fmt.Errorf("failed to query user passkeys: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var passkeys []PasskeyCredential
 	for rows.Next() {

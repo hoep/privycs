@@ -183,7 +183,11 @@ func (dm *DatabaseManager) GetBandwidthHistory(limit int) ([]BandwidthHistoryPoi
 	if err != nil {
 		return nil, fmt.Errorf("failed to query bandwidth history: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var history []BandwidthHistoryPoint
 	for rows.Next() {

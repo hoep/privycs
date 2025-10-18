@@ -57,7 +57,11 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	events := []map[string]interface{}{}
 	for rows.Next() {

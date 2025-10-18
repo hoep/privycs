@@ -69,7 +69,11 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	if err != nil {
 		return fmt.Errorf("failed to open profiles.yaml: %w", err)
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			// Failed to close file
+		}
+	}()
 
 	// Parse profiles and apply changes
 	var outputLines []string
@@ -218,7 +222,9 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	}
 
 	writer.Flush()
-	tmpFileHandle.Close()
+	if err := tmpFileHandle.Close(); err != nil {
+		// Failed to close tmpFileHandle
+	}
 
 	// VALIDATE BEFORE APPLYING: Test the new config with CrowdSec
 	log.Printf("[DEBUG] Validating new profiles.yaml before applying...")

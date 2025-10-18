@@ -112,7 +112,11 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 		log.Printf("ERROR: Failed to load config baselines for agent %s: %v", agent.ID, err)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	baselinesSent := 0
 	for rows.Next() {

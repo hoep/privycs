@@ -74,7 +74,11 @@ func (g *Gateway) getConfiguredAgentsFromDB() []map[string]interface{} {
 		log.Printf("[ERROR] Failed to query configured agents: %v", err)
 		return g.GetConnectedAgents()
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	agents := make([]map[string]interface{}, 0)
 	for rows.Next() {
@@ -247,7 +251,11 @@ func (g *Gateway) GetNetworkInterfaces() []map[string]interface{} {
 		log.Printf("Failed to query interfaces: %v", err)
 		return []map[string]interface{}{}
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var interfaces []map[string]interface{}
 	for rows.Next() {

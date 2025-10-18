@@ -389,7 +389,11 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 		http.Error(w, fmt.Sprintf("Failed to query server metrics history: %v", err), http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var metrics []ServerHistoricalMetric
 	for rows.Next() {
@@ -461,7 +465,11 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 		http.Error(w, fmt.Sprintf("Failed to query VPN metrics history: %v", err), http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var metrics []VPNHistoricalMetric
 	for rows.Next() {
@@ -572,7 +580,11 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 		http.Error(w, fmt.Sprintf("Failed to query system metrics: %v", err), http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	type SystemMetricPoint struct {
 		Time              time.Time `json:"time"`
@@ -713,7 +725,11 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 		http.Error(w, fmt.Sprintf("Failed to query network metrics: %v", err), http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	type NetworkMetricPoint struct {
 		Time          time.Time `json:"time"`

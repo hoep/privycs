@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -293,6 +294,14 @@ func formatSeverityForActivity(suricataSeverity string) string {
 func (g *Gateway) broadcastSuricataAlertToActivityFeed(alert *SuricataAlert) {
 	if alert == nil {
 		log.Printf("[ERROR] broadcastSuricataAlertToActivityFeed: alert is nil")
+		return
+	}
+
+	// Filter out DROP alerts - don't show in live activity feed
+	// These are informational blocklist matches (Spamhaus, Dshield, etc.), not actionable security events
+	if strings.Contains(alert.Signature, "ET DROP") {
+		log.Printf("[DEBUG] gateway: Skipping DROP alert from activity feed | agent=%s, ip=%s, signature=%s",
+			alert.AgentID, alert.SrcIP, truncateString(alert.Signature, 50))
 		return
 	}
 

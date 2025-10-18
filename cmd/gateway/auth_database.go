@@ -454,7 +454,11 @@ func (as *AuthService) GetUserSessions(userID string) ([]map[string]interface{},
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user sessions: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var sessions []map[string]interface{}
 

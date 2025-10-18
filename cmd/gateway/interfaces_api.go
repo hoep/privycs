@@ -153,7 +153,11 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to retrieve interfaces", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	interfaces := []InterfaceResponse{}
 	for rows.Next() {
@@ -286,7 +290,11 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("ERROR: Failed to query peers: %v", err)
 	} else {
-		defer peerRows.Close()
+		defer func() {
+			if err := peerRows.Close(); err != nil {
+				// Failed to close peerRows
+			}
+		}()
 
 		peers := []PeerResponse{}
 		for peerRows.Next() {

@@ -184,7 +184,11 @@ func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecis
 	if err != nil {
 		return nil, fmt.Errorf("failed to query active decisions: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var decisions []CrowdSecDecision
 	for rows.Next() {
@@ -299,7 +303,11 @@ func (r *CrowdSecRepository) GetExpiredDecisions() ([]CrowdSecDecision, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to query expired decisions: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var decisions []CrowdSecDecision
 	for rows.Next() {
@@ -422,7 +430,11 @@ func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Tim
 	if err != nil {
 		return nil, fmt.Errorf("failed to query metrics history: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var metrics []CrowdSecMetrics
 	for rows.Next() {
@@ -523,7 +535,11 @@ func (r *CrowdSecRepository) GetAggregatedMetricsHistory(agentID string, from, t
 	if err != nil {
 		return nil, fmt.Errorf("failed to query aggregated metrics history: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var metrics []CrowdSecMetrics
 	for rows.Next() {
@@ -619,7 +635,11 @@ func (r *CrowdSecRepository) GetAlerts(agentID string, limit int) ([]CrowdSecAle
 	if err != nil {
 		return nil, fmt.Errorf("failed to query alerts: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var alerts []CrowdSecAlert
 	for rows.Next() {
@@ -689,7 +709,11 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 	if err != nil {
 		return nil, fmt.Errorf("failed to get most blocked IPs: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	for rows.Next() {
 		var ip string
@@ -712,7 +736,11 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 	if err != nil {
 		return nil, fmt.Errorf("failed to get top scenarios: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	for rows.Next() {
 		var scenario string

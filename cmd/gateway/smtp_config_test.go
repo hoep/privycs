@@ -99,7 +99,11 @@ func TestGetSMTPConfigurations(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupDB(mock)
 
@@ -226,7 +230,11 @@ func TestGetSMTPConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupDB(mock)
 
@@ -355,7 +363,11 @@ func TestCreateSMTPConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			if tt.setupDB != nil {
 				tt.setupDB(mock)
@@ -515,7 +527,11 @@ func TestUpdateSMTPConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupDB(mock)
 
@@ -619,7 +635,11 @@ func TestDeleteSMTPConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupDB(mock)
 
@@ -679,7 +699,11 @@ func TestTestSMTPConfiguration(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupDB(mock)
 
@@ -810,7 +834,11 @@ func TestSMTPConfigurationDefaults(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			mock.ExpectExec("INSERT INTO smtp_configurations").
 				WillReturnResult(sqlmock.NewResult(1, 1))
@@ -907,7 +935,11 @@ func TestSMTPConfigurationNullableFields(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupDB(mock)
 

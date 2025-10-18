@@ -179,7 +179,11 @@ func (r *SuricataReporter) tailEVELog() error {
 	if err != nil {
 		return fmt.Errorf("failed to open EVE log: %w", err)
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			// Failed to close file
+		}
+	}()
 
 	// Get current file size
 	stat, err := file.Stat()
@@ -265,7 +269,6 @@ func (r *SuricataReporter) processEVEEntry(line string) {
 // handleAlertEvent processes an alert event from EVE log
 func (r *SuricataReporter) handleAlertEvent(alert map[string]interface{}) {
 	// Extract key fields
-	// timestamp := r.extractTimestamp(alert)
 	srcIP := r.extractString(alert, "src_ip")
 	destIP := r.extractString(alert, "dest_ip")
 	signature := r.extractNestedString(alert, []string{"alert", "signature"})
@@ -530,14 +533,16 @@ func (r *SuricataReporter) loadLastPosition() {
 func (r *SuricataReporter) saveLastPosition() {
 	// Create directory if it doesn't exist
 	dir := "/var/lib/privycs"
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	// G301: Use 0750 (owner+group, no world-read) for security
+	if err := os.MkdirAll(dir, 0750); err != nil {
 		log.Printf("[ERROR] Failed to create position directory: %v", err)
 		return
 	}
 
 	// Write position to file
 	data := fmt.Sprintf("%d", r.lastPosition)
-	if err := os.WriteFile(positionFile, []byte(data), 0644); err != nil {
+	// G306: Use 0600 (owner-only) for security
+	if err := os.WriteFile(positionFile, []byte(data), 0600); err != nil {
 		log.Printf("[ERROR] Failed to save position: %v", err)
 		return
 	}

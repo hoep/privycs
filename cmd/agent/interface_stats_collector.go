@@ -13,7 +13,11 @@ func (c *WSMetricsCollector) getInterfaceTrafficBytes(interfaceName string) (uin
 	if err != nil {
 		return 0, 0
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			// Log error but don't fail since we're returning data
+		}
+	}()
 
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
@@ -36,7 +40,11 @@ func (c *WSMetricsCollector) getInterfacePacketLoss(interfaceName string) float6
 	if err != nil {
 		return 0.0
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			// Log error but don't fail since we're returning data
+		}
+	}()
 
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {

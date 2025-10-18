@@ -89,7 +89,11 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 			"VALIDATION_ERROR", "Invalid JSON request body", err.Error())
 		return
 	}
-	defer r.Body.Close()
+	defer func() {
+		if err := r.Body.Close(); err != nil {
+			// Failed to close response body
+		}
+	}()
 
 	// Validate home_net is not empty
 	if strings.TrimSpace(req.HomeNet) == "" {

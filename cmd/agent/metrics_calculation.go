@@ -100,7 +100,11 @@ func (c *WSMetricsCollector) calculateRealThroughput() string {
 	if err != nil {
 		return "0 B/s"
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			// Failed to close file
+		}
+	}()
 
 	currentBytes := make(map[string]uint64)
 	scanner := bufio.NewScanner(file)

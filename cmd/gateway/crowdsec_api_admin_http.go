@@ -98,11 +98,11 @@ func (g *Gateway) handleGetCrowdSecAlerts(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	// Parse limit from query params (default 100)
+	// Parse limit from query params (default 1000, max 5000)
 	limitStr := r.URL.Query().Get("limit")
-	limit := 100
+	limit := 1000
 	if limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 1000 {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 5000 {
 			limit = l
 		}
 	}

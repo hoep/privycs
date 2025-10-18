@@ -92,7 +92,11 @@ func (g *Gateway) handleGetSystemActivity(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Database query failed", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	events := []map[string]interface{}{}
 	for rows.Next() {

@@ -61,7 +61,11 @@ func TestNewAuthService(t *testing.T) {
 	config.JWTSecret = "test-secret"
 
 	db, mock, _ := sqlmock.New()
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	getDB := func() *sql.DB { return db }
 	service := NewAuthService(getDB, config)
@@ -115,7 +119,11 @@ func TestHashPassword(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			authService, mock, db := setupAuthServiceTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			hash, err := authService.HashPassword(tt.password)
 
@@ -140,7 +148,11 @@ func TestHashPassword(t *testing.T) {
 
 func TestVerifyPassword(t *testing.T) {
 	authService, mock, db := setupAuthServiceTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	// Create a known hash
 	password := "TestPassword123!"
@@ -198,7 +210,11 @@ func TestVerifyPassword(t *testing.T) {
 
 func TestGenerateSecureToken(t *testing.T) {
 	authService, mock, db := setupAuthServiceTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	tests := []struct {
 		name       string
@@ -245,7 +261,11 @@ func TestGenerateSecureToken(t *testing.T) {
 
 func TestLogin_Success(t *testing.T) {
 	authService, mock, db := setupAuthServiceTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	user := createTestUser()
 	password := "password123"
@@ -316,7 +336,11 @@ func TestLogin_Success(t *testing.T) {
 
 func TestLogin_MFARequired(t *testing.T) {
 	authService, mock, db := setupAuthServiceTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	user := createTestUser()
 	user.TOTPEnabled = true
@@ -470,7 +494,11 @@ func TestLogin_FailedCases(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			authService, mock, db := setupAuthServiceTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupMock(mock, tt.user)
 
@@ -495,7 +523,11 @@ func TestLogin_FailedCases(t *testing.T) {
 
 func TestGenerateTokens(t *testing.T) {
 	authService, mock, db := setupAuthServiceTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	user := createTestUser()
 
@@ -579,7 +611,11 @@ func TestGenerateTokens_WithMFA(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			authService, mock, db := setupAuthServiceTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			user := createTestUser()
 
@@ -622,7 +658,11 @@ func TestGenerateTokens_WithMFA(t *testing.T) {
 
 func TestGenerateIntermediateToken(t *testing.T) {
 	authService, mock, db := setupAuthServiceTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	user := createTestUser()
 
@@ -651,7 +691,11 @@ func TestGenerateIntermediateToken(t *testing.T) {
 
 func TestValidateToken(t *testing.T) {
 	authService, mock, db := setupAuthServiceTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	user := createTestUser()
 
@@ -831,7 +875,11 @@ func TestChangePassword(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			authService, mock, db := setupAuthServiceTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			user := createTestUser()
 			hash, _ := authService.HashPassword(tt.currentPw)
@@ -863,7 +911,11 @@ func TestChangePassword(t *testing.T) {
 
 func TestLogout(t *testing.T) {
 	authService, mock, db := setupAuthServiceTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	sessionID := "test-session-123"
 	userID := "test_user"

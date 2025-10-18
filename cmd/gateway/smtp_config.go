@@ -30,7 +30,11 @@ func (s *EmailService) GetSMTPConfigurations() ([]*SMTPConfiguration, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to query SMTP configurations: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var configs []*SMTPConfiguration
 	for rows.Next() {
@@ -384,7 +388,11 @@ func (s *EmailService) testSMTPConnection(config *SMTPConfiguration) error {
 		if err != nil {
 			return fmt.Errorf("failed to connect with SSL: %w", err)
 		}
-		defer conn.Close()
+		defer func() {
+			if err := conn.Close(); err != nil {
+				// Failed to close conn
+			}
+		}()
 
 		client, err = smtp.NewClient(conn, config.SMTPHost)
 		if err != nil {
@@ -411,7 +419,11 @@ func (s *EmailService) testSMTPConnection(config *SMTPConfiguration) error {
 		}
 	}
 
-	defer client.Close()
+	defer func() {
+		if err := client.Close(); err != nil {
+			// Failed to close client
+		}
+	}()
 
 	// Test authentication if credentials provided
 	if config.Username != "" && config.Password != "" {

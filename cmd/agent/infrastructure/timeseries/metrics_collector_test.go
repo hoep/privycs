@@ -21,7 +21,11 @@ func TestNewMetricsCollector_DatabaseConnectionError(t *testing.T) {
 func TestMetricsCollector_StartAndStop(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	mock.ExpectPing()
 
@@ -204,7 +208,11 @@ func TestCollectSystemMetrics_Structure(t *testing.T) {
 func TestStoreNetworkMetric(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	collector := &MetricsCollector{
 		db:      db,
@@ -241,7 +249,11 @@ func TestStoreNetworkMetric(t *testing.T) {
 func TestStoreSystemMetric(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	collector := &MetricsCollector{
 		db:      db,
@@ -290,7 +302,11 @@ func TestStoreSystemMetric(t *testing.T) {
 func TestCollectAndStore_Integration(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	collector := &MetricsCollector{
 		db:      db,

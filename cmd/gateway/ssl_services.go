@@ -35,7 +35,11 @@ func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var services []map[string]interface{}
 	for rows.Next() {

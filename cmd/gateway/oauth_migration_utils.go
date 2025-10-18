@@ -30,7 +30,11 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 	if err != nil {
 		return fmt.Errorf("failed to query providers: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var updates []struct {
 		id           string

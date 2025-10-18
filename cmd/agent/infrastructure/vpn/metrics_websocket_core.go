@@ -64,10 +64,14 @@ func (ws *MetricsWebSocketService) Start() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws/metrics", ws.handleWebSocketConnection)
 
-	// Start HTTP server with isolated mux
+	// G112: Add HTTP server timeouts for security
 	ws.server = &http.Server{
-		Addr:    fmt.Sprintf(":%d", ws.port),
-		Handler: mux,
+		Addr:              fmt.Sprintf(":%d", ws.port),
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       90 * time.Second,
 	}
 
 	go func() {
@@ -97,7 +101,9 @@ func (ws *MetricsWebSocketService) Stop() {
 
 	ws.mutex.Lock()
 	for conn := range ws.clients {
-		conn.Close()
+		if err := conn.Close(); err != nil {
+			// Failed to close conn
+		}
 	}
 	ws.clients = make(map[*websocket.Conn]*MetricsClient)
 	ws.mutex.Unlock()

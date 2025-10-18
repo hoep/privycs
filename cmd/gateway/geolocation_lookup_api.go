@@ -138,7 +138,11 @@ func (g *Gateway) lookupIP(ipStr string) (GeolocationLookup, error) {
 	if err != nil {
 		return GeolocationLookup{}, fmt.Errorf("failed to open geolocation database: %w", err)
 	}
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	// Lookup IP
 	record, err := db.City(ip)

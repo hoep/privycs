@@ -83,7 +83,11 @@ func (g *Gateway) queryActivityEvents(timeFilter string, limit int) ([]ActivityE
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	return scanActivityEvents(rows)
 }

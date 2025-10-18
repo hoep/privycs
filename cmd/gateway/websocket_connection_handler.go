@@ -17,7 +17,11 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Failed to upgrade connection: %v", err)
 		return
 	}
-	defer conn.Close()
+	defer func() {
+		if err := conn.Close(); err != nil {
+			// Failed to close conn
+		}
+	}()
 
 	agent := NewAgentConnection(conn, r.RemoteAddr)
 
@@ -112,7 +116,9 @@ func (g *Gateway) monitorAgentHeartbeat(agent *AgentConnection) {
 	for range ticker.C {
 		if !agent.IsAlive(g.config.HeartbeatInterval * 3) {
 			log.Printf("Agent %s heartbeat timeout", agent.ID)
-			agent.Conn.Close()
+			if err := agent.Conn.Close(); err != nil {
+				// Failed to close connection
+			}
 			break
 		}
 	}

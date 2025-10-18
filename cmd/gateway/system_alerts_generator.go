@@ -240,7 +240,11 @@ func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 		log.Printf("Failed to send alert: %v", err)
 		return
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			// Failed to close response body
+		}
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		log.Printf("Alert endpoint returned status %d for alert: %s", resp.StatusCode, alertData.Title)

@@ -150,7 +150,11 @@ func TestSuricataAutoBanService_GetBanDurationForSeverity(t *testing.T) {
 // TestSuricataAutoBanService_CheckExistingBan tests duplicate ban prevention
 func TestSuricataAutoBanService_CheckExistingBan(t *testing.T) {
 	db := setupTestDBForAutoBan(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	service := NewSuricataAutoBanService(
 		func() *sql.DB { return db },
@@ -198,7 +202,11 @@ func TestSuricataAutoBanService_CheckExistingBan(t *testing.T) {
 // TestSuricataAutoBanService_GetSuricataConfig tests configuration retrieval
 func TestSuricataAutoBanService_GetSuricataConfig(t *testing.T) {
 	db := setupTestDBForAutoBan(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	service := NewSuricataAutoBanService(
 		func() *sql.DB { return db },
@@ -245,7 +253,11 @@ func TestSuricataAutoBanService_GetSuricataConfig(t *testing.T) {
 // TestSuricataAutoBanService_UpdateAlertAutoBanStatus tests alert status update
 func TestSuricataAutoBanService_UpdateAlertAutoBanStatus(t *testing.T) {
 	db := setupTestDBForAutoBan(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	service := NewSuricataAutoBanService(
 		func() *sql.DB { return db },

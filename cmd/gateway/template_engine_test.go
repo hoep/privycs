@@ -43,7 +43,11 @@ func createTestEmailService(t *testing.T) (*EmailService, sqlmock.Sqlmock, *sql.
 
 func TestGetEmailTemplates_Success_NoCategory(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	now := time.Now()
 	requiredVars := []string{"username", "email"}
@@ -81,7 +85,11 @@ func TestGetEmailTemplates_Success_NoCategory(t *testing.T) {
 
 func TestGetEmailTemplates_Success_WithCategory(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	now := time.Now()
 	requiredJSON, _ := json.Marshal([]string{"token"})
@@ -112,7 +120,11 @@ func TestGetEmailTemplates_Success_WithCategory(t *testing.T) {
 
 func TestGetEmailTemplates_QueryError(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	mock.ExpectQuery("SELECT id, template_key, name").
 		WillReturnError(fmt.Errorf("database connection failed"))
@@ -127,7 +139,11 @@ func TestGetEmailTemplates_QueryError(t *testing.T) {
 
 func TestGetEmailTemplates_ScanError(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	// Create rows with wrong number of columns to trigger scan error
 	rows := sqlmock.NewRows([]string{
@@ -149,7 +165,11 @@ func TestGetEmailTemplates_ScanError(t *testing.T) {
 
 func TestGetEmailTemplates_InvalidJSON(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	now := time.Now()
 
@@ -182,7 +202,11 @@ func TestGetEmailTemplates_InvalidJSON(t *testing.T) {
 
 func TestRenderEmailTemplate_Success(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	requiredVars := []string{"username", "email"}
 	requiredJSON, _ := json.Marshal(requiredVars)
@@ -220,7 +244,11 @@ func TestRenderEmailTemplate_Success(t *testing.T) {
 
 func TestRenderEmailTemplate_TemplateNotFound(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	mock.ExpectQuery("SELECT id, template_key, name, subject").
 		WithArgs("non-existent").
@@ -240,7 +268,11 @@ func TestRenderEmailTemplate_TemplateNotFound(t *testing.T) {
 
 func TestRenderEmailTemplate_QueryError(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	mock.ExpectQuery("SELECT id, template_key, name, subject").
 		WithArgs("test-template").
@@ -260,7 +292,11 @@ func TestRenderEmailTemplate_QueryError(t *testing.T) {
 
 func TestRenderEmailTemplate_MissingRequiredVariable(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	requiredVars := []string{"username", "email", "token"}
 	requiredJSON, _ := json.Marshal(requiredVars)
@@ -293,7 +329,11 @@ func TestRenderEmailTemplate_MissingRequiredVariable(t *testing.T) {
 
 func TestRenderEmailTemplate_InvalidRequiredVariablesJSON(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	row := sqlmock.NewRows([]string{
 		"id", "template_key", "name", "subject", "html_content",
@@ -322,7 +362,11 @@ func TestRenderEmailTemplate_InvalidRequiredVariablesJSON(t *testing.T) {
 
 func TestRenderEmailTemplate_SubjectRenderError(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	requiredJSON, _ := json.Marshal([]string{})
 
@@ -351,7 +395,11 @@ func TestRenderEmailTemplate_SubjectRenderError(t *testing.T) {
 
 func TestRenderEmailTemplate_HTMLRenderError(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	requiredJSON, _ := json.Marshal([]string{})
 
@@ -383,7 +431,11 @@ func TestRenderEmailTemplate_HTMLRenderError(t *testing.T) {
 
 func TestRenderEmailTemplate_TextRenderError(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	requiredJSON, _ := json.Marshal([]string{})
 
@@ -415,7 +467,11 @@ func TestRenderEmailTemplate_TextRenderError(t *testing.T) {
 
 func TestRenderEmailTemplate_NoTextContent(t *testing.T) {
 	service, mock, db := createTestEmailService(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	requiredJSON, _ := json.Marshal([]string{})
 

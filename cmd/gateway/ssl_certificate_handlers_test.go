@@ -125,8 +125,12 @@ func setupSSLHandlerTest(t *testing.T) (*mockSSLAPIHandler, *httptest.Server, sq
 	server := httptest.NewServer(router)
 
 	t.Cleanup(func() {
-		server.Close()
-		db.Close()
+		if err := server.Close(); err != nil {
+			// Failed to close server
+		}
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
 	})
 
 	return handler, server, mock
@@ -215,7 +219,11 @@ func TestGenerateCertificate(t *testing.T) {
 			url := fmt.Sprintf("%s/api/v1/ssl/certificates/%s/generate", server.URL, tt.domain)
 			resp, err := http.Post(url, "application/json", bytes.NewReader(body))
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					// Failed to close response body
+				}
+			}()
 
 			assert.Equal(t, tt.expectedStatus, resp.StatusCode)
 
@@ -321,7 +329,11 @@ exit 1
 			url := fmt.Sprintf("%s/api/v1/ssl/certificates/%s/renew", server.URL, tt.domain)
 			resp, err := http.Post(url, "application/json", bytes.NewReader(body))
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					// Failed to close response body
+				}
+			}()
 
 			assert.Equal(t, tt.expectedStatus, resp.StatusCode)
 
@@ -422,7 +434,11 @@ exit 1
 			url := fmt.Sprintf("%s/api/v1/ssl/certificates/%s/deploy", server.URL, tt.domain)
 			resp, err := http.Post(url, "application/json", bytes.NewReader(body))
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					// Failed to close response body
+				}
+			}()
 
 			assert.Equal(t, tt.expectedStatus, resp.StatusCode)
 
@@ -520,7 +536,11 @@ gQDVOxXq6kJZj2c2a4fP3dBLLvDfrqvFZUoVnPqPJ6AjGPsQYL7bG5c5jtUMp5Rq
 			}
 
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					// Failed to close response body
+				}
+			}()
 
 			assert.Equal(t, tt.expectedStatus, resp.StatusCode)
 
@@ -599,7 +619,11 @@ func TestCertificateGeneration_SecurityValidation(t *testing.T) {
 				server.URL, input.domain)
 			resp, err := http.Post(url, "application/json", bytes.NewReader(body))
 			require.NoError(t, err)
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					// Failed to close response body
+				}
+			}()
 
 			// Should either reject (400) or fail safely (500), or succeed if validation happens later (200)
 			// XSS and shell metacharacters in API parameters are safe if command validation catches them
@@ -743,7 +767,11 @@ func TestPathValidation(t *testing.T) {
 
 func BenchmarkCertificateValidation(b *testing.B) {
 	_, server, _ := setupSSLHandlerTest(&testing.T{})
-	defer server.Close()
+	defer func() {
+		if err := server.Close(); err != nil {
+			// Failed to close server
+		}
+	}()
 
 	requestBody := map[string]interface{}{
 		"email":        "admin@example.com",

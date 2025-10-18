@@ -60,7 +60,11 @@ func TestHandleDNSLookup_Success(t *testing.T) {
 			gateway.HandleDNSLookup(w, req)
 
 			resp := w.Result()
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					// Failed to close response body
+				}
+			}()
 
 			assert.Equal(t, http.StatusOK, resp.StatusCode)
 
@@ -93,7 +97,11 @@ func TestHandleDNSLookup_MethodNotAllowed(t *testing.T) {
 			gateway.HandleDNSLookup(w, req)
 
 			resp := w.Result()
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					// Failed to close response body
+				}
+			}()
 
 			assert.Equal(t, http.StatusMethodNotAllowed, resp.StatusCode)
 		})
@@ -109,7 +117,11 @@ func TestHandleDNSLookup_MissingFQDN(t *testing.T) {
 	gateway.HandleDNSLookup(w, req)
 
 	resp := w.Result()
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			// Failed to close response body
+		}
+	}()
 
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 
@@ -166,7 +178,11 @@ func TestHandleDNSLookup_InvalidFQDN(t *testing.T) {
 			gateway.HandleDNSLookup(w, req)
 
 			resp := w.Result()
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					// Failed to close response body
+				}
+			}()
 
 			assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 
@@ -189,7 +205,11 @@ func TestHandleDNSLookup_NonExistentDomain(t *testing.T) {
 	gateway.HandleDNSLookup(w, req)
 
 	resp := w.Result()
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			// Failed to close response body
+		}
+	}()
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 

@@ -99,8 +99,8 @@ func (ca *CertificateAuthority) GenerateServerCertificate(serverName string) (*C
 		return nil, fmt.Errorf("invalid server cert path: %w", err)
 	}
 
-	// VPN certificate file - restrict to owner + group for security
-	certFile, err := os.OpenFile(serverCertPath, os.O_CREATE|os.O_WRONLY, 0640) // #nosec G304 -- path validated by security.ValidatePathWithBase above
+	// G302: Use 0600 (owner-only) for security
+	certFile, err := os.OpenFile(serverCertPath, os.O_CREATE|os.O_WRONLY, 0600) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
 		return nil, fmt.Errorf("failed to create server certificate file: %w", err)
 	}
@@ -229,8 +229,8 @@ func (ca *CertificateAuthority) GenerateClientCertificate(req *ClientCertificate
 		return nil, fmt.Errorf("invalid client cert path: %w", err)
 	}
 
-	// VPN client certificate file - restrict to owner + group for security
-	certFile, err := os.OpenFile(clientCertPath, os.O_CREATE|os.O_WRONLY, 0640) // #nosec G304 -- path validated by security.ValidatePathWithBase above
+	// G302: Use 0600 (owner-only) for security
+	certFile, err := os.OpenFile(clientCertPath, os.O_CREATE|os.O_WRONLY, 0600) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
 		return nil, fmt.Errorf("failed to create client certificate file: %w", err)
 	}

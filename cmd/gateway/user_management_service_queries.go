@@ -110,7 +110,11 @@ func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListRespo
 	if err != nil {
 		return nil, fmt.Errorf("failed to query users: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var users []UserDetails
 	for rows.Next() {
@@ -241,7 +245,11 @@ func (s *UserManagementService) GetUserStats() (*UserStatsResponse, error) {
 	// Users by role
 	rows, err := s.db.Query(`SELECT role, COUNT(*) FROM users GROUP BY role`)
 	if err == nil {
-		defer rows.Close()
+		defer func() {
+			if err := rows.Close(); err != nil {
+				// Failed to close rows
+			}
+		}()
 		for rows.Next() {
 			var role string
 			var count int
@@ -320,7 +328,11 @@ func (s *UserManagementService) loadOAuthProvidersForUser(userID string) ([]OAut
 	if err != nil {
 		return nil, fmt.Errorf("failed to query OAuth providers: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var providers []OAuthProviderInfo
 	for rows.Next() {

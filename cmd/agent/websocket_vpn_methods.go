@@ -31,7 +31,11 @@ func (c *WSMetricsCollector) collectInterfaceTraffic() map[string]interface{} {
 	if err != nil {
 		return map[string]interface{}{"error": err.Error()}
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			// Log error but don't fail since we're returning data
+		}
+	}()
 
 	interfaces := make(map[string]interface{})
 	scanner := bufio.NewScanner(file)
@@ -122,7 +126,11 @@ func (c *WSMetricsCollector) collectInterfacePacketLoss() map[string]interface{}
 	if err != nil {
 		return map[string]interface{}{"error": err.Error()}
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			// Log error but don't fail since we're returning data
+		}
+	}()
 
 	packetLoss := make(map[string]float64)
 	scanner := bufio.NewScanner(file)

@@ -192,8 +192,6 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 		}
 
 		// Parse fields
-		// source := fields[1]
-		// ip := fields[2]
 		reason := ""
 		if len(fields) > 3 {
 			reason = fields[3]

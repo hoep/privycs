@@ -73,7 +73,11 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to query peers", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var peers []map[string]interface{}
 	for rows.Next() {

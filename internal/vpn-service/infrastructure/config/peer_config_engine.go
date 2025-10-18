@@ -155,7 +155,8 @@ func (e *PeerConfigEngine) createConfigInfo(iface *entities.VPNInterface, peer *
 // ensureConfigDirectory creates the configuration directory if it doesn't exist
 func (e *PeerConfigEngine) ensureConfigDirectory(configInfo *PeerConfigInfo) error {
 	configDir := filepath.Dir(configInfo.ConfigPath)
-	if err := e.fileManager.MkdirAll(configDir, 0755); err != nil {
+	// G301: Use 0750 (owner+group, no world-read) for security
+	if err := e.fileManager.MkdirAll(configDir, 0750); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
 	return nil
@@ -321,7 +322,8 @@ func (e *PeerConfigEngine) generateIPSecPeerConfig(iface *entities.VPNInterface,
 
 // Helper methods for file operations
 func (e *PeerConfigEngine) writePeerConfig(configInfo *PeerConfigInfo, config string) error {
-	return e.fileManager.WriteFile(configInfo.ConfigPath, []byte(config), 0644)
+	// G306: Use 0600 (owner-only) for security
+	return e.fileManager.WriteFile(configInfo.ConfigPath, []byte(config), 0600)
 }
 
 func (e *PeerConfigEngine) getPeerConfigPath(peer *entities.Peer, vpnType entities.VPNInterfaceType) string {

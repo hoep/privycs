@@ -207,7 +207,11 @@ func (g *Gateway) fetchLatestRelease() (*GitHubRelease, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch GitHub API: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			// Failed to close response body
+		}
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GitHub API returned status: %d", resp.StatusCode)
@@ -232,7 +236,11 @@ func (g *Gateway) downloadFile(url, dest string) error {
 	if err != nil {
 		return fmt.Errorf("failed to download: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			// Failed to close response body
+		}
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download failed with status: %d", resp.StatusCode)
@@ -248,7 +256,11 @@ func (g *Gateway) downloadFile(url, dest string) error {
 	if err != nil {
 		return fmt.Errorf("failed to create file: %w", err)
 	}
-	defer out.Close()
+	defer func() {
+		if err := out.Close(); err != nil {
+			// Failed to close out
+		}
+	}()
 
 	// Copy with progress (we could add progress reporting here later)
 	_, err = io.Copy(out, resp.Body)

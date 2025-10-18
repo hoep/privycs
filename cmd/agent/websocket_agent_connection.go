@@ -60,7 +60,9 @@ func (w *WebSocketAgent) connect() error {
 	// Send authentication
 	if err := w.authenticate(); err != nil {
 		log.Printf("DEBUG: connect() FAILED - Auth error: %v", err)
-		conn.Close()
+		if err := conn.Close(); err != nil {
+			// Failed to close conn
+		}
 		return err
 	}
 

@@ -131,7 +131,9 @@ func (w *WebSocketAgent) Stop() error {
 
 	w.mutex.Lock()
 	if w.conn != nil {
-		w.conn.Close()
+		if err := w.conn.Close(); err != nil {
+			log.Printf("Failed to close connection: %v", err)
+		}
 	}
 	w.mutex.Unlock()
 

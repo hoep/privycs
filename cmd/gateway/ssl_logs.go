@@ -56,7 +56,11 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	logs := []map[string]interface{}{}
 	for rows.Next() {
@@ -199,7 +203,9 @@ func (h *SSLAPIHandler) StreamDeploymentLogs(w http.ResponseWriter, r *http.Requ
 				fmt.Fprintf(w, "data: %s\n\n", data)
 				flusher.Flush()
 			}
-			rows.Close()
+			if err := rows.Close(); err != nil {
+				// Failed to close rows
+			}
 		}
 	}
 }

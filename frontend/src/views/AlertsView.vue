@@ -137,6 +137,36 @@
 
         <!-- Alerts Table -->
         <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <!-- Table Header with Pagination -->
+          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Security Alerts</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">CrowdSec alerts across all agents</p>
+              </div>
+              <!-- Pagination Controls -->
+              <div v-if="totalPages > 1" class="flex items-center space-x-2">
+                <button
+                  @click="currentPage = Math.max(1, currentPage - 1)"
+                  :disabled="currentPage === 1"
+                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronLeftIcon class="h-5 w-5" />
+                </button>
+                <span class="text-sm text-gray-600 dark:text-gray-400">
+                  Page {{ currentPage }} of {{ totalPages }}
+                </span>
+                <button
+                  @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                  :disabled="currentPage === totalPages"
+                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronRightIcon class="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead class="bg-gray-50 dark:bg-gray-900/50">
@@ -157,7 +187,7 @@
                     <p class="text-xs text-gray-400">All systems secure</p>
                   </td>
                 </tr>
-                <tr v-for="alert in alerts" :key="alert.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <tr v-for="alert in paginatedAlerts" :key="alert.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
                       <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
@@ -208,6 +238,15 @@
               </tbody>
             </table>
           </div>
+
+          <!-- Footer with entries info -->
+          <div v-if="alerts.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-gray-500 dark:text-gray-400">
+                Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, alerts.length) }} of {{ alerts.length }} alert(s)
+              </span>
+            </div>
+          </div>
         </div>
       </template>
     </div>
@@ -228,7 +267,9 @@ import {
   ArrowPathIcon,
   ExclamationTriangleIcon,
   ServerIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
@@ -240,6 +281,10 @@ const agents = ref([])
 const isLoading = ref(true)
 const isRefreshing = ref(false)
 const selectedTimeRange = ref('1h')
+
+// Pagination state
+const currentPage = ref(1)
+const itemsPerPage = ref(50)
 
 const {
   geolocationAvailable,
@@ -281,6 +326,14 @@ const affectedAgents = computed(() => {
   return agentIds.size
 })
 const totalEvents = computed(() => alerts.value.reduce((sum, a) => sum + (a.events_count || 0), 0))
+
+// Pagination computed properties
+const totalPages = computed(() => Math.ceil(alerts.value.length / itemsPerPage.value))
+const paginatedAlerts = computed(() => {
+  const start = (currentPage.value - 1) * itemsPerPage.value
+  const end = start + itemsPerPage.value
+  return alerts.value.slice(start, end)
+})
 
 onMounted(async () => {
   await checkGeolocationStatus()
@@ -354,10 +407,10 @@ const loadAlerts = async () => {
   try {
     const allAlerts = []
 
-    // Load alerts from all agents
+    // Load alerts from all agents (maximum limit 5000 per agent)
     for (const agent of agents.value) {
       try {
-        const response = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=100`)
+        const response = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=5000`)
         if (response.success && response.alerts) {
           // Add agent_id to each alert for display
           const agentAlerts = response.alerts.map(alert => ({
@@ -404,6 +457,7 @@ const getTimeRangeMs = (range) => {
 
 const selectTimeRange = async (range) => {
   selectedTimeRange.value = range
+  currentPage.value = 1 // Reset pagination when time range changes
   await loadAlerts()
   await performGeoLookups()
 }

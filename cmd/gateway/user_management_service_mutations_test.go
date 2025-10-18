@@ -155,7 +155,11 @@ func TestUpdateUser(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			service, mock, db := setupUserManagementTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupMock(mock, tt.userID, tt.req)
 
@@ -251,7 +255,11 @@ func TestUpdateUserRole(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			service, mock, db := setupUserManagementTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupMock(mock, tt.userID, tt.role)
 
@@ -335,7 +343,11 @@ func TestUpdateSessionTimeoutForRoleChange(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			service, mock, db := setupUserManagementTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupMock(mock, tt.userID, tt.expectedTimeout)
 
@@ -414,7 +426,11 @@ func TestToggleUserActive(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			service, mock, db := setupUserManagementTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			if !tt.expectError || tt.errorMsg == "" {
 				tt.setupMock(mock, tt.userID, tt.newStatus)
@@ -510,7 +526,11 @@ func TestDeleteUser(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			service, mock, db := setupUserManagementTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupMock(mock, tt.userID)
 
@@ -678,7 +698,11 @@ func TestCreateUser(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			service, mock, db := setupUserManagementTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupMock(mock, tt.req)
 
@@ -707,7 +731,11 @@ func TestCreateUser(t *testing.T) {
 
 func TestLogAuditEvent(t *testing.T) {
 	service, mock, db := setupUserManagementTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	mock.ExpectExec("INSERT INTO auth_audit_log").
 		WithArgs("user123", "user_created", "Created new user", "", "System").
@@ -775,7 +803,11 @@ func TestGenerateUserID(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			service, mock, db := setupUserManagementTest(t)
-			defer db.Close()
+			defer func() {
+				if err := db.Close(); err != nil {
+					// Failed to close db
+				}
+			}()
 
 			tt.setupMock(mock, tt.expectedPrefix)
 
@@ -791,7 +823,11 @@ func TestGenerateUserID(t *testing.T) {
 
 func TestIsValidRole(t *testing.T) {
 	service, mock, db := setupUserManagementTest(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	tests := []struct {
 		role     string

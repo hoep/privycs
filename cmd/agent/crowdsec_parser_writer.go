@@ -128,7 +128,8 @@ func (w *CrowdSecParserWriter) escapeYAMLString(s string) string {
 
 // ensureParserDirectory ensures parser directory exists
 func (w *CrowdSecParserWriter) ensureParserDirectory() error {
-	if err := os.MkdirAll(parserDir, 0755); err != nil {
+	// G301: Use 0750 (owner+group, no world-read) for security
+	if err := os.MkdirAll(parserDir, 0750); err != nil {
 		return fmt.Errorf("mkdir failed: %w", err)
 	}
 	return nil
@@ -139,7 +140,8 @@ func (w *CrowdSecParserWriter) writeParserFile(content string) error {
 	// Create temporary file in /tmp (writable by privycs user)
 	tempPath := fmt.Sprintf("/tmp/privycs-whitelist-%d.yaml", time.Now().Unix())
 
-	if err := os.WriteFile(tempPath, []byte(content), 0644); err != nil {
+	// G306: Use 0600 (owner-only) for security
+	if err := os.WriteFile(tempPath, []byte(content), 0600); err != nil {
 		return fmt.Errorf("write temp file failed: %w", err)
 	}
 	defer os.Remove(tempPath) // Cleanup temp file

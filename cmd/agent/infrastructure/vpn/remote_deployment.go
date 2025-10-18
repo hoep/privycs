@@ -3,8 +3,10 @@ package vpn
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"sync"
+	"time"
 )
 
 // RemoteDeploymentService handles VPN deployment requests from central management
@@ -48,19 +50,24 @@ func (rds *RemoteDeploymentService) Start(ctx context.Context) error {
 	mux.HandleFunc("/api/dashboard/stats", rds.handleDashboardStats)
 	mux.HandleFunc("/api/servers", rds.handleServers)
 
+	// G112: Add HTTP server timeouts for security
 	rds.server = &http.Server{
-		Addr:    fmt.Sprintf(":%d", rds.port),
-		Handler: mux,
+		Addr:              fmt.Sprintf(":%d", rds.port),
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       90 * time.Second,
 	}
 
 	// Start server in goroutine
 	go func() {
 		if err := rds.server.ListenAndServe(); err != http.ErrServerClosed {
-			// fmt.Printf("Failed to start deployment service: %v\n", err)
+			log.Printf("Failed to start deployment service: %v", err)
 		}
 	}()
 
-	// fmt.Printf("Remote deployment service started on port %d\n", rds.port)
+	log.Printf("Remote deployment service started on port %d", rds.port)
 	return nil
 }
 

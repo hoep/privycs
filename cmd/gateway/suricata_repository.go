@@ -221,7 +221,11 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	if err != nil {
 		return nil, fmt.Errorf("failed to query alerts for agent %s: %w", agentID, err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	alerts := []SuricataAlert{}
 	for rows.Next() {

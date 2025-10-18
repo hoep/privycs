@@ -175,7 +175,11 @@ func (r *AlertsRepository) GetActiveAlerts() ([]*SystemAlert, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active alerts: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var alerts []*SystemAlert
 	for rows.Next() {
@@ -242,7 +246,11 @@ func (r *AlertsRepository) GetAlertHistory(hours int, category string, severity 
 	if err != nil {
 		return nil, fmt.Errorf("failed to get alert history: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	var alerts []*SystemAlert
 	for rows.Next() {

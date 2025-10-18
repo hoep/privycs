@@ -32,7 +32,11 @@ func setupTestDB(t *testing.T) *sql.DB {
 // TestSuricataRepository_RecordStatus tests persisting status snapshots
 func TestSuricataRepository_RecordStatus(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()
@@ -73,7 +77,11 @@ func TestSuricataRepository_RecordStatus(t *testing.T) {
 // TestSuricataRepository_GetLatestStatus tests retrieving the latest status
 func TestSuricataRepository_GetLatestStatus(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()
@@ -114,7 +122,11 @@ func TestSuricataRepository_GetLatestStatus(t *testing.T) {
 // TestSuricataRepository_RecordAlert tests persisting alert events
 func TestSuricataRepository_RecordAlert(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()
@@ -161,7 +173,11 @@ func TestSuricataRepository_RecordAlert(t *testing.T) {
 // TestSuricataRepository_GetAlerts tests querying alerts with filters
 func TestSuricataRepository_GetAlerts(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()
@@ -232,7 +248,11 @@ func TestSuricataRepository_GetAlerts(t *testing.T) {
 // TestSuricataRepository_UpdateAlertAutoBan tests marking alerts as auto-banned
 func TestSuricataRepository_UpdateAlertAutoBan(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()
@@ -280,7 +300,11 @@ func TestSuricataRepository_UpdateAlertAutoBan(t *testing.T) {
 // TestSuricataRepository_RecordAutoBan tests persisting auto-ban audit records
 func TestSuricataRepository_RecordAutoBan(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()
@@ -320,7 +344,11 @@ func TestSuricataRepository_RecordAutoBan(t *testing.T) {
 // TestSuricataRepository_GetAutoBans tests retrieving auto-ban history
 func TestSuricataRepository_GetAutoBans(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()
@@ -358,7 +386,11 @@ func TestSuricataRepository_GetAutoBans(t *testing.T) {
 // TestSuricataRepository_UpsertConfig tests configuration upsert
 func TestSuricataRepository_UpsertConfig(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()
@@ -402,7 +434,11 @@ func TestSuricataRepository_UpsertConfig(t *testing.T) {
 // TestSuricataRepository_GetStatistics tests statistics aggregation
 func TestSuricataRepository_GetStatistics(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
+	}()
 
 	repo := NewSuricataRepository(func() *sql.DB { return db })
 	ctx := context.Background()

@@ -49,7 +49,9 @@ func setupTestGateway(t *testing.T) (*Gateway, sqlmock.Sqlmock, func()) {
 	}
 
 	cleanup := func() {
-		db.Close()
+		if err := db.Close(); err != nil {
+			// Failed to close db
+		}
 	}
 
 	return gateway, mockDB, cleanup

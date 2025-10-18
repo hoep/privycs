@@ -106,7 +106,11 @@ func (r *WhitelistRepository) GetActiveEntries(agentID string) ([]WhitelistEntry
 	if err != nil {
 		return nil, fmt.Errorf("failed to query whitelist entries: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	return r.scanWhitelistEntries(rows)
 }
@@ -124,7 +128,11 @@ func (r *WhitelistRepository) GetAllEntries(agentID string) ([]WhitelistEntry, e
 	if err != nil {
 		return nil, fmt.Errorf("failed to query all entries: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	return r.scanWhitelistEntries(rows)
 }

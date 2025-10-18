@@ -95,7 +95,11 @@ func (g *Gateway) HandleServiceControl(w http.ResponseWriter, r *http.Request) {
 			"VALIDATION_ERROR", "Invalid JSON request body", err.Error())
 		return
 	}
-	defer r.Body.Close()
+	defer func() {
+		if err := r.Body.Close(); err != nil {
+			// Failed to close response body
+		}
+	}()
 
 	// Set action from URL (override body if present)
 	req.Action = action
@@ -219,7 +223,11 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 			"VALIDATION_ERROR", "Invalid JSON request body", err.Error())
 		return
 	}
-	defer r.Body.Close()
+	defer func() {
+		if err := r.Body.Close(); err != nil {
+			// Failed to close response body
+		}
+	}()
 
 	// Validate request fields
 	if err := validateConfigUpdateRequest(&req); err != nil {

@@ -83,11 +83,3 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	}
 }
 
-// Helper function to get keys from a map for debugging
-func getKeys(m map[string]interface{}) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	return keys
-}

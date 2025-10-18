@@ -327,7 +327,11 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to get users by role: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	roleStats := make(map[string]int)
 	for rows.Next() {

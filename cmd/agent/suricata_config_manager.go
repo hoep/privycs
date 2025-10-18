@@ -246,9 +246,6 @@ func reloadSuricataService() error {
 
 	log.Printf("[DEBUG] Systemctl output: %s", string(output))
 
-	// Wait a moment for service to stabilize
-	// time.Sleep(2 * time.Second)
-
 	// Verify service is running
 	cmd = exec.Command("sudo", "systemctl", "is-active", "suricata") // #nosec G204
 	output, err = cmd.CombinedOutput()

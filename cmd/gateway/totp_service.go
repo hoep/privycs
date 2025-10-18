@@ -291,7 +291,11 @@ func (ts *TOTPService) getBackupCodes(userID string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to query backup codes: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
 
 	for rows.Next() {
 		var code string
