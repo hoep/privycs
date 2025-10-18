@@ -2044,9 +2044,21 @@ const loadCrowdSecHistory = async () => {
     // Aggregate metrics by time buckets
     const aggregated = new Map()
     flattenedData.forEach(metric => {
-      if (metric.timestamp >= startTime) {
+      // Parse timestamp - Backend uses "time" field with ISO string
+      let metricTimestamp
+      const rawTime = metric.time || metric.timestamp
+
+      if (typeof rawTime === 'string') {
+        // ISO string like "2025-10-17T21:40:00+02:00"
+        metricTimestamp = new Date(rawTime).getTime() / 1000
+      } else {
+        // Already a number
+        metricTimestamp = rawTime > 10000000000 ? rawTime / 1000 : rawTime
+      }
+
+      if (metricTimestamp >= startTime) {
         // Round to bucket boundary
-        const bucketTimestamp = Math.floor(metric.timestamp / config.bucketSize) * config.bucketSize
+        const bucketTimestamp = Math.floor(metricTimestamp / config.bucketSize) * config.bucketSize
 
         if (!aggregated.has(bucketTimestamp)) {
           aggregated.set(bucketTimestamp, {
