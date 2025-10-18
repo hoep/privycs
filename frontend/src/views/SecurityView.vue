@@ -1495,7 +1495,7 @@ const agents = ref([])
 const decisions = ref([])
 const historyData = ref([])
 const suricataHistoryData = ref([])
-const selectedTimeRange = ref('1d')
+const selectedTimeRange = ref('1h')
 const selectedDataSource = ref('both')
 const activeTab = ref('metrics')
 

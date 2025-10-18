@@ -93,13 +93,21 @@ const processedData = computed(() => {
     return { times: [], values: [] }
   }
 
-  const sorted = [...props.historyData].sort((a, b) =>
-    new Date(a.time) - new Date(b.time)
-  )
+  const sorted = [...props.historyData].sort((a, b) => {
+    const aTime = a.timestamp || a.time
+    const bTime = b.timestamp || b.time
+    return (typeof aTime === 'number' ? aTime : new Date(aTime).getTime()) -
+           (typeof bTime === 'number' ? bTime : new Date(bTime).getTime())
+  })
 
   return {
     times: sorted.map(d => {
-      const date = new Date(d.time)
+      const rawTime = d.timestamp || d.time
+      // Convert Unix seconds to milliseconds if needed
+      const timestamp = typeof rawTime === 'number'
+        ? (rawTime > 10000000000 ? rawTime : rawTime * 1000)
+        : new Date(rawTime).getTime()
+      const date = new Date(timestamp)
       return getTimeFormat(date)
     }),
     values: sorted.map(d => d[props.metricField] || 0)
