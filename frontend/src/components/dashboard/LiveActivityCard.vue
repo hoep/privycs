@@ -137,7 +137,22 @@ const loadActivity = async () => {
   try {
     const response = await apiRequest(`/api/v1/activity?range=${selectedRange.value}&limit=1000`)
     if (response.status === 'success') {
-      activities.value = response.events || []
+      // Filter out CrowdSec bans triggered by Suricata (redundant with Suricata auto-ban events)
+      const allEvents = response.events || []
+      activities.value = allEvents.filter(event => {
+        // Only filter security_ban_created events
+        if (event.event_type === 'security_ban_created' || event.event_type === 'ban_created') {
+          const scenario = event.scenario || (event.metadata && event.metadata.scenario) || ''
+          const origin = event.origin || (event.metadata && event.metadata.origin) || 'crowdsec'
+
+          // Skip if this is a Suricata-triggered CrowdSec ban
+          if (origin === 'suricata' || (origin === 'cscli' && scenario.includes('Suricata'))) {
+            console.log('[LiveActivity] Filtered out Suricata-triggered CrowdSec ban', event)
+            return false
+          }
+        }
+        return true
+      })
     }
   } catch (error) {
     console.error('[LiveActivity] Failed to load activity:', error)
@@ -241,6 +256,15 @@ const handleSystemActivityUpdate = (data) => {
 // Handle security ban created via WebSocket
 const handleSecurityBanCreated = (data) => {
   console.log('[LiveActivity] Security ban created:', data)
+
+  // Filter out CrowdSec bans triggered by Suricata (redundant with Suricata auto-ban events)
+  const scenario = data.scenario || ''
+  const origin = data.origin || 'crowdsec'
+
+  if (origin === 'suricata' || (origin === 'cscli' && scenario.includes('Suricata'))) {
+    console.log('[LiveActivity] Skipping Suricata-triggered CrowdSec ban (redundant)', data)
+    return
+  }
 
   // Create security ban activity event
   const newActivity = {

@@ -257,8 +257,9 @@ func (g *Gateway) createCrowdSecDecisionFromSuricata(agentID string, autoBan *Su
 		return
 	}
 
-	// Broadcast ban created event
-	g.broadcastSecurityBanCreated(decision)
+	// NOTE: Do NOT broadcast security_ban_created here - Suricata already broadcasts
+	// its own suricata_auto_ban event via broadcastSuricataAutoBan() to avoid duplicate
+	// activity entries. The CrowdSec decision is created silently for enforcement only.
 
 	log.Printf("[SUCCESS] Created CrowdSec decision from Suricata auto-ban: IP=%s, duration=%s",
 		autoBan.IPAddress, autoBan.BanDuration)
