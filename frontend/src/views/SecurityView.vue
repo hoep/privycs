@@ -938,7 +938,8 @@
             <div v-if="suricataHistoryData[0]?.timeSeries && suricataHistoryData[0].timeSeries.length > 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
               <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Suricata: Alert Trends Over Time</h4>
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                Showing {{ formatNumber(suricataHistoryData[0].timeSeries.length) }} time intervals with {{ formatNumber(suricataHistoryData[0].timeSeries.reduce((sum, t) => sum + t.total_alerts, 0)) }} total alerts
+                Showing {{ formatNumber(suricataHistoryData[0].timeSeries.reduce((sum, t) => sum + t.total_alerts, 0)) }} total alerts
+                across {{ formatNumber(suricataHistoryData[0].timeSeries.length) }} {{ timeGranularityLabel }}
               </p>
               <CrowdSecHistoryChart
                 :historyData="suricataHistoryData[0].timeSeries"
@@ -2090,31 +2091,52 @@ const loadSuricataHistory = async () => {
     // Flatten all alerts
     const allAlerts = allAlertsData.flat()
 
-    // Build time series by grouping alerts into hourly buckets
+    // Build time series with adaptive granularity based on time range
     const timeSeriesMap = new Map()
     const now = new Date()
 
-    // Calculate time range in milliseconds
-    const timeRangeMs = {
-      '1h': 60 * 60 * 1000,
-      '1d': 24 * 60 * 60 * 1000,
-      '1W': 7 * 24 * 60 * 60 * 1000,
-      '1M': 30 * 24 * 60 * 60 * 1000,
-      '1Y': 365 * 24 * 60 * 60 * 1000
+    // Define time range in milliseconds and optimal bucket size
+    const timeConfig = {
+      '1h': {
+        rangeMs: 60 * 60 * 1000,           // 1 hour
+        bucketMs: 5 * 60 * 1000,           // 5 minutes (12 buckets)
+        label: '5-minute intervals'
+      },
+      '1d': {
+        rangeMs: 24 * 60 * 60 * 1000,      // 24 hours
+        bucketMs: 60 * 60 * 1000,          // 1 hour (24 buckets)
+        label: 'hourly intervals'
+      },
+      '1W': {
+        rangeMs: 7 * 24 * 60 * 60 * 1000,  // 7 days
+        bucketMs: 6 * 60 * 60 * 1000,      // 6 hours (28 buckets)
+        label: '6-hour intervals'
+      },
+      '1M': {
+        rangeMs: 30 * 24 * 60 * 60 * 1000, // 30 days
+        bucketMs: 24 * 60 * 60 * 1000,     // 1 day (30 buckets)
+        label: 'daily intervals'
+      },
+      '1Y': {
+        rangeMs: 365 * 24 * 60 * 60 * 1000, // 365 days
+        bucketMs: 7 * 24 * 60 * 60 * 1000,  // 1 week (52 buckets)
+        label: 'weekly intervals'
+      }
     }
-    const rangeMs = timeRangeMs[selectedTimeRange.value] || timeRangeMs['1d']
-    const startTime = now.getTime() - rangeMs
 
-    // Group alerts by hour
+    const config = timeConfig[selectedTimeRange.value] || timeConfig['1d']
+    const startTime = now.getTime() - config.rangeMs
+
+    // Group alerts by adaptive bucket size
     allAlerts.forEach(alert => {
       const timestamp = new Date(alert.timestamp || alert.created_at).getTime()
       if (timestamp >= startTime) {
-        // Round to hour
-        const hourTimestamp = Math.floor(timestamp / (60 * 60 * 1000)) * (60 * 60 * 1000)
+        // Round to bucket boundary
+        const bucketTimestamp = Math.floor(timestamp / config.bucketMs) * config.bucketMs
 
-        if (!timeSeriesMap.has(hourTimestamp)) {
-          timeSeriesMap.set(hourTimestamp, {
-            timestamp: hourTimestamp,
+        if (!timeSeriesMap.has(bucketTimestamp)) {
+          timeSeriesMap.set(bucketTimestamp, {
+            timestamp: bucketTimestamp,
             total_alerts: 0,
             alerts_critical: 0,
             alerts_high: 0,
@@ -2123,7 +2145,7 @@ const loadSuricataHistory = async () => {
           })
         }
 
-        const bucket = timeSeriesMap.get(hourTimestamp)
+        const bucket = timeSeriesMap.get(bucketTimestamp)
         bucket.total_alerts++
 
         const severity = (alert.severity || '').toLowerCase()
@@ -2183,6 +2205,9 @@ const loadSuricataHistory = async () => {
 
     console.log('[SecurityView] Loaded Suricata history:', {
       alerts: allAlerts.length,
+      timeRange: selectedTimeRange.value,
+      granularity: config.label,
+      bucketSize: `${config.bucketMs / 1000}s`,
       timeSeriesPoints: timeSeries.length,
       aggregatedStats
     })
@@ -2230,6 +2255,18 @@ const averageBans = computed(() => {
 const peakBans = computed(() => {
   if (historyData.value.length === 0) return 0
   return Math.max(...historyData.value.map((d: any) => d.active_bans || 0))
+})
+
+// Granularity label for charts
+const timeGranularityLabel = computed(() => {
+  const labels = {
+    '1h': '5-minute intervals',
+    '1d': 'hourly intervals',
+    '1W': '6-hour intervals',
+    '1M': 'daily intervals',
+    '1Y': 'weekly intervals'
+  }
+  return labels[selectedTimeRange.value] || 'time intervals'
 })
 
 // Refresh all data
