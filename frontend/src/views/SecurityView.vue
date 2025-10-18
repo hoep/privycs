@@ -2002,8 +2002,12 @@ const loadCrowdSecHistory = async () => {
   try {
     // Aggregate history from ALL agents with CrowdSec
     const agentsWithCrowdSec = agents.value.filter(a => a.crowdsec_running)
+    console.log('[DEBUG] loadCrowdSecHistory: Total agents:', agents.value.length)
+    console.log('[DEBUG] loadCrowdSecHistory: Agents with CrowdSec running:', agentsWithCrowdSec.length, agentsWithCrowdSec.map(a => ({ id: a.id, hostname: a.hostname })))
+    console.log('[DEBUG] loadCrowdSecHistory: Selected time range:', selectedTimeRange.value)
 
     if (agentsWithCrowdSec.length === 0) {
+      console.warn('[DEBUG] loadCrowdSecHistory: No agents with CrowdSec running found')
       historyData.value = []
       return
     }
@@ -2012,10 +2016,13 @@ const loadCrowdSecHistory = async () => {
     const allHistoryData = await Promise.all(
       agentsWithCrowdSec.map(async (agent) => {
         try {
+          console.log(`[DEBUG] loadCrowdSecHistory: Requesting history for agent ${agent.id}:`, `/api/v1/admin/agent/${agent.id}/crowdsec/metrics/history?range=${selectedTimeRange.value}`)
           const data = await apiRequest(
             `/api/v1/admin/agent/${agent.id}/crowdsec/metrics/history?range=${selectedTimeRange.value}`,
             { method: 'GET' }
           )
+          console.log(`[DEBUG] loadCrowdSecHistory: Response for agent ${agent.id}:`, data)
+          console.log(`[DEBUG] loadCrowdSecHistory: Metrics count for agent ${agent.id}:`, data?.metrics?.length || 0)
           return data?.metrics || []
         } catch (error) {
           console.error(`Failed to load CrowdSec history for agent ${agent.id}:`, error)
@@ -2024,22 +2031,22 @@ const loadCrowdSecHistory = async () => {
       })
     )
 
-    // Aggregate data by timestamp (combine metrics from all agents)
-    const aggregated = new Map()
-    allHistoryData.flat().forEach(metric => {
-      const timestamp = metric.timestamp
-      if (!aggregated.has(timestamp)) {
-        aggregated.set(timestamp, { ...metric })
-      } else {
-        const existing = aggregated.get(timestamp)
-        existing.active_bans = (existing.active_bans || 0) + (metric.active_bans || 0)
-        existing.total_decisions = (existing.total_decisions || 0) + (metric.total_decisions || 0)
-        existing.ssh_bruteforce = (existing.ssh_bruteforce || 0) + (metric.ssh_bruteforce || 0)
-        existing.http_exploit = (existing.http_exploit || 0) + (metric.http_exploit || 0)
-      }
-    })
+    const flattenedData = allHistoryData.flat()
+    console.log('[DEBUG] loadCrowdSecHistory: Total metrics from all agents:', flattenedData.length)
+    console.log('[DEBUG] loadCrowdSecHistory: Sample metrics:', flattenedData.slice(0, 3))
 
-    historyData.value = Array.from(aggregated.values()).sort((a, b) => a.timestamp - b.timestamp)
+    // DEBUG: Check unique timestamps
+    const uniqueTimestamps = new Set(flattenedData.map(m => m.timestamp))
+    console.log('[DEBUG] loadCrowdSecHistory: Unique timestamps:', uniqueTimestamps.size)
+    console.log('[DEBUG] loadCrowdSecHistory: First 10 timestamps:', flattenedData.slice(0, 10).map(m => ({ ts: m.timestamp, date: new Date(m.timestamp * 1000).toISOString() })))
+
+    // DON'T aggregate by timestamp - just use the data as-is!
+    // The backend already returns time-series data with different timestamps
+    const sortedHistory = flattenedData.sort((a, b) => a.timestamp - b.timestamp)
+    console.log('[DEBUG] loadCrowdSecHistory: Final data points:', sortedHistory.length)
+    console.log('[DEBUG] loadCrowdSecHistory: First 3 data points:', sortedHistory.slice(0, 3))
+    console.log('[DEBUG] loadCrowdSecHistory: Last 3 data points:', sortedHistory.slice(-3))
+    historyData.value = sortedHistory
   } catch (error) {
     console.error('Failed to load CrowdSec history:', error)
     historyData.value = []
@@ -2054,10 +2061,22 @@ const loadSuricataHistory = async () => {
   }
 
   try {
-    // Aggregate statistics from ALL agents with Suricata
-    const agentsWithSuricata = agents.value.filter(a => a.suricata_installed && a.suricata_running)
+    // Try ALL agents - suricata_installed/running flags might not be set correctly
+    console.log('[DEBUG] loadSuricataHistory: Total agents:', agents.value.length)
+    console.log('[DEBUG] loadSuricataHistory: All agents details:', agents.value.map(a => ({
+      id: a.id,
+      hostname: a.hostname,
+      suricata_installed: a.suricata_installed,
+      suricata_running: a.suricata_running,
+      status: a.status
+    })))
+    console.log('[DEBUG] loadSuricataHistory: Selected time range:', selectedTimeRange.value)
+
+    // Use ALL agents instead of filtering - let the API handle if Suricata is available
+    const agentsWithSuricata = agents.value
 
     if (agentsWithSuricata.length === 0) {
+      console.warn('[DEBUG] loadSuricataHistory: No agents with Suricata found')
       suricataHistoryData.value = []
       return
     }
@@ -2071,15 +2090,22 @@ const loadSuricataHistory = async () => {
       '1Y': 10000
     }
     const limit = limitMap[selectedTimeRange.value] || 500
+    console.log('[DEBUG] loadSuricataHistory: Using limit:', limit)
 
     // Load alerts from all agents to build time series
     const allAlertsData = await Promise.all(
       agentsWithSuricata.map(async (agent) => {
         try {
+          console.log(`[DEBUG] loadSuricataHistory: Requesting alerts for agent ${agent.id}:`, `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=${limit}`)
           const data = await apiRequest(
             `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=${limit}`,
             { method: 'GET' }
           )
+          console.log(`[DEBUG] loadSuricataHistory: Response for agent ${agent.id}:`, data)
+          console.log(`[DEBUG] loadSuricataHistory: Alerts count for agent ${agent.id}:`, data?.data?.alerts?.length || 0)
+          if (data?.data?.alerts?.length > 0) {
+            console.log(`[DEBUG] loadSuricataHistory: Sample alerts for agent ${agent.id}:`, data.data.alerts.slice(0, 2))
+          }
           return data?.data?.alerts || []
         } catch (error) {
           console.error(`Failed to load Suricata alerts for agent ${agent.id}:`, error)
@@ -2090,6 +2116,10 @@ const loadSuricataHistory = async () => {
 
     // Flatten all alerts
     const allAlerts = allAlertsData.flat()
+    console.log('[DEBUG] loadSuricataHistory: Total alerts from all agents:', allAlerts.length)
+    if (allAlerts.length > 0) {
+      console.log('[DEBUG] loadSuricataHistory: Sample flattened alerts:', allAlerts.slice(0, 2))
+    }
 
     // Build time series with adaptive granularity based on time range
     const timeSeriesMap = new Map()
@@ -2126,11 +2156,17 @@ const loadSuricataHistory = async () => {
 
     const config = timeConfig[selectedTimeRange.value] || timeConfig['1d']
     const startTime = now.getTime() - config.rangeMs
+    console.log('[DEBUG] loadSuricataHistory: Time config:', config)
+    console.log('[DEBUG] loadSuricataHistory: Start time:', new Date(startTime).toISOString())
+    console.log('[DEBUG] loadSuricataHistory: Current time:', now.toISOString())
 
     // Group alerts by adaptive bucket size
+    let alertsInRange = 0
+    let alertsOutOfRange = 0
     allAlerts.forEach(alert => {
       const timestamp = new Date(alert.timestamp || alert.created_at).getTime()
       if (timestamp >= startTime) {
+        alertsInRange++
         // Round to bucket boundary
         const bucketTimestamp = Math.floor(timestamp / config.bucketMs) * config.bucketMs
 
@@ -2153,11 +2189,20 @@ const loadSuricataHistory = async () => {
         else if (severity.includes('high') || severity === '2') bucket.alerts_high++
         else if (severity.includes('medium') || severity === '3') bucket.alerts_medium++
         else bucket.alerts_low++
+      } else {
+        alertsOutOfRange++
       }
     })
 
+    console.log('[DEBUG] loadSuricataHistory: Alerts in range:', alertsInRange)
+    console.log('[DEBUG] loadSuricataHistory: Alerts out of range:', alertsOutOfRange)
+    console.log('[DEBUG] loadSuricataHistory: Time series buckets created:', timeSeriesMap.size)
+
     // Convert to array and sort by timestamp
     const timeSeries = Array.from(timeSeriesMap.values()).sort((a, b) => a.timestamp - b.timestamp)
+    console.log('[DEBUG] loadSuricataHistory: Time series length:', timeSeries.length)
+    console.log('[DEBUG] loadSuricataHistory: First 3 time series points:', timeSeries.slice(0, 3))
+    console.log('[DEBUG] loadSuricataHistory: Last 3 time series points:', timeSeries.slice(-3))
 
     // Also load current statistics for the stat cards
     const allStatsData = await Promise.all(
@@ -2201,7 +2246,11 @@ const loadSuricataHistory = async () => {
       aggregatedStats.average_drop_rate = aggregatedStats.average_drop_rate / validAgents
     }
 
+    console.log('[DEBUG] loadSuricataHistory: Final aggregated stats:', aggregatedStats)
+    console.log('[DEBUG] loadSuricataHistory: Time series in aggregated stats:', aggregatedStats.timeSeries?.length || 0)
     suricataHistoryData.value = [aggregatedStats]
+    console.log('[DEBUG] loadSuricataHistory: suricataHistoryData.value set to:', suricataHistoryData.value)
+    console.log('[DEBUG] loadSuricataHistory: suricataHistoryData.value[0].timeSeries length:', suricataHistoryData.value[0]?.timeSeries?.length || 0)
 
     console.log('[SecurityView] Loaded Suricata history:', {
       alerts: allAlerts.length,

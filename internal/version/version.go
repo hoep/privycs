@@ -8,7 +8,7 @@ import (
 var (
 	// Version is the semantic version of the application
 	// This will be set via ldflags during build: -ldflags "-X github.com/hoep/privycs/internal/version.Version=x.x.x"
-	Version = "0.6.1.136"
+	Version = "0.6.1.137"
 
 	// GitCommit is the git commit hash
 	// Set via ldflags: -ldflags "-X github.com/hoep/privycs/internal/version.GitCommit=$(git rev-parse HEAD)"
@@ -44,9 +44,13 @@ func GetInfo() Info {
 
 // GetVersionString returns a human-readable version string
 func GetVersionString() string {
+	commitLen := len(GitCommit)
+	if commitLen > 7 {
+		commitLen = 7
+	}
 	return fmt.Sprintf("v%s (commit: %s, built: %s, go: %s)",
 		Version,
-		GitCommit[:min(7, len(GitCommit))],
+		GitCommit[:commitLen],
 		BuildTime,
 		GoVersion,
 	)
@@ -65,11 +69,4 @@ func PrintVersion(component string) {
 	fmt.Printf("Build Time: %s\n", BuildTime)
 	fmt.Printf("Go Version: %s\n", GoVersion)
 	fmt.Printf("Platform:   %s/%s\n", runtime.GOOS, runtime.GOARCH)
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }
