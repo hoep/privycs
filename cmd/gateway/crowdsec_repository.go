@@ -7,7 +7,7 @@ import (
 	"net"
 	"time"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 )
 
 // CrowdSecDecision represents a CrowdSec security decision
@@ -118,14 +118,8 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 		INSERT INTO crowdsec_decisions (
 			agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
 			scenario, scope, value, duration, expires_at,
-			reason, metadata, created_by
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		ON CONFLICT (agent_id, ip_address, is_active)
-		DO UPDATE SET
-			updated_at = NOW(),
-			expires_at = EXCLUDED.expires_at,
-			duration = EXCLUDED.duration,
-			cidr_range = EXCLUDED.cidr_range
+			reason, metadata, created_by, is_active
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id, created_at, updated_at`
 
 	var durationInterval *string
@@ -160,6 +154,7 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 		decision.Reason,
 		metadataValue,
 		decision.CreatedBy,
+		decision.IsActive,
 	).Scan(&decision.ID, &decision.CreatedAt, &decision.UpdatedAt)
 
 	if err != nil {
@@ -717,7 +712,7 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 
 	for rows.Next() {
 		var ip string
-  if err := rows.Scan(&ip); err != nil {
+		if err := rows.Scan(&ip); err != nil {
 			continue
 		}
 		stats.MostBlockedIPs = append(stats.MostBlockedIPs, ip)
@@ -744,7 +739,7 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 
 	for rows.Next() {
 		var scenario string
-  if err := rows.Scan(&scenario); err != nil {
+		if err := rows.Scan(&scenario); err != nil {
 			continue
 		}
 		stats.TopScenarios = append(stats.TopScenarios, scenario)
@@ -802,4 +797,150 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 	stats.ActiveBans = stats.ActiveDecisions
 
 	return stats, nil
+}
+
+// UpsertDecision inserts or updates a decision (manual upsert for partial index compatibility)
+func (r *CrowdSecRepository) UpsertDecision(decision *CrowdSecDecision) error {
+	// First, try to find existing active decision for this IP
+	var existingID int64
+	var existingCreatedAt time.Time
+	var existingOrigin string
+
+	query := `SELECT id, created_at, origin FROM crowdsec_decisions
+	          WHERE agent_id = $1 AND ip_address = $2 AND is_active = true LIMIT 1`
+
+	err := r.getDB().QueryRow(query, decision.AgentID, decision.IPAddress.String()).Scan(&existingID, &existingCreatedAt, &existingOrigin)
+
+	if err == nil {
+		// Found existing active decision - update it
+		// PRESERVE origin='manual' - don't overwrite manual bans with origin from CrowdSec CLI
+		originToUse := decision.Origin
+		if existingOrigin == "manual" {
+			originToUse = "manual"
+		}
+
+		updateQuery := `
+			UPDATE crowdsec_decisions SET
+				decision_id = $1,
+				decision_type = $2,
+				origin = $3,
+				scenario = $4,
+				scope = $5,
+				value = $6,
+				duration = $7,
+				expires_at = $8,
+				updated_at = NOW()
+			WHERE id = $9
+			RETURNING updated_at`
+
+		var durationInterval *string
+		if decision.Duration != nil {
+			interval := decision.Duration.String()
+			durationInterval = &interval
+		}
+
+		err = r.getDB().QueryRow(
+			updateQuery,
+			decision.DecisionID,
+			decision.DecisionType,
+			originToUse,
+			decision.Scenario,
+			decision.Scope,
+			decision.Value,
+			durationInterval,
+			decision.ExpiresAt,
+			existingID,
+		).Scan(&decision.UpdatedAt)
+
+		if err != nil {
+			return fmt.Errorf("failed to update existing decision: %w", err)
+		}
+
+		decision.ID = existingID
+		decision.CreatedAt = existingCreatedAt
+		return nil
+	}
+
+	// No existing active decision - insert new one
+	return r.CreateDecision(decision)
+}
+
+// MarkExpiredDecisionsInactive marks decisions with expires_at < NOW() as inactive
+// ONLY affects decisions from CrowdSec (not manual/suricata/test)
+func (r *CrowdSecRepository) MarkExpiredDecisionsInactive(agentID string) (int, error) {
+	query := `
+		UPDATE crowdsec_decisions
+		SET is_active = false, updated_at = NOW()
+		WHERE agent_id = $1
+		AND is_active = true
+		AND origin NOT IN ('manual', 'suricata', 'test')
+		AND expires_at IS NOT NULL
+		AND expires_at < NOW()`
+
+	result, err := r.getDB().Exec(query, agentID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to mark expired decisions inactive: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	return int(rowsAffected), nil
+}
+
+// MarkOrphanedDecisionsInactive marks decisions not in activeIPs list as inactive
+// ONLY affects decisions from CrowdSec - manual/suricata/test bans are preserved
+func (r *CrowdSecRepository) MarkOrphanedDecisionsInactive(agentID string, activeIPs map[string]bool) (int, error) {
+	if len(activeIPs) == 0 {
+		// If no active IPs from CrowdSec, mark all CrowdSec decisions as inactive
+		// Manual/Suricata/Test bans are NOT affected
+		query := `
+			UPDATE crowdsec_decisions
+			SET is_active = false, updated_at = NOW()
+			WHERE agent_id = $1
+			AND is_active = true
+			AND origin NOT IN ('manual', 'suricata', 'test')`
+
+		result, err := r.getDB().Exec(query, agentID)
+		if err != nil {
+			return 0, fmt.Errorf("failed to mark all crowdsec decisions inactive: %w", err)
+		}
+
+		rowsAffected, err := result.RowsAffected()
+		if err != nil {
+			return 0, fmt.Errorf("failed to get rows affected: %w", err)
+		}
+
+		return int(rowsAffected), nil
+	}
+
+	// Build list of active IPs for SQL IN clause
+	ipList := make([]string, 0, len(activeIPs))
+	for ip := range activeIPs {
+		ipList = append(ipList, ip)
+	}
+
+	// Use ANY with ARRAY to handle large IP lists efficiently
+	// ONLY affects CrowdSec decisions (not manual/suricata/test)
+	query := `
+		UPDATE crowdsec_decisions
+		SET is_active = false, updated_at = NOW()
+		WHERE agent_id = $1
+		AND is_active = true
+		AND origin NOT IN ('manual', 'suricata', 'test')
+		AND host(ip_address) != ALL($2)`
+
+	result, err := r.getDB().Exec(query, agentID, pq.Array(ipList))
+	if err != nil {
+		return 0, fmt.Errorf("failed to mark orphaned decisions inactive: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	return int(rowsAffected), nil
 }

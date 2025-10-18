@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -165,41 +166,41 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 		"other_scenarios":    0,
 	}
 
-	// Get decisions from cscli
-	cmd := exec.Command("sudo", "cscli", "decisions", "list", "-o", "raw")
+	// Get decisions from cscli (--limit 0 removes the 100 decision default limit)
+	cmd := exec.Command("sudo", "cscli", "decisions", "list", "-o", "raw", "--limit", "0")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get decisions: %v", err)
 		return counts
 	}
 
-	// Parse raw output
-	// Format: id,source,ip,reason,action,country,as,events_count,expiration,alert_id,simulated,created_at
-	lines := strings.Split(string(output), "\n")
+	// Parse CSV output using proper CSV parser (handles quoted fields with commas)
+	// Format: id,source,ip,reason,action,country,as,events_count,expiration,simulated,alert_id
+	reader := csv.NewReader(strings.NewReader(string(output)))
+	records, err := reader.ReadAll()
+	if err != nil {
+		log.Printf("[ERROR] CrowdSec Reporter: Failed to parse CSV output: %v", err)
+		return counts
+	}
 
 	totalCount := 0
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "id,") {
-			continue // Skip header and empty lines
+	for i, record := range records {
+		// Skip header row
+		if i == 0 {
+			continue
+		}
+
+		// Validate record has enough fields
+		// Expected fields: id,source,ip,reason,action,country,as,events_count,expiration,simulated,alert_id
+		if len(record) < 5 {
+			continue
 		}
 
 		totalCount++
 
-		fields := strings.Split(line, ",")
-		if len(fields) < 5 {
-			continue
-		}
-
-		// Parse fields
-		reason := ""
-		if len(fields) > 3 {
-			reason = fields[3]
-		}
-		action := ""
-		if len(fields) > 4 {
-			action = fields[4]
-		}
+		// Extract fields using correct indices
+		reason := record[3] // Field 3: reason
+		action := record[4] // Field 4: action (ban/captcha/throttle)
 
 		// Count by action type
 		switch action {
@@ -319,12 +320,12 @@ func (r *CrowdSecReporter) reportRecentAlerts() {
 	}
 }
 
-// syncDecisions synchronizes CrowdSec decisions with gateway
+// syncDecisions synchronizes CrowdSec decisions with gateway using Full Sync approach
 func (r *CrowdSecReporter) syncDecisions() {
-	log.Printf("[DEBUG] CrowdSec Reporter: Syncing decisions with gateway")
+	log.Printf("[DEBUG] CrowdSec Reporter: Starting full sync of decisions with gateway")
 
-	// Get all active decisions from CrowdSec
-	cmd := exec.Command("sudo", "cscli", "decisions", "list", "-o", "json")
+	// Get all active decisions from CrowdSec (--limit 0 removes the 100 decision default limit)
+	cmd := exec.Command("sudo", "cscli", "decisions", "list", "-o", "json", "--limit", "0")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		log.Printf("[ERROR] CrowdSec Reporter: Failed to get decisions: %v", err)
@@ -340,9 +341,9 @@ func (r *CrowdSecReporter) syncDecisions() {
 
 	log.Printf("[DEBUG] CrowdSec Reporter: Found %d decision entries from cscli", len(decisionsData))
 
-	// Track current decisions for cleanup
-	currentDecisions := make(map[string]bool)
-	decisionsReported := 0
+	// Collect ALL active decisions for full sync
+	allDecisions := []map[string]interface{}{}
+	currentDecisionIPs := make(map[string]bool)
 
 	// Process each decision entry (each can contain multiple sub-decisions)
 	for _, entry := range decisionsData {
@@ -359,25 +360,17 @@ func (r *CrowdSecReporter) syncDecisions() {
 				continue
 			}
 
-			// Extract decision ID
+			// Extract decision data
 			decisionIDFloat, ok := decision["id"].(float64)
 			if !ok {
 				continue
 			}
 			decisionID := fmt.Sprintf("%d", int64(decisionIDFloat))
 
-			// Mark as current
-			currentDecisions[decisionID] = true
-
-			// Skip if we've already reported this decision
-			if r.knownDecisions[decisionID] {
-				continue
-			}
-
-			// Extract decision data
 			ipAddress := ""
 			if val, ok := decision["value"].(string); ok {
 				ipAddress = val
+				currentDecisionIPs[ipAddress] = true
 			}
 
 			decisionType := "ban"
@@ -415,7 +408,7 @@ func (r *CrowdSecReporter) syncDecisions() {
 				}
 			}
 
-			// Create decision payload for gateway
+			// Create decision payload
 			payload := map[string]interface{}{
 				"decision_id":   decisionID,
 				"ip_address":    ipAddress,
@@ -432,29 +425,29 @@ func (r *CrowdSecReporter) syncDecisions() {
 				payload["expires_at"] = expiresAt.Format(time.RFC3339)
 			}
 
-			// Send to gateway via WebSocket
-			r.reportDecision(payload)
-			r.knownDecisions[decisionID] = true
-			decisionsReported++
-			log.Printf("[DEBUG] CrowdSec Reporter: Reported decision %s for IP %s (scenario: %s)", decisionID, ipAddress, scenario)
+			allDecisions = append(allDecisions, payload)
 		}
 	}
 
-	// Clean up known decisions that are no longer active
-	for decisionID := range r.knownDecisions {
-		if !currentDecisions[decisionID] {
-			delete(r.knownDecisions, decisionID)
-			log.Printf("[DEBUG] CrowdSec Reporter: Removed expired decision %s from tracking", decisionID)
-		}
+	// Send full sync message to gateway (gateway will do reconciliation)
+	fullSyncMsg := GatewayMessage{
+		Type:      "crowdsec_decisions_full_sync",
+		AgentID:   r.agentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"decisions": allDecisions,
+			"total":     len(allDecisions),
+		},
 	}
 
-	if decisionsReported > 0 {
-		log.Printf("[INFO] CrowdSec Reporter: Reported %d new decisions to gateway", decisionsReported)
+	if err := r.agent.SendMessage(fullSyncMsg); err != nil {
+		log.Printf("[ERROR] CrowdSec Reporter: Failed to send full sync via WebSocket: %v", err)
+		return
 	}
 
+	log.Printf("[SUCCESS] CrowdSec Reporter: Full sync sent to gateway (%d active decisions)", len(allDecisions))
 	r.lastDecisionSync = time.Now()
 }
-
 
 // getCollectionsCount counts installed CrowdSec collections
 func (r *CrowdSecReporter) getCollectionsCount() int {

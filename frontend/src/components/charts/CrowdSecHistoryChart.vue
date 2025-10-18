@@ -166,10 +166,10 @@ const labelInterval = computed(() => {
 const chartOption = computed(() => ({
   backgroundColor: 'transparent',
   grid: {
-    left: '3%',
-    right: '2%',
-    top: '3%',
-    bottom: '12%',
+    left: '5%',
+    right: '8%',
+    top: '5%',
+    bottom: '15%',
     containLabel: false
   },
   xAxis: {
@@ -298,9 +298,7 @@ const handleResize = () => {
 
 // Watch for data changes
 watch(() => props.historyData, () => {
-  if (chartInstance) {
-    chartInstance.setOption(chartOption.value)
-  }
+  initChart()
 }, { deep: true })
 
 // Watch for theme changes
@@ -310,9 +308,7 @@ watch(() => props.isDark, () => {
 
 // Watch for time range changes
 watch(() => props.timeRange, () => {
-  if (chartInstance) {
-    chartInstance.setOption(chartOption.value)
-  }
+  initChart()
 })
 
 // Lifecycle

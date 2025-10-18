@@ -60,6 +60,8 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleCrowdSecAlert(agent, msg)
 	case "crowdsec_decision":
 		g.handleCrowdSecDecision(agent, msg)
+	case "crowdsec_decisions_full_sync":
+		g.handleCrowdSecDecisionsFullSync(agent, msg)
 	case "crowdsec_settings_update_response":
 		g.handleCrowdSecSettingsUpdateResponse(agent, msg)
 	case "crowdsec_check_update_response":
@@ -82,4 +84,3 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}
 }
-

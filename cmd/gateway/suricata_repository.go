@@ -203,18 +203,17 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 
 	queryBuilder.WriteString(" ORDER BY timestamp DESC")
 
-	// Apply pagination
-	limit := 100
+	// Apply pagination only if limit is specified and > 0
+	// limit=0 means no limit (get all alerts in time range)
 	if filters != nil && filters.Limit > 0 {
-		limit = filters.Limit
-	}
-	queryBuilder.WriteString(fmt.Sprintf(" LIMIT $%d", paramIndex))
-	params = append(params, limit)
-	paramIndex++
+		queryBuilder.WriteString(fmt.Sprintf(" LIMIT $%d", paramIndex))
+		params = append(params, filters.Limit)
+		paramIndex++
 
-	if filters != nil && filters.Offset > 0 {
-		queryBuilder.WriteString(fmt.Sprintf(" OFFSET $%d", paramIndex))
-		params = append(params, filters.Offset)
+		if filters.Offset > 0 {
+			queryBuilder.WriteString(fmt.Sprintf(" OFFSET $%d", paramIndex))
+			params = append(params, filters.Offset)
+		}
 	}
 
 	rows, err := r.getDB().QueryContext(ctx, queryBuilder.String(), params...)

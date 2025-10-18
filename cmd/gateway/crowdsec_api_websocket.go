@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net"
+	"strings"
 	"time"
 )
 
@@ -239,6 +240,92 @@ func (g *Gateway) handleCrowdSecDecision(agent *AgentConnection, msg GatewayMess
 
 	// Update total active bans count for Security badge
 	g.broadcastActiveBansCount()
+}
+
+// handleCrowdSecDecisionsFullSync processes full sync of all active decisions and performs reconciliation
+func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg GatewayMessage) {
+	agentID := agent.ID
+	log.Printf("[DEBUG] Received CrowdSec full sync from agent %s via WebSocket", agentID)
+
+	// Extract decisions array
+	decisionsInterface, ok := msg.Data["decisions"]
+	if !ok {
+		log.Printf("[ERROR] No decisions array in full sync message from agent %s", agentID)
+		return
+	}
+
+	decisionsArray, ok := decisionsInterface.([]interface{})
+	if !ok {
+		log.Printf("[ERROR] Invalid decisions format in full sync message from agent %s", agentID)
+		return
+	}
+
+	total := len(decisionsArray)
+	log.Printf("[DEBUG] Processing full sync: %d decisions from agent %s", total, agentID)
+
+	// Collect all active IP addresses from CrowdSec
+	activeIPs := make(map[string]bool)
+	upsertedCount := 0
+
+	// Process each decision
+	for _, decisionInterface := range decisionsArray {
+		decisionData, ok := decisionInterface.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		// Parse decision
+		decision := &CrowdSecDecision{
+			AgentID:  agentID,
+			IsActive: true,
+		}
+		extractDecisionFields(decision, decisionData)
+
+		// Fix origin: if decision is from Suricata autoban, correct origin to 'suricata'
+		if decision.Origin == "cscli" && decision.Scenario != nil && strings.Contains(*decision.Scenario, "Suricata IDS Alert:") {
+			decision.Origin = "suricata"
+		}
+
+		if decision.IPAddress != nil {
+			activeIPs[decision.IPAddress.String()] = true
+		}
+
+		// Upsert decision (insert or update if exists)
+		repo := NewCrowdSecRepository(g.dbManager.GetDB)
+		if err := repo.UpsertDecision(decision); err != nil {
+			log.Printf("[ERROR] Failed to upsert decision for IP %v: %v", decision.IPAddress, err)
+			continue
+		}
+		upsertedCount++
+	}
+
+	log.Printf("[SUCCESS] Upserted %d decisions for agent %s", upsertedCount, agentID)
+
+	// Perform reconciliation: Mark decisions not in sync as inactive
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+
+	// 1. Mark expired decisions as inactive
+	expiredCount, err := repo.MarkExpiredDecisionsInactive(agentID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to mark expired decisions inactive for agent %s: %v", agentID, err)
+	} else if expiredCount > 0 {
+		log.Printf("[INFO] Marked %d expired decisions as inactive for agent %s", expiredCount, agentID)
+	}
+
+	// 2. Mark decisions not in active list as inactive (orphaned/deleted from CrowdSec)
+	orphanedCount, err := repo.MarkOrphanedDecisionsInactive(agentID, activeIPs)
+	if err != nil {
+		log.Printf("[ERROR] Failed to mark orphaned decisions inactive for agent %s: %v", agentID, err)
+	} else if orphanedCount > 0 {
+		log.Printf("[INFO] Marked %d orphaned decisions as inactive for agent %s", orphanedCount, agentID)
+	}
+
+	log.Printf("[SUCCESS] Full sync reconciliation completed for agent %s: %d active, %d expired, %d orphaned",
+		agentID, len(activeIPs), expiredCount, orphanedCount)
+
+	// Broadcast updated counts to frontend
+	g.broadcastActiveBansCount()
+	g.broadcastSecurityAlertCount()
 }
 
 // extractDecisionFields extracts all decision fields from data map

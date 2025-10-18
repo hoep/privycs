@@ -747,15 +747,15 @@
               <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Show Data From:</span>
               <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
                 <button
-                  @click="selectedDataSource = 'both'"
+                  @click="selectedDataSource = 'consolidated'"
                   :class="[
-                    selectedDataSource === 'both'
+                    selectedDataSource === 'consolidated'
                       ? 'bg-indigo-600 text-white font-semibold'
                       : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
                     'px-3 py-1.5 text-xs rounded-md transition-all'
                   ]"
                 >
-                  Both Systems
+                  Consolidated
                 </button>
                 <button
                   @click="selectedDataSource = 'crowdsec'"
@@ -783,8 +783,111 @@
             </div>
           </div>
 
-          <!-- CrowdSec Charts (show when crowdsec or both selected) -->
-          <div v-if="(selectedDataSource === 'crowdsec' || selectedDataSource === 'both') && historyData.length > 0" class="space-y-6 w-full">
+          <!-- Consolidated Charts (CrowdSec + Suricata combined) -->
+          <div v-if="selectedDataSource === 'consolidated' && consolidatedData.length > 0" class="space-y-6 w-full">
+            <div class="bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 rounded-lg p-4 mb-4">
+              <h3 class="text-lg font-semibold text-indigo-900 dark:text-indigo-100">Consolidated Security Metrics</h3>
+              <p class="text-sm text-indigo-700 dark:text-indigo-300">Combined data from CrowdSec and Suricata across all agents</p>
+            </div>
+
+            <!-- Total Bans Chart - Full Width -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Total Bans Over Time (CrowdSec + Suricata)</h4>
+              <CrowdSecHistoryChart
+                :historyData="consolidatedData"
+                :timeRange="selectedTimeRange"
+                metricField="active_bans"
+                chartHeight="400px"
+                :isDark="isDark"
+                title="Total Bans"
+                color="#8b5cf6"
+              />
+            </div>
+
+            <!-- 3-Column Charts: Total Decisions, SSH Bruteforce, HTTP Exploits -->
+            <div class="grid grid-cols-3 gap-6 w-full">
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Total Decisions</h5>
+                <div class="w-full overflow-hidden">
+                  <CrowdSecHistoryChart
+                    :historyData="consolidatedData"
+                    :timeRange="selectedTimeRange"
+                    metricField="total_decisions"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Decisions + Alerts"
+                    color="#3b82f6"
+                  />
+                </div>
+              </div>
+
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">SSH Bruteforce</h5>
+                <div class="w-full overflow-hidden">
+                  <CrowdSecHistoryChart
+                    :historyData="consolidatedData"
+                    :timeRange="selectedTimeRange"
+                    metricField="ssh_bruteforce"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="SSH Attacks"
+                    color="#ef4444"
+                  />
+                </div>
+              </div>
+
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">HTTP Exploits</h5>
+                <div class="w-full overflow-hidden">
+                  <CrowdSecHistoryChart
+                    :historyData="consolidatedData"
+                    :timeRange="selectedTimeRange"
+                    metricField="http_exploit"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="HTTP Exploits"
+                    color="#f59e0b"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Suricata Critical-High Severity Charts (only these stay) -->
+            <div v-if="suricataHistoryData[0]?.timeSeries && suricataHistoryData[0].timeSeries.length > 0" class="grid grid-cols-2 gap-6">
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Critical Severity Alerts</h5>
+                <div class="w-full overflow-hidden">
+                  <CrowdSecHistoryChart
+                    :historyData="suricataHistoryData[0].timeSeries"
+                    :timeRange="selectedTimeRange"
+                    metricField="critical_alerts"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Critical"
+                    color="#dc2626"
+                  />
+                </div>
+              </div>
+
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">High Severity Alerts</h5>
+                <div class="w-full overflow-hidden">
+                  <CrowdSecHistoryChart
+                    :historyData="suricataHistoryData[0].timeSeries"
+                    :timeRange="selectedTimeRange"
+                    metricField="high_alerts"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="High"
+                    color="#f97316"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CrowdSec Charts (show when crowdsec selected) -->
+          <div v-if="selectedDataSource === 'crowdsec' && historyData.length > 0" class="space-y-6 w-full">
             <div class="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-lg p-4 mb-4">
               <h3 class="text-lg font-semibold text-blue-900 dark:text-blue-100">CrowdSec Security Metrics</h3>
               <p class="text-sm text-blue-700 dark:text-blue-300">Ban decisions and attack patterns from CrowdSec across all agents</p>
@@ -872,8 +975,8 @@
             </div>
           </div>
 
-          <!-- Suricata Charts (show when suricata or both selected) -->
-          <div v-if="(selectedDataSource === 'suricata' || selectedDataSource === 'both') && suricataHistoryData.length > 0" class="space-y-6 w-full" :class="{'mt-8': selectedDataSource === 'both'}">
+          <!-- Suricata Charts (show when suricata selected) -->
+          <div v-if="selectedDataSource === 'suricata' && suricataHistoryData.length > 0" class="space-y-6 w-full">
             <div class="bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-900/20 dark:to-red-900/20 rounded-lg p-4 mb-4">
               <h3 class="text-lg font-semibold text-orange-900 dark:text-orange-100">Suricata IDS/IPS Metrics</h3>
               <p class="text-sm text-orange-700 dark:text-orange-300">Network intrusion detection and prevention metrics from Suricata across all agents</p>
@@ -1040,7 +1143,7 @@
           </div>
 
           <!-- Empty State -->
-          <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && suricataHistoryData.length === 0) || (selectedDataSource === 'both' && historyData.length === 0 && suricataHistoryData.length === 0)" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && suricataHistoryData.length === 0) || (selectedDataSource === 'consolidated' && historyData.length === 0 && suricataHistoryData.length === 0)" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
             <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
             </svg>
@@ -1496,7 +1599,7 @@ const decisions = ref([])
 const historyData = ref([])
 const suricataHistoryData = ref([])
 const selectedTimeRange = ref('1h')
-const selectedDataSource = ref('both')
+const selectedDataSource = ref('consolidated')
 const activeTab = ref('metrics')
 
 const timeRanges = [
@@ -1658,17 +1761,17 @@ const securityTabs = computed(() => {
   return tabs
 })
 
-// Filter decisions to show only manual bans
+// Filter decisions to show only manual bans (created via frontend)
 const manualBans = computed(() => {
-  return decisions.value.filter(d => d.origin === 'manual' || d.origin === 'cscli')
+  return decisions.value.filter(d => d.origin === 'manual')
 })
 
-// Filter decisions to show only CrowdSec automatic bans
+// Filter decisions to show only automatic bans (CrowdSec, Suricata, CAPI, etc.)
 const crowdsecBans = computed(() => {
   const now = new Date()
   return decisions.value.filter(d => {
-    // Filter out manual and cscli bans
-    if (d.origin === 'manual' || d.origin === 'cscli') {
+    // Filter out manual bans (only show automatic bans)
+    if (d.origin === 'manual') {
       return false
     }
 
@@ -2122,17 +2225,18 @@ const loadSuricataHistory = async () => {
     }
     const backendTimeRange = timeRangeMap[selectedTimeRange.value] || '24h'
 
-    // Load alerts from all agents to build time series
+    // Load ALL alerts from all agents to build comprehensive time series
+    // No limit - get complete dataset for the selected time range
     const allAlertsData = await Promise.all(
       agentsWithSuricata.map(async (agent) => {
         try {
           const data = await apiRequest(
-            `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&time_range=${backendTimeRange}`,
+            `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&time_range=${backendTimeRange}&limit=0`,
             { method: 'GET' }
           )
           // API returns {data: {alerts: [...]}} structure
           const alerts = data?.data?.alerts || data?.alerts || []
-          console.log(`[Suricata] Agent ${agent.id}: ${alerts.length} alerts`)
+          console.log(`[Suricata] Agent ${agent.id}: ${alerts.length} alerts for ${backendTimeRange}`)
           return alerts
         } catch (error) {
           console.error(`Failed to load Suricata alerts for agent ${agent.id}:`, error)
@@ -2298,6 +2402,13 @@ const averageBans = computed(() => {
 const peakBans = computed(() => {
   if (historyData.value.length === 0) return 0
   return Math.max(...historyData.value.map((d: any) => d.active_bans || 0))
+})
+
+// Consolidated data: Combine CrowdSec + Suricata bans
+const consolidatedData = computed(() => {
+  // Simply use the CrowdSec history data which already contains ALL bans from crowdsec_decisions table
+  // The metrics include bans from all origins (crowdsec, suricata, manual, etc.)
+  return historyData.value
 })
 
 // Granularity label for charts

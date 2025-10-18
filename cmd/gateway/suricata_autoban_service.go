@@ -319,13 +319,10 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 	now := time.Now()
 	expiresAt := now.Add(duration)
 
-	// Step 4: Create scenario string with Suricata signature info
+	// Step 4: Create scenario string (short category-based identifier for metrics)
 	scenario := fmt.Sprintf("suricata:%s", alert.Category)
-	if alert.Signature != "" {
-		scenario = fmt.Sprintf("suricata:%s:%s", alert.Category, alert.Signature)
-	}
 
-	// Step 5: Create reason string with full alert context
+	// Step 5: Create reason string with full alert context (displayed in UI)
 	reason := fmt.Sprintf("Suricata IDS Alert: %s (Severity: %s, SID: %d)",
 		alert.Signature, alert.Severity, alert.SignatureID)
 
