@@ -2098,22 +2098,22 @@ const loadSuricataHistory = async () => {
       return
     }
 
-    // Map time range to limit for alerts query
-    const limitMap = {
-      '1h': 7200,   // 30s buckets * 120 = up to 120 points
-      '1d': 10000,  // 15min buckets * 96 = up to 96 points
-      '1W': 20000,  // 2h buckets * 84 = up to 84 points
-      '1M': 50000,  // 12h buckets * 60 = up to 60 points
-      '1Y': 100000  // ~3.65day buckets * 100 = up to 100 points
+    // Map frontend time range format to backend format
+    const timeRangeMap = {
+      '1h': '1h',
+      '1d': '24h',
+      '1W': '7d',
+      '1M': '30d',
+      '1Y': '30d'  // Backend doesn't support 1Y, use 30d and client-side filter
     }
-    const limit = limitMap[selectedTimeRange.value] || 10000
+    const backendTimeRange = timeRangeMap[selectedTimeRange.value] || '24h'
 
     // Load alerts from all agents to build time series
     const allAlertsData = await Promise.all(
       agentsWithSuricata.map(async (agent) => {
         try {
           const data = await apiRequest(
-            `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=${limit}`,
+            `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&time_range=${backendTimeRange}`,
             { method: 'GET' }
           )
           return data?.data?.alerts || []
