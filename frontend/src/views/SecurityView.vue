@@ -934,9 +934,81 @@
               </div>
             </div>
 
-            <!-- Alerts by Severity -->
+            <!-- Suricata Alert Trends (Time Series) -->
+            <div v-if="suricataHistoryData[0]?.timeSeries && suricataHistoryData[0].timeSeries.length > 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Suricata: Alert Trends Over Time</h4>
+              <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+                Showing {{ formatNumber(suricataHistoryData[0].timeSeries.length) }} time intervals with {{ formatNumber(suricataHistoryData[0].timeSeries.reduce((sum, t) => sum + t.total_alerts, 0)) }} total alerts
+              </p>
+              <CrowdSecHistoryChart
+                :historyData="suricataHistoryData[0].timeSeries"
+                :timeRange="selectedTimeRange"
+                metricField="total_alerts"
+                chartHeight="400px"
+                :isDark="isDark"
+                title="Total Alerts"
+                color="#f97316"
+              />
+            </div>
+
+            <!-- Alerts by Severity (Time Series Charts) -->
+            <div v-if="suricataHistoryData[0]?.timeSeries && suricataHistoryData[0].timeSeries.length > 0" class="grid grid-cols-2 gap-6">
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Critical Alerts</h5>
+                <CrowdSecHistoryChart
+                  :historyData="suricataHistoryData[0].timeSeries"
+                  :timeRange="selectedTimeRange"
+                  metricField="alerts_critical"
+                  chartHeight="250px"
+                  :isDark="isDark"
+                  title="Critical"
+                  color="#dc2626"
+                />
+              </div>
+
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">High Severity Alerts</h5>
+                <CrowdSecHistoryChart
+                  :historyData="suricataHistoryData[0].timeSeries"
+                  :timeRange="selectedTimeRange"
+                  metricField="alerts_high"
+                  chartHeight="250px"
+                  :isDark="isDark"
+                  title="High"
+                  color="#f97316"
+                />
+              </div>
+
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Medium Severity Alerts</h5>
+                <CrowdSecHistoryChart
+                  :historyData="suricataHistoryData[0].timeSeries"
+                  :timeRange="selectedTimeRange"
+                  metricField="alerts_medium"
+                  chartHeight="250px"
+                  :isDark="isDark"
+                  title="Medium"
+                  color="#eab308"
+                />
+              </div>
+
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Low Severity Alerts</h5>
+                <CrowdSecHistoryChart
+                  :historyData="suricataHistoryData[0].timeSeries"
+                  :timeRange="selectedTimeRange"
+                  metricField="alerts_low"
+                  chartHeight="250px"
+                  :isDark="isDark"
+                  title="Low"
+                  color="#3b82f6"
+                />
+              </div>
+            </div>
+
+            <!-- Alerts by Severity Summary -->
             <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-              <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-6">Alerts by Severity</h4>
+              <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-6">Alerts by Severity (Total)</h4>
               <div class="grid grid-cols-4 gap-4">
                 <div class="text-center">
                   <div class="inline-flex items-center justify-center w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full mb-2">
@@ -1989,59 +2061,131 @@ const loadSuricataHistory = async () => {
       return
     }
 
-    // Map time range to Suricata API format
-    const timeRangeMap = {
-      '1h': '1h',
-      '1d': '24h',
-      '1W': '7d',
-      '1M': '30d',
-      '1Y': '365d'
+    // Map time range to limit for alerts query
+    const limitMap = {
+      '1h': 100,
+      '1d': 500,
+      '1W': 2000,
+      '1M': 5000,
+      '1Y': 10000
     }
-    const suricataTimeRange = timeRangeMap[selectedTimeRange.value] || '24h'
+    const limit = limitMap[selectedTimeRange.value] || 500
 
-    // Load from all agents and aggregate
+    // Load alerts from all agents to build time series
+    const allAlertsData = await Promise.all(
+      agentsWithSuricata.map(async (agent) => {
+        try {
+          const data = await apiRequest(
+            `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=${limit}`,
+            { method: 'GET' }
+          )
+          return data?.data?.alerts || []
+        } catch (error) {
+          console.error(`Failed to load Suricata alerts for agent ${agent.id}:`, error)
+          return []
+        }
+      })
+    )
+
+    // Flatten all alerts
+    const allAlerts = allAlertsData.flat()
+
+    // Build time series by grouping alerts into hourly buckets
+    const timeSeriesMap = new Map()
+    const now = new Date()
+
+    // Calculate time range in milliseconds
+    const timeRangeMs = {
+      '1h': 60 * 60 * 1000,
+      '1d': 24 * 60 * 60 * 1000,
+      '1W': 7 * 24 * 60 * 60 * 1000,
+      '1M': 30 * 24 * 60 * 60 * 1000,
+      '1Y': 365 * 24 * 60 * 60 * 1000
+    }
+    const rangeMs = timeRangeMs[selectedTimeRange.value] || timeRangeMs['1d']
+    const startTime = now.getTime() - rangeMs
+
+    // Group alerts by hour
+    allAlerts.forEach(alert => {
+      const timestamp = new Date(alert.timestamp || alert.created_at).getTime()
+      if (timestamp >= startTime) {
+        // Round to hour
+        const hourTimestamp = Math.floor(timestamp / (60 * 60 * 1000)) * (60 * 60 * 1000)
+
+        if (!timeSeriesMap.has(hourTimestamp)) {
+          timeSeriesMap.set(hourTimestamp, {
+            timestamp: hourTimestamp,
+            total_alerts: 0,
+            alerts_critical: 0,
+            alerts_high: 0,
+            alerts_medium: 0,
+            alerts_low: 0
+          })
+        }
+
+        const bucket = timeSeriesMap.get(hourTimestamp)
+        bucket.total_alerts++
+
+        const severity = (alert.severity || '').toLowerCase()
+        if (severity.includes('critical') || severity === '1') bucket.alerts_critical++
+        else if (severity.includes('high') || severity === '2') bucket.alerts_high++
+        else if (severity.includes('medium') || severity === '3') bucket.alerts_medium++
+        else bucket.alerts_low++
+      }
+    })
+
+    // Convert to array and sort by timestamp
+    const timeSeries = Array.from(timeSeriesMap.values()).sort((a, b) => a.timestamp - b.timestamp)
+
+    // Also load current statistics for the stat cards
     const allStatsData = await Promise.all(
       agentsWithSuricata.map(async (agent) => {
         try {
           const data = await apiRequest(
-            `/api/v1/admin/suricata/statistics?agent_id=${agent.id}&time_range=${suricataTimeRange}`,
+            `/api/v1/admin/suricata/statistics?agent_id=${agent.id}&time_range=24h`,
             { method: 'GET' }
           )
           return data?.statistics || null
         } catch (error) {
-          console.error(`Failed to load Suricata stats for agent ${agent.id}:`, error)
           return null
         }
       })
     )
 
-    // Aggregate stats from all agents
-    const aggregated = {
+    // Aggregate stats for the cards
+    const aggregatedStats = {
       total_alerts: 0,
       alerts_by_severity: { critical: 0, high: 0, medium: 0, low: 0 },
       auto_bans_triggered: 0,
       packets_analyzed: 0,
-      average_drop_rate: 0
+      average_drop_rate: 0,
+      timeSeries: timeSeries
     }
 
     let validAgents = 0
     allStatsData.filter(s => s !== null).forEach(stats => {
-      aggregated.total_alerts += stats.total_alerts || 0
-      aggregated.alerts_by_severity.critical += stats.alerts_by_severity?.critical || 0
-      aggregated.alerts_by_severity.high += stats.alerts_by_severity?.high || 0
-      aggregated.alerts_by_severity.medium += stats.alerts_by_severity?.medium || 0
-      aggregated.alerts_by_severity.low += stats.alerts_by_severity?.low || 0
-      aggregated.auto_bans_triggered += stats.auto_bans_triggered || 0
-      aggregated.packets_analyzed += stats.packets_analyzed || 0
-      aggregated.average_drop_rate += stats.average_drop_rate || 0
+      aggregatedStats.total_alerts += stats.total_alerts || 0
+      aggregatedStats.alerts_by_severity.critical += stats.alerts_by_severity?.critical || 0
+      aggregatedStats.alerts_by_severity.high += stats.alerts_by_severity?.high || 0
+      aggregatedStats.alerts_by_severity.medium += stats.alerts_by_severity?.medium || 0
+      aggregatedStats.alerts_by_severity.low += stats.alerts_by_severity?.low || 0
+      aggregatedStats.auto_bans_triggered += stats.auto_bans_triggered || 0
+      aggregatedStats.packets_analyzed += stats.packets_analyzed || 0
+      aggregatedStats.average_drop_rate += stats.average_drop_rate || 0
       validAgents++
     })
 
     if (validAgents > 0) {
-      aggregated.average_drop_rate = aggregated.average_drop_rate / validAgents
+      aggregatedStats.average_drop_rate = aggregatedStats.average_drop_rate / validAgents
     }
 
-    suricataHistoryData.value = [aggregated]
+    suricataHistoryData.value = [aggregatedStats]
+
+    console.log('[SecurityView] Loaded Suricata history:', {
+      alerts: allAlerts.length,
+      timeSeriesPoints: timeSeries.length,
+      aggregatedStats
+    })
   } catch (error) {
     console.error('Failed to load Suricata history:', error)
     suricataHistoryData.value = []
