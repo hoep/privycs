@@ -2016,7 +2016,8 @@ const loadCrowdSecHistory = async () => {
             `/api/v1/admin/agent/${agent.id}/crowdsec/metrics/history?range=${selectedTimeRange.value}`,
             { method: 'GET' }
           )
-          return data?.metrics || []
+          // API returns {metrics: [...], count: X} - NOT {success: true, data: {...}}
+          return Array.isArray(data?.metrics) ? data.metrics : (Array.isArray(data) ? data : [])
         } catch (error) {
           console.error(`Failed to load CrowdSec history for agent ${agent.id}:`, error)
           return []
@@ -2025,6 +2026,7 @@ const loadCrowdSecHistory = async () => {
     )
 
     const flattenedData = allHistoryData.flat()
+    console.log('[CrowdSec] Loaded metrics:', flattenedData.length)
 
     // Aggregation config based on time filter
     const now = Date.now() / 1000 // Unix timestamp in seconds
@@ -2116,7 +2118,10 @@ const loadSuricataHistory = async () => {
             `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&time_range=${backendTimeRange}`,
             { method: 'GET' }
           )
-          return data?.data?.alerts || []
+          // API returns {data: {alerts: [...]}} structure
+          const alerts = data?.data?.alerts || data?.alerts || []
+          console.log(`[Suricata] Agent ${agent.id}: ${alerts.length} alerts`)
+          return alerts
         } catch (error) {
           console.error(`Failed to load Suricata alerts for agent ${agent.id}:`, error)
           return []
@@ -2126,6 +2131,7 @@ const loadSuricataHistory = async () => {
 
     // Flatten all alerts
     const allAlerts = allAlertsData.flat()
+    console.log('[Suricata] Total alerts:', allAlerts.length)
 
     // Build time series with same aggregation as CrowdSec
     const timeSeriesMap = new Map()
@@ -2145,11 +2151,24 @@ const loadSuricataHistory = async () => {
     const startTimeSec = nowSec - config.rangeSeconds
 
     // Group alerts by time buckets
+    let processedAlerts = 0
     allAlerts.forEach(alert => {
-      const timestampMs = new Date(alert.timestamp || alert.created_at).getTime()
-      const timestampSec = timestampMs / 1000
+      // Parse timestamp - can be ISO string or Unix timestamp
+      let timestampSec
+      const rawTimestamp = alert.timestamp || alert.created_at
 
-      if (timestampSec >= startTimeSec) {
+      if (typeof rawTimestamp === 'string') {
+        // ISO string like "2025-10-18T19:45:35.958186+02:00"
+        timestampSec = new Date(rawTimestamp).getTime() / 1000
+      } else if (typeof rawTimestamp === 'number') {
+        // Already Unix timestamp (could be seconds or milliseconds)
+        timestampSec = rawTimestamp > 10000000000 ? rawTimestamp / 1000 : rawTimestamp
+      } else {
+        return // Skip invalid timestamps
+      }
+
+      if (!isNaN(timestampSec) && timestampSec >= startTimeSec) {
+        processedAlerts++
         // Round to bucket boundary (in seconds)
         const bucketTimestamp = Math.floor(timestampSec / config.bucketSize) * config.bucketSize
 
@@ -2174,6 +2193,8 @@ const loadSuricataHistory = async () => {
         else bucket.alerts_low++
       }
     })
+
+    console.log('[Suricata] Processed alerts in time range:', processedAlerts)
 
     // Convert to array and sort by timestamp
     const timeSeries = Array.from(timeSeriesMap.values()).sort((a, b) => a.timestamp - b.timestamp)
