@@ -184,6 +184,8 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 	}
 
 	totalCount := 0
+	crowdsecOnlyCount := 0 // Count only decisions from CrowdSec (not Suricata/manual)
+
 	for i, record := range records {
 		// Skip header row
 		if i == 0 {
@@ -199,44 +201,77 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 		totalCount++
 
 		// Extract fields using correct indices
-		reason := record[3] // Field 3: reason
-		action := record[4] // Field 4: action (ban/captcha/throttle)
+		source := record[1]  // Field 1: source (crowdsec, cscli, capi, etc.)
+		reason := record[3]  // Field 3: reason
+		action := record[4]  // Field 4: action (ban/captcha/throttle)
 
-		// Count by action type
-		switch action {
-		case "ban":
-			counts["active_bans"] = counts["active_bans"].(int) + 1
-		case "captcha":
-			counts["active_captchas"] = counts["active_captchas"].(int) + 1
-		case "throttle":
-			counts["active_throttles"] = counts["active_throttles"].(int) + 1
-		}
-
-		// Count by scenario
+		// Determine if this is a CrowdSec-only decision (exclude Suricata and manual bans)
 		reasonLower := strings.ToLower(reason)
-		if strings.Contains(reasonLower, "ssh") || strings.Contains(reasonLower, "bruteforce") {
-			counts["ssh_bruteforce"] = counts["ssh_bruteforce"].(int) + 1
-		} else if strings.Contains(reasonLower, "http") && strings.Contains(reasonLower, "scan") {
-			counts["http_scan"] = counts["http_scan"].(int) + 1
-		} else if strings.Contains(reasonLower, "exploit") || strings.Contains(reasonLower, "cve") {
-			counts["http_exploit"] = counts["http_exploit"].(int) + 1
-		} else if reason != "" && reason != "manual" {
-			counts["other_scenarios"] = counts["other_scenarios"].(int) + 1
+		isCrowdSecOnly := (source == "crowdsec") ||
+			(source == "capi") ||
+			(source == "list" && !strings.Contains(reasonLower, "suricata"))
+
+		// Skip Suricata bans from CrowdSec-specific counts
+		isSuricataBan := strings.Contains(reasonLower, "suricata")
+
+		// Count by action type (only for CrowdSec decisions, not Suricata)
+		if isCrowdSecOnly && !isSuricataBan {
+			switch action {
+			case "ban":
+				counts["active_bans"] = counts["active_bans"].(int) + 1
+			case "captcha":
+				counts["active_captchas"] = counts["active_captchas"].(int) + 1
+			case "throttle":
+				counts["active_throttles"] = counts["active_throttles"].(int) + 1
+			}
 		}
 
-		// Count by origin (this is a heuristic based on reason field)
-		if strings.Contains(reasonLower, "manual") {
-			counts["manual_decisions"] = counts["manual_decisions"].(int) + 1
-		} else if strings.Contains(reasonLower, "capi") || strings.Contains(reasonLower, "community") {
-			counts["capi_decisions"] = counts["capi_decisions"].(int) + 1
-		} else if strings.Contains(reasonLower, "list") {
-			counts["list_decisions"] = counts["list_decisions"].(int) + 1
-		} else {
+		// Count by scenario (only for CrowdSec decisions, not Suricata)
+		if isCrowdSecOnly && !isSuricataBan {
+			if strings.Contains(reasonLower, "ssh") || strings.Contains(reasonLower, "bruteforce") {
+				counts["ssh_bruteforce"] = counts["ssh_bruteforce"].(int) + 1
+			} else if strings.Contains(reasonLower, "http") && strings.Contains(reasonLower, "scan") {
+				counts["http_scan"] = counts["http_scan"].(int) + 1
+			} else if strings.Contains(reasonLower, "exploit") || strings.Contains(reasonLower, "cve") {
+				counts["http_exploit"] = counts["http_exploit"].(int) + 1
+			} else if reason != "" && reason != "manual" {
+				counts["other_scenarios"] = counts["other_scenarios"].(int) + 1
+			}
+		}
+
+		// Count by origin (use actual source field, not heuristics)
+		// Skip Suricata bans - they're counted in suricata_metrics
+		if isSuricataBan {
+			continue
+		}
+
+		// Count decisions by source
+		switch source {
+		case "crowdsec":
 			counts["crowdsec_decisions"] = counts["crowdsec_decisions"].(int) + 1
+			crowdsecOnlyCount++
+		case "cscli":
+			// Manual bans via cscli (Suricata bans already filtered out above)
+			counts["manual_decisions"] = counts["manual_decisions"].(int) + 1
+		case "capi":
+			counts["capi_decisions"] = counts["capi_decisions"].(int) + 1
+			crowdsecOnlyCount++
+		case "list":
+			counts["list_decisions"] = counts["list_decisions"].(int) + 1
+			crowdsecOnlyCount++
+		default:
+			// Unknown source - count as other CrowdSec decision
+			counts["crowdsec_decisions"] = counts["crowdsec_decisions"].(int) + 1
+			crowdsecOnlyCount++
 		}
 	}
 
-	counts["total_decisions"] = totalCount
+	// Use CrowdSec-only count for total_decisions (exclude Suricata bans)
+	// Suricata bans are counted separately in suricata_metrics
+	counts["total_decisions"] = crowdsecOnlyCount
+
+	log.Printf("[DEBUG] CrowdSec Reporter: Decision counts - total_all=%d, crowdsec_only=%d, active_bans=%d, ssh=%d, http_exploit=%d",
+		totalCount, crowdsecOnlyCount, counts["active_bans"], counts["ssh_bruteforce"], counts["http_exploit"])
 
 	return counts
 }
