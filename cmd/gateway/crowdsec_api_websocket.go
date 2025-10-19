@@ -320,8 +320,38 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 		log.Printf("[INFO] Marked %d orphaned decisions as inactive for agent %s", orphanedCount, agentID)
 	}
 
-	log.Printf("[SUCCESS] Full sync reconciliation completed for agent %s: %d active, %d expired, %d orphaned",
-		agentID, len(activeIPs), expiredCount, orphanedCount)
+	// 3. Get unsynchronized Suricata bans (without decision_id) for logging
+	unsyncedBans, err := repo.GetUnsynchronizedSuricataBans(agentID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get unsynchronized Suricata bans for agent %s: %v", agentID, err)
+	} else if len(unsyncedBans) > 0 {
+		log.Printf("[WARNING] Found %d unsynchronized Suricata bans (no decision_id) for agent %s", len(unsyncedBans), agentID)
+		// Log first few for debugging
+		logCount := len(unsyncedBans)
+		if logCount > 5 {
+			logCount = 5
+		}
+		for i := 0; i < logCount; i++ {
+			ban := unsyncedBans[i]
+			scenario := "unknown"
+			if ban.Scenario != nil {
+				scenario = *ban.Scenario
+			}
+			log.Printf("[WARNING] Unsynchronized ban #%d: IP=%s, Scenario=%s, Created=%s",
+				i+1, ban.IPAddress.String(), scenario, ban.CreatedAt.Format("2006-01-02 15:04:05"))
+		}
+	}
+
+	// 4. Mark unsynchronized Suricata bans as inactive (cleanup zombie bans)
+	unsyncedCount, err := repo.MarkUnsynchronizedSuricataBansInactive(agentID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to mark unsynchronized Suricata bans inactive for agent %s: %v", agentID, err)
+	} else if unsyncedCount > 0 {
+		log.Printf("[INFO] Marked %d unsynchronized Suricata bans as inactive (failed CrowdSec sync) for agent %s", unsyncedCount, agentID)
+	}
+
+	log.Printf("[SUCCESS] Full sync reconciliation completed for agent %s: %d active, %d expired, %d orphaned, %d unsynced",
+		agentID, len(activeIPs), expiredCount, orphanedCount, unsyncedCount)
 
 	// Broadcast updated counts to frontend
 	g.broadcastActiveBansCount()

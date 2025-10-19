@@ -1,0 +1,162 @@
+package main
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/lib/pq"
+)
+
+// MarkExpiredDecisionsInactive marks decisions with expires_at < NOW() as inactive
+// ONLY affects decisions from CrowdSec (not manual/suricata/test)
+func (r *CrowdSecRepository) MarkExpiredDecisionsInactive(agentID string) (int, error) {
+	query := `
+		UPDATE crowdsec_decisions
+		SET is_active = false, updated_at = NOW()
+		WHERE agent_id = $1
+		AND is_active = true
+		AND origin NOT IN ('manual', 'suricata', 'test')
+		AND expires_at IS NOT NULL
+		AND expires_at < NOW()`
+
+	result, err := r.getDB().Exec(query, agentID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to mark expired decisions inactive: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	return int(rowsAffected), nil
+}
+
+// GetUnsynchronizedSuricataBans returns active Suricata bans without decision_id (failed CrowdSec sync)
+func (r *CrowdSecRepository) GetUnsynchronizedSuricataBans(agentID string) ([]*CrowdSecDecision, error) {
+	query := `
+		SELECT id, agent_id, decision_id, ip_address, decision_type, origin, scenario,
+		       scope, value, duration, created_at, expires_at, is_active, reason,
+		       metadata, created_by, updated_at, cidr_range
+		FROM crowdsec_decisions
+		WHERE agent_id = $1
+		AND origin = 'suricata'
+		AND is_active = true
+		AND (decision_id IS NULL OR decision_id = '')
+		ORDER BY created_at DESC
+		LIMIT 500`
+
+	rows, err := r.getDB().Query(query, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get unsynchronized suricata bans: %w", err)
+	}
+	defer rows.Close()
+
+	var decisions []*CrowdSecDecision
+	for rows.Next() {
+		decision := &CrowdSecDecision{}
+		var durationInterval *string
+
+		err := rows.Scan(
+			&decision.ID, &decision.AgentID, &decision.DecisionID, &decision.IPAddress,
+			&decision.DecisionType, &decision.Origin, &decision.Scenario, &decision.Scope,
+			&decision.Value, &durationInterval, &decision.CreatedAt, &decision.ExpiresAt,
+			&decision.IsActive, &decision.Reason, &decision.Metadata, &decision.CreatedBy,
+			&decision.UpdatedAt, &decision.CIDRRange,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan decision: %w", err)
+		}
+
+		// Parse duration interval
+		if durationInterval != nil && *durationInterval != "" {
+			duration, err := time.ParseDuration(*durationInterval)
+			if err == nil {
+				decision.Duration = &duration
+			}
+		}
+
+		decisions = append(decisions, decision)
+	}
+
+	return decisions, rows.Err()
+}
+
+// MarkUnsynchronizedSuricataBansInactive marks active Suricata bans without decision_id as inactive
+// These are bans that failed to sync to CrowdSec and should be cleaned up
+func (r *CrowdSecRepository) MarkUnsynchronizedSuricataBansInactive(agentID string) (int, error) {
+	query := `
+		UPDATE crowdsec_decisions
+		SET is_active = false, updated_at = NOW()
+		WHERE agent_id = $1
+		AND origin = 'suricata'
+		AND is_active = true
+		AND (decision_id IS NULL OR decision_id = '')`
+
+	result, err := r.getDB().Exec(query, agentID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to mark unsynchronized suricata bans inactive: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	return int(rowsAffected), nil
+}
+
+// MarkOrphanedDecisionsInactive marks decisions not in activeIPs list as inactive
+// ONLY affects decisions from CrowdSec - manual/suricata/test bans are preserved
+func (r *CrowdSecRepository) MarkOrphanedDecisionsInactive(agentID string, activeIPs map[string]bool) (int, error) {
+	if len(activeIPs) == 0 {
+		// If no active IPs from CrowdSec, mark all CrowdSec decisions as inactive
+		// Manual/Suricata/Test bans are NOT affected
+		query := `
+			UPDATE crowdsec_decisions
+			SET is_active = false, updated_at = NOW()
+			WHERE agent_id = $1
+			AND is_active = true
+			AND origin NOT IN ('manual', 'suricata', 'test')`
+
+		result, err := r.getDB().Exec(query, agentID)
+		if err != nil {
+			return 0, fmt.Errorf("failed to mark all crowdsec decisions inactive: %w", err)
+		}
+
+		rowsAffected, err := result.RowsAffected()
+		if err != nil {
+			return 0, fmt.Errorf("failed to get rows affected: %w", err)
+		}
+
+		return int(rowsAffected), nil
+	}
+
+	// Build list of active IPs for SQL IN clause
+	ipList := make([]string, 0, len(activeIPs))
+	for ip := range activeIPs {
+		ipList = append(ipList, ip)
+	}
+
+	// Use ANY with ARRAY to handle large IP lists efficiently
+	// ONLY affects CrowdSec decisions (not manual/suricata/test)
+	query := `
+		UPDATE crowdsec_decisions
+		SET is_active = false, updated_at = NOW()
+		WHERE agent_id = $1
+		AND is_active = true
+		AND origin NOT IN ('manual', 'suricata', 'test')
+		AND host(ip_address) != ALL($2)`
+
+	result, err := r.getDB().Exec(query, agentID, pq.Array(ipList))
+	if err != nil {
+		return 0, fmt.Errorf("failed to mark orphaned decisions inactive: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	return int(rowsAffected), nil
+}
