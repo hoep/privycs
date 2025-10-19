@@ -449,15 +449,8 @@ onMounted(() => {
   loadSecurityAlertsCount()
   loadActiveBansCount()
 
-  // Subscribe to real-time alert count updates via WebSocket
-  const { on } = useWebSocket()
-  const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
-    if (data && typeof data.count === 'number') {
-      securityAlertsCount.value = data.count
-    }
-  })
-
   // Subscribe to real-time active bans count updates
+  const { on } = useWebSocket()
   const unsubscribeBanCount = on('security_ban_count_update', (data) => {
     if (data && typeof data.count === 'number') {
       activeBansCount.value = data.count
@@ -466,7 +459,6 @@ onMounted(() => {
 
   // Cleanup on unmount
   onUnmounted(() => {
-    unsubscribeAlertCount()
     unsubscribeBanCount()
   })
 })
