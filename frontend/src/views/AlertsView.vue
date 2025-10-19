@@ -199,8 +199,8 @@
                     </div>
                   </td>
                   <td class="px-6 py-4">
-                    <div class="text-sm text-gray-900 dark:text-white">{{ alert.scenario }}</div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ alert.message }}</div>
+                    <div class="text-sm text-gray-900 dark:text-white">{{ formatAlertTitle(alert) }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ formatAlertReason(alert) }}</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div
@@ -474,6 +474,50 @@ const refreshAlerts = async () => {
 
 const getAgentName = (agentId) => {
   return agentId
+}
+
+/**
+ * Format alert title from scenario field
+ * For Suricata alerts: "Suricata IDS Alert (severity:high)"
+ * For CrowdSec alerts: Keep original scenario text
+ */
+const formatAlertTitle = (alert) => {
+  if (!alert.scenario) return 'Unknown Alert'
+
+  // Check if this is a Suricata alert
+  if (alert.scenario.startsWith('Suricata IDS Alert:')) {
+    // Extract severity from the scenario text
+    const severityMatch = alert.scenario.match(/\(Severity:\s*(\w+),/)
+    const severity = severityMatch ? severityMatch[1] : 'unknown'
+    return `Suricata IDS Alert (severity:${severity})`
+  }
+
+  // For CrowdSec alerts, return scenario as-is
+  return alert.scenario
+}
+
+/**
+ * Format alert reason/detail from scenario field
+ * For Suricata alerts: Extract signature text (e.g., "ET CINS Active Threat Intelligence...")
+ * For CrowdSec alerts: Use message field if different from scenario
+ */
+const formatAlertReason = (alert) => {
+  if (!alert.scenario) return alert.message || ''
+
+  // Check if this is a Suricata alert
+  if (alert.scenario.startsWith('Suricata IDS Alert:')) {
+    // Extract the signature text after "Suricata IDS Alert: "
+    const signatureText = alert.scenario.replace(/^Suricata IDS Alert:\s*/, '')
+    return signatureText
+  }
+
+  // For CrowdSec alerts, use message if it's different from scenario
+  if (alert.message && alert.message !== alert.scenario) {
+    return alert.message
+  }
+
+  // Otherwise return empty (title already shows scenario)
+  return ''
 }
 
 const formatDate = (dateString) => {
