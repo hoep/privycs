@@ -319,11 +319,13 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 	now := time.Now()
 	expiresAt := now.Add(duration)
 
-	// Step 4: Create scenario string (short category-based identifier for metrics)
-	scenario := fmt.Sprintf("suricata:%s", alert.Category)
+	// Step 4: Create scenario string (short title for alerts table display)
+	// This will be displayed as the alert title in the UI
+	scenario := fmt.Sprintf("Suricata IDS Alert (severity:%s)", alert.Severity)
 
-	// Step 5: Create reason string with full alert context (displayed in UI)
-	reason := fmt.Sprintf("Suricata IDS Alert: %s (Severity: %s, SID: %d)",
+	// Step 5: Create reason string with full alert context (displayed as detail/message)
+	// This contains the full signature text for detailed information
+	reason := fmt.Sprintf("%s (Severity: %s, SID: %d)",
 		alert.Signature, alert.Severity, alert.SignatureID)
 
 	// Step 6: Build metadata with full alert details for forensics
@@ -376,6 +378,9 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 
 	// Step 9: Send ban command to agent via WebSocket (fire-and-forget pattern)
 	// This matches the exact pattern used in manual bans (crowdsec_api_admin_http.go:440)
+	// IMPORTANT: scenario and reason are sent separately to avoid duplicate display
+	// - scenario: Short title (e.g., "Suricata IDS Alert (severity:high)")
+	// - reason: Detailed signature text (e.g., "ET CINS Active Threat... (Severity: high, SID: 2403320)")
 	if s.gateway != nil {
 		err := s.gateway.SendCommandToAgent(alert.AgentID, map[string]interface{}{
 			"command":       "crowdsec_block_ip",
@@ -383,8 +388,8 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 			"decision_type": decisionType,
 			"duration":      banDuration,
 			"reason":        reason,
-			"origin":        origin,
 			"scenario":      scenario,
+			"origin":        origin,
 		})
 
 		if err != nil {

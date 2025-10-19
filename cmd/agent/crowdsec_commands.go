@@ -16,6 +16,7 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 	decisionType, _ := args["decision_type"].(string)
 	duration, _ := args["duration"].(string)
 	reason, _ := args["reason"].(string)
+	scenario, _ := args["scenario"].(string)
 
 	if ipAddress == "" {
 		return &CommandResult{
@@ -28,6 +29,7 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 	decisionType = setDecisionTypeDefault(decisionType)
 	duration = setDurationDefault(duration)
 	reason = setReasonDefault(reason)
+	scenario = setScenarioDefault(scenario)
 
 	// Check for permanent ban
 	duration = convertPermanentDuration(duration, &ipAddress, decisionType, reason)
@@ -41,7 +43,7 @@ func (w *WebSocketAgent) crowdsecBlockIP(args map[string]interface{}) *CommandRe
 	}
 
 	// Validate IP/CIDR and build command
-	cmdArgs, err := buildBlockCommand(ipAddress, decisionType, duration, reason)
+	cmdArgs, err := buildBlockCommand(ipAddress, decisionType, duration, reason, scenario)
 	if err != nil {
 		return &CommandResult{
 			Success: false,
@@ -77,6 +79,14 @@ func setReasonDefault(r string) string {
 	return r
 }
 
+// setScenarioDefault returns default scenario if empty
+func setScenarioDefault(s string) string {
+	if s == "" {
+		return "manual/privycs"
+	}
+	return s
+}
+
 // convertPermanentDuration converts "0" duration to 100 years
 func convertPermanentDuration(duration string, ip *string, decisionType, reason string) string {
 	isPermanent := (duration == "0")
@@ -92,7 +102,7 @@ func convertPermanentDuration(duration string, ip *string, decisionType, reason 
 }
 
 // buildBlockCommand builds and validates cscli block command
-func buildBlockCommand(ipAddress, decisionType, duration, reason string) ([]string, error) {
+func buildBlockCommand(ipAddress, decisionType, duration, reason, scenario string) ([]string, error) {
 	// Validate cscli command
 	if err := security.ValidateCommand("cscli"); err != nil {
 		log.Printf("[ERROR] CrowdSec command validation failed: %v", err)
@@ -113,7 +123,7 @@ func buildBlockCommand(ipAddress, decisionType, duration, reason string) ([]stri
 	}
 
 	// Build command based on type
-	cmdArgs := buildCscliCommand(ipAddress, isIP, isCIDR, decisionType, duration, reason)
+	cmdArgs := buildCscliCommand(ipAddress, isIP, isCIDR, decisionType, duration, reason, scenario)
 
 	// Validate all arguments
 	if err := security.ValidateArguments(cmdArgs); err != nil {
@@ -125,7 +135,10 @@ func buildBlockCommand(ipAddress, decisionType, duration, reason string) ([]stri
 }
 
 // buildCscliCommand constructs cscli command arguments
-func buildCscliCommand(target string, isIP, isCIDR bool, decisionType, duration, reason string) []string {
+// IMPORTANT: scenario and reason are separate to avoid duplicate display in alerts table
+// - scenario: Short title (e.g., "Suricata IDS Alert (severity:high)" or "manual/privycs")
+// - reason: Detailed message (e.g., "ET CINS Active Threat... (Severity: high, SID: 2403320)")
+func buildCscliCommand(target string, isIP, isCIDR bool, decisionType, duration, reason, scenario string) []string {
 	cmdArgs := []string{"cscli", "decisions", "add"}
 
 	// Use --ip for single IP, --range for CIDR
@@ -139,6 +152,7 @@ func buildCscliCommand(target string, isIP, isCIDR bool, decisionType, duration,
 		"--type", decisionType,
 		"--duration", duration,
 		"--reason", reason,
+		"--scenario", scenario,
 	)
 
 	return cmdArgs
