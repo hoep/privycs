@@ -22,7 +22,6 @@ import (
 
 // handleGetCrowdSecStatus returns current CrowdSec status for an agent
 
-
 func (g *Gateway) handleGetCrowdSecStatus(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -166,6 +165,38 @@ func (g *Gateway) handleGetCrowdSecMetricsHistory(w http.ResponseWriter, r *http
 	})
 }
 
+// handleGetDecisionsHistory returns time-series COUNT of decisions from crowdsec_decisions table
+// Aggregates across ALL agents with optional origin filter
+// Query params: range (1h, 1d, 1W, etc.), origin (crowdsec, suricata, or empty for all)
+func (g *Gateway) handleGetDecisionsHistory(w http.ResponseWriter, r *http.Request) {
+	// Parse time range from query params
+	timeRange := parseTimeRangeFromQuery(r)
+
+	// Parse origin filter (crowdsec, suricata, or empty for all)
+	origin := r.URL.Query().Get("origin")
+
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+
+	// Get time-series counts from crowdsec_decisions table
+	history, err := repo.GetDecisionsHistoryByOrigin(timeRange.from, timeRange.to, timeRange.interval, origin)
+	if err != nil {
+		log.Printf("ERROR: Failed to get decisions history: %v", err)
+		http.Error(w, "Failed to get decisions history", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"from":     timeRange.from,
+		"to":       timeRange.to,
+		"range":    r.URL.Query().Get("range"),
+		"interval": timeRange.interval,
+		"origin":   origin,
+		"history":  history,
+		"count":    len(history),
+	})
+}
+
 // handleBlockIP manually blocks an IP address or CIDR subnet
 func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -231,7 +262,7 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		IPAddress string `json:"ip_address"`
 	}
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -245,7 +276,7 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 
 	// Delete decision from database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
- if err := repo.DeleteDecision(agentID, ipAddress); err != nil {
+	if err := repo.DeleteDecision(agentID, ipAddress); err != nil {
 		log.Printf("ERROR: Failed to delete decision for agent %s: %v", agentID, err)
 		http.Error(w, fmt.Sprintf("Failed to unblock IP: %v", err), http.StatusInternalServerError)
 		return
@@ -293,7 +324,7 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	          AND is_active = true
 	          AND (expires_at IS NULL OR expires_at > NOW())`
 	var activeBansCount int
- if err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(&activeBansCount); err != nil {
+	if err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(&activeBansCount); err != nil {
 		log.Printf("[ERROR] Failed to count non-expired active bans for agent %s: %v", agentID, err)
 		// Continue with original stats.ActiveBans if query fails
 	} else {
@@ -308,6 +339,7 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 		"statistics": stats,
 	})
 }
+
 // Helper functions for handleBlockIP refactoring (CLAUDE.md compliance)
 
 // validateIPOrCIDRInput validates IP or CIDR notation input

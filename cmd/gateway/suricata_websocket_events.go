@@ -200,14 +200,19 @@ func (g *Gateway) handleSuricataAlertEvent(agent *AgentConnection, msg GatewayMe
 	// Extract all alert fields
 	extractSuricataAlertFields(alert, msg.Data)
 
+	log.Printf("[DEBUG] Extracted alert fields: src_ip=%s, signature=%s, severity=%s",
+		alert.SrcIP, alert.Signature, alert.Severity)
+
 	// Validate critical fields
 	if alert.SrcIP == "" {
-		log.Printf("[ERROR] Suricata alert from agent %s missing src_ip field", agentID)
+		log.Printf("[ERROR] Suricata alert from agent %s missing src_ip field (data keys: %v)",
+			agentID, getMapKeys(msg.Data))
 		return
 	}
 
 	if alert.Signature == "" {
-		log.Printf("[ERROR] Suricata alert from agent %s missing signature field", agentID)
+		log.Printf("[ERROR] Suricata alert from agent %s missing signature field (data keys: %v)",
+			agentID, getMapKeys(msg.Data))
 		return
 	}
 

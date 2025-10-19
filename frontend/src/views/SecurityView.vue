@@ -725,60 +725,62 @@
                   Historical security events and metrics across all agents
                 </p>
               </div>
-              <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
-                <button
-                  v-for="range in timeRanges"
-                  :key="range.value"
-                  @click="selectTimeRange(range.value)"
-                  :class="[
-                    selectedTimeRange === range.value
-                      ? 'bg-red-600 text-white font-semibold'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-                    'px-2.5 py-1.5 text-xs rounded-md transition-all'
-                  ]"
-                >
-                  {{ range.label }}
-                </button>
-              </div>
-            </div>
 
-            <!-- Data Source Filter -->
-            <div class="mt-4 flex items-center space-x-4">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Show Data From:</span>
-              <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
-                <button
-                  @click="selectedDataSource = 'consolidated'"
-                  :class="[
-                    selectedDataSource === 'consolidated'
-                      ? 'bg-indigo-600 text-white font-semibold'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-                    'px-3 py-1.5 text-xs rounded-md transition-all'
-                  ]"
-                >
-                  Consolidated
-                </button>
-                <button
-                  @click="selectedDataSource = 'crowdsec'"
-                  :class="[
-                    selectedDataSource === 'crowdsec'
-                      ? 'bg-blue-600 text-white font-semibold'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-                    'px-3 py-1.5 text-xs rounded-md transition-all'
-                  ]"
-                >
-                  CrowdSec Only
-                </button>
-                <button
-                  @click="selectedDataSource = 'suricata'"
-                  :class="[
-                    selectedDataSource === 'suricata'
-                      ? 'bg-orange-600 text-white font-semibold'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-                    'px-3 py-1.5 text-xs rounded-md transition-all'
-                  ]"
-                >
-                  Suricata Only
-                </button>
+              <!-- Filter Boxes - Data Source and Time Range side by side -->
+              <div class="flex items-center space-x-3">
+                <!-- Data Source Filter -->
+                <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+                  <button
+                    @click="selectedDataSource = 'consolidated'"
+                    :class="[
+                      selectedDataSource === 'consolidated'
+                        ? 'bg-indigo-600 text-white font-semibold'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                      'px-3 py-1.5 text-xs rounded-md transition-all'
+                    ]"
+                  >
+                    Consolidated
+                  </button>
+                  <button
+                    @click="selectedDataSource = 'crowdsec'"
+                    :class="[
+                      selectedDataSource === 'crowdsec'
+                        ? 'bg-blue-600 text-white font-semibold'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                      'px-3 py-1.5 text-xs rounded-md transition-all'
+                    ]"
+                  >
+                    CrowdSec
+                  </button>
+                  <button
+                    @click="selectedDataSource = 'suricata'"
+                    :class="[
+                      selectedDataSource === 'suricata'
+                        ? 'bg-orange-600 text-white font-semibold'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                      'px-3 py-1.5 text-xs rounded-md transition-all'
+                    ]"
+                  >
+                    Suricata
+                  </button>
+                </div>
+
+                <!-- Time Range Filter -->
+                <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+                  <button
+                    v-for="range in timeRanges"
+                    :key="range.value"
+                    @click="selectTimeRange(range.value)"
+                    :class="[
+                      selectedTimeRange === range.value
+                        ? 'bg-red-600 text-white font-semibold'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                      'px-2.5 py-1.5 text-xs rounded-md transition-all'
+                    ]"
+                  >
+                    {{ range.label }}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -944,30 +946,30 @@
               </div>
 
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">SSH Bruteforce</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Active Bans Trend</h5>
                 <div class="w-full overflow-hidden">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
                     :timeRange="selectedTimeRange"
-                    metricField="ssh_bruteforce"
+                    metricField="active_bans"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="SSH Attacks"
+                    title="Ban Trend"
                     color="#ef4444"
                   />
                 </div>
               </div>
 
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">HTTP Exploits</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Peak Bans Analysis</h5>
                 <div class="w-full overflow-hidden">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
                     :timeRange="selectedTimeRange"
-                    metricField="http_exploit"
+                    metricField="active_bans"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="HTTP Exploits"
+                    title="Peak Analysis"
                     color="#f97316"
                   />
                 </div>
@@ -975,175 +977,50 @@
             </div>
           </div>
 
-          <!-- Suricata Charts (show when suricata selected) -->
-          <div v-if="selectedDataSource === 'suricata' && suricataHistoryData.length > 0" class="space-y-6 w-full">
+          <!-- Suricata Charts (show when suricata selected) - Shows BANS with origin='suricata' -->
+          <div v-if="selectedDataSource === 'suricata' && historyData.length > 0" class="space-y-6 w-full">
             <div class="bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-900/20 dark:to-red-900/20 rounded-lg p-4 mb-4">
-              <h3 class="text-lg font-semibold text-orange-900 dark:text-orange-100">Suricata IDS/IPS Metrics</h3>
-              <p class="text-sm text-orange-700 dark:text-orange-300">Network intrusion detection and prevention metrics from Suricata across all agents</p>
+              <h3 class="text-lg font-semibold text-orange-900 dark:text-orange-100">Suricata Auto-Ban Metrics</h3>
+              <p class="text-sm text-orange-700 dark:text-orange-300">Auto-ban decisions triggered by Suricata IDS/IPS alerts across all agents</p>
             </div>
 
-            <!-- Suricata Stats Cards -->
-            <div class="grid grid-cols-4 gap-6">
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Total Alerts</p>
-                    <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ formatNumber(suricataHistoryData[0]?.total_alerts || 0) }}</p>
-                  </div>
-                  <div class="p-3 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                    <ExclamationTriangleIcon class="h-8 w-8 text-orange-600 dark:text-orange-400" />
-                  </div>
+            <!-- Active Bans Chart - Full Width Card -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+              <div class="flex items-start justify-between mb-4">
+                <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Suricata: Active Auto-Bans Over Time</h4>
+              </div>
+
+              <!-- Mini Stats Row -->
+              <div class="flex gap-4 mb-6">
+                <div class="flex-1 bg-orange-50 dark:bg-orange-900/20 rounded-lg px-4 py-3 text-center">
+                  <p class="text-xs text-orange-600 dark:text-orange-400 font-medium">Current</p>
+                  <p class="text-2xl font-bold text-orange-700 dark:text-orange-300">{{ currentBans }}</p>
+                </div>
+                <div class="flex-1 bg-red-50 dark:bg-red-900/20 rounded-lg px-4 py-3 text-center">
+                  <p class="text-xs text-red-600 dark:text-red-400 font-medium">Average</p>
+                  <p class="text-2xl font-bold text-red-700 dark:text-red-300">{{ averageBans }}</p>
+                </div>
+                <div class="flex-1 bg-orange-50 dark:bg-orange-900/20 rounded-lg px-4 py-3 text-center">
+                  <p class="text-xs text-orange-600 dark:text-orange-400 font-medium">Peak</p>
+                  <p class="text-2xl font-bold text-orange-700 dark:text-orange-300">{{ peakBans }}</p>
                 </div>
               </div>
 
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Auto-Bans Triggered</p>
-                    <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ formatNumber(suricataHistoryData[0]?.auto_bans_triggered || 0) }}</p>
-                  </div>
-                  <div class="p-3 bg-red-100 dark:bg-red-900/30 rounded-lg">
-                    <ShieldExclamationIcon class="h-8 w-8 text-red-600 dark:text-red-400" />
-                  </div>
-                </div>
-              </div>
-
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Packets Analyzed</p>
-                    <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ formatNumber(suricataHistoryData[0]?.packets_analyzed || 0) }}</p>
-                  </div>
-                  <div class="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                    <svg class="h-8 w-8 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Avg Drop Rate</p>
-                    <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ (suricataHistoryData[0]?.average_drop_rate || 0).toFixed(2) }}%</p>
-                  </div>
-                  <div class="p-3 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                    <svg class="h-8 w-8 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Suricata Alert Trends (Time Series) -->
-            <div v-if="suricataHistoryData[0]?.timeSeries && suricataHistoryData[0].timeSeries.length > 0" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-              <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Suricata: Alert Trends Over Time</h4>
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                Showing {{ formatNumber(suricataHistoryData[0].timeSeries.reduce((sum, t) => sum + t.total_alerts, 0)) }} total alerts
-                across {{ formatNumber(suricataHistoryData[0].timeSeries.length) }} {{ timeGranularityLabel }}
-              </p>
               <CrowdSecHistoryChart
-                :historyData="suricataHistoryData[0].timeSeries"
+                :historyData="historyData"
                 :timeRange="selectedTimeRange"
-                metricField="total_alerts"
+                metricField="active_bans"
                 chartHeight="400px"
                 :isDark="isDark"
-                title="Total Alerts"
+                title="Active Bans"
                 color="#f97316"
               />
             </div>
 
-            <!-- Alerts by Severity (Time Series Charts) -->
-            <div v-if="suricataHistoryData[0]?.timeSeries && suricataHistoryData[0].timeSeries.length > 0" class="grid grid-cols-2 gap-6">
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Critical Alerts</h5>
-                <CrowdSecHistoryChart
-                  :historyData="suricataHistoryData[0].timeSeries"
-                  :timeRange="selectedTimeRange"
-                  metricField="alerts_critical"
-                  chartHeight="250px"
-                  :isDark="isDark"
-                  title="Critical"
-                  color="#dc2626"
-                />
-              </div>
-
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">High Severity Alerts</h5>
-                <CrowdSecHistoryChart
-                  :historyData="suricataHistoryData[0].timeSeries"
-                  :timeRange="selectedTimeRange"
-                  metricField="alerts_high"
-                  chartHeight="250px"
-                  :isDark="isDark"
-                  title="High"
-                  color="#f97316"
-                />
-              </div>
-
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Medium Severity Alerts</h5>
-                <CrowdSecHistoryChart
-                  :historyData="suricataHistoryData[0].timeSeries"
-                  :timeRange="selectedTimeRange"
-                  metricField="alerts_medium"
-                  chartHeight="250px"
-                  :isDark="isDark"
-                  title="Medium"
-                  color="#eab308"
-                />
-              </div>
-
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Low Severity Alerts</h5>
-                <CrowdSecHistoryChart
-                  :historyData="suricataHistoryData[0].timeSeries"
-                  :timeRange="selectedTimeRange"
-                  metricField="alerts_low"
-                  chartHeight="250px"
-                  :isDark="isDark"
-                  title="Low"
-                  color="#3b82f6"
-                />
-              </div>
-            </div>
-
-            <!-- Alerts by Severity Summary -->
-            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-              <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-6">Alerts by Severity (Total)</h4>
-              <div class="grid grid-cols-4 gap-4">
-                <div class="text-center">
-                  <div class="inline-flex items-center justify-center w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full mb-2">
-                    <span class="text-2xl font-bold text-red-600 dark:text-red-400">{{ formatNumber(suricataHistoryData[0]?.alerts_by_severity?.critical || 0) }}</span>
-                  </div>
-                  <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Critical</p>
-                </div>
-                <div class="text-center">
-                  <div class="inline-flex items-center justify-center w-16 h-16 bg-orange-100 dark:bg-orange-900/30 rounded-full mb-2">
-                    <span class="text-2xl font-bold text-orange-600 dark:text-orange-400">{{ formatNumber(suricataHistoryData[0]?.alerts_by_severity?.high || 0) }}</span>
-                  </div>
-                  <p class="text-sm font-medium text-gray-700 dark:text-gray-300">High</p>
-                </div>
-                <div class="text-center">
-                  <div class="inline-flex items-center justify-center w-16 h-16 bg-yellow-100 dark:bg-yellow-900/30 rounded-full mb-2">
-                    <span class="text-2xl font-bold text-yellow-600 dark:text-yellow-400">{{ formatNumber(suricataHistoryData[0]?.alerts_by_severity?.medium || 0) }}</span>
-                  </div>
-                  <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Medium</p>
-                </div>
-                <div class="text-center">
-                  <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-full mb-2">
-                    <span class="text-2xl font-bold text-blue-600 dark:text-blue-400">{{ formatNumber(suricataHistoryData[0]?.alerts_by_severity?.low || 0) }}</span>
-                  </div>
-                  <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Low</p>
-                </div>
-              </div>
-            </div>
           </div>
 
           <!-- Empty State -->
-          <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && suricataHistoryData.length === 0) || (selectedDataSource === 'consolidated' && historyData.length === 0 && suricataHistoryData.length === 0)" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
+          <div v-if="(selectedDataSource === 'crowdsec' && historyData.length === 0) || (selectedDataSource === 'suricata' && historyData.length === 0) || (selectedDataSource === 'consolidated' && historyData.length === 0)" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-12 text-center">
             <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
             </svg>
@@ -1536,7 +1413,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useWebSocket } from '@/composables/useWebSocket'
 import {
@@ -2037,10 +1914,9 @@ const loadSuricataData = async () => {
           suricataStats.value.alerts_low += data.alerts_low || 0
         }
 
-        // Load recent alerts
-        const alertsResponse = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=50`)
+        // Load Suricata alerts from API
+        const alertsResponse = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=100`)
         if (alertsResponse.status === 'success' && alertsResponse.data?.alerts) {
-          // Add agent info to each alert
           const agentAlerts = alertsResponse.data.alerts.map(alert => ({
             ...alert,
             agent_id: agent.id,
@@ -2103,94 +1979,47 @@ const loadCrowdSecHistory = async () => {
   }
 
   try {
-    // Aggregate history from ALL agents with CrowdSec
-    const agentsWithCrowdSec = agents.value.filter(a => a.crowdsec_running)
-
-    if (agentsWithCrowdSec.length === 0) {
-      historyData.value = []
-      return
+    // Determine origin filter based on selected data source
+    // consolidated = no filter (all bans), crowdsec = origin 'crowdsec', suricata = origin 'suricata'
+    let originFilter = ''
+    if (selectedDataSource.value === 'crowdsec') {
+      originFilter = 'crowdsec'
+    } else if (selectedDataSource.value === 'suricata') {
+      originFilter = 'suricata'
     }
 
-    // Load from all agents
-    const allHistoryData = await Promise.all(
-      agentsWithCrowdSec.map(async (agent) => {
-        try {
-          const data = await apiRequest(
-            `/api/v1/admin/agent/${agent.id}/crowdsec/metrics/history?range=${selectedTimeRange.value}`,
-            { method: 'GET' }
-          )
-          // API returns {metrics: [...], count: X} - NOT {success: true, data: {...}}
-          return Array.isArray(data?.metrics) ? data.metrics : (Array.isArray(data) ? data : [])
-        } catch (error) {
-          console.error(`Failed to load CrowdSec history for agent ${agent.id}:`, error)
-          return []
-        }
-      })
+    // Use new endpoint that queries crowdsec_decisions table directly with origin filter
+    // This endpoint aggregates across ALL agents automatically
+    const data = await apiRequest(
+      `/api/v1/admin/crowdsec/decisions/history?range=${selectedTimeRange.value}&origin=${originFilter}`,
+      { method: 'GET' }
     )
 
-    const flattenedData = allHistoryData.flat()
-    console.log('[CrowdSec] Loaded metrics:', flattenedData.length)
+    const rawHistory = Array.isArray(data?.history) ? data.history : []
+    console.log(`[CrowdSec] Loaded decisions history (origin: ${originFilter || 'all'}):`, rawHistory.length, 'data points')
 
-    // Aggregation config based on time filter
-    const now = Date.now() / 1000 // Unix timestamp in seconds
-    const aggregationConfig = {
-      '1h': { bucketSize: 30, rangeSeconds: 3600 },        // 30s buckets for 1 hour = max 120 points
-      '1d': { bucketSize: 900, rangeSeconds: 86400 },      // 15min buckets for 24h = 96 points
-      '1W': { bucketSize: 7200, rangeSeconds: 604800 },    // 2h buckets for 1 week = 84 points
-      '1M': { bucketSize: 43200, rangeSeconds: 2592000 },  // 12h buckets for 1 month = 60 points
-      '1Y': { bucketSize: 315360, rangeSeconds: 31536000 } // ~3.65 days for 1 year = 100 points
-    }
-
-    const config = aggregationConfig[selectedTimeRange.value] || aggregationConfig['1d']
-    const startTime = now - config.rangeSeconds
-
-    // Aggregate metrics by time buckets
-    const aggregated = new Map()
-    flattenedData.forEach(metric => {
+    // Backend already provides time-bucketed data, just convert timestamps for charts
+    const result = rawHistory.map(dataPoint => {
       // Parse timestamp - Backend uses "time" field with ISO string
-      let metricTimestamp
-      const rawTime = metric.time || metric.timestamp
+      let timestamp
+      const rawTime = dataPoint.time || dataPoint.timestamp
 
       if (typeof rawTime === 'string') {
         // ISO string like "2025-10-17T21:40:00+02:00"
-        metricTimestamp = new Date(rawTime).getTime() / 1000
+        timestamp = new Date(rawTime).getTime() / 1000
       } else {
         // Already a number
-        metricTimestamp = rawTime > 10000000000 ? rawTime / 1000 : rawTime
+        timestamp = rawTime > 10000000000 ? rawTime / 1000 : rawTime
       }
 
-      if (metricTimestamp >= startTime) {
-        // Round to bucket boundary
-        const bucketTimestamp = Math.floor(metricTimestamp / config.bucketSize) * config.bucketSize
-
-        if (!aggregated.has(bucketTimestamp)) {
-          aggregated.set(bucketTimestamp, {
-            timestamp: bucketTimestamp,
-            active_bans: 0,
-            total_decisions: 0,
-            ssh_bruteforce: 0,
-            http_exploit: 0,
-            _count: 0
-          })
-        }
-
-        const bucket = aggregated.get(bucketTimestamp)
-        bucket.active_bans += (metric.active_bans || 0)
-        bucket.total_decisions += (metric.total_decisions || 0)
-        bucket.ssh_bruteforce += (metric.ssh_bruteforce || 0)
-        bucket.http_exploit += (metric.http_exploit || 0)
-        bucket._count++
+      return {
+        timestamp: timestamp,
+        active_bans: dataPoint.active_bans || dataPoint.total_decisions || 0,
+        total_decisions: dataPoint.total_decisions || 0,
+        ssh_bruteforce: 0, // Not available from decisions table
+        http_exploit: 0 // Not available from decisions table
       }
-    })
-
-    // Average the values in each bucket
-    const result = Array.from(aggregated.values()).map(bucket => ({
-      timestamp: bucket.timestamp,
-      active_bans: Math.round(bucket.active_bans / bucket._count),
-      total_decisions: Math.round(bucket.total_decisions / bucket._count),
-      ssh_bruteforce: Math.round(bucket.ssh_bruteforce / bucket._count),
-      http_exploit: Math.round(bucket.http_exploit / bucket._count)
-    })).sort((a, b) => a.timestamp - b.timestamp)
+    }).sort((a, b) => a.timestamp - b.timestamp)
 
     historyData.value = result
   } catch (error) {
@@ -2381,6 +2210,11 @@ const selectTimeRange = async (range: string) => {
   selectedTimeRange.value = range
   await loadHistory()
 }
+
+// Watch selectedDataSource and reload history when it changes
+watch(selectedDataSource, async () => {
+  await loadHistory()
+})
 
 // Computed properties for history stats
 const isDark = computed(() => {
@@ -2687,10 +2521,17 @@ onMounted(async () => {
     }
   })
 
+  // Auto-refresh alerts every 30 seconds
+  const alertsRefreshInterval = setInterval(async () => {
+    await loadSuricataData()
+    await loadHistory() // Also refresh history data for up-to-date charts
+  }, 30000)
+
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeBanCount()
     unsubscribeAlertCount()
+    clearInterval(alertsRefreshInterval)
   })
 })
 </script>

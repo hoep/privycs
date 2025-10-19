@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 )
@@ -169,6 +170,8 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 		return nil, fmt.Errorf("agent_id is required")
 	}
 
+	log.Printf("[DEBUG] GetAlerts called: agentID=%s, filters=%+v", agentID, filters)
+
 	// Build dynamic query with filters
 	queryBuilder := strings.Builder{}
 	queryBuilder.WriteString(`
@@ -189,15 +192,18 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	// Apply filters
 	if filters != nil && filters.TimeRange != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND timestamp >= NOW() - INTERVAL '%s'", filters.TimeRange))
+		log.Printf("[DEBUG] Applied TimeRange filter: %s", filters.TimeRange)
 	}
 	if filters != nil && filters.Severity != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND severity = $%d", paramIndex))
 		params = append(params, filters.Severity)
+		log.Printf("[DEBUG] Applied Severity filter: %s", filters.Severity)
 		paramIndex++
 	}
 	if filters != nil && filters.Category != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND category = $%d", paramIndex))
 		params = append(params, filters.Category)
+		log.Printf("[DEBUG] Applied Category filter: %s", filters.Category)
 		paramIndex++
 	}
 
@@ -215,6 +221,9 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 			params = append(params, filters.Offset)
 		}
 	}
+
+	log.Printf("[DEBUG] GetAlerts executing query: %s", queryBuilder.String())
+	log.Printf("[DEBUG] GetAlerts query params: %v", params)
 
 	rows, err := r.getDB().QueryContext(ctx, queryBuilder.String(), params...)
 	if err != nil {
@@ -245,6 +254,13 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("error iterating alert rows for agent %s: %w", agentID, err)
 	}
+
+	log.Printf("[DEBUG] GetAlerts returning %d alerts for agent %s", len(alerts), agentID)
+	if len(alerts) > 0 {
+		log.Printf("[DEBUG] First alert: timestamp=%v, signature=%s", alerts[0].Timestamp, alerts[0].Signature)
+		log.Printf("[DEBUG] Last alert: timestamp=%v, signature=%s", alerts[len(alerts)-1].Timestamp, alerts[len(alerts)-1].Signature)
+	}
+
 	return alerts, nil
 }
 

@@ -407,35 +407,89 @@ const loadAlerts = async () => {
   try {
     const allAlerts = []
 
-    // Load alerts from all agents (maximum limit 5000 per agent)
+    // Load alerts from all agents (both CrowdSec and Suricata)
     for (const agent of agents.value) {
       try {
-        const response = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=5000`)
-        if (response.success && response.alerts) {
-          // Add agent_id to each alert for display
-          const agentAlerts = response.alerts.map(alert => ({
+        // Load CrowdSec alerts
+        const crowdsecResponse = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=5000`)
+        if (crowdsecResponse.success && crowdsecResponse.alerts) {
+          const crowdsecAlerts = crowdsecResponse.alerts.map(alert => ({
             ...alert,
-            agent_id: agent.id
+            agent_id: agent.id,
+            source: 'crowdsec'
           }))
-          allAlerts.push(...agentAlerts)
+          allAlerts.push(...crowdsecAlerts)
         }
       } catch (error) {
-        console.error(`Failed to load alerts for agent ${agent.id}:`, error)
+        console.error(`Failed to load CrowdSec alerts for agent ${agent.id}:`, error)
+      }
+
+      try {
+        // Load Suricata alerts with API time filtering
+        // Map selectedTimeRange (1h, 1d, 1w, 1m, 1y) to API format (1h, 24h, 7d, 30d)
+        let apiTimeRange = selectedTimeRange.value
+        if (apiTimeRange === '1d') apiTimeRange = '24h'
+        if (apiTimeRange === '1w') apiTimeRange = '7d'
+        if (apiTimeRange === '1m') apiTimeRange = '30d'
+        if (apiTimeRange === '1y') apiTimeRange = '' // No API support for 1 year, load all
+
+        const suricataResponse = await apiRequest(
+          apiTimeRange && apiTimeRange !== '1y'
+            ? `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&time_range=${apiTimeRange}&limit=0`
+            : `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=50000`
+        )
+        if (suricataResponse.status === 'success' && suricataResponse.data?.alerts) {
+          const suricataAlerts = suricataResponse.data.alerts.map(alert => ({
+            id: alert.id,
+            agent_id: agent.id,
+            source: 'suricata',
+            // Map Suricata fields to CrowdSec-compatible format
+            scenario: `Suricata: ${alert.signature || 'Unknown Alert'}`,
+            reason: alert.category || 'Unknown Category',
+            ip_address: alert.src_ip || 'N/A',
+            created_at: alert.timestamp || alert.created_at,
+            events_count: 1, // Suricata alerts are single events
+            simulated: false, // Suricata alerts are always active
+            severity: alert.severity || 'medium',
+            // Keep original Suricata fields for reference
+            _suricata: alert
+          }))
+          allAlerts.push(...suricataAlerts)
+        }
+      } catch (error) {
+        console.error(`Failed to load Suricata alerts for agent ${agent.id}:`, error)
       }
     }
 
-    // Filter by time range
+    console.log('[AlertsView] Loaded alerts (Suricata pre-filtered by API):', allAlerts.length)
+
+    // CrowdSec alerts still need client-side filtering (API doesn't support time_range)
     const now = new Date()
     const timeRangeMs = getTimeRangeMs(selectedTimeRange.value)
 
     const filteredAlerts = allAlerts.filter(alert => {
-      if (!alert.created_at) return false
-      const alertDate = new Date(alert.created_at)
-      return (now - alertDate) <= timeRangeMs
+      // Suricata alerts are already filtered by API, only filter CrowdSec
+      if (alert.source === 'suricata') return true
+
+      // CrowdSec client-side filtering
+      const alertTime = alert.created_at
+      if (!alertTime) {
+        console.warn('[AlertsView] CrowdSec alert without created_at:', alert)
+        return false
+      }
+      const alertDate = new Date(alertTime)
+      const isInRange = (now - alertDate) <= timeRangeMs
+      return isInRange
     })
 
-    // Sort by date (newest first)
-    filteredAlerts.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    console.log('[AlertsView] Final alerts after CrowdSec filtering:', filteredAlerts.length, 'in time range:', selectedTimeRange.value)
+
+    // Sort by date (newest first) - use timestamp OR created_at
+    filteredAlerts.sort((a, b) => {
+      const aTime = new Date(a.timestamp || a.created_at)
+      const bTime = new Date(b.timestamp || b.created_at)
+      return bTime - aTime
+    })
 
     alerts.value = filteredAlerts
   } catch (error) {

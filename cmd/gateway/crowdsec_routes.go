@@ -56,12 +56,20 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetCrowdSecAlerts))))).Methods("GET", "OPTIONS")
 
-	// Get CrowdSec metrics history (time-series data)
+	// Get CrowdSec metrics history (time-series data) - PER AGENT
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/metrics/history",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetCrowdSecMetricsHistory))))).Methods("GET", "OPTIONS")
+
+	// Get CrowdSec decisions history (time-series COUNT from crowdsec_decisions table) - ALL AGENTS
+	// Query params: range (1h, 1d, 1W, etc.), origin (crowdsec, suricata, or empty for all)
+	router.HandleFunc("/api/v1/admin/crowdsec/decisions/history",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetDecisionsHistory))))).Methods("GET", "OPTIONS")
 
 	// Get CrowdSec statistics (aggregated data)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/statistics",

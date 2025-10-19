@@ -128,6 +128,32 @@ const stats = computed(() => {
   }
 })
 
+// Calculate Y-axis range with rounding for better visualization
+const yAxisRange = computed(() => {
+  const values = processedData.value.values
+  if (values.length === 0) return { min: 0, max: 100 }
+
+  const minValue = Math.min(...values)
+  const maxValue = Math.max(...values)
+
+  // Helper function to round down to nearest 100
+  const roundDown = (value) => {
+    if (value === 0) return 0
+    return Math.floor(value / 100) * 100
+  }
+
+  // Helper function to round up to nearest 100
+  const roundUp = (value) => {
+    if (value === 0) return 100
+    return Math.ceil(value / 100) * 100
+  }
+
+  return {
+    min: roundDown(minValue),
+    max: roundUp(maxValue)
+  }
+})
+
 // Calculate optimal label interval based on data points and time range
 const labelInterval = computed(() => {
   const dataCount = processedData.value.times.length
@@ -198,6 +224,8 @@ const chartOption = computed(() => ({
   },
   yAxis: {
     type: 'value',
+    min: yAxisRange.value.min,
+    max: yAxisRange.value.max,
     axisLine: {
       show: true,
       lineStyle: {
