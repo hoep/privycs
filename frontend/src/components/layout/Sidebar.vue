@@ -449,17 +449,29 @@ onMounted(() => {
   loadSecurityAlertsCount()
   loadActiveBansCount()
 
-  // Subscribe to real-time active bans count updates
+  // Subscribe to real-time updates via WebSocket
   const { on } = useWebSocket()
+
+  // Subscribe to active bans count updates
   const unsubscribeBanCount = on('security_ban_count_update', (data) => {
     if (data && typeof data.count === 'number') {
       activeBansCount.value = data.count
+      console.log('[Sidebar] Active bans count updated via WebSocket:', data.count)
+    }
+  })
+
+  // Subscribe to security alerts count updates
+  const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      securityAlertsCount.value = data.count
+      console.log('[Sidebar] Security alerts count updated via WebSocket:', data.count)
     }
   })
 
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeBanCount()
+    unsubscribeAlertCount()
   })
 })
 

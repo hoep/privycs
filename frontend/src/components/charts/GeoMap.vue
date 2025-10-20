@@ -226,6 +226,7 @@ import * as echarts from 'echarts'
 import { apiRequest } from '@/config/api'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useTheme } from '@/composables/useTheme'
+import { useToast } from '@/composables/useToast'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 
 interface GeoBanData {
@@ -251,6 +252,7 @@ const props = defineProps<{
 
 const { isDark } = useTheme()
 const { batchLookupIPs } = useGeolocation()
+const { warning } = useToast()
 
 const chartRef = ref<HTMLElement | null>(null)
 let chartInstance: echarts.ECharts | null = null
@@ -258,7 +260,7 @@ let chartInstance: echarts.ECharts | null = null
 const isLoading = ref(true)
 const hasError = ref(false)
 const selectedDataType = ref('bans')
-const selectedTimeRange = ref('1w')
+const selectedTimeRange = ref('1h') // Default: 1 hour
 const geoBanData = ref<GeoBanData[]>([])
 const attackVectors = ref<AttackVector[]>([])
 const showAttackVectors = ref(false) // Default: hidden
@@ -409,18 +411,18 @@ const loadBanData = async () => {
         }
       }
     } else {
-      // Load Alerts
+      // Load Alerts - CONSOLIDATED (CrowdSec + Suricata)
       // Collect alert data for attack vectors (only for 1h timeframe)
       const alertsForVectors: Array<{ attackerIp: string, agentId: string, agentPublicIp: string, timestamp: Date }> = []
 
       for (const server of targetServers) {
         try {
           // Load CrowdSec alerts
-          const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=1000`)
+          const crowdsecResponse = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=1000`)
 
-          if (response.success && response.alerts) {
+          if (crowdsecResponse.success && crowdsecResponse.alerts) {
 
-            response.alerts.forEach((alert: any) => {
+            crowdsecResponse.alerts.forEach((alert: any) => {
               if (!alert.ip_address) return
 
               // Check if alert is within time range
@@ -464,6 +466,77 @@ const loadBanData = async () => {
               }
             })
           }
+
+          // Load Suricata alerts (consolidated with CrowdSec)
+          // Convert selectedTimeRange to API format for Suricata
+          let suricataTimeRange = '24h' // Default
+          switch (selectedTimeRange.value) {
+            case '1h':
+              suricataTimeRange = '1h'
+              break
+            case '1d':
+              suricataTimeRange = '24h'
+              break
+            case '1w':
+              suricataTimeRange = '7d'
+              break
+            case '1m':
+              suricataTimeRange = '30d'
+              break
+          }
+
+          const suricataResponse = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${server.id}&time_range=${suricataTimeRange}&limit=0`)
+
+          if (suricataResponse.status === 'success' && suricataResponse.data?.alerts) {
+            console.log(`[GeoMap] Loaded ${suricataResponse.data.alerts.length} Suricata alerts for agent ${server.id} (${suricataTimeRange})`)
+
+            suricataResponse.data.alerts.forEach((alert: any) => {
+              // Suricata alerts use 'src_ip' field instead of 'ip_address'
+              const alertIp = alert.src_ip || alert.ip_address
+              if (!alertIp) return
+
+              // Check if alert is within time range (timestamp field)
+              const alertTime = alert.timestamp || alert.created_at ? new Date(alert.timestamp || alert.created_at) : null
+              if (alertTime && alertTime >= startTime) {
+                const currentCount = ipCounts.get(alertIp) || 0
+                ipCounts.set(alertIp, currentCount + 1)
+
+                // Collect for attack vectors based on selected timeframe
+                let vectorTimeLimit: Date
+                switch (attackVectorTimeRange.value) {
+                  case '1h':
+                    vectorTimeLimit = new Date(now.getTime() - 60 * 60 * 1000)
+                    break
+                  case '1d':
+                    vectorTimeLimit = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+                    break
+                  case '1w':
+                    vectorTimeLimit = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+                    break
+                  case '1m':
+                    vectorTimeLimit = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+                    break
+                  default:
+                    vectorTimeLimit = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+                }
+
+                if (alertTime >= vectorTimeLimit) {
+                  // Try multiple fields for agent IP
+                  const targetIp = server.public_ip || server.publicIp || server.public_ipv4 || server.endpoint || server.host || null
+
+                  if (targetIp) {
+                    alertsForVectors.push({
+                      attackerIp: alertIp,
+                      agentId: server.id,
+                      agentPublicIp: targetIp,
+                      timestamp: alertTime
+                    })
+                  }
+                }
+              }
+            })
+          }
+
         } catch (error) {
           console.error(`Failed to load alerts for agent ${server.id}:`, error)
         }
@@ -744,6 +817,16 @@ const selectDataType = async (type: string) => {
 // Time range selection
 const selectTimeRange = async (range: string) => {
   selectedTimeRange.value = range
+
+  // Show warning for large time ranges
+  if (range === '1w') {
+    warning('Large time range selected - Loading data for 1 week may take a moment...', 7000)
+  } else if (range === '1m') {
+    warning('Large time range selected - Loading data for 1 month may take longer...', 7000)
+  } else if (range === '1y') {
+    warning('Very large time range selected - Loading data for 1 year may take significant time...', 10000)
+  }
+
   await loadBanData()
   await createChart()
 }

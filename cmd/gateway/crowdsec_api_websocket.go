@@ -342,16 +342,14 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 		}
 	}
 
-	// 4. Mark unsynchronized Suricata bans as inactive (cleanup zombie bans)
-	unsyncedCount, err := repo.MarkUnsynchronizedSuricataBansInactive(agentID)
-	if err != nil {
-		log.Printf("[ERROR] Failed to mark unsynchronized Suricata bans inactive for agent %s: %v", agentID, err)
-	} else if unsyncedCount > 0 {
-		log.Printf("[INFO] Marked %d unsynchronized Suricata bans as inactive (failed CrowdSec sync) for agent %s", unsyncedCount, agentID)
-	}
+	// 4. NOTE: DO NOT mark unsynchronized Suricata bans as inactive!
+	// Suricata Auto-Bans are created locally WITHOUT decision_id and are valid bans.
+	// They should only be deactivated based on expires_at time, not sync status.
+	// Previous logic was incorrectly removing all Suricata auto-bans.
+	// unsyncedCount := 0 // Disabled - Suricata bans are local and don't need sync
 
-	log.Printf("[SUCCESS] Full sync reconciliation completed for agent %s: %d active, %d expired, %d orphaned, %d unsynced",
-		agentID, len(activeIPs), expiredCount, orphanedCount, unsyncedCount)
+	log.Printf("[SUCCESS] Full sync reconciliation completed for agent %s: %d active, %d expired, %d orphaned",
+		agentID, len(activeIPs), expiredCount, orphanedCount)
 
 	// Broadcast updated counts to frontend
 	g.broadcastActiveBansCount()

@@ -696,6 +696,8 @@
                 :key="alert.alert_id || alert.timestamp"
                 :alert="alert"
                 @click="selectedSuricataAlert = alert"
+                @details="selectedSuricataAlert = alert"
+                @ban="handleBanFromAlert"
               />
             </div>
           </div>
@@ -1409,6 +1411,14 @@
       :target-element="tooltipTargetElement"
       :is-visible="tooltipVisible"
     />
+
+    <!-- Suricata Alert Detail Modal -->
+    <SuricataAlertDetailModal
+      v-if="selectedSuricataAlert"
+      :alert="selectedSuricataAlert"
+      @close="selectedSuricataAlert = null"
+      @ban="handleBanFromAlert"
+    />
   </div>
 </template>
 
@@ -1442,6 +1452,7 @@ import GeoMap from '@/components/charts/GeoMap.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import SuricataAlertCard from '@/components/security/SuricataAlertCard.vue'
+import SuricataAlertDetailModal from '@/components/security/SuricataAlertDetailModal.vue'
 import { useToast } from '@/composables/useToast'
 import { useGeolocation } from '@/composables/useGeolocation'
 
@@ -1640,15 +1651,16 @@ const securityTabs = computed(() => {
 
 // Filter decisions to show only manual bans (created via frontend)
 const manualBans = computed(() => {
-  return decisions.value.filter(d => d.origin === 'manual')
+  // Include both 'manual' and 'cscli' origins (cscli is used for manual bans from CLI)
+  return decisions.value.filter(d => d.origin === 'manual' || d.origin === 'cscli')
 })
 
 // Filter decisions to show only automatic bans (CrowdSec, Suricata, CAPI, etc.)
 const crowdsecBans = computed(() => {
   const now = new Date()
   return decisions.value.filter(d => {
-    // Filter out manual bans (only show automatic bans)
-    if (d.origin === 'manual') {
+    // Filter out manual bans (manual and cscli origins - only show automatic bans)
+    if (d.origin === 'manual' || d.origin === 'cscli') {
       return false
     }
 
@@ -1802,10 +1814,13 @@ const hideTooltip = () => {
 // Load all security data
 const loadSecurityData = async () => {
   try {
+    console.log('[DEBUG] loadSecurityData: Starting')
     // Load agents/servers
     const serversData = await apiRequest('/api/servers')
+    console.log('[DEBUG] loadSecurityData: Servers API response:', serversData)
     agents.value = serversData || []
     stats.value.totalAgents = agents.value.length
+    console.log('[DEBUG] loadSecurityData: Agents loaded:', agents.value.length, agents.value)
 
     // Load alerts from all agents
     const allAlerts = []
@@ -1869,7 +1884,7 @@ const loadSecurityData = async () => {
     stats.value.blockedIPs = totalBlockedIPs
     stats.value.ipv4Count = totalIPv4
     stats.value.ipv6Count = totalIPv6
-    stats.value.recentAlerts = allAlerts.length
+    // Don't set recentAlerts here - will be updated after loading Suricata data
 
     // Calculate top scenarios
     calculateTopScenarios(allAlerts)
@@ -1884,7 +1899,12 @@ const loadSecurityData = async () => {
 // Load Suricata/IDS data from all agents
 const loadSuricataData = async () => {
   try {
+    console.log('[DEBUG] loadSuricataData: Starting')
+    console.log('[DEBUG] loadSuricataData: Agents available:', agents.value.length, agents.value)
+    console.log('[DEBUG] loadSuricataData: Selected time range:', selectedTimeRange.value)
+
     if (agents.value.length === 0) {
+      console.error('[DEBUG] loadSuricataData: EXITING EARLY - No agents loaded!')
       return
     }
 
@@ -1899,11 +1919,18 @@ const loadSuricataData = async () => {
 
     const allSuricataAlerts = []
 
+    // Convert selectedTimeRange to API format (1h→1h, 1d→24h, 7d→7d, 30d→30d)
+    const apiTimeRange = selectedTimeRange.value === '1d' ? '24h' : selectedTimeRange.value
+    console.log('[DEBUG] loadSuricataData: API time range:', apiTimeRange)
+
     // Load Suricata data from all agents
+    console.log('[DEBUG] loadSuricataData: Starting loop through agents')
     for (const agent of agents.value) {
+      console.log('[DEBUG] loadSuricataData: Processing agent:', agent.id, agent.hostname)
       try {
         // Load Suricata status (includes alert counts)
         const statusResponse = await apiRequest(`/api/v1/admin/suricata/status?agent_id=${agent.id}`)
+        console.log('[DEBUG] loadSuricataData: Status response for', agent.id, ':', statusResponse)
         if (statusResponse.status === 'success' && statusResponse.data) {
           const data = statusResponse.data
 
@@ -1914,15 +1941,21 @@ const loadSuricataData = async () => {
           suricataStats.value.alerts_low += data.alerts_low || 0
         }
 
-        // Load Suricata alerts from API
-        const alertsResponse = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=100`)
+        // Load Suricata alerts from API with timeRange filter (limit=0 means no limit)
+        const alertsApiUrl = `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&time_range=${apiTimeRange}&limit=0`
+        console.log('[DEBUG] loadSuricataData: Calling alerts API:', alertsApiUrl)
+        const alertsResponse = await apiRequest(alertsApiUrl)
+        console.log('[DEBUG] loadSuricataData: Alerts response for', agent.id, ':', alertsResponse)
         if (alertsResponse.status === 'success' && alertsResponse.data?.alerts) {
+          console.log('[DEBUG] loadSuricataData: Alerts count for', agent.id, ':', alertsResponse.data.alerts.length)
           const agentAlerts = alertsResponse.data.alerts.map(alert => ({
             ...alert,
             agent_id: agent.id,
             agent_name: agent.hostname || agent.id
           }))
           allSuricataAlerts.push(...agentAlerts)
+        } else {
+          console.error('[DEBUG] loadSuricataData: No alerts data in response for', agent.id)
         }
       } catch (error) {
         console.error(`Failed to load Suricata data for agent ${agent.id}:`, error)
@@ -1936,6 +1969,15 @@ const loadSuricataData = async () => {
       suricataStats.value.alerts_medium +
       suricataStats.value.alerts_low
 
+    console.log('[DEBUG] loadSuricataData: All Suricata alerts collected:', allSuricataAlerts.length)
+    console.log('[DEBUG] loadSuricataData: CrowdSec alerts count:', alerts.value.length)
+    console.log('[DEBUG] loadSuricataData: Before consolidation - stats.value.recentAlerts:', stats.value.recentAlerts)
+
+    // Update consolidated alert count (CrowdSec + Suricata)
+    stats.value.recentAlerts = alerts.value.length + allSuricataAlerts.length
+    console.log(`[SecurityView] Consolidated alerts: ${alerts.value.length} CrowdSec + ${allSuricataAlerts.length} Suricata = ${stats.value.recentAlerts} total`)
+    console.log('[DEBUG] loadSuricataData: After consolidation - stats.value.recentAlerts:', stats.value.recentAlerts)
+
     // Sort alerts by timestamp (newest first)
     allSuricataAlerts.sort((a, b) => {
       const aTime = new Date(a.timestamp || a.created_at || 0)
@@ -1944,9 +1986,12 @@ const loadSuricataData = async () => {
     })
 
     suricataAlerts.value = allSuricataAlerts.slice(0, 100) // Show latest 100 alerts
+    console.log('[DEBUG] loadSuricataData: Completed successfully')
   } catch (error) {
+    console.error('[DEBUG] loadSuricataData: ERROR occurred:', error)
     console.error('Failed to load Suricata data:', error)
   }
+  console.log('[DEBUG] loadSuricataData: Function exiting')
 }
 
 // Calculate top attack scenarios
@@ -2208,6 +2253,16 @@ const loadHistory = async () => {
 
 const selectTimeRange = async (range: string) => {
   selectedTimeRange.value = range
+
+  // Show warning for large time ranges
+  if (range === '1W' || range === '1w') {
+    showToast('Large time range selected - Loading data for 1 week may take a moment...', 'warning', 7000)
+  } else if (range === '1M' || range === '1m') {
+    showToast('Large time range selected - Loading data for 1 month may take longer...', 'warning', 7000)
+  } else if (range === '1Y' || range === '1y') {
+    showToast('Very large time range selected - Loading data for 1 year may take significant time...', 'warning', 10000)
+  }
+
   await loadHistory()
 }
 
@@ -2389,6 +2444,47 @@ const openAddBanModal = () => {
   showAddBanModal.value = true
 }
 
+// Handle ban from alert card - pre-fill IP and agent
+const handleBanFromAlert = async (alert) => {
+  // Check if IP is already banned before opening dialog
+  try {
+    const response = await apiRequest(
+      `/api/v1/admin/agent/${alert.agent_id}/crowdsec/check-ban?ip=${alert.src_ip}`,
+      { method: 'GET' }
+    )
+
+    if (response.is_banned) {
+      // IP is already banned - show notification instead of opening dialog
+      showToast(
+        'IP Already Banned',
+        `${alert.src_ip} is already banned${response.origin ? ` (Origin: ${response.origin})` : ''}`,
+        'warning'
+      )
+      return
+    }
+
+    // IP is not banned - proceed with ban dialog
+    // Pre-fill IP address from alert source
+    manualBan.value.ipAddress = alert.src_ip
+
+    // Pre-fill agent ID from alert
+    manualBan.value.agentId = alert.agent_id
+
+    // Pre-fill reason with alert signature
+    manualBan.value.reason = `Suricata Alert: ${alert.signature}`
+
+    // Open the ban modal
+    showAddBanModal.value = true
+  } catch (error) {
+    console.error('Failed to check ban status:', error)
+    // On error, still allow opening the dialog (API might be down)
+    manualBan.value.ipAddress = alert.src_ip
+    manualBan.value.agentId = alert.agent_id
+    manualBan.value.reason = `Suricata Alert: ${alert.signature}`
+    showAddBanModal.value = true
+  }
+}
+
 // Add manual ban
 const addManualBan = async () => {
   if (!manualBan.value.agentId) {
@@ -2515,11 +2611,12 @@ onMounted(async () => {
     }
   })
 
-  const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
-    if (data && typeof data.count === 'number') {
-      stats.value.recentAlerts = data.count
-    }
-  })
+  // Note: Disabled WebSocket alert count update because we use consolidated CrowdSec + Suricata counts
+  // const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
+  //   if (data && typeof data.count === 'number') {
+  //     stats.value.recentAlerts = data.count
+  //   }
+  // })
 
   // Auto-refresh alerts every 30 seconds
   const alertsRefreshInterval = setInterval(async () => {
@@ -2530,7 +2627,7 @@ onMounted(async () => {
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeBanCount()
-    unsubscribeAlertCount()
+    // unsubscribeAlertCount() // Disabled - see above
     clearInterval(alertsRefreshInterval)
   })
 })

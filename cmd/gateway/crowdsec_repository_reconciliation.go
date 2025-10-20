@@ -8,14 +8,14 @@ import (
 )
 
 // MarkExpiredDecisionsInactive marks decisions with expires_at < NOW() as inactive
-// ONLY affects decisions from CrowdSec (not manual/suricata/test)
+// ONLY affects decisions from CrowdSec (not manual/cscli/suricata/test)
 func (r *CrowdSecRepository) MarkExpiredDecisionsInactive(agentID string) (int, error) {
 	query := `
 		UPDATE crowdsec_decisions
 		SET is_active = false, updated_at = NOW()
 		WHERE agent_id = $1
 		AND is_active = true
-		AND origin NOT IN ('manual', 'suricata', 'test')
+		AND origin NOT IN ('manual', 'cscli', 'suricata', 'test')
 		AND expires_at IS NOT NULL
 		AND expires_at < NOW()`
 
@@ -107,17 +107,17 @@ func (r *CrowdSecRepository) MarkUnsynchronizedSuricataBansInactive(agentID stri
 }
 
 // MarkOrphanedDecisionsInactive marks decisions not in activeIPs list as inactive
-// ONLY affects decisions from CrowdSec - manual/suricata/test bans are preserved
+// ONLY affects decisions from CrowdSec - manual/cscli/suricata/test bans are preserved
 func (r *CrowdSecRepository) MarkOrphanedDecisionsInactive(agentID string, activeIPs map[string]bool) (int, error) {
 	if len(activeIPs) == 0 {
 		// If no active IPs from CrowdSec, mark all CrowdSec decisions as inactive
-		// Manual/Suricata/Test bans are NOT affected
+		// Manual/cscli/Suricata/Test bans are NOT affected
 		query := `
 			UPDATE crowdsec_decisions
 			SET is_active = false, updated_at = NOW()
 			WHERE agent_id = $1
 			AND is_active = true
-			AND origin NOT IN ('manual', 'suricata', 'test')`
+			AND origin NOT IN ('manual', 'cscli', 'suricata', 'test')`
 
 		result, err := r.getDB().Exec(query, agentID)
 		if err != nil {
@@ -139,13 +139,13 @@ func (r *CrowdSecRepository) MarkOrphanedDecisionsInactive(agentID string, activ
 	}
 
 	// Use ANY with ARRAY to handle large IP lists efficiently
-	// ONLY affects CrowdSec decisions (not manual/suricata/test)
+	// ONLY affects CrowdSec decisions (not manual/cscli/suricata/test)
 	query := `
 		UPDATE crowdsec_decisions
 		SET is_active = false, updated_at = NOW()
 		WHERE agent_id = $1
 		AND is_active = true
-		AND origin NOT IN ('manual', 'suricata', 'test')
+		AND origin NOT IN ('manual', 'cscli', 'suricata', 'test')
 		AND host(ip_address) != ALL($2)`
 
 	result, err := r.getDB().Exec(query, agentID, pq.Array(ipList))
