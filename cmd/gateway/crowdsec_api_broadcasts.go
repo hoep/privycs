@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"time"
 )
@@ -180,9 +181,11 @@ func (g *Gateway) wasIPBannedBefore(ipAddress string) bool {
 }
 
 // broadcastSecurityAlertCount broadcasts updated alert count to frontend clients
+// Consolidates CrowdSec + Suricata alerts from last hour across all agents
 func (g *Gateway) broadcastSecurityAlertCount() {
-	// Query alerts from last hour across all agents
-	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	// Query alerts from last hour across all agents (CrowdSec + Suricata)
+	crowdsecRepo := NewCrowdSecRepository(g.dbManager.GetDB)
+	suricataRepo := NewSuricataRepository(g.dbManager.GetDB)
 
 	// Get all agents
 	query := `SELECT agent_id FROM agent_configurations WHERE status = 'active'`
@@ -206,17 +209,30 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 			continue
 		}
 
-		// Get recent alerts for this agent
-		alerts, err := repo.GetAlerts(agentID, 100)
+		// Count CrowdSec alerts from last hour
+		crowdsecAlerts, err := crowdsecRepo.GetAlerts(agentID, 100)
 		if err != nil {
-			continue
+			log.Printf("[DEBUG] Failed to load CrowdSec alerts for %s: %v", agentID, err)
+		} else {
+			for _, alert := range crowdsecAlerts {
+				if alert.CreatedAt.After(oneHourAgo) {
+					totalAlerts++
+				}
+			}
 		}
 
-		// Count alerts from last hour
-		for _, alert := range alerts {
-			if alert.CreatedAt.After(oneHourAgo) {
-				totalAlerts++
-			}
+		// Count Suricata alerts from last hour
+		filters := &AlertFilters{
+			AgentID:   agentID,
+			TimeRange: "1h",
+			Limit:     0, // No limit - get all alerts from last hour
+			Offset:    0,
+		}
+		suricataAlerts, err := suricataRepo.GetAlerts(context.Background(), agentID, filters)
+		if err != nil {
+			log.Printf("[DEBUG] Failed to load Suricata alerts for %s: %v", agentID, err)
+		} else {
+			totalAlerts += len(suricataAlerts)
 		}
 	}
 
