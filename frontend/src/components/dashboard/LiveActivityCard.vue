@@ -137,10 +137,16 @@ const loadActivity = async () => {
   try {
     const response = await apiRequest(`/api/v1/activity?range=${selectedRange.value}&limit=1000`)
     if (response.status === 'success') {
-      // Filter out CrowdSec bans triggered by Suricata (redundant with Suricata auto-ban events)
+      // Filter events: Remove alerts, keep only bans/unbans and other activities
       const allEvents = response.events || []
       activities.value = allEvents.filter(event => {
-        // Only filter security_ban_created events
+        // FILTER 1: Remove Suricata alert events (suricata_alert, suricata_alert_banned)
+        if (event.event_type === 'suricata_alert' || event.event_type === 'suricata_alert_banned') {
+          console.log('[LiveActivity] Filtered out Suricata alert event (alerts not shown in Live Activity):', event.event_type)
+          return false
+        }
+
+        // FILTER 2: Remove CrowdSec bans triggered by Suricata (redundant with Suricata auto-ban events)
         if (event.event_type === 'security_ban_created' || event.event_type === 'ban_created') {
           const scenario = event.scenario || (event.metadata && event.metadata.scenario) || ''
           const origin = event.origin || (event.metadata && event.metadata.origin) || 'crowdsec'
@@ -151,6 +157,7 @@ const loadActivity = async () => {
             return false
           }
         }
+
         return true
       })
     }
@@ -315,11 +322,19 @@ const handleSecurityBanExpired = (data) => {
 const handleSuricataActivityUpdate = (data) => {
   console.log('[LiveActivity] Suricata activity update:', data)
 
-  // Create Suricata activity event from WebSocket data
+  // FILTER: Only show ban/unban events, NOT alerts
+  // Skip alert events (suricata_alert, suricata_alert_banned)
+  const eventType = data.event_type
+  if (eventType === 'suricata_alert' || eventType === 'suricata_alert_banned') {
+    console.log('[LiveActivity] Skipping Suricata alert event (alerts filtered out, only bans shown):', eventType)
+    return
+  }
+
+  // Only proceed with ban events (suricata_auto_ban) and service events
   const newActivity = {
     id: `ws_suricata_${Date.now()}_${Math.random()}`,
     type: data.activity_type || 'security_suricata', // security_suricata, security_autoban, etc.
-    event_type: data.event_type, // suricata_alert, suricata_alert_banned, suricata_auto_ban, etc.
+    event_type: data.event_type, // suricata_auto_ban, suricata_service_*, etc.
     interface_name: data.agent_id || '',
     agent_id: data.agent_id || '',
     timestamp: new Date(data.event_timestamp * 1000),

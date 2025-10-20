@@ -678,21 +678,51 @@
             </div>
           </div>
 
+          <!-- Severity Filter -->
+          <div class="mb-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <h4 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">Filter by Severity</h4>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Select severity levels to display</p>
+              </div>
+            </div>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button
+                v-for="severity in ['critical', 'high', 'medium', 'low']"
+                :key="severity"
+                @click="toggleSeverity(severity)"
+                :class="[
+                  selectedSeverities.includes(severity)
+                    ? getSeverityButtonActiveClass(severity)
+                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600',
+                  'inline-flex items-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md'
+                ]"
+              >
+                <span :class="[
+                  'w-2 h-2 rounded-full mr-2',
+                  getSeverityDotClass(severity)
+                ]"></span>
+                {{ severity.charAt(0).toUpperCase() + severity.slice(1) }}
+                <span v-if="selectedSeverities.includes(severity)" class="ml-2 text-xs opacity-75">✓</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Recent Alerts Stream -->
-          <div v-if="suricataAlerts.length > 0" class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
+          <div v-if="filteredSuricataAlerts.length > 0" class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700">
             <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
               <div class="flex items-center justify-between">
                 <div>
                   <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Recent Alerts</h4>
                   <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                    Latest {{ suricataAlerts.length }} intrusion detection alerts
+                    Showing {{ filteredSuricataAlerts.length }} of {{ suricataAlerts.length }} intrusion detection alerts
                   </p>
                 </div>
               </div>
             </div>
             <div class="divide-y divide-gray-200 dark:divide-gray-700 max-h-[600px] overflow-y-auto">
               <SuricataAlertCard
-                v-for="alert in suricataAlerts"
+                v-for="alert in filteredSuricataAlerts"
                 :key="alert.alert_id || alert.timestamp"
                 :alert="alert"
                 @click="selectedSuricataAlert = alert"
@@ -1520,6 +1550,20 @@ const suricataStats = ref({
 
 const suricataAlerts = ref([])
 const selectedSuricataAlert = ref(null)
+
+// Severity filter for Intrusion tab - default: only critical and high
+const selectedSeverities = ref(['critical', 'high'])
+
+// Filtered Suricata alerts based on selected severities
+const filteredSuricataAlerts = computed(() => {
+  if (selectedSeverities.value.length === 0) {
+    return suricataAlerts.value
+  }
+  return suricataAlerts.value.filter(alert => {
+    const severity = alert.severity?.toLowerCase() || 'unknown'
+    return selectedSeverities.value.includes(severity)
+  })
+})
 
 // Sorting state for ban tables
 const manualBansSortColumn = ref<string | null>(null)
@@ -2442,6 +2486,38 @@ const openAddBanModal = () => {
     manualBan.value.agentId = agents.value[0].id
   }
   showAddBanModal.value = true
+}
+
+// Severity filter functions
+const toggleSeverity = (severity: string) => {
+  const index = selectedSeverities.value.indexOf(severity)
+  if (index > -1) {
+    // Remove severity from filter
+    selectedSeverities.value.splice(index, 1)
+  } else {
+    // Add severity to filter
+    selectedSeverities.value.push(severity)
+  }
+}
+
+const getSeverityButtonActiveClass = (severity: string) => {
+  const classes = {
+    critical: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-300 dark:border-red-700',
+    high: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-700',
+    medium: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 border-yellow-300 dark:border-yellow-700',
+    low: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700'
+  }
+  return classes[severity] || 'bg-gray-100 dark:bg-gray-700'
+}
+
+const getSeverityDotClass = (severity: string) => {
+  const classes = {
+    critical: 'bg-red-600 dark:bg-red-400',
+    high: 'bg-orange-600 dark:bg-orange-400',
+    medium: 'bg-yellow-600 dark:bg-yellow-400',
+    low: 'bg-blue-600 dark:bg-blue-400'
+  }
+  return classes[severity] || 'bg-gray-400'
 }
 
 // Handle ban from alert card - pre-fill IP and agent
