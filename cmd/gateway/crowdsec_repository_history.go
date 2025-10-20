@@ -7,8 +7,8 @@ import (
 )
 
 // GetDecisionsHistoryByOrigin retrieves time-series COUNT of active decisions at each time point
-// For each time point T, counts decisions where: created_at <= T AND (expires_at > T OR expires_at IS NULL)
-// This correctly shows historical active bans based on timestamps only, ignoring is_active flag
+// For each time point T, counts decisions where: created_at <= T AND (expires_at > T OR expires_at IS NULL) AND is_active = true
+// Only shows bans that are currently active (not deleted or deactivated) - excludes historical bans that were later removed
 // Aggregates across ALL agents with optional origin filter
 // Parameters:
 //   - from, to: Time range
@@ -22,7 +22,7 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 		from.Format(time.RFC3339), to.Format(time.RFC3339), interval, origin, pgInterval)
 
 	// Build query that generates time series and counts active bans at each point
-	// For each time point, count decisions that were active at that time
+	// For each time point, count decisions that were active at that time AND are currently active (not deleted)
 	query := `
 		WITH time_series AS (
 			SELECT generate_series($1::timestamp, $2::timestamp, $3::interval) AS time_point
@@ -33,7 +33,8 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 		FROM time_series ts
 		LEFT JOIN crowdsec_decisions d ON
 			d.created_at <= ts.time_point
-			AND (d.expires_at > ts.time_point OR d.expires_at IS NULL)`
+			AND (d.expires_at > ts.time_point OR d.expires_at IS NULL)
+			AND d.is_active = true`
 
 	args := []interface{}{from, to, pgInterval}
 
