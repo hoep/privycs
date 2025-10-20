@@ -208,6 +208,17 @@
                       @mouseenter="showTooltip($event, alert.ip_address)"
                       @mouseleave="hideTooltip"
                     >
+                      <!-- Whitelist flag for Suricata alerts (before country flag) -->
+                      <svg
+                        v-if="alert._suricata?.whitelisted_source"
+                        xmlns="http://www.w3.org/2000/svg"
+                        class="h-5 w-5 text-gray-400 dark:text-white flex-shrink-0"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        title="Whitelisted Source"
+                      >
+                        <path fill-rule="evenodd" d="M3 6a3 3 0 013-3h10a1 1 0 01.8 1.6L14.25 8l2.55 3.4A1 1 0 0116 13H6a1 1 0 00-1 1v3a1 1 0 11-2 0V6z" clip-rule="evenodd" />
+                      </svg>
                       <FlagIcon
                         v-if="geolocationAvailable && getGeoData(alert.ip_address)"
                         :country-code="getGeoData(alert.ip_address)?.country_code"
@@ -261,7 +272,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import {
   BellIcon,
   ArrowPathIcon,
@@ -272,6 +283,7 @@ import {
   ChevronRightIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import { useWebSocket } from '@/composables/useWebSocket'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
@@ -338,6 +350,21 @@ const paginatedAlerts = computed(() => {
 onMounted(async () => {
   await checkGeolocationStatus()
   await loadData()
+
+  // Subscribe to real-time alert count updates via WebSocket
+  const { on } = useWebSocket()
+  const unsubscribeAlertCount = on('security_alert_count_update', async (data) => {
+    // Only auto-refresh if we're on the 1h time range (to match the WebSocket event scope)
+    if (selectedTimeRange.value === '1h' && data && typeof data.count === 'number') {
+      console.log('[AlertsView] Received alert count update:', data.count, '- Refreshing alerts (1h filter)')
+      await loadAlerts()
+    }
+  })
+
+  // Cleanup on unmount
+  onUnmounted(() => {
+    unsubscribeAlertCount()
+  })
 })
 
 const loadData = async () => {
