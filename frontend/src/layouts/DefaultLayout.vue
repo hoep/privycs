@@ -202,6 +202,9 @@ const toggleSidebar = () => {
   }
 }
 
+// WebSocket integration for live alert count updates
+const { on } = useWebSocket()
+
 // Setup responsive behavior
 onMounted(() => {
   checkMobile()
@@ -217,10 +220,22 @@ onMounted(() => {
 
   // Load security alerts count
   loadSecurityAlertsCount()
-})
 
-onUnmounted(() => {
-  window.removeEventListener('resize', checkMobile)
+  // Subscribe to WebSocket alert count updates
+  const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      console.log('[TopBar AlertBadge] WebSocket update - Alert count:', data.count)
+      securityAlertsCount.value = data.count
+    }
+  })
+
+  // Cleanup WebSocket subscription
+  onUnmounted(() => {
+    window.removeEventListener('resize', checkMobile)
+    if (unsubscribeAlertCount) {
+      unsubscribeAlertCount()
+    }
+  })
 })
 
 // Watch for authentication changes
