@@ -250,14 +250,31 @@
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Alert Count</label>
-                      <input
-                        v-model.number="config.threshold_count"
-                        type="number"
-                        min="1"
-                        max="100"
-                        placeholder="3"
-                        class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
-                      />
+                      <div class="relative">
+                        <input
+                          v-model.number="config.threshold_count"
+                          type="text"
+                          placeholder="3"
+                          class="block w-full pr-12 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                          @input="validateThresholdCount"
+                        />
+                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                          <button
+                            type="button"
+                            @click="incrementThresholdCount"
+                            class="flex-1 px-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors rounded-tr-md"
+                          >
+                            <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                          </button>
+                          <button
+                            type="button"
+                            @click="decrementThresholdCount"
+                            class="flex-1 px-2 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors rounded-br-md border-t border-gray-300 dark:border-gray-600"
+                          >
+                            <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                          </button>
+                        </div>
+                      </div>
                       <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Number of alerts to trigger ban</p>
                     </div>
                     <div>
@@ -420,7 +437,9 @@ import {
   CpuChipIcon,
   ServerIcon,
   XMarkIcon,
-  PlusIcon
+  PlusIcon,
+  ChevronUpIcon,
+  ChevronDownIcon
 } from '@heroicons/vue/24/outline'
 import SuricataMetricCard from '@/components/security/SuricataMetricCard.vue'
 import SuricataDeploymentModal from '@/components/security/SuricataDeploymentModal.vue'
@@ -444,6 +463,8 @@ export default {
     CheckIcon,
     XMarkIcon,
     PlusIcon,
+    ChevronUpIcon,
+    ChevronDownIcon,
     SuricataMetricCard,
     SuricataDeploymentModal
   },
@@ -858,6 +879,34 @@ export default {
       }
     }
 
+    // Threshold count increment/decrement methods
+    const incrementThresholdCount = () => {
+      if (!config.value.threshold_count) {
+        config.value.threshold_count = 1
+      } else if (config.value.threshold_count < 100) {
+        config.value.threshold_count++
+      }
+    }
+
+    const decrementThresholdCount = () => {
+      if (!config.value.threshold_count) {
+        config.value.threshold_count = 1
+      } else if (config.value.threshold_count > 1) {
+        config.value.threshold_count--
+      }
+    }
+
+    const validateThresholdCount = (event) => {
+      const value = parseInt(event.target.value)
+      if (isNaN(value) || value < 1) {
+        config.value.threshold_count = 1
+      } else if (value > 100) {
+        config.value.threshold_count = 100
+      } else {
+        config.value.threshold_count = value
+      }
+    }
+
     onUnmounted(() => {
       unsubscribeStatus()
     })
@@ -893,7 +942,10 @@ export default {
       checkEngineUpdates,
       checkRulesetUpdates,
       performEngineUpdate,
-      performRulesetUpdate
+      performRulesetUpdate,
+      incrementThresholdCount,
+      decrementThresholdCount,
+      validateThresholdCount
     }
   }
 }
