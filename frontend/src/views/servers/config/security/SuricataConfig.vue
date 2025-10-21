@@ -210,6 +210,69 @@
                 </div>
                 <input type="checkbox" v-model="config.auto_ban_high" class="h-4 w-4 text-purple-600 rounded" />
               </div>
+
+              <!-- Medium -->
+              <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                <div>
+                  <span class="text-sm font-medium text-gray-900 dark:text-white">Medium Severity</span>
+                  <input
+                    v-model="config.ban_duration_medium"
+                    type="text"
+                    placeholder="4h"
+                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                  />
+                </div>
+                <input type="checkbox" v-model="config.auto_ban_medium" class="h-4 w-4 text-purple-600 rounded" />
+              </div>
+
+              <!-- Low -->
+              <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
+                <div>
+                  <span class="text-sm font-medium text-gray-900 dark:text-white">Low Severity</span>
+                  <input
+                    v-model="config.ban_duration_low"
+                    type="text"
+                    placeholder="1h"
+                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                  />
+                </div>
+                <input type="checkbox" v-model="config.auto_ban_low" class="h-4 w-4 text-purple-600 rounded" />
+              </div>
+            </div>
+
+            <!-- Threshold Configuration -->
+            <div class="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
+              <div class="flex items-start space-x-3">
+                <ExclamationTriangleIcon class="h-5 w-5 text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
+                <div class="flex-1">
+                  <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Alert Threshold Settings</h5>
+                  <p class="text-xs text-gray-600 dark:text-gray-400 mb-3">Ban IP after reaching alert threshold within time window</p>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Alert Count</label>
+                      <input
+                        v-model.number="config.threshold_count"
+                        type="number"
+                        min="1"
+                        max="100"
+                        placeholder="3"
+                        class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                      />
+                      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Number of alerts to trigger ban</p>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Time Window</label>
+                      <input
+                        v-model="config.threshold_window"
+                        type="text"
+                        placeholder="5m"
+                        class="block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 text-sm"
+                      />
+                      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Time window for counting alerts (e.g., 5m, 1h)</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <!-- Whitelist Respect -->
@@ -453,6 +516,8 @@ export default {
       ban_duration_high: '24h',
       ban_duration_medium: '4h',
       ban_duration_low: '1h',
+      threshold_count: 3,
+      threshold_window: '5m',
       respect_crowdsec_whitelist: true
     })
 

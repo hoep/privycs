@@ -167,14 +167,27 @@ export default {
 
     // Check if the source IP is currently banned
     const isIpBanned = computed(() => {
-      if (!props.alert.src_ip || !props.bannedIps || props.bannedIps.length === 0) {
+      if (!props.bannedIps || props.bannedIps.length === 0) {
         return false
       }
 
-      // Check if source IP exists in decisions (bans) list
-      return props.bannedIps.some(decision => {
-        return decision.value === props.alert.src_ip && decision.is_active
-      })
+      // Strategy 1: If alert has crowdsec_decision_id, check by decision ID (most reliable)
+      if (props.alert.crowdsec_decision_id) {
+        const matchingBan = props.bannedIps.find(decision => decision.id === props.alert.crowdsec_decision_id)
+        if (matchingBan) {
+          return matchingBan.is_active === true
+        }
+      }
+
+      // Strategy 2: Fallback to IP-based matching (for alerts without crowdsec_decision_id)
+      if (props.alert.src_ip) {
+        const matchingBan = props.bannedIps.find(decision => decision.value === props.alert.src_ip)
+        if (matchingBan) {
+          return matchingBan.is_active === true
+        }
+      }
+
+      return false
     })
 
     return {
