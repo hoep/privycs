@@ -45,10 +45,14 @@
           </div>
         </div>
 
-        <div v-if="alert.auto_ban_triggered" class="mt-2">
-          <span class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300">
+        <div v-if="alert.auto_ban_triggered || isIpBanned" class="mt-2 flex items-center space-x-2">
+          <span v-if="alert.auto_ban_triggered" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300">
             <ShieldExclamationIcon class="h-3 w-3 mr-1" />
             Auto-ban triggered
+          </span>
+          <span v-if="isIpBanned" class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300">
+            <CheckBadgeIcon class="h-3 w-3 mr-1" />
+            Banned
           </span>
         </div>
       </div>
@@ -81,7 +85,8 @@ import {
   ExclamationTriangleIcon,
   InformationCircleIcon,
   ShieldExclamationIcon,
-  ChevronRightIcon
+  ChevronRightIcon,
+  CheckBadgeIcon
 } from '@heroicons/vue/24/outline'
 import { formatCategory as formatCategoryHelper } from '@/services/suricataApi'
 
@@ -92,12 +97,17 @@ export default {
     ExclamationTriangleIcon,
     InformationCircleIcon,
     ShieldExclamationIcon,
-    ChevronRightIcon
+    ChevronRightIcon,
+    CheckBadgeIcon
   },
   props: {
     alert: {
       type: Object,
       required: true
+    },
+    bannedIps: {
+      type: Array,
+      default: () => []
     }
   },
   emits: ['click', 'ban', 'details'],
@@ -155,12 +165,25 @@ export default {
       return formatCategoryHelper(category)
     }
 
+    // Check if the source IP is currently banned
+    const isIpBanned = computed(() => {
+      if (!props.alert.src_ip || !props.bannedIps || props.bannedIps.length === 0) {
+        return false
+      }
+
+      // Check if source IP exists in decisions (bans) list
+      return props.bannedIps.some(decision => {
+        return decision.value === props.alert.src_ip && decision.is_active
+      })
+    })
+
     return {
       severityLabel,
       severityClasses,
       severityIcon,
       formatTime,
-      formatCategory
+      formatCategory,
+      isIpBanned
     }
   }
 }

@@ -218,6 +218,25 @@
 
         <!-- Bans Tab -->
         <div v-show="activeTab === 'bans'">
+          <!-- Time Range Filter for Bans Tab -->
+          <div class="mb-6 flex items-center justify-end">
+            <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+              <button
+                v-for="range in timeRanges"
+                :key="range.value"
+                @click="selectedTimeRangeBans = range.value"
+                :class="[
+                  selectedTimeRangeBans === range.value
+                    ? 'bg-blue-600 text-white font-semibold'
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                  'px-2.5 py-1.5 text-xs rounded-md transition-all'
+                ]"
+              >
+                {{ range.label }}
+              </button>
+            </div>
+          </div>
+
           <!-- Active Decisions (Manual Bans Only) -->
           <div class="mb-8">
             <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
@@ -588,9 +607,51 @@
         <div v-show="activeTab === 'intrusion'">
           <!-- Alert Statistics Grid -->
           <div class="mb-8">
-            <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">
-              Alert Statistics (Last 24h)
-            </h3>
+            <!-- Header with Filters -->
+            <div class="mb-4 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">
+                Alert Statistics ({{ selectedTimeRangeIntrusion === '1h' ? 'Last 1 Hour' : selectedTimeRangeIntrusion === '1d' ? 'Last 24 Hours' : selectedTimeRangeIntrusion === '1w' ? 'Last 7 Days' : selectedTimeRangeIntrusion === '1m' ? 'Last 30 Days' : 'Last Year' }})
+              </h3>
+
+              <!-- Filters: Severity + Time Range -->
+              <div class="flex items-center space-x-2">
+                <!-- Severity Filter -->
+                <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+                  <button
+                    v-for="severity in ['critical', 'high', 'medium', 'low']"
+                    :key="severity"
+                    @click="toggleSeverity(severity)"
+                    :class="[
+                      selectedSeverities.includes(severity)
+                        ? getSeverityButtonActiveClass(severity)
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                      'inline-flex items-center px-2.5 py-1.5 text-xs rounded-md font-medium transition-all'
+                    ]"
+                  >
+                    <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', selectedSeverities.includes(severity) ? getSeverityDotClass(severity) : 'bg-gray-400']"></span>
+                    {{ severity.charAt(0).toUpperCase() + severity.slice(1) }}
+                  </button>
+                </div>
+
+                <!-- Time Range Filter -->
+                <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+                  <button
+                    v-for="range in timeRanges"
+                    :key="range.value"
+                    @click="selectedTimeRangeIntrusion = range.value"
+                    :class="[
+                      selectedTimeRangeIntrusion === range.value
+                        ? 'bg-blue-600 text-white font-semibold'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                      'px-2.5 py-1.5 text-xs rounded-md transition-all'
+                    ]"
+                  >
+                    {{ range.label }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               <!-- Critical Alerts -->
               <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
@@ -599,7 +660,7 @@
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Critical</p>
                       <p class="mt-3 text-4xl font-bold text-red-600 dark:text-red-400 tabular-nums">
-                        {{ suricataStats.alerts_critical }}
+                        {{ computedSuricataStats.alerts_critical }}
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
@@ -620,7 +681,7 @@
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">High</p>
                       <p class="mt-3 text-4xl font-bold text-orange-600 dark:text-orange-400 tabular-nums">
-                        {{ suricataStats.alerts_high }}
+                        {{ computedSuricataStats.alerts_high }}
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
@@ -641,7 +702,7 @@
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Medium</p>
                       <p class="mt-3 text-4xl font-bold text-yellow-600 dark:text-yellow-400 tabular-nums">
-                        {{ suricataStats.alerts_medium }}
+                        {{ computedSuricataStats.alerts_medium }}
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
@@ -662,7 +723,7 @@
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Low</p>
                       <p class="mt-3 text-4xl font-bold text-blue-600 dark:text-blue-400 tabular-nums">
-                        {{ suricataStats.alerts_low }}
+                        {{ computedSuricataStats.alerts_low }}
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
@@ -675,36 +736,6 @@
                 </div>
                 <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
               </div>
-            </div>
-          </div>
-
-          <!-- Severity Filter -->
-          <div class="mb-6">
-            <div class="flex items-center justify-between">
-              <div>
-                <h4 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">Filter by Severity</h4>
-                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Select severity levels to display</p>
-              </div>
-            </div>
-            <div class="mt-3 flex flex-wrap gap-2">
-              <button
-                v-for="severity in ['critical', 'high', 'medium', 'low']"
-                :key="severity"
-                @click="toggleSeverity(severity)"
-                :class="[
-                  selectedSeverities.includes(severity)
-                    ? getSeverityButtonActiveClass(severity)
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600',
-                  'inline-flex items-center px-4 py-2 border rounded-lg text-sm font-medium transition-all hover:shadow-md'
-                ]"
-              >
-                <span :class="[
-                  'w-2 h-2 rounded-full mr-2',
-                  getSeverityDotClass(severity)
-                ]"></span>
-                {{ severity.charAt(0).toUpperCase() + severity.slice(1) }}
-                <span v-if="selectedSeverities.includes(severity)" class="ml-2 text-xs opacity-75">✓</span>
-              </button>
             </div>
           </div>
 
@@ -722,9 +753,10 @@
             </div>
             <div class="divide-y divide-gray-200 dark:divide-gray-700 max-h-[600px] overflow-y-auto">
               <SuricataAlertCard
-                v-for="alert in filteredSuricataAlerts"
+                v-for="alert in displaySuricataAlerts"
                 :key="alert.alert_id || alert.timestamp"
                 :alert="alert"
+                :banned-ips="decisions"
                 @click="selectedSuricataAlert = alert"
                 @details="selectedSuricataAlert = alert"
                 @ban="handleBanFromAlert"
@@ -1523,10 +1555,14 @@ const activeTab = ref('metrics')
 const timeRanges = [
   { label: '1H', value: '1h' },
   { label: '1D', value: '1d' },
-  { label: '1W', value: '1W' },
-  { label: '1M', value: '1M' },
-  { label: '1Y', value: '1Y' }
+  { label: '1W', value: '1w' },
+  { label: '1M', value: '1m' },
+  { label: '1Y', value: '1y' }
 ]
+
+// Time filter states for Bans and Intrusion tabs
+const selectedTimeRangeBans = ref('1d')
+const selectedTimeRangeIntrusion = ref('1h')
 
 const stats = ref({
   totalAgents: 0,
@@ -1554,15 +1590,72 @@ const selectedSuricataAlert = ref(null)
 // Severity filter for Intrusion tab - default: only critical and high
 const selectedSeverities = ref(['critical', 'high'])
 
-// Filtered Suricata alerts based on selected severities
+// Filtered Suricata alerts based on selected severities AND time range
 const filteredSuricataAlerts = computed(() => {
-  if (selectedSeverities.value.length === 0) {
-    return suricataAlerts.value
-  }
+  const now = new Date()
+  const timeRangeMs = getTimeRangeMs(selectedTimeRangeIntrusion.value)
+
   return suricataAlerts.value.filter(alert => {
-    const severity = alert.severity?.toLowerCase() || 'unknown'
-    return selectedSeverities.value.includes(severity)
+    // Time filter
+    if (alert.timestamp) {
+      const alertTime = new Date(alert.timestamp)
+      const timeDiff = now - alertTime
+      if (timeDiff > timeRangeMs) {
+        return false
+      }
+    }
+
+    // Severity filter
+    if (selectedSeverities.value.length > 0) {
+      const severity = alert.severity?.toLowerCase() || 'unknown'
+      if (!selectedSeverities.value.includes(severity)) {
+        return false
+      }
+    }
+
+    return true
   })
+})
+
+// Display alerts (limited to 100 for performance, but stats use all filtered alerts)
+const displaySuricataAlerts = computed(() => {
+  return filteredSuricataAlerts.value.slice(0, 100)
+})
+
+// Calculate Statistics Cards from filtered alerts (client-side, respects time filter)
+const computedSuricataStats = computed(() => {
+  const stats = {
+    alerts_critical: 0,
+    alerts_high: 0,
+    alerts_medium: 0,
+    alerts_low: 0,
+    total_alerts: 0
+  }
+
+  // Count alerts by severity from ALL alerts (time-filtered, before severity filter)
+  const now = new Date()
+  const timeRangeMs = getTimeRangeMs(selectedTimeRangeIntrusion.value)
+
+  suricataAlerts.value.forEach(alert => {
+    // Time filter only
+    if (alert.timestamp) {
+      const alertTime = new Date(alert.timestamp)
+      const timeDiff = now - alertTime
+      if (timeDiff > timeRangeMs) {
+        return // Skip alerts outside time range
+      }
+    }
+
+    const severity = alert.severity?.toLowerCase() || 'unknown'
+    if (severity === 'critical') stats.alerts_critical++
+    else if (severity === 'high') stats.alerts_high++
+    else if (severity === 'medium') stats.alerts_medium++
+    else if (severity === 'low') stats.alerts_low++
+  })
+
+  stats.total_alerts = stats.alerts_critical + stats.alerts_high + stats.alerts_medium + stats.alerts_low
+
+  return stats
 })
 
 // Sorting state for ban tables
@@ -1694,14 +1787,46 @@ const securityTabs = computed(() => {
 })
 
 // Filter decisions to show only manual bans (created via frontend)
+// Helper: Calculate time range in milliseconds
+const getTimeRangeMs = (range: string): number => {
+  const ranges = {
+    '1h': 60 * 60 * 1000,
+    '1d': 24 * 60 * 60 * 1000,
+    '1w': 7 * 24 * 60 * 60 * 1000,
+    '1m': 30 * 24 * 60 * 60 * 1000,
+    '1y': 365 * 24 * 60 * 60 * 1000
+  }
+  return ranges[range] || ranges['1d']
+}
+
 const manualBans = computed(() => {
-  // Include both 'manual' and 'cscli' origins (cscli is used for manual bans from CLI)
-  return decisions.value.filter(d => d.origin === 'manual' || d.origin === 'cscli')
+  const now = new Date()
+  const timeRangeMs = getTimeRangeMs(selectedTimeRangeBans.value)
+
+  return decisions.value.filter(d => {
+    // Include both 'manual' and 'cscli' origins (cscli is used for manual bans from CLI)
+    if (d.origin !== 'manual' && d.origin !== 'cscli') {
+      return false
+    }
+
+    // Time filter based on created_at
+    if (d.created_at) {
+      const createdAt = new Date(d.created_at)
+      const timeDiff = now - createdAt
+      if (timeDiff > timeRangeMs) {
+        return false
+      }
+    }
+
+    return true
+  })
 })
 
 // Filter decisions to show only automatic bans (CrowdSec, Suricata, CAPI, etc.)
 const crowdsecBans = computed(() => {
   const now = new Date()
+  const timeRangeMs = getTimeRangeMs(selectedTimeRangeBans.value)
+
   return decisions.value.filter(d => {
     // Filter out manual bans (manual and cscli origins - only show automatic bans)
     if (d.origin === 'manual' || d.origin === 'cscli') {
@@ -1718,6 +1843,15 @@ const crowdsecBans = computed(() => {
       const expiresAt = new Date(d.expires_at)
       if (expiresAt <= now) {
         return false // Expired
+      }
+    }
+
+    // Time filter based on created_at
+    if (d.created_at) {
+      const createdAt = new Date(d.created_at)
+      const timeDiff = now - createdAt
+      if (timeDiff > timeRangeMs) {
+        return false
       }
     }
 
@@ -1963,30 +2097,19 @@ const loadSuricataData = async () => {
 
     const allSuricataAlerts = []
 
-    // Convert selectedTimeRange to API format (1h→1h, 1d→24h, 7d→7d, 30d→30d)
-    const apiTimeRange = selectedTimeRange.value === '1d' ? '24h' : selectedTimeRange.value
-    console.log('[DEBUG] loadSuricataData: API time range:', apiTimeRange)
+    // Load ALL alerts from API (no time_range filter) for client-side filtering
+    // This allows users to switch between time ranges without re-fetching from API
+    // With ~900 alerts after noise cleanup, this is very performant
+    console.log('[DEBUG] loadSuricataData: Loading ALL alerts (no API time filter) for client-side filtering')
 
     // Load Suricata data from all agents
     console.log('[DEBUG] loadSuricataData: Starting loop through agents')
     for (const agent of agents.value) {
       console.log('[DEBUG] loadSuricataData: Processing agent:', agent.id, agent.hostname)
       try {
-        // Load Suricata status (includes alert counts)
-        const statusResponse = await apiRequest(`/api/v1/admin/suricata/status?agent_id=${agent.id}`)
-        console.log('[DEBUG] loadSuricataData: Status response for', agent.id, ':', statusResponse)
-        if (statusResponse.status === 'success' && statusResponse.data) {
-          const data = statusResponse.data
-
-          // Aggregate alert counts
-          suricataStats.value.alerts_critical += data.alerts_critical || 0
-          suricataStats.value.alerts_high += data.alerts_high || 0
-          suricataStats.value.alerts_medium += data.alerts_medium || 0
-          suricataStats.value.alerts_low += data.alerts_low || 0
-        }
-
-        // Load Suricata alerts from API with timeRange filter (limit=0 means no limit)
-        const alertsApiUrl = `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&time_range=${apiTimeRange}&limit=0`
+        // Load Suricata alerts from API WITHOUT time filter (we filter client-side)
+        // Use limit=10000 to get all alerts (should be ~900 after cleanup)
+        const alertsApiUrl = `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=10000`
         console.log('[DEBUG] loadSuricataData: Calling alerts API:', alertsApiUrl)
         const alertsResponse = await apiRequest(alertsApiUrl)
         console.log('[DEBUG] loadSuricataData: Alerts response for', agent.id, ':', alertsResponse)
@@ -2029,7 +2152,10 @@ const loadSuricataData = async () => {
       return bTime - aTime
     })
 
-    suricataAlerts.value = allSuricataAlerts.slice(0, 100) // Show latest 100 alerts
+    // Store ALL alerts (not just 100) for client-side time filtering to work properly
+    // We filter them in the computed properties based on selected time range
+    suricataAlerts.value = allSuricataAlerts
+    console.log('[DEBUG] loadSuricataData: Stored', allSuricataAlerts.length, 'alerts in suricataAlerts.value')
     console.log('[DEBUG] loadSuricataData: Completed successfully')
   } catch (error) {
     console.error('[DEBUG] loadSuricataData: ERROR occurred:', error)

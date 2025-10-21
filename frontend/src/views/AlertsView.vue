@@ -20,6 +20,24 @@
             </div>
           </div>
           <div class="flex items-center space-x-2">
+            <!-- Severity Filter -->
+            <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+              <button
+                v-for="severity in ['critical', 'high', 'medium', 'low']"
+                :key="severity"
+                @click="toggleSeverity(severity)"
+                :class="[
+                  selectedSeverities.includes(severity)
+                    ? getSeverityButtonActiveClass(severity)
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+                  'inline-flex items-center px-2.5 py-1.5 text-xs rounded-md font-medium transition-all'
+                ]"
+              >
+                <span :class="['w-1.5 h-1.5 rounded-full mr-1.5', selectedSeverities.includes(severity) ? getSeverityDotClass(severity) : 'bg-gray-400']"></span>
+                {{ severity.charAt(0).toUpperCase() + severity.slice(1) }}
+              </button>
+            </div>
+
             <!-- Time Range Selector -->
             <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
               <button
@@ -294,6 +312,9 @@ const isLoading = ref(true)
 const isRefreshing = ref(false)
 const selectedTimeRange = ref('1h')
 
+// Severity filter - default: critical and high only
+const selectedSeverities = ref(['critical', 'high'])
+
 // Pagination state
 const currentPage = ref(1)
 const itemsPerPage = ref(50)
@@ -319,12 +340,23 @@ const timeRanges = [
   { label: '1Y', value: '1y' }
 ]
 
-const totalAlerts = computed(() => alerts.value.length)
+// Filter alerts by selected severities
+const filteredAlerts = computed(() => {
+  if (selectedSeverities.value.length === 0) {
+    return alerts.value
+  }
+  return alerts.value.filter(alert => {
+    const severity = alert.severity?.toLowerCase() || 'unknown'
+    return selectedSeverities.value.includes(severity)
+  })
+})
+
+const totalAlerts = computed(() => filteredAlerts.value.length)
 const activeAlerts = computed(() => {
   const now = new Date()
   const oneHour = 60 * 60 * 1000 // 1 hour in milliseconds
 
-  return alerts.value.filter(alert => {
+  return filteredAlerts.value.filter(alert => {
     if (alert.simulated) return false
     if (!alert.created_at) return false
 
@@ -334,17 +366,17 @@ const activeAlerts = computed(() => {
   }).length
 })
 const affectedAgents = computed(() => {
-  const agentIds = new Set(alerts.value.map(a => a.agent_id))
+  const agentIds = new Set(filteredAlerts.value.map(a => a.agent_id))
   return agentIds.size
 })
-const totalEvents = computed(() => alerts.value.reduce((sum, a) => sum + (a.events_count || 0), 0))
+const totalEvents = computed(() => filteredAlerts.value.reduce((sum, a) => sum + (a.events_count || 0), 0))
 
 // Pagination computed properties
-const totalPages = computed(() => Math.ceil(alerts.value.length / itemsPerPage.value))
+const totalPages = computed(() => Math.ceil(filteredAlerts.value.length / itemsPerPage.value))
 const paginatedAlerts = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage.value
   const end = start + itemsPerPage.value
-  return alerts.value.slice(start, end)
+  return filteredAlerts.value.slice(start, end)
 })
 
 onMounted(async () => {
@@ -615,5 +647,35 @@ const formatDate = (dateString) => {
   if (hours < 24) return `${hours}h ago`
   if (days < 7) return `${days}d ago`
   return date.toLocaleDateString()
+}
+
+// Severity filter functions
+const toggleSeverity = (severity) => {
+  const index = selectedSeverities.value.indexOf(severity)
+  if (index > -1) {
+    selectedSeverities.value.splice(index, 1)
+  } else {
+    selectedSeverities.value.push(severity)
+  }
+}
+
+const getSeverityButtonActiveClass = (severity) => {
+  const classes = {
+    critical: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-300 dark:border-red-700',
+    high: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-700',
+    medium: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 border-yellow-300 dark:border-yellow-700',
+    low: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700'
+  }
+  return classes[severity] || 'bg-gray-100 dark:bg-gray-700'
+}
+
+const getSeverityDotClass = (severity) => {
+  const classes = {
+    critical: 'bg-red-600 dark:bg-red-400',
+    high: 'bg-orange-600 dark:bg-orange-400',
+    medium: 'bg-yellow-600 dark:bg-yellow-400',
+    low: 'bg-blue-600 dark:bg-blue-400'
+  }
+  return classes[severity] || 'bg-gray-400'
 }
 </script>
