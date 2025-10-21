@@ -191,6 +191,7 @@
                 <tr>
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Agent</th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenario</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Threat Category</th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">IP Address</th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Events</th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Time</th>
@@ -199,7 +200,7 @@
               </thead>
               <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                 <tr v-if="alerts.length === 0">
-                  <td colspan="6" class="px-6 py-12 text-center">
+                  <td colspan="7" class="px-6 py-12 text-center">
                     <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
                     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No security alerts in selected time range</p>
                     <p class="text-xs text-gray-400">All systems secure</p>
@@ -219,6 +220,18 @@
                   <td class="px-6 py-4">
                     <div class="text-sm text-gray-900 dark:text-white">{{ formatAlertTitle(alert) }}</div>
                     <div class="text-xs text-gray-500 dark:text-gray-400">{{ formatAlertReason(alert) }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <ThreatCategoryBadge
+                      v-if="alert.threat_category_name"
+                      :domain="alert.threat_domain"
+                      :category-id="alert.threat_category_id"
+                      :category-name="alert.threat_category_name"
+                      :subcategory-id="alert.threat_subcategory_id"
+                      :subcategory-name="alert.threat_subcategory_name"
+                      :severity="alert.threat_severity"
+                    />
+                    <span v-else class="text-xs text-gray-400 dark:text-gray-500">Not classified</span>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div
@@ -304,6 +317,7 @@ import { apiRequest } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
+import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 
 const alerts = ref([])
@@ -388,7 +402,6 @@ onMounted(async () => {
   const unsubscribeAlertCount = on('security_alert_count_update', async (data) => {
     // Only auto-refresh if we're on the 1h time range (to match the WebSocket event scope)
     if (selectedTimeRange.value === '1h' && data && typeof data.count === 'number') {
-      console.log('[AlertsView] Received alert count update:', data.count, '- Refreshing alerts (1h filter)')
       await loadAlerts()
     }
   })
@@ -510,6 +523,17 @@ const loadAlerts = async () => {
             events_count: 1, // Suricata alerts are single events
             simulated: false, // Suricata alerts are always active
             severity: alert.severity || 'medium',
+            // Unified Threat Taxonomy fields from Suricata
+            threat_domain: alert.threat_domain,
+            threat_category_id: alert.threat_category_id,
+            threat_category_name: alert.threat_category_name,
+            threat_subcategory_id: alert.threat_subcategory_id,
+            threat_subcategory_name: alert.threat_subcategory_name,
+            threat_severity: alert.threat_severity,
+            threat_priority: alert.threat_priority,
+            mitre_tactic_id: alert.mitre_tactic_id,
+            classification_confidence: alert.classification_confidence,
+            classified_at: alert.classified_at,
             // Keep original Suricata fields for reference
             _suricata: alert
           }))
@@ -519,8 +543,6 @@ const loadAlerts = async () => {
         console.error(`Failed to load Suricata alerts for agent ${agent.id}:`, error)
       }
     }
-
-    console.log('[AlertsView] Loaded alerts (Suricata pre-filtered by API):', allAlerts.length)
 
     // CrowdSec alerts still need client-side filtering (API doesn't support time_range)
     const now = new Date()
@@ -532,16 +554,12 @@ const loadAlerts = async () => {
 
       // CrowdSec client-side filtering
       const alertTime = alert.created_at
-      if (!alertTime) {
-        console.warn('[AlertsView] CrowdSec alert without created_at:', alert)
-        return false
-      }
+      if (!alertTime) return false
+
       const alertDate = new Date(alertTime)
       const isInRange = (now - alertDate) <= timeRangeMs
       return isInRange
     })
-
-    console.log('[AlertsView] Final alerts after CrowdSec filtering:', filteredAlerts.length, 'in time range:', selectedTimeRange.value)
 
     // Sort by date (newest first) - use timestamp OR created_at
     filteredAlerts.sort((a, b) => {

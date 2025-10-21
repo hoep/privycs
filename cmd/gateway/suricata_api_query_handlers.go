@@ -119,19 +119,47 @@ func (g *Gateway) HandleGetAlerts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Convert to API response format
+	// Convert to API response format with all available fields
 	alertData := make([]SuricataAlertData, 0, len(alerts))
 	for _, alert := range alerts {
 		alertData = append(alertData, SuricataAlertData{
-			ID:               alert.AlertID,
-			AgentID:          alert.AgentID,
-			Timestamp:        alert.Timestamp,
-			Signature:        alert.Signature,
-			Severity:         alert.Severity,
-			Category:         alert.Category,
-			SrcIP:            alert.SrcIP,
-			DestIP:           alert.DestIP,
-			AutoBanTriggered: alert.AutoBanTriggered,
+			ID:                 alert.AlertID,
+			AgentID:            alert.AgentID,
+			Timestamp:          alert.Timestamp,
+			FlowID:             alert.FlowID,
+			InIface:            alert.InIface,
+			EventType:          alert.EventType,
+			SrcIP:              alert.SrcIP,
+			SrcPort:            alert.SrcPort,
+			DestIP:             alert.DestIP,
+			DestPort:           alert.DestPort,
+			Proto:              alert.Proto,
+			Signature:          alert.Signature,
+			SignatureID:        alert.SignatureID,
+			Gid:                alert.Gid,
+			Rev:                alert.Rev,
+			Category:           alert.Category,
+			Severity:           alert.Severity,
+			Action:             alert.Action,
+			HTTPHostname:       alert.HTTPHostname,
+			HTTPURL:            alert.HTTPURL,
+			HTTPMethod:         alert.HTTPMethod,
+			HTTPUserAgent:      alert.HTTPUserAgent,
+			HTTPStatus:         alert.HTTPStatus,
+			PayloadPrintable:   alert.PayloadPrintable,
+			AutoBanTriggered:   alert.AutoBanTriggered,
+			CrowdSecDecisionID: alert.CrowdSecDecisionID,
+			// Unified Threat Taxonomy Fields
+			ThreatDomain:             alert.ThreatDomain,
+			ThreatCategoryID:         alert.ThreatCategoryID,
+			ThreatCategoryName:       alert.ThreatCategoryName,
+			ThreatSubcategoryID:      alert.ThreatSubcategoryID,
+			ThreatSubcategoryName:    alert.ThreatSubcategoryName,
+			ThreatSeverity:           alert.ThreatSeverity,
+			ThreatPriority:           alert.ThreatPriority,
+			MitreTacticID:            alert.MitreTacticID,
+			ClassificationConfidence: alert.ClassificationConfidence,
+			ClassifiedAt:             alert.ClassifiedAt,
 		})
 	}
 

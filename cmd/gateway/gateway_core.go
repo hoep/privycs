@@ -34,12 +34,14 @@ func (g *Gateway) Start() error {
 	g.registerWhitelistRoutes(router, authMiddleware)
 	registerGeolocationRoutes(router, g, authMiddleware)
 	g.registerSuricataRoutes(router, authMiddleware)
+	RegisterTaxonomyRoutes(router, g.dbManager.GetDB)
 
 	log.Println("Configuration API endpoints registered")
 	log.Println("CrowdSec API endpoints registered")
 	log.Println("Whitelist API endpoints registered")
 	log.Println("Geolocation API endpoints registered")
 	log.Println("Suricata IDS/IPS API endpoints registered")
+	log.Println("Threat Taxonomy API endpoints registered")
 
 	// CORS is handled by nginx reverse proxy
 	// No need for CORS middleware in the gateway

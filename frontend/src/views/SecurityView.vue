@@ -511,6 +511,9 @@
                         </button>
                       </th>
                       <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                        Threat Category
+                      </th>
+                      <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                         <button @click="sortCrowdsecBansBy('origin')" class="group inline-flex">
                           Origin
                           <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -534,7 +537,7 @@
                   </thead>
                   <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                     <tr v-if="sortedCrowdsecBans.length === 0">
-                      <td colspan="6" class="px-6 py-12 text-center">
+                      <td colspan="7" class="px-6 py-12 text-center">
                         <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
                         <p class="mt-2 text-sm font-medium text-gray-900 dark:text-white">CrowdSec Automatic Bans</p>
                         <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
@@ -578,6 +581,18 @@
                       </td>
                       <td class="px-6 py-4">
                         <div class="text-sm text-gray-900 dark:text-white">{{ decision.scenario || 'N/A' }}</div>
+                      </td>
+                      <td class="px-6 py-4 whitespace-nowrap">
+                        <ThreatCategoryBadge
+                          v-if="decision.threat_category_name"
+                          :domain="decision.threat_domain"
+                          :category-id="decision.threat_category_id"
+                          :category-name="decision.threat_category_name"
+                          :subcategory-id="decision.threat_subcategory_id"
+                          :subcategory-name="decision.threat_subcategory_name"
+                          :severity="decision.threat_severity"
+                        />
+                        <span v-else class="text-xs text-gray-400 dark:text-gray-500">Not classified</span>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
                         <span :class="getOriginClass(decision.origin)" class="px-2 py-1 text-xs font-medium rounded-full">
@@ -749,6 +764,26 @@
                     Showing {{ filteredSuricataAlerts.length }} of {{ suricataAlerts.length }} intrusion detection alerts
                   </p>
                 </div>
+                <!-- Pagination Controls -->
+                <div v-if="totalPages > 1" class="flex items-center space-x-2">
+                  <button
+                    @click="currentPage = Math.max(1, currentPage - 1)"
+                    :disabled="currentPage === 1"
+                    class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeftIcon class="h-5 w-5" />
+                  </button>
+                  <span class="text-sm text-gray-600 dark:text-gray-400">
+                    Page {{ currentPage }} of {{ totalPages }}
+                  </span>
+                  <button
+                    @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                    :disabled="currentPage === totalPages"
+                    class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ChevronRightIcon class="h-5 w-5" />
+                  </button>
+                </div>
               </div>
             </div>
             <div class="divide-y divide-gray-200 dark:divide-gray-700 max-h-[600px] overflow-y-auto">
@@ -761,6 +796,15 @@
                 @details="selectedSuricataAlert = alert"
                 @ban="handleBanFromAlert"
               />
+            </div>
+
+            <!-- Pagination Controls -->
+            <div v-if="filteredSuricataAlerts.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
+              <div class="flex items-center justify-between">
+                <span class="text-sm text-gray-500 dark:text-gray-400">
+                  Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalAlerts) }} of {{ totalAlerts }} alert(s)
+                </span>
+              </div>
             </div>
           </div>
 
@@ -870,82 +914,100 @@
               />
             </div>
 
-            <!-- 3-Column Charts: Total Decisions, SSH Bruteforce, HTTP Exploits -->
-            <div class="grid grid-cols-3 gap-6 w-full">
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Total Decisions</h5>
-                <div class="w-full overflow-hidden">
+            <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <!-- RECONNAISSANCE -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">RECONNAISSANCE</h5>
+                <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
                     :timeRange="selectedTimeRange"
-                    metricField="total_decisions"
+                    metricField="reconnaissance"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="Decisions + Alerts"
-                    color="#3b82f6"
+                    title="Reconnaissance"
+                    color="#06b6d4"
                   />
                 </div>
               </div>
 
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">SSH Bruteforce</h5>
-                <div class="w-full overflow-hidden">
+              <!-- UNAUTHORIZED ACCESS -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">UNAUTHORIZED ACCESS</h5>
+                <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
                     :timeRange="selectedTimeRange"
-                    metricField="ssh_bruteforce"
+                    metricField="unauthorized_access"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="SSH Attacks"
+                    title="Unauthorized Access"
+                    color="#f59e0b"
+                  />
+                </div>
+              </div>
+
+              <!-- EXECUTION & EXPLOITATION -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXECUTION & EXPLOITATION</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="consolidatedData"
+                    :timeRange="selectedTimeRange"
+                    metricField="execution_exploitation"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Execution & Exploitation"
                     color="#ef4444"
                   />
                 </div>
               </div>
 
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">HTTP Exploits</h5>
-                <div class="w-full overflow-hidden">
+              <!-- COMMAND & CONTROL -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">COMMAND & CONTROL</h5>
+                <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
                     :timeRange="selectedTimeRange"
-                    metricField="http_exploit"
+                    metricField="command_control"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="HTTP Exploits"
-                    color="#f59e0b"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <!-- Suricata Critical-High Severity Charts (only these stay) -->
-            <div v-if="suricataHistoryData[0]?.timeSeries && suricataHistoryData[0].timeSeries.length > 0" class="grid grid-cols-2 gap-6">
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Critical Severity Alerts</h5>
-                <div class="w-full overflow-hidden">
-                  <CrowdSecHistoryChart
-                    :historyData="suricataHistoryData[0].timeSeries"
-                    :timeRange="selectedTimeRange"
-                    metricField="critical_alerts"
-                    chartHeight="250px"
-                    :isDark="isDark"
-                    title="Critical"
+                    title="Command & Control"
                     color="#dc2626"
                   />
                 </div>
               </div>
 
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">High Severity Alerts</h5>
-                <div class="w-full overflow-hidden">
+              <!-- EXFILTRATION & IMPACT -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXFILTRATION & IMPACT</h5>
+                <div class="w-full">
                   <CrowdSecHistoryChart
-                    :historyData="suricataHistoryData[0].timeSeries"
+                    :historyData="consolidatedData"
                     :timeRange="selectedTimeRange"
-                    metricField="high_alerts"
+                    metricField="exfiltration_impact"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="High"
-                    color="#f97316"
+                    title="Exfiltration & Impact"
+                    color="#991b1b"
+                  />
+                </div>
+              </div>
+
+              <!-- POLICY & REPUTATION -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">POLICY & REPUTATION</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="consolidatedData"
+                    :timeRange="selectedTimeRange"
+                    metricField="policy_reputation"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Policy & Reputation"
+                    color="#6366f1"
                   />
                 </div>
               </div>
@@ -992,49 +1054,100 @@
               />
             </div>
 
-            <!-- Additional CrowdSec Metrics Charts - 3 Columns -->
-            <div class="grid grid-cols-3 gap-6 w-full">
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Total Decisions</h5>
-                <div class="w-full overflow-hidden">
+            <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <!-- RECONNAISSANCE -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">RECONNAISSANCE</h5>
+                <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
                     :timeRange="selectedTimeRange"
-                    metricField="total_decisions"
+                    metricField="reconnaissance"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="Decisions"
-                    color="#3b82f6"
+                    title="Reconnaissance"
+                    color="#06b6d4"
                   />
                 </div>
               </div>
 
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Active Bans Trend</h5>
-                <div class="w-full overflow-hidden">
+              <!-- UNAUTHORIZED ACCESS -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">UNAUTHORIZED ACCESS</h5>
+                <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
                     :timeRange="selectedTimeRange"
-                    metricField="active_bans"
+                    metricField="unauthorized_access"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="Ban Trend"
+                    title="Unauthorized Access"
+                    color="#f59e0b"
+                  />
+                </div>
+              </div>
+
+              <!-- EXECUTION & EXPLOITATION -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXECUTION & EXPLOITATION</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="execution_exploitation"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Execution & Exploitation"
                     color="#ef4444"
                   />
                 </div>
               </div>
 
-              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 overflow-hidden">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Peak Bans Analysis</h5>
-                <div class="w-full overflow-hidden">
+              <!-- COMMAND & CONTROL -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">COMMAND & CONTROL</h5>
+                <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
                     :timeRange="selectedTimeRange"
-                    metricField="active_bans"
+                    metricField="command_control"
                     chartHeight="250px"
                     :isDark="isDark"
-                    title="Peak Analysis"
-                    color="#f97316"
+                    title="Command & Control"
+                    color="#dc2626"
+                  />
+                </div>
+              </div>
+
+              <!-- EXFILTRATION & IMPACT -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXFILTRATION & IMPACT</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="exfiltration_impact"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Exfiltration & Impact"
+                    color="#991b1b"
+                  />
+                </div>
+              </div>
+
+              <!-- POLICY & REPUTATION -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">POLICY & REPUTATION</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="policy_reputation"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Policy & Reputation"
+                    color="#6366f1"
                   />
                 </div>
               </div>
@@ -1081,6 +1194,104 @@
               />
             </div>
 
+            <!-- 6 Domain Charts (2x3 grid - 3 columns) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <!-- RECONNAISSANCE -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">RECONNAISSANCE</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="reconnaissance"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Reconnaissance"
+                    color="#06b6d4"
+                  />
+                </div>
+              </div>
+
+              <!-- UNAUTHORIZED ACCESS -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">UNAUTHORIZED ACCESS</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="unauthorized_access"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Unauthorized Access"
+                    color="#f59e0b"
+                  />
+                </div>
+              </div>
+
+              <!-- EXECUTION & EXPLOITATION -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXECUTION & EXPLOITATION</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="execution_exploitation"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Execution & Exploitation"
+                    color="#ef4444"
+                  />
+                </div>
+              </div>
+
+              <!-- COMMAND & CONTROL -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">COMMAND & CONTROL</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="command_control"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Command & Control"
+                    color="#dc2626"
+                  />
+                </div>
+              </div>
+
+              <!-- EXFILTRATION & IMPACT -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXFILTRATION & IMPACT</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="exfiltration_impact"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Exfiltration & Impact"
+                    color="#991b1b"
+                  />
+                </div>
+              </div>
+
+              <!-- POLICY & REPUTATION -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">POLICY & REPUTATION</h5>
+                <div class="w-full">
+                  <CrowdSecHistoryChart
+                    :historyData="historyData"
+                    :timeRange="selectedTimeRange"
+                    metricField="policy_reputation"
+                    chartHeight="250px"
+                    :isDark="isDark"
+                    title="Policy & Reputation"
+                    color="#6366f1"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Empty State -->
@@ -1145,7 +1356,7 @@
 
     <!-- Manual Ban Modal -->
     <TransitionRoot :show="showAddBanModal" as="template">
-      <Dialog as="div" class="relative z-50" @close="showAddBanModal = false">
+      <Dialog as="div" class="relative z-50" @close="showAddBanModal = false" :initial-focus="cancelButtonRef">
         <TransitionChild
           as="template"
           enter="ease-out duration-300"
@@ -1263,6 +1474,7 @@
                     <div class="mt-2 space-y-2">
                       <input
                         id="ip-address"
+                        ref="ipAddressInput"
                         v-model="manualBan.ipAddress"
                         type="text"
                         required
@@ -1364,6 +1576,7 @@
                   <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                     <button
                       type="button"
+                      ref="cancelButtonRef"
                       @click="showAddBanModal = false"
                       class="inline-flex w-full justify-center rounded-lg bg-white dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:w-auto transition-all"
                     >
@@ -1371,6 +1584,7 @@
                     </button>
                     <button
                       type="submit"
+                      ref="submitButton"
                       :disabled="isSubmitting"
                       class="inline-flex w-full justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                     >
@@ -1478,6 +1692,7 @@
     <SuricataAlertDetailModal
       v-if="selectedSuricataAlert"
       :alert="selectedSuricataAlert"
+      :banned-ips="decisions"
       @close="selectedSuricataAlert = null"
       @ban="handleBanFromAlert"
     />
@@ -1510,11 +1725,13 @@ import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu
 import { apiRequest } from '@/config/api'
 import WhitelistManagement from '@/components/WhitelistManagement.vue'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
+import CategoryMiniChart from '@/components/charts/CategoryMiniChart.vue'
 import GeoMap from '@/components/charts/GeoMap.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import SuricataAlertCard from '@/components/security/SuricataAlertCard.vue'
 import SuricataAlertDetailModal from '@/components/security/SuricataAlertDetailModal.vue'
+import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { useGeolocation } from '@/composables/useGeolocation'
 
@@ -1548,7 +1765,7 @@ const agents = ref([])
 const decisions = ref([])
 const historyData = ref([])
 const suricataHistoryData = ref([])
-const selectedTimeRange = ref('1h')
+const selectedTimeRange = ref('1d')
 const selectedDataSource = ref('consolidated')
 const activeTab = ref('metrics')
 
@@ -1563,6 +1780,35 @@ const timeRanges = [
 // Time filter states for Bans and Intrusion tabs
 const selectedTimeRangeBans = ref('1d')
 const selectedTimeRangeIntrusion = ref('1h')
+
+// Pagination state for Intrusion tab
+const currentPage = ref(1)
+const pageSize = ref(50) // Show 50 alerts per page
+const totalAlerts = ref(0)
+
+// Computed total pages
+const totalPages = computed(() => {
+  return Math.ceil(totalAlerts.value / pageSize.value)
+})
+
+// Pagination functions
+const goToPage = (page) => {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page
+  }
+}
+
+const nextPage = () => {
+  if (currentPage.value < totalPages.value) {
+    currentPage.value++
+  }
+}
+
+const previousPage = () => {
+  if (currentPage.value > 1) {
+    currentPage.value--
+  }
+}
 
 const stats = ref({
   totalAgents: 0,
@@ -1589,6 +1835,11 @@ const selectedSuricataAlert = ref(null)
 
 // Severity filter for Intrusion tab - default: only critical and high
 const selectedSeverities = ref(['critical', 'high'])
+
+// Top Categories data
+const selectedCategorySource = ref('consolidated')
+const topCategories = ref([])
+const isLoadingCategories = ref(false)
 
 // Filtered Suricata alerts based on selected severities AND time range
 const filteredSuricataAlerts = computed(() => {
@@ -1617,9 +1868,16 @@ const filteredSuricataAlerts = computed(() => {
   })
 })
 
-// Display alerts (limited to 100 for performance, but stats use all filtered alerts)
+// Display alerts with pagination
 const displaySuricataAlerts = computed(() => {
-  return filteredSuricataAlerts.value.slice(0, 100)
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  const paginatedAlerts = filteredSuricataAlerts.value.slice(start, end)
+
+  // Update total count for pagination
+  totalAlerts.value = filteredSuricataAlerts.value.length
+
+  return paginatedAlerts
 })
 
 // Calculate Statistics Cards from filtered alerts (client-side, respects time filter)
@@ -1680,6 +1938,7 @@ const manualBan = ref({
 // IP/CIDR validation state
 const ipValidationError = ref('')
 const isCIDR = ref(false)
+const cancelButtonRef = ref(null)
 
 // Validate IP or CIDR notation
 const validateIPOrCIDR = () => {
@@ -1992,13 +2251,10 @@ const hideTooltip = () => {
 // Load all security data
 const loadSecurityData = async () => {
   try {
-    console.log('[DEBUG] loadSecurityData: Starting')
     // Load agents/servers
     const serversData = await apiRequest('/api/servers')
-    console.log('[DEBUG] loadSecurityData: Servers API response:', serversData)
     agents.value = serversData || []
     stats.value.totalAgents = agents.value.length
-    console.log('[DEBUG] loadSecurityData: Agents loaded:', agents.value.length, agents.value)
 
     // Load alerts from all agents
     const allAlerts = []
@@ -2069,6 +2325,9 @@ const loadSecurityData = async () => {
 
     // Perform geolocation lookups for all IPs
     await performGeoLookups()
+
+    // Load top categories
+    await loadTopCategories()
   } catch (error) {
     console.error('Failed to load security data:', error)
   }
@@ -2077,10 +2336,6 @@ const loadSecurityData = async () => {
 // Load Suricata/IDS data from all agents
 const loadSuricataData = async () => {
   try {
-    console.log('[DEBUG] loadSuricataData: Starting')
-    console.log('[DEBUG] loadSuricataData: Agents available:', agents.value.length, agents.value)
-    console.log('[DEBUG] loadSuricataData: Selected time range:', selectedTimeRange.value)
-
     if (agents.value.length === 0) {
       console.error('[DEBUG] loadSuricataData: EXITING EARLY - No agents loaded!')
       return
@@ -2097,24 +2352,13 @@ const loadSuricataData = async () => {
 
     const allSuricataAlerts = []
 
-    // Load ALL alerts from API (no time_range filter) for client-side filtering
-    // This allows users to switch between time ranges without re-fetching from API
-    // With ~900 alerts after noise cleanup, this is very performant
-    console.log('[DEBUG] loadSuricataData: Loading ALL alerts (no API time filter) for client-side filtering')
-
-    // Load Suricata data from all agents
-    console.log('[DEBUG] loadSuricataData: Starting loop through agents')
+    // Load ALL alerts from all agents (limit=0 means no limit)
+    // Backend supports up to 50000 alerts, current count ~3000
     for (const agent of agents.value) {
-      console.log('[DEBUG] loadSuricataData: Processing agent:', agent.id, agent.hostname)
       try {
-        // Load Suricata alerts from API WITHOUT time filter (we filter client-side)
-        // Use limit=10000 to get all alerts (should be ~900 after cleanup)
-        const alertsApiUrl = `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=10000`
-        console.log('[DEBUG] loadSuricataData: Calling alerts API:', alertsApiUrl)
+        const alertsApiUrl = `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=0`
         const alertsResponse = await apiRequest(alertsApiUrl)
-        console.log('[DEBUG] loadSuricataData: Alerts response for', agent.id, ':', alertsResponse)
         if (alertsResponse.status === 'success' && alertsResponse.data?.alerts) {
-          console.log('[DEBUG] loadSuricataData: Alerts count for', agent.id, ':', alertsResponse.data.alerts.length)
           const agentAlerts = alertsResponse.data.alerts.map(alert => ({
             ...alert,
             agent_id: agent.id,
@@ -2136,15 +2380,6 @@ const loadSuricataData = async () => {
       suricataStats.value.alerts_medium +
       suricataStats.value.alerts_low
 
-    console.log('[DEBUG] loadSuricataData: All Suricata alerts collected:', allSuricataAlerts.length)
-    console.log('[DEBUG] loadSuricataData: CrowdSec alerts count:', alerts.value.length)
-    console.log('[DEBUG] loadSuricataData: Before consolidation - stats.value.recentAlerts:', stats.value.recentAlerts)
-
-    // Update consolidated alert count (CrowdSec + Suricata)
-    stats.value.recentAlerts = alerts.value.length + allSuricataAlerts.length
-    console.log(`[SecurityView] Consolidated alerts: ${alerts.value.length} CrowdSec + ${allSuricataAlerts.length} Suricata = ${stats.value.recentAlerts} total`)
-    console.log('[DEBUG] loadSuricataData: After consolidation - stats.value.recentAlerts:', stats.value.recentAlerts)
-
     // Sort alerts by timestamp (newest first)
     allSuricataAlerts.sort((a, b) => {
       const aTime = new Date(a.timestamp || a.created_at || 0)
@@ -2152,16 +2387,41 @@ const loadSuricataData = async () => {
       return bTime - aTime
     })
 
-    // Store ALL alerts (not just 100) for client-side time filtering to work properly
-    // We filter them in the computed properties based on selected time range
+    // Store ALL alerts for client-side time filtering
     suricataAlerts.value = allSuricataAlerts
-    console.log('[DEBUG] loadSuricataData: Stored', allSuricataAlerts.length, 'alerts in suricataAlerts.value')
-    console.log('[DEBUG] loadSuricataData: Completed successfully')
+
+    // Update consolidated alert count (CrowdSec + Suricata)
+    stats.value.recentAlerts = alerts.value.length + suricataAlerts.value.length
   } catch (error) {
-    console.error('[DEBUG] loadSuricataData: ERROR occurred:', error)
     console.error('Failed to load Suricata data:', error)
   }
-  console.log('[DEBUG] loadSuricataData: Function exiting')
+}
+
+// Load Top Categories
+const loadTopCategories = async () => {
+  if (!agents.value || agents.value.length === 0) {
+    return
+  }
+
+  isLoadingCategories.value = true
+  try {
+    // Use first agent for now - API endpoint requires agent_id
+    const agentId = agents.value[0].id
+    const response = await apiRequest(
+      `/api/v1/admin/agent/${agentId}/taxonomy/top-categories?source=${selectedCategorySource.value}`
+    )
+
+    if (response.success && response.categories) {
+      topCategories.value = response.categories
+    } else {
+      topCategories.value = []
+    }
+  } catch (error) {
+    console.error('Failed to load top categories:', error)
+    topCategories.value = []
+  } finally {
+    isLoadingCategories.value = false
+  }
 }
 
 // Calculate top attack scenarios
@@ -2211,7 +2471,6 @@ const loadCrowdSecHistory = async () => {
     )
 
     const rawHistory = Array.isArray(data?.history) ? data.history : []
-    console.log(`[CrowdSec] Loaded decisions history (origin: ${originFilter || 'all'}):`, rawHistory.length, 'data points')
 
     // Backend already provides time-bucketed data, just convert timestamps for charts
     const result = rawHistory.map(dataPoint => {
@@ -2230,9 +2489,24 @@ const loadCrowdSecHistory = async () => {
       return {
         timestamp: timestamp,
         active_bans: dataPoint.active_bans || dataPoint.total_decisions || 0,
+        new_bans: dataPoint.new_bans || 0,
         total_decisions: dataPoint.total_decisions || 0,
         ssh_bruteforce: 0, // Not available from decisions table
-        http_exploit: 0 // Not available from decisions table
+        http_exploit: 0, // Not available from decisions table
+        // Domain-specific counts for taxonomy charts
+        reconnaissance: dataPoint.reconnaissance || 0,
+        unauthorized_access: dataPoint.unauthorized_access || 0,
+        execution_exploitation: dataPoint.execution_exploitation || 0,
+        command_control: dataPoint.command_control || 0,
+        exfiltration_impact: dataPoint.exfiltration_impact || 0,
+        policy_reputation: dataPoint.policy_reputation || 0,
+        // Domain-specific new bans for taxonomy chart bars
+        new_reconnaissance: dataPoint.new_reconnaissance || 0,
+        new_unauthorized_access: dataPoint.new_unauthorized_access || 0,
+        new_execution_exploitation: dataPoint.new_execution_exploitation || 0,
+        new_command_control: dataPoint.new_command_control || 0,
+        new_exfiltration_impact: dataPoint.new_exfiltration_impact || 0,
+        new_policy_reputation: dataPoint.new_policy_reputation || 0
       }
     }).sort((a, b) => a.timestamp - b.timestamp)
 
@@ -2280,7 +2554,6 @@ const loadSuricataHistory = async () => {
           )
           // API returns {data: {alerts: [...]}} structure
           const alerts = data?.data?.alerts || data?.alerts || []
-          console.log(`[Suricata] Agent ${agent.id}: ${alerts.length} alerts for ${backendTimeRange}`)
           return alerts
         } catch (error) {
           console.error(`Failed to load Suricata alerts for agent ${agent.id}:`, error)
@@ -2291,7 +2564,6 @@ const loadSuricataHistory = async () => {
 
     // Flatten all alerts
     const allAlerts = allAlertsData.flat()
-    console.log('[Suricata] Total alerts:', allAlerts.length)
 
     // Build time series with same aggregation as CrowdSec
     const timeSeriesMap = new Map()
@@ -2353,8 +2625,6 @@ const loadSuricataHistory = async () => {
         else bucket.alerts_low++
       }
     })
-
-    console.log('[Suricata] Processed alerts in time range:', processedAlerts)
 
     // Convert to array and sort by timestamp
     const timeSeries = Array.from(timeSeriesMap.values()).sort((a, b) => a.timestamp - b.timestamp)
@@ -2439,6 +2709,11 @@ const selectTimeRange = async (range: string) => {
 // Watch selectedDataSource and reload history when it changes
 watch(selectedDataSource, async () => {
   await loadHistory()
+})
+
+// Watch selectedCategorySource and reload categories when it changes
+watch(selectedCategorySource, async () => {
+  await loadTopCategories()
 })
 
 // Computed properties for history stats
@@ -2648,23 +2923,28 @@ const getSeverityDotClass = (severity: string) => {
 
 // Handle ban from alert card - pre-fill IP and agent
 const handleBanFromAlert = async (alert) => {
-  // Check if IP is already banned before opening dialog
-  try {
-    const response = await apiRequest(
-      `/api/v1/admin/agent/${alert.agent_id}/crowdsec/check-ban?ip=${alert.src_ip}`,
-      { method: 'GET' }
+  // Check if IP is already banned by checking the decisions array (already loaded)
+  // Check both 'value' and 'ip_address' fields since some decisions only have ip_address populated
+  const existingBan = decisions.value.find(decision =>
+    (decision.value === alert.src_ip || decision.ip_address === alert.src_ip) &&
+    decision.is_active === true
+  )
+
+  if (existingBan) {
+    // IP is already banned - show notification instead of opening dialog
+    showToast(
+      'IP Already Banned',
+      `${alert.src_ip} is already banned${existingBan.origin ? ` (Origin: ${existingBan.origin})` : ''}`,
+      'warning'
     )
+    return
+  }
 
-    if (response.is_banned) {
-      // IP is already banned - show notification instead of opening dialog
-      showToast(
-        'IP Already Banned',
-        `${alert.src_ip} is already banned${response.origin ? ` (Origin: ${response.origin})` : ''}`,
-        'warning'
-      )
-      return
-    }
+  // Close the alert detail modal first
+  selectedSuricataAlert.value = null
 
+  // Wait a moment for the modal to close before opening the ban modal
+  setTimeout(() => {
     // IP is not banned - proceed with ban dialog
     // Pre-fill IP address from alert source
     manualBan.value.ipAddress = alert.src_ip
@@ -2677,14 +2957,7 @@ const handleBanFromAlert = async (alert) => {
 
     // Open the ban modal
     showAddBanModal.value = true
-  } catch (error) {
-    console.error('Failed to check ban status:', error)
-    // On error, still allow opening the dialog (API might be down)
-    manualBan.value.ipAddress = alert.src_ip
-    manualBan.value.agentId = alert.agent_id
-    manualBan.value.reason = `Suricata Alert: ${alert.signature}`
-    showAddBanModal.value = true
-  }
+  }, 300)
 }
 
 // Add manual ban
@@ -2742,6 +3015,12 @@ const addManualBan = async () => {
           showToast('Ban Verification Failed', `Could not verify ban for ${targetIP}`, 'error')
         }
       }, 2000)
+    } else if (data.already_banned) {
+      // IP is already banned - show warning toast
+      showToast('IP Already Banned', data.message || `${targetIP} is already banned`, 'warning')
+      // Don't throw error, just close modal
+      showAddBanModal.value = false
+      manualBan.value = { ipAddress: '', duration: '24h', reason: '', agentId: '' }
     } else {
       throw new Error(data.message || 'Failed to add ban')
     }

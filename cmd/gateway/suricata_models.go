@@ -207,6 +207,36 @@ type SuricataAlert struct {
 
 	// CreatedAt record creation timestamp
 	CreatedAt time.Time `db:"created_at"`
+
+	// ThreatDomain unified threat taxonomy domain (Level 1)
+	ThreatDomain *string `db:"threat_domain" json:"threat_domain,omitempty"`
+
+	// ThreatCategoryID unified category ID (Level 2)
+	ThreatCategoryID *string `db:"threat_category_id" json:"threat_category_id,omitempty"`
+
+	// ThreatCategoryName human-readable unified category name
+	ThreatCategoryName *string `db:"threat_category_name" json:"threat_category_name,omitempty"`
+
+	// ThreatSubcategoryID unified subcategory ID (Level 3)
+	ThreatSubcategoryID *string `db:"threat_subcategory_id" json:"threat_subcategory_id,omitempty"`
+
+	// ThreatSubcategoryName human-readable unified subcategory name
+	ThreatSubcategoryName *string `db:"threat_subcategory_name" json:"threat_subcategory_name,omitempty"`
+
+	// ThreatSeverity unified threat severity (low, medium, high, critical)
+	ThreatSeverity *string `db:"threat_severity" json:"threat_severity,omitempty"`
+
+	// ThreatPriority unified response priority (1=highest, 5=lowest)
+	ThreatPriority *int `db:"threat_priority" json:"threat_priority,omitempty"`
+
+	// MitreTacticID MITRE ATT&CK Tactic ID (e.g., TA0043)
+	MitreTacticID *string `db:"mitre_tactic_id" json:"mitre_tactic_id,omitempty"`
+
+	// ClassificationConfidence classification confidence score (0.0 to 1.0)
+	ClassificationConfidence *float64 `db:"classification_confidence" json:"classification_confidence,omitempty"`
+
+	// ClassifiedAt timestamp when threat was classified
+	ClassifiedAt *time.Time `db:"classified_at" json:"classified_at,omitempty"`
 }
 
 // ============================================================================

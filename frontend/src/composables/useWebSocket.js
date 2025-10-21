@@ -13,7 +13,6 @@ let isConnecting = false
 const connect = () => {
   // Prevent multiple simultaneous connection attempts
   if (ws.value || isConnecting) {
-    console.log('[WebSocket] Already connected or connecting, skipping...')
     return
   }
 
@@ -32,7 +31,6 @@ const connect = () => {
   ws.value = new WebSocket(wsUrl)
 
   ws.value.onopen = () => {
-    console.log('[WebSocket] Connected to gateway')
     connected.value = true
     isConnecting = false
 
@@ -76,7 +74,6 @@ const connect = () => {
   }
 
   ws.value.onclose = (event) => {
-    console.log('[WebSocket] Disconnected from gateway', event.code, event.reason)
     connected.value = false
     isConnecting = false
     ws.value = null
@@ -89,7 +86,6 @@ const connect = () => {
 
     // Attempt reconnect after 5 seconds
     reconnectTimeout = setTimeout(() => {
-      console.log('[WebSocket] Attempting reconnect...')
       connect()
     }, 5000)
   }

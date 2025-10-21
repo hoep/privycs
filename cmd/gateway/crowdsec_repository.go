@@ -1,23 +1,18 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"time"
 )
 
 // CreateDecision inserts a new decision into the database
+// Automatically classifies decision using unified threat taxonomy
 func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
-	query := `
-		INSERT INTO crowdsec_decisions (
-			agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
-			scenario, scope, value, duration, expires_at,
-			reason, metadata, created_by, is_active
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-		RETURNING id, created_at, updated_at`
-
 	var durationInterval *string
 	if decision.Duration != nil {
 		interval := decision.Duration.String()
@@ -30,9 +25,45 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 		metadataValue = nil // Send NULL instead of empty byte slice
 	}
 
+	// Classify decision using unified threat taxonomy
+	var threatDomain, threatCategoryID, threatCategoryName, threatSubcategoryID, threatSubcategoryName, threatSeverity, mitreTacticID sql.NullString
+	var threatPriority sql.NullInt64
+	var classificationConfidence sql.NullFloat64
+	var classifiedAt sql.NullTime
+
+	if decision.Scenario != nil && *decision.Scenario != "" {
+		taxonomyRepo := NewTaxonomyRepository(r.getDB)
+		ctx := context.Background()
+		mapping, err := taxonomyRepo.ClassifyCrowdSecDecision(ctx, *decision.Scenario)
+		if err == nil && mapping != nil {
+			threatDomain = sql.NullString{String: mapping.ThreatDomain, Valid: true}
+			threatCategoryID = sql.NullString{String: mapping.CategoryID, Valid: true}
+			threatCategoryName = sql.NullString{String: mapping.CategoryName, Valid: true}
+			threatSubcategoryID = sql.NullString{String: mapping.SubcategoryID, Valid: mapping.SubcategoryID != ""}
+			threatSubcategoryName = sql.NullString{String: mapping.SubcategoryName, Valid: mapping.SubcategoryName != ""}
+			threatSeverity = sql.NullString{String: mapping.Severity, Valid: true}
+			threatPriority = sql.NullInt64{Int64: int64(mapping.Priority), Valid: true}
+			mitreTacticID = sql.NullString{String: mapping.MitreTacticID, Valid: mapping.MitreTacticID != ""}
+			classificationConfidence = sql.NullFloat64{Float64: mapping.Confidence, Valid: true}
+			classifiedAt = sql.NullTime{Time: time.Now(), Valid: true}
+		}
+	}
+
+	query := `
+		INSERT INTO crowdsec_decisions (
+			agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
+			scenario, scope, value, duration, expires_at,
+			reason, metadata, created_by, is_active,
+			threat_domain, threat_category_id, threat_category_name,
+			threat_subcategory_id, threat_subcategory_name,
+			threat_severity, threat_priority, mitre_tactic_id,
+			classification_confidence, classified_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+		RETURNING id, created_at, updated_at`
+
 	// Debug: Log what we're about to insert
-	fmt.Printf("[DEBUG] CreateDecision - IP: %s, CIDR: %v, Type: %s, Origin: %s\n",
-		decision.IPAddress.String(), decision.CIDRRange, decision.DecisionType, decision.Origin)
+	fmt.Printf("[DEBUG] CreateDecision - IP: %s, CIDR: %v, Type: %s, Origin: %s, ThreatDomain: %v, Subcategory: %v\n",
+		decision.IPAddress.String(), decision.CIDRRange, decision.DecisionType, decision.Origin, threatDomain.String, threatSubcategoryName.String)
 
 	err := r.getDB().QueryRow(
 		query,
@@ -51,6 +82,16 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 		metadataValue,
 		decision.CreatedBy,
 		decision.IsActive,
+		threatDomain,
+		threatCategoryID,
+		threatCategoryName,
+		threatSubcategoryID,
+		threatSubcategoryName,
+		threatSeverity,
+		threatPriority,
+		mitreTacticID,
+		classificationConfidence,
+		classifiedAt,
 	).Scan(&decision.ID, &decision.CreatedAt, &decision.UpdatedAt)
 
 	if err != nil {
@@ -66,7 +107,9 @@ func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecis
 		SELECT
 			id, agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
 			scenario, scope, value, duration, created_at, expires_at,
-			deleted_at, is_active, reason, metadata, created_by, updated_at
+			deleted_at, is_active, reason, metadata, created_by, updated_at,
+			threat_domain, threat_category_id, threat_category_name, threat_severity,
+			threat_priority, mitre_tactic_id, classification_confidence, classified_at
 		FROM crowdsec_decisions
 		WHERE agent_id = $1 AND is_active = TRUE
 		ORDER BY created_at DESC`
@@ -92,6 +135,8 @@ func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecis
 			&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.CIDRRange, &d.DecisionType, &d.Origin,
 			&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
 			&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
+			&d.ThreatDomain, &d.ThreatCategoryID, &d.ThreatCategoryName, &d.ThreatSeverity,
+			&d.ThreatPriority, &d.MitreTacticID, &d.ClassificationConfidence, &d.ClassifiedAt,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan decision: %w", err)
@@ -314,15 +359,50 @@ func (r *CrowdSecRepository) UpsertDecision(decision *CrowdSecDecision) error {
 	return r.CreateDecision(decision)
 }
 
-// CreateAlert inserts a new CrowdSec alert into the database
+// CreateAlert inserts a new CrowdSec alert into the database with automatic taxonomy classification
 // Uses ON CONFLICT to prevent duplicate alerts based on alert_id
+// Classifies alerts using crowdsec_taxonomy_mapping for unified threat taxonomy
 func (r *CrowdSecRepository) CreateAlert(alert *CrowdSecAlert) error {
+	// Step 1: Classify alert using unified threat taxonomy
+	var threatDomain, threatCategoryID, threatCategoryName, threatSubcategoryID, threatSubcategoryName, threatSeverity, mitreTacticID sql.NullString
+	var threatPriority sql.NullInt64
+	var classificationConfidence sql.NullFloat64
+	var classifiedAt sql.NullTime
+
+	if alert.Scenario != "" {
+		taxonomyRepo := NewTaxonomyRepository(r.getDB)
+		ctx := context.Background()
+		mapping, err := taxonomyRepo.ClassifyCrowdSecDecision(ctx, alert.Scenario)
+		if err == nil && mapping != nil {
+			threatDomain = sql.NullString{String: mapping.ThreatDomain, Valid: true}
+			threatCategoryID = sql.NullString{String: mapping.CategoryID, Valid: true}
+			threatCategoryName = sql.NullString{String: mapping.CategoryName, Valid: true}
+			threatSubcategoryID = sql.NullString{String: mapping.SubcategoryID, Valid: mapping.SubcategoryID != ""}
+			threatSubcategoryName = sql.NullString{String: mapping.SubcategoryName, Valid: mapping.SubcategoryName != ""}
+			threatSeverity = sql.NullString{String: mapping.Severity, Valid: true}
+			threatPriority = sql.NullInt64{Int64: int64(mapping.Priority), Valid: true}
+			mitreTacticID = sql.NullString{String: mapping.MitreTacticID, Valid: mapping.MitreTacticID != ""}
+			classificationConfidence = sql.NullFloat64{Float64: mapping.Confidence, Valid: true}
+			classifiedAt = sql.NullTime{Time: time.Now(), Valid: true}
+
+			log.Printf("[TAXONOMY] Classified CrowdSec alert: scenario=%s → %s/%s/%s (confidence=%.2f)",
+				alert.Scenario, mapping.ThreatDomain, mapping.CategoryName, mapping.SubcategoryName, mapping.Confidence)
+		} else if err != nil {
+			log.Printf("[TAXONOMY] Warning: Failed to classify CrowdSec alert scenario '%s': %v", alert.Scenario, err)
+		}
+	}
+
+	// Step 2: Insert alert with taxonomy fields
 	query := `
 		INSERT INTO crowdsec_alerts (
 			agent_id, alert_id, scenario, message, ip_address,
 			events_count, capacity, leakspeed, simulated,
-			starts_at, stops_at, metadata, decisions
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			starts_at, stops_at, metadata, decisions,
+			threat_domain, threat_category_id, threat_category_name,
+			threat_subcategory_id, threat_subcategory_name,
+			threat_severity, threat_priority, mitre_tactic_id,
+			classification_confidence, classified_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
 		ON CONFLICT (agent_id, alert_id) DO NOTHING
 		RETURNING id, created_at`
 
@@ -347,6 +427,16 @@ func (r *CrowdSecRepository) CreateAlert(alert *CrowdSecAlert) error {
 		alert.StopsAt,
 		alert.Metadata,
 		alert.Decisions,
+		threatDomain,
+		threatCategoryID,
+		threatCategoryName,
+		threatSubcategoryID,
+		threatSubcategoryName,
+		threatSeverity,
+		threatPriority,
+		mitreTacticID,
+		classificationConfidence,
+		classifiedAt,
 	).Scan(&alert.ID, &alert.CreatedAt)
 
 	if err != nil {
@@ -361,13 +451,17 @@ func (r *CrowdSecRepository) CreateAlert(alert *CrowdSecAlert) error {
 	return nil
 }
 
-// GetAlerts retrieves recent alerts for an agent
+// GetAlerts retrieves recent alerts for an agent with taxonomy classification
 func (r *CrowdSecRepository) GetAlerts(agentID string, limit int) ([]CrowdSecAlert, error) {
 	query := `
 		SELECT
 			id, agent_id, alert_id, scenario, message, ip_address,
 			events_count, capacity, leakspeed, simulated, created_at,
-			starts_at, stops_at, metadata, decisions
+			starts_at, stops_at, metadata, decisions,
+			threat_domain, threat_category_id, threat_category_name,
+			threat_subcategory_id, threat_subcategory_name,
+			threat_severity, threat_priority, mitre_tactic_id,
+			classification_confidence, classified_at
 		FROM crowdsec_alerts
 		WHERE agent_id = $1
 		ORDER BY created_at DESC
@@ -388,18 +482,64 @@ func (r *CrowdSecRepository) GetAlerts(agentID string, limit int) ([]CrowdSecAle
 		var a CrowdSecAlert
 		var ipStr *string
 
+		// Use sql.Null types for nullable taxonomy fields
+		var threatDomain, threatCategoryID, threatCategoryName sql.NullString
+		var threatSubcategoryID, threatSubcategoryName sql.NullString
+		var threatSeverity, mitreTacticID sql.NullString
+		var threatPriority sql.NullInt64
+		var classificationConfidence sql.NullFloat64
+		var classifiedAt sql.NullTime
+
 		err := rows.Scan(
 			&a.ID, &a.AgentID, &a.AlertID, &a.Scenario, &a.Message, &ipStr,
 			&a.EventsCount, &a.Capacity, &a.Leakspeed, &a.Simulated, &a.CreatedAt,
 			&a.StartsAt, &a.StopsAt, &a.Metadata, &a.Decisions,
+			&threatDomain, &threatCategoryID, &threatCategoryName,
+			&threatSubcategoryID, &threatSubcategoryName,
+			&threatSeverity, &threatPriority, &mitreTacticID,
+			&classificationConfidence, &classifiedAt,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan alert: %w", err)
 		}
 
+		// Convert IP address
 		if ipStr != nil {
 			ip := net.ParseIP(*ipStr)
 			a.IPAddress = &ip
+		}
+
+		// Convert taxonomy fields from sql.Null types to pointers
+		if threatDomain.Valid {
+			a.ThreatDomain = &threatDomain.String
+		}
+		if threatCategoryID.Valid {
+			a.ThreatCategoryID = &threatCategoryID.String
+		}
+		if threatCategoryName.Valid {
+			a.ThreatCategoryName = &threatCategoryName.String
+		}
+		if threatSubcategoryID.Valid {
+			a.ThreatSubcategoryID = &threatSubcategoryID.String
+		}
+		if threatSubcategoryName.Valid {
+			a.ThreatSubcategoryName = &threatSubcategoryName.String
+		}
+		if threatSeverity.Valid {
+			a.ThreatSeverity = &threatSeverity.String
+		}
+		if threatPriority.Valid {
+			priority := int(threatPriority.Int64)
+			a.ThreatPriority = &priority
+		}
+		if mitreTacticID.Valid {
+			a.MitreTacticID = &mitreTacticID.String
+		}
+		if classificationConfidence.Valid {
+			a.ClassificationConfidence = &classificationConfidence.Float64
+		}
+		if classifiedAt.Valid {
+			a.ClassifiedAt = &classifiedAt.Time
 		}
 
 		alerts = append(alerts, a)

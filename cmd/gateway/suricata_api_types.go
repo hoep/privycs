@@ -244,26 +244,56 @@ type SuricataAlertsResponse struct {
 	Alerts []SuricataAlertData `json:"alerts"`
 }
 
-// SuricataAlertData contains summarized alert information for API responses.
-// This is a simplified version of SuricataAlertEvent for efficient querying.
+// SuricataAlertData contains comprehensive alert information for API responses.
+// This includes all relevant fields from the database model for complete alert details.
 type SuricataAlertData struct {
-	// ID database primary key
+	// ID database primary key (alert_id from database)
 	ID string `json:"id"`
 
 	// AgentID agent that generated the alert
 	AgentID string `json:"agent_id"`
 
+	// AgentName human-readable agent name for display
+	AgentName string `json:"agent_name,omitempty"`
+
 	// Timestamp when the alert occurred
 	Timestamp time.Time `json:"timestamp"`
+
+	// FlowID uniquely identifies the network flow
+	FlowID int64 `json:"flow_id"`
+
+	// InIface network interface where traffic was captured
+	InIface string `json:"in_iface"`
+
+	// EventType classification of the event
+	EventType string `json:"event_type"`
 
 	// SrcIP source IP address
 	SrcIP string `json:"src_ip"`
 
+	// SrcPort source port number
+	SrcPort int `json:"src_port"`
+
 	// DestIP destination IP address
 	DestIP string `json:"dest_ip"`
 
+	// DestPort destination port number
+	DestPort int `json:"dest_port"`
+
+	// Proto transport protocol (TCP, UDP, ICMP, etc.)
+	Proto string `json:"proto"`
+
 	// Signature Suricata rule signature
 	Signature string `json:"signature"`
+
+	// SignatureID unique identifier for the Suricata rule
+	SignatureID int `json:"signature_id"`
+
+	// Gid generator ID for the rule
+	Gid int `json:"gid"`
+
+	// Rev revision number of the rule
+	Rev int `json:"rev"`
 
 	// Category threat category
 	Category string `json:"category"`
@@ -271,8 +301,44 @@ type SuricataAlertData struct {
 	// Severity alert severity level
 	Severity string `json:"severity"`
 
+	// Action action taken by Suricata (alert, drop, reject, pass)
+	Action string `json:"action"`
+
+	// HTTPHostname HTTP Host header value (if HTTP traffic)
+	HTTPHostname string `json:"http_hostname,omitempty"`
+
+	// HTTPURL requested URL path and query string (if HTTP traffic)
+	HTTPURL string `json:"http_url,omitempty"`
+
+	// HTTPMethod HTTP request method (if HTTP traffic)
+	HTTPMethod string `json:"http_method,omitempty"`
+
+	// HTTPUserAgent HTTP User-Agent header value (if HTTP traffic)
+	HTTPUserAgent string `json:"http_user_agent,omitempty"`
+
+	// HTTPStatus HTTP response status code (if HTTP traffic)
+	HTTPStatus int `json:"http_status,omitempty"`
+
+	// PayloadPrintable printable representation of packet payload
+	PayloadPrintable string `json:"payload_printable,omitempty"`
+
 	// AutoBanTriggered whether this alert triggered an automatic ban
 	AutoBanTriggered bool `json:"auto_ban_triggered"`
+
+	// CrowdSecDecisionID foreign key to CrowdSec decision if auto-ban triggered
+	CrowdSecDecisionID *int `json:"crowdsec_decision_id,omitempty"`
+
+	// Unified Threat Taxonomy Fields
+	ThreatDomain             *string  `json:"threat_domain,omitempty"`
+	ThreatCategoryID         *string  `json:"threat_category_id,omitempty"`
+	ThreatCategoryName       *string  `json:"threat_category_name,omitempty"`
+	ThreatSubcategoryID      *string  `json:"threat_subcategory_id,omitempty"`
+	ThreatSubcategoryName    *string  `json:"threat_subcategory_name,omitempty"`
+	ThreatSeverity           *string  `json:"threat_severity,omitempty"`
+	ThreatPriority           *int     `json:"threat_priority,omitempty"`
+	MitreTacticID            *string  `json:"mitre_tactic_id,omitempty"`
+	ClassificationConfidence *float64 `json:"classification_confidence,omitempty"`
+	ClassifiedAt             *time.Time `json:"classified_at,omitempty"`
 }
 
 // ============================================================================

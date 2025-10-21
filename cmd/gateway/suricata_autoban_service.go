@@ -353,6 +353,7 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 	decisionType := "ban"
 	createdBy := fmt.Sprintf("suricata-autoban:%s", alert.AgentID)
 
+	ipValue := ip.String()
 	decision := &CrowdSecDecision{
 		AgentID:      alert.AgentID,
 		IPAddress:    ip,
@@ -360,6 +361,7 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 		Origin:       origin,
 		Scenario:     &scenario,
 		Scope:        &scope,
+		Value:        &ipValue,
 		Duration:     &duration,
 		ExpiresAt:    &expiresAt,
 		IsActive:     true,

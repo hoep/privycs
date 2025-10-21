@@ -171,15 +171,49 @@ func (s *SuricataAutoBanService) GetSuricataConfig(ctx context.Context, agentID 
 // Returns:
 //   - error: If database insert fails
 func (s *SuricataAutoBanService) RecordAutoBan(ctx context.Context, alert *SuricataAlertEvent, decisionID int, banDuration string) error {
+	// Step 1: Get taxonomy classification for this alert from suricata_alerts table
+	// The alert was already classified when it was inserted via RecordAlert
+	var threatDomain, threatCategoryID, threatCategoryName, threatSubcategoryID, threatSubcategoryName sql.NullString
+	var threatSeverity sql.NullString
+	var threatPriority sql.NullInt64
+	var mitreTacticID sql.NullString
+	var classificationConfidence sql.NullFloat64
+	var classifiedAt sql.NullTime
+
+	taxonomyQuery := `
+		SELECT threat_domain, threat_category_id, threat_category_name,
+		       threat_subcategory_id, threat_subcategory_name,
+		       threat_severity, threat_priority, mitre_tactic_id,
+		       classification_confidence, classified_at
+		FROM suricata_alerts
+		WHERE alert_id = $1`
+
+	err := s.getDB().QueryRowContext(ctx, taxonomyQuery, alert.AlertID).Scan(
+		&threatDomain, &threatCategoryID, &threatCategoryName,
+		&threatSubcategoryID, &threatSubcategoryName,
+		&threatSeverity, &threatPriority, &mitreTacticID,
+		&classificationConfidence, &classifiedAt,
+	)
+
+	if err != nil && err != sql.ErrNoRows {
+		log.Printf("[AUTOBAN] Warning: Failed to fetch taxonomy for alert %s: %v", alert.AlertID, err)
+		// Continue with NULL taxonomy values - don't fail the ban
+	}
+
+	// Step 2: Insert auto-ban record with taxonomy fields
 	query := `
 		INSERT INTO suricata_auto_bans (
 			alert_id, agent_id, ip_address, ban_duration, severity,
 			signature, signature_id, category,
 			alert_timestamp, src_port, dest_ip, dest_port, protocol,
-			payload, ban_timestamp, crowdsec_decision_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`
+			payload, ban_timestamp, crowdsec_decision_id,
+			threat_domain, threat_category_id, threat_category_name,
+			threat_subcategory_id, threat_subcategory_name,
+			threat_severity, threat_priority, mitre_tactic_id,
+			classification_confidence, classified_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)`
 
-	_, err := s.getDB().ExecContext(ctx, query,
+	_, err = s.getDB().ExecContext(ctx, query,
 		alert.AlertID,
 		alert.AgentID,
 		alert.SrcIP,
@@ -196,6 +230,16 @@ func (s *SuricataAutoBanService) RecordAutoBan(ctx context.Context, alert *Suric
 		alert.PayloadPrintable,
 		time.Now(),
 		decisionID,
+		threatDomain,
+		threatCategoryID,
+		threatCategoryName,
+		threatSubcategoryID,
+		threatSubcategoryName,
+		threatSeverity,
+		threatPriority,
+		mitreTacticID,
+		classificationConfidence,
+		classifiedAt,
 	)
 
 	if err != nil {

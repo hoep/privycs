@@ -112,6 +112,7 @@ func (r *SuricataRepository) GetLatestStatus(ctx context.Context, agentID string
 
 // RecordAlert persists Suricata security alert to database
 // Called by WebSocket handler on agent alert events
+// Automatically classifies alert using unified threat taxonomy
 func (r *SuricataRepository) RecordAlert(ctx context.Context, alert *SuricataAlert) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -133,17 +134,43 @@ func (r *SuricataRepository) RecordAlert(ctx context.Context, alert *SuricataAle
 		metadataJSON = alert.Metadata
 	}
 
+	// Classify alert using unified threat taxonomy
+	var threatDomain, threatCategoryID, threatCategoryName, threatSubcategoryID, threatSubcategoryName, threatSeverity, mitreTacticID sql.NullString
+	var threatPriority sql.NullInt64
+	var classificationConfidence sql.NullFloat64
+	var classifiedAt sql.NullTime
+
+	if alert.Category != "" {
+		taxonomyRepo := NewTaxonomyRepository(r.getDB)
+		mapping, err := taxonomyRepo.ClassifySuricataAlert(ctx, alert.Category)
+		if err == nil && mapping != nil {
+			threatDomain = sql.NullString{String: mapping.ThreatDomain, Valid: true}
+			threatCategoryID = sql.NullString{String: mapping.CategoryID, Valid: true}
+			threatCategoryName = sql.NullString{String: mapping.CategoryName, Valid: true}
+			threatSubcategoryID = sql.NullString{String: mapping.SubcategoryID, Valid: mapping.SubcategoryID != ""}
+			threatSubcategoryName = sql.NullString{String: mapping.SubcategoryName, Valid: mapping.SubcategoryName != ""}
+			threatSeverity = sql.NullString{String: mapping.Severity, Valid: true}
+			threatPriority = sql.NullInt64{Int64: int64(mapping.Priority), Valid: true}
+			mitreTacticID = sql.NullString{String: mapping.MitreTacticID, Valid: mapping.MitreTacticID != ""}
+			classificationConfidence = sql.NullFloat64{Float64: mapping.Confidence, Valid: true}
+			classifiedAt = sql.NullTime{Time: time.Now(), Valid: true}
+		}
+	}
+
 	query := `
 		INSERT INTO suricata_alerts (
 			alert_id, agent_id, timestamp, flow_id, in_iface, event_type,
 			src_ip, src_port, dest_ip, dest_port, proto,
 			signature, signature_id, gid, rev, category, severity, action,
 			http_hostname, http_url, http_method, http_user_agent, http_status,
-			payload_printable, auto_ban_triggered, crowdsec_decision_id, metadata
+			payload_printable, auto_ban_triggered, crowdsec_decision_id, metadata,
+			threat_domain, threat_category_id, threat_category_name, threat_subcategory_id, threat_subcategory_name,
+			threat_severity, threat_priority, mitre_tactic_id, classification_confidence, classified_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
 			$12, $13, $14, $15, $16, $17, $18, $19, $20,
-			$21, $22, $23, $24, $25, $26, $27
+			$21, $22, $23, $24, $25, $26, $27, $28, $29,
+			$30, $31, $32, $33, $34, $35, $36, $37
 		) ON CONFLICT (alert_id) DO NOTHING
 	`
 
@@ -153,6 +180,8 @@ func (r *SuricataRepository) RecordAlert(ctx context.Context, alert *SuricataAle
 		alert.Signature, alert.SignatureID, alert.Gid, alert.Rev, alert.Category, alert.Severity, alert.Action,
 		alert.HTTPHostname, alert.HTTPURL, alert.HTTPMethod, alert.HTTPUserAgent, alert.HTTPStatus,
 		alert.PayloadPrintable, alert.AutoBanTriggered, alert.CrowdSecDecisionID, metadataJSON,
+		threatDomain, threatCategoryID, threatCategoryName, threatSubcategoryID, threatSubcategoryName,
+		threatSeverity, threatPriority, mitreTacticID, classificationConfidence, classifiedAt,
 	)
 
 	if err != nil {
@@ -181,7 +210,9 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 			signature, signature_id, gid, rev, category, severity, action,
 			http_hostname, http_url, http_method, http_user_agent, http_status,
 			payload_printable, auto_ban_triggered, crowdsec_decision_id,
-			COALESCE(metadata::text, '{}') as metadata, created_at
+			COALESCE(metadata::text, '{}') as metadata, created_at,
+			threat_domain, threat_category_id, threat_category_name, threat_subcategory_id, threat_subcategory_name,
+			threat_severity, threat_priority, mitre_tactic_id, classification_confidence, classified_at
 		FROM suricata_alerts
 		WHERE agent_id = $1
 	`)
@@ -244,6 +275,8 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 			&alert.Signature, &alert.SignatureID, &alert.Gid, &alert.Rev, &alert.Category, &alert.Severity, &alert.Action,
 			&alert.HTTPHostname, &alert.HTTPURL, &alert.HTTPMethod, &alert.HTTPUserAgent, &alert.HTTPStatus,
 			&alert.PayloadPrintable, &alert.AutoBanTriggered, &alert.CrowdSecDecisionID, &alert.Metadata, &alert.CreatedAt,
+			&alert.ThreatDomain, &alert.ThreatCategoryID, &alert.ThreatCategoryName, &alert.ThreatSubcategoryID, &alert.ThreatSubcategoryName,
+			&alert.ThreatSeverity, &alert.ThreatPriority, &alert.MitreTacticID, &alert.ClassificationConfidence, &alert.ClassifiedAt,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan alert row for agent %s: %w", agentID, err)

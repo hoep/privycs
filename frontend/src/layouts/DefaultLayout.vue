@@ -134,20 +134,16 @@ const loadSecurityAlertsCount = async () => {
     const now = new Date()
     const oneHourAgo = now - (60 * 60 * 1000)
 
-    console.log('[AlertBadge] Loading alerts for', servers.length, 'servers, oneHourAgo:', new Date(oneHourAgo))
-
     for (const server of servers) {
       // Load CrowdSec alerts
       try {
         const response = await apiRequest(`/api/v1/admin/agent/${server.id}/crowdsec/alerts?limit=100`)
         if (response.success && response.alerts) {
-          console.log('[AlertBadge] CrowdSec alerts loaded for', server.id, ':', response.alerts.length)
           const recentAlerts = response.alerts.filter(alert => {
             if (!alert.created_at) return false
             const alertDate = new Date(alert.created_at)
             return alertDate >= oneHourAgo
           })
-          console.log('[AlertBadge] CrowdSec recent alerts (last 1h):', recentAlerts.length)
           totalAlerts += recentAlerts.length
         }
       } catch (error) {
@@ -158,7 +154,6 @@ const loadSecurityAlertsCount = async () => {
       try {
         const response = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${server.id}&time_range=1h&limit=0`)
         if (response.status === 'success' && response.data?.alerts) {
-          console.log('[AlertBadge] Suricata alerts (1h) for', server.id, ':', response.data.alerts.length)
           totalAlerts += response.data.alerts.length
         }
       } catch (error) {
@@ -166,7 +161,6 @@ const loadSecurityAlertsCount = async () => {
       }
     }
 
-    console.log('[AlertBadge] Total alerts in last hour:', totalAlerts)
     securityAlertsCount.value = totalAlerts
   } catch (error) {
     console.error('Failed to load security alerts count:', error)
@@ -224,7 +218,6 @@ onMounted(() => {
   // Subscribe to WebSocket alert count updates
   const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
     if (data && typeof data.count === 'number') {
-      console.log('[TopBar AlertBadge] WebSocket update - Alert count:', data.count)
       securityAlertsCount.value = data.count
     }
   })

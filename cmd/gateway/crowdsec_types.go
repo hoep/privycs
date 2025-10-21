@@ -28,6 +28,16 @@ type CrowdSecDecision struct {
 	Metadata     json.RawMessage `json:"metadata,omitempty"`
 	CreatedBy    *string         `json:"created_by,omitempty"`
 	UpdatedAt    *time.Time      `json:"updated_at,omitempty"`
+
+	// Unified Threat Taxonomy Fields
+	ThreatDomain             *string    `json:"threat_domain,omitempty"`
+	ThreatCategoryID         *string    `json:"threat_category_id,omitempty"`
+	ThreatCategoryName       *string    `json:"threat_category_name,omitempty"`
+	ThreatSeverity           *string    `json:"threat_severity,omitempty"`
+	ThreatPriority           *int       `json:"threat_priority,omitempty"`
+	MitreTacticID            *string    `json:"mitre_tactic_id,omitempty"`
+	ClassificationConfidence *float64   `json:"classification_confidence,omitempty"`
+	ClassifiedAt             *time.Time `json:"classified_at,omitempty"`
 }
 
 // CrowdSecMetrics represents CrowdSec metrics at a point in time
@@ -57,7 +67,7 @@ type CrowdSecMetrics struct {
 	ScenariosList     json.RawMessage `json:"scenarios_list,omitempty"`
 }
 
-// CrowdSecAlert represents a CrowdSec security alert
+// CrowdSecAlert represents a CrowdSec security alert with unified threat taxonomy
 type CrowdSecAlert struct {
 	ID          int64           `json:"id"`
 	AgentID     string          `json:"agent_id"`
@@ -74,6 +84,18 @@ type CrowdSecAlert struct {
 	StopsAt     *time.Time      `json:"stops_at,omitempty"`
 	Metadata    json.RawMessage `json:"metadata,omitempty"`
 	Decisions   json.RawMessage `json:"decisions,omitempty"`
+
+	// Unified Threat Taxonomy fields
+	ThreatDomain             *string   `json:"threat_domain,omitempty"`
+	ThreatCategoryID         *string   `json:"threat_category_id,omitempty"`
+	ThreatCategoryName       *string   `json:"threat_category_name,omitempty"`
+	ThreatSubcategoryID      *string   `json:"threat_subcategory_id,omitempty"`
+	ThreatSubcategoryName    *string   `json:"threat_subcategory_name,omitempty"`
+	ThreatSeverity           *string   `json:"threat_severity,omitempty"`
+	ThreatPriority           *int      `json:"threat_priority,omitempty"`
+	MitreTacticID            *string   `json:"mitre_tactic_id,omitempty"`
+	ClassificationConfidence *float64  `json:"classification_confidence,omitempty"`
+	ClassifiedAt             *time.Time `json:"classified_at,omitempty"`
 }
 
 // CrowdSecStatistics represents aggregated CrowdSec statistics

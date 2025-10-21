@@ -233,10 +233,31 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Check if IP is already banned
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	existingDecision, err := repo.GetDecisionByIP(agentID, ipAddress)
+	if err != nil {
+		log.Printf("ERROR: Failed to check existing decision for agent %s, IP %s: %v", agentID, ipAddress, err)
+		http.Error(w, "Failed to check existing bans", http.StatusInternalServerError)
+		return
+	}
+	if existingDecision != nil {
+		log.Printf("INFO: IP %s is already banned for agent %s (decision_id: %d)", ipAddress, agentID, existingDecision.ID)
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success":     false,
+			"message":     fmt.Sprintf("IP %s is already banned", req.IPAddress),
+			"decision_id": existingDecision.ID,
+			"already_banned": true,
+		})
+		return
+	}
+
 	// Create and store decision
 	decision := createDecision(agentID, ipAddress, req, username, banConfig)
 	if err := storeDecision(g, agentID, decision); err != nil {
-		http.Error(w, "Failed to create block", http.StatusInternalServerError)
+		log.Printf("ERROR: Failed to store decision for agent %s, IP %s: %v", agentID, ipAddress, err)
+		http.Error(w, fmt.Sprintf("Failed to create block: %v", err), http.StatusInternalServerError)
 		return
 	}
 

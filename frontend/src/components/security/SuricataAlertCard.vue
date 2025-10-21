@@ -26,7 +26,7 @@
           </time>
         </div>
 
-        <div class="mt-1 flex items-center space-x-4 text-sm text-gray-600 dark:text-gray-400">
+        <div class="mt-1 flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
           <div class="flex items-center">
             <span class="font-medium">Source:</span>
             <span class="ml-1">{{ alert.src_ip }}</span>
@@ -38,10 +38,32 @@
             <span class="ml-1">{{ alert.dest_ip }}</span>
             <span v-if="alert.dest_port" class="ml-0.5">:{{ alert.dest_port }}</span>
           </div>
-          <div v-if="alert.category" class="flex items-center">
-            <span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded text-xs">
+          <div v-if="alert.proto" class="flex items-center">
+            <span class="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded text-xs font-medium uppercase">
+              {{ alert.proto }}
+            </span>
+          </div>
+          <div v-if="alert.threat_category_name || alert.category" class="flex items-center">
+            <ThreatCategoryBadge
+              v-if="alert.threat_category_name"
+              :domain="alert.threat_domain"
+              :category-id="alert.threat_category_id"
+              :category-name="alert.threat_category_name"
+              :subcategory-id="alert.threat_subcategory_id"
+              :subcategory-name="alert.threat_subcategory_name"
+              :severity="alert.threat_severity"
+            />
+            <span v-else class="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded text-xs">
               {{ formatCategory(alert.category) }}
             </span>
+          </div>
+          <div v-if="alert.action" class="flex items-center">
+            <span class="px-2 py-0.5 bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 rounded text-xs font-medium capitalize">
+              {{ alert.action }}
+            </span>
+          </div>
+          <div v-if="alert.signature_id" class="flex items-center text-xs">
+            <span class="text-gray-500 dark:text-gray-500">SID: {{ alert.signature_id }}</span>
           </div>
         </div>
 
@@ -89,6 +111,7 @@ import {
   CheckBadgeIcon
 } from '@heroicons/vue/24/outline'
 import { formatCategory as formatCategoryHelper } from '@/services/suricataApi'
+import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
 
 export default {
   name: 'SuricataAlertCard',
@@ -98,7 +121,8 @@ export default {
     InformationCircleIcon,
     ShieldExclamationIcon,
     ChevronRightIcon,
-    CheckBadgeIcon
+    CheckBadgeIcon,
+    ThreatCategoryBadge
   },
   props: {
     alert: {
@@ -180,10 +204,14 @@ export default {
       }
 
       // Strategy 2: Fallback to IP-based matching (for alerts without crowdsec_decision_id)
+      // Check both 'value' and 'ip_address' fields since some decisions only have ip_address populated
       if (props.alert.src_ip) {
-        const matchingBan = props.bannedIps.find(decision => decision.value === props.alert.src_ip)
+        const matchingBan = props.bannedIps.find(decision =>
+          (decision.value === props.alert.src_ip || decision.ip_address === props.alert.src_ip) &&
+          decision.is_active === true
+        )
         if (matchingBan) {
-          return matchingBan.is_active === true
+          return true
         }
       }
 

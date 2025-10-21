@@ -173,4 +173,11 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleCrowdSecPerformUpdate))))).Methods("POST", "OPTIONS")
+
+	// Get top threat categories (supports ?source=consolidated|crowdsec|suricata)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/taxonomy/top-categories",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetTopCategories))))).Methods("GET", "OPTIONS")
 }

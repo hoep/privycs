@@ -21,32 +21,73 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 	log.Printf("[DEBUG] GetDecisionsHistoryByOrigin: from=%v, to=%v, interval=%s, origin='%s', pgInterval=%s",
 		from.Format(time.RFC3339), to.Format(time.RFC3339), interval, origin, pgInterval)
 
-	// Build query that generates time series and counts active bans at each point
-	// For each time point, count decisions that were active at that time AND are currently active (not deleted)
-	query := `
-		WITH time_series AS (
-			SELECT generate_series($1::timestamp, $2::timestamp, $3::interval) AS time_point
-		)
-		SELECT
-			ts.time_point AS time,
-			COUNT(d.id) as active_bans
-		FROM time_series ts
-		LEFT JOIN crowdsec_decisions d ON
-			d.created_at <= ts.time_point
-			AND (d.expires_at > ts.time_point OR d.expires_at IS NULL)
-			AND d.is_active = true`
-
+	// Build optimized query with separate subqueries for active_bans and new_bans
+	// This avoids the expensive nested loop joins
 	args := []interface{}{from, to, pgInterval}
 
-	// Add origin filter if specified
+	var originFilter string
 	if origin != "" {
-		query += ` AND d.origin = $4`
+		originFilter = " AND origin = $4"
 		args = append(args, origin)
 	}
 
-	query += `
-		GROUP BY ts.time_point
-		ORDER BY ts.time_point ASC`
+	query := fmt.Sprintf(`
+		WITH time_series AS (
+			SELECT generate_series($1::timestamptz, $2::timestamptz, $3::interval) AS time_point
+		),
+		active_counts AS (
+			SELECT
+				ts.time_point,
+				COUNT(d.id) as active_bans,
+				COUNT(CASE WHEN d.threat_domain = 'RECONNAISSANCE' THEN 1 END) as reconnaissance,
+				COUNT(CASE WHEN d.threat_domain = 'UNAUTHORIZED ACCESS' THEN 1 END) as unauthorized_access,
+				COUNT(CASE WHEN d.threat_domain = 'EXECUTION & EXPLOITATION' THEN 1 END) as execution_exploitation,
+				COUNT(CASE WHEN d.threat_domain = 'COMMAND & CONTROL' THEN 1 END) as command_control,
+				COUNT(CASE WHEN d.threat_domain = 'EXFILTRATION & IMPACT' THEN 1 END) as exfiltration_impact,
+				COUNT(CASE WHEN d.threat_domain = 'POLICY & REPUTATION' THEN 1 END) as policy_reputation
+			FROM time_series ts
+			LEFT JOIN crowdsec_decisions d ON
+				d.created_at <= ts.time_point
+				AND (d.expires_at > ts.time_point OR d.expires_at IS NULL)
+				AND d.is_active = true%s
+			GROUP BY ts.time_point
+		),
+		new_counts AS (
+			SELECT
+				ts.time_point,
+				COUNT(d.id) as new_bans,
+				COUNT(CASE WHEN d.threat_domain = 'RECONNAISSANCE' THEN 1 END) as new_reconnaissance,
+				COUNT(CASE WHEN d.threat_domain = 'UNAUTHORIZED ACCESS' THEN 1 END) as new_unauthorized_access,
+				COUNT(CASE WHEN d.threat_domain = 'EXECUTION & EXPLOITATION' THEN 1 END) as new_execution_exploitation,
+				COUNT(CASE WHEN d.threat_domain = 'COMMAND & CONTROL' THEN 1 END) as new_command_control,
+				COUNT(CASE WHEN d.threat_domain = 'EXFILTRATION & IMPACT' THEN 1 END) as new_exfiltration_impact,
+				COUNT(CASE WHEN d.threat_domain = 'POLICY & REPUTATION' THEN 1 END) as new_policy_reputation
+			FROM time_series ts
+			LEFT JOIN crowdsec_decisions d ON
+				d.created_at >= ts.time_point
+				AND d.created_at < (ts.time_point + $3::interval)%s
+			GROUP BY ts.time_point
+		)
+		SELECT
+			ts.time_point AS time,
+			COALESCE(ac.active_bans, 0) as active_bans,
+			COALESCE(nc.new_bans, 0) as new_bans,
+			COALESCE(ac.reconnaissance, 0) as reconnaissance,
+			COALESCE(ac.unauthorized_access, 0) as unauthorized_access,
+			COALESCE(ac.execution_exploitation, 0) as execution_exploitation,
+			COALESCE(ac.command_control, 0) as command_control,
+			COALESCE(ac.exfiltration_impact, 0) as exfiltration_impact,
+			COALESCE(ac.policy_reputation, 0) as policy_reputation,
+			COALESCE(nc.new_reconnaissance, 0) as new_reconnaissance,
+			COALESCE(nc.new_unauthorized_access, 0) as new_unauthorized_access,
+			COALESCE(nc.new_execution_exploitation, 0) as new_execution_exploitation,
+			COALESCE(nc.new_command_control, 0) as new_command_control,
+			COALESCE(nc.new_exfiltration_impact, 0) as new_exfiltration_impact,
+			COALESCE(nc.new_policy_reputation, 0) as new_policy_reputation
+		FROM time_series ts
+		LEFT JOIN active_counts ac ON ts.time_point = ac.time_point
+		LEFT JOIN new_counts nc ON ts.time_point = nc.time_point
+		ORDER BY ts.time_point ASC`, originFilter, originFilter)
 
 	log.Printf("[DEBUG] Executing query with args: %v", args)
 
@@ -63,16 +104,37 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 	var history []map[string]interface{}
 	for rows.Next() {
 		var timestamp time.Time
-		var count int
+		var activeBans, newBans int
+		var reconnaissance, unauthorizedAccess, executionExploitation int
+		var commandControl, exfiltrationImpact, policyReputation int
+		var newReconnaissance, newUnauthorizedAccess, newExecutionExploitation int
+		var newCommandControl, newExfiltrationImpact, newPolicyReputation int
 
-		if err := rows.Scan(&timestamp, &count); err != nil {
+		if err := rows.Scan(&timestamp, &activeBans, &newBans,
+			&reconnaissance, &unauthorizedAccess, &executionExploitation,
+			&commandControl, &exfiltrationImpact, &policyReputation,
+			&newReconnaissance, &newUnauthorizedAccess, &newExecutionExploitation,
+			&newCommandControl, &newExfiltrationImpact, &newPolicyReputation); err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
 		}
 
 		history = append(history, map[string]interface{}{
-			"time":            timestamp,
-			"total_decisions": count,
-			"active_bans":     count,
+			"time":                        timestamp,
+			"total_decisions":             activeBans,
+			"active_bans":                 activeBans,
+			"new_bans":                    newBans,
+			"reconnaissance":              reconnaissance,
+			"unauthorized_access":         unauthorizedAccess,
+			"execution_exploitation":      executionExploitation,
+			"command_control":             commandControl,
+			"exfiltration_impact":         exfiltrationImpact,
+			"policy_reputation":           policyReputation,
+			"new_reconnaissance":          newReconnaissance,
+			"new_unauthorized_access":     newUnauthorizedAccess,
+			"new_execution_exploitation":  newExecutionExploitation,
+			"new_command_control":         newCommandControl,
+			"new_exfiltration_impact":     newExfiltrationImpact,
+			"new_policy_reputation":       newPolicyReputation,
 		})
 	}
 

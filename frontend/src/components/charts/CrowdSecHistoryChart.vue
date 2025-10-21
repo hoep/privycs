@@ -90,7 +90,7 @@ const getTimeFormat = (date) => {
 // Process history data for chart
 const processedData = computed(() => {
   if (!props.historyData || props.historyData.length === 0) {
-    return { times: [], values: [] }
+    return { times: [], values: [], newBans: [], aggregatedNewBans: [] }
   }
 
   const sorted = [...props.historyData].sort((a, b) => {
@@ -100,19 +100,35 @@ const processedData = computed(() => {
            (typeof bTime === 'number' ? bTime : new Date(bTime).getTime())
   })
 
+  const times = sorted.map(d => {
+    const rawTime = d.timestamp || d.time
+    // Convert Unix seconds to milliseconds if needed
+    const timestamp = typeof rawTime === 'number'
+      ? (rawTime > 10000000000 ? rawTime : rawTime * 1000)
+      : new Date(rawTime).getTime()
+    const date = new Date(timestamp)
+    return getTimeFormat(date)
+  })
+
+  const values = sorted.map(d => d[props.metricField] || 0)
+
+  // Calculate newBans field name based on metricField
+  // For domain-specific charts, use new_<domain> field instead of generic new_bans
+  const newBansField = props.metricField === 'active_bans'
+    ? 'new_bans'
+    : `new_${props.metricField}`
+
+  const newBans = sorted.map(d => d[newBansField] || 0)
+
   return {
-    times: sorted.map(d => {
-      const rawTime = d.timestamp || d.time
-      // Convert Unix seconds to milliseconds if needed
-      const timestamp = typeof rawTime === 'number'
-        ? (rawTime > 10000000000 ? rawTime : rawTime * 1000)
-        : new Date(rawTime).getTime()
-      const date = new Date(timestamp)
-      return getTimeFormat(date)
-    }),
-    values: sorted.map(d => d[props.metricField] || 0)
+    times,
+    values,
+    newBans
   }
 })
+
+// No aggregation - show all individual data points as bars
+// This gives fine-grained view (e.g., 61 bars for 1h with 1-minute intervals)
 
 // Calculate statistics
 const stats = computed(() => {
@@ -191,58 +207,109 @@ const labelInterval = computed(() => {
 // ECharts option configuration
 const chartOption = computed(() => ({
   backgroundColor: 'transparent',
-  grid: {
-    left: '5%',
-    right: '8%',
-    top: '5%',
-    bottom: '15%',
-    containLabel: false
-  },
-  xAxis: {
-    type: 'category',
-    data: processedData.value.times,
-    boundaryGap: false,
-    axisLine: {
-      lineStyle: {
-        color: props.isDark ? '#4b5563' : '#d1d5db'
-      }
+  grid: [
+    {
+      left: '5%',
+      right: '8%',
+      top: '5%',
+      bottom: '30%',
+      containLabel: false
     },
-    axisLabel: {
-      color: props.isDark ? '#9ca3af' : '#6b7280',
-      fontSize: 10,
-      rotate: 0,
-      interval: labelInterval.value,
-      showMaxLabel: true,
-      showMinLabel: true,
-      margin: 10,
-      overflow: 'truncate',
-      width: 60
-    },
-    splitLine: {
-      show: false
+    {
+      left: '5%',
+      right: '8%',
+      top: '75%',
+      bottom: '15%',
+      containLabel: false
     }
-  },
-  yAxis: {
-    type: 'value',
-    min: yAxisRange.value.min,
-    max: yAxisRange.value.max,
-    axisLine: {
-      show: true,
-      lineStyle: {
-        color: props.isDark ? '#4b5563' : '#d1d5db'
+  ],
+  xAxis: [
+    {
+      gridIndex: 0,
+      type: 'category',
+      data: processedData.value.times,
+      boundaryGap: false,
+      axisLine: {
+        lineStyle: {
+          color: props.isDark ? '#4b5563' : '#d1d5db'
+        }
+      },
+      axisLabel: {
+        show: false
+      },
+      splitLine: {
+        show: false
       }
     },
-    axisLabel: {
-      color: props.isDark ? '#9ca3af' : '#6b7280',
-      fontSize: 11
-    },
-    splitLine: {
-      lineStyle: {
-        color: props.isDark ? '#374151' : '#e5e7eb',
-        type: 'dashed'
+    {
+      gridIndex: 1,
+      type: 'category',
+      data: processedData.value.times,
+      boundaryGap: true,
+      axisLine: {
+        lineStyle: {
+          color: props.isDark ? '#4b5563' : '#d1d5db'
+        }
+      },
+      axisLabel: {
+        color: props.isDark ? '#9ca3af' : '#6b7280',
+        fontSize: 10,
+        rotate: 0,
+        interval: labelInterval.value,
+        showMaxLabel: true,
+        showMinLabel: true,
+        margin: 10,
+        overflow: 'truncate',
+        width: 60
+      },
+      splitLine: {
+        show: false
       }
     }
-  },
+  ],
+  yAxis: [
+    {
+      gridIndex: 0,
+      type: 'value',
+      min: yAxisRange.value.min,
+      max: yAxisRange.value.max,
+      axisLine: {
+        show: true,
+        lineStyle: {
+          color: props.isDark ? '#4b5563' : '#d1d5db'
+        }
+      },
+      axisLabel: {
+        color: props.isDark ? '#9ca3af' : '#6b7280',
+        fontSize: 11
+      },
+      splitLine: {
+        lineStyle: {
+          color: props.isDark ? '#374151' : '#e5e7eb',
+          type: 'dashed'
+        }
+      }
+    },
+    {
+      gridIndex: 1,
+      type: 'value',
+      minInterval: 1,
+      axisLine: {
+        show: true,
+        lineStyle: {
+          color: props.isDark ? '#4b5563' : '#d1d5db'
+        }
+      },
+      axisLabel: {
+        color: props.isDark ? '#9ca3af' : '#6b7280',
+        fontSize: 10,
+        formatter: (value) => Math.floor(value)
+      },
+      splitLine: {
+        show: false
+      }
+    }
+  ],
   tooltip: {
     trigger: 'axis',
     backgroundColor: props.isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
@@ -254,20 +321,38 @@ const chartOption = computed(() => ({
     },
     formatter: (params) => {
       if (!params || params.length === 0) return ''
-      const param = params[0]
-      return `
-        <div style="font-weight: 600; margin-bottom: 4px;">${param.name}</div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: ${props.color};"></span>
-          <span>${props.title}: <strong>${param.value}</strong></span>
-        </div>
-      `
+      const lineParam = params.find(p => p.seriesName === props.title)
+      const barParam = params.find(p => p.seriesName === 'New Bans')
+
+      let html = `<div style="font-weight: 600; margin-bottom: 4px;">${params[0].name}</div>`
+
+      if (lineParam) {
+        html += `
+          <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
+            <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: ${props.color};"></span>
+            <span>${lineParam.seriesName}: <strong>${lineParam.value}</strong></span>
+          </div>
+        `
+      }
+
+      if (barParam) {
+        html += `
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: ${props.color};"></span>
+            <span>New Bans: <strong>${barParam.value}</strong></span>
+          </div>
+        `
+      }
+
+      return html
     }
   },
   series: [
     {
       name: props.title,
       type: 'line',
+      xAxisIndex: 0,
+      yAxisIndex: 0,
       smooth: true,
       symbol: 'circle',
       symbolSize: 6,
@@ -285,6 +370,18 @@ const chartOption = computed(() => ({
           { offset: 1, color: props.color + '10' }
         ])
       }
+    },
+    {
+      name: 'New Bans',
+      type: 'bar',
+      xAxisIndex: 1,
+      yAxisIndex: 1,
+      data: processedData.value.newBans,
+      itemStyle: {
+        color: props.color,
+        opacity: 0.8
+      },
+      barWidth: '60%'
     }
   ]
 }))

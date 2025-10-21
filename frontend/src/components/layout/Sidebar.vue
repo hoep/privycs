@@ -220,8 +220,6 @@ const loadSecurityAlertsCount = async () => {
     const now = new Date()
     const oneHourAgo = now - (60 * 60 * 1000)
 
-    console.log('[Sidebar] Loading alerts for', servers.length, 'servers')
-
     for (const server of servers) {
       // Load CrowdSec alerts
       try {
@@ -232,7 +230,6 @@ const loadSecurityAlertsCount = async () => {
             const alertDate = new Date(alert.created_at)
             return alertDate >= oneHourAgo
           })
-          console.log('[Sidebar] CrowdSec alerts for', server.id, ':', recentAlerts.length)
           totalAlerts += recentAlerts.length
         }
       } catch (error) {
@@ -243,7 +240,6 @@ const loadSecurityAlertsCount = async () => {
       try {
         const response = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${server.id}&time_range=1h&limit=0`)
         if (response.status === 'success' && response.data?.alerts) {
-          console.log('[Sidebar] Suricata alerts (1h) for', server.id, ':', response.data.alerts.length)
           totalAlerts += response.data.alerts.length
         }
       } catch (error) {
@@ -251,7 +247,6 @@ const loadSecurityAlertsCount = async () => {
       }
     }
 
-    console.log('[Sidebar] Total alerts in last hour:', totalAlerts)
     securityAlertsCount.value = totalAlerts
   } catch (error) {
     console.error('Failed to load security alerts count:', error)
@@ -456,7 +451,6 @@ onMounted(() => {
   const unsubscribeBanCount = on('security_ban_count_update', (data) => {
     if (data && typeof data.count === 'number') {
       activeBansCount.value = data.count
-      console.log('[Sidebar] Active bans count updated via WebSocket:', data.count)
     }
   })
 
@@ -464,7 +458,6 @@ onMounted(() => {
   const unsubscribeAlertCount = on('security_alert_count_update', (data) => {
     if (data && typeof data.count === 'number') {
       securityAlertsCount.value = data.count
-      console.log('[Sidebar] Security alerts count updated via WebSocket:', data.count)
     }
   })
 
