@@ -57,11 +57,6 @@
               {{ formatCategory(alert.category) }}
             </span>
           </div>
-          <div v-if="alert.action" class="flex items-center">
-            <span class="px-2 py-0.5 bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 rounded text-xs font-medium capitalize">
-              {{ alert.action }}
-            </span>
-          </div>
           <div v-if="alert.signature_id" class="flex items-center text-xs">
             <span class="text-gray-500 dark:text-gray-500">SID: {{ alert.signature_id }}</span>
           </div>

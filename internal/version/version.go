@@ -8,7 +8,7 @@ import (
 var (
 	// Version is the semantic version of the application
 	// This will be set via ldflags during build: -ldflags "-X github.com/hoep/privycs/internal/version.Version=x.x.x"
-	Version = "0.6.1.181"
+	Version = "0.6.1.182"
 
 	// GitCommit is the git commit hash
 	// Set via ldflags: -ldflags "-X github.com/hoep/privycs/internal/version.GitCommit=$(git rev-parse HEAD)"
