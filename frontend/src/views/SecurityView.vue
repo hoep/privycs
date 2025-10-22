@@ -902,7 +902,26 @@
 
             <!-- Total Bans Chart - Full Width -->
             <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-              <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Total Bans Over Time (CrowdSec + Suricata)</h4>
+              <div class="flex items-start justify-between mb-4">
+                <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Total Bans Over Time (CrowdSec + Suricata)</h4>
+              </div>
+
+              <!-- Mini Stats Row -->
+              <div class="flex gap-4 mb-6">
+                <div class="flex-1 bg-purple-50 dark:bg-purple-900/20 rounded-lg px-4 py-3 text-center">
+                  <p class="text-xs text-purple-600 dark:text-purple-400 font-medium">Current</p>
+                  <p class="text-2xl font-bold text-purple-700 dark:text-purple-300">{{ currentBans }}</p>
+                </div>
+                <div class="flex-1 bg-pink-50 dark:bg-pink-900/20 rounded-lg px-4 py-3 text-center">
+                  <p class="text-xs text-pink-600 dark:text-pink-400 font-medium">Average</p>
+                  <p class="text-2xl font-bold text-pink-700 dark:text-pink-300">{{ averageBans }}</p>
+                </div>
+                <div class="flex-1 bg-purple-50 dark:bg-purple-900/20 rounded-lg px-4 py-3 text-center">
+                  <p class="text-xs text-purple-600 dark:text-purple-400 font-medium">Peak</p>
+                  <p class="text-2xl font-bold text-purple-700 dark:text-purple-300">{{ peakBans }}</p>
+                </div>
+              </div>
+
               <CrowdSecHistoryChart
                 :historyData="consolidatedData"
                 :timeRange="selectedTimeRange"
@@ -1305,15 +1324,15 @@
             </p>
           </div>
 
-          <!-- Top Attack Scenarios -->
+          <!-- Ban Domain Distribution -->
           <div class="mt-8">
             <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
               <div class="mb-6">
                 <h2 class="text-2xl font-bold text-gray-900 dark:text-white">
-                  Top Attack Scenarios
+                  Ban Domain Distribution
                 </h2>
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  Most frequent attack patterns detected
+                  Ban classification by domain across {{ selectedDataSource === 'consolidated' ? 'all sources' : selectedDataSource === 'crowdsec' ? 'CrowdSec' : 'Suricata' }} in selected time range ({{ selectedTimeRange }})
                 </p>
               </div>
 
@@ -1322,7 +1341,7 @@
                   <div class="flex-1">
                     <div class="flex items-center justify-between mb-2">
                       <span class="text-sm font-medium text-gray-900 dark:text-white">{{ scenario.name }}</span>
-                      <span class="text-sm text-gray-500 dark:text-gray-400">{{ scenario.count }} events</span>
+                      <span class="text-sm text-gray-500 dark:text-gray-400">{{ scenario.count }} bans</span>
                     </div>
                     <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                       <div class="bg-gradient-to-r from-red-500 to-pink-500 h-2 rounded-full transition-all duration-500"
@@ -1336,7 +1355,7 @@
               </div>
 
               <div v-else class="text-center py-12">
-                <p class="text-gray-500 dark:text-gray-400">No attack scenarios detected</p>
+                <p class="text-gray-500 dark:text-gray-400">No bans detected in selected time range</p>
               </div>
             </div>
           </div>
@@ -2059,24 +2078,14 @@ const getTimeRangeMs = (range: string): number => {
 }
 
 const manualBans = computed(() => {
-  const now = new Date()
-  const timeRangeMs = getTimeRangeMs(selectedTimeRangeBans.value)
-
+  // Manual bans are ALWAYS shown regardless of time filter
   return decisions.value.filter(d => {
     // Include both 'manual' and 'cscli' origins (cscli is used for manual bans from CLI)
     if (d.origin !== 'manual' && d.origin !== 'cscli') {
       return false
     }
 
-    // Time filter based on created_at
-    if (d.created_at) {
-      const createdAt = new Date(d.created_at)
-      const timeDiff = now - createdAt
-      if (timeDiff > timeRangeMs) {
-        return false
-      }
-    }
-
+    // No time filter for manual bans - show all manual bans
     return true
   })
 })
@@ -2426,24 +2435,58 @@ const loadTopCategories = async () => {
 
 // Calculate top attack scenarios
 const calculateTopScenarios = (alertsList) => {
-  const scenarioCounts = {}
+  // Calculate domain percentages based on current filter (consolidated, crowdsec, suricata) and time range
+  const now = new Date()
+  const timeRangeMs = getTimeRangeMs(selectedTimeRange.value)
 
-  alertsList.forEach(alert => {
-    const scenario = alert.scenario || 'Unknown'
-    scenarioCounts[scenario] = (scenarioCounts[scenario] || 0) + 1
+  // Filter decisions based on time range and data source
+  const filteredDecisions = decisions.value.filter(d => {
+    // Apply time filter
+    if (d.created_at) {
+      const createdAt = new Date(d.created_at)
+      const timeDiff = now - createdAt
+      if (timeDiff > timeRangeMs) {
+        return false
+      }
+    }
+
+    // Apply data source filter
+    if (selectedDataSource.value === 'crowdsec') {
+      return d.origin === 'crowdsec' || d.origin === 'capi' || d.origin === 'lists'
+    } else if (selectedDataSource.value === 'suricata') {
+      return d.origin === 'suricata'
+    }
+    // For consolidated, include all
+    return true
   })
 
-  const total = alertsList.length
-  const scenarios = Object.entries(scenarioCounts)
+  // Count by domain
+  const domainCounts = {
+    'RECONNAISSANCE': 0,
+    'UNAUTHORIZED ACCESS': 0,
+    'EXECUTION & EXPLOITATION': 0,
+    'COMMAND & CONTROL': 0,
+    'EXFILTRATION & IMPACT': 0,
+    'POLICY & REPUTATION': 0
+  }
+
+  filteredDecisions.forEach(decision => {
+    const domain = decision.threat_domain || 'POLICY & REPUTATION'
+    if (domainCounts[domain] !== undefined) {
+      domainCounts[domain]++
+    }
+  })
+
+  const total = filteredDecisions.length
+  const domains = Object.entries(domainCounts)
     .map(([name, count]) => ({
       name,
       count,
       percentage: total > 0 ? ((count / total) * 100).toFixed(1) : 0
     }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 10) // Top 10 scenarios
+    .sort((a, b) => b.count - a.count) // Sort by count descending
 
-  topScenarios.value = scenarios
+  topScenarios.value = domains
 }
 
 // Load CrowdSec history data (aggregate from all agents)
@@ -2709,11 +2752,17 @@ const selectTimeRange = async (range: string) => {
 // Watch selectedDataSource and reload history when it changes
 watch(selectedDataSource, async () => {
   await loadHistory()
+  calculateTopScenarios([]) // Recalculate top scenarios when data source changes
 })
 
 // Watch selectedCategorySource and reload categories when it changes
 watch(selectedCategorySource, async () => {
   await loadTopCategories()
+})
+
+// Watch selectedTimeRange and recalculate top scenarios
+watch(selectedTimeRange, () => {
+  calculateTopScenarios([]) // Recalculate top scenarios when time range changes
 })
 
 // Computed properties for history stats

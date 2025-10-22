@@ -195,14 +195,16 @@
       <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
         {{ selectedDataType === 'bans' ? 'Top 10 Countries by Bans' : 'Top 10 Countries by Alerts' }}
       </h3>
-      <div v-if="topCountriesList.length > 0" class="space-y-3">
+      <div v-if="topCountriesList.length > 0" class="space-y-2">
         <div v-for="(country, index) in topCountriesList" :key="country.name" class="flex items-center">
-          <div class="flex items-center space-x-3 flex-1">
-            <span class="text-sm font-medium text-gray-500 dark:text-gray-400 w-6">{{ index + 1 }}.</span>
-            <FlagIcon :country-code="country.code" size="md" />
-            <span class="text-sm font-medium text-gray-900 dark:text-white">{{ country.name }}</span>
+          <div class="flex items-center space-x-3 flex-1 min-w-0">
+            <span class="text-sm font-medium text-gray-500 dark:text-gray-400 w-6 flex-shrink-0">{{ index + 1 }}.</span>
+            <div class="flex-shrink-0">
+              <FlagIcon :country-code="country.code" size="md" />
+            </div>
+            <span class="text-sm font-medium text-gray-900 dark:text-white max-w-[120px]" style="line-height: 1.15; display: inline-block;">{{ country.name }}</span>
           </div>
-          <div class="flex items-center space-x-4">
+          <div class="flex items-center space-x-4 flex-shrink-0">
             <div class="w-32 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
               <div
                 class="bg-gradient-to-r from-yellow-500 to-red-600 h-2 rounded-full transition-all duration-500"
