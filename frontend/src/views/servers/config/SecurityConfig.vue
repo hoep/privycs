@@ -59,27 +59,19 @@
         <div v-else-if="activeTab === 'suricata'">
           <SuricataConfig :server-id="serverId" />
         </div>
-
-        <!-- Geo Tab -->
-        <div v-else-if="activeTab === 'geo'">
-          <GeoConfig :server-id="serverId" />
-        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref } from 'vue'
 import {
   ShieldCheckIcon,
-  EyeIcon,
-  GlobeAltIcon
+  EyeIcon
 } from '@heroicons/vue/24/outline'
 import CrowdSecConfig from './security/CrowdSecConfig.vue'
 import SuricataConfig from './security/SuricataConfig.vue'
-import GeoConfig from './security/GeoConfig.vue'
-import { useGeolocation } from '@/composables/useGeolocation'
 
 const props = defineProps<{
   serverId: string
@@ -87,42 +79,18 @@ const props = defineProps<{
 
 const activeTab = ref('crowdsec')
 
-const {
-  geolocationAvailable,
-  checkGeolocationStatus
-} = useGeolocation()
-
-// Check geolocation status on mount
-onMounted(async () => {
-  await checkGeolocationStatus()
-})
-
-const securityTabs = computed(() => {
-  const tabs = [
-    {
-      id: 'crowdsec',
-      name: 'CrowdSec',
-      icon: ShieldCheckIcon,
-      badge: null // Later: number of active bans
-    },
-    {
-      id: 'suricata',
-      name: 'Suricata IDS',
-      icon: EyeIcon,
-      badge: null
-    }
-  ]
-
-  // Only show Geo tab if geolocation database is installed
-  if (geolocationAvailable.value) {
-    tabs.push({
-      id: 'geo',
-      name: 'Geolocation',
-      icon: GlobeAltIcon,
-      badge: null
-    })
+const securityTabs = [
+  {
+    id: 'crowdsec',
+    name: 'CrowdSec',
+    icon: ShieldCheckIcon,
+    badge: null
+  },
+  {
+    id: 'suricata',
+    name: 'Suricata IDS',
+    icon: EyeIcon,
+    badge: null
   }
-
-  return tabs
-})
+]
 </script>

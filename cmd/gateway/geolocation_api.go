@@ -171,12 +171,119 @@ func (g *Gateway) handleCheckGeolocationUpdate(w http.ResponseWriter, r *http.Re
 
 	updateAvailable := currentVersion != release.TagName
 
+	// Find GeoLite2-City.mmdb asset download URL
+	var downloadURL string
+	for _, asset := range release.Assets {
+		if strings.Contains(asset.Name, "GeoLite2-City.mmdb") {
+			downloadURL = asset.BrowserDownloadURL
+			break
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":          true,
 		"update_available": updateAvailable,
 		"current_version":  currentVersion,
 		"latest_version":   release.TagName,
+		"download_url":     downloadURL,
+	})
+}
+
+// handleDownloadGeolocationUpdate downloads and installs the latest database version
+func (g *Gateway) handleDownloadGeolocationUpdate(w http.ResponseWriter, r *http.Request) {
+	log.Printf("[INFO] Starting geolocation database update download")
+
+	// Get current version
+	currentVersion := ""
+	if data, err := os.ReadFile(versionFile); err == nil {
+		currentVersion = strings.TrimSpace(string(data))
+	}
+
+	// Fetch latest release
+	release, err := g.fetchLatestRelease()
+	if err != nil {
+		log.Printf("[ERROR] Failed to fetch latest release: %v", err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": fmt.Sprintf("Failed to fetch latest release: %v", err),
+		})
+		return
+	}
+
+	// Check if update is actually available
+	if currentVersion == release.TagName {
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "Already have the latest version",
+		})
+		return
+	}
+
+	// Find GeoLite2-City.mmdb asset
+	var downloadURL string
+	for _, asset := range release.Assets {
+		if strings.Contains(asset.Name, "GeoLite2-City.mmdb") {
+			downloadURL = asset.BrowserDownloadURL
+			break
+		}
+	}
+
+	if downloadURL == "" {
+		log.Printf("[ERROR] GeoLite2-City.mmdb not found in release assets")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "GeoLite2-City.mmdb not found in latest release",
+		})
+		return
+	}
+
+	// Download database
+	log.Printf("[INFO] Downloading GeoLite2-City.mmdb update from: %s", downloadURL)
+	tmpFile := geolocationDBPath + ".tmp"
+	if err := g.downloadFile(downloadURL, tmpFile); err != nil {
+		log.Printf("[ERROR] Failed to download database update: %v", err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": fmt.Sprintf("Failed to download database update: %v", err),
+		})
+		return
+	}
+
+	// Atomic move (rename) - replaces old database
+	if err := os.Rename(tmpFile, geolocationDBPath); err != nil {
+		log.Printf("[ERROR] Failed to install database update: %v", err)
+		_ = os.Remove(tmpFile) // Best-effort cleanup
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": fmt.Sprintf("Failed to install database update: %v", err),
+		})
+		return
+	}
+
+	// Save new version info
+	// Version tracking file - owner only for security
+	if err := os.WriteFile(versionFile, []byte(release.TagName), 0600); err != nil {
+		log.Printf("[WARN] Failed to save version file: %v", err)
+	}
+
+	log.Printf("[SUCCESS] Geolocation database updated successfully (%s → %s)", currentVersion, release.TagName)
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success":         true,
+		"message":         fmt.Sprintf("Database updated successfully from %s to %s", currentVersion, release.TagName),
+		"previous_version": currentVersion,
+		"new_version":     release.TagName,
 	})
 }
 
