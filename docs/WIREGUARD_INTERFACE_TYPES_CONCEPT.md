@@ -44,14 +44,348 @@ Dieses Dokument definiert das Design und die Implementierung von drei WireGuard 
 - ✅ Frontend UI mit Real-Time Updates
 - ✅ Database Schema mit interface_type Field
 
-**Was fehlt (8-11 Tage Implementierung):**
-- ❌ Interface Type Validation und Enforcement
+**Was fehlt (25 Tage Implementierung):**
+
+**Core Features (13 Tage):**
+- ❌ Interface Type Validation und Enforcement (Phases 1-5)
 - ❌ Automatische NAT-Regel-Generierung basierend auf Typ
 - ❌ IPv6 NAT Rules für Routing Interfaces
 - ❌ Type-spezifische Configuration Templates
 - ❌ Automatische PostUp/PostDown Generation nach Typ
 - ❌ Configuration Preview Capability
 - ❌ Type-spezifische Frontend Forms mit Validierung
+
+**Enterprise C&C Enhancements (12 Tage - KRITISCH):**
+- ❌ Command Acknowledgment Protocol (Phase 6.1)
+- ❌ Per-Command Timeouts & Cleanup (Phase 6.2)
+- ❌ Automatic Rollback Framework (Phase 6.3)
+- ❌ Structured Audit Logging (Phase 6.4)
+- ❌ Command Rate Limiting (Phase 6.5)
+- ❌ Dead Letter Queue (Phase 6.6)
+- ❌ Command Replay Protection (Phase 6.7)
+
+---
+
+## Message Flow Architecture - Command & Control
+
+### Architektur-Übersicht: Frontend → Gateway → Agent → Gateway → Database
+
+**KRITISCHE DESIGN-REGEL:**
+Alle WireGuard-Operationen folgen dem strikten Command & Control Pattern:
+
+```
+┌──────────┐      ┌──────────┐      ┌──────────┐      ┌──────────┐
+│ Frontend │─────>│ Gateway  │─────>│  Agent   │─────>│ System   │
+│  (Vue.js)│      │ (Go API) │      │  (Go)    │      │(wg/ipt.) │
+└──────────┘      └──────────┘      └──────────┘      └──────────┘
+     │                  │                  │                  │
+     │                  │                  │<─────────────────┘
+     │                  │<─────────────────┤ Success/Error
+     │                  │                  │
+     │                  ├─────────────────>│
+     │                  │   Write to DB    │
+     │<─────────────────┤                  │
+     │  Success Response│                  │
+     └──────────────────┘                  │
+```
+
+### 1. Request Flow (Frontend → Gateway → Agent)
+
+**Frontend initiiert Aktion:**
+```javascript
+// frontend/src/services/wireguardApi.js
+async createInterface(interfaceData) {
+  const response = await axios.post('/api/v1/wireguard/interfaces', {
+    agent_id: interfaceData.agentId,
+    interface_name: interfaceData.name,
+    interface_type: interfaceData.type,  // "server", "routing", "overlay"
+    listen_port: interfaceData.port,
+    address: interfaceData.address,
+    nat_configuration: {
+      ipv4_masquerade: interfaceData.type === 'server',
+      ipv6_nat: interfaceData.type === 'routing'
+    }
+  });
+  return response.data;
+}
+```
+
+**Gateway empfängt und validiert:**
+```go
+// cmd/gateway/interfaces_api.go
+func (h *InterfaceHandler) CreateInterface(w http.ResponseWriter, r *http.Request) {
+    var req CreateInterfaceRequest
+    if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+        http.Error(w, "Invalid request", http.StatusBadRequest)
+        return
+    }
+
+    // 1. Validate interface type
+    if err := validateInterfaceType(req.InterfaceType); err != nil {
+        http.Error(w, err.Error(), http.StatusBadRequest)
+        return
+    }
+
+    // 2. Check if agent is online
+    agent, err := h.agentManager.GetAgent(req.AgentID)
+    if err != nil || !agent.IsConnected() {
+        http.Error(w, "Agent offline", http.StatusServiceUnavailable)
+        return
+    }
+
+    // 3. Send command to agent via WebSocket
+    cmdID := uuid.New().String()
+    command := &Command{
+        ID:      cmdID,
+        Type:    "wireguard_create_interface",
+        Payload: req,
+    }
+
+    // 4. Send with timeout and wait for response
+    response, err := h.agentManager.SendCommandWithTimeout(
+        context.Background(),
+        req.AgentID,
+        command,
+        30*time.Second,  // Long timeout for interface creation
+    )
+    if err != nil {
+        http.Error(w, fmt.Sprintf("Command failed: %v", err), http.StatusInternalServerError)
+        return
+    }
+
+    // 5. Agent executed successfully - NOW write to database
+    if response.Success {
+        if err := h.db.CreateInterface(r.Context(), req); err != nil {
+            // Rollback: Send delete command to agent
+            h.agentManager.SendCommand(req.AgentID, &Command{
+                Type: "wireguard_delete_interface",
+                Payload: map[string]string{"interface_name": req.InterfaceName},
+            })
+            http.Error(w, "Database write failed", http.StatusInternalServerError)
+            return
+        }
+
+        // 6. Success - return to frontend
+        w.WriteHeader(http.StatusCreated)
+        json.NewEncoder(w).Encode(response)
+    } else {
+        http.Error(w, response.ErrorMessage, http.StatusInternalServerError)
+    }
+}
+```
+
+### 2. Agent Execution (System Commands)
+
+**Agent empfängt Command via WebSocket:**
+```go
+// cmd/agent/websocket_agent_commands.go
+func (a *Agent) handleWireGuardCreateInterface(cmd *Command) *CommandResponse {
+    var req CreateInterfaceRequest
+    if err := mapstructure.Decode(cmd.Payload, &req); err != nil {
+        return &CommandResponse{
+            CommandID: cmd.ID,
+            Success:   false,
+            Error:     fmt.Sprintf("Invalid payload: %v", err),
+        }
+    }
+
+    // 1. Generate WireGuard keys
+    privateKey, err := a.wireguardManager.GeneratePrivateKey()
+    if err != nil {
+        return errorResponse(cmd.ID, "Key generation failed", err)
+    }
+
+    // 2. Create config file
+    configPath := fmt.Sprintf("/etc/wireguard/%s.conf", req.InterfaceName)
+    config := generateConfig(req, privateKey)
+    if err := os.WriteFile(configPath, []byte(config), 0600); err != nil {
+        return errorResponse(cmd.ID, "Config write failed", err)
+    }
+
+    // 3. Start interface with wg-quick
+    wgCmd := exec.Command("wg-quick", "up", req.InterfaceName)
+    if output, err := wgCmd.CombinedOutput(); err != nil {
+        os.Remove(configPath)  // Cleanup
+        return errorResponse(cmd.ID, "wg-quick up failed", err, string(output))
+    }
+
+    // 4. Apply iptables rules based on interface type
+    if err := a.applyFirewallRules(req); err != nil {
+        // Rollback: Stop interface
+        exec.Command("wg-quick", "down", req.InterfaceName).Run()
+        os.Remove(configPath)
+        return errorResponse(cmd.ID, "Firewall rules failed", err)
+    }
+
+    // 5. Enable systemd service
+    systemdCmd := exec.Command("systemctl", "enable", fmt.Sprintf("wg-quick@%s", req.InterfaceName))
+    if err := systemdCmd.Run(); err != nil {
+        return errorResponse(cmd.ID, "systemd enable failed", err)
+    }
+
+    // 6. SUCCESS - Return interface details
+    return &CommandResponse{
+        CommandID: cmd.ID,
+        Success:   true,
+        Data: map[string]interface{}{
+            "interface_name": req.InterfaceName,
+            "public_key":     derivePublicKey(privateKey),
+            "listen_port":    req.ListenPort,
+            "status":         "active",
+        },
+    }
+}
+```
+
+**Type-spezifische Firewall Rules:**
+```go
+func (a *Agent) applyFirewallRules(req CreateInterfaceRequest) error {
+    switch req.InterfaceType {
+    case "server":
+        // Full-tunnel server: IPv4 MASQUERADE
+        return a.firewallManager.ApplyServerRules(req.InterfaceName, req.OutboundInterface)
+
+    case "routing":
+        // Site-to-Site routing: No IPv4 NAT, only IPv6 NAT
+        return a.firewallManager.ApplyRoutingRules(req.InterfaceName, req.Networks)
+
+    case "overlay":
+        // Overlay network: No NAT, only FORWARD rules
+        return a.firewallManager.ApplyOverlayRules(req.InterfaceName)
+
+    default:
+        return fmt.Errorf("unknown interface type: %s", req.InterfaceType)
+    }
+}
+```
+
+### 3. Response Flow (Agent → Gateway → Database → Frontend)
+
+**Agent sendet Response via WebSocket:**
+```go
+// cmd/agent/websocket_agent_connection.go
+func (a *Agent) sendCommandResponse(response *CommandResponse) error {
+    message := &WebSocketMessage{
+        Type:      "command_response",
+        Timestamp: time.Now(),
+        Data:      response,
+    }
+    return a.conn.WriteJSON(message)
+}
+```
+
+**Gateway empfängt Response:**
+```go
+// cmd/gateway/agent_manager.go
+func (am *AgentManager) handleCommandResponse(agentID string, response *CommandResponse) {
+    // 1. Find waiting request
+    if req, ok := am.pendingCommands.Load(response.CommandID); ok {
+        responseChan := req.(chan *CommandResponse)
+        responseChan <- response  // Unblock SendCommandWithTimeout
+        am.pendingCommands.Delete(response.CommandID)
+    }
+
+    // 2. Store in audit log (Gateway writes to DB)
+    if err := am.db.CreateAuditLog(context.Background(), &AuditLog{
+        CommandID:   response.CommandID,
+        AgentID:     agentID,
+        Success:     response.Success,
+        ErrorMsg:    response.Error,
+        ExecutedAt:  time.Now(),
+    }); err != nil {
+        log.Printf("Failed to write audit log: %v", err)
+    }
+}
+```
+
+### 4. Enterprise C&C Enhancements (REQUIRED)
+
+**Aktuelle Gaps für Production-Ready WireGuard Management:**
+
+| Feature | Status | Priority | Effort |
+|---------|--------|----------|--------|
+| Command Acknowledgment Protocol | ❌ Missing | HIGH | 2 days |
+| Per-Command Timeouts (30s-5min) | ⚠️ Partial | HIGH | 1 day |
+| Automatic Rollback Framework | ❌ Missing | HIGH | 3 days |
+| Structured Audit Logging | ⚠️ Partial | HIGH | 2 days |
+| Command Rate Limiting | ❌ Missing | MEDIUM | 1 day |
+| Dead Letter Queue | ❌ Missing | MEDIUM | 2 days |
+| Command Replay Protection | ❌ Missing | HIGH | 1 day |
+
+**Command Acknowledgment Protocol (Implementation Required):**
+```go
+// Enhanced command flow with ACK
+type CommandState string
+const (
+    CommandStatePending    CommandState = "pending"     // Sent to agent
+    CommandStateReceived   CommandState = "received"    // Agent ACKed receipt
+    CommandStateExecuting  CommandState = "executing"   // Agent started execution
+    CommandStateCompleted  CommandState = "completed"   // Agent finished successfully
+    CommandStateFailed     CommandState = "failed"      // Agent encountered error
+    CommandStateTimedOut   CommandState = "timed_out"   // No response within timeout
+)
+
+type CommandTracking struct {
+    CommandID    string
+    State        CommandState
+    SentAt       time.Time
+    ReceivedAt   *time.Time
+    ExecutingAt  *time.Time
+    CompletedAt  *time.Time
+    Timeout      time.Duration
+}
+```
+
+**Rollback Framework (Implementation Required):**
+```go
+type RollbackHandler interface {
+    // Define rollback actions for each command type
+    Rollback(ctx context.Context, originalCommand *Command) error
+}
+
+// Example: WireGuard interface creation rollback
+type WireGuardCreateRollback struct {
+    interfaceName string
+    configPath    string
+}
+
+func (r *WireGuardCreateRollback) Rollback(ctx context.Context, cmd *Command) error {
+    // 1. Stop interface
+    exec.Command("wg-quick", "down", r.interfaceName).Run()
+
+    // 2. Disable systemd service
+    exec.Command("systemctl", "disable", fmt.Sprintf("wg-quick@%s", r.interfaceName)).Run()
+
+    // 3. Remove config file
+    os.Remove(r.configPath)
+
+    // 4. Remove iptables rules
+    // ... cleanup firewall rules
+
+    return nil
+}
+```
+
+### 5. Security Considerations
+
+**WebSocket Communication:**
+- ✅ TLS 1.3 encryption (implemented)
+- ✅ mTLS support available (optional)
+- ✅ JWT authentication for agent connections
+- ❌ Command signing (not implemented - SHOULD ADD)
+- ❌ Replay attack prevention (not implemented - SHOULD ADD)
+
+**Database Write Isolation:**
+- ✅ **ONLY Gateway writes to database** (enforced)
+- ✅ Agent has no database credentials
+- ✅ Agent cannot bypass Gateway
+- ✅ Single point of audit control
+
+**Command Validation:**
+- ✅ Input sanitization in Gateway (basic)
+- ⚠️ Interface name validation (needs enhancement)
+- ⚠️ Network address validation (needs enhancement)
+- ❌ Command authorization (RBAC not implemented)
 
 ---
 
@@ -1175,6 +1509,164 @@ export default {
 - User guide mit configuration examples
 - Developer API documentation
 - Security validation report
+
+---
+
+### Phase 6: Enterprise C&C Enhancements (12 Tage - HIGH PRIORITY)
+**Ziel:** Production-Ready Command & Control für WireGuard Management
+
+**KRITISCH:** Diese Phase muss implementiert werden, bevor WireGuard Interface Management in Production geht!
+
+#### Phase 6.1: Command Acknowledgment Protocol (2 Tage)
+**Tasks:**
+1. Implementiere CommandState enum (pending/received/executing/completed/failed/timed_out)
+2. Erstelle CommandTracking entity mit state transitions
+3. Update Agent: Send ACK messages für received/executing/completed
+4. Update Gateway: Track command state in memory und database
+5. Frontend: Display command execution status in real-time
+
+**Files:**
+- `internal/gateway/domain/entities/command_tracking.go` (NEW - 150 lines)
+- `cmd/agent/websocket_agent_commands.go` (UPDATE - +80 lines)
+- `cmd/gateway/agent_manager.go` (UPDATE - +120 lines)
+- `database/migrations/XXX_add_command_tracking.sql` (NEW)
+
+**Deliverables:**
+- Real-time command state tracking
+- Database persistence of command history
+- Frontend shows "Executing...", "Completed", "Failed" states
+
+#### Phase 6.2: Per-Command Timeouts & Cleanup (1 Tag)
+**Tasks:**
+1. Implementiere command-specific timeouts (WireGuard create: 30s, restart: 10s, etc.)
+2. Timeout cleanup goroutine im Gateway
+3. Automatic rollback trigger on timeout
+4. Metrics für timed-out commands
+
+**Files:**
+- `cmd/gateway/agent_manager.go` (UPDATE - +60 lines)
+- `cmd/gateway/command_timeout_monitor.go` (NEW - 100 lines)
+
+**Deliverables:**
+- No hanging commands
+- Automatic cleanup on timeout
+- Prometheus metrics: `commands_timed_out_total`
+
+#### Phase 6.3: Automatic Rollback Framework (3 Tage)
+**Tasks:**
+1. Erstelle RollbackHandler interface
+2. Implementiere WireGuardCreateRollback, WireGuardDeleteRollback, etc.
+3. Rollback registry im Gateway
+4. Automatic rollback on command failure
+5. Manual rollback API endpoint
+6. Rollback audit logging
+
+**Files:**
+- `internal/gateway/domain/rollback/rollback_handler.go` (NEW - 80 lines)
+- `internal/gateway/domain/rollback/wireguard_rollbacks.go` (NEW - 200 lines)
+- `cmd/gateway/rollback_manager.go` (NEW - 150 lines)
+- `cmd/gateway/rollback_api.go` (NEW - 100 lines)
+
+**Deliverables:**
+- Automatic rollback on failure
+- Manual rollback via API
+- Rollback success rate tracking
+- Audit trail of rollback operations
+
+#### Phase 6.4: Structured Audit Logging (2 Tage)
+**Tasks:**
+1. Database schema für command_audit_log table
+2. Log all commands mit: command_id, agent_id, command_type, payload, user_id, ip_address
+3. Log all responses mit: success, error_message, executed_at, duration
+4. Query API für audit log (filter by agent, command type, date range, success/failure)
+5. Frontend audit log viewer
+
+**Files:**
+- `database/migrations/XXX_create_command_audit_log.sql` (NEW)
+- `internal/gateway/infrastructure/persistence/audit_log_repository.go` (NEW - 200 lines)
+- `cmd/gateway/audit_log_api.go` (NEW - 150 lines)
+- `frontend/src/views/audit/CommandAuditLog.vue` (NEW - 300 lines)
+
+**Deliverables:**
+- Complete audit trail of all WireGuard commands
+- Query interface für compliance reports
+- SOC2/ISO27001 compliant logging
+- Retention policy implementation (configurable, default 90 days)
+
+#### Phase 6.5: Command Rate Limiting (1 Tag)
+**Tasks:**
+1. Per-agent rate limiting (max 10 commands/minute)
+2. Per-user rate limiting (max 50 commands/minute)
+3. Global rate limiting (max 500 commands/minute)
+4. Rate limit exceeded error handling
+5. Prometheus metrics für rate limit hits
+
+**Files:**
+- `cmd/gateway/rate_limiter.go` (NEW - 120 lines)
+- `cmd/gateway/agent_manager.go` (UPDATE - +40 lines)
+
+**Deliverables:**
+- Protection against command flooding
+- Per-agent/user/global limits
+- Graceful error messages on rate limit
+- Metrics: `commands_rate_limited_total`
+
+#### Phase 6.6: Dead Letter Queue (2 Tage)
+**Tasks:**
+1. Database table für failed_commands mit retry count
+2. Background worker für DLQ processing
+3. Exponential backoff retry (1min, 5min, 15min, 30min, 1h)
+4. Max retry count: 5
+5. Manual retry trigger via API
+6. DLQ monitoring dashboard
+
+**Files:**
+- `database/migrations/XXX_create_dead_letter_queue.sql` (NEW)
+- `cmd/gateway/dlq_processor.go` (NEW - 250 lines)
+- `cmd/gateway/dlq_api.go` (NEW - 100 lines)
+- `frontend/src/views/monitoring/DeadLetterQueue.vue` (NEW - 200 lines)
+
+**Deliverables:**
+- Automatic retry of failed commands
+- Manual intervention for stuck commands
+- DLQ size monitoring and alerting
+- Prevention of lost commands
+
+#### Phase 6.7: Command Replay Protection (1 Tag)
+**Tasks:**
+1. Generate unique nonce per command
+2. Store nonce in Redis mit TTL (5 minutes)
+3. Reject duplicate command_id within TTL window
+4. Metrics für replay attempts
+
+**Files:**
+- `cmd/gateway/command_deduplication.go` (NEW - 80 lines)
+- `cmd/gateway/agent_manager.go` (UPDATE - +30 lines)
+
+**Deliverables:**
+- Protection against replay attacks
+- Idempotent command execution
+- Security metrics: `commands_replayed_total`
+
+---
+
+**Phase 6 Summary:**
+- **Total Effort:** 12 Tage
+- **Team Size:** 1-2 Engineers
+- **Dependencies:** Phases 1-5 müssen completed sein
+- **Testing:** Integration tests für alle C&C features
+- **Documentation:** Enterprise C&C architecture guide
+
+**Phase 6 Success Criteria:**
+- ✅ All commands tracked with state transitions
+- ✅ No hanging commands (timeout + cleanup)
+- ✅ Automatic rollback on failure
+- ✅ Complete audit trail for compliance
+- ✅ Rate limiting protects against abuse
+- ✅ DLQ prevents lost commands
+- ✅ Replay protection implemented
+
+**OHNE PHASE 6 SOLLTE WIREGUARD MANAGEMENT NICHT IN PRODUCTION GEHEN!**
 
 ---
 
