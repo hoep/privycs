@@ -1,0 +1,519 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// RouteEntry represents a single route in the kernel routing table
+type RouteEntry struct {
+	DestinationCIDR string `json:"destination_cidr"`
+	Gateway         string `json:"gateway"`
+	Metric          int    `json:"metric"`
+	Interface       string `json:"interface_name"`
+	RoutingTableID  int    `json:"routing_table_id"`
+}
+
+// AgentRouteExpanded represents a route from Gateway (matches Gateway's struct)
+type AgentRouteExpanded struct {
+	RouteTemplateID     string    `json:"route_template_id"`
+	TemplateName        string    `json:"template_name"`
+	DestinationCIDR     string    `json:"destination_cidr"`
+	DestinationName     string    `json:"destination_name"`
+	Gateway             *string   `json:"gateway"`
+	Metric              int       `json:"metric"`
+	InterfaceName       *string   `json:"interface_name"`
+	RoutingTableID      int       `json:"routing_table_id"`
+	FailoverEnabled     bool      `json:"failover_enabled"`
+	FailoverGateway     *string   `json:"failover_gateway"`
+	HealthCheckEnabled  bool      `json:"health_check_enabled"`
+	HealthCheckInterval int       `json:"health_check_interval"`
+	HealthCheckTimeout  int       `json:"health_check_timeout"`
+	AssignmentID        string    `json:"assignment_id"`
+	TargetType          string    `json:"target_type"`
+	AssignmentEnabled   bool      `json:"assignment_enabled"`
+	AssignmentCreatedAt time.Time `json:"assignment_created_at"`
+	NetworkType         *string   `json:"network_type"`
+	Location            *string   `json:"location"`
+}
+
+// RouteDelta represents changes to be applied to kernel routing table
+type RouteDelta struct {
+	RoutesToAdd    []AgentRouteExpanded `json:"routes_to_add"`
+	RoutesToRemove []RouteEntry         `json:"routes_to_remove"`
+	RoutesToUpdate []AgentRouteExpanded `json:"routes_to_update"`
+}
+
+// handleRoutingSync processes routing synchronization from Gateway
+// This is the primary handler for event-driven routing configuration
+func (w *WebSocketAgent) handleRoutingSync(msg GatewayMessage) {
+	logger.Info("Received routing sync from Gateway")
+
+	// Parse routes from message
+	routesData, ok := msg.Data["routes"].([]interface{})
+	if !ok {
+		logger.Error("Invalid routing sync message - routes field missing or invalid")
+		w.sendRoutingSyncResponse(false, 0, 0, "Invalid routes data format")
+		return
+	}
+
+	// Convert to AgentRouteExpanded structs
+	desiredRoutes := []AgentRouteExpanded{}
+	for _, routeData := range routesData {
+		routeJSON, err := json.Marshal(routeData)
+		if err != nil {
+			logger.Warning("Failed to marshal route data: %v", err)
+			continue
+		}
+
+		var route AgentRouteExpanded
+		if err := json.Unmarshal(routeJSON, &route); err != nil {
+			logger.Warning("Failed to unmarshal route: %v", err)
+			continue
+		}
+
+		desiredRoutes = append(desiredRoutes, route)
+	}
+
+	logger.Info("Parsed %d routes from Gateway", len(desiredRoutes))
+
+	// Get current kernel routing state
+	currentRoutes, err := w.getCurrentKernelRoutes()
+	if err != nil {
+		logger.Error("Failed to query kernel routing table: %v", err)
+		w.sendRoutingSyncResponse(false, 0, 0, fmt.Sprintf("Failed to query kernel routes: %v", err))
+		return
+	}
+
+	logger.Debug("Current kernel routing table has %d routes", len(currentRoutes))
+
+	// Calculate delta between desired and actual state
+	delta := w.calculateRouteDelta(desiredRoutes, currentRoutes)
+
+	logger.Info("Routing delta calculated - Add: %d, Remove: %d, Update: %d",
+		len(delta.RoutesToAdd), len(delta.RoutesToRemove), len(delta.RoutesToUpdate))
+
+	// Apply routing changes atomically
+	appliedCount, removedCount, err := w.applyRoutingChanges(delta)
+	if err != nil {
+		logger.Error("Failed to apply routing changes: %v", err)
+		w.sendRoutingSyncResponse(false, appliedCount, removedCount, fmt.Sprintf("Failed to apply routes: %v", err))
+		return
+	}
+
+	logger.Info("Routing sync completed successfully - Applied: %d, Removed: %d", appliedCount, removedCount)
+
+	// Send success response to Gateway
+	w.sendRoutingSyncResponse(true, appliedCount, removedCount, "")
+}
+
+// sendRoutingSyncResponse sends routing sync acknowledgment to Gateway
+func (w *WebSocketAgent) sendRoutingSyncResponse(success bool, appliedCount int, removedCount int, errorMsg string) {
+	response := GatewayMessage{
+		Type:      "routing_sync",
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"success":        success,
+			"applied_count":  appliedCount,
+			"removed_count":  removedCount,
+			"error":          errorMsg,
+			"timestamp":      time.Now().Unix(),
+		},
+	}
+
+	if err := w.sendMessage(response); err != nil {
+		logger.Error("Failed to send routing sync response to Gateway: %v", err)
+	}
+}
+
+// getCurrentKernelRoutes queries kernel routing table using ip route show
+func (w *WebSocketAgent) getCurrentKernelRoutes() ([]RouteEntry, error) {
+	routes := []RouteEntry{}
+
+	// Query main routing table (table 254)
+	mainRoutes, err := w.getRoutesFromTable(254)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query main routing table: %w", err)
+	}
+	routes = append(routes, mainRoutes...)
+
+	// Query custom routing tables (0-252) if any exist
+	// For now, we focus on main table - custom tables can be added later
+	logger.Debug("Queried kernel routing table: %d routes found", len(routes))
+
+	return routes, nil
+}
+
+// getRoutesFromTable queries specific routing table by ID
+func (w *WebSocketAgent) getRoutesFromTable(tableID int) ([]RouteEntry, error) {
+	var cmd *exec.Cmd
+	if tableID == 254 {
+		// Main routing table (default)
+		cmd = exec.Command("ip", "route", "show")
+	} else {
+		// Custom routing table
+		cmd = exec.Command("ip", "route", "show", "table", strconv.Itoa(tableID))
+	}
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("ip route command failed: %w, output: %s", err, string(output))
+	}
+
+	return w.parseIPRouteOutput(string(output), tableID)
+}
+
+// parseIPRouteOutput parses output from ip route show command
+func (w *WebSocketAgent) parseIPRouteOutput(output string, tableID int) ([]RouteEntry, error) {
+	routes := []RouteEntry{}
+	lines := strings.Split(output, "\n")
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		route, err := w.parseRouteLine(line, tableID)
+		if err != nil {
+			logger.Warning("Failed to parse route line: %s - %v", line, err)
+			continue
+		}
+
+		routes = append(routes, route)
+	}
+
+	return routes, nil
+}
+
+// parseRouteLine parses a single line from ip route show output
+// Example formats:
+//   10.0.0.0/16 via 192.168.1.1 dev eth0 metric 100
+//   192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.2 metric 100
+//   default via 192.168.1.1 dev eth0 metric 100
+func (w *WebSocketAgent) parseRouteLine(line string, tableID int) (RouteEntry, error) {
+	fields := strings.Fields(line)
+	if len(fields) < 2 {
+		return RouteEntry{}, fmt.Errorf("invalid route format: %s", line)
+	}
+
+	route := RouteEntry{
+		RoutingTableID: tableID,
+		Metric:         0, // Default metric if not specified
+	}
+
+	// Parse destination (first field)
+	destination := fields[0]
+	if destination == "default" {
+		route.DestinationCIDR = "0.0.0.0/0"
+	} else {
+		// Ensure CIDR format
+		if !strings.Contains(destination, "/") {
+			destination += "/32"
+		}
+		route.DestinationCIDR = destination
+	}
+
+	// Parse remaining fields
+	for i := 1; i < len(fields); i++ {
+		switch fields[i] {
+		case "via":
+			if i+1 < len(fields) {
+				route.Gateway = fields[i+1]
+				i++
+			}
+		case "dev":
+			if i+1 < len(fields) {
+				route.Interface = fields[i+1]
+				i++
+			}
+		case "metric":
+			if i+1 < len(fields) {
+				if metric, err := strconv.Atoi(fields[i+1]); err == nil {
+					route.Metric = metric
+				}
+				i++
+			}
+		}
+	}
+
+	return route, nil
+}
+
+// calculateRouteDelta compares desired routes from Gateway with current kernel routes
+func (w *WebSocketAgent) calculateRouteDelta(desiredRoutes []AgentRouteExpanded, currentRoutes []RouteEntry) RouteDelta {
+	delta := RouteDelta{
+		RoutesToAdd:    []AgentRouteExpanded{},
+		RoutesToRemove: []RouteEntry{},
+		RoutesToUpdate: []AgentRouteExpanded{},
+	}
+
+	// Build map of current routes for efficient lookup
+	currentRoutesMap := make(map[string]RouteEntry)
+	for _, route := range currentRoutes {
+		key := w.getRouteKey(route.DestinationCIDR, route.RoutingTableID)
+		currentRoutesMap[key] = route
+	}
+
+	// Check which desired routes need to be added or updated
+	for _, desiredRoute := range desiredRoutes {
+		key := w.getRouteKey(desiredRoute.DestinationCIDR, desiredRoute.RoutingTableID)
+		currentRoute, exists := currentRoutesMap[key]
+
+		if !exists {
+			// Route doesn't exist - needs to be added
+			delta.RoutesToAdd = append(delta.RoutesToAdd, desiredRoute)
+		} else {
+			// Route exists - check if update is needed
+			if w.routeNeedsUpdate(desiredRoute, currentRoute) {
+				delta.RoutesToUpdate = append(delta.RoutesToUpdate, desiredRoute)
+			}
+			// Mark as processed
+			delete(currentRoutesMap, key)
+		}
+	}
+
+	// Remaining routes in currentRoutesMap need to be removed
+	// IMPORTANT: Only remove routes that match our management pattern
+	// Don't touch system routes (local, link-local, etc.)
+	for _, route := range currentRoutesMap {
+		if w.isManageableRoute(route) {
+			delta.RoutesToRemove = append(delta.RoutesToRemove, route)
+		}
+	}
+
+	return delta
+}
+
+// getRouteKey generates unique key for route identification
+func (w *WebSocketAgent) getRouteKey(destinationCIDR string, tableID int) string {
+	return fmt.Sprintf("%s@table%d", destinationCIDR, tableID)
+}
+
+// routeNeedsUpdate checks if route parameters differ
+func (w *WebSocketAgent) routeNeedsUpdate(desired AgentRouteExpanded, current RouteEntry) bool {
+	// Check gateway
+	if desired.Gateway != nil && *desired.Gateway != current.Gateway {
+		return true
+	}
+
+	// Check interface
+	if desired.InterfaceName != nil && *desired.InterfaceName != current.Interface {
+		return true
+	}
+
+	// Check metric
+	if desired.Metric != current.Metric {
+		return true
+	}
+
+	return false
+}
+
+// isManageableRoute checks if route is managed by Privycs (safe to remove)
+// System routes (local, link-local, broadcast) are not touched
+func (w *WebSocketAgent) isManageableRoute(route RouteEntry) bool {
+	// Don't remove default route
+	if route.DestinationCIDR == "0.0.0.0/0" {
+		return false
+	}
+
+	// Don't remove link-local routes (169.254.0.0/16)
+	if strings.HasPrefix(route.DestinationCIDR, "169.254.") {
+		return false
+	}
+
+	// Don't remove localhost routes (127.0.0.0/8)
+	if strings.HasPrefix(route.DestinationCIDR, "127.") {
+		return false
+	}
+
+	// Don't remove routes without gateway (local network routes)
+	if route.Gateway == "" {
+		return false
+	}
+
+	return true
+}
+
+// applyRoutingChanges applies routing delta to kernel routing table
+func (w *WebSocketAgent) applyRoutingChanges(delta RouteDelta) (int, int, error) {
+	appliedCount := 0
+	removedCount := 0
+
+	// Remove obsolete routes first
+	for _, route := range delta.RoutesToRemove {
+		if err := w.removeRoute(route); err != nil {
+			logger.Warning("Failed to remove route %s: %v", route.DestinationCIDR, err)
+			// Continue with other routes - don't fail entire sync
+		} else {
+			removedCount++
+			logger.Debug("Removed route: %s via %s", route.DestinationCIDR, route.Gateway)
+		}
+	}
+
+	// Update existing routes (remove + add pattern for atomic update)
+	for _, route := range delta.RoutesToUpdate {
+		// Remove old route
+		oldRoute := RouteEntry{
+			DestinationCIDR: route.DestinationCIDR,
+			RoutingTableID:  route.RoutingTableID,
+		}
+		if err := w.removeRoute(oldRoute); err != nil {
+			logger.Warning("Failed to remove old route during update %s: %v", route.DestinationCIDR, err)
+		}
+
+		// Add new route
+		if err := w.addRoute(route); err != nil {
+			logger.Warning("Failed to add updated route %s: %v", route.DestinationCIDR, err)
+		} else {
+			appliedCount++
+			logger.Debug("Updated route: %s via %s", route.DestinationCIDR, w.stringOrDefault(route.Gateway, "N/A"))
+		}
+	}
+
+	// Add new routes
+	for _, route := range delta.RoutesToAdd {
+		if err := w.addRoute(route); err != nil {
+			logger.Warning("Failed to add route %s: %v", route.DestinationCIDR, err)
+		} else {
+			appliedCount++
+			logger.Debug("Added route: %s via %s", route.DestinationCIDR, w.stringOrDefault(route.Gateway, "N/A"))
+		}
+	}
+
+	logger.Info("Routing changes applied - Success: %d added, %d removed", appliedCount, removedCount)
+	return appliedCount, removedCount, nil
+}
+
+// addRoute adds route to kernel routing table using ip route add
+func (w *WebSocketAgent) addRoute(route AgentRouteExpanded) error {
+	args := []string{"route", "add", route.DestinationCIDR}
+
+	// Add gateway if specified
+	if route.Gateway != nil && *route.Gateway != "" {
+		args = append(args, "via", *route.Gateway)
+	}
+
+	// Add interface if specified
+	if route.InterfaceName != nil && *route.InterfaceName != "" {
+		args = append(args, "dev", *route.InterfaceName)
+	}
+
+	// Add metric
+	if route.Metric > 0 {
+		args = append(args, "metric", strconv.Itoa(route.Metric))
+	}
+
+	// Add routing table ID if not main table
+	if route.RoutingTableID != 254 {
+		args = append(args, "table", strconv.Itoa(route.RoutingTableID))
+	}
+
+	// Execute ip route add command with sudo
+	cmd := exec.Command("sudo", append([]string{"ip"}, args...)...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("ip route add failed: %w, output: %s", err, string(output))
+	}
+
+	return nil
+}
+
+// removeRoute removes route from kernel routing table using ip route del
+func (w *WebSocketAgent) removeRoute(route RouteEntry) error {
+	args := []string{"route", "del", route.DestinationCIDR}
+
+	// Add routing table ID if not main table
+	if route.RoutingTableID != 254 {
+		args = append(args, "table", strconv.Itoa(route.RoutingTableID))
+	}
+
+	// Execute ip route del command with sudo
+	cmd := exec.Command("sudo", append([]string{"ip"}, args...)...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		// Ignore "No such process" errors (route already removed)
+		if strings.Contains(string(output), "No such process") {
+			return nil
+		}
+		return fmt.Errorf("ip route del failed: %w, output: %s", err, string(output))
+	}
+
+	return nil
+}
+
+// stringOrDefault returns string value or default if nil
+func (w *WebSocketAgent) stringOrDefault(s *string, defaultValue string) string {
+	if s == nil {
+		return defaultValue
+	}
+	return *s
+}
+
+// ============================================================================
+// ROUTE DISCOVERY AND REPORTING TO GATEWAY
+// ============================================================================
+
+// discoverAndReportRoutes collects current kernel routes and sends them to Gateway
+// This enables the Gateway to display actual system routes in the UI
+func (w *WebSocketAgent) discoverAndReportRoutes() error {
+	logger.Debug("Starting route discovery...")
+
+	// Get current kernel routes
+	routes, err := w.getCurrentKernelRoutes()
+	if err != nil {
+		return fmt.Errorf("failed to get current routes: %w", err)
+	}
+
+	logger.Info("Discovered %d routes from kernel routing table", len(routes))
+
+	// Send routes to Gateway
+	return w.sendRoutesToGateway(routes)
+}
+
+// sendRoutesToGateway sends current routes to Gateway via WebSocket
+func (w *WebSocketAgent) sendRoutesToGateway(routes []RouteEntry) error {
+	msg := GatewayMessage{
+		Type:    "route_discovery",
+		AgentID: w.config.AgentID,
+		Data: map[string]interface{}{
+			"routes": routes,
+			"count":  len(routes),
+		},
+	}
+
+	if err := w.sendMessage(msg); err != nil {
+		return fmt.Errorf("failed to send routes to Gateway: %w", err)
+	}
+
+	logger.Debug("Sent %d routes to Gateway", len(routes))
+	return nil
+}
+
+// startRouteDiscoveryLoop starts periodic route discovery and reporting
+func (w *WebSocketAgent) startRouteDiscoveryLoop(interval time.Duration) {
+	logger.Info("Starting route discovery loop with interval: %v", interval)
+
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	// Initial discovery immediately
+	if err := w.discoverAndReportRoutes(); err != nil {
+		logger.Warning("Initial route discovery failed: %v", err)
+	}
+
+	// Periodic discovery
+	for range ticker.C {
+		if err := w.discoverAndReportRoutes(); err != nil {
+			logger.Warning("Route discovery failed: %v", err)
+		}
+	}
+}

@@ -163,6 +163,15 @@ const routes: RouteRecordRaw[] = [
         ]
       },
       {
+        path: 'routing',
+        name: 'server-routing',
+        component: () => import('@/views/servers/tabs/ServerRoutingTab.vue'),
+        meta: {
+          requiresAuth: true,
+          title: 'Server Routing'
+        }
+      },
+      {
         path: 'monitoring',
         name: 'server-monitoring',
         component: () => import('@/views/servers/tabs/ServerMonitoringTab.vue'),
@@ -240,6 +249,50 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       title: 'Security Alerts'
+    }
+  },
+  // Connectivity (Routing Architecture)
+  {
+    path: '/connectivity',
+    redirect: '/connectivity/networks',
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/connectivity/networks',
+    name: 'Networks',
+    component: () => import('@/views/connectivity/NetworksView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Networks'
+    }
+  },
+  {
+    path: '/connectivity/templates',
+    name: 'RouteTemplates',
+    component: () => import('@/views/connectivity/RouteTemplatesView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Route Templates'
+    }
+  },
+  {
+    path: '/connectivity/groups',
+    name: 'AgentGroups',
+    component: () => import('@/views/connectivity/AgentGroupsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Agent Groups'
+    }
+  },
+  {
+    path: '/connectivity/assignments',
+    name: 'RouteAssignments',
+    component: () => import('@/views/connectivity/RouteAssignmentsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Route Assignments'
     }
   },
   // Settings (Unified Settings)

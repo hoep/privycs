@@ -70,6 +70,10 @@ func (w *WebSocketAgent) connect() error {
 	// Start message handler
 	go w.messageHandler()
 
+	log.Println("DEBUG: connect() - Sending route discovery...")
+	// Send route discovery to Gateway (discover existing kernel routes)
+	go w.discoverAndSendRoutes()
+
 	log.Println("DEBUG: connect() COMPLETED successfully")
 	return nil
 }
@@ -160,6 +164,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleSuricataConfigUpdate(msg)
 		case "suricata_update_home_net":
 			w.handleSuricataUpdateHomeNet(msg)
+		case "routing_sync":
+			w.handleRoutingSync(msg)
 		default:
 			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
 		}

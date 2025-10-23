@@ -15,6 +15,7 @@ const (
 	MessageTypeError         = "error"
 	MessageTypeWireGuardSync = "wireguard_interface_sync"
 	MessageTypePeerTraffic   = "peer_traffic"
+	MessageTypeRoutingSync   = "routing_sync"
 )
 
 // GatewayMessage represents all WebSocket messages
@@ -74,4 +75,33 @@ type PeerTrafficMessage struct {
 	LastHandshake *time.Time `json:"last_handshake,omitempty"`
 	IsConnected   bool       `json:"is_connected"`
 	Timestamp     int64      `json:"timestamp"`
+}
+
+// RoutingSyncMessage represents routing configuration to sync to agent
+// Gateway pushes routes on agent connect (event-driven synchronization)
+type RoutingSyncMessage struct {
+	Routes    []RouteDefinition `json:"routes"`
+	SyncTime  int64             `json:"sync_time"`
+	RequestID string            `json:"request_id,omitempty"`
+}
+
+// RouteDefinition represents a single route to configure on agent
+type RouteDefinition struct {
+	DestinationCIDR string  `json:"destination_cidr"`
+	Gateway         *string `json:"gateway,omitempty"`
+	InterfaceName   *string `json:"interface_name,omitempty"`
+	Metric          *int    `json:"metric,omitempty"`
+	TemplateID      string  `json:"template_id"`
+	TemplateName    string  `json:"template_name"`
+	AssignmentID    string  `json:"assignment_id"`
+}
+
+// RoutingSyncResponse represents agent response after applying routes
+type RoutingSyncResponse struct {
+	Success      bool     `json:"success"`
+	AppliedCount int      `json:"applied_count"`
+	RemovedCount int      `json:"removed_count"`
+	FailedRoutes []string `json:"failed_routes,omitempty"`
+	Error        string   `json:"error,omitempty"`
+	RequestID    string   `json:"request_id,omitempty"`
 }

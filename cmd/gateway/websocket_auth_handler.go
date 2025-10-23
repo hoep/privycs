@@ -62,6 +62,9 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			time.Sleep(100 * time.Millisecond)
 			g.sendLogLevelConfig(agent)
 			g.sendSystemConfig(agent)
+			// Trigger routing sync after successful authentication
+			time.Sleep(50 * time.Millisecond)
+			g.sendRoutingSyncToAgent(agent)
 		}()
 	}
 }

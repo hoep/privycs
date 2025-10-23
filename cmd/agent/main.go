@@ -140,6 +140,10 @@ func (a *Agent) Start(ctx context.Context) error {
 				log.Printf("[DEBUG] Suricata not installed, reporter disabled")
 			}
 
+			// Start Route Discovery and Reporting
+			go a.wsAgent.startRouteDiscoveryLoop(60 * time.Second) // Report every 60 seconds
+			log.Printf("[INFO] Route discovery and reporting started (interval: 60s)")
+
 			// Ensure CrowdSec ipset infrastructure (if in ipset mode)
 			go a.wsAgent.ensureCrowdSecInfrastructure()
 		}

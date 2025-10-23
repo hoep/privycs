@@ -158,6 +158,7 @@ import {
   GlobeAltIcon,
   Bars3Icon,
   ChevronLeftIcon,
+  ArrowsRightLeftIcon,
 } from '@heroicons/vue/24/outline'
 
 // Props
@@ -370,6 +371,11 @@ const navigationItems = computed(() => [
     name: 'Access Control',
     to: '/access-control',
     icon: KeyIcon,
+  },
+  {
+    name: 'Connectivity',
+    to: '/connectivity',
+    icon: ArrowsRightLeftIcon,
   },
   {
     name: 'Security',

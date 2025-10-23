@@ -42,6 +42,12 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case MessageTypePeerTraffic:
 
 		g.handlePeerTraffic(agent, msg)
+	case MessageTypeRoutingSync:
+		// Agent sends routing_sync response after applying routes
+		g.handleRoutingSyncResponse(agent, msg)
+	case "route_discovery":
+		// Agent sends route discovery with existing kernel routes
+		g.handleRouteDiscovery(agent, msg)
 	case "interface_state_change":
 		g.handleInterfaceStateChange(agent, msg)
 	case "config_applied":
