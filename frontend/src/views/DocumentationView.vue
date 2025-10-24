@@ -5,12 +5,46 @@
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
           <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Documentation</h1>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
+              {{ currentMode === 'help' ? 'Hilfe' : 'Documentation' }}
+            </h1>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Comprehensive platform documentation and guides
+              {{ currentMode === 'help' ? 'Administrator-Anleitungen und Hilfe' : 'Technical platform documentation' }}
             </p>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Mode Tabs -->
+    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto px-6">
+        <nav class="flex space-x-8">
+          <button
+            @click="switchMode('help')"
+            :class="[
+              'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
+              currentMode === 'help'
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
+            ]"
+          >
+            <QuestionMarkCircleIcon class="h-5 w-5" />
+            <span>Hilfe (Deutsch)</span>
+          </button>
+          <button
+            @click="switchMode('docs')"
+            :class="[
+              'flex items-center space-x-2 py-4 px-1 border-b-2 text-sm font-medium transition-colors',
+              currentMode === 'docs'
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300'
+            ]"
+          >
+            <BookOpenIcon class="h-5 w-5" />
+            <span>Technical Docs</span>
+          </button>
+        </nav>
       </div>
     </div>
 
@@ -26,14 +60,14 @@
                 <input
                   v-model="searchQuery"
                   type="text"
-                  placeholder="Search documentation..."
+                  :placeholder="currentMode === 'help' ? 'Hilfe durchsuchen...' : 'Search documentation...'"
                   class="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
             </div>
 
             <!-- Document list -->
-            <nav class="p-2 max-h-[calc(100vh-200px)] overflow-y-auto">
+            <nav class="p-2 max-h-[calc(100vh-280px)] overflow-y-auto">
               <div v-for="doc in filteredDocuments" :key="doc.file" class="mb-1">
                 <button
                   @click="selectDocument(doc)"
@@ -45,7 +79,7 @@
                   ]"
                 >
                   <div class="flex items-center gap-2">
-                    <DocumentTextIcon class="h-4 w-4 flex-shrink-0" />
+                    <component :is="doc.icon || DocumentTextIcon" class="h-4 w-4 flex-shrink-0" />
                     <span class="truncate">{{ doc.title }}</span>
                   </div>
                   <p v-if="doc.description" class="mt-1 text-xs text-gray-500 dark:text-gray-400 truncate">
@@ -56,7 +90,7 @@
 
               <!-- No results -->
               <div v-if="filteredDocuments.length === 0" class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                No documentation found
+                {{ currentMode === 'help' ? 'Keine Hilfe gefunden' : 'No documentation found' }}
               </div>
             </nav>
           </div>
@@ -68,7 +102,9 @@
           <div v-if="loading" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-8">
             <div class="flex items-center justify-center">
               <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-              <span class="ml-3 text-gray-600 dark:text-gray-400">Loading documentation...</span>
+              <span class="ml-3 text-gray-600 dark:text-gray-400">
+                {{ currentMode === 'help' ? 'Hilfe wird geladen...' : 'Loading documentation...' }}
+              </span>
             </div>
           </div>
 
@@ -77,7 +113,9 @@
             <div class="flex items-center gap-3 text-red-600 dark:text-red-400">
               <ExclamationTriangleIcon class="h-6 w-6" />
               <div>
-                <p class="font-medium">Failed to load documentation</p>
+                <p class="font-medium">
+                  {{ currentMode === 'help' ? 'Fehler beim Laden der Hilfe' : 'Failed to load documentation' }}
+                </p>
                 <p class="text-sm mt-1">{{ error }}</p>
               </div>
             </div>
@@ -100,17 +138,22 @@
           <!-- Welcome state -->
           <div v-else class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-12">
             <div class="text-center">
-              <DocumentTextIcon class="mx-auto h-16 w-16 text-gray-400" />
-              <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">Welcome to Privycs Documentation</h3>
+              <component :is="currentMode === 'help' ? QuestionMarkCircleIcon : DocumentTextIcon" class="mx-auto h-16 w-16 text-gray-400" />
+              <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">
+                {{ currentMode === 'help' ? 'Willkommen zur Privycs Hilfe' : 'Welcome to Privycs Documentation' }}
+              </h3>
               <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
-                Select a document from the sidebar to view comprehensive guides, API references, and platform documentation.
+                {{ currentMode === 'help'
+                  ? 'Wählen Sie ein Hilfethema aus der Seitenleiste für detaillierte Anleitungen und Erklärungen.'
+                  : 'Select a document from the sidebar to view comprehensive technical guides and API references.'
+                }}
               </p>
               <button
-                @click="selectDocument(availableDocuments[0])"
+                @click="selectDocument(currentDocuments[0])"
                 class="mt-6 inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 <BookOpenIcon class="h-5 w-5 mr-2" />
-                Start with Platform Overview
+                {{ currentMode === 'help' ? 'Start: Willkommen' : 'Start with Platform Overview' }}
               </button>
             </div>
           </div>
@@ -126,7 +169,20 @@ import {
   DocumentTextIcon,
   MagnifyingGlassIcon,
   ExclamationTriangleIcon,
-  BookOpenIcon
+  BookOpenIcon,
+  QuestionMarkCircleIcon,
+  HomeIcon,
+  ChartBarIcon,
+  ServerIcon,
+  GlobeAltIcon,
+  UsersIcon,
+  ArrowsRightLeftIcon,
+  ShieldCheckIcon,
+  BellIcon,
+  UserGroupIcon,
+  Cog6ToothIcon,
+  WrenchScrewdriverIcon,
+  LightBulbIcon
 } from '@heroicons/vue/24/outline'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -135,10 +191,90 @@ interface DocumentItem {
   file: string
   title: string
   description: string
+  icon?: any
 }
 
-// Available documentation files
-const availableDocuments = ref<DocumentItem[]>([
+// Current mode: 'help' (German admin help) or 'docs' (English technical docs)
+const currentMode = ref<'help' | 'docs'>('help')
+
+// German Help Documents (Admin guides)
+const helpDocuments = ref<DocumentItem[]>([
+  {
+    file: '00_START.md',
+    title: 'Willkommen & Erste Schritte',
+    description: 'Einstieg in Privycs - Was kann das System',
+    icon: HomeIcon
+  },
+  {
+    file: '01_DASHBOARD.md',
+    title: 'Dashboard verstehen',
+    description: 'Metriken, Live-Status und Überwachung',
+    icon: ChartBarIcon
+  },
+  {
+    file: '02_SERVERS.md',
+    title: 'Server-Verwaltung',
+    description: 'Server hinzufügen, konfigurieren und überwachen',
+    icon: ServerIcon
+  },
+  {
+    file: '03_VPN_INTERFACES.md',
+    title: 'VPN-Schnittstellen',
+    description: 'WireGuard Interfaces erstellen und verwalten',
+    icon: GlobeAltIcon
+  },
+  {
+    file: '04_VPN_PEERS.md',
+    title: 'VPN-Clients (Peers)',
+    description: 'Clients verbinden und verwalten',
+    icon: UsersIcon
+  },
+  {
+    file: '05_ROUTING.md',
+    title: 'Netzwerk-Routing',
+    description: '4-Ebenen Routing-System erklärt',
+    icon: ArrowsRightLeftIcon
+  },
+  {
+    file: '06_SECURITY.md',
+    title: 'Sicherheit',
+    description: 'Bedrohungsüberwachung und Schutzmaßnahmen',
+    icon: ShieldCheckIcon
+  },
+  {
+    file: '07_ALERTS.md',
+    title: 'Benachrichtigungen',
+    description: 'Alerts verstehen und verwalten',
+    icon: BellIcon
+  },
+  {
+    file: '08_USERS.md',
+    title: 'Benutzerverwaltung',
+    description: 'Benutzer, Rollen und Berechtigungen',
+    icon: UserGroupIcon
+  },
+  {
+    file: '09_SETTINGS.md',
+    title: 'System-Einstellungen',
+    description: 'SSL, E-Mail, OAuth und Tools',
+    icon: Cog6ToothIcon
+  },
+  {
+    file: '10_TROUBLESHOOTING.md',
+    title: 'Problemlösung',
+    description: 'Häufige Probleme und Lösungen',
+    icon: WrenchScrewdriverIcon
+  },
+  {
+    file: '11_BEST_PRACTICES.md',
+    title: 'Best Practices',
+    description: 'Empfehlungen und Optimierungen',
+    icon: LightBulbIcon
+  }
+])
+
+// Technical Documentation (English developer docs)
+const technicalDocuments = ref<DocumentItem[]>([
   {
     file: 'INDEX.md',
     title: 'Documentation Index',
@@ -204,17 +340,25 @@ const loading = ref(false)
 const error = ref('')
 
 // Computed
+const currentDocuments = computed(() => {
+  return currentMode.value === 'help' ? helpDocuments.value : technicalDocuments.value
+})
+
 const filteredDocuments = computed(() => {
   if (!searchQuery.value.trim()) {
-    return availableDocuments.value
+    return currentDocuments.value
   }
 
   const query = searchQuery.value.toLowerCase()
-  return availableDocuments.value.filter(doc =>
+  return currentDocuments.value.filter(doc =>
     doc.title.toLowerCase().includes(query) ||
     doc.description.toLowerCase().includes(query) ||
     doc.file.toLowerCase().includes(query)
   )
+})
+
+const currentFolder = computed(() => {
+  return currentMode.value === 'help' ? 'help' : 'doku'
 })
 
 // Configure marked for better code highlighting
@@ -232,8 +376,8 @@ const loadDocument = async (doc: DocumentItem) => {
   markdownContent.value = ''
 
   try {
-    // Fetch the markdown file from the doku directory
-    const response = await fetch(`/doku/${doc.file}`)
+    // Fetch the markdown file from the correct folder
+    const response = await fetch(`/${currentFolder.value}/${doc.file}`)
 
     if (!response.ok) {
       throw new Error(`Failed to load document: ${response.statusText}`)
@@ -261,10 +405,25 @@ const selectDocument = (doc: DocumentItem) => {
   loadDocument(doc)
 }
 
-// Initialize - load INDEX by default
+// Switch between help and docs mode
+const switchMode = (mode: 'help' | 'docs') => {
+  currentMode.value = mode
+  searchQuery.value = ''
+  selectedDocument.value = null
+  markdownContent.value = ''
+
+  // Auto-load first document
+  if (currentDocuments.value.length > 0) {
+    selectDocument(currentDocuments.value[0])
+  }
+}
+
+// Initialize - load first help document by default
 onMounted(() => {
-  // Load INDEX.md as default
-  selectDocument(availableDocuments.value[0])
+  // Load first help document as default
+  if (helpDocuments.value.length > 0) {
+    selectDocument(helpDocuments.value[0])
+  }
 })
 </script>
 
