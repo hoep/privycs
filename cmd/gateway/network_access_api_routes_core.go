@@ -1,0 +1,297 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/gorilla/mux"
+)
+
+// NetworkAccessAPIHandler handles HTTP API requests for network access management
+type NetworkAccessAPIHandler struct {
+	repo       *NetworkAccessRepository
+	groupsRepo *UserGroupsRepository
+	peersRepo  *VPNPeersRepository
+}
+
+// NewNetworkAccessAPIHandler creates a new network access API handler
+func NewNetworkAccessAPIHandler(repo *NetworkAccessRepository, groupsRepo *UserGroupsRepository, peersRepo *VPNPeersRepository) *NetworkAccessAPIHandler {
+	return &NetworkAccessAPIHandler{
+		repo:       repo,
+		groupsRepo: groupsRepo,
+		peersRepo:  peersRepo,
+	}
+}
+
+// RegisterNetworkAccessRoutes registers all network access API routes
+func (h *NetworkAccessAPIHandler) RegisterNetworkAccessRoutes(router *mux.Router) {
+	// User network access routes
+	router.HandleFunc("/api/v1/users/{user_id}/network-access", h.GrantUserNetworkAccess).Methods("POST")
+	router.HandleFunc("/api/v1/users/{user_id}/network-access", h.ListUserNetworkAccess).Methods("GET")
+	router.HandleFunc("/api/v1/users/{user_id}/network-access/{network_id}", h.RevokeUserNetworkAccess).Methods("DELETE")
+	router.HandleFunc("/api/v1/users/{user_id}/network-access/{network_id}", h.CheckUserNetworkAccess).Methods("GET")
+	router.HandleFunc("/api/v1/users/{user_id}/network-access/combined", h.GetUserCombinedAccess).Methods("GET")
+
+	// Network users routes
+	router.HandleFunc("/api/v1/networks/{network_id}/users", h.ListNetworkUsers).Methods("GET")
+
+	// Bulk operations
+	router.HandleFunc("/api/v1/network-access/bulk-grant", h.BulkGrantNetworkAccess).Methods("POST")
+	router.HandleFunc("/api/v1/network-access/expiring", h.ListExpiringAccess).Methods("GET")
+
+	// Register other route modules
+	h.RegisterUserGroupsRoutes(router)
+	h.RegisterVPNPeersRoutes(router)
+}
+
+// GrantUserNetworkAccessRequest represents the request body for granting access
+type GrantUserNetworkAccessRequest struct {
+	NetworkID        string     `json:"network_id"`
+	AccessType       string     `json:"access_type"`
+	AllowedProtocols []string   `json:"allowed_protocols,omitempty"`
+	AllowedPorts     []int      `json:"allowed_ports,omitempty"`
+	DeniedPorts      []int      `json:"denied_ports,omitempty"`
+	Priority         int        `json:"priority,omitempty"`
+	StartsAt         *time.Time `json:"starts_at,omitempty"`
+	ExpiresAt        *time.Time `json:"expires_at,omitempty"`
+}
+
+// GrantUserNetworkAccess grants network access to a user
+func (h *NetworkAccessAPIHandler) GrantUserNetworkAccess(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	userID := vars["user_id"]
+
+	var req GrantUserNetworkAccessRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+
+	// Validate required fields
+	if req.NetworkID == "" {
+		respondWithError(w, http.StatusBadRequest, "network_id is required", nil)
+		return
+	}
+
+	if req.AccessType == "" {
+		respondWithError(w, http.StatusBadRequest, "access_type is required", nil)
+		return
+	}
+
+	// Get authenticated user from context (set by auth middleware)
+	authenticatedUserID := r.Context().Value("user_id")
+	var createdBy *string
+	if authenticatedUserID != nil {
+		userIDStr := authenticatedUserID.(string)
+		createdBy = &userIDStr
+	}
+
+	// Call repository
+	grantReq := &GrantNetworkAccessRequest{
+		UserID:           userID,
+		NetworkID:        req.NetworkID,
+		AccessType:       req.AccessType,
+		AllowedProtocols: req.AllowedProtocols,
+		AllowedPorts:     req.AllowedPorts,
+		DeniedPorts:      req.DeniedPorts,
+		Priority:         req.Priority,
+		StartsAt:         req.StartsAt,
+		ExpiresAt:        req.ExpiresAt,
+		CreatedBy:        createdBy,
+	}
+
+	access, err := h.repo.GrantNetworkAccess(r.Context(), grantReq)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to grant network access", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Network access granted successfully",
+		"data":    access,
+	})
+}
+
+// ListUserNetworkAccess lists all network access grants for a user
+func (h *NetworkAccessAPIHandler) ListUserNetworkAccess(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	userID := vars["user_id"]
+
+	accessList, err := h.repo.ListUserNetworkAccess(r.Context(), userID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to list user network access", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    accessList,
+		"count":   len(accessList),
+	})
+}
+
+// RevokeUserNetworkAccess revokes network access for a user
+func (h *NetworkAccessAPIHandler) RevokeUserNetworkAccess(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	userID := vars["user_id"]
+	networkID := vars["network_id"]
+
+	err := h.repo.RevokeNetworkAccess(r.Context(), userID, networkID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to revoke network access", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Network access revoked successfully",
+	})
+}
+
+// CheckUserNetworkAccess checks if a user has access to a network
+func (h *NetworkAccessAPIHandler) CheckUserNetworkAccess(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	userID := vars["user_id"]
+	networkID := vars["network_id"]
+
+	hasAccess, access, err := h.repo.CheckUserCanAccessNetwork(r.Context(), userID, networkID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to check network access", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success":    true,
+		"has_access": hasAccess,
+		"data":       access,
+	})
+}
+
+// GetUserCombinedAccess gets combined access (direct + group-based) for a user
+func (h *NetworkAccessAPIHandler) GetUserCombinedAccess(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	userID := vars["user_id"]
+
+	accessList, err := h.groupsRepo.GetUserCombinedNetworkAccess(r.Context(), userID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to get combined network access", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    accessList,
+		"count":   len(accessList),
+	})
+}
+
+// ListNetworkUsers lists all users with access to a network
+func (h *NetworkAccessAPIHandler) ListNetworkUsers(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	networkID := vars["network_id"]
+
+	userList, err := h.repo.ListNetworkUsers(r.Context(), networkID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to list network users", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    userList,
+		"count":   len(userList),
+	})
+}
+
+// BulkGrantNetworkAccessRequest represents the request for bulk granting access
+type BulkGrantNetworkAccessRequest struct {
+	UserIDs    []string `json:"user_ids"`
+	NetworkID  string   `json:"network_id"`
+	AccessType string   `json:"access_type"`
+}
+
+// BulkGrantNetworkAccess grants network access to multiple users
+func (h *NetworkAccessAPIHandler) BulkGrantNetworkAccess(w http.ResponseWriter, r *http.Request) {
+	var req BulkGrantNetworkAccessRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+
+	// Validate
+	if len(req.UserIDs) == 0 {
+		respondWithError(w, http.StatusBadRequest, "user_ids is required and must not be empty", nil)
+		return
+	}
+
+	if req.NetworkID == "" {
+		respondWithError(w, http.StatusBadRequest, "network_id is required", nil)
+		return
+	}
+
+	if req.AccessType == "" {
+		respondWithError(w, http.StatusBadRequest, "access_type is required", nil)
+		return
+	}
+
+	// Get authenticated user
+	authenticatedUserID := r.Context().Value("user_id")
+	var createdBy *string
+	if authenticatedUserID != nil {
+		userIDStr := authenticatedUserID.(string)
+		createdBy = &userIDStr
+	}
+
+	err := h.repo.BulkGrantAccess(r.Context(), req.UserIDs, req.NetworkID, req.AccessType, createdBy)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to bulk grant access", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Network access granted to all users successfully",
+		"count":   len(req.UserIDs),
+	})
+}
+
+// ListExpiringAccess lists access grants expiring soon
+func (h *NetworkAccessAPIHandler) ListExpiringAccess(w http.ResponseWriter, r *http.Request) {
+	expiredList, err := h.repo.FindExpiredAccessGrants(r.Context())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to list expiring access", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    expiredList,
+		"count":   len(expiredList),
+	})
+}
+
+// Helper functions for HTTP responses
+
+func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(payload)
+}
+
+func respondWithError(w http.ResponseWriter, code int, message string, err error) {
+	errorResponse := map[string]interface{}{
+		"success": false,
+		"message": message,
+	}
+
+	if err != nil {
+		errorResponse["error"] = err.Error()
+	}
+
+	respondWithJSON(w, code, errorResponse)
+}
+
+// Note: AuthMiddleware and AdminMiddleware are already defined in auth_middleware.go
+// They are used by the routes registered in RegisterNetworkAccessRoutes()
