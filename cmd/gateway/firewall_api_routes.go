@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -65,8 +66,8 @@ func (h *FirewallAPIHandler) SyncUserFirewallRules(w http.ResponseWriter, r *htt
 	}
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
-		"success":           true,
-		"message":           "Firewall rules synchronized successfully",
+		"success":             true,
+		"message":             "Firewall rules synchronized successfully",
 		"rules_applied_count": len(rules),
 	})
 }
@@ -151,11 +152,11 @@ func (h *FirewallAPIHandler) GetFirewallStatus(w http.ResponseWriter, r *http.Re
 
 	// Add service-level information
 	status := map[string]interface{}{
-		"mode":         "iptables",
-		"active":       true,
-		"health":       "healthy",
-		"total_rules":  stats["total_rules"],
-		"total_users":  stats["total_users"],
+		"mode":          "iptables",
+		"active":        true,
+		"health":        "healthy",
+		"total_rules":   stats["total_rules"],
+		"total_users":   stats["total_users"],
 		"applied_rules": stats["applied_rules"],
 		"expired_rules": stats["expired_rules"],
 	}
