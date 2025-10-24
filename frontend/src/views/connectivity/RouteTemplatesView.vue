@@ -170,8 +170,8 @@
                   {{ template.metric || '-' }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="template.network_name" class="text-sm text-gray-700 dark:text-gray-300">
-                    {{ template.network_name }}
+                  <span v-if="getNetworkName(template.destination_network_id)" class="text-sm text-gray-700 dark:text-gray-300">
+                    {{ getNetworkName(template.destination_network_id) }}
                   </span>
                   <span v-else class="text-sm text-gray-400 italic">-</span>
                 </td>
@@ -188,7 +188,7 @@
                     <PencilIcon class="h-5 w-5" />
                   </button>
                   <button
-                    @click="deleteTemplate(template.id)"
+                    @click="confirmDelete(template)"
                     class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
                   >
                     <TrashIcon class="h-5 w-5" />
@@ -200,11 +200,238 @@
         </div>
       </div>
     </div>
+
+    <!-- Create/Edit Modal -->
+    <TransitionRoot appear :show="isModalOpen" as="template">
+      <Dialog as="div" @close="closeModal" class="relative z-50">
+        <TransitionChild
+          as="template"
+          enter="duration-300 ease-out"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="duration-200 ease-in"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/30" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4 text-center">
+            <TransitionChild
+              as="template"
+              enter="duration-300 ease-out"
+              enter-from="opacity-0 scale-95"
+              enter-to="opacity-100 scale-100"
+              leave="duration-200 ease-in"
+              leave-from="opacity-100 scale-100"
+              leave-to="opacity-0 scale-95"
+            >
+              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  {{ isEditMode ? 'Edit Route Template' : 'Create Route Template' }}
+                </DialogTitle>
+
+                <form @submit.prevent="handleSubmit" class="mt-6 space-y-4">
+                  <!-- Template Name -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Template Name <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                      v-model="formData.template_name"
+                      type="text"
+                      required
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="e.g., Corporate Network Route"
+                    />
+                  </div>
+
+                  <!-- Description -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Description
+                    </label>
+                    <textarea
+                      v-model="formData.description"
+                      rows="2"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Optional description for this route template"
+                    ></textarea>
+                  </div>
+
+                  <!-- Destination CIDR -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Destination CIDR <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                      v-model="formData.destination_cidr"
+                      type="text"
+                      required
+                      pattern="^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="e.g., 10.0.0.0/8"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Use CIDR notation (e.g., 192.168.1.0/24)</p>
+                  </div>
+
+                  <!-- Gateway IP -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Gateway IP
+                    </label>
+                    <input
+                      v-model="formData.gateway"
+                      type="text"
+                      pattern="^(\d{1,3}\.){3}\d{1,3}$"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="e.g., 192.168.1.1"
+                    />
+                  </div>
+
+                  <!-- Interface Name -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Interface Name
+                    </label>
+                    <input
+                      v-model="formData.interface_name"
+                      type="text"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="e.g., eth0, wg0"
+                    />
+                  </div>
+
+                  <!-- Metric -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Metric
+                    </label>
+                    <div class="relative">
+                      <input
+                        v-model.number="formData.metric"
+                        type="number"
+                        min="0"
+                        max="999"
+                        class="w-full px-3 py-2 pr-8 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        placeholder="0"
+                      />
+                      <div class="absolute right-1 top-1/2 -translate-y-1/2 flex flex-col">
+                        <button
+                          type="button"
+                          @click="formData.metric = Math.min((formData.metric || 0) + 1, 999)"
+                          class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded"
+                        >
+                          <ChevronUpIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                        </button>
+                        <button
+                          type="button"
+                          @click="formData.metric = Math.max((formData.metric || 0) - 1, 0)"
+                          class="p-0.5 hover:bg-gray-200 dark:hover:bg-gray-600 rounded"
+                        >
+                          <ChevronDownIcon class="h-3 w-3 text-gray-500 dark:text-gray-400" />
+                        </button>
+                      </div>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Lower values have higher priority (0-999)</p>
+                  </div>
+
+                  <!-- Network -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Network
+                    </label>
+                    <Listbox v-model="formData.destination_network_id">
+                      <div class="relative w-full">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-blue-500">
+                          <span :class="formData.destination_network_id ? '' : 'text-gray-500 dark:text-gray-400'">
+                            {{ getNetworkLabel }}
+                          </span>
+                          <ChevronDownIcon class="-mr-1 size-5 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                        </ListboxButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg max-h-60 overflow-auto focus:outline-none">
+                            <ListboxOption :value="null" v-slot="{ active, selected }">
+                              <div :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
+                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate text-gray-500 dark:text-gray-400']">
+                                  None
+                                </span>
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-blue-600 dark:text-blue-400" />
+                              </div>
+                            </ListboxOption>
+                            <ListboxOption v-for="network in networks" :key="network.id" :value="network.id" v-slot="{ active, selected }">
+                              <div :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
+                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
+                                  {{ network.network_name }} ({{ network.network_cidr }})
+                                </span>
+                                <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-blue-600 dark:text-blue-400" />
+                              </div>
+                            </ListboxOption>
+                          </ListboxOptions>
+                        </transition>
+                      </div>
+                    </Listbox>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Associate this route with a network</p>
+                  </div>
+
+                  <!-- Form Actions -->
+                  <div class="mt-6 flex justify-end space-x-3">
+                    <button
+                      type="button"
+                      @click="closeModal"
+                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="isSaving"
+                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
+                      {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Template' : 'Create Template') }}
+                    </button>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import {
+  listRouteTemplates,
+  createRouteTemplate,
+  updateRouteTemplate,
+  deleteRouteTemplate,
+  listNetworks,
+  type RouteTemplate,
+  type Network
+} from '@/services/routingApi'
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionRoot,
+  TransitionChild,
+  Listbox,
+  ListboxButton,
+  ListboxOptions,
+  ListboxOption
+} from '@headlessui/vue'
 import {
   MapIcon,
   PlusIcon,
@@ -213,30 +440,50 @@ import {
   TrashIcon,
   GlobeAltIcon,
   ServerIcon,
-  ArrowsRightLeftIcon
+  ArrowsRightLeftIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  CheckIcon
 } from '@heroicons/vue/24/outline'
 
-interface RouteTemplate {
-  id: string
-  template_name: string
-  description: string | null
-  destination_cidr: string
-  gateway: string | null
-  interface_name: string | null
-  metric: number | null
-  network_id: string | null
-  network_name: string | null
-  assignment_count: number
+interface RouteTemplateExtended extends RouteTemplate {
+  assignment_count?: number
 }
 
-const templates = ref<RouteTemplate[]>([])
+const templates = ref<RouteTemplateExtended[]>([])
+const networks = ref<Network[]>([])
 const loading = ref(false)
+const isSaving = ref(false)
+const isModalOpen = ref(false)
+const isEditMode = ref(false)
+const currentEditId = ref<string | null>(null)
+
+const formData = ref({
+  template_name: '',
+  description: '',
+  destination_cidr: '',
+  gateway: '',
+  interface_name: '',
+  metric: 0,
+  destination_network_id: null as string | null
+})
+
+const getNetworkLabel = computed(() => {
+  if (!formData.value.destination_network_id) return 'Select network...'
+  const network = networks.value.find(n => n.id === formData.value.destination_network_id)
+  return network ? `${network.network_name} (${network.network_cidr})` : 'Select network...'
+})
+
+function getNetworkName(networkId: string | null | undefined): string {
+  if (!networkId) return ''
+  const network = networks.value.find(n => n.id === networkId)
+  return network?.network_name || ''
+}
 
 async function loadTemplates() {
   loading.value = true
   try {
-    // TODO: API call
-    templates.value = []
+    templates.value = await listRouteTemplates()
   } catch (error) {
     console.error('Failed to load templates:', error)
   } finally {
@@ -244,19 +491,91 @@ async function loadTemplates() {
   }
 }
 
+async function loadNetworks() {
+  try {
+    networks.value = await listNetworks()
+  } catch (error) {
+    console.error('Failed to load networks:', error)
+  }
+}
+
 function openCreateModal() {
-  alert('Create modal - TODO')
+  isEditMode.value = false
+  currentEditId.value = null
+  formData.value = {
+    template_name: '',
+    description: '',
+    destination_cidr: '',
+    gateway: '',
+    interface_name: '',
+    metric: 0,
+    destination_network_id: null
+  }
+  isModalOpen.value = true
 }
 
-function openEditModal(template: RouteTemplate) {
-  alert(`Edit ${template.template_name} - TODO`)
+function openEditModal(template: RouteTemplateExtended) {
+  isEditMode.value = true
+  currentEditId.value = template.id
+  formData.value = {
+    template_name: template.template_name,
+    description: template.description || '',
+    destination_cidr: template.destination_cidr || '',
+    gateway: template.gateway || '',
+    interface_name: template.interface_name || '',
+    metric: template.metric,
+    destination_network_id: template.destination_network_id || null
+  }
+  isModalOpen.value = true
 }
 
-async function deleteTemplate(templateId: string) {
-  if (!confirm('Delete this template?')) return
-  // TODO: API call
-  await loadTemplates()
+function closeModal() {
+  isModalOpen.value = false
 }
 
-onMounted(loadTemplates)
+async function handleSubmit() {
+  isSaving.value = true
+  try {
+    const payload = {
+      ...formData.value,
+      // Set defaults for required fields from API
+      routing_table_id: 254,
+      failover_enabled: false,
+      health_check_enabled: false,
+      health_check_interval: 30,
+      health_check_timeout: 5,
+      is_active: true
+    }
+
+    if (isEditMode.value && currentEditId.value) {
+      await updateRouteTemplate(currentEditId.value, payload)
+    } else {
+      await createRouteTemplate(payload)
+    }
+    await loadTemplates()
+    closeModal()
+  } catch (error) {
+    console.error('Failed to save template:', error)
+    alert(`Failed to ${isEditMode.value ? 'update' : 'create'} template. Please check the console for details.`)
+  } finally {
+    isSaving.value = false
+  }
+}
+
+async function confirmDelete(template: RouteTemplateExtended) {
+  if (confirm(`Are you sure you want to delete template "${template.template_name}"?\n\nThis action cannot be undone.`)) {
+    try {
+      await deleteRouteTemplate(template.id)
+      await loadTemplates()
+    } catch (error) {
+      console.error('Failed to delete template:', error)
+      alert('Failed to delete template. Please check the console for details.')
+    }
+  }
+}
+
+onMounted(() => {
+  loadTemplates()
+  loadNetworks()
+})
 </script>

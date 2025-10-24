@@ -114,7 +114,7 @@
                   <button @click="openEditModal(group)" class="text-blue-600 hover:text-blue-900 dark:text-blue-400">
                     <PencilIcon class="h-5 w-5" />
                   </button>
-                  <button @click="deleteGroup(group.id)" class="text-red-600 hover:text-red-900 dark:text-red-400">
+                  <button @click="confirmDelete(group)" class="text-red-600 hover:text-red-900 dark:text-red-400">
                     <TrashIcon class="h-5 w-5" />
                   </button>
                 </td>
@@ -124,29 +124,196 @@
         </div>
       </div>
     </div>
+
+    <!-- Create/Edit Modal -->
+    <TransitionRoot appear :show="isModalOpen" as="template">
+      <Dialog as="div" @close="closeModal" class="relative z-50">
+        <TransitionChild
+          as="template"
+          enter="duration-300 ease-out"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="duration-200 ease-in"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/30" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4 text-center">
+            <TransitionChild
+              as="template"
+              enter="duration-300 ease-out"
+              enter-from="opacity-0 scale-95"
+              enter-to="opacity-100 scale-100"
+              leave="duration-200 ease-in"
+              leave-from="opacity-100 scale-100"
+              leave-to="opacity-0 scale-95"
+            >
+              <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+                <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                  {{ isEditMode ? 'Edit Agent Group' : 'Create Agent Group' }}
+                </DialogTitle>
+
+                <form @submit.prevent="handleSubmit" class="mt-6 space-y-4">
+                  <!-- Group Name -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Group Name <span class="text-red-500">*</span>
+                    </label>
+                    <input
+                      v-model="formData.group_name"
+                      type="text"
+                      required
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="e.g., Production Servers"
+                    />
+                  </div>
+
+                  <!-- Description -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Description
+                    </label>
+                    <textarea
+                      v-model="formData.description"
+                      rows="2"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Optional description for this group"
+                    ></textarea>
+                  </div>
+
+                  <!-- Agents Selection -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Agents
+                    </label>
+                    <Listbox v-model="formData.agent_ids" multiple>
+                      <div class="relative w-full">
+                        <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-blue-500">
+                          <span :class="formData.agent_ids.length > 0 ? '' : 'text-gray-500 dark:text-gray-400'">
+                            {{ getAgentsLabel }}
+                          </span>
+                          <ChevronDownIcon class="-mr-1 size-5 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                        </ListboxButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <ListboxOptions class="absolute left-0 right-0 z-10 mt-2 origin-top-left rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg max-h-60 overflow-auto focus:outline-none">
+                            <ListboxOption v-for="agent in availableAgents" :key="agent.id" :value="agent.id" v-slot="{ active, selected }">
+                              <div :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'cursor-pointer select-none relative py-2 pl-10 pr-4']">
+                                <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
+                                  {{ agent.name }}
+                                </span>
+                                <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                  <CheckIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                                </span>
+                              </div>
+                            </ListboxOption>
+                          </ListboxOptions>
+                        </transition>
+                      </div>
+                    </Listbox>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {{ formData.agent_ids.length }} agent(s) selected
+                    </p>
+                  </div>
+
+                  <!-- Form Actions -->
+                  <div class="mt-6 flex justify-end space-x-3">
+                    <button
+                      type="button"
+                      @click="closeModal"
+                      class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="isSaving"
+                      class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
+                      {{ isSaving ? 'Saving...' : (isEditMode ? 'Update Group' : 'Create Group') }}
+                    </button>
+                  </div>
+                </form>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
+import { ref, computed, onMounted } from 'vue'
+import {
+  listAgentGroups,
+  createAgentGroup,
+  updateAgentGroup,
+  deleteAgentGroup,
+  listGroupMembers,
+  addAgentToGroup,
+  removeAgentFromGroup,
+  type AgentGroup
+} from '@/services/routingApi'
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionRoot,
+  TransitionChild,
+  Listbox,
+  ListboxButton,
+  ListboxOptions,
+  ListboxOption
+} from '@headlessui/vue'
+import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
 
-interface AgentGroup {
-  id: string
-  group_name: string
-  description: string | null
-  member_count: number
-  assignment_count: number
+interface AgentGroupExtended extends AgentGroup {
+  assignment_count?: number
 }
 
-const groups = ref<AgentGroup[]>([])
+interface Agent {
+  id: string
+  name: string
+}
+
+const groups = ref<AgentGroupExtended[]>([])
+const availableAgents = ref<Agent[]>([])
 const loading = ref(false)
+const isSaving = ref(false)
+const isModalOpen = ref(false)
+const isEditMode = ref(false)
+const currentEditId = ref<string | null>(null)
+
+const formData = ref({
+  group_name: '',
+  description: '',
+  agent_ids: [] as string[]
+})
+
+const getAgentsLabel = computed(() => {
+  if (formData.value.agent_ids.length === 0) return 'Select agents...'
+  if (formData.value.agent_ids.length === 1) {
+    const agent = availableAgents.value.find(a => a.id === formData.value.agent_ids[0])
+    return agent?.name || 'Select agents...'
+  }
+  return `${formData.value.agent_ids.length} agents selected`
+})
 
 async function loadGroups() {
   loading.value = true
   try {
-    // TODO: API call
-    groups.value = []
+    groups.value = await listAgentGroups()
   } catch (error) {
     console.error('Failed to load groups:', error)
   } finally {
@@ -154,19 +321,121 @@ async function loadGroups() {
   }
 }
 
+async function loadAvailableAgents() {
+  try {
+    // TODO: Replace with actual agents API when available
+    // For now, using mock data
+    availableAgents.value = [
+      { id: '1', name: 'agent-prod-01' },
+      { id: '2', name: 'agent-prod-02' },
+      { id: '3', name: 'agent-dev-01' },
+      { id: '4', name: 'agent-staging-01' }
+    ]
+  } catch (error) {
+    console.error('Failed to load agents:', error)
+  }
+}
+
 function openCreateModal() {
-  alert('Create group modal - TODO')
+  isEditMode.value = false
+  currentEditId.value = null
+  formData.value = {
+    group_name: '',
+    description: '',
+    agent_ids: []
+  }
+  isModalOpen.value = true
 }
 
-function openEditModal(group: AgentGroup) {
-  alert(`Edit ${group.group_name} - TODO`)
+async function openEditModal(group: AgentGroupExtended) {
+  isEditMode.value = true
+  currentEditId.value = group.id
+  formData.value = {
+    group_name: group.group_name,
+    description: group.description || '',
+    agent_ids: []
+  }
+
+  // Load current group members
+  try {
+    formData.value.agent_ids = await listGroupMembers(group.id)
+  } catch (error) {
+    console.error('Failed to load group members:', error)
+  }
+
+  isModalOpen.value = true
 }
 
-async function deleteGroup(groupId: string) {
-  if (!confirm('Delete this group?')) return
-  // TODO: API call
-  await loadGroups()
+function closeModal() {
+  isModalOpen.value = false
 }
 
-onMounted(loadGroups)
+async function handleSubmit() {
+  isSaving.value = true
+  try {
+    const payload = {
+      group_name: formData.value.group_name,
+      description: formData.value.description
+    }
+
+    let groupId: string
+
+    if (isEditMode.value && currentEditId.value) {
+      await updateAgentGroup(currentEditId.value, payload)
+      groupId = currentEditId.value
+    } else {
+      const newGroup = await createAgentGroup(payload)
+      groupId = newGroup.id
+    }
+
+    // Update group members if in edit mode
+    if (isEditMode.value && currentEditId.value) {
+      const currentMembers = await listGroupMembers(currentEditId.value)
+
+      // Remove agents that were deselected
+      for (const agentId of currentMembers) {
+        if (!formData.value.agent_ids.includes(agentId)) {
+          await removeAgentFromGroup(currentEditId.value, agentId)
+        }
+      }
+
+      // Add newly selected agents
+      for (const agentId of formData.value.agent_ids) {
+        if (!currentMembers.includes(agentId)) {
+          await addAgentToGroup(currentEditId.value, agentId)
+        }
+      }
+    } else {
+      // Add all selected agents to new group
+      for (const agentId of formData.value.agent_ids) {
+        await addAgentToGroup(groupId, agentId)
+      }
+    }
+
+    await loadGroups()
+    closeModal()
+  } catch (error) {
+    console.error('Failed to save group:', error)
+    alert(`Failed to ${isEditMode.value ? 'update' : 'create'} group. Please check the console for details.`)
+  } finally {
+    isSaving.value = false
+  }
+}
+
+async function confirmDelete(group: AgentGroupExtended) {
+  if (confirm(`Are you sure you want to delete group "${group.group_name}"?\n\nThis action cannot be undone.`)) {
+    try {
+      await deleteAgentGroup(group.id)
+      await loadGroups()
+    } catch (error) {
+      console.error('Failed to delete group:', error)
+      alert('Failed to delete group. Please check the console for details.')
+    }
+  }
+}
+
+onMounted(() => {
+  loadGroups()
+  loadAvailableAgents()
+})
 </script>
