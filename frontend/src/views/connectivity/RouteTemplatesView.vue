@@ -558,20 +558,42 @@ function closeModal() {
 }
 
 async function handleSubmit() {
+  if (!formData.value.template_name) {
+    alert('Please fill in Template Name')
+    return
+  }
+
+  // Validate: Either destination_network_id OR destination_cidr must be set (not both, not neither)
+  const hasNetwork = !!formData.value.destination_network_id
+  const hasCidr = !!formData.value.destination_cidr && formData.value.destination_cidr.trim() !== ''
+
+  if (!hasNetwork && !hasCidr) {
+    alert('Please specify either a Network or a Destination CIDR')
+    return
+  }
+  if (hasNetwork && hasCidr) {
+    alert('Please specify EITHER a Network OR a Destination CIDR (not both)')
+    return
+  }
+
   isSaving.value = true
   try {
-    // Convert empty strings to null for optional pointer fields
+    // CRITICAL: destination_cidr and destination_network_id are mutually exclusive
+    // Database constraint: (destination_network_id IS NOT NULL AND destination_cidr IS NULL)
+    //                   OR (destination_network_id IS NULL AND destination_cidr IS NOT NULL)
     const payload = {
       template_name: formData.value.template_name,
       description: formData.value.description || '',
-      destination_cidr: formData.value.destination_cidr || null,
-      destination_network_id: formData.value.destination_network_id || null,
-      gateway: formData.value.gateway || null,
-      interface_name: formData.value.interface_name || null,
+      // If network is selected, send destination_cidr as null
+      // If CIDR is entered, send destination_network_id as null
+      destination_cidr: hasNetwork ? null : (formData.value.destination_cidr || null),
+      destination_network_id: hasCidr ? null : (formData.value.destination_network_id || null),
+      gateway: (formData.value.gateway && formData.value.gateway.trim() !== '') ? formData.value.gateway : null,
+      interface_name: (formData.value.interface_name && formData.value.interface_name.trim() !== '') ? formData.value.interface_name : null,
       metric: formData.value.metric || 0,
       routing_table_id: formData.value.routing_table_id,
       failover_enabled: formData.value.failover_enabled,
-      failover_gateway: formData.value.failover_gateway || null,
+      failover_gateway: (formData.value.failover_gateway && formData.value.failover_gateway.trim() !== '') ? formData.value.failover_gateway : null,
       health_check_enabled: formData.value.health_check_enabled,
       health_check_interval: formData.value.health_check_interval,
       health_check_timeout: formData.value.health_check_timeout,
