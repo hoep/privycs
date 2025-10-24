@@ -41,6 +41,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			p.created_at,
 			p.updated_at,
 			COALESCE(p.peer_type, 'other') as peer_type,
+			p.user_id,
 			i.id as interface_id,
 			i.interface_name,
 			i.agent_id,
@@ -85,6 +86,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			id, interfaceID                                                        int
 			peerName, publicKey, endpoint, agentID, interfaceName, interfaceStatus string
 			peerType                                                               string
+			userID                                                                 *string
 			allowedIPsRaw                                                          string
 			persistentKeepalive                                                    int
 			presharedKeyEncrypted                                                  string
@@ -104,6 +106,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&createdAt,
 			&updatedAt,
 			&peerType,
+			&userID,
 			&interfaceID,
 			&interfaceName,
 			&agentID,
@@ -143,6 +146,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			"allowed_ips":          allowedIPsList,
 			"endpoint":             endpoint,
 			"persistent_keepalive": persistentKeepalive,
+			"user_id":              userID,
 			"created_at":           createdAt,
 			"updated_at":           updatedAt,
 			"interface_id":         interfaceID,
@@ -197,6 +201,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		Endpoint            string   `json:"endpoint"`
 		PersistentKeepalive int      `json:"persistent_keepalive"`
 		PresharedKey        string   `json:"preshared_key"`
+		UserID              *string  `json:"user_id"`
 	}
 
  if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
@@ -231,8 +236,9 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		    endpoint = $5,
 		    persistent_keepalive = $6,
 		    preshared_key_encrypted = $7,
-		    updated_at = $8
-		WHERE id = $9
+		    user_id = $8,
+		    updated_at = $9
+		WHERE id = $10
 	`
 
 	result, err := db.Exec(query,
@@ -243,6 +249,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		updateData.Endpoint,
 		updateData.PersistentKeepalive,
 		updateData.PresharedKey,
+		updateData.UserID,
 		time.Now(),
 		peerID,
 	)

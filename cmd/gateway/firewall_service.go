@@ -7,8 +7,6 @@ import (
 	"os/exec"
 	"strings"
 	"time"
-
-	"github.com/lib/pq"
 )
 
 // FirewallService manages firewall rules and applies them atomically
@@ -497,4 +495,94 @@ func (r *FirewallRulesCacheRepository) GetRuleStats(ctx context.Context) (map[st
 	}
 
 	return stats, nil
+}
+
+// ListAllRules retrieves all firewall rules from cache across all users
+func (r *FirewallRulesCacheRepository) ListAllRules(ctx context.Context) ([]FirewallRuleCacheEntry, error) {
+	query := `
+		SELECT
+			id, user_id, agent_id, rule_chain, rule_type, rule_content,
+			source_ip, destination_cidr, protocol, destination_port, action,
+			is_applied, applied_at, generated_at, expires_at
+		FROM firewall_rules_cache
+		WHERE is_applied = TRUE
+		ORDER BY user_id, generated_at DESC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query all rules: %w", err)
+	}
+	defer rows.Close()
+
+	var rules []FirewallRuleCacheEntry
+	for rows.Next() {
+		var rule FirewallRuleCacheEntry
+		var agentID sql.NullString
+		err := rows.Scan(
+			&rule.ID, &rule.UserID, &agentID, &rule.RuleChain, &rule.RuleType, &rule.RuleContent,
+			&rule.SourceIP, &rule.DestinationCIDR, &rule.Protocol, &rule.DestinationPort, &rule.Action,
+			&rule.IsApplied, &rule.AppliedAt, &rule.GeneratedAt, &rule.ExpiresAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan rule: %w", err)
+		}
+		if agentID.Valid {
+			rule.AgentID = agentID.String
+		}
+		rules = append(rules, rule)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating rules: %w", err)
+	}
+
+	return rules, nil
+}
+
+// SyncAllUsers synchronizes firewall rules for all users with network access
+func (s *FirewallService) SyncAllUsers(ctx context.Context, interfaceID int) error {
+	// Get all unique user IDs from firewall rules cache
+	query := `
+		SELECT DISTINCT user_id
+		FROM firewall_rules_cache
+		WHERE is_active = TRUE
+	`
+
+	rows, err := s.db.QueryContext(ctx, query)
+	if err != nil {
+		return fmt.Errorf("failed to query user IDs: %w", err)
+	}
+	defer rows.Close()
+
+	var userIDs []string
+	for rows.Next() {
+		var userID string
+		if err := rows.Scan(&userID); err != nil {
+			return fmt.Errorf("failed to scan user ID: %w", err)
+		}
+		userIDs = append(userIDs, userID)
+	}
+
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("error iterating user IDs: %w", err)
+	}
+
+	// Sync rules for each user
+	successCount := 0
+	failureCount := 0
+	for _, userID := range userIDs {
+		if err := s.SyncUserRules(ctx, userID, interfaceID); err != nil {
+			fmt.Printf("Warning: failed to sync rules for user %s: %v\n", userID, err)
+			failureCount++
+			continue
+		}
+		successCount++
+	}
+
+	if failureCount > 0 {
+		return fmt.Errorf("synced %d users successfully, %d failures", successCount, failureCount)
+	}
+
+	return nil
 }

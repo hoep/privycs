@@ -26,6 +26,8 @@ func NewFirewallAPIHandler(firewallService *FirewallService, cacheRepo *Firewall
 func (h *FirewallAPIHandler) RegisterFirewallRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/firewall/sync/{user_id}", h.SyncUserFirewallRules).Methods("POST")
 	router.HandleFunc("/api/v1/firewall/rules/{user_id}", h.GetUserFirewallRules).Methods("GET")
+	router.HandleFunc("/api/v1/firewall/rules", h.GetAllFirewallRules).Methods("GET")
+	router.HandleFunc("/api/v1/firewall/sync-all", h.SyncAllFirewalls).Methods("POST")
 	router.HandleFunc("/api/v1/firewall/test", h.TestFirewallAccess).Methods("POST")
 	router.HandleFunc("/api/v1/firewall/status", h.GetFirewallStatus).Methods("GET")
 	router.HandleFunc("/api/v1/firewall/rules/{user_id}", h.ClearUserFirewallRules).Methods("DELETE")
@@ -181,5 +183,46 @@ func (h *FirewallAPIHandler) ClearUserFirewallRules(w http.ResponseWriter, r *ht
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "User firewall rules cleared successfully",
+	})
+}
+
+// GetAllFirewallRules retrieves all firewall rules across all users
+func (h *FirewallAPIHandler) GetAllFirewallRules(w http.ResponseWriter, r *http.Request) {
+	rules, err := h.cacheRepo.ListAllRules(r.Context())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to get firewall rules", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"data":    rules,
+		"count":   len(rules),
+	})
+}
+
+// SyncAllFirewalls triggers firewall rule regeneration for all users
+func (h *FirewallAPIHandler) SyncAllFirewalls(w http.ResponseWriter, r *http.Request) {
+	// Default interface ID
+	interfaceID := 1
+
+	// Sync all users with network access
+	err := h.firewallService.SyncAllUsers(r.Context(), interfaceID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to sync all firewalls", err)
+		return
+	}
+
+	// Get total rules count after sync
+	rules, err := h.cacheRepo.ListAllRules(r.Context())
+	if err != nil {
+		// Log error but don't fail
+		rules = []FirewallRuleCacheEntry{}
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success":             true,
+		"message":             "All firewall rules synchronized successfully",
+		"rules_applied_count": len(rules),
 	})
 }

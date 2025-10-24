@@ -63,6 +63,17 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		return nil, fmt.Errorf("failed to initialize email service: %w", err)
 	}
 
+	// Initialize data plane access control repositories
+	db := connectionPool.GetDB()
+	networkAccessRepo := NewNetworkAccessRepository(db)
+	userGroupsRepo := NewUserGroupsRepository(db)
+	vpnPeersRepo := NewVPNPeersRepository(db)
+
+	// Initialize firewall management components
+	firewallGenerator := NewFirewallRuleGenerator(networkAccessRepo, userGroupsRepo, vpnPeersRepo)
+	firewallCacheRepo := NewFirewallRulesCacheRepository(db)
+	firewallService := NewFirewallService(db, firewallGenerator, firewallCacheRepo)
+
 	gateway := &Gateway{
 		agents:    make(map[string]*AgentConnection),
 		dbManager: dbManager,
@@ -86,6 +97,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		interfaceCommands:      make(map[string]*InterfaceCommandContext),
 		pendingConfigUpdates:   make(map[string]*ConfigUpdateContext), // Two-Phase Commit tracking
 		suricataSessionManager: NewSuricataSessionManager(),           // Suricata installation progress streaming
+		networkAccessRepo:      networkAccessRepo,
+		userGroupsRepo:         userGroupsRepo,
+		vpnPeersRepo:           vpnPeersRepo,
+		firewallService:        firewallService,
+		firewallCacheRepo:      firewallCacheRepo,
+		firewallGenerator:      firewallGenerator,
 	}
 
 	gateway.apiHandlers = NewAPIHandlers(gateway)

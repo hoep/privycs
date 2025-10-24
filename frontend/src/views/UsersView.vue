@@ -21,6 +21,7 @@
           </div>
           <div class="flex items-center space-x-3">
             <button
+              v-if="activeTab === 'users'"
               @click="showAddUserModal = true"
               type="button"
               class="inline-flex items-center px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
@@ -28,13 +29,56 @@
               <PlusIcon class="h-5 w-5 mr-2" />
               Add user
             </button>
+            <button
+              v-if="activeTab === 'groups'"
+              @click="showAddGroupModal = true"
+              type="button"
+              class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors"
+            >
+              <PlusIcon class="h-5 w-5 mr-2" />
+              Create Group
+            </button>
           </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="mt-6">
+          <nav class="flex space-x-8">
+            <button
+              @click="activeTab = 'users'"
+              :class="[
+                activeTab === 'users'
+                  ? 'text-purple-600 dark:text-purple-400 font-semibold'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'users' && 'bg-purple-50 dark:bg-purple-900/20'
+              ]"
+            >
+              <UsersIcon class="h-4 w-4" />
+              <span>Users</span>
+            </button>
+            <button
+              @click="activeTab = 'groups'"
+              :class="[
+                activeTab === 'groups'
+                  ? 'text-green-600 dark:text-green-400 font-semibold'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'groups' && 'bg-green-50 dark:bg-green-900/20'
+              ]"
+            >
+              <UserGroupIcon class="h-4 w-4" />
+              <span>Groups</span>
+            </button>
+          </nav>
         </div>
       </div>
     </div>
 
     <!-- Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Users Tab -->
+      <div v-show="activeTab === 'users'">
       <!-- Enhanced Stats Overview Cards -->
       <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
@@ -219,11 +263,20 @@
     <!-- Table View -->
     <div v-if="viewMode === 'table'" class="mt-8">
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Users</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ users.length }} user(s)</p>
+            </div>
+          </div>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead class="bg-gray-50 dark:bg-gray-900/50">
                 <tr>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('name')" class="group inline-flex">
                       User
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -233,7 +286,7 @@
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('role')" class="group inline-flex">
                       Role
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -243,9 +296,9 @@
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Security</th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Security</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('last_login_at')" class="group inline-flex">
                       Last Login
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -255,14 +308,14 @@
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
                 <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                <tr v-for="(user, index) in users" :key="user.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                  <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
+                <tr v-for="(user, index) in users" :key="user.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
                       <div class="h-10 w-10 flex-shrink-0">
                         <UserAvatar
@@ -275,10 +328,15 @@
                       <div class="ml-4">
                         <div class="font-medium text-text">{{ user.full_name || 'N/A' }}</div>
                         <div class="text-text-secondary">{{ user.email }}</div>
+                        <div v-if="user.groups && user.groups.length > 0" class="flex flex-wrap gap-1 mt-1">
+                          <span v-for="group in user.groups" :key="group.id" class="inline-flex items-center rounded-md bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20 dark:bg-green-500/10 dark:text-green-400 dark:ring-green-500/20">
+                            {{ group.name }}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
+                  <td class="px-6 py-4 whitespace-nowrap">
                     <Menu as="div" class="relative inline-block">
                       <MenuButton
                         class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
@@ -332,7 +390,7 @@
                       </transition>
                     </Menu>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm">
+                  <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-2">
                       <span v-if="user.is_online" class="inline-flex items-center rounded-full bg-success-500/10 px-2.5 py-0.5 text-xs font-medium text-success-600 ring-1 ring-inset ring-success-500/20">
                         Online
@@ -350,7 +408,7 @@
                       </button>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm">
+                  <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-2 flex-wrap gap-1">
                       <!-- OAuth Provider Badges -->
                       <div v-if="(user as any).oauth_providers && (user as any).oauth_providers.length > 0" class="flex items-center space-x-1">
@@ -387,57 +445,32 @@
                       </span>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text-secondary">
-                    {{ formatDate(user.last_login_at) }}
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-500 dark:text-gray-400">{{ formatDate(user.last_login_at) }}</div>
                   </td>
-                  <td class="whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6" style="position: relative;">
-                    <Menu as="div" class="relative inline-block">
-                      <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface/10 px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border/20 hover:bg-surface/20">
-                        <EllipsisVerticalIcon class="h-5 w-5" aria-hidden="true" />
-                      </MenuButton>
-                      <transition
-                        enter-active-class="transition ease-out duration-100"
-                        enter-from-class="transform opacity-0 scale-95"
-                        enter-to-class="transform scale-100"
-                        leave-active-class="transition ease-in duration-75"
-                        leave-from-class="transform scale-100"
-                        leave-to-class="transform opacity-0 scale-95"
-                      >
-                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border/20 rounded-md bg-surface ring-1 ring-border/20 focus:outline-none">
-                          <div class="py-1">
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="editUser(user)"
-                                :class="[active ? 'bg-surface-hover text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                              >
-                                <PencilIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
-                                Edit user
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="resetPassword(user.id)"
-                                :class="[active ? 'bg-surface-hover text-text' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                              >
-                                <PowerIcon :class="[active ? 'text-text' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
-                                Reset password
-                              </button>
-                            </MenuItem>
-                          </div>
-                          <div class="py-1" v-if="user.id !== currentUserId">
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="deleteUser(user.id)"
-                                :class="[active ? 'bg-surface-hover text-danger-600' : 'text-text-secondary', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                              >
-                                <TrashIcon :class="[active ? 'text-danger-600' : 'text-text-tertiary', 'mr-3 h-5 w-5']" aria-hidden="true" />
-                                Delete user
-                              </button>
-                            </MenuItem>
-                          </div>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
+                    <button
+                      @click="editUser(user)"
+                      class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                      title="Edit user"
+                    >
+                      <PencilIcon class="h-4 w-4" />
+                    </button>
+                    <button
+                      @click="resetPassword(user.id)"
+                      class="inline-flex items-center text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                      title="Reset password"
+                    >
+                      <KeyIcon class="h-4 w-4" />
+                    </button>
+                    <button
+                      v-if="user.id !== currentUserId"
+                      @click="deleteUser(user.id)"
+                      class="inline-flex items-center text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                      title="Delete user"
+                    >
+                      <TrashIcon class="h-4 w-4" />
+                    </button>
                   </td>
                 </tr>
                 </tbody>
@@ -662,6 +695,30 @@
                   </transition>
                 </Menu>
               </div>
+
+              <div>
+                <label class="block text-sm font-medium text-text mb-2">
+                  User Groups
+                </label>
+                <div class="space-y-2">
+                  <div v-for="group in availableUserGroups" :key="group.id" class="flex items-center">
+                    <input
+                      :id="`group-${group.id}`"
+                      type="checkbox"
+                      :checked="editForm.groups?.includes(group.id)"
+                      @change="toggleUserGroup(group.id)"
+                      class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600"
+                    />
+                    <label :for="`group-${group.id}`" class="ml-2 text-sm text-text">
+                      {{ group.group_name || group.name }}
+                      <span v-if="group.description" class="text-text-secondary">- {{ group.description }}</span>
+                    </label>
+                  </div>
+                  <div v-if="availableUserGroups.length === 0" class="text-sm text-text-secondary italic">
+                    No user groups available
+                  </div>
+                </div>
+              </div>
             </div>
           </form>
 
@@ -684,6 +741,170 @@
         </div>
       </div>
     </div>
+    </div>
+      <!-- End Users Tab -->
+
+      <!-- Groups Tab -->
+      <div v-show="activeTab === 'groups'">
+        <!-- Groups Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center space-x-3">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-green-500 to-green-600 text-white">
+                  <UserGroupIcon class="h-5 w-5" />
+                </div>
+                <div>
+                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Total</p>
+                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Groups</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ availableUserGroups.length }}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center space-x-3">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                  <UsersIcon class="h-5 w-5" />
+                </div>
+                <div>
+                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Total</p>
+                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Members</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ totalGroupMembers }}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center space-x-3">
+                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+                  <CheckCircleIcon class="h-5 w-5" />
+                </div>
+                <div>
+                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Active</p>
+                  <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Groups</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ activeGroupsCount }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Groups Table -->
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">User Groups</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ availableUserGroups.length }} group(s)</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+              <thead class="bg-gray-50 dark:bg-gray-900/50">
+                <tr>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <button @click="sortGroupsBy('name')" class="group inline-flex">
+                      Group Name
+                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <ChevronDownIcon v-if="groupsSortColumn === 'name' && groupsSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="groupsSortColumn === 'name' && groupsSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <button @click="sortGroupsBy('description')" class="group inline-flex">
+                      Description
+                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <ChevronDownIcon v-if="groupsSortColumn === 'description' && groupsSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="groupsSortColumn === 'description' && groupsSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <button @click="sortGroupsBy('member_count')" class="group inline-flex">
+                      Members
+                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <ChevronDownIcon v-if="groupsSortColumn === 'member_count' && groupsSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="groupsSortColumn === 'member_count' && groupsSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    <button @click="sortGroupsBy('is_active')" class="group inline-flex">
+                      Status
+                      <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                        <ChevronDownIcon v-if="groupsSortColumn === 'is_active' && groupsSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="groupsSortColumn === 'is_active' && groupsSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tr v-for="group in sortedGroups" :key="group.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm font-medium text-gray-900 dark:text-white">{{ group.group_name || group.name }}</div>
+                  </td>
+                  <td class="px-6 py-4">
+                    <div class="text-sm text-gray-500 dark:text-gray-400">{{ group.description || '-' }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900 dark:text-white">{{ group.member_count || 0 }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span :class="[
+                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+                      group.is_active ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400'
+                    ]">
+                      {{ group.is_active ? 'Active' : 'Inactive' }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-3">
+                    <button
+                      @click="editGroup(group)"
+                      class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                      title="Edit group"
+                    >
+                      <PencilIcon class="h-4 w-4" />
+                    </button>
+                    <button
+                      @click="confirmDeleteGroup(group)"
+                      class="inline-flex items-center text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                      title="Delete group"
+                    >
+                      <TrashIcon class="h-4 w-4" />
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="sortedGroups.length === 0">
+                  <td colspan="5" class="px-6 py-12 text-center">
+                    <div class="text-sm text-gray-500 dark:text-gray-400">No user groups found</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!-- End Groups Tab -->
     </div>
 
     <!-- Add User Modal -->
@@ -878,6 +1099,128 @@
       </div>
     </div>
   </div>
+
+  <!-- Add/Edit Group Modal -->
+  <div v-if="showAddGroupModal || showEditGroupModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
+      <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="showAddGroupModal = false; showEditGroupModal = false"></div>
+      <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+      <div class="relative inline-block transform rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
+        <div>
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
+            <UserGroupIcon class="h-6 w-6 text-green-600 dark:text-green-400" aria-hidden="true" />
+          </div>
+          <div class="mt-3 text-center sm:mt-5">
+            <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white" id="modal-title">
+              {{ showEditGroupModal ? 'Edit Group' : 'Create Group' }}
+            </h3>
+          </div>
+        </div>
+        <form @submit.prevent="saveGroup" class="mt-5 sm:mt-6">
+          <div class="space-y-4">
+            <div>
+              <label for="group_name" class="block text-sm font-medium text-gray-900 dark:text-white">Group Name</label>
+              <div class="mt-1">
+                <input
+                  v-model="groupForm.name"
+                  type="text"
+                  name="group_name"
+                  id="group_name"
+                  required
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 sm:text-sm"
+                  placeholder="Engineering, Admins, etc."
+                />
+              </div>
+            </div>
+            <div>
+              <label for="group_description" class="block text-sm font-medium text-gray-900 dark:text-white">Description</label>
+              <div class="mt-1">
+                <textarea
+                  v-model="groupForm.description"
+                  name="group_description"
+                  id="group_description"
+                  rows="3"
+                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 sm:text-sm"
+                  placeholder="Optional description..."
+                />
+              </div>
+            </div>
+            <div class="flex items-center">
+              <input
+                v-model="groupForm.is_active"
+                type="checkbox"
+                id="group_active"
+                class="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-600"
+              />
+              <label for="group_active" class="ml-2 text-sm text-gray-900 dark:text-white">Active</label>
+            </div>
+          </div>
+          <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+            <button
+              type="submit"
+              class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:col-start-2"
+            >
+              {{ showEditGroupModal ? 'Save Changes' : 'Create Group' }}
+            </button>
+            <button
+              type="button"
+              @click="showAddGroupModal = false; showEditGroupModal = false"
+              class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Group Confirmation Modal -->
+  <div v-if="showDeleteGroupModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
+      <div class="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-gray-900 dark:bg-opacity-75 transition-opacity" aria-hidden="true" @click="cancelDeleteGroup"></div>
+
+      <!-- This element is to trick the browser into centering the modal contents. -->
+      <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
+
+      <div class="relative inline-block transform rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
+        <div class="sm:flex sm:items-start">
+          <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
+            <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+          </div>
+          <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+            <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white" id="modal-title">
+              Delete User Group
+            </h3>
+            <div class="mt-2">
+              <p class="text-sm text-gray-500 dark:text-gray-400">
+                Are you sure you want to delete the group <span class="font-semibold text-gray-900 dark:text-white">"{{ groupToDelete?.name }}"</span>?
+              </p>
+              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                This action cannot be undone. Group members will not be deleted and will remain in the system.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+          <button
+            type="button"
+            @click="deleteGroup"
+            class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto"
+          >
+            Delete Group
+          </button>
+          <button
+            type="button"
+            @click="cancelDeleteGroup"
+            class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -897,15 +1240,15 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
-  EllipsisVerticalIcon,
   PencilIcon,
-  PowerIcon,
+  KeyIcon,
   PlusIcon,
   UsersIcon,
   TrashIcon,
   EyeIcon,
   XCircleIcon,
-  CheckIcon
+  CheckIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 
 interface User {
@@ -951,14 +1294,24 @@ const searchQuery = ref('')
 const roleFilter = ref('')
 const sortColumn = ref<string | null>(null)
 const sortOrder = ref<'asc' | 'desc' | null>(null)
+const activeTab = ref('users')
+
+// Groups sorting state
+const groupsSortColumn = ref<string | null>(null)
+const groupsSortOrder = ref<'asc' | 'desc' | null>(null)
 const showAddUserModal = ref(false)
 const showEditModal = ref(false)
+const showAddGroupModal = ref(false)
+const showEditGroupModal = ref(false)
+const showDeleteGroupModal = ref(false)
+const groupToDelete = ref<{id: string, name: string} | null>(null)
 const editForm = ref({
   id: '',
   first_name: '',
   last_name: '',
   email: '',
-  role: 'user'
+  role: 'user',
+  groups: [] as string[]
 })
 
 const addForm = ref({
@@ -977,6 +1330,160 @@ const roleOptions = ref([
   { value: 'admin', label: 'Admin', icon: ShieldCheckIcon },
   { value: 'viewer', label: 'Viewer', icon: EyeIcon }
 ])
+
+// User Groups
+const availableUserGroups = ref<Array<{id: string, group_name: string, name?: string, description?: string, is_active?: boolean, member_count?: number, network_count?: number}>>([])
+
+const groupForm = ref({
+  id: '',
+  name: '',
+  description: '',
+  is_active: true
+})
+
+const toggleUserGroup = (groupId: string) => {
+  if (!editForm.value.groups) {
+    editForm.value.groups = []
+  }
+  const index = editForm.value.groups.indexOf(groupId)
+  if (index > -1) {
+    editForm.value.groups.splice(index, 1)
+  } else {
+    editForm.value.groups.push(groupId)
+  }
+}
+
+// Group stats
+const totalGroupMembers = computed(() => {
+  return availableUserGroups.value.reduce((sum, g) => sum + (g.member_count || 0), 0)
+})
+
+const activeGroupsCount = computed(() => {
+  return availableUserGroups.value.filter(g => g.is_active).length
+})
+
+// Groups sorting function
+const sortGroupsBy = (column: string) => {
+  if (groupsSortColumn.value === column) {
+    // Toggle sort order
+    if (groupsSortOrder.value === 'asc') {
+      groupsSortOrder.value = 'desc'
+    } else if (groupsSortOrder.value === 'desc') {
+      groupsSortColumn.value = null
+      groupsSortOrder.value = null
+    } else {
+      groupsSortOrder.value = 'asc'
+    }
+  } else {
+    groupsSortColumn.value = column
+    groupsSortOrder.value = 'asc'
+  }
+}
+
+// Sorted groups computed property
+const sortedGroups = computed(() => {
+  if (!groupsSortColumn.value || !groupsSortOrder.value) {
+    return availableUserGroups.value
+  }
+
+  return [...availableUserGroups.value].sort((a, b) => {
+    // Map 'name' to 'group_name' for API compatibility
+    const column = groupsSortColumn.value === 'name' ? 'group_name' : groupsSortColumn.value
+    const aVal = a[column as keyof typeof a]
+    const bVal = b[column as keyof typeof b]
+
+    // Handle null/undefined values
+    if (aVal === null || aVal === undefined) return 1
+    if (bVal === null || bVal === undefined) return -1
+
+    // Compare values
+    let result = 0
+    if (typeof aVal === 'string' && typeof bVal === 'string') {
+      result = aVal.localeCompare(bVal)
+    } else if (typeof aVal === 'number' && typeof bVal === 'number') {
+      result = aVal - bVal
+    } else if (typeof aVal === 'boolean' && typeof bVal === 'boolean') {
+      result = (aVal === bVal) ? 0 : aVal ? -1 : 1
+    }
+
+    return groupsSortOrder.value === 'asc' ? result : -result
+  })
+})
+
+// Group CRUD
+const editGroup = (group: any) => {
+  groupForm.value = {
+    id: group.id,
+    name: group.group_name || group.name,
+    description: group.description || '',
+    is_active: group.is_active
+  }
+  showEditGroupModal.value = true
+}
+
+const confirmDeleteGroup = (group: any) => {
+  groupToDelete.value = {
+    id: group.id,
+    name: group.group_name || group.name
+  }
+  showDeleteGroupModal.value = true
+}
+
+const deleteGroup = async () => {
+  if (!groupToDelete.value) return
+
+  try {
+    await apiRequest(buildApiUrl(`/api/v1/user-groups/${groupToDelete.value.id}`), {
+      method: 'DELETE'
+    })
+    showDeleteGroupModal.value = false
+    groupToDelete.value = null
+    await fetchUserGroups()
+  } catch (error) {
+    console.error('Failed to delete group:', error)
+    alert('Failed to delete group')
+  }
+}
+
+const cancelDeleteGroup = () => {
+  showDeleteGroupModal.value = false
+  groupToDelete.value = null
+}
+
+const saveGroup = async () => {
+  try {
+    if (groupForm.value.id) {
+      // Update existing group
+      await apiRequest(buildApiUrl(`/api/v1/user-groups/${groupForm.value.id}`), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          group_name: groupForm.value.name,
+          description: groupForm.value.description,
+          is_active: groupForm.value.is_active
+        })
+      })
+    } else {
+      // Create new group
+      await apiRequest(buildApiUrl('/api/v1/user-groups'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          group_name: groupForm.value.name,
+          description: groupForm.value.description,
+          is_active: groupForm.value.is_active
+        })
+      })
+    }
+    showAddGroupModal.value = false
+    showEditGroupModal.value = false
+    await fetchUserGroups()
+    groupForm.value = { id: '', name: '', description: '', is_active: true }
+  } catch (error) {
+    console.error('Failed to save group:', error)
+    alert('Failed to save group')
+  }
+}
 
 // Password validation computed properties
 const passwordValidation = computed(() => {
@@ -1105,20 +1612,45 @@ const deleteUser = async (userId: string) => {
 }
 
 // Edit user
-const editUser = (user: User) => {
+const editUser = async (user: User) => {
   editForm.value = {
     id: user.id,
     first_name: user.first_name || '',
     last_name: user.last_name || '',
     email: user.email || '',
-    role: user.role || 'user'
+    role: user.role || 'user',
+    groups: []
   }
+
+  // Load user's current group memberships
+  try {
+    const userGroups: string[] = []
+    for (const group of availableUserGroups.value) {
+      try {
+        const url = buildApiUrl(`/api/v1/user-groups/${group.id}/members`)
+        const data = await apiRequest(url)
+        if (data && data.success && Array.isArray(data.data)) {
+          const isMember = data.data.some((member: any) => member.user_id === user.id)
+          if (isMember) {
+            userGroups.push(group.id)
+          }
+        }
+      } catch (error) {
+        console.error(`Failed to check membership for group ${group.id}:`, error)
+      }
+    }
+    editForm.value.groups = userGroups
+  } catch (error) {
+    console.error('Failed to load user group memberships:', error)
+  }
+
   showEditModal.value = true
 }
 
 // Save user edit
 const saveUserEdit = async () => {
   try {
+    // 1. Update user basic info
     const data = await apiRequest(`/api/v1/users/${editForm.value.id}`, {
       method: 'PUT',
       body: JSON.stringify({
@@ -1129,8 +1661,62 @@ const saveUserEdit = async () => {
       })
     })
 
+    // 2. Update group memberships
+    // Get current memberships
+    const currentGroups: string[] = []
+    for (const group of availableUserGroups.value) {
+      try {
+        const url = buildApiUrl(`/api/v1/user-groups/${group.id}/members`)
+        const memberData = await apiRequest(url)
+        if (memberData && memberData.success && Array.isArray(memberData.data)) {
+          const isMember = memberData.data.some((member: any) => member.user_id === editForm.value.id)
+          if (isMember) {
+            currentGroups.push(group.id)
+          }
+        }
+      } catch (error) {
+        console.error(`Failed to check membership for group ${group.id}:`, error)
+      }
+    }
+
+    const newGroups = editForm.value.groups || []
+
+    // Find groups to add and remove
+    const groupsToAdd = newGroups.filter(id => !currentGroups.includes(id))
+    const groupsToRemove = currentGroups.filter(id => !newGroups.includes(id))
+
+    // Add user to new groups
+    for (const groupId of groupsToAdd) {
+      try {
+        const url = buildApiUrl(`/api/v1/user-groups/${groupId}/members`)
+        await apiRequest(url, {
+          method: 'POST',
+          body: JSON.stringify({
+            user_id: editForm.value.id
+          })
+        })
+        console.log(`Added user ${editForm.value.id} to group ${groupId}`)
+      } catch (error) {
+        console.error(`Failed to add user to group ${groupId}:`, error)
+      }
+    }
+
+    // Remove user from old groups
+    for (const groupId of groupsToRemove) {
+      try {
+        const url = buildApiUrl(`/api/v1/user-groups/${groupId}/members/${editForm.value.id}`)
+        await apiRequest(url, {
+          method: 'DELETE'
+        })
+        console.log(`Removed user ${editForm.value.id} from group ${groupId}`)
+      } catch (error) {
+        console.error(`Failed to remove user from group ${groupId}:`, error)
+      }
+    }
+
     showEditModal.value = false
     await fetchUsers()
+    await fetchUserGroups() // Refresh groups to update member_count
   } catch (error) {
     console.error('Failed to update user:', error)
   }
@@ -1223,7 +1809,26 @@ const getRoleBadgeClass = (role: string) => {
 onMounted(() => {
   fetchUsers()
   fetchStats()
+  fetchUserGroups()
 })
+
+// Fetch User Groups
+const fetchUserGroups = async () => {
+  try {
+    const url = buildApiUrl('/api/v1/user-groups')
+    const data = await apiRequest(url)
+    if (data && data.success) {
+      // Handle both null and array cases
+      availableUserGroups.value = data.data || []
+    } else {
+      console.error('[ERROR] Invalid response format:', data)
+      availableUserGroups.value = []
+    }
+  } catch (error) {
+    console.error('[ERROR] Failed to fetch user groups:', error)
+    availableUserGroups.value = []
+  }
+}
 
 // Helper functions for OAuth provider badges
 const getOAuthProviderBadgeClass = (providerType: string) => {

@@ -270,11 +270,40 @@
       <!-- Table View -->
       <div v-else-if="viewMode === 'table' && filteredPeers.length > 0" class="mt-8 pb-12">
         <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
-          <div class="overflow-x-auto scrollbar-hide">
+          <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Peers</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ sortedPeers.length }} peer(s) total</p>
+              </div>
+              <!-- Pagination Controls -->
+              <div v-if="peersTotalPages > 1" class="flex items-center space-x-2">
+                <button
+                  @click="peersPage = Math.max(1, peersPage - 1)"
+                  :disabled="peersPage === 1"
+                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronLeftIcon class="h-5 w-5" />
+                </button>
+                <span class="text-sm text-gray-600 dark:text-gray-400">
+                  Page {{ peersPage }} of {{ peersTotalPages }}
+                </span>
+                <button
+                  @click="peersPage = Math.min(peersTotalPages, peersPage + 1)"
+                  :disabled="peersPage === peersTotalPages"
+                  class="px-2 py-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronRightIcon class="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead class="bg-gray-50 dark:bg-gray-900/50">
                 <tr>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('peer_name')" class="group inline-flex">
                       Peer Name
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -284,10 +313,7 @@
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                    Public Key
-                  </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('interface_name')" class="group inline-flex">
                       Interface
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -297,13 +323,13 @@
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     Allowed IPs
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     Endpoint
                   </th>
-                  <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('is_connected')" class="group inline-flex">
                       Status
                       <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -313,74 +339,62 @@
                       </span>
                     </button>
                   </th>
-                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
               <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                <tr v-for="peer in sortedPeers" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                  <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-text sm:pl-6">
+                <tr v-for="peer in paginatedPeers" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-3">
                       <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
-                      <span>{{ peer.peer_name || 'Unnamed Peer' }}</span>
+                      <div class="text-sm font-medium text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</div>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text font-mono">
-                    <span class="inline-flex items-center gap-2">
-                      {{ truncateKey(peer.public_key) }}
-                      <button
-                        @click="copyToClipboard(peer.public_key)"
-                        class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                        title="Copy public key"
-                      >
-                        <DocumentIcon class="h-4 w-4" />
-                      </button>
-                    </span>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900 dark:text-white">{{ peer.interface_name }}</div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    {{ peer.interface_name }}
-                  </td>
-                  <td class="px-3 py-4 text-sm text-text font-mono">
+                  <td class="px-6 py-4">
                     <div v-if="peer.allowed_ips && peer.allowed_ips.length > 0" class="flex flex-col gap-0.5">
-                      <div v-for="(ip, index) in peer.allowed_ips" :key="index">{{ ip }}</div>
+                      <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-sm text-gray-900 dark:text-white font-mono">{{ ip }}</div>
                     </div>
-                    <div v-else>N/A</div>
+                    <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    {{ peer.endpoint || 'N/A' }}
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="text-sm text-gray-900 dark:text-white">{{ peer.endpoint || 'N/A' }}</div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm">
+                  <td class="px-6 py-4 whitespace-nowrap">
                     <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                       {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                     </span>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm">
-                    <div class="flex items-center gap-2">
-                      <!-- Edit Button -->
-                      <button
-                        type="button"
-                        @click="openEditModal(peer)"
-                        class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
-                        title="Edit Peer"
-                      >
-                        <PencilIcon class="h-5 w-5" />
-                      </button>
-
-                      <!-- Delete Button -->
-                      <button
-                        type="button"
-                        @click="deletePeer(peer)"
-                        class="p-1.5 rounded-md text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
-                        title="Delete Peer"
-                      >
-                        <TrashIcon class="h-5 w-5" />
-                      </button>
-                    </div>
+                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                    <button
+                      @click="openEditModal(peer)"
+                      class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
+                      title="Edit peer"
+                    >
+                      <PencilIcon class="h-4 w-4" />
+                    </button>
+                    <button
+                      @click="deletePeer(peer)"
+                      class="inline-flex items-center text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                      title="Delete peer"
+                    >
+                      <TrashIcon class="h-4 w-4" />
+                    </button>
                   </td>
                 </tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- Bottom Pagination Info -->
+          <div class="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+            <div class="text-sm text-gray-500 dark:text-gray-400">
+              Showing {{ ((peersPage - 1) * peersPerPage) + 1 }} to {{ Math.min(peersPage * peersPerPage, sortedPeers.length) }} of {{ sortedPeers.length }} peer(s)
+            </div>
           </div>
         </div>
       </div>
@@ -565,6 +579,55 @@
                 </div>
               </div>
 
+              <!-- User Assignment -->
+              <div>
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <div class="mt-1">
+                    <Menu as="div" class="relative">
+                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <span class="block truncate">{{ formData.user_id ? users.find(u => u.id === formData.user_id)?.email : 'No user assigned' }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                        </span>
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="formData.user_id = ''"
+                              :class="[
+                                active ? 'bg-primary-600 text-white' : 'text-text',
+                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
+                              ]"
+                            >
+                              No user assigned
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-for="user in users" :key="user.id" v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="formData.user_id = user.id"
+                              :class="[
+                                active ? 'bg-primary-600 text-white' : 'text-text',
+                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                              ]"
+                            >
+                              <span class="block truncate">{{ user.email }}</span>
+                              <span class="block truncate text-xs text-text-secondary">{{ user.full_name }}</span>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Assign this peer to a specific user</p>
+                </div>
+              </div>
+
               <!-- Public Key -->
               <div>
                 <label class="block text-sm font-medium text-text">
@@ -708,6 +771,8 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ChevronUpDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   PencilIcon,
   TrashIcon,
   DocumentIcon,
@@ -757,6 +822,10 @@ const filters = ref({
   search: ''
 })
 
+// Pagination
+const peersPage = ref(1)
+const peersPerPage = ref(25)
+
 // Modal state
 const modalOpen = ref(false)
 const modalMode = ref<'add' | 'edit'>('add')
@@ -773,7 +842,8 @@ const formData = ref({
   allowed_ips_string: '',
   endpoint: '',
   persistent_keepalive: 0,
-  preshared_key: ''
+  preshared_key: '',
+  user_id: ''
 })
 
 // Computed: Stats
@@ -869,6 +939,18 @@ const sortedPeers = computed(() => {
   return sorted
 })
 
+// Computed: Total pages
+const peersTotalPages = computed(() => {
+  return Math.ceil(sortedPeers.value.length / peersPerPage.value)
+})
+
+// Computed: Paginated peers
+const paginatedPeers = computed(() => {
+  const start = (peersPage.value - 1) * peersPerPage.value
+  const end = start + peersPerPage.value
+  return sortedPeers.value.slice(start, end)
+})
+
 // Sort function
 const sortBy = (column: string) => {
   if (sortColumn.value === column) {
@@ -939,6 +1021,7 @@ const loadPeers = async () => {
       interface_id: peer.interface_id,
       allowed_ips: peer.allowed_ips || [],
       endpoint: peer.endpoint || null,
+      user_id: peer.user_id || null,
       is_connected: peer.is_connected || false,
       last_handshake_time: peer.last_handshake_time || null
     }))
@@ -965,7 +1048,8 @@ const openAddModal = () => {
     allowed_ips_string: '',
     endpoint: '',
     persistent_keepalive: 0,
-    preshared_key: ''
+    preshared_key: '',
+    user_id: ''
   }
 
   modalOpen.value = true
@@ -985,7 +1069,8 @@ const openEditModal = (peer: Peer) => {
     allowed_ips_string: peer.allowed_ips ? peer.allowed_ips.join(', ') : '',
     endpoint: peer.endpoint || '',
     persistent_keepalive: 0, // This would come from peer data if available
-    preshared_key: '' // This would come from peer data if available
+    preshared_key: '', // This would come from peer data if available
+    user_id: peer.user_id || ''
   }
 
   modalOpen.value = true
@@ -1022,7 +1107,8 @@ const savePeer = async () => {
       allowed_ips: allowedIps,
       endpoint: formData.value.endpoint.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
-      preshared_key: formData.value.preshared_key.trim() || null
+      preshared_key: formData.value.preshared_key.trim() || null,
+      user_id: formData.value.user_id || null
     }
 
     if (modalMode.value === 'add') {
@@ -1069,7 +1155,21 @@ const deletePeer = async (peer: Peer) => {
   }
 }
 
+// Users list for assignment
+const users = ref<Array<{id: string, email: string, full_name: string}>>([])
+
 onMounted(() => {
   loadPeers()
+  loadUsers()
 })
+
+// Load users for peer assignment
+const loadUsers = async () => {
+  try {
+    const data = await apiRequest('/api/v1/users')
+    users.value = data.users || []
+  } catch (error) {
+    console.error('Failed to load users:', error)
+  }
+}
 </script>

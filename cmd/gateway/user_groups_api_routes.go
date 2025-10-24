@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -35,13 +36,18 @@ type CreateUserGroupRequest struct {
 
 // CreateUserGroup creates a new user group
 func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http.Request) {
+	log.Println("[DEBUG] CreateUserGroup called")
 	var req CreateUserGroupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("[ERROR] CreateUserGroup: Failed to decode request body: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
+	log.Printf("[DEBUG] CreateUserGroup: Request data: group_name=%s, description=%s", req.GroupName, req.Description)
+
 	if req.GroupName == "" {
+		log.Println("[ERROR] CreateUserGroup: group_name is empty")
 		respondWithError(w, http.StatusBadRequest, "group_name is required", nil)
 		return
 	}
@@ -51,13 +57,18 @@ func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
 		createdBy = &userIDStr
+		log.Printf("[DEBUG] CreateUserGroup: Created by user: %s", userIDStr)
 	}
 
+	log.Printf("[DEBUG] CreateUserGroup: Calling repository CreateUserGroup")
 	group, err := h.groupsRepo.CreateUserGroup(r.Context(), req.GroupName, req.Description, createdBy)
 	if err != nil {
+		log.Printf("[ERROR] CreateUserGroup: Repository error: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create user group", err)
 		return
 	}
+
+	log.Printf("[DEBUG] CreateUserGroup: Success - created group ID: %s", group.ID)
 
 	respondWithJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,

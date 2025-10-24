@@ -466,3 +466,59 @@ func stringArrayToIntArray(strArr pq.StringArray) []int {
 	}
 	return intArr
 }
+
+// ListAllNetworkAccess lists all network access grants across all users
+func (r *NetworkAccessRepository) ListAllNetworkAccess(ctx context.Context) ([]UserNetworkAccess, error) {
+	query := `
+		SELECT
+			una.id, una.user_id, una.network_id, una.access_type,
+			una.allowed_protocols, una.allowed_ports, una.denied_ports,
+			una.is_active, una.priority, una.starts_at, una.expires_at,
+			una.created_at, una.updated_at, una.created_by, una.updated_by,
+			u.email as user_email,
+			n.name as network_name,
+			n.cidr as network_cidr
+		FROM user_network_access una
+		LEFT JOIN users u ON una.user_id = u.id
+		LEFT JOIN networks n ON una.network_id = n.id
+		WHERE una.is_active = TRUE
+		ORDER BY una.created_at DESC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query network access: %w", err)
+	}
+	defer rows.Close()
+
+	var grants []UserNetworkAccess
+	for rows.Next() {
+		var grant UserNetworkAccess
+		var allowedProtocols, deniedPorts pq.StringArray
+		var allowedPorts pq.Int64Array
+
+		err := rows.Scan(
+			&grant.ID, &grant.UserID, &grant.NetworkID, &grant.AccessType,
+			&allowedProtocols, &allowedPorts, &deniedPorts,
+			&grant.IsActive, &grant.Priority, &grant.StartsAt, &grant.ExpiresAt,
+			&grant.CreatedAt, &grant.UpdatedAt, &grant.CreatedBy, &grant.UpdatedBy,
+			&grant.UserEmail, &grant.NetworkName, &grant.NetworkCIDR,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan network access grant: %w", err)
+		}
+
+		// Convert arrays
+		grant.AllowedProtocols = []string(allowedProtocols)
+		grant.AllowedPorts = int64ArrayToIntArray(allowedPorts)
+		grant.DeniedPorts = stringArrayToIntArray(deniedPorts)
+
+		grants = append(grants, grant)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating network access grants: %w", err)
+	}
+
+	return grants, nil
+}

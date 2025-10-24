@@ -295,6 +295,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Route Assignments'
     }
   },
+  // Access Control
+  {
+    path: '/access',
+    name: 'AccessControl',
+    component: () => import('@/views/AccessControlView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Access Control'
+    }
+  },
   // Documentation
   {
     path: '/documentation',

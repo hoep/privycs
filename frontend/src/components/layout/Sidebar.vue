@@ -369,8 +369,8 @@ const navigationItems = computed(() => [
   },
   {
     name: 'Access Control',
-    to: '/access-control',
-    icon: KeyIcon,
+    to: '/access',
+    icon: ShieldCheckIcon,
   },
   {
     name: 'Connectivity',

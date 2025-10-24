@@ -40,6 +40,9 @@ func (h *NetworkAccessAPIHandler) RegisterNetworkAccessRoutes(router *mux.Router
 	router.HandleFunc("/api/v1/network-access/bulk-grant", h.BulkGrantNetworkAccess).Methods("POST")
 	router.HandleFunc("/api/v1/network-access/expiring", h.ListExpiringAccess).Methods("GET")
 
+	// List all network access grants (for Network Access Matrix view)
+	router.HandleFunc("/api/v1/network-access", h.ListAllNetworkAccess).Methods("GET")
+
 	// Register other route modules
 	h.RegisterUserGroupsRoutes(router)
 	h.RegisterVPNPeersRoutes(router)
@@ -291,6 +294,23 @@ func respondWithError(w http.ResponseWriter, code int, message string, err error
 	}
 
 	respondWithJSON(w, code, errorResponse)
+}
+
+// ListAllNetworkAccess lists all network access grants across all users
+func (h *NetworkAccessAPIHandler) ListAllNetworkAccess(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Get all access grants from repository
+	grants, err := h.repo.ListAllNetworkAccess(ctx)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to list network access grants", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success":       true,
+		"access_grants": grants,
+	})
 }
 
 // Note: AuthMiddleware and AdminMiddleware are already defined in auth_middleware.go

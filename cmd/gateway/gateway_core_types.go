@@ -71,6 +71,14 @@ type Gateway struct {
 	// Config update tracking (Two-Phase Commit)
 	pendingConfigUpdates      map[string]*ConfigUpdateContext
 	pendingConfigUpdatesMutex sync.RWMutex
+	// Data plane access control repositories
+	networkAccessRepo *NetworkAccessRepository
+	userGroupsRepo    *UserGroupsRepository
+	vpnPeersRepo      *VPNPeersRepository
+	// Firewall management
+	firewallService   *FirewallService
+	firewallCacheRepo *FirewallRulesCacheRepository
+	firewallGenerator *FirewallRuleGenerator
 }
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response
