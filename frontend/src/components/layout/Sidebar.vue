@@ -396,7 +396,7 @@ const navigationItems = computed(() => [
   },
   {
     name: 'Documentation',
-    to: '/docs',
+    to: '/documentation',
     icon: DocumentTextIcon,
   },
 ])

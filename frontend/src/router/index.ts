@@ -295,6 +295,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Route Assignments'
     }
   },
+  // Documentation
+  {
+    path: '/documentation',
+    name: 'Documentation',
+    component: () => import('@/views/DocumentationView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Documentation'
+    }
+  },
   // Settings (Unified Settings)
   {
     path: '/settings',
