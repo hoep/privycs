@@ -1,471 +1,471 @@
-# Willkommen bei Privycs 2.0
+# Welcome to Privycs 2.0
 
-## Was ist Privycs?
+## What is Privycs?
 
-Privycs ist eine professionelle Enterprise VPN Management Plattform, die Ihnen ermöglicht, sichere VPN-Verbindungen zentral zu verwalten und zu überwachen. Mit Privycs können Sie:
+Privycs is a professional Enterprise VPN Management Platform that enables you to centrally manage and monitor secure VPN connections. With Privycs, you can:
 
-- **Mehrere VPN-Server** zentral verwalten (WireGuard, OpenVPN und Multi-Protokoll)
-- **VPN-Clients** (Peers) für Ihre Benutzer und Geräte erstellen
-- **Netzwerk-Routing** zwischen verschiedenen Standorten einrichten
-- **Sicherheitsbedrohungen** in Echtzeit erkennen und abwehren
-- **System-Performance** überwachen und optimieren
+- **Manage multiple VPN servers** centrally (WireGuard, OpenVPN, and Multi-Protocol)
+- **Create VPN clients** (Peers) for your users and devices
+- **Configure network routing** between different locations
+- **Detect and defend against security threats** in real-time
+- **Monitor and optimize system performance**
 
-## Warum ist das wichtig?
+## Why is this important?
 
-In der heutigen vernetzten Welt ist sichere Kommunikation entscheidend. Privycs bietet Ihnen:
+In today's connected world, secure communication is critical. Privycs provides you with:
 
-- **Zentrale Verwaltung**: Alle VPN-Server und Clients an einem Ort
-- **Echtzeit-Überwachung**: Sehen Sie sofort, was in Ihrem Netzwerk passiert
-- **Automatisierte Sicherheit**: CrowdSec und Suricata schützen Sie automatisch
-- **Professionelle Features**: Enterprise-Grade VPN Management ohne Komplexität
+- **Centralized Management**: All VPN servers and clients in one place
+- **Real-time Monitoring**: See immediately what's happening in your network
+- **Automated Security**: CrowdSec and Suricata protect you automatically
+- **Professional Features**: Enterprise-grade VPN management without complexity
 
 ---
 
-## Hauptfunktionen im Überblick
+## Main Features Overview
 
 ### 1. Dashboard
-Ihre zentrale Übersicht über das gesamte System:
-- System-Health in Echtzeit
-- Anzahl aktiver Server, Interfaces und Peers
-- Datenverkehr-Statistiken
-- Aktuelle Warnungen und Bedrohungen
+Your central overview of the entire system:
+- Real-time system health
+- Number of active servers, interfaces, and peers
+- Traffic statistics
+- Current alerts and threats
 
-**Wo finde ich das?** Klicken Sie in der linken Seitenleiste auf "Dashboard" (Haus-Symbol)
+**Where to find it?** Click "Dashboard" (house icon) in the left sidebar
 
-### 2. Server-Verwaltung
-Verwalten Sie Ihre VPN-Server (auch "Agents" genannt):
-- Server hinzufügen und konfigurieren
-- Server-Status in Echtzeit überwachen
-- System-Metriken anzeigen (CPU, RAM, Netzwerk)
-- Server-Konfiguration anpassen
+### 2. Server Management
+Manage your VPN servers (also called "Agents"):
+- Add and configure servers
+- Monitor server status in real-time
+- Display system metrics (CPU, RAM, network)
+- Adjust server configuration
 
-**Wo finde ich das?** Klicken Sie auf "Servers" (Server-Symbol)
+**Where to find it?** Click "Servers" (server icon)
 
-### 3. VPN-Interfaces
-WireGuard-Interfaces sind Ihre virtuellen Netzwerk-Adapter:
-- Neue VPN-Interfaces erstellen
-- Full-Tunnel oder Site-to-Site Verbindungen
-- IP-Adressen und DNS konfigurieren
-- Interfaces starten/stoppen
+### 3. VPN Interfaces
+WireGuard interfaces are your virtual network adapters:
+- Create new VPN interfaces
+- Full-Tunnel or Site-to-Site connections
+- Configure IP addresses and DNS
+- Start/stop interfaces
 
-**Wo finde ich das?** Klicken Sie auf "Interfaces" (Globus-Symbol)
+**Where to find it?** Click "Interfaces" (globe icon)
 
-### 4. VPN-Clients (Peers)
-Peers sind die Endgeräte, die sich mit Ihrem VPN verbinden:
-- Neue Clients für Benutzer erstellen
-- QR-Codes für mobile Geräte generieren
-- Client-Verbindungen überwachen
-- Traffic-Statistiken pro Client
+### 4. VPN Clients (Peers)
+Peers are the end devices that connect to your VPN:
+- Create new clients for users
+- Generate QR codes for mobile devices
+- Monitor client connections
+- Traffic statistics per client
 
-**Wo finde ich das?** Klicken Sie auf "Peers" (Benutzer-Symbol)
+**Where to find it?** Click "Peers" (user icon)
 
 ### 5. Connectivity (Routing)
-Das intelligente Routing-System mit 4 Ebenen:
-- **Networks**: Netzwerk-Definitionen (z.B. "Büro München 192.168.1.0/24")
-- **Route Templates**: Routing-Vorlagen (welche Netzwerke miteinander kommunizieren)
-- **Agent Groups**: Server gruppieren für einfachere Verwaltung
-- **Assignments**: Routing-Vorlagen an Server-Gruppen zuweisen
+The intelligent routing system with 4 levels:
+- **Networks**: Network definitions (e.g., "Munich Office 192.168.1.0/24")
+- **Route Templates**: Routing templates (which networks communicate with each other)
+- **Agent Groups**: Group servers for easier management
+- **Assignments**: Assign routing templates to server groups
 
-**Wo finde ich das?** Klicken Sie auf "Connectivity" (Pfeile-Symbol)
+**Where to find it?** Click "Connectivity" (arrows icon)
 
-### 6. Sicherheit
-Überwachen und steuern Sie die Sicherheit Ihres Netzwerks:
-- **CrowdSec**: Community-basierte Bedrohungserkennung
+### 6. Security
+Monitor and control your network security:
+- **CrowdSec**: Community-based threat detection
 - **Suricata IDS**: Intrusion Detection System
-- **Active Bans**: Aktuell geblockte IP-Adressen
-- **Geo-Blocking**: Länder-basiertes Blockieren
+- **Active Bans**: Currently blocked IP addresses
+- **Geo-Blocking**: Country-based blocking
 
-**Wo finde ich das?** Klicken Sie auf "Security" (Schild-Symbol)
+**Where to find it?** Click "Security" (shield icon)
 
 ### 7. Alerts
-Sicherheitswarnungen zentral verwalten:
-- CrowdSec Alerts durchsuchen
-- Suricata IDS Alarme filtern
-- Alert-Details analysieren
-- Alert-Historie einsehen
+Centrally manage security alerts:
+- Browse CrowdSec alerts
+- Filter Suricata IDS alarms
+- Analyze alert details
+- View alert history
 
-**Wo finde ich das?** Klicken Sie auf "Alerts" (Glocken-Symbol)
+**Where to find it?** Click "Alerts" (bell icon)
 
-### 8. Benutzerverwaltung
-Verwalten Sie Administratoren und Benutzer:
-- Neue Benutzer anlegen
-- Rollen und Berechtigungen zuweisen
-- Passwörter zurücksetzen
-- OAuth-Login konfigurieren (Google, GitHub, etc.)
+### 8. User Management
+Manage administrators and users:
+- Create new users
+- Assign roles and permissions
+- Reset passwords
+- Configure OAuth login (Google, GitHub, etc.)
 
-**Wo finde ich das?** Klicken Sie auf "Users" (Benutzergruppen-Symbol)
+**Where to find it?** Click "Users" (user group icon)
 
 ### 9. Access Control
-Feinabgestimmte Zugriffskontrolle:
-- Welcher Benutzer darf was sehen
-- Welcher Benutzer darf was bearbeiten
-- Rollenbasierte Zugriffsrechte
+Fine-grained access control:
+- Which user can see what
+- Which user can edit what
+- Role-based access rights
 
-**Wo finde ich das?** Klicken Sie auf "Access Control" (Schlüssel-Symbol)
+**Where to find it?** Click "Access Control" (key icon)
 
-### 10. Einstellungen
-System-weite Konfiguration:
-- **SSL/TLS**: Zertifikate verwalten
-- **System**: Gateway-URL, Ports, etc.
-- **OAuth**: Login-Provider einrichten
-- **E-Mail**: SMTP für Benachrichtigungen
-- **Tools**: Utilities wie IP-Lookup
+### 10. Settings
+System-wide configuration:
+- **SSL/TLS**: Manage certificates
+- **System**: Gateway URL, ports, etc.
+- **OAuth**: Set up login providers
+- **E-Mail**: SMTP for notifications
+- **Tools**: Utilities like IP lookup
 
-**Wo finde ich das?** Klicken Sie unten in der Seitenleiste auf "Settings" (Zahnrad-Symbol)
+**Where to find it?** Click "Settings" (gear icon) at the bottom of the sidebar
 
 ---
 
-## Wie navigiere ich im System?
+## How do I navigate the system?
 
-### Die linke Seitenleiste
+### The left sidebar
 
-Die Seitenleiste ist Ihre Hauptnavigation:
+The sidebar is your main navigation:
 
 ```
 ┌─────────────────────────┐
-│ Privycs                 │  ← Logo und Titel
+│ Privycs                 │  ← Logo and title
 │ Secure.Private.Simple.  │
 ├─────────────────────────┤
-│ Dashboard         ●     │  ← Startseite (Zahlen zeigen Anzahl)
-│ Servers          [3]    │  ← 3 Server verbunden
-│ Interfaces       [5]    │  ← 5 Interfaces aktiv
-│ Peers            [12]   │  ← 12 Clients verbunden
-│ Users            [4]    │  ← 4 Benutzer im System
+│ Dashboard         ●     │  ← Homepage (numbers show count)
+│ Servers          [3]    │  ← 3 servers connected
+│ Interfaces       [5]    │  ← 5 interfaces active
+│ Peers            [12]   │  ← 12 clients connected
+│ Users            [4]    │  ← 4 users in system
 │ Access Control          │
 │ Connectivity            │
-│ Security         [2]    │  ← 2 aktive Bans
-│ Alerts           [5]    │  ← 5 neue Alerts
+│ Security         [2]    │  ← 2 active bans
+│ Alerts           [5]    │  ← 5 new alerts
 │ Analytics               │
-│ Documentation           │  ← Diese Hilfe-Dokumente
+│ Documentation           │  ← These help documents
 ├─────────────────────────┤
-│ Settings                │  ← System-Einstellungen
-│ [Avatar] Admin          │  ← Ihr Benutzer-Profil
+│ Settings                │  ← System settings
+│ [Avatar] Admin          │  ← Your user profile
 │ admin@example.com       │
 └─────────────────────────┘
 ```
 
-**Tipp:** Klicken Sie auf das Pfeil-Symbol oben links, um die Seitenleiste zu minimieren und mehr Platz zu haben.
+**Tip:** Click the arrow icon at the top left to minimize the sidebar and get more space.
 
-### Tabs und Untertabs
+### Tabs and subtabs
 
-Viele Seiten haben mehrere Tabs:
+Many pages have multiple tabs:
 
-**Beispiel: Server-Detail-Seite**
+**Example: Server Detail Page**
 ```
 Server "vpn-gateway-01"
 ─────────────────────────────────────────
 Overview | Config | Routing | Monitoring | Logs
 
-Wenn Sie auf "Config" klicken, sehen Sie weitere Untertabs:
+When you click "Config", you see additional subtabs:
 Endpoints | System | Monitoring | VPN | Firewall | Security | Routing | Drift | History
 ```
 
-### Breadcrumbs (Brotkrümel-Navigation)
+### Breadcrumbs navigation
 
-Oben auf vielen Seiten sehen Sie den aktuellen Pfad:
+At the top of many pages you see the current path:
 ```
 Servers > vpn-gateway-01 > Config > VPN
 ```
-Klicken Sie auf einen Teil, um zurückzugehen.
+Click on any part to go back.
 
 ---
 
-## Erste Schritte für neue Administratoren
+## First Steps for New Administrators
 
-### Schritt 1: Anmelden (Login)
+### Step 1: Login
 
-1. Öffnen Sie Privycs in Ihrem Browser (z.B. https://privycs.ihr-unternehmen.de)
-2. Geben Sie Ihre E-Mail und Ihr Passwort ein
-3. Klicken Sie auf "Sign In"
+1. Open Privycs in your browser (e.g., https://privycs.your-company.com)
+2. Enter your email and password
+3. Click "Sign In"
 
-**Tipp:** Aktivieren Sie "Remember me", damit Sie nicht bei jedem Besuch neu anmelden müssen.
+**Tip:** Enable "Remember me" so you don't have to login every visit.
 
-**Achtung:** Nach 5 fehlgeschlagenen Login-Versuchen wird Ihr Account temporär gesperrt.
+**Warning:** After 5 failed login attempts, your account will be temporarily locked.
 
-### Schritt 2: Dashboard verstehen
+### Step 2: Understand the Dashboard
 
-Nach dem Login landen Sie auf dem Dashboard. Hier sehen Sie:
+After login, you land on the Dashboard. Here you see:
 
-1. **System Health**: Grüne Häkchen = alles ok, gelbe/rote Ausrufezeichen = Problem
-2. **Statistik-Karten**: Zeigen Anzahl Server, Clients, Datenverkehr
-3. **Traffic-Diagramm**: Echtzeit-Datenverkehr aller Server
-4. **Aktuelle Warnungen**: Sicherheits-Alerts der letzten Stunden
+1. **System Health**: Green checkmarks = everything ok, yellow/red exclamation marks = problem
+2. **Statistics Cards**: Show number of servers, clients, traffic
+3. **Traffic Diagram**: Real-time traffic of all servers
+4. **Current Alerts**: Security alerts from the last few hours
 
-**Warum ist das wichtig?** Das Dashboard ist Ihr "Kontrollturm" - ein Blick zeigt Ihnen, ob alles läuft oder ob Sie aktiv werden müssen.
+**Why is this important?** The Dashboard is your "control tower" - one glance shows you if everything is running or if you need to take action.
 
-### Schritt 3: Ersten Server hinzufügen
+### Step 3: Add Your First Server
 
-**Voraussetzung:** Sie benötigen einen Linux-Server (Ubuntu 20.04+, Debian 11+, etc.)
+**Prerequisite:** You need a Linux server (Ubuntu 20.04+, Debian 11+, etc.)
 
-1. Klicken Sie in der Seitenleiste auf "Servers"
-2. Klicken Sie auf den blauen Button "Add Server"
-3. Geben Sie einen Namen ein (z.B. "vpn-gateway-01")
-4. Kopieren Sie das Installation-Script
-5. Führen Sie das Script auf Ihrem Linux-Server aus
-6. Warten Sie, bis der Server als "Connected" angezeigt wird
+1. Click "Servers" in the sidebar
+2. Click the blue "Add Server" button
+3. Enter a name (e.g., "vpn-gateway-01")
+4. Copy the installation script
+5. Run the script on your Linux server
+6. Wait until the server shows as "Connected"
 
-**Detaillierte Anleitung:** Siehe Dokument "02_SERVERS.md"
+**Detailed instructions:** See document "02_SERVERS.md"
 
-### Schritt 4: Erstes VPN-Interface erstellen
+### Step 4: Create Your First VPN Interface
 
-**Voraussetzung:** Mindestens ein Server muss verbunden sein
+**Prerequisite:** At least one server must be connected
 
-1. Klicken Sie auf "Interfaces"
-2. Klicken Sie auf "Add Interface"
-3. Wählen Sie Ihren Server aus
-4. Wählen Sie "WireGuard" als Protokoll
-5. Geben Sie einen Namen ein (z.B. "client-vpn")
-6. Wählen Sie "Full-Tunnel" als Interface-Typ
-7. Konfigurieren Sie:
-   - **Interface Name**: wg0 (Standard)
-   - **Listen Port**: 51820 (Standard)
-   - **IP Address**: 10.8.0.1/24 (Standard)
+1. Click "Interfaces"
+2. Click "Add Interface"
+3. Select your server
+4. Choose "WireGuard" as protocol
+5. Enter a name (e.g., "client-vpn")
+6. Choose "Full-Tunnel" as interface type
+7. Configure:
+   - **Interface Name**: wg0 (default)
+   - **Listen Port**: 51820 (default)
+   - **IP Address**: 10.8.0.1/24 (default)
    - **DNS**: 1.1.1.1, 1.0.0.1 (Cloudflare)
-8. Klicken Sie auf "Create & Deploy"
+8. Click "Create & Deploy"
 
-**Warum ist das wichtig?** Das Interface ist die "Eingangstür" zu Ihrem VPN. Ohne Interface können keine Clients verbinden.
+**Why is this important?** The interface is the "entrance door" to your VPN. Without an interface, no clients can connect.
 
-**Detaillierte Anleitung:** Siehe Dokument "03_VPN_INTERFACES.md"
+**Detailed instructions:** See document "03_VPN_INTERFACES.md"
 
-### Schritt 5: Ersten Client (Peer) erstellen
+### Step 5: Create Your First Client (Peer)
 
-**Voraussetzung:** Mindestens ein Interface muss existieren
+**Prerequisite:** At least one interface must exist
 
-1. Klicken Sie auf "Peers"
-2. Klicken Sie auf "Add Peer"
-3. Wählen Sie das Interface aus (z.B. "client-vpn")
-4. Geben Sie einen Namen ein (z.B. "Laptop-Max-Mustermann")
-5. Konfigurieren Sie:
-   - **IP Address**: 10.8.0.2/32 (nächste freie IP)
-   - **Allowed IPs**: 0.0.0.0/0, ::/0 (alles über VPN routen)
-6. Klicken Sie auf "Create"
-7. Laden Sie die Konfigurationsdatei herunter oder scannen Sie den QR-Code mit Ihrer WireGuard-App
+1. Click "Peers"
+2. Click "Add Peer"
+3. Select the interface (e.g., "client-vpn")
+4. Enter a name (e.g., "Laptop-Max-Mustermann")
+5. Configure:
+   - **IP Address**: 10.8.0.2/32 (next free IP)
+   - **Allowed IPs**: 0.0.0.0/0, ::/0 (route everything over VPN)
+6. Click "Create"
+7. Download the configuration file or scan the QR code with your WireGuard app
 
-**Warum ist das wichtig?** Ohne Peer kann sich kein Gerät mit Ihrem VPN verbinden.
+**Why is this important?** Without a peer, no device can connect to your VPN.
 
-**Detaillierte Anleitung:** Siehe Dokument "04_VPN_PEERS.md"
+**Detailed instructions:** See document "04_VPN_PEERS.md"
 
-### Schritt 6: Sicherheit überwachen
+### Step 6: Monitor Security
 
-1. Klicken Sie auf "Security"
-2. Sehen Sie sich die verschiedenen Tabs an:
-   - **Metrics**: Übersicht über Bans, Agents, Alerts
-   - **Blocklists**: Welche IPs sind blockiert
-   - **Top Attackers**: Wer versucht am häufigsten anzugreifen
-   - **Countries**: Aus welchen Ländern kommen Angriffe
-3. Klicken Sie auf "Alerts" für detaillierte Sicherheitswarnungen
+1. Click "Security"
+2. View the different tabs:
+   - **Metrics**: Overview of bans, agents, alerts
+   - **Blocklists**: Which IPs are blocked
+   - **Top Attackers**: Who tries to attack most frequently
+   - **Countries**: From which countries attacks come
+3. Click "Alerts" for detailed security alerts
 
-**Warum ist das wichtig?** Privycs schützt Sie automatisch, aber Sie sollten wissen, was passiert.
+**Why is this important?** Privycs protects you automatically, but you should know what's happening.
 
-**Detaillierte Anleitung:** Siehe Dokumente "06_SECURITY.md" und "07_ALERTS.md"
+**Detailed instructions:** See documents "06_SECURITY.md" and "07_ALERTS.md"
 
 ---
 
-## Wo finde ich was? - Schnell-Navigation
+## Where to Find What - Quick Navigation
 
-### "Ich will einen neuen VPN-Server hinzufügen"
-→ Servers (Seitenleiste) → Add Server
+### "I want to add a new VPN server"
+→ Servers (sidebar) → Add Server
 
-### "Ich will ein neues VPN-Interface erstellen"
-→ Interfaces (Seitenleiste) → Add Interface
+### "I want to create a new VPN interface"
+→ Interfaces (sidebar) → Add Interface
 
-### "Ich will einen neuen VPN-Client erstellen"
-→ Peers (Seitenleiste) → Add Peer
+### "I want to create a new VPN client"
+→ Peers (sidebar) → Add Peer
 
-### "Ich will sehen, ob alle Server online sind"
-→ Dashboard (Seitenleiste) → System Health Karte
+### "I want to see if all servers are online"
+→ Dashboard (sidebar) → System Health card
 
-### "Ich will sehen, wie viel Traffic läuft"
-→ Dashboard → Bandwidth Diagramm unten
+### "I want to see how much traffic is running"
+→ Dashboard → Bandwidth diagram at bottom
 
-### "Ich will sehen, welche Angriffe blockiert wurden"
-→ Security (Seitenleiste) → Tab "Top Attackers"
+### "I want to see which attacks were blocked"
+→ Security (sidebar) → Tab "Top Attackers"
 
-### "Ich will alle Sicherheits-Alerts sehen"
-→ Alerts (Seitenleiste)
+### "I want to see all security alerts"
+→ Alerts (sidebar)
 
-### "Ich will einen neuen Administrator anlegen"
-→ Users (Seitenleiste) → Add User
+### "I want to create a new administrator"
+→ Users (sidebar) → Add User
 
-### "Ich will Routing zwischen Standorten einrichten"
-→ Connectivity (Seitenleiste) → Networks → Templates → Groups → Assignments
+### "I want to set up routing between locations"
+→ Connectivity (sidebar) → Networks → Templates → Groups → Assignments
 
-### "Ich will SSL-Zertifikate hochladen"
-→ Settings (unten in Seitenleiste) → SSL Configuration
+### "I want to upload SSL certificates"
+→ Settings (bottom of sidebar) → SSL Configuration
 
-### "Ich will E-Mail-Benachrichtigungen einrichten"
+### "I want to set up email notifications"
 → Settings → Email & SMTP Configuration
 
-### "Ich will eine IP-Adresse nachschlagen"
+### "I want to look up an IP address"
 → Settings → Tools → IP Lookup Tool
 
-### "Ich will Server-Logs ansehen"
-→ Servers → [Server auswählen] → Logs Tab
+### "I want to view server logs"
+→ Servers → [select server] → Logs Tab
 
-### "Ich will sehen, welche Firewall-Regeln aktiv sind"
-→ Servers → [Server auswählen] → Config → Firewall
+### "I want to see which firewall rules are active"
+→ Servers → [select server] → Config → Firewall
 
-### "Ich will mein eigenes Passwort ändern"
-→ Klick auf Ihr Avatar unten in der Seitenleiste → User Settings
+### "I want to change my own password"
+→ Click your avatar at bottom of sidebar → User Settings
 
 ---
 
-## Live-Status und Echtzeit-Updates
+## Live Status and Real-time Updates
 
-### Was bedeutet "Live"?
+### What does "Live" mean?
 
-Privycs verwendet WebSocket-Verbindungen für Echtzeit-Updates. Das bedeutet:
+Privycs uses WebSocket connections for real-time updates. This means:
 
-- **Server-Status**: Wird automatisch aktualisiert (alle 30 Sekunden)
-- **Traffic-Statistiken**: Werden live im Dashboard angezeigt
-- **Alerts**: Erscheinen sofort, wenn eine Bedrohung erkannt wird
-- **Peer-Verbindungen**: Zeigen sofort, wenn ein Client online/offline geht
+- **Server Status**: Updated automatically (every 30 seconds)
+- **Traffic Statistics**: Displayed live in the dashboard
+- **Alerts**: Appear immediately when a threat is detected
+- **Peer Connections**: Show immediately when a client goes online/offline
 
-### Live-Indikator
+### Live Indicator
 
-Oben rechts auf dem Dashboard sehen Sie:
+At the top right of the dashboard you see:
 ```
 ● Live
 ```
 
-- **Grüner Punkt**: WebSocket-Verbindung aktiv, Sie sehen Echtzeit-Daten
-- **Roter Punkt**: Verbindung unterbrochen, Daten werden nicht live aktualisiert
+- **Green dot**: WebSocket connection active, you see real-time data
+- **Red dot**: Connection interrupted, data not updating live
 
-**Tipp:** Wenn der Punkt rot ist, laden Sie die Seite neu (F5).
+**Tip:** If the dot is red, reload the page (F5).
 
 ---
 
-## Häufige Fragen (FAQ)
+## Frequently Asked Questions (FAQ)
 
-### Was ist der Unterschied zwischen Server und Agent?
+### What is the difference between Server and Agent?
 
-**Antwort:** Das ist das Gleiche. Wir nennen es mal "Server", mal "Agent":
-- **Server** = Der physische oder virtuelle Linux-Server
-- **Agent** = Die Privycs-Software, die auf dem Server läuft
+**Answer:** It's the same thing. We sometimes call it "Server", sometimes "Agent":
+- **Server** = The physical or virtual Linux server
+- **Agent** = The Privycs software running on the server
 
-### Was ist der Unterschied zwischen Interface und Peer?
+### What is the difference between Interface and Peer?
 
-**Antwort:**
-- **Interface** = Der VPN-Server (z.B. wg0), die "Tür" zu Ihrem VPN
-- **Peer** = Ein VPN-Client (Laptop, Handy, etc.), der durch die "Tür" kommt
+**Answer:**
+- **Interface** = The VPN server (e.g., wg0), the "door" to your VPN
+- **Peer** = A VPN client (laptop, phone, etc.) that comes through the "door"
 
-Analogie: Interface = Hotel-Eingang, Peers = Hotelgäste
+Analogy: Interface = hotel entrance, Peers = hotel guests
 
-### Warum sehe ich keine Daten im Dashboard?
+### Why do I see no data in the dashboard?
 
-**Mögliche Ursachen:**
-1. Noch kein Server verbunden → Servers → Add Server
-2. WebSocket-Verbindung unterbrochen → Seite neu laden (F5)
-3. Server offline → Servers → Server-Status prüfen
-4. Noch kein Traffic → Warten Sie, bis Clients verbinden
+**Possible causes:**
+1. No server connected yet → Servers → Add Server
+2. WebSocket connection interrupted → Reload page (F5)
+3. Server offline → Servers → Check server status
+4. No traffic yet → Wait for clients to connect
 
-### Wie viele Server kann ich verbinden?
+### How many servers can I connect?
 
-**Antwort:** Unbegrenzt. Privycs ist für Enterprise-Umgebungen mit hunderten Servern ausgelegt.
+**Answer:** Unlimited. Privycs is designed for enterprise environments with hundreds of servers.
 
-### Kann ich mehrere WireGuard-Interfaces auf einem Server haben?
+### Can I have multiple WireGuard interfaces on one server?
 
-**Antwort:** Ja! Sie können z.B. haben:
-- wg0 für Mitarbeiter-VPN (Full-Tunnel)
-- wg1 für Site-to-Site VPN (Standort München)
-- wg2 für Site-to-Site VPN (Standort Berlin)
+**Answer:** Yes! You can have, for example:
+- wg0 for employee VPN (Full-Tunnel)
+- wg1 for Site-to-Site VPN (Munich location)
+- wg2 for Site-to-Site VPN (Berlin location)
 
-### Wie sicher ist Privycs?
+### How secure is Privycs?
 
-**Antwort:** Sehr sicher:
-- **WireGuard**: Modernste VPN-Verschlüsselung
-- **CrowdSec**: Community-basierte Bedrohungserkennung
+**Answer:** Very secure:
+- **WireGuard**: State-of-the-art VPN encryption
+- **CrowdSec**: Community-based threat detection
 - **Suricata IDS**: Intrusion Detection System
-- **Auto-Ban**: Automatisches Blockieren von Angreifern
-- **TLS**: Alle Verbindungen verschlüsselt
-- **RBAC**: Rollenbasierte Zugriffskontrolle
+- **Auto-Ban**: Automatic blocking of attackers
+- **TLS**: All connections encrypted
+- **RBAC**: Role-based access control
 
 ---
 
-## Tastatur-Shortcuts (Empfohlen)
+## Keyboard Shortcuts (Recommended)
 
-| Shortcut | Funktion |
+| Shortcut | Function |
 |----------|----------|
-| `F5` | Seite neu laden |
-| `Ctrl + K` | Suche öffnen (geplant) |
-| `Esc` | Dialog schließen |
-| `Ctrl + ,` | Settings öffnen |
+| `F5` | Reload page |
+| `Ctrl + K` | Open search (planned) |
+| `Esc` | Close dialog |
+| `Ctrl + ,` | Open settings |
 
-**Tipp:** In Tabellen können Sie mit Pfeiltasten navigieren.
+**Tip:** In tables you can navigate with arrow keys.
 
 ---
 
-## Benötigen Sie mehr Hilfe?
+## Need More Help?
 
-### Dokumentations-Struktur
+### Documentation Structure
 
-Diese Hilfe-Dokumente sind wie folgt organisiert:
+These help documents are organized as follows:
 
-1. **00_START.md** ← Sie sind hier - Übersicht und Einstieg
-2. **01_DASHBOARD.md** - Dashboard verstehen und nutzen
-3. **02_SERVERS.md** - Server hinzufügen und verwalten
-4. **03_VPN_INTERFACES.md** - VPN-Interfaces erstellen
-5. **04_VPN_PEERS.md** - VPN-Clients (Peers) verwalten
-6. **05_ROUTING.md** - Routing-System (4 Ebenen)
-7. **06_SECURITY.md** - Sicherheitsüberwachung
-8. **07_ALERTS.md** - Alert-Management
-9. **08_USERS.md** - Benutzerverwaltung
-10. **09_SETTINGS.md** - System-Einstellungen
-11. **10_TROUBLESHOOTING.md** - Problemlösung
-12. **11_BEST_PRACTICES.md** - Best Practices
+1. **00_START.md** ← You are here - Overview and introduction
+2. **01_DASHBOARD.md** - Understanding and using the dashboard
+3. **02_SERVERS.md** - Adding and managing servers
+4. **03_VPN_INTERFACES.md** - Creating VPN interfaces
+5. **04_VPN_PEERS.md** - Managing VPN clients (peers)
+6. **05_ROUTING.md** - Routing system (4 levels)
+7. **06_SECURITY.md** - Security monitoring
+8. **07_ALERTS.md** - Alert management
+9. **08_USERS.md** - User management
+10. **09_SETTINGS.md** - System settings
+11. **10_TROUBLESHOOTING.md** - Problem solving
+12. **11_BEST_PRACTICES.md** - Best practices
 
-### Support-Kanäle
+### Support Channels
 
-**Technischer Support:** support@privycs.com
-**Community Forum:** https://community.privycs.com (geplant)
+**Technical Support:** support@privycs.com
+**Community Forum:** https://community.privycs.com (planned)
 **GitHub Issues:** https://github.com/privycs/privycs/issues
 
 ---
 
-## Nächste Schritte
+## Next Steps
 
-**Empfohlene Reihenfolge für neue Administratoren:**
+**Recommended order for new administrators:**
 
-1. ✅ **START.md lesen** - Diese Datei (fertig!)
-2. 📊 **DASHBOARD.md lesen** - Dashboard verstehen
-3. 🖥️ **SERVERS.md lesen** - Ersten Server hinzufügen
-4. 🌐 **VPN_INTERFACES.md lesen** - Erstes Interface erstellen
-5. 👥 **VPN_PEERS.md lesen** - Ersten Client erstellen
-6. 🔒 **SECURITY.md lesen** - Sicherheit überwachen
-7. 🛡️ **BEST_PRACTICES.md lesen** - Empfehlungen befolgen
+1. ✅ **START.md read** - This file (done!)
+2. 📊 **DASHBOARD.md read** - Understand the dashboard
+3. 🖥️ **SERVERS.md read** - Add your first server
+4. 🌐 **VPN_INTERFACES.md read** - Create your first interface
+5. 👥 **VPN_PEERS.md read** - Create your first client
+6. 🔒 **SECURITY.md read** - Monitor security
+7. 🛡️ **BEST_PRACTICES.md read** - Follow recommendations
 
-**Tipp:** Nehmen Sie sich pro Dokument 10-15 Minuten Zeit. Nach ca. 2 Stunden kennen Sie alle wichtigen Funktionen.
+**Tip:** Take 10-15 minutes per document. After about 2 hours you'll know all important functions.
 
 ---
 
-## Begriffserklärung (Glossar)
+## Glossary
 
-| Begriff | Bedeutung |
-|---------|-----------|
-| **Agent** | Privycs-Software auf einem Server (= Server) |
-| **Interface** | WireGuard-Netzwerk-Adapter (z.B. wg0) |
-| **Peer** | VPN-Client (Laptop, Handy, etc.) |
-| **Full-Tunnel** | Gesamter Internet-Traffic über VPN |
-| **Site-to-Site** | VPN zwischen zwei Standorten |
-| **CIDR** | IP-Adress-Bereich (z.B. 10.8.0.0/24) |
-| **Allowed IPs** | Welche IPs ein Peer erreichen darf |
-| **Listen Port** | Port, auf dem VPN lauscht (z.B. 51820) |
-| **Public Key** | Öffentlicher WireGuard-Schlüssel |
-| **Endpoint** | Server-Adresse + Port (z.B. vpn.firma.de:51820) |
-| **Keepalive** | Intervall für Verbindungs-Checks (Sekunden) |
-| **CrowdSec** | Community-basierte Bedrohungserkennung |
+| Term | Meaning |
+|------|---------|
+| **Agent** | Privycs software on a server (= Server) |
+| **Interface** | WireGuard network adapter (e.g., wg0) |
+| **Peer** | VPN client (laptop, phone, etc.) |
+| **Full-Tunnel** | All internet traffic over VPN |
+| **Site-to-Site** | VPN between two locations |
+| **CIDR** | IP address range (e.g., 10.8.0.0/24) |
+| **Allowed IPs** | Which IPs a peer can reach |
+| **Listen Port** | Port on which VPN listens (e.g., 51820) |
+| **Public Key** | Public WireGuard key |
+| **Endpoint** | Server address + port (e.g., vpn.company.com:51820) |
+| **Keepalive** | Interval for connection checks (seconds) |
+| **CrowdSec** | Community-based threat detection |
 | **Suricata** | Intrusion Detection System (IDS) |
-| **IDS** | Intrusion Detection System = Eindringlingserkennungssystem |
-| **IPS** | Intrusion Prevention System = Eindringlingsverhindungssystem |
-| **RBAC** | Role-Based Access Control = Rollenbasierte Zugriffskontrolle |
-| **SMTP** | E-Mail-Versand-Protokoll |
-| **OAuth** | Login mit Google, GitHub, etc. |
-| **TLS/SSL** | Verschlüsselungs-Protokoll |
+| **IDS** | Intrusion Detection System |
+| **IPS** | Intrusion Prevention System |
+| **RBAC** | Role-Based Access Control |
+| **SMTP** | Email sending protocol |
+| **OAuth** | Login with Google, GitHub, etc. |
+| **TLS/SSL** | Encryption protocol |
 
 ---
 
 **Version:** 1.0
-**Stand:** Oktober 2025
-**Für:** Privycs 2.0 Enterprise VPN Management Platform
+**Date:** October 2025
+**For:** Privycs 2.0 Enterprise VPN Management Platform
 
-**Copyright © 2025 Privycs. Alle Rechte vorbehalten.**
+**Copyright © 2025 Privycs. All rights reserved.**

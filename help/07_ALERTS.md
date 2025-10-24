@@ -1,20 +1,20 @@
-# Benachrichtigungen und Alerts
+# Notifications and Alerts
 
-## Was sind Security Alerts?
+## What are Security Alerts?
 
-Alerts sind Sicherheitswarnungen von CrowdSec und Suricata, die Sie über erkannte Bedrohungen informieren.
+Alerts are security warnings from CrowdSec and Suricata that inform you about detected threats.
 
-**Wo finde ich das?** Alerts (Glocken-Symbol) in der Seitenleiste
+**Where to Find This:** Alerts (bell icon) in the sidebar
 
 ---
 
-## Alert-Typen
+## Alert Types
 
 ### CrowdSec Alerts
 - SSH Bruteforce
-- HTTP Angriffe
+- HTTP Attacks
 - Port Scans
-- DDoS Versuche
+- DDoS Attempts
 
 ### Suricata Alerts
 - Malware Detection
@@ -24,7 +24,7 @@ Alerts sind Sicherheitswarnungen von CrowdSec und Suricata, die Sie über erkann
 
 ---
 
-## Alerts-Übersicht
+## Alerts Overview
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -39,35 +39,35 @@ Alerts sind Sicherheitswarnungen von CrowdSec und Suricata, die Sie über erkann
 └──────────────────────────────────────────────────────────────┘
 ```
 
-### Filter-Optionen
+### Filter Options
 
-**Nach Zeitraum:**
+**By Time Period:**
 - Last Hour
 - Last 24 Hours
 - Last 7 Days
 - Custom Range
 
-**Nach Severity:**
+**By Severity:**
 - Critical
-- High  
+- High
 - Medium
 - Low
 - All
 
-**Nach Alert-Typ:**
+**By Alert Type:**
 - CrowdSec only
 - Suricata only
 - All types
 
-**Nach Agent:**
-- Alle Alerts (default)
-- Pro Server
+**By Agent:**
+- All alerts (default)
+- Per server
 
 ---
 
-## Alert-Details
+## Alert Details
 
-Klicken Sie auf Alert für vollständige Informationen:
+Click on alert for complete information:
 
 ```
 ┌────────────────────────────────────────┐
@@ -100,51 +100,51 @@ Klicken Sie auf Alert für vollständige Informationen:
 
 ---
 
-## Auf Alerts reagieren
+## Responding to Alerts
 
 ### Critical Alerts
 
-**Sofort handeln:**
-1. Alert-Details ansehen
-2. Ist IP bereits geblockt? (sollte auto-ban)
-3. Wenn nicht: Manuell bannen
-4. Andere Admins informieren
-5. Logs prüfen (erfolgreicher Login?)
+**Act Immediately:**
+1. View alert details
+2. Is IP already blocked? (should be auto-banned)
+3. If not: Manually ban
+4. Inform other admins
+5. Check logs (successful login?)
 
 ### High Alerts
 
-**Zeitnah prüfen (< 1h):**
-1. Alert durchlesen
-2. Bei Serie: Geo-Blocking erwägen
-3. Dokumentieren
+**Review Promptly (within 1h):**
+1. Read alert
+2. In case of series: Consider geo-blocking
+3. Document
 
 ### Medium/Low Alerts
 
-**Bei Gelegenheit prüfen:**
-- Normale Internet-Aktivität
-- Automatisierte Scans
-- Kein Handlungsbedarf (meist)
+**Review When Convenient:**
+- Normal internet activity
+- Automated scans
+- Usually no action required
 
 ---
 
-## Alert-Export
+## Alert Export
 
-**Für Compliance/Archiv:**
+**For Compliance/Archive:**
 
 1. Alerts → "Export" Button
-2. Format wählen: CSV, JSON, PDF
-3. Zeitraum: Last 30 Days
+2. Choose format: CSV, JSON, PDF
+3. Time period: Last 30 Days
 4. "Download"
 
-**Verwendung:**
-- Compliance-Reports
-- Audit-Trail
-- Forensische Analyse
-- Management-Präsentationen
+**Usage:**
+- Compliance reports
+- Audit trail
+- Forensic analysis
+- Management presentations
 
 ---
 
-**Nächster Schritt:** 08_USERS.md für Benutzerverwaltung
+**Next Step:** 08_USERS.md for user management
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025

@@ -1,47 +1,47 @@
-# Best Practices für Privycs
+# Best Practices for Privycs
 
-## Architektur-Empfehlungen
+## Architecture Recommendations
 
-### 1. Server-Dimensionierung
+### 1. Server Sizing
 
-**Kleine Installation (1-50 Peers):**
+**Small Installation (1-50 Peers):**
 ```
 CPU: 2 Cores
 RAM: 4 GB
 Disk: 40 GB SSD
-Netzwerk: 100 Mbps
+Network: 100 Mbps
 ```
 
-**Mittlere Installation (50-200 Peers):**
+**Medium Installation (50-200 Peers):**
 ```
 CPU: 4 Cores
 RAM: 8 GB
 Disk: 80 GB SSD
-Netzwerk: 500 Mbps
+Network: 500 Mbps
 ```
 
-**Große Installation (200-1000 Peers):**
+**Large Installation (200-1000 Peers):**
 ```
 CPU: 8 Cores
 RAM: 16 GB
 Disk: 160 GB SSD
-Netzwerk: 1 Gbps
+Network: 1 Gbps
 ```
 
 **Enterprise (1000+ Peers):**
 ```
-Mehrere Server mit Load-Balancing
-Dedizierte Monitoring-Server
-Georedundanz
+Multiple servers with load balancing
+Dedicated monitoring servers
+Geographic redundancy
 ```
 
 ---
 
-## Sicherheits-Best-Practices
+## Security Best Practices
 
-### 1. Netzwerk-Segmentierung
+### 1. Network Segmentation
 
-**Trennen Sie:**
+**Separate:**
 ```
 Production Network: 10.10.0.0/16
 Development Network: 10.20.0.0/16
@@ -49,28 +49,28 @@ Management Network: 10.99.0.0/24
 Guest Network: 10.50.0.0/24
 ```
 
-**Routing-Regeln:**
-- Production darf NICHT Development erreichen
-- Management darf alles erreichen
-- Guest darf nur Internet (kein internes Netz)
+**Routing Rules:**
+- Production MUST NOT reach Development
+- Management can reach everything
+- Guest only internet (no internal network)
 
-### 2. Firewall-Härten
+### 2. Firewall Hardening
 
-**Minimale Regel-Set:**
+**Minimal Rule Set:**
 ```
 INPUT:
-- Port 22 (SSH) nur von Management-IPs
-- Port 51820 (WireGuard) von überall
-- Port 443 (HTTPS) von überall
-- Alles andere: DROP
+- Port 22 (SSH) only from Management IPs
+- Port 51820 (WireGuard) from anywhere
+- Port 443 (HTTPS) from anywhere
+- Everything else: DROP
 
 FORWARD:
 - VPN → Internet: ACCEPT
-- VPN → VPN: ACCEPT nach Regeln
-- Alles andere: DROP
+- VPN → VPN: ACCEPT per rules
+- Everything else: DROP
 ```
 
-### 3. SSH-Härtung
+### 3. SSH Hardening
 
 ```bash
 # /etc/ssh/sshd_config
@@ -80,59 +80,59 @@ PubkeyAuthentication yes
 Port 2222  # Non-standard port
 ```
 
-**SSH-Keys statt Passwörter:**
+**SSH keys instead of passwords:**
 ```bash
 ssh-keygen -t ed25519 -C "admin@privycs"
 ssh-copy-id -i ~/.ssh/id_ed25519.pub user@server
 ```
 
-### 4. Geo-Blocking strategisch
+### 4. Strategic Geo-Blocking
 
-**Empfehlung:**
-- NICHT alle Nicht-EU-Länder blocken
-- Nur bekannte Angreifer-Hotspots
+**Recommendation:**
+- DO NOT block all non-EU countries
+- Only known attacker hotspots
 
-**Typische Kandidaten (mit Vorsicht):**
-- Nordkorea (KP)
-- Iran (IR) - wenn keine User dort
-- Venezuela (VE) - viele Botnets
+**Typical Candidates (with caution):**
+- North Korea (KP)
+- Iran (IR) - if no users there
+- Venezuela (VE) - many botnets
 
-**NIEMALS blocken:**
-- Eigenes Land
-- EU (Mitarbeiter reisen)
-- USA (Cloud-Dienste)
+**NEVER block:**
+- Your own country
+- EU (employees travel)
+- USA (cloud services)
 
 ---
 
-## Performance-Optimierung
+## Performance Optimization
 
 ### 1. MTU Tuning
 
-**Problem:** Fragmentierung reduziert Performance
+**Problem:** Fragmentation reduces performance
 
-**Optimale MTU:**
+**Optimal MTU:**
 ```
 Standard Ethernet: 1500
 WireGuard Overhead: -80
-Optimal MTU: 1420 (Standard, passt meist)
+Optimal MTU: 1420 (standard, usually fits)
 ```
 
-**Bei Problemen:**
+**If problems:**
 ```
-1420 → 1380 testen
-1380 → 1280 testen
+1420 → 1380 test
+1380 → 1280 test
 ```
 
 ### 2. TCP BBR
 
-**Aktivieren für bessere Performance:**
+**Enable for better performance:**
 ```bash
 echo "net.core.default_qdisc=fq" | sudo tee -a /etc/sysctl.conf
 echo "net.ipv4.tcp_congestion_control=bbr" | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
 ```
 
-### 3. Kernel-Parameter
+### 3. Kernel Parameters
 
 ```bash
 # /etc/sysctl.conf
@@ -145,100 +145,100 @@ net.ipv4.tcp_wmem = 4096 65536 16777216
 
 ### 4. Multi-Threading
 
-**WireGuard nutzt multi-core:**
+**WireGuard uses multi-core:**
 ```bash
-# Prüfen
+# Check
 cat /proc/cpuinfo | grep processor | wc -l
 
-# 4+ Cores: Optimal für 100+ Peers
+# 4+ cores: Optimal for 100+ peers
 ```
 
 ---
 
-## Backup-Strategie
+## Backup Strategy
 
-### 1. Was sichern?
+### 1. What to Backup?
 
-**Obligatorisch:**
+**Mandatory:**
 ```
-/etc/privycs/           # Konfiguration
-/etc/wireguard/         # WireGuard Configs
-/var/lib/crowdsec/      # CrowdSec Daten
-Privycs PostgreSQL DB   # Datenbank
+/etc/privycs/           # Configuration
+/etc/wireguard/         # WireGuard configs
+/var/lib/crowdsec/      # CrowdSec data
+Privycs PostgreSQL DB   # Database
 ```
 
 **Optional:**
 ```
-/var/log/privycs/       # Logs (für Forensik)
-/opt/privycs/           # Binary (kann neu installiert werden)
+/var/log/privycs/       # Logs (for forensics)
+/opt/privycs/           # Binary (can be reinstalled)
 ```
 
-### 2. Backup-Zeitplan
+### 2. Backup Schedule
 
 ```
-Täglich:
-03:00 AM - Automatisches Backup
-Retention: 7 Tage
+Daily:
+03:00 AM - Automatic backup
+Retention: 7 days
 
-Wöchentlich:
-Sonntag 02:00 AM - Archiv-Backup
-Retention: 4 Wochen
+Weekly:
+Sunday 02:00 AM - Archive backup
+Retention: 4 weeks
 
-Monatlich:
-1. Sonntag 01:00 AM - Langzeit-Backup
-Retention: 12 Monate
+Monthly:
+1st Sunday 01:00 AM - Long-term backup
+Retention: 12 months
 ```
 
-### 3. Backup-Test
+### 3. Backup Testing
 
-**Monatlich:**
+**Monthly:**
 ```
-1. Test-VM aufsetzen
-2. Backup einspielen
-3. Prüfen: Läuft Privycs?
-4. Prüfen: Sind Daten vollständig?
-5. Dokumentieren
+1. Set up test VM
+2. Restore backup
+3. Check: Does Privycs run?
+4. Check: Is data complete?
+5. Document
 ```
 
-### 4. Offline-Backup
+### 4. Offline Backup
 
-**Kritisch:**
-- Mindestens 1 Backup offline (USB-Disk)
-- Physisch getrennt vom Server
-- Vor Ransomware geschützt
+**Critical:**
+- At least 1 offline backup (USB disk)
+- Physically separated from server
+- Protected from ransomware
 
 ---
 
 ## Monitoring & Alerting
 
-### 1. Kritische Metriken
+### 1. Critical Metrics
 
-**Überwachen Sie:**
+**Monitor:**
 ```
-CPU > 80% für > 10 Min → Warning
+CPU > 80% for > 10 min → Warning
 RAM > 90% → Critical
 Disk > 85% → Warning
 Disk > 95% → Critical
 
-Server Offline > 5 Min → Critical
-Interface Down > 2 Min → Critical
+Server Offline > 5 min → Critical
+Interface Down > 2 min → Critical
 
 Security: Critical Alert → Immediate
 ```
 
-### 2. Alert-Kanäle
+### 2. Alert Channels
 
-**Empfohlene Kombination:**
+**Recommended Combination:**
 ```
-Critical: E-Mail + SMS
-High: E-Mail
-Medium: E-Mail (zusammengefasst)
-Low: Dashboard nur
+Critical: Email + SMS
+High: Email
+Medium: Email (summary)
+Low: Dashboard only
 ```
 
-### 3. Externe Monitoring
+### 3. External Monitoring
 
-**Zusätzlich zu Privycs:**
+**In addition to Privycs:**
 ```
 Uptime Monitoring: UptimeRobot, Pingdom
 Server Monitoring: Netdata, Prometheus
@@ -251,78 +251,78 @@ Log Aggregation: Loki, ELK Stack
 
 ### 1. Recovery Time Objective (RTO)
 
-**Ziel:** < 4 Stunden
+**Target:** < 4 hours
 
 **Plan:**
 ```
-Schritt 1 (0-30 Min): Problem identifizieren
-Schritt 2 (30-60 Min): Backup beschaffen
-Schritt 3 (60-120 Min): Neuer Server aufsetzen
-Schritt 4 (120-180 Min): Backup einspielen
-Schritt 5 (180-240 Min): Testen & Freigeben
+Step 1 (0-30 min): Identify problem
+Step 2 (30-60 min): Obtain backup
+Step 3 (60-120 min): Set up new server
+Step 4 (120-180 min): Restore backup
+Step 5 (180-240 min): Test & release
 ```
 
 ### 2. Recovery Point Objective (RPO)
 
-**Ziel:** < 24 Stunden Datenverlust
+**Target:** < 24 hours data loss
 
-**Umsetzung:**
-- Tägliche Backups
-- Transaktions-Logs (für < 1h RPO)
+**Implementation:**
+- Daily backups
+- Transaction logs (for < 1h RPO)
 
-### 3. Failover-Szenarien
+### 3. Failover Scenarios
 
-**Szenario 1: Server total ausgefallen**
+**Scenario 1: Server completely failed**
 ```
-1. Neuen Server provisionieren
-2. Privycs Agent installieren
-3. Backup einspielen
-4. DNS auf neue IP ändern
-5. Clients reconnecten automatisch
+1. Provision new server
+2. Install Privycs Agent
+3. Restore backup
+4. Change DNS to new IP
+5. Clients reconnect automatically
 ```
 
-**Szenario 2: Gateway ausgefallen, Server läuft**
+**Scenario 2: Gateway failed, server running**
 ```
-1. Gateway-Container neu starten
-2. Oder: Backup Gateway aktivieren
-3. Clients müssen nichts tun
+1. Restart gateway container
+2. Or: Activate backup gateway
+3. Clients do not need to do anything
 ```
 
 ---
 
 ## Capacity Planning
 
-### 1. Wachstum vorhersagen
+### 1. Predict Growth
 
-**Alle 3 Monate prüfen:**
+**Check every 3 months:**
 ```
-Aktuelle Peers: 150
-Wachstum: +20% pro Quartal
-In 1 Jahr: 150 * 1.2^4 = 311 Peers
+Current peers: 150
+Growth: +20% per quarter
+In 1 year: 150 * 1.2^4 = 311 peers
 
-→ Bei 200+ Peers: Zweiten Server einplanen
-```
-
-### 2. Bandwidth-Planung
-
-**Faustregel:**
-```
-Pro Peer (Office-Arbeit): 5 Mbps durchschnittlich
-Pro Peer (Peak): 20 Mbps
-
-100 Peers: 500 Mbps Durchschnitt, 2 Gbps Peak
-→ Server braucht 1 Gbps Uplink minimum
+→ At 200+ peers: Plan for second server
 ```
 
-### 3. Kostenplanung
+### 2. Bandwidth Planning
 
-**Monatlich:**
+**Rule of thumb:**
 ```
-Server (4 Core, 8GB): 30 EUR/Monat
-Bandwidth (500 Mbps): 20 EUR/Monat
-Backup-Storage: 10 EUR/Monat
-Total: 60 EUR/Monat für 100 Peers
-→ 0.60 EUR pro Peer
+Per peer (office work): 5 Mbps average
+Per peer (peak): 20 Mbps
+
+100 peers: 500 Mbps average, 2 Gbps peak
+→ Server needs 1 Gbps uplink minimum
+```
+
+### 3. Cost Planning
+
+**Monthly:**
+```
+Server (4 core, 8GB): 30 EUR/month
+Bandwidth (500 Mbps): 20 EUR/month
+Backup storage: 10 EUR/month
+Total: 60 EUR/month for 100 peers
+→ 0.60 EUR per peer
 ```
 
 ---
@@ -331,37 +331,37 @@ Total: 60 EUR/Monat für 100 Peers
 
 ### 1. GDPR
 
-**Obligatorisch:**
+**Mandatory:**
 ```
-[✓] Audit Logging aktiviert
-[✓] Data Retention Policies definiert
-[✓] User Consent Management
-[✓] Data Subject Rights (Export/Delete)
-[✓] Breach Notification < 72h
+[✓] Audit logging enabled
+[✓] Data retention policies defined
+[✓] User consent management
+[✓] Data subject rights (export/delete)
+[✓] Breach notification < 72h
 ```
 
-**Dokumentieren:**
-- Wer hat welche Daten?
-- Warum werden sie gespeichert?
-- Wie lange werden sie aufbewahrt?
-- Wer hat Zugriff?
+**Document:**
+- Who has which data?
+- Why is it stored?
+- How long is it retained?
+- Who has access?
 
 ### 2. Log Retention
 
-**Empfohlen:**
+**Recommended:**
 ```
-Security Logs: 1 Jahr
-Audit Logs: 7 Jahre (je nach Branche)
-Access Logs: 90 Tage
-System Logs: 30 Tage
+Security logs: 1 year
+Audit logs: 7 years (depending on industry)
+Access logs: 90 days
+System logs: 30 days
 ```
 
-### 3. Zugriffskontrolle
+### 3. Access Control
 
-**Prinzip der geringsten Berechtigung:**
+**Principle of least privilege:**
 ```
-Admins: 1-2 Personen
-Operators: IT-Team
+Admins: 1-2 people
+Operators: IT team
 Viewers: Management, Compliance
 ```
 
@@ -369,106 +369,106 @@ Viewers: Management, Compliance
 
 ## Maintenance Windows
 
-### 1. Regelmäßige Wartung
+### 1. Regular Maintenance
 
-**Monatlich (1. Sonntag, 02:00-04:00 AM):**
+**Monthly (1st Sunday, 02:00-04:00 AM):**
 ```
-1. System-Updates einspielen
-2. Kernel-Updates (Neustart erforderlich)
-3. Privycs Updates
-4. Backup-Test
-5. Log-Rotation
-6. Performance-Check
+1. Apply system updates
+2. Kernel updates (reboot required)
+3. Privycs updates
+4. Backup test
+5. Log rotation
+6. Performance check
 ```
 
-**Vorbereitung:**
+**Preparation:**
 ```
-1 Woche vorher: Benutzer informieren
-3 Tage vorher: Backup erstellen
-1 Tag vorher: Rollback-Plan bereit
-Am Tag: Change-Management-Ticket
+1 week before: Notify users
+3 days before: Create backup
+1 day before: Rollback plan ready
+On the day: Change management ticket
 ```
 
 ### 2. Emergency Maintenance
 
-**Kritische Security-Patches:**
+**Critical security patches:**
 ```
-Zeitfenster: Sofort (außerhalb Business Hours wenn möglich)
-Notification: 1h vorher (oder "in progress" bei Zero-Day)
-Rollback: Innerhalb 30 Min möglich
+Window: Immediate (outside business hours if possible)
+Notification: 1h before (or "in progress" for zero-day)
+Rollback: Within 30 min possible
 ```
 
 ---
 
-## Team-Organisation
+## Team Organization
 
-### 1. Rollen-Definition
+### 1. Role Definition
 
 **Admin (Tier 3):**
-- Alle Rechte
-- Incident Response Lead
-- Architektur-Entscheidungen
+- All rights
+- Incident response lead
+- Architecture decisions
 
 **Operator (Tier 2):**
-- Server/VPN-Management
-- User-Support (Tier 2)
+- Server/VPN management
+- User support (Tier 2)
 - Monitoring
 
 **Viewer (Tier 1):**
-- Basic Support
-- Nur Lese-Zugriff
-- Ticket-Erstellung
+- Basic support
+- Read-only access
+- Ticket creation
 
 ### 2. On-Call Rotation
 
-**Empfehlung:**
+**Recommendation:**
 ```
-Woche 1: Admin A
-Woche 2: Admin B
-Woche 3: Operator A
-Woche 4: Operator B
+Week 1: Admin A
+Week 2: Admin B
+Week 3: Operator A
+Week 4: Operator B
 ```
 
-**Verantwortung:**
-- Critical Alerts beantworten (< 15 Min)
-- Incidents koordinieren
-- Dokumentation aktualisieren
+**Responsibility:**
+- Answer critical alerts (< 15 min)
+- Coordinate incidents
+- Update documentation
 
-### 3. Dokumentations-Pflege
+### 3. Documentation Maintenance
 
-**Pflichtdokumente:**
+**Required Documents:**
 ```
-Network Topology (Diagramm)
-Server Inventory (Liste)
-Runbooks (Schritt-für-Schritt)
+Network Topology (diagram)
+Server Inventory (list)
+Runbooks (step-by-step)
 Incident Response Plan
 Disaster Recovery Plan
 ```
 
-**Aktualisierung:** Bei jeder Änderung!
+**Update:** With every change!
 
 ---
 
-## Zusammenfassung
+## Summary
 
-**Die wichtigsten 10 Regeln:**
+**The 10 Most Important Rules:**
 
-1. ✅ Immer HTTPS/TLS (nie HTTP)
-2. ✅ MFA für alle Admins
-3. ✅ Tägliche Backups + monatlicher Test
-4. ✅ Firewall auf Minimum (Least Privilege)
-5. ✅ Monitoring & Alerting
-6. ✅ Regelmäßige Updates (Security sofort)
-7. ✅ Audit Logging aktiviert
-8. ✅ Dokumentation aktuell halten
-9. ✅ Capacity Planning (alle 3 Monate)
-10. ✅ Incident Response Plan haben
+1. ✅ Always HTTPS/TLS (never HTTP)
+2. ✅ MFA for all admins
+3. ✅ Daily backups + monthly testing
+4. ✅ Firewall on minimum (least privilege)
+5. ✅ Monitoring & alerting
+6. ✅ Regular updates (security immediately)
+7. ✅ Audit logging enabled
+8. ✅ Keep documentation current
+9. ✅ Capacity planning (every 3 months)
+10. ✅ Have incident response plan
 
-**Bei Fragen:** support@privycs.com oder Community Forum
+**For questions:** support@privycs.com or Community Forum
 
 ---
 
-**Herzlichen Glückwunsch!** Sie haben alle Dokumentationen gelesen. Sie sind nun ein Privycs-Experte!
+**Congratulations!** You have read all documentation. You are now a Privycs expert!
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025

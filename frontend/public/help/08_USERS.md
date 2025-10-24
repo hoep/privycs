@@ -1,17 +1,17 @@
-# Benutzerverwaltung
+# User Management
 
-## Benutzer in Privycs
+## Users in Privycs
 
-Privycs unterscheidet zwischen:
-- **Admins**: Voller Zugriff auf alles
-- **Operators**: Können Server/VPN verwalten
-- **Viewers**: Nur lesender Zugriff
+Privycs distinguishes between:
+- **Admins**: Full access to everything
+- **Operators**: Can manage servers and VPN
+- **Viewers**: Read-only access
 
-**Wo finde ich das?** Users (Benutzergruppen-Symbol) in der Seitenleiste
+**Where to find it:** Users (user group icon) in the sidebar
 
 ---
 
-## Benutzer-Liste
+## User List
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -28,13 +28,13 @@ Privycs unterscheidet zwischen:
 
 ---
 
-## Neuen Benutzer anlegen
+## Creating a New User
 
-### Schritt 1: Add User
+### Step 1: Add User
 
-1. Users → "Add User" Button
+1. Users → "Add User" button
 
-### Schritt 2: Benutzer-Informationen
+### Step 2: User Information
 
 ```
 ┌────────────────────────────────────────┐
@@ -58,164 +58,164 @@ Privycs unterscheidet zwischen:
 └────────────────────────────────────────┘
 ```
 
-### Schritt 3: Berechtigungen (Optional)
+### Step 3: Permissions (Optional)
 
 **Fine-Grained Permissions:**
-- Welche Server sichtbar
-- Welche Aktionen erlaubt
-- Welche Bereiche zugänglich
+- Which servers are visible
+- Which actions are allowed
+- Which areas are accessible
 
 ---
 
-## Rollen und Berechtigungen
+## Roles and Permissions
 
 ### Admin
 
-**Kann alles:**
-- ✓ Server hinzufügen/löschen
-- ✓ Benutzer verwalten
-- ✓ System-Einstellungen ändern
-- ✓ Alle Logs sehen
-- ✓ Sicherheits-Einstellungen
+**Can do everything:**
+- ✓ Add and delete servers
+- ✓ Manage users
+- ✓ Change system settings
+- ✓ View all logs
+- ✓ Security settings
 
-**Anzahl:** Minimal (1-2 Personen)
+**Number:** Minimal (1-2 people)
 
 ### Operator
 
-**Kann:**
-- ✓ Server verwalten
-- ✓ Interfaces erstellen
-- ✓ Peers hinzufügen
-- ✓ Alerts ansehen
-- ✗ Keine User-Verwaltung
-- ✗ Keine System-Settings
+**Can:**
+- ✓ Manage servers
+- ✓ Create interfaces
+- ✓ Add peers
+- ✓ View alerts
+- ✗ No user management
+- ✗ No system settings
 
-**Anzahl:** Normale Team-Größe
+**Number:** Normal team size
 
 ### Viewer
 
-**Kann nur lesen:**
-- ✓ Dashboard ansehen
-- ✓ Server-Status sehen
-- ✓ Alerts durchsehen
-- ✗ Nichts ändern/erstellen
+**Can only read:**
+- ✓ View dashboard
+- ✓ See server status
+- ✓ Browse alerts
+- ✗ Cannot change or create anything
 
-**Anzahl:** Management, Stakeholder
-
----
-
-## Passwort zurücksetzen
-
-### User macht selbst (Forgot Password)
-
-1. Login-Seite → "Forgot Password"
-2. Email eingeben
-3. Email mit Reset-Link erhalten
-4. Neues Passwort setzen
-
-### Admin setzt zurück
-
-1. Users → [User wählen] → "Reset Password"
-2. Neues temporäres Passwort generieren
-3. User benachrichtigen
-4. "Require change on login" aktivieren
+**Number:** Management, stakeholders
 
 ---
 
-## OAuth-Provider einrichten
+## Password Reset
 
-**Unterstützt:**
+### User self-service (Forgot Password)
+
+1. Login page → "Forgot Password"
+2. Enter email address
+3. Receive email with reset link
+4. Set new password
+
+### Admin reset
+
+1. Users → [Select user] → "Reset Password"
+2. Generate new temporary password
+3. Notify user
+4. Enable "Require change on login"
+
+---
+
+## Setting Up OAuth Provider
+
+**Supported:**
 - Google
 - GitHub
 - Microsoft/Azure AD
 - GitLab
 - Generic OIDC
 
-**Vorteil:**
+**Advantages:**
 - Single Sign-On (SSO)
-- Keine Passwort-Verwaltung
-- Zentrale User-Kontrolle
+- No password management
+- Centralized user control
 
-### Google OAuth einrichten
+### Configure Google OAuth
 
 1. Settings → OAuth Providers
 2. "Add Provider" → Google
-3. Client ID eingeben (von Google Cloud)
-4. Client Secret eingeben
+3. Enter Client ID (from Google Cloud)
+4. Enter Client Secret
 5. Redirect URI: `https://privycs.example.com/oauth/callback`
 6. "Test Connection"
 7. "Save"
 
-**Users können nun mit Google-Account anmelden.**
+**Users can now log in with their Google account.**
 
 ---
 
-## Multi-Faktor-Authentifizierung (MFA)
+## Multi-Factor Authentication (MFA)
 
-### TOTP (Empfohlen)
-
-**Setup:**
-1. User-Settings → Security → "Enable MFA"
-2. QR-Code mit Authenticator App scannen (Google Authenticator, Authy, etc.)
-3. Code eingeben zur Bestätigung
-4. Recovery Codes speichern
-
-**Bei jedem Login:**
-- Email + Passwort eingeben
-- TOTP-Code von App eingeben
-
-### WebAuthn (Hardware-Key)
+### TOTP (Recommended)
 
 **Setup:**
-1. User-Settings → Security → "Add Security Key"
-2. USB-Key einstecken (YubiKey, etc.)
-3. Browser-Dialog folgen
-4. Key registriert
+1. User Settings → Security → "Enable MFA"
+2. Scan QR code with authenticator app (Google Authenticator, Authy, etc.)
+3. Enter code for confirmation
+4. Save recovery codes
 
-**Bei Login:**
-- Email + Passwort
-- Key einstecken und Button drücken
+**At each login:**
+- Enter email and password
+- Enter TOTP code from app
+
+### WebAuthn (Hardware Key)
+
+**Setup:**
+1. User Settings → Security → "Add Security Key"
+2. Insert USB key (YubiKey, etc.)
+3. Follow browser dialog
+4. Key registered
+
+**At login:**
+- Email and password
+- Insert key and press button
 
 ---
 
 ## Best Practices
 
-### 1. Prinzip der geringsten Berechtigung
+### 1. Principle of Least Privilege
 
-**Nur Admins:**
+**Only Admins:**
 - CTO, Head of IT
 
 **Operators:**
-- IT-Team, DevOps
+- IT team, DevOps
 
 **Viewers:**
 - Management, Compliance
 
-### 2. MFA für alle Admins
+### 2. MFA for All Admins
 
-**Obligatorisch:**
-- Alle Admin-Accounts MÜSSEN MFA haben
-- Keine Ausnahmen
+**Mandatory:**
+- All admin accounts MUST have MFA enabled
+- No exceptions
 
-### 3. Regelmäßige Reviews
+### 3. Regular Reviews
 
-**Quarterly prüfen:**
-- Welche User sind noch aktiv?
-- Welche Rollen sind noch passend?
-- Ausgeschiedene Mitarbeiter löschen
+**Quarterly checks:**
+- Which users are still active?
+- Which roles are still appropriate?
+- Delete former employees
 
 ### 4. Audit Logging
 
-**Immer aktiviert:**
-- Wer hat was geändert?
-- Wann wurde Server gelöscht?
-- Von welcher IP?
+**Always enabled:**
+- Who changed what?
+- When was a server deleted?
+- From which IP address?
 
 Settings → System → "Enable Audit Log"
 
 ---
 
-**Nächster Schritt:** 09_SETTINGS.md für System-Einstellungen
+**Next step:** 09_SETTINGS.md for system settings
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025

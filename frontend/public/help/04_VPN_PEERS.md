@@ -1,28 +1,28 @@
-# VPN-Clients (Peers) verwalten
+# Manage VPN Clients (Peers)
 
-## Was sind Peers?
+## What are Peers?
 
-Ein **Peer** ist ein Client-Gerät (Laptop, Handy, Tablet, etc.), das sich mit Ihrem VPN verbindet.
+A **Peer** is a client device (laptop, phone, tablet, etc.) that connects to your VPN.
 
-**Analogie:**
-- Interface = Hotel-Eingang
-- Peer = Hotelgast mit Zimmerschlüssel
-- Public Key = Der Zimmerschlüssel (eindeutig pro Gast)
+**Analogy:**
+- Interface = Hotel entrance
+- Peer = Hotel guest with room key
+- Public Key = The room key (unique per guest)
 
-**Technisch:**
-Ein Peer hat:
-- Eigene VPN-IP-Adresse (z.B. 10.8.0.2/32)
-- Public/Private Key-Paar (WireGuard-Identität)
-- Allowed IPs (welche Netzwerke er erreichen darf)
-- Optional: Endpoint (für Site-to-Site)
+**Technical:**
+A peer has:
+- Own VPN IP address (e.g., 10.8.0.2/32)
+- Public/private key pair (WireGuard identity)
+- Allowed IPs (which networks it can reach)
+- Optional: Endpoint (for site-to-site)
 
-**Warum ist das wichtig?** Ohne Peer können Benutzer sich nicht mit dem VPN verbinden. Jeder Benutzer braucht seinen eigenen Peer.
+**Why is this important?** Without peer, users cannot connect to VPN. Each user needs their own peer.
 
-**Wo finde ich das?** Klicken Sie in der Seitenleiste auf "Peers" (Benutzer-Symbol) oder gehen Sie zu `/peers`
+**Where to find this:** Click "Peers" in sidebar (user icon) or go to `/peers`
 
 ---
 
-## Peer-Liste
+## Peer List
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -37,35 +37,35 @@ Ein Peer hat:
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Spalten:**
-- **Name**: Ihr gewählter Name (z.B. "laptop-max-mustermann")
-- **Interface**: Auf welchem Interface (wg0, wg1, etc.)
-- **IP**: VPN-IP des Peers
-- **Last Seen**: Wann war letzte Verbindung
-- **Status**: Online (grün) oder Offline (grau)
-- **⚡ (Aktionen)**: Quick-Actions (Edit, Delete, Download Config)
+**Columns:**
+- **Name**: Your chosen name (e.g., "laptop-max-mustermann")
+- **Interface**: On which interface (wg0, wg1, etc.)
+- **IP**: VPN IP of peer
+- **Last Seen**: When was last connection
+- **Status**: Online (green) or Offline (gray)
+- **⚡ (Actions)**: Quick-actions (Edit, Delete, Download Config)
 
-**Last Seen Bedeutung:**
-- **"Just now"** / **< 3 Min**: Peer ist definitiv online
-- **3-10 Min**: Peer wahrscheinlich online (Keepalive-Intervall)
-- **> 10 Min**: Peer offline oder Gerät schläft
+**Last Seen Meaning:**
+- **"Just now"** / **< 3 min**: Peer definitely online
+- **3-10 min**: Peer probably online (keepalive interval)
+- **> 10 min**: Peer offline or device sleeping
 
 ---
 
-## Peer hinzufügen (Schritt-für-Schritt)
+## Add Peer (Step-by-Step)
 
-### Voraussetzungen
+### Prerequisites
 
-- Mindestens ein Interface muss existieren
-- Interface muss "Up" (aktiv) sein
-- Freie IP-Adresse im Interface-Bereich verfügbar
+- At least one interface must exist
+- Interface must be "Up" (active)
+- Free IP address available in interface range
 
-### Schritt 1: Add Peer Button
+### Step 1: Add Peer Button
 
-1. Klicken Sie auf **"Peers"** in der Seitenleiste
-2. Klicken Sie auf **"Add Peer"** (blauer Button oben rechts)
+1. Click **"Peers"** in sidebar
+2. Click **"Add Peer"** (blue button top right)
 
-### Schritt 2: Interface wählen
+### Step 2: Select Interface
 
 ```
 ┌────────────────────────────────────────┐
@@ -82,11 +82,11 @@ Ein Peer hat:
 └────────────────────────────────────────┘
 ```
 
-Wählen Sie das Interface, auf dem der Peer verbinden soll.
+Select interface where peer should connect.
 
-**Tipp:** "IPs free" zeigt, wie viele Clients noch hinzugefügt werden können.
+**Tip:** "IPs free" shows how many clients can still be added.
 
-### Schritt 3: Basis-Informationen
+### Step 3: Basic Information
 
 ```
 ┌────────────────────────────────────────┐
@@ -106,28 +106,28 @@ Wählen Sie das Interface, auf dem der Peer verbinden soll.
 └────────────────────────────────────────┘
 ```
 
-**Peer Name (Pflicht):**
-- Eindeutiger Name für den Peer
-- Nur Buchstaben, Zahlen, Bindestriche
-- Keine Leerzeichen, Umlaute
-- **Empfehlung**: `gerät-vorname-nachname`
+**Peer Name (required):**
+- Unique name for peer
+- Letters, numbers, hyphens only
+- No spaces, no special characters
+- **Recommendation**: `device-firstname-lastname`
   - `laptop-max-mustermann`
   - `iphone-sarah-schmidt`
   - `macbook-tom-weber`
 
 **Description:**
-- Optionale Beschreibung
-- Beispiele:
+- Optional description
+- Examples:
   - "Max Mustermann's work laptop (ThinkPad X1)"
   - "Sarah's iPhone 13 Pro"
   - "Tom's MacBook Pro for home office"
 
 **User Assignment:**
-- Welchem Benutzer gehört dieser Peer?
-- Optional, aber empfohlen für Audit-Trail
-- Ermöglicht später Filterung: "Alle Peers von Max zeigen"
+- Which user owns this peer?
+- Optional but recommended for audit trail
+- Enables later filtering: "Show all peers of Max"
 
-### Schritt 4: IP-Konfiguration
+### Step 4: IP Configuration
 
 ```
 ┌────────────────────────────────────────┐
@@ -151,63 +151,63 @@ Wählen Sie das Interface, auf dem der Peer verbinden soll.
 
 **VPN IP Address:**
 
-**Option A: Auto-assign (Empfohlen)**
-- Privycs wählt automatisch die nächste freie IP
-- Keine Konflikte möglich
-- Einfach und schnell
+**Option A: Auto-assign (Recommended)**
+- Privycs automatically chooses next free IP
+- No conflicts possible
+- Simple and fast
 
 **Option B: Manual**
-- Sie wählen spezifische IP
-- Nützlich für:
-  - Site-to-Site (feste IPs für Server)
-  - Spezielle Firewall-Regeln pro IP
-  - IP-basiertes Access Control
+- You choose specific IP
+- Useful for:
+  - Site-to-site (fixed IPs for servers)
+  - Special firewall rules per IP
+  - IP-based access control
 
-**Achtung:** Bei Manuell:
-- IP muss im Interface-Bereich sein (10.8.0.0/24 → 10.8.0.2-254)
-- IP darf nicht bereits vergeben sein
-- IP .1 ist immer der Server (nicht verwenden)
+**Warning:** When manual:
+- IP must be in interface range (10.8.0.0/24 → 10.8.0.2-254)
+- IP must not be already assigned
+- IP .1 is always the server (don't use)
 
 **Allowed IPs (Routing):**
 
-Bestimmt, welche Netzwerke der Peer über VPN erreichen kann.
+Determines which networks peer can reach via VPN.
 
 **Presets:**
 
-**1. Full Tunnel** (gesamter Traffic über VPN):
+**1. Full Tunnel** (all traffic through VPN):
 ```
 Allowed IPs: 0.0.0.0/0, ::/0
 
-Bedeutung:
-0.0.0.0/0 = Gesamtes IPv4-Internet
-::/0 = Gesamtes IPv6-Internet
+Meaning:
+0.0.0.0/0 = Entire IPv4 internet
+::/0 = Entire IPv6 internet
 
-Resultat:
-Alle Internet-Verbindungen gehen über VPN
+Result:
+All internet connections go through VPN
 ```
 
-**2. Split Tunnel** (nur Firmen-Netzwerk über VPN):
+**2. Split Tunnel** (only corporate network through VPN):
 ```
 Allowed IPs: 192.168.1.0/24, 10.0.0.0/8
 
-Bedeutung:
-Nur Traffic zu 192.168.1.x und 10.x.x.x geht über VPN
-Alles andere (Google, YouTube, etc.) geht direkt
+Meaning:
+Only traffic to 192.168.1.x and 10.x.x.x goes through VPN
+Everything else (Google, YouTube, etc.) goes direct
 
-Resultat:
-Zugriff auf Firmen-Intranet, aber Internet bleibt schnell
+Result:
+Access to corporate intranet, but internet stays fast
 ```
 
-**3. Custom** (eigene Definition):
+**3. Custom** (own definition):
 ```
 Allowed IPs: 192.168.1.0/24, 172.16.0.0/12
 
-Sie bestimmen exakt, welche Netzwerke erreichbar sind
+You determine exactly which networks are reachable
 ```
 
-**Tipp:** Für normale Remote-Mitarbeiter: "Full Tunnel" für maximale Sicherheit.
+**Tip:** For normal remote employees: "Full Tunnel" for maximum security.
 
-### Schritt 5: Erweiterte Optionen
+### Step 5: Advanced Options
 
 ```
 ┌────────────────────────────────────────┐
@@ -232,33 +232,33 @@ Sie bestimmen exakt, welche Netzwerke erreichbar sind
 ```
 
 **Persistent Keepalive:**
-- Wie oft Peer "Ich bin noch da" Signal sendet
-- **0**: Aus (nur für Site-to-Site Server-zu-Server)
-- **15-30**: Normal (Mobile Devices, Laptops)
-- **< 15**: Sehr frequent (mehr Batterie-Verbrauch)
-- **> 30**: Selten (VPN kann abbrechen bei NAT)
+- How often peer sends "I'm still here" signal
+- **0**: Off (only for site-to-site server-to-server)
+- **15-30**: Normal (mobile devices, laptops)
+- **< 15**: Very frequent (more battery drain)
+- **> 30**: Rare (VPN may disconnect on NAT)
 
-**Empfehlung:** 25 Sekunden (Standard)
+**Recommendation:** 25 seconds (default)
 
 **Endpoint:**
-- Nur für Site-to-Site VPN relevant
-- Format: `server-ip:port` (z.B. `89.123.45.67:51820`)
-- Für normale Client-Peers: **Leer lassen**
+- Only relevant for site-to-site VPN
+- Format: `server-ip:port` (e.g., `89.123.45.67:51820`)
+- For normal client peers: **Leave empty**
 
 **Pre-Shared Key (PSK):**
-- Zusätzliche Verschlüsselung (neben WireGuard Keys)
-- **Post-Quantum Security**: Schützt gegen zukünftige Quantencomputer
-- **Empfehlung**: Aktivieren (kein Nachteil, mehr Sicherheit)
+- Additional encryption (besides WireGuard keys)
+- **Post-Quantum Security**: Protects against future quantum computers
+- **Recommendation**: Enable (no disadvantage, more security)
 
 **Expiry:**
-- Peer läuft nach Datum ab
-- Nützlich für:
-  - Temporäre Mitarbeiter (Praktikanten)
-  - Gäste mit zeitlich begrenztem Zugang
-  - Test-Accounts
-- Peer wird automatisch deaktiviert nach Ablauf
+- Peer expires after date
+- Useful for:
+  - Temporary employees (interns)
+  - Guests with time-limited access
+  - Test accounts
+- Peer automatically disabled after expiration
 
-### Schritt 6: Zusammenfassung
+### Step 6: Summary
 
 ```
 ┌────────────────────────────────────────┐
@@ -277,9 +277,9 @@ Sie bestimmen exakt, welche Netzwerke erreichbar sind
 └────────────────────────────────────────┘
 ```
 
-Klicken Sie **"Create Peer"**.
+Click **"Create Peer"**.
 
-**Was passiert?**
+**What happens?**
 ```
 [Privycs] Creating peer...
 [1/4] Generating WireGuard keys...        ✓
@@ -295,9 +295,9 @@ Download configuration:
 
 ---
 
-## Peer-Konfiguration herunterladen
+## Download Peer Configuration
 
-Nach Erstellen sehen Sie 3 Optionen:
+After creation, you see 3 options:
 
 ### Option 1: QR Code
 
@@ -321,25 +321,25 @@ Nach Erstellen sehen Sie 3 Optionen:
 └────────────────────────────────────────┘
 ```
 
-**Für:** iPhone, Android Phones
-**App:** WireGuard (kostenlos im App Store / Play Store)
+**For:** iPhone, Android phones
+**App:** WireGuard (free in App Store / Play Store)
 
-**Schritt-für-Schritt (Handy):**
-1. WireGuard App öffnen
-2. "+" Button → "Create from QR code"
-3. Kamera auf QR Code richten
-4. Tunnel-Name: "Company VPN" (oder eigener Name)
-5. "Create Tunnel" → Fertig!
+**Step-by-step (phone):**
+1. Open WireGuard app
+2. "+" button → "Create from QR code"
+3. Point camera at QR code
+4. Tunnel name: "Company VPN" (or own name)
+5. "Create Tunnel" → Done!
 
-**Tipp:** QR Code als PNG speichern und per E-Mail an Benutzer senden (sicher, da Privat-Key enthalten ist - nur verschlüsselt senden oder persönlich übergeben).
+**Tip:** Save QR code as PNG and send via email to user (secure, contains private key - only send encrypted or hand over personally).
 
-### Option 2: Download .conf Datei
+### Option 2: Download .conf File
 
-**Für:** Windows, macOS, Linux Laptops/Desktops
+**For:** Windows, macOS, Linux laptops/desktops
 
-**Datei:** `laptop-max-mustermann.conf`
+**File:** `laptop-max-mustermann.conf`
 
-**Inhalt:**
+**Content:**
 ```
 [Interface]
 PrivateKey = cOmPlExPrIvAtEkEy123456789aBcDeF=
@@ -354,44 +354,44 @@ AllowedIPs = 0.0.0.0/0, ::/0
 PersistentKeepalive = 25
 ```
 
-**Installation auf Computer:**
+**Installation on computer:**
 
 **Windows:**
-1. WireGuard für Windows installieren (wireguard.com/install/)
-2. WireGuard öffnen
+1. Install WireGuard for Windows (wireguard.com/install/)
+2. Open WireGuard
 3. "Import Tunnel(s) from File"
-4. `.conf` Datei auswählen
-5. "Activate" klicken
+4. Select `.conf` file
+5. Click "Activate"
 
 **macOS:**
-1. WireGuard für macOS installieren (App Store)
-2. WireGuard öffnen
+1. Install WireGuard for macOS (App Store)
+2. Open WireGuard
 3. "Import Tunnel from File"
-4. `.conf` Datei auswählen
-5. Toggle auf "On"
+4. Select `.conf` file
+5. Toggle to "On"
 
 **Linux:**
-1. WireGuard installieren: `sudo apt install wireguard`
-2. Config kopieren: `sudo cp laptop-max.conf /etc/wireguard/wg0.conf`
-3. VPN starten: `sudo wg-quick up wg0`
-4. Auto-Start: `sudo systemctl enable wg-quick@wg0`
+1. Install WireGuard: `sudo apt install wireguard`
+2. Copy config: `sudo cp laptop-max.conf /etc/wireguard/wg0.conf`
+3. Start VPN: `sudo wg-quick up wg0`
+4. Auto-start: `sudo systemctl enable wg-quick@wg0`
 
 ### Option 3: Copy to Clipboard
 
-Kopiert die Konfiguration in die Zwischenablage. Nützlich für:
-- Einfügen in E-Mail (verschlüsselt!)
-- Manuelles Erstellen der .conf Datei
+Copies configuration to clipboard. Useful for:
+- Paste into email (encrypted!)
+- Manually create .conf file
 - Troubleshooting
 
-**Achtung:** Private Key ist enthalten! Nicht in öffentlichen Channels teilen!
+**Warning:** Private key is included! Don't share in public channels!
 
 ---
 
-## Peer-Status überwachen
+## Monitor Peer Status
 
-### Peer-Detail-Ansicht
+### Peer Detail View
 
-Klicken Sie auf einen Peer-Namen für Details:
+Click peer name for details:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -433,38 +433,38 @@ Klicken Sie auf einen Peer-Namen für Details:
 └─────────────────────────────────────┘
 ```
 
-**Status-Indikatoren:**
+**Status Indicators:**
 
-**● Online (Grün):**
-- Last Handshake < 3 Minuten
-- Peer sendet aktiv Traffic
-- Verbindung stabil
+**● Online (Green):**
+- Last handshake < 3 minutes
+- Peer actively sending traffic
+- Connection stable
 
-**⚠️ Idle (Gelb):**
-- Last Handshake 3-10 Minuten
-- Verbindung besteht, aber kein Traffic
-- Normal bei inaktiven Geräten
+**⚠️ Idle (Yellow):**
+- Last handshake 3-10 minutes
+- Connection exists but no traffic
+- Normal for inactive devices
 
-**○ Offline (Grau):**
-- Last Handshake > 10 Minuten
-- Peer hat VPN getrennt
-- Gerät ausgeschaltet oder WLAN verloren
+**○ Offline (Gray):**
+- Last handshake > 10 minutes
+- Peer disconnected VPN
+- Device turned off or lost WiFi
 
 **Endpoint:**
-- Echte IP-Adresse des Clients (hinter NAT)
-- Ändert sich bei Standortwechsel (z.B. Home → Office)
-- Port ist zufällig (NAT-Port)
+- Client's real IP address (behind NAT)
+- Changes on location change (e.g., home → office)
+- Port is random (NAT port)
 
 **Last Handshake:**
-- Wann war letzte Kommunikation
-- WireGuard sendet regelmäßig Keepalive (alle 25s)
-- < 1 Minute = Definitiv aktiv
-- 1-3 Minuten = Wahrscheinlich aktiv
-- > 3 Minuten = Idle oder offline
+- When was last communication
+- WireGuard sends regular keepalive (every 25s)
+- < 1 minute = Definitely active
+- 1-3 minutes = Probably active
+- > 3 minutes = Idle or offline
 
 ### Tab: Traffic
 
-**Traffic-Diagramme:**
+**Traffic charts:**
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -492,25 +492,25 @@ Klicken Sie auf einen Peer-Namen für Details:
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Nutzung:**
-- Erkennen von Traffic-Mustern
-- Identifizieren von Heavy-Users
-- Capacity-Planning
+**Usage:**
+- Detect traffic patterns
+- Identify heavy users
+- Capacity planning
 
-**Typische Werte:**
-- **Office-Arbeit**: 0.5-2 GB/Tag
-- **Video-Konferenzen**: 2-5 GB/Tag
-- **Streaming**: 5-20 GB/Tag
-- **Torrents**: 50+ GB/Tag (gegen Policy?)
+**Typical Values:**
+- **Office work**: 0.5-2 GB/day
+- **Video conferences**: 2-5 GB/day
+- **Streaming**: 5-20 GB/day
+- **Torrents**: 50+ GB/day (against policy?)
 
 ### Tab: Configuration
 
-Zeigt die Peer-Konfiguration (wie oben bei "Download .conf").
+Shows peer configuration (as above in "Download .conf").
 
-**Aktionen:**
-- **Re-download**: Config erneut herunterladen
-- **QR Code**: Erneut QR Code generieren
-- **Reset Keys**: Neue Keys generieren (alte Config ungültig!)
+**Actions:**
+- **Re-download**: Download config again
+- **QR Code**: Generate QR code again
+- **Reset Keys**: Generate new keys (old config invalid!)
 
 ### Tab: Activity Log
 
@@ -526,112 +526,112 @@ Zeigt die Peer-Konfiguration (wie oben bei "Download .conf").
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Was wird geloggt?**
-- Peer hinzugefügt/gelöscht
-- Verbindungen (Connect/Disconnect)
-- IP-Änderungen (Roaming)
-- Konfiguration geändert
-- Fehler (z.B. Auth failed)
+**What is logged?**
+- Peer added/deleted
+- Connections (connect/disconnect)
+- IP changes (roaming)
+- Configuration changed
+- Errors (e.g., auth failed)
 
-**Tipp:** Nutzen Sie dies für Troubleshooting oder Compliance (Wer hat wann verbunden?).
+**Tip:** Use this for troubleshooting or compliance (who connected when?).
 
 ---
 
-## Peer bearbeiten
+## Edit Peer
 
-### Was kann geändert werden?
+### What Can Be Changed?
 
-**Änderbar:**
+**Changeable:**
 - ✅ Name
 - ✅ Description
-- ✅ User Assignment
+- ✅ User assignment
 - ✅ Allowed IPs
 - ✅ Keepalive
-- ✅ Expiry Date
-- ✅ Enabled/Disabled Status
+- ✅ Expiry date
+- ✅ Enabled/disabled status
 
-**NICHT änderbar (nach Erstellung):**
-- ❌ VPN IP-Adresse (löschen und neu erstellen)
-- ❌ Public/Private Keys (Reset Keys = neue Config)
-- ❌ Interface (Peer verschieben = löschen und neu erstellen)
+**NOT changeable (after creation):**
+- ❌ VPN IP address (delete and recreate)
+- ❌ Public/private keys (reset keys = new config)
+- ❌ Interface (move peer = delete and recreate)
 
-### Schritt-für-Schritt
+### Step-by-Step
 
-1. Peers → [Peer wählen]
-2. Klicken Sie **"Edit"** Button
-3. Ändern Sie gewünschte Felder
+1. Peers → [Select peer]
+2. Click **"Edit"** button
+3. Change desired fields
 4. **"Save Changes"**
 
-**Achtung:** Wenn Sie "Allowed IPs" ändern:
-- Peer muss Config neu herunterladen
-- Alte Config funktioniert nicht mehr richtig
-- Benachrichtigen Sie Benutzer!
+**Warning:** If you change "Allowed IPs":
+- Peer must download config again
+- Old config won't work correctly
+- Notify user!
 
 ---
 
-## Peer temporär deaktivieren
+## Temporarily Disable Peer
 
-**Wann?**
-- Benutzer im Urlaub
-- Temporärer Zugang sperren (Security-Incident)
-- Gestohlenes Gerät
-- Mitarbeiter ausgeschieden (dauerhaft: löschen)
+**When?**
+- User on vacation
+- Temporarily block access (security incident)
+- Stolen device
+- Employee left (permanent: delete)
 
-**Wie?**
-1. Peers → [Peer wählen]
-2. Toggle **"Enabled"** auf "Disabled"
-3. Bestätigen
+**How?**
+1. Peers → [Select peer]
+2. Toggle **"Enabled"** to "Disabled"
+3. Confirm
 
-**Was passiert?**
-- Peer wird aus WireGuard-Config entfernt
-- Bestehende Verbindungen werden getrennt
-- Neue Verbindungen werden abgelehnt
-- Peer bleibt in Liste (kann reaktiviert werden)
+**What happens?**
+- Peer removed from WireGuard config
+- Existing connections disconnected
+- New connections rejected
+- Peer remains in list (can be reactivated)
 
-**Reaktivieren:**
-- Toggle zurück auf "Enabled"
-- Peer kann sofort wieder verbinden
-
----
-
-## Peer löschen
-
-**Achtung:** Unwiderruflich! Config wird ungültig!
-
-**Wann?**
-- Mitarbeiter dauerhaft ausgeschieden
-- Gerät entsorgt/ersetzt
-- Test-Peer nicht mehr benötigt
-
-**Wie?**
-1. Peers → [Peer wählen]
-2. Klicken Sie **"Delete"** Button (rot)
-3. Bestätigen: Peer-Name eingeben
-
-**Was passiert?**
-- Peer wird aus WireGuard-Config entfernt
-- VPN-IP wird freigegeben (kann neu vergeben werden)
-- Alle Traffic-Statistiken gelöscht
-- Config-Datei funktioniert nicht mehr
-
-**Tipp:** Vor Löschen: Traffic-Statistiken exportieren (für Compliance/Archiv).
+**Reactivate:**
+- Toggle back to "Enabled"
+- Peer can immediately reconnect
 
 ---
 
-## Bulk-Operationen
+## Delete Peer
 
-### Mehrere Peers auf einmal erstellen
+**Warning:** Irreversible! Config becomes invalid!
 
-**Nützlich für:**
-- Neue Abteilung (20 Mitarbeiter)
-- Schulung (30 Teilnehmer)
-- Event (100 Gäste)
+**When?**
+- Employee permanently left
+- Device disposed/replaced
+- Test peer no longer needed
 
-**Wie?**
-1. Peers → **"Bulk Create"** Button
-2. CSV-Datei hochladen oder Liste eingeben
+**How?**
+1. Peers → [Select peer]
+2. Click **"Delete"** button (red)
+3. Confirm: Enter peer name
 
-**CSV-Format:**
+**What happens?**
+- Peer removed from WireGuard config
+- VPN IP released (can be reassigned)
+- All traffic statistics deleted
+- Config file no longer works
+
+**Tip:** Before deletion: Export traffic statistics (for compliance/archive).
+
+---
+
+## Bulk Operations
+
+### Create Multiple Peers at Once
+
+**Useful for:**
+- New department (20 employees)
+- Training (30 participants)
+- Event (100 guests)
+
+**How?**
+1. Peers → **"Bulk Create"** button
+2. Upload CSV file or enter list
+
+**CSV format:**
 ```csv
 name,description,user_email,allowed_ips
 laptop-max-mustermann,Max's Laptop,max@example.com,0.0.0.0/0
@@ -640,214 +640,214 @@ macbook-tom-weber,Tom's MacBook,tom@example.com,0.0.0.0/0
 ```
 
 3. **"Import & Create"**
-4. Privycs erstellt alle Peers
-5. Download ZIP mit allen Configs
+4. Privycs creates all peers
+5. Download ZIP with all configs
 
-### Mehrere Peers löschen
+### Delete Multiple Peers
 
-1. Peers → Checkboxen aktivieren bei Peers
+1. Peers → Activate checkboxes at peers
 2. **"Actions"** → "Delete Selected"
-3. Bestätigen
+3. Confirm
 
-**Achtung:** Alle ausgewählten Peers werden gelöscht!
+**Warning:** All selected peers will be deleted!
 
 ---
 
-## Mobile Geräte verbinden (iOS/Android)
+## Connect Mobile Devices (iOS/Android)
 
 ### iPhone/iPad
 
-**App:** WireGuard (App Store, kostenlos)
+**App:** WireGuard (App Store, free)
 
-**Methode 1: QR Code (einfach)**
-1. WireGuard App öffnen
+**Method 1: QR Code (simple)**
+1. Open WireGuard app
 2. "+" → "Create from QR code"
-3. QR Code scannen (in Privycs angezeigt)
-4. Tunnel-Name: "Company VPN"
+3. Scan QR code (displayed in Privycs)
+4. Tunnel name: "Company VPN"
 5. "Add Tunnel"
-6. Toggle auf "On"
+6. Toggle to "On"
 
-**Methode 2: Manuelle Eingabe**
-1. WireGuard App → "+" → "Add Empty Tunnel"
+**Method 2: Manual Entry**
+1. WireGuard app → "+" → "Add Empty Tunnel"
 2. Name: "Company VPN"
-3. Konfiguration aus Privycs kopieren und einfügen
+3. Copy and paste configuration from Privycs
 4. "Save"
-5. Toggle auf "On"
+5. Toggle to "On"
 
-**VPN testen:**
-- Safari öffnen → whatismyip.com
-- IP sollte VPN-Server-IP sein
-- Wenn eigene IP: VPN nicht aktiv
+**Test VPN:**
+- Open Safari → whatismyip.com
+- IP should be VPN server IP
+- If own IP: VPN not active
 
-**Tipp:** "On Demand" aktivieren:
+**Tip:** Enable "On Demand":
 - Settings → VPN → WireGuard
 - "Connect On Demand" → On
-- VPN verbindet automatisch bei WLAN/Cellular
+- VPN connects automatically on WiFi/Cellular
 
 ### Android
 
-**App:** WireGuard (Play Store, kostenlos)
+**App:** WireGuard (Play Store, free)
 
-**Gleicher Prozess wie iOS:**
-1. App öffnen
+**Same process as iOS:**
+1. Open app
 2. "+" → "Scan from QR code"
-3. QR Code scannen
-4. Tunnel-Name eingeben
-5. Toggle auf "On"
+3. Scan QR code
+4. Enter tunnel name
+5. Toggle to "On"
 
 **Always-On VPN (Android 8+):**
 - Settings → Network & Internet → VPN
-- WireGuard → Zahnrad-Icon
-- "Always-on VPN" aktivieren
-- "Block connections without VPN" aktivieren (für max. Sicherheit)
+- WireGuard → Gear icon
+- Enable "Always-on VPN"
+- Enable "Block connections without VPN" (for max security)
 
 ---
 
-## Laptop/Desktop verbinden
+## Connect Laptop/Desktop
 
 ### Windows
 
-**Voraussetzung:** Windows 10/11
+**Prerequisite:** Windows 10/11
 
 **Installation:**
-1. WireGuard für Windows herunterladen: https://www.wireguard.com/install/
-2. Installer ausführen
-3. WireGuard öffnen
+1. Download WireGuard for Windows: https://www.wireguard.com/install/
+2. Run installer
+3. Open WireGuard
 4. "Add Tunnel" → "Add from file"
-5. `.conf` Datei auswählen (aus Privycs heruntergeladen)
-6. "Activate" klicken
+5. Select `.conf` file (downloaded from Privycs)
+6. Click "Activate"
 
-**Auto-Start:**
-- Rechtsklick auf Tunnel
-- "Edit Tunnel" → "Block untunneled traffic" aktivieren (empfohlen)
-- Rechtsklick → "Toggle on reboot" (VPN startet automatisch)
+**Auto-start:**
+- Right-click tunnel
+- "Edit Tunnel" → Enable "Block untunneled traffic" (recommended)
+- Right-click → "Toggle on reboot" (VPN starts automatically)
 
 ### macOS
 
-**Voraussetzung:** macOS 10.14+
+**Prerequisite:** macOS 10.14+
 
 **Installation:**
-1. WireGuard aus App Store installieren
-2. App öffnen
+1. Install WireGuard from App Store
+2. Open app
 3. "Import from File"
-4. `.conf` Datei auswählen
-5. "Allow" (bei Systemfrage)
-6. Toggle auf "On"
+4. Select `.conf` file
+5. "Allow" (when system asks)
+6. Toggle to "On"
 
-**Menü-Bar Icon:**
-- WireGuard erscheint in Menü-Leiste
-- Klick → Quick On/Off Toggle
+**Menu bar icon:**
+- WireGuard appears in menu bar
+- Click → Quick on/off toggle
 
 ### Linux
 
 **Ubuntu/Debian:**
 ```bash
-# WireGuard installieren
+# Install WireGuard
 sudo apt update
 sudo apt install wireguard
 
-# Config-Datei hochladen (z.B. via SCP)
+# Upload config file (e.g., via SCP)
 scp laptop-max.conf user@laptop:/tmp/
 
-# Config installieren
+# Install config
 sudo cp /tmp/laptop-max.conf /etc/wireguard/wg0.conf
 sudo chmod 600 /etc/wireguard/wg0.conf
 
-# VPN starten
+# Start VPN
 sudo wg-quick up wg0
 
-# Auto-Start aktivieren
+# Enable auto-start
 sudo systemctl enable wg-quick@wg0
 
-# Status prüfen
+# Check status
 sudo wg show
 ```
 
 **Arch Linux:**
 ```bash
 sudo pacman -S wireguard-tools
-# Rest wie oben
+# Rest as above
 ```
 
 **Fedora/RHEL:**
 ```bash
 sudo dnf install wireguard-tools
-# Rest wie oben
+# Rest as above
 ```
 
 ---
 
 ## Troubleshooting
 
-### Problem: Peer verbindet nicht
+### Problem: Peer Won't Connect
 
-**Checkliste:**
+**Checklist:**
 
-**1. Interface läuft?**
-- Interfaces → [Interface prüfen] → Status muss "● Up" sein
+**1. Interface running?**
+- Interfaces → [Check interface] → Status must be "● Up"
 
-**2. Richtige Endpoint-Adresse?**
-- In Peer-Config muss richtige Server-IP/DNS stehen
-- `Endpoint = vpn.example.com:51820` (nicht 192.168.x.x)
+**2. Correct endpoint address?**
+- Peer config must have correct server IP/DNS
+- `Endpoint = vpn.example.com:51820` (not 192.168.x.x)
 
-**3. Firewall blockiert?**
-- Server-Firewall: Port 51820 UDP offen?
-- Client-Firewall: Ausgehend UDP erlaubt?
-- Router: NAT-Traversal funktioniert?
+**3. Firewall blocking?**
+- Server firewall: Port 51820 UDP open?
+- Client firewall: Outgoing UDP allowed?
+- Router: NAT traversal working?
 
-**4. DNS-Problem?**
-- Test: `ping vpn.example.com` (auf Client)
-- Wenn nicht auflöst: DNS-Problem
+**4. DNS problem?**
+- Test: `ping vpn.example.com` (on client)
+- If doesn't resolve: DNS problem
 
-**5. Keys korrekt?**
-- Public Keys müssen übereinstimmen
-- Bei Zweifel: Peer löschen und neu erstellen
+**5. Keys correct?**
+- Public keys must match
+- If doubt: Delete peer and recreate
 
-### Problem: VPN verbindet, aber kein Internet
+### Problem: VPN Connects But No Internet
 
-**Ursache 1: Allowed IPs falsch**
+**Cause 1: Allowed IPs wrong**
 ```
-Lösung:
+Solution:
 Peers → [Peer] → Edit
-Allowed IPs: 0.0.0.0/0, ::/0 (für Full-Tunnel)
+Allowed IPs: 0.0.0.0/0, ::/0 (for full-tunnel)
 ```
 
-**Ursache 2: NAT nicht aktiviert (Interface)**
+**Cause 2: NAT not enabled (interface)**
 ```
-Lösung:
+Solution:
 Interfaces → [Interface] → Config
-Enable MASQUERADE: Aktivieren
+Enable MASQUERADE: Activate
 ```
 
-**Ursache 3: DNS nicht gesetzt**
+**Cause 3: DNS not set**
 ```
-Lösung:
+Solution:
 Peers → [Peer] → Edit
-DNS: 1.1.1.1, 1.0.0.1 hinzufügen (in Client-Config)
+DNS: Add 1.1.1.1, 1.0.0.1 (in client config)
 ```
 
-### Problem: Peer connected, aber sehr langsam
+### Problem: Peer Connected But Very Slow
 
-**Mögliche Ursachen:**
+**Possible Causes:**
 
-**1. Server überlastet**
-- Dashboard → System Health prüfen
-- CPU > 80%? → Stärkerer Server oder Load-Balancing
+**1. Server overloaded**
+- Dashboard → Check system health
+- CPU > 80%? → Stronger server or load balancing
 
-**2. MTU-Problem**
+**2. MTU problem**
 ```
-Lösung:
-Interface → Edit → MTU auf 1380 setzen (statt 1420)
-Peers neu verbinden
+Solution:
+Interface → Edit → Set MTU to 1380 (instead of 1420)
+Reconnect peers
 ```
 
-**3. Routing-Loops**
-- Prüfen Sie Split-Tunnel Allowed IPs
-- Vermeiden Sie überlappende Bereiche
+**3. Routing loops**
+- Check split-tunnel allowed IPs
+- Avoid overlapping ranges
 
-**4. Internet-Verbindung des Servers langsam**
-- Test: Speedtest auf Server-CLI
-- Wenn < 100 Mbps: Upgrade oder anderen Server
+**4. Server internet connection slow**
+- Test: Speedtest on server CLI
+- If < 100 Mbps: Upgrade or different server
 
 ---
 
@@ -855,22 +855,22 @@ Peers neu verbinden
 
 ### 1. Naming Convention
 
-**Empfohlenes Schema:**
+**Recommended scheme:**
 ```
 [device]-[firstname]-[lastname]
 
-Beispiele:
+Examples:
 laptop-max-mustermann
 iphone-sarah-schmidt
 macbook-tom-weber
 ipad-lisa-mueller
 ```
 
-**Für Site-to-Site:**
+**For site-to-site:**
 ```
 site-[location]
 
-Beispiele:
+Examples:
 site-berlin
 site-munich
 site-aws-frankfurt
@@ -878,70 +878,70 @@ site-aws-frankfurt
 
 ### 2. User Assignment
 
-Immer Benutzer zuweisen für:
-- Audit-Trail (Wer hat wann verbunden?)
-- Compliance (DSGVO: Wer greift auf Daten zu?)
-- Schnelles Finden (Alle Peers von Max zeigen)
-- Automatisches Cleanup (User gelöscht → Peers löschen)
+Always assign users for:
+- Audit trail (who connected when?)
+- Compliance (GDPR: who accesses data?)
+- Quick finding (show all peers of Max)
+- Automatic cleanup (user deleted → delete peers)
 
-### 3. Beschreibungen nutzen
+### 3. Use Descriptions
 
-**Gut:**
+**Good:**
 ```
 Name: laptop-max-mustermann
-Description: Max Mustermann's ThinkPad X1 Carbon (9th Gen), 
-             Seriennr: 1234ABCD, purchased 2023-05
+Description: Max Mustermann's ThinkPad X1 Carbon (9th Gen),
+             Serial: 1234ABCD, purchased 2023-05
 ```
 
-**Schlecht:**
+**Bad:**
 ```
 Name: laptop-01
 Description: -
 ```
 
-In 6 Monaten wissen Sie nicht mehr, wem "laptop-01" gehört.
+In 6 months you won't remember who "laptop-01" belongs to.
 
-### 4. Expiry für temporäre Peers
+### 4. Expiry for Temporary Peers
 
-**Immer Expiry setzen für:**
-- Praktikanten: Datum = Ende Praktikum
-- Gäste: Datum = Ende Besuch
-- Test-Accounts: Datum = In 7 Tagen
-- Fremddienstleister: Datum = Projektende
+**Always set expiry for:**
+- Interns: Date = end of internship
+- Guests: Date = end of visit
+- Test accounts: Date = in 7 days
+- External contractors: Date = project end
 
-**Vorteil:**
-- Automatisches Cleanup
-- Keine "toten" Peers
-- Sicherheit (vergessene Accounts werden deaktiviert)
+**Advantage:**
+- Automatic cleanup
+- No "dead" peers
+- Security (forgotten accounts get disabled)
 
-### 5. Regelmäßiges Audit
+### 5. Regular Audit
 
-**Monatlich prüfen:**
+**Check monthly:**
 ```
-- Welche Peers sind > 30 Tage offline? → Löschen
-- Welche Peers haben > 100 GB Traffic? → Prüfen (gegen Policy?)
-- Welche User haben > 5 Peers? → Aufräumen (alte Geräte)
-- Gibt es Peers ohne User Assignment? → Zuweisen oder löschen
+- Which peers offline > 30 days? → Delete
+- Which peers have > 100 GB traffic? → Check (against policy?)
+- Which users have > 5 peers? → Clean up (old devices)
+- Are there peers without user assignment? → Assign or delete
 ```
 
-### 6. PSK für alle Peers
+### 6. PSK for All Peers
 
-**Immer Pre-Shared Key aktivieren:**
-- Zusätzliche Sicherheit
-- Post-Quantum resistent
-- Kein Performance-Impact
-- Kein Nachteil
+**Always enable pre-shared key:**
+- Additional security
+- Post-quantum resistant
+- No performance impact
+- No disadvantage
 
-**Tipp:** Bulk-Enable für bestehende Peers:
-1. Peers → Select All
+**Tip:** Bulk-enable for existing peers:
+1. Peers → Select all
 2. Actions → "Enable PSK"
-3. Alle Peers bekommen PSK
+3. All peers get PSK
 
-**Achtung:** Benutzer müssen Config neu herunterladen!
+**Warning:** Users must download config again!
 
 ---
 
-**Nächster Schritt:** Lesen Sie "05_ROUTING.md" um zu lernen, wie Sie Netzwerk-Routing einrichten.
+**Next step:** Read "05_ROUTING.md" to learn how to set up network routing.
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025

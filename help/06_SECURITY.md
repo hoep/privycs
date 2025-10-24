@@ -1,53 +1,53 @@
-# Sicherheitsüberwachung
+# Security Monitoring
 
-## Sicherheitssysteme in Privycs
+## Security Systems in Privycs
 
-Privycs schützt Sie mit zwei leistungsstarken Systemen:
+Privycs protects you with two powerful systems:
 
-1. **CrowdSec**: Community-basierte Bedrohungserkennung
+1. **CrowdSec**: Community-based threat detection
 2. **Suricata IDS**: Intrusion Detection System
 
-**Wo finde ich das?** Security (Schild-Symbol) in der Seitenleiste
+**Where to Find This:** Security (shield icon) in the sidebar
 
 ---
 
-## CrowdSec verstehen
+## Understanding CrowdSec
 
-**Was ist CrowdSec?**
-Ein kollektives Sicherheitssystem. Wenn Server A angegriffen wird, schützt es automatisch Server B,C,D.
+**What is CrowdSec?**
+A collective security system. When server A is attacked, it automatically protects servers B, C, D.
 
-**Wie funktioniert es?**
-1. Angriff wird erkannt (z.B. SSH Bruteforce)
-2. IP wird lokal geblockt
-3. IP wird an CrowdSec Cloud gemeldet
-4. Alle anderen Privycs-Server erhalten Update
-5. Angreifer ist überall geblockt
+**How Does It Work?**
+1. Attack is detected (e.g., SSH Bruteforce)
+2. IP is blocked locally
+3. IP is reported to CrowdSec Cloud
+4. All other Privycs servers receive update
+5. Attacker is blocked everywhere
 
-**Auto-Ban Regeln:**
-- 5 fehlerhafte SSH-Logins → 4h Ban
-- Port-Scanning → 24h Ban  
-- HTTP-Angriffe → 12h Ban
-- DDoS-Versuche → 7d Ban
+**Auto-Ban Rules:**
+- 5 failed SSH logins → 4h ban
+- Port scanning → 24h ban
+- HTTP attacks → 12h ban
+- DDoS attempts → 7d ban
 
 ---
 
 ## Suricata IDS
 
-**Was ist Suricata?**
-Ein Intrusion Detection System, das Netzwerk-Traffic analysiert.
+**What is Suricata?**
+An Intrusion Detection System that analyzes network traffic.
 
-**Was erkennt es?**
-- Malware-Traffic
-- Exploit-Versuche
-- Ungewöhnliche Protokolle
-- Command & Control Server
-- Data Exfiltration
+**What Does It Detect?**
+- Malware traffic
+- Exploit attempts
+- Unusual protocols
+- Command & Control servers
+- Data exfiltration
 
-**Modi:**
-- **IDS (Detect)**: Nur Warnen (Standard)
-- **IPS (Prevent)**: Blockieren (Fortgeschritten)
+**Modes:**
+- **IDS (Detect)**: Only warn (default)
+- **IPS (Prevent)**: Block (advanced)
 
-**Empfehlung:** IDS-Modus lassen, bis Sie vertraut sind.
+**Recommendation:** Keep IDS mode until you are familiar with the system.
 
 ---
 
@@ -61,7 +61,7 @@ Metrics | Blocklists | Top Attackers | Countries | Decisions | Configuration
 
 ### Tab: Metrics
 
-**Übersicht über Sicherheits-Metriken:**
+**Overview of Security Metrics:**
 
 ```
 ┌────────────────────────────────────────┐
@@ -78,13 +78,13 @@ Metrics | Blocklists | Top Attackers | Countries | Decisions | Configuration
 ```
 
 **Interpretation:**
-- **0-20 Bans**: Normal (Hintergrundrauschen)
-- **20-100 Bans**: Erhöhte Aktivität
-- **100+ Bans**: Angriff im Gange
+- **0-20 Bans**: Normal (background noise)
+- **20-100 Bans**: Elevated activity
+- **100+ Bans**: Attack in progress
 
 ### Tab: Blocklists
 
-**Aktuell geblockte IPs:**
+**Currently Blocked IPs:**
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -98,14 +98,14 @@ Metrics | Blocklists | Top Attackers | Countries | Decisions | Configuration
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Aktionen:**
-- **Unban**: IP manuell freigeben
-- **Extend**: Ban-Dauer verlängern
-- **Whitelist**: IP dauerhaft erlauben
+**Actions:**
+- **Unban**: Manually release IP
+- **Extend**: Extend ban duration
+- **Whitelist**: Permanently allow IP
 
 ### Tab: Top Attackers
 
-**Die aktivsten Angreifer:**
+**The Most Active Attackers:**
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -119,14 +119,14 @@ Metrics | Blocklists | Top Attackers | Countries | Decisions | Configuration
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Nützlich für:**
-- Erkennen koordinierter Angriffe
-- Whitelist-Entscheidungen
-- Geo-Blocking Kandidaten
+**Useful For:**
+- Detecting coordinated attacks
+- Whitelist decisions
+- Geo-blocking candidates
 
 ### Tab: Countries
 
-**Angriffe nach Land:**
+**Attacks by Country:**
 
 ```
 ┌────────────────────────────────────────┐
@@ -134,23 +134,23 @@ Metrics | Blocklists | Top Attackers | Countries | Decisions | Configuration
 ├────────────────────────────────────────┤
 │ Country        Attacks    % of Total   │
 ├────────────────────────────────────────┤
-│ 🇨🇳 China       1,245      42%          │
-│ 🇷🇺 Russia        856      29%          │
-│ 🇺🇸 USA           423      14%          │
-│ 🇳🇱 Netherlands   234       8%          │
+│ CN China       1,245      42%          │
+│ RU Russia        856      29%          │
+│ US USA           423      14%          │
+│ NL Netherlands   234       8%          │
 └────────────────────────────────────────┘
 ```
 
-**Geo-Blocking aktivieren:**
-1. Wählen Sie Länder
+**Enable Geo-Blocking:**
+1. Select countries
 2. "Block Selected Countries"
-3. Bestätigen
+3. Confirm
 
-**Achtung:** Blockieren Sie keine Länder, in denen echte Benutzer sind!
+**Warning:** Do not block countries where legitimate users are located.
 
 ### Tab: Configuration
 
-**CrowdSec Einstellungen:**
+**CrowdSec Settings:**
 
 ```
 ┌────────────────────────────────────────┐
@@ -171,7 +171,7 @@ Metrics | Blocklists | Top Attackers | Countries | Decisions | Configuration
 └────────────────────────────────────────┘
 ```
 
-**Suricata Einstellungen:**
+**Suricata Settings:**
 
 ```
 ┌────────────────────────────────────────┐
@@ -190,105 +190,105 @@ Metrics | Blocklists | Top Attackers | Countries | Decisions | Configuration
 
 ---
 
-## Manuelle Aktionen
+## Manual Actions
 
-### IP manuell blockieren
+### Manually Block IP
 
 1. Security → Blocklists
 2. "Add Manual Ban"
-3. IP eingeben: `123.45.67.89`
-4. Dauer: `24h` oder `permanent`
-5. Grund: "Suspicious activity"
+3. Enter IP: `123.45.67.89`
+4. Duration: `24h` or `permanent`
+5. Reason: "Suspicious activity"
 6. "Ban IP"
 
-### IP freigeben (Unban)
+### Unban IP
 
 1. Security → Blocklists
-2. IP suchen
-3. "Unban" klicken
-4. Bestätigen
+2. Search for IP
+3. Click "Unban"
+4. Confirm
 
-**Wann nutzen?**
-- Falsch-positive (legitime IP geblockt)
-- Ban-Dauer abgelaufen, aber noch aktiv
+**When to Use:**
+- False positive (legitimate IP blocked)
+- Ban duration expired but still active
 - Testing
 
-### IP dauerhaft erlauben (Whitelist)
+### Permanently Allow IP (Whitelist)
 
 1. Security → Configuration → Whitelist
 2. "Add IP to Whitelist"
-3. IP eingeben
-4. Beschreibung: "Office Static IP"
+3. Enter IP
+4. Description: "Office Static IP"
 5. "Add"
 
-**Achtung:** Whitelisted IPs werden NIE geblockt, auch bei Angriffen!
+**Warning:** Whitelisted IPs will NEVER be blocked, even during attacks.
 
 ---
 
-## Alerts verstehen
+## Understanding Alerts
 
-Siehe separates Dokument: **07_ALERTS.md**
+See separate document: **07_ALERTS.md**
 
 ---
 
 ## Best Practices
 
-### 1. Regelmäßige Reviews
+### 1. Regular Reviews
 
-**Täglich:**
-- Top Attackers checken
-- Neue Critical Alerts prüfen
+**Daily:**
+- Check top attackers
+- Review new critical alerts
 
-**Wöchentlich:**
-- Blocklist durchsehen (Falsch-Positive?)
-- Geo-Stats analysieren
+**Weekly:**
+- Review blocklist (false positives?)
+- Analyze geo statistics
 
-**Monatlich:**
-- Whitelist aufräumen
-- CrowdSec-Config optimieren
+**Monthly:**
+- Clean up whitelist
+- Optimize CrowdSec configuration
 
-### 2. Whitelist pflegen
+### 2. Maintain Whitelist
 
-**Immer whitelisten:**
-- Eigene Office-IPs
-- VPN-Server-IPs (wichtig!)
-- Monitoring-Systeme
-- Backup-Server
+**Always Whitelist:**
+- Own office IPs
+- VPN server IPs (important)
+- Monitoring systems
+- Backup servers
 
-### 3. Geo-Blocking mit Bedacht
+### 3. Geo-Blocking with Caution
 
-**NUR blockieren wenn:**
-- Sie 100% sicher sind, keine User dort
-- Viele Angriffe aus diesem Land
-- Als temporäre Maßnahme
+**ONLY Block When:**
+- You are 100% certain you have no users there
+- Many attacks originate from this country
+- As a temporary measure
 
-**NICHT blockieren:**
-- USA (viele Cloud-Dienste)
-- EU-Länder (Mitarbeiter könnten reisen)
-- Ihr eigenes Land
+**DO NOT Block:**
+- USA (many cloud services)
+- EU countries (employees might travel)
+- Your own country
 
-### 4. IPS-Modus testen
+### 4. Test IPS Mode
 
-**Bevor Sie IPS aktivieren:**
-1. IDS Logs 1 Woche sammeln
-2. Falsch-Positive analysieren
-3. Whitelist optimieren
-4. IPS in Test-Umgebung aktivieren
-5. Erst dann Production
+**Before Activating IPS:**
+1. Collect IDS logs for 1 week
+2. Analyze false positives
+3. Optimize whitelist
+4. Enable IPS in test environment
+5. Only then production
 
 ### 5. Incident Response Plan
 
-**Bei Major Attack:**
-1. Security → Top Attackers ansehen
-2. Geo-Blocking für Top-Länder (temporär)
-3. Ban-Durations erhöhen (4h → 24h)
-4. Alerts → Details sammeln
-5. Team informieren
-6. Post-Mortem nach Angriff
+**During Major Attack:**
+1. View Security → Top Attackers
+2. Geo-blocking for top countries (temporary)
+3. Increase ban durations (4h → 24h)
+4. Collect Alerts → Details
+5. Inform team
+6. Post-mortem after attack
 
 ---
 
-**Nächster Schritt:** 07_ALERTS.md für Alert-Management
+**Next Step:** 07_ALERTS.md for alert management
 
-**Version:** 1.0  
-**Stand:** Oktober 2025
+**Version:** 1.0
+**Date:** October 2025

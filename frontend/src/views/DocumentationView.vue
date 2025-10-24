@@ -6,10 +6,10 @@
         <div class="flex items-center justify-between">
           <div>
             <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-              {{ currentMode === 'help' ? 'Hilfe' : 'Documentation' }}
+              {{ currentMode === 'help' ? 'Help' : 'Documentation' }}
             </h1>
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              {{ currentMode === 'help' ? 'Administrator-Anleitungen und Hilfe' : 'Technical platform documentation' }}
+              {{ currentMode === 'help' ? 'Administrator guides and help resources' : 'Technical platform documentation' }}
             </p>
           </div>
         </div>
@@ -30,7 +30,7 @@
             ]"
           >
             <QuestionMarkCircleIcon class="h-5 w-5" />
-            <span>Hilfe (Deutsch)</span>
+            <span>Help</span>
           </button>
           <button
             @click="switchMode('docs')"
@@ -60,7 +60,7 @@
                 <input
                   v-model="searchQuery"
                   type="text"
-                  :placeholder="currentMode === 'help' ? 'Hilfe durchsuchen...' : 'Search documentation...'"
+                  :placeholder="currentMode === 'help' ? 'Search help...' : 'Search documentation...'"
                   class="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -90,7 +90,7 @@
 
               <!-- No results -->
               <div v-if="filteredDocuments.length === 0" class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                {{ currentMode === 'help' ? 'Keine Hilfe gefunden' : 'No documentation found' }}
+                {{ currentMode === 'help' ? 'No help found' : 'No documentation found' }}
               </div>
             </nav>
           </div>
@@ -103,7 +103,7 @@
             <div class="flex items-center justify-center">
               <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
               <span class="ml-3 text-gray-600 dark:text-gray-400">
-                {{ currentMode === 'help' ? 'Hilfe wird geladen...' : 'Loading documentation...' }}
+                {{ currentMode === 'help' ? 'Loading help...' : 'Loading documentation...' }}
               </span>
             </div>
           </div>
@@ -114,7 +114,7 @@
               <ExclamationTriangleIcon class="h-6 w-6" />
               <div>
                 <p class="font-medium">
-                  {{ currentMode === 'help' ? 'Fehler beim Laden der Hilfe' : 'Failed to load documentation' }}
+                  {{ currentMode === 'help' ? 'Failed to load help' : 'Failed to load documentation' }}
                 </p>
                 <p class="text-sm mt-1">{{ error }}</p>
               </div>
@@ -140,11 +140,11 @@
             <div class="text-center">
               <component :is="currentMode === 'help' ? QuestionMarkCircleIcon : DocumentTextIcon" class="mx-auto h-16 w-16 text-gray-400" />
               <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">
-                {{ currentMode === 'help' ? 'Willkommen zur Privycs Hilfe' : 'Welcome to Privycs Documentation' }}
+                {{ currentMode === 'help' ? 'Welcome to Privycs Help' : 'Welcome to Privycs Documentation' }}
               </h3>
               <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">
                 {{ currentMode === 'help'
-                  ? 'Wählen Sie ein Hilfethema aus der Seitenleiste für detaillierte Anleitungen und Erklärungen.'
+                  ? 'Select a help topic from the sidebar for detailed guides and explanations.'
                   : 'Select a document from the sidebar to view comprehensive technical guides and API references.'
                 }}
               </p>
@@ -153,7 +153,7 @@
                 class="mt-6 inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 <BookOpenIcon class="h-5 w-5 mr-2" />
-                {{ currentMode === 'help' ? 'Start: Willkommen' : 'Start with Platform Overview' }}
+                {{ currentMode === 'help' ? 'Start: Welcome & Overview' : 'Start with Platform Overview' }}
               </button>
             </div>
           </div>
@@ -194,81 +194,81 @@ interface DocumentItem {
   icon?: any
 }
 
-// Current mode: 'help' (German admin help) or 'docs' (English technical docs)
+// Current mode: 'help' (admin help) or 'docs' (technical docs)
 const currentMode = ref<'help' | 'docs'>('help')
 
-// German Help Documents (Admin guides)
+// Help Documents (Admin guides)
 const helpDocuments = ref<DocumentItem[]>([
   {
     file: '00_START.md',
-    title: 'Willkommen & Erste Schritte',
-    description: 'Einstieg in Privycs - Was kann das System',
+    title: 'Welcome & Getting Started',
+    description: 'Introduction to Privycs - What the system can do',
     icon: HomeIcon
   },
   {
     file: '01_DASHBOARD.md',
-    title: 'Dashboard verstehen',
-    description: 'Metriken, Live-Status und Überwachung',
+    title: 'Understanding Dashboard',
+    description: 'Metrics, live status and monitoring',
     icon: ChartBarIcon
   },
   {
     file: '02_SERVERS.md',
-    title: 'Server-Verwaltung',
-    description: 'Server hinzufügen, konfigurieren und überwachen',
+    title: 'Server Management',
+    description: 'Add, configure and monitor servers',
     icon: ServerIcon
   },
   {
     file: '03_VPN_INTERFACES.md',
-    title: 'VPN-Schnittstellen',
-    description: 'WireGuard Interfaces erstellen und verwalten',
+    title: 'VPN Interfaces',
+    description: 'Create and manage WireGuard interfaces',
     icon: GlobeAltIcon
   },
   {
     file: '04_VPN_PEERS.md',
-    title: 'VPN-Clients (Peers)',
-    description: 'Clients verbinden und verwalten',
+    title: 'VPN Clients (Peers)',
+    description: 'Connect and manage clients',
     icon: UsersIcon
   },
   {
     file: '05_ROUTING.md',
-    title: 'Netzwerk-Routing',
-    description: '4-Ebenen Routing-System erklärt',
+    title: 'Network Routing',
+    description: '4-layer routing system explained',
     icon: ArrowsRightLeftIcon
   },
   {
     file: '06_SECURITY.md',
-    title: 'Sicherheit',
-    description: 'Bedrohungsüberwachung und Schutzmaßnahmen',
+    title: 'Security',
+    description: 'Threat monitoring and protection measures',
     icon: ShieldCheckIcon
   },
   {
     file: '07_ALERTS.md',
-    title: 'Benachrichtigungen',
-    description: 'Alerts verstehen und verwalten',
+    title: 'Notifications',
+    description: 'Understand and manage alerts',
     icon: BellIcon
   },
   {
     file: '08_USERS.md',
-    title: 'Benutzerverwaltung',
-    description: 'Benutzer, Rollen und Berechtigungen',
+    title: 'User Management',
+    description: 'Users, roles and permissions',
     icon: UserGroupIcon
   },
   {
     file: '09_SETTINGS.md',
-    title: 'System-Einstellungen',
-    description: 'SSL, E-Mail, OAuth und Tools',
+    title: 'System Settings',
+    description: 'SSL, Email, OAuth and Tools',
     icon: Cog6ToothIcon
   },
   {
     file: '10_TROUBLESHOOTING.md',
-    title: 'Problemlösung',
-    description: 'Häufige Probleme und Lösungen',
+    title: 'Troubleshooting',
+    description: 'Common problems and solutions',
     icon: WrenchScrewdriverIcon
   },
   {
     file: '11_BEST_PRACTICES.md',
     title: 'Best Practices',
-    description: 'Empfehlungen und Optimierungen',
+    description: 'Recommendations and optimizations',
     icon: LightBulbIcon
   }
 ])

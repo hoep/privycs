@@ -1,37 +1,37 @@
-# Netzwerk-Routing verstehen und einrichten
+# Understanding and Configuring Network Routing
 
-## Was ist das Routing-System?
+## What is the Routing System?
 
-Das Privycs Routing-System ist ein intelligentes 4-Ebenen-System, das automatisch Netzwerk-Routen zwischen Ihren Servern verwaltet.
+The Privycs Routing System is an intelligent 4-layer system that automatically manages network routes between your servers.
 
-**Das Problem ohne Routing:**
-Sie haben Server in München, Berlin und Hamburg. Ohne Routing können die Netzwerke nicht miteinander kommunizieren. Sie müssen manuell auf jedem Server Routen konfigurieren.
+**The Problem Without Routing:**
+You have servers in Munich, Berlin, and Hamburg. Without routing, the networks cannot communicate with each other. You must manually configure routes on each server.
 
-**Die Lösung mit Privycs Routing:**
-Sie definieren Netzwerke, erstellen Templates, gruppieren Server und weisen zu - Privycs konfiguriert automatisch alle Routen auf allen Servern.
+**The Solution With Privycs Routing:**
+You define networks, create templates, group servers, and assign them - Privycs automatically configures all routes on all servers.
 
-**Wo finde ich das?** Klicken Sie in der Seitenleiste auf "Connectivity" (Pfeile-Symbol)
+**Where to Find This:** Click on "Connectivity" (arrows icon) in the sidebar
 
 ---
 
-## Die 4 Ebenen des Routing-Systems
+## The 4 Layers of the Routing System
 
 ```
-Ebene 1: Networks (Netzwerk-Definitionen)
+Layer 1: Networks (Network Definitions)
          ↓
-Ebene 2: Route Templates (Routing-Vorlagen)
+Layer 2: Route Templates (Routing Templates)
          ↓
-Ebene 3: Agent Groups (Server-Gruppen)
+Layer 3: Agent Groups (Server Groups)
          ↓
-Ebene 4: Assignments (Template → Gruppe Zuweisung)
+Layer 4: Assignments (Template → Group Assignment)
 ```
 
-### Ebene 1: Networks (Netzwerke definieren)
+### Layer 1: Networks (Define Networks)
 
-**Was sind Networks?**
-Ein logisches Netzwerk mit Namen, CIDR, Typ und Standort.
+**What are Networks?**
+A logical network with name, CIDR, type, and location.
 
-**Beispiel:**
+**Example:**
 ```
 Name: Office Munich
 CIDR: 192.168.1.0/24
@@ -39,15 +39,15 @@ Type: office
 Location: Munich, Germany
 ```
 
-**Warum ist das wichtig?**
-Statt überall "192.168.1.0/24" zu schreiben, sagen Sie einfach "Office Munich". Wenn sich die IP ändert, ändern Sie sie nur an einer Stelle.
+**Why is This Important?**
+Instead of writing "192.168.1.0/24" everywhere, you simply say "Office Munich". If the IP changes, you only change it in one place.
 
-### Ebene 2: Route Templates (Routing-Regeln definieren)
+### Layer 2: Route Templates (Define Routing Rules)
 
-**Was sind Templates?**
-Eine Vorlage, die definiert: "Netzwerk A soll Netzwerk B erreichen können".
+**What are Templates?**
+A template that defines: "Network A should be able to reach Network B".
 
-**Beispiel:**
+**Example:**
 ```
 Template: "Office-to-Office Connectivity"
 Source Networks: Office Munich, Office Berlin
@@ -55,52 +55,52 @@ Destination Networks: Office Munich, Office Berlin
 Metric: 100
 ```
 
-**Bedeutung:** München kann Berlin erreichen, Berlin kann München erreichen.
+**Meaning:** Munich can reach Berlin, Berlin can reach Munich.
 
-### Ebene 3: Agent Groups (Server gruppieren)
+### Layer 3: Agent Groups (Group Servers)
 
-**Was sind Groups?**
-Eine Sammlung von Servern (Agents), die gleich konfiguriert werden sollen.
+**What are Groups?**
+A collection of servers (agents) that should be configured identically.
 
-**Beispiel:**
+**Example:**
 ```
 Group: "Germany Offices"
 Members: vpn-munich-01, vpn-berlin-01, vpn-hamburg-01
 ```
 
-**Warum Gruppen?**
-Statt 3x das gleiche Template zu zuweisen, weisen Sie es einmal der Gruppe zu.
+**Why Groups?**
+Instead of assigning the same template 3 times, you assign it once to the group.
 
-### Ebene 4: Assignments (Alles zusammenführen)
+### Layer 4: Assignments (Bring Everything Together)
 
-**Was sind Assignments?**
-Die Zuweisung eines Templates an eine Gruppe.
+**What are Assignments?**
+The assignment of a template to a group.
 
-**Beispiel:**
+**Example:**
 ```
 Assignment:
 Template: "Office-to-Office Connectivity"
 → Assigned to Group: "Germany Offices"
 
-Resultat:
-Alle Server in "Germany Offices" bekommen automatisch Routen zu allen Office-Netzwerken
+Result:
+All servers in "Germany Offices" automatically receive routes to all office networks
 ```
 
 ---
 
-## Praktisches Beispiel: Standort-Vernetzung
+## Practical Example: Location Connectivity
 
-**Szenario:**
-Sie haben 3 Büros:
-- München: 192.168.1.0/24
+**Scenario:**
+You have 3 offices:
+- Munich: 192.168.1.0/24
 - Berlin: 192.168.2.0/24
 - Hamburg: 192.168.3.0/24
 
-Alle Büros sollen miteinander kommunizieren können.
+All offices should be able to communicate with each other.
 
-### Schritt 1: Networks erstellen
+### Step 1: Create Networks
 
-1. Klicken Sie: **Connectivity → Networks → Add Network**
+1. Click: **Connectivity → Networks → Add Network**
 
 **Network 1:**
 ```
@@ -129,11 +129,11 @@ Location: Hamburg, Germany
 Status: Active
 ```
 
-**Ergebnis:** 3 Netzwerke definiert
+**Result:** 3 networks defined
 
-### Schritt 2: Route Template erstellen
+### Step 2: Create Route Template
 
-2. Klicken Sie: **Connectivity → Route Templates → Add Template**
+2. Click: **Connectivity → Route Templates → Add Template**
 
 ```
 Template Name: Inter-Office Routing
@@ -154,14 +154,14 @@ Metric: 100
 Enabled: Yes
 ```
 
-**Was bedeutet das?**
-- Jedes Office (Source) kann jedes Office (Destination) erreichen
-- Direct Gateway = Direkte Verbindung (kein Zwischenhop)
-- Metric 100 = Priorität (niedrigere Zahl = bevorzugt)
+**What Does This Mean?**
+- Each office (Source) can reach each office (Destination)
+- Direct Gateway = Direct connection (no intermediate hop)
+- Metric 100 = Priority (lower number = preferred)
 
-### Schritt 3: Agent Group erstellen
+### Step 3: Create Agent Group
 
-3. Klicken Sie: **Connectivity → Agent Groups → Add Group**
+3. Click: **Connectivity → Agent Groups → Add Group**
 
 ```
 Group Name: German Offices
@@ -173,9 +173,9 @@ Members:
 [✓] vpn-gateway-hamburg-01
 ```
 
-### Schritt 4: Assignment erstellen
+### Step 4: Create Assignment
 
-4. Klicken Sie: **Connectivity → Assignments → Add Assignment**
+4. Click: **Connectivity → Assignments → Add Assignment**
 
 ```
 Select Template: Inter-Office Routing
@@ -185,9 +185,9 @@ Priority: 100
 Auto-Sync: Enabled
 ```
 
-5. Klicken Sie: **Create & Deploy**
+5. Click: **Create & Deploy**
 
-**Was passiert jetzt?**
+**What Happens Now?**
 
 ```
 [Privycs] Deploying routing configuration...
@@ -195,7 +195,7 @@ Auto-Sync: Enabled
 [2/3] Syncing to vpn-gateway-berlin-01...    ✓
 [3/3] Syncing to vpn-gateway-hamburg-01...   ✓
 
-✅ Routes deployed successfully!
+Routes deployed successfully
 
 Added routes:
 - Munich → Berlin (192.168.2.0/24)
@@ -206,12 +206,12 @@ Added routes:
 - Hamburg → Berlin (192.168.2.0/24)
 ```
 
-**Testen:**
+**Testing:**
 
-Von München aus:
+From Munich:
 ```bash
-ping 192.168.2.1  # Berlin Gateway - sollte funktionieren
-ping 192.168.3.1  # Hamburg Gateway - sollte funktionieren
+ping 192.168.2.1  # Berlin Gateway - should work
+ping 192.168.3.1  # Hamburg Gateway - should work
 ```
 
 ---
@@ -226,7 +226,7 @@ Networks | Route Templates | Agent Groups | Assignments
 
 ### Tab: Networks
 
-**Liste aller definierten Netzwerke:**
+**List of All Defined Networks:**
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -241,23 +241,23 @@ Networks | Route Templates | Agent Groups | Assignments
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Netzwerk-Typen:**
-- **office**: Büro-Netzwerk
-- **vpn**: VPN-Client-Netz
-- **datacenter**: Rechenzentrum
+**Network Types:**
+- **office**: Office network
+- **vpn**: VPN client network
+- **datacenter**: Data center
 - **dmz**: DMZ (demilitarized zone)
-- **cloud**: Cloud-Netzwerk (AWS, Azure)
-- **custom**: Benutzerdefiniert
+- **cloud**: Cloud network (AWS, Azure)
+- **custom**: Custom
 
-**Aktionen:**
-- **Add**: Neues Netzwerk hinzufügen
-- **Edit**: Netzwerk bearbeiten (Name, CIDR, etc.)
-- **Disable/Enable**: Netzwerk deaktivieren (Routen werden entfernt)
-- **Delete**: Netzwerk löschen (nur wenn nicht in Templates verwendet)
+**Actions:**
+- **Add**: Add new network
+- **Edit**: Edit network (name, CIDR, etc.)
+- **Disable/Enable**: Disable network (routes will be removed)
+- **Delete**: Delete network (only if not used in templates)
 
 ### Tab: Route Templates
 
-**Liste aller Routing-Vorlagen:**
+**List of All Routing Templates:**
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -271,15 +271,15 @@ Networks | Route Templates | Agent Groups | Assignments
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Spalten-Erklärung:**
-- **Sources**: Anzahl Source-Netzwerke
-- **Dest**: Anzahl Destination-Netzwerke
-- **Groups**: An wie viele Gruppen zugewiesen
-- **Status**: Active (X/Y) = X von Y Servern erfolgreich synced
+**Column Explanation:**
+- **Sources**: Number of source networks
+- **Dest**: Number of destination networks
+- **Groups**: Assigned to how many groups
+- **Status**: Active (X/Y) = X of Y servers successfully synced
 
-**Template-Details:**
+**Template Details:**
 
-Klicken Sie auf Template-Name:
+Click on template name:
 
 ```
 ┌────────────────────────────────────────┐
@@ -310,7 +310,7 @@ Klicken Sie auf Template-Name:
 
 ### Tab: Agent Groups
 
-**Liste aller Server-Gruppen:**
+**List of All Server Groups:**
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -319,12 +319,12 @@ Klicken Sie auf Template-Name:
 │ Name              Members  Templates  Status                │
 ├──────────────────────────────────────────────────────────────┤
 │ German Offices    3        1          ● All Online          │
-│ Cloud Gateways    2        2          ⚠️ 1 Offline          │
+│ Cloud Gateways    2        2          ⚠ 1 Offline          │
 │ DMZ Firewalls     1        3          ● All Online          │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Group-Details:**
+**Group Details:**
 
 ```
 ┌────────────────────────────────────────┐
@@ -342,14 +342,14 @@ Klicken Sie auf Template-Name:
 └────────────────────────────────────────┘
 ```
 
-**Member hinzufügen:**
-1. Gruppe öffnen → **Add Member**
-2. Server auswählen → **Add**
-3. Auto-Sync deployed Template automatisch auf neuen Server
+**Add Member:**
+1. Open group → **Add Member**
+2. Select server → **Add**
+3. Auto-Sync automatically deploys template to new server
 
 ### Tab: Assignments
 
-**Zuweisungen von Templates zu Gruppen:**
+**Assignments of Templates to Groups:**
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -359,28 +359,28 @@ Klicken Sie auf Template-Name:
 ├──────────────────────────────────────────────────────────────┤
 │ Inter-Office Routing  German Offices  100      ● Synced (3/3)│
 │ VPN-to-Office         VPN Gateways    200      ● Synced (1/1)│
-│ Default Internet      All Servers     300      ⚠️ Partial(2/3)│
+│ Default Internet      All Servers     300      ⚠ Partial(2/3)│
 └──────────────────────────────────────────────────────────────┘
 ```
 
 **Priority:**
-- Niedrigere Zahl = Höhere Priorität
-- Bei Konflikten gewinnt niedrigere Zahl
-- Standard: 100
+- Lower number = Higher priority
+- In conflicts, lower number wins
+- Default: 100
 
 **Status:**
-- **● Synced (X/X)**: Alle Server erfolgreich konfiguriert
-- **⚠️ Partial (X/Y)**: Nur X von Y Servern synced
-- **❌ Failed**: Sync fehlgeschlagen
-- **○ Disabled**: Assignment deaktiviert
+- **● Synced (X/X)**: All servers successfully configured
+- **⚠ Partial (X/Y)**: Only X of Y servers synced
+- **Failed**: Sync failed
+- **○ Disabled**: Assignment disabled
 
 ---
 
-## Routing-Status überprüfen
+## Checking Routing Status
 
 ### Global Routing Status
 
-**Connectivity → Dashboard (geplantes Feature):**
+**Connectivity → Dashboard (planned feature):**
 
 ```
 ┌────────────────────────────────────────┐
@@ -393,12 +393,12 @@ Klicken Sie auf Template-Name:
 │                                        │
 │ Sync Status:                           │
 │ ✓ All synced:    8 agents              │
-│ ⚠️ Partial:      1 agent               │
-│ ❌ Failed:       0 agents               │
+│ ⚠ Partial:      1 agent               │
+│ ✗ Failed:       0 agents               │
 └────────────────────────────────────────┘
 ```
 
-### Pro-Server Routing Status
+### Per-Server Routing Status
 
 **Servers → [Server] → Routing Tab:**
 
@@ -422,25 +422,25 @@ Klicken Sie auf Template-Name:
 ```
 
 **Force Resync:**
-- Bei: Routing funktioniert nicht
-- Löscht alle Routen und deployed neu
-- Dauert 10-30 Sekunden
+- Use when: Routing is not working
+- Deletes all routes and redeploys
+- Takes 10-30 seconds
 
 ---
 
-## Erweiterte Routing-Szenarien
+## Advanced Routing Scenarios
 
-### Szenario 1: Hub-and-Spoke
+### Scenario 1: Hub-and-Spoke
 
-**Aufbau:**
-- Zentrale (Hub): Hauptsitz München
-- Spokes: Filialen Berlin, Hamburg, Frankfurt
+**Architecture:**
+- Hub: Headquarters Munich
+- Spokes: Branch offices Berlin, Hamburg, Frankfurt
 
-**Anforderung:**
-- Alle Filialen können Hauptsitz erreichen
-- Filialen können NICHT untereinander kommunizieren
+**Requirement:**
+- All branches can reach headquarters
+- Branches CANNOT communicate with each other
 
-**Konfiguration:**
+**Configuration:**
 
 **Networks:**
 ```
@@ -464,15 +464,15 @@ Source Networks: Munich
 Destination Networks: Berlin, Hamburg, Frankfurt
 ```
 
-**Resultat:**
-- Berlin → München: ✓
-- München → Berlin: ✓
-- Berlin → Hamburg: ✗ (kein direkter Weg)
+**Result:**
+- Berlin → Munich: ✓
+- Munich → Berlin: ✓
+- Berlin → Hamburg: ✗ (no direct path)
 
-### Szenario 2: Full Mesh
+### Scenario 2: Full Mesh
 
-**Aufbau:**
-Alle Standorte können alle anderen erreichen.
+**Architecture:**
+All locations can reach all others.
 
 **Template:**
 ```
@@ -481,14 +481,14 @@ Source Networks: ALL (Munich, Berlin, Hamburg, Frankfurt)
 Destination Networks: ALL (Munich, Berlin, Hamburg, Frankfurt)
 ```
 
-**Resultat:**
-Jeder kann jeden erreichen (12 Routen bei 4 Standorten).
+**Result:**
+Everyone can reach everyone (12 routes with 4 locations).
 
-### Szenario 3: Segmentierung (Security)
+### Scenario 3: Segmentation (Security)
 
-**Anforderung:**
-- Produktions-Netzwerke getrennt von Entwicklung
-- Management-Netzwerk kann alles erreichen
+**Requirement:**
+- Production networks separated from development
+- Management network can reach everything
 
 **Networks:**
 ```
@@ -501,176 +501,176 @@ Management: 10.99.0.0/24
 ```
 Source: Management
 Destination: Production, Development
-→ Admins können alles erreichen
+→ Admins can reach everything
 ```
 
 **Template 2: Production Isolation**
 ```
 Source: Production
-Destination: NUR Production
-→ Prod kann nur Prod erreichen
+Destination: ONLY Production
+→ Prod can only reach Prod
 ```
 
 **Template 3: Dev Isolation**
 ```
 Source: Development
-Destination: NUR Development
-→ Dev kann nur Dev erreichen
+Destination: ONLY Development
+→ Dev can only reach Dev
 ```
 
 ---
 
-## Häufige Probleme
+## Common Problems
 
-### Problem: Routing funktioniert nicht
+### Problem: Routing Not Working
 
-**Symptome:**
-- Ping zu anderem Netzwerk geht nicht
+**Symptoms:**
+- Ping to other network fails
 - `ping 192.168.2.1` → "Destination Host Unreachable"
 
 **Debugging:**
 
-**Schritt 1: Route auf Server vorhanden?**
+**Step 1: Route Present on Server?**
 ```bash
-# Auf Server via SSH
+# On server via SSH
 ip route show
 
-# Sollte zeigen:
+# Should show:
 192.168.2.0/24 via 10.100.0.2 dev wg1
 ```
 
-**Wenn Route fehlt:**
+**If Route Missing:**
 - Connectivity → Assignments → Force Resync
 
-**Schritt 2: Gateway erreichbar?**
+**Step 2: Gateway Reachable?**
 ```bash
-ping 10.100.0.2  # Gateway-IP
+ping 10.100.0.2  # Gateway IP
 
-# Wenn nicht erreichbar:
-# Problem ist VPN-Verbindung, nicht Routing
+# If not reachable:
+# Problem is VPN connection, not routing
 ```
 
-**Schritt 3: Firewall blockiert?**
+**Step 3: Firewall Blocking?**
 ```bash
-# Firewall-Status prüfen
+# Check firewall status
 sudo iptables -L FORWARD -v -n
 
-# Sollte ACCEPT haben für:
+# Should have ACCEPT for:
 # Source: 192.168.1.0/24
 # Destination: 192.168.2.0/24
 ```
 
-**Wenn blockiert:**
+**If Blocked:**
 - Servers → [Server] → Config → Firewall
-- Regel hinzufügen: FORWARD von 192.168.1.0/24 zu 192.168.2.0/24 ACCEPT
+- Add rule: FORWARD from 192.168.1.0/24 to 192.168.2.0/24 ACCEPT
 
-### Problem: Teilweise funktioniert Routing
+### Problem: Routing Partially Works
 
 **Symptom:**
-- München → Berlin: ✓ funktioniert
-- Berlin → München: ✗ funktioniert nicht
+- Munich → Berlin: ✓ works
+- Berlin → Munich: ✗ does not work
 
-**Ursache:**
-Routing ist nicht symmetrisch konfiguriert.
+**Cause:**
+Routing is not symmetrically configured.
 
-**Lösung:**
-Template muss BEIDE Richtungen haben:
+**Solution:**
+Template must have BOTH directions:
 ```
 Source: Munich, Berlin
 Destination: Munich, Berlin
 ```
 
-NICHT nur:
+NOT just:
 ```
 Source: Munich
 Destination: Berlin
 ```
 
-### Problem: Route-Konflikte
+### Problem: Route Conflicts
 
 **Symptom:**
-Logs zeigen "Route already exists" oder "Conflict detected"
+Logs show "Route already exists" or "Conflict detected"
 
-**Ursache:**
-Zwei Templates versuchen, gleiche Route zu setzen.
+**Cause:**
+Two templates trying to set the same route.
 
-**Beispiel:**
+**Example:**
 ```
 Template 1: Munich → Berlin via Gateway A
 Template 2: Munich → Berlin via Gateway B
 ```
 
-**Lösung:**
-- Nutzen Sie Priority (Metric)
-- Template 1: Metric 100 (bevorzugt)
-- Template 2: Metric 200 (Backup)
+**Solution:**
+- Use Priority (Metric)
+- Template 1: Metric 100 (preferred)
+- Template 2: Metric 200 (backup)
 
 ---
 
 ## Best Practices
 
-### 1. Aussagekräftige Namen
+### 1. Descriptive Names
 
-**Gut:**
+**Good:**
 ```
 Network: Office-Munich-LAN
 Template: Inter-Office-Full-Mesh
 Group: Germany-Office-Gateways
 ```
 
-**Schlecht:**
+**Bad:**
 ```
 Network: Net1
 Template: Template-A
 Group: Group1
 ```
 
-### 2. Netzwerke logisch gruppieren
+### 2. Group Networks Logically
 
-**Nach Funktion:**
-- Alle Office-Netzwerke: `office-*`
-- Alle VPN-Netze: `vpn-*`
-- Alle Cloud-Netze: `cloud-*`
+**By Function:**
+- All office networks: `office-*`
+- All VPN networks: `vpn-*`
+- All cloud networks: `cloud-*`
 
-**Nach Standort:**
+**By Location:**
 - `munich-*`
 - `berlin-*`
 - `aws-eu-central-*`
 
-### 3. Templates klein halten
+### 3. Keep Templates Small
 
-**Besser:**
+**Better:**
 ```
-Template 1: Office-to-Office (nur Büros)
-Template 2: VPN-to-Office (nur VPN-Clients)
-Template 3: DMZ-Rules (nur DMZ)
-```
-
-**Schlechter:**
-```
-Template 1: Everything-to-Everything (100 Netzwerke)
+Template 1: Office-to-Office (offices only)
+Template 2: VPN-to-Office (VPN clients only)
+Template 3: DMZ-Rules (DMZ only)
 ```
 
-**Warum?**
-- Einfacher zu debuggen
-- Flexibler bei Änderungen
-- Übersichtlicher
-
-### 4. Gruppen nach Rolle
-
-**Empfohlen:**
+**Worse:**
 ```
-Group: Office-Gateways (alle Office-Standorte)
-Group: VPN-Servers (alle VPN-Server)
-Group: Security-Appliances (Firewalls, IDS)
+Template 1: Everything-to-Everything (100 networks)
 ```
 
-**Vorteil:**
-Neue Server zu Gruppe hinzufügen → Routing automatisch konfiguriert
+**Why?**
+- Easier to debug
+- More flexible for changes
+- More transparent
 
-### 5. Metric sinnvoll nutzen
+### 4. Groups by Role
 
-**Beispiel: Redundanz**
+**Recommended:**
+```
+Group: Office-Gateways (all office locations)
+Group: VPN-Servers (all VPN servers)
+Group: Security-Appliances (firewalls, IDS)
+```
+
+**Advantage:**
+Add new server to group → Routing automatically configured
+
+### 5. Use Metric Wisely
+
+**Example: Redundancy**
 ```
 Template: Primary-Route
 Metric: 100
@@ -679,25 +679,25 @@ Template: Backup-Route
 Metric: 200
 ```
 
-**Resultat:**
-- Normalerweise: Primary Route
-- Bei Ausfall: Automatisch Backup Route
+**Result:**
+- Normally: Primary route
+- On failure: Automatic backup route
 
-### 6. Dokumentation
+### 6. Documentation
 
-**Pro Template dokumentieren:**
+**Document per Template:**
 ```
 Template: Inter-Office Routing
-Zweck: Verbindet alle deutschen Büros miteinander
-Erstellt: 2025-10-01
-Netzwerke: Munich (192.168.1.0/24), Berlin (192.168.2.0/24)
-Notizen: Full-Mesh, alle können alle erreichen
-         Bei Problemen: Max Mustermann (max@example.com)
+Purpose: Connects all German offices with each other
+Created: 2025-10-01
+Networks: Munich (192.168.1.0/24), Berlin (192.168.2.0/24)
+Notes: Full-mesh, all can reach all
+       On problems: Max Mustermann (max@example.com)
 ```
 
 ---
 
-**Nächster Schritt:** Lesen Sie "06_SECURITY.md" um zu lernen, wie Sie Sicherheit überwachen.
+**Next Step:** Read "06_SECURITY.md" to learn how to monitor security.
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025

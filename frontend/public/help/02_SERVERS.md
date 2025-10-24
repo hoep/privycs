@@ -1,31 +1,31 @@
-# Server-Verwaltung
+# Server Management
 
-## Was ist ein Server/Agent in Privycs?
+## What is a Server/Agent in Privycs?
 
-Ein **Server** (auch "Agent" genannt) ist ein Linux-Computer, auf dem die Privycs-Software läuft. Dieser Server:
+A **Server** (also called "Agent") is a Linux computer running the Privycs software. This server:
 
-- Stellt VPN-Verbindungen bereit (WireGuard, OpenVPN)
-- Überwacht Sicherheitsbedrohungen (CrowdSec, Suricata)
-- Leitet Netzwerk-Traffic weiter (Routing)
-- Sendet Metriken an die Privycs-Zentrale (CPU, RAM, Traffic)
+- Provides VPN connections (WireGuard, OpenVPN)
+- Monitors security threats (CrowdSec, Suricata)
+- Routes network traffic
+- Sends metrics to Privycs central (CPU, RAM, traffic)
 
-**Beispiele für Server:**
-- **VPN-Gateway**: Haupteingang für Remote-Mitarbeiter
-- **Site-Gateway**: Verbindet Büro München mit Büro Berlin
-- **Security-Gateway**: Überwacht und filtert Internet-Traffic
-- **Routing-Node**: Verbindet verschiedene Netzwerke miteinander
+**Server Examples:**
+- **VPN Gateway**: Main entry point for remote employees
+- **Site Gateway**: Connects Munich office with Berlin office
+- **Security Gateway**: Monitors and filters internet traffic
+- **Routing Node**: Connects different networks
 
-**Warum ist das wichtig?** Ohne Server können Sie keine VPN-Verbindungen bereitstellen. Server sind die Basis Ihrer VPN-Infrastruktur.
+**Why is this important?** Without servers, you cannot provide VPN connections. Servers are the foundation of your VPN infrastructure.
 
-**Wo finde ich das?** Klicken Sie in der Seitenleiste auf "Servers" (Server-Symbol)
+**Where to find this:** Click "Servers" in the sidebar (server icon)
 
 ---
 
-## Server-Übersicht
+## Server Overview
 
-### Die Server-Liste
+### Server List
 
-Wenn Sie auf "Servers" klicken, sehen Sie eine Tabelle aller Ihrer Server:
+When you click "Servers", you see a table of all your servers:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -39,82 +39,82 @@ Wenn Sie auf "Servers" klicken, sehen Sie eine Tabelle aller Ihrer Server:
 └──────────────────────────────────────────────────────────────┘
 ```
 
-### Spalten-Erklärung
+### Column Descriptions
 
 **Name:**
-- Ihr gewählter Name für den Server
-- Sollte eindeutig und aussagekräftig sein
-- Beispiele: `vpn-gateway-01`, `munich-vpn`, `site-to-site-berlin`
+- Your chosen name for the server
+- Should be unique and descriptive
+- Examples: `vpn-gateway-01`, `munich-vpn`, `site-to-site-berlin`
 
 **Status:**
-- ● **Grün (Online)**: Server verbunden und funktioniert
-- ○ **Grau (Offline)**: Server nicht erreichbar
-- ⚠️ **Gelb (Warning)**: Server verbunden, aber Probleme (z.B. hohe CPU)
-- ❌ **Rot (Error)**: Server verbunden, aber kritische Fehler
+- ● **Green (Online)**: Server connected and operational
+- ○ **Gray (Offline)**: Server unreachable
+- ⚠️ **Yellow (Warning)**: Server connected but issues (e.g., high CPU)
+- ❌ **Red (Error)**: Server connected but critical errors
 
 **Location:**
-- Optionaler Standort-Name
-- Hilft bei geografischer Organisation
-- Beispiele: Munich, Berlin, Datacenter-1, AWS-eu-central-1
+- Optional location name
+- Helps with geographical organization
+- Examples: Munich, Berlin, Datacenter-1, AWS-eu-central-1
 
 **CPU:**
-- Prozessor-Auslastung in Prozent
-- **Grün (0-70%)**: Normal
-- **Gelb (70-85%)**: Erhöht
-- **Rot (85-100%)**: Kritisch
+- Processor utilization in percent
+- **Green (0-70%)**: Normal
+- **Yellow (70-85%)**: Elevated
+- **Red (85-100%)**: Critical
 
 **RAM:**
-- Arbeitsspeicher-Auslastung in Prozent
-- Gleiche Farbcodierung wie CPU
+- Memory utilization in percent
+- Same color coding as CPU
 
 **Uptime:**
-- Wie lange läuft der Server ohne Neustart
-- Format: `XXd XXh` (Tage und Stunden)
-- Beispiel: `45d 12h` = 45 Tage und 12 Stunden
+- How long the server runs without restart
+- Format: `XXd XXh` (days and hours)
+- Example: `45d 12h` = 45 days and 12 hours
 
 ---
 
-## Server hinzufügen (Schritt-für-Schritt)
+## Add Server (Step-by-Step)
 
-### Voraussetzungen
+### Prerequisites
 
-**Bevor Sie beginnen, benötigen Sie:**
+**Before you begin, you need:**
 
-1. **Linux-Server** mit:
-   - Ubuntu 20.04+, Debian 11+, CentOS 8+, oder Rocky Linux 8+
-   - Mindestens 2 CPU Cores
-   - Mindestens 2GB RAM (4GB empfohlen)
-   - Mindestens 20GB Festplatte
-   - Root-Zugriff (sudo)
+1. **Linux Server** with:
+   - Ubuntu 20.04+, Debian 11+, CentOS 8+, or Rocky Linux 8+
+   - At least 2 CPU cores
+   - At least 2GB RAM (4GB recommended)
+   - At least 20GB disk space
+   - Root access (sudo)
 
-2. **Netzwerk-Anforderungen:**
-   - Öffentliche IP-Adresse (für VPN-Clients) oder
-   - Private IP (für Site-to-Site VPN)
-   - Offene Firewall-Ports (siehe unten)
+2. **Network Requirements:**
+   - Public IP address (for VPN clients) or
+   - Private IP (for site-to-site VPN)
+   - Open firewall ports (see below)
 
-3. **SSH-Zugang:**
-   - Zugriff via SSH auf den Server
-   - Root oder sudo-Berechtigung
+3. **SSH Access:**
+   - Access via SSH to the server
+   - Root or sudo privileges
 
-### Firewall-Ports
+### Firewall Ports
 
-**Diese Ports müssen geöffnet sein:**
+**These ports must be open:**
 
-| Port | Protokoll | Zweck | Wichtigkeit |
-|------|-----------|-------|-------------|
-| 51820 | UDP | WireGuard VPN | Kritisch |
+| Port | Protocol | Purpose | Importance |
+|------|----------|---------|------------|
+| 51820 | UDP | WireGuard VPN | Critical |
 | 1194 | UDP/TCP | OpenVPN (optional) | Optional |
-| 443 | TCP | Privycs Agent → Gateway | Kritisch |
-| 22 | TCP | SSH Management | Empfohlen |
+| 443 | TCP | Privycs Agent → Gateway | Critical |
+| 22 | TCP | SSH Management | Recommended |
 
-**Achtung:** Port 51820 und 443 sind OBLIGATORISCH. Ohne diese kann der Server nicht funktionieren.
+**Warning:** Port 51820 and 443 are MANDATORY. Without these, the server cannot function.
 
-### Schritt 1: Add Server Button klicken
+### Step 1: Click Add Server Button
 
-1. Gehen Sie zu: Servers (Seitenleiste)
-2. Klicken Sie auf den blauen Button **"Add Server"** (oben rechts)
+1. Go to: Servers (sidebar)
+2. Click the blue button **"Add Server"** (top right)
 
-Sie sehen nun den "Add Server" Dialog:
+You now see the "Add Server" dialog:
 
 ```
 ┌────────────────────────────────────────┐
@@ -132,30 +132,30 @@ Sie sehen nun den "Add Server" Dialog:
 └────────────────────────────────────────┘
 ```
 
-### Schritt 2: Server-Informationen eingeben
+### Step 2: Enter Server Information
 
-**Server Name (Pflichtfeld):**
-- Eindeutiger Name für Ihren Server
-- Nur Buchstaben, Zahlen, Bindestriche
-- Keine Leerzeichen, Umlaute
-- Beispiele: `vpn-gateway-01`, `munich-main`, `site-berlin`
+**Server Name (required):**
+- Unique name for your server
+- Letters, numbers, hyphens only
+- No spaces, no special characters
+- Examples: `vpn-gateway-01`, `munich-main`, `site-berlin`
 
 **Location (optional):**
-- Wo steht der Server?
-- Beispiele: `Munich Office`, `AWS Frankfurt`, `Hetzner FSN1`
-- Hilft bei der Organisation großer Server-Flotten
+- Where is the server located?
+- Examples: `Munich Office`, `AWS Frankfurt`, `Hetzner FSN1`
+- Helps organize large server fleets
 
 **Description (optional):**
-- Zusätzliche Informationen
-- Beispiele: `Main VPN gateway for remote employees`, `Site-to-Site to Berlin HQ`
+- Additional information
+- Examples: `Main VPN gateway for remote employees`, `Site-to-Site to Berlin HQ`
 
-**Tipp:** Wählen Sie sprechende Namen. In 6 Monaten wissen Sie sonst nicht mehr, was `server-01` war.
+**Tip:** Choose descriptive names. In 6 months you won't remember what `server-01` was.
 
-### Schritt 3: Installation Script generieren
+### Step 3: Generate Installation Script
 
-Klicken Sie auf **"Generate Script"**.
+Click **"Generate Script"**.
 
-Sie sehen nun das Installation Script:
+You now see the installation script:
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -179,18 +179,18 @@ Sie sehen nun das Installation Script:
 └──────────────────────────────────────────────────────────┘
 ```
 
-**Wichtig:** Dieser Token ist nur 24 Stunden gültig. Wenn Sie länger brauchen, generieren Sie einen neuen.
+**Important:** This token is only valid for 24 hours. If you need more time, generate a new one.
 
-### Schritt 4: Script auf Server ausführen
+### Step 4: Execute Script on Server
 
-**Auf Ihrem Linux-Server:**
+**On your Linux server:**
 
-1. **SSH-Verbindung herstellen:**
+1. **Establish SSH connection:**
 ```bash
-ssh root@ihr-server.example.com
+ssh root@your-server.example.com
 ```
 
-2. **Installation Script ausführen:**
+2. **Execute installation script:**
 ```bash
 curl -sSL https://privycs.example.com/install.sh | sudo bash -s -- \
   --token eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... \
@@ -198,7 +198,7 @@ curl -sSL https://privycs.example.com/install.sh | sudo bash -s -- \
   --name vpn-gateway-01
 ```
 
-3. **Installation läuft:**
+3. **Installation runs:**
 ```
 [Privycs] Installing Privycs Agent...
 [1/8] Detecting system...                      ✓ Ubuntu 22.04
@@ -223,26 +223,26 @@ Next steps:
 3. Add VPN peers
 ```
 
-**Tipp:** Die Installation dauert 3-5 Minuten. Warten Sie, bis alle 8 Schritte abgeschlossen sind.
+**Tip:** Installation takes 3-5 minutes. Wait until all 8 steps complete.
 
-### Schritt 5: Server-Status überprüfen
+### Step 5: Check Server Status
 
 **In Privycs:**
 
-1. Gehen Sie zu: Servers
-2. Ihr neuer Server sollte nun als **"Online"** (grün) erscheinen
-3. Klicken Sie auf den Server-Namen für Details
+1. Go to: Servers
+2. Your new server should now appear as **"Online"** (green)
+3. Click server name for details
 
-**Wenn Server offline bleibt:**
-- Warten Sie 30 Sekunden (Verbindungsaufbau dauert etwas)
-- Prüfen Sie Firewall-Regeln (Port 443 TCP muss offen sein)
-- Prüfen Sie Server-Logs: `sudo journalctl -u privycs-agent -f`
+**If server remains offline:**
+- Wait 30 seconds (connection establishment takes time)
+- Check firewall rules (port 443 TCP must be open)
+- Check server logs: `sudo journalctl -u privycs-agent -f`
 
 ---
 
-## Server-Detail-Ansicht
+## Server Detail View
 
-Wenn Sie auf einen Server-Namen klicken, sehen Sie die Server-Detail-Seite:
+When you click a server name, you see the server detail page:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -251,16 +251,16 @@ Wenn Sie auf einen Server-Namen klicken, sehen Sie die Server-Detail-Seite:
 │ Overview | Config | Routing | Monitoring | Logs              │
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
-│  [Detail-Inhalt je nach Tab]                                 │
+│  [Detail content by tab]                                     │
 │                                                              │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-### Tab 1: Overview (Übersicht)
+### Tab 1: Overview
 
-**Was sehen Sie hier?**
+**What do you see here?**
 
-#### Server-Informationen
+#### Server Information
 ```
 ┌─────────────────────────────────────┐
 │ Server Information                  │
@@ -276,19 +276,19 @@ Wenn Sie auf einen Server-Namen klicken, sehen Sie die Server-Detail-Seite:
 └─────────────────────────────────────┘
 ```
 
-**Status-Bedeutungen:**
-- **● Online (Grün)**: Server läuft, alles ok
-- **○ Offline (Grau)**: Server nicht erreichbar seit > 5 Minuten
-- **⚠️ Warning (Gelb)**: Server läuft, aber Performance-Probleme
-- **❌ Error (Rot)**: Server läuft, aber kritische Fehler
+**Status Meanings:**
+- **● Online (Green)**: Server running, everything ok
+- **○ Offline (Gray)**: Server unreachable for > 5 minutes
+- **⚠️ Warning (Yellow)**: Server running but performance issues
+- **❌ Error (Red)**: Server running but critical errors
 
 **Last Seen:**
-- **"Just now"**: Verbindung ist live
-- **"2 minutes ago"**: Letzte Verbindung vor 2 Minuten (noch ok)
-- **"15 minutes ago"**: Verbindungsprobleme (prüfen!)
-- **"2 hours ago"**: Server wahrscheinlich offline
+- **"Just now"**: Connection is live
+- **"2 minutes ago"**: Last connection 2 minutes ago (still ok)
+- **"15 minutes ago"**: Connection issues (check!)
+- **"2 hours ago"**: Server probably offline
 
-#### System-Metriken
+#### System Metrics
 ```
 ┌─────────────────────────────────────┐
 │ System Metrics                      │
@@ -310,9 +310,9 @@ Wenn Sie auf einen Server-Namen klicken, sehen Sie die Server-Detail-Seite:
 └─────────────────────────────────────┘
 ```
 
-**Tipp:** Grüne Häkchen ✓ bedeuten, dass die Werte im normalen Bereich sind.
+**Tip:** Green checkmarks ✓ mean values are in normal range.
 
-#### Installierte Dienste
+#### Installed Services
 ```
 ┌─────────────────────────────────────┐
 │ Services Status                     │
@@ -325,18 +325,18 @@ Wenn Sie auf einen Server-Namen klicken, sehen Sie die Server-Detail-Seite:
 └─────────────────────────────────────┘
 ```
 
-**Service-Status:**
-- **● Running (Grün)**: Dienst läuft
-- **○ Stopped (Grau)**: Dienst gestoppt (absichtlich oder Fehler)
-- **⚠️ Warning (Gelb)**: Dienst läuft, aber Probleme
-- **❌ Failed (Rot)**: Dienst crashed
+**Service Status:**
+- **● Running (Green)**: Service is running
+- **○ Stopped (Gray)**: Service stopped (intentionally or error)
+- **⚠️ Warning (Yellow)**: Service running but issues
+- **❌ Failed (Red)**: Service crashed
 
-**Aktionen bei Failed:**
-1. Klicken Sie auf "Restart Service"
-2. Warten Sie 10 Sekunden
-3. Wenn weiterhin Failed: Logs Tab → Fehler suchen
+**Actions on Failed:**
+1. Click "Restart Service"
+2. Wait 10 seconds
+3. If still failed: Logs tab → find errors
 
-#### VPN-Interfaces
+#### VPN Interfaces
 ```
 ┌─────────────────────────────────────┐
 │ VPN Interfaces                      │
@@ -346,13 +346,13 @@ Wenn Sie auf einen Server-Namen klicken, sehen Sie die Server-Detail-Seite:
 └─────────────────────────────────────┘
 ```
 
-**Was bedeutet das?**
-- **wg0 Active**: Interface läuft, 12 Clients verbunden
-- **wg1 Down**: Interface existiert, aber ist gestoppt
+**What does this mean?**
+- **wg0 Active**: Interface running, 12 clients connected
+- **wg1 Down**: Interface exists but is stopped
 
-**Tipp:** Klicken Sie auf ein Interface, um zur Interface-Detail-Seite zu springen.
+**Tip:** Click interface to jump to interface detail page.
 
-#### Aktuelle Peers
+#### Current Peers
 ```
 ┌─────────────────────────────────────┐
 │ Connected Peers                     │
@@ -363,14 +363,14 @@ Wenn Sie auf einen Server-Namen klicken, sehen Sie die Server-Detail-Seite:
 └─────────────────────────────────────┘
 ```
 
-**Last Seen Bedeutung:**
-- **< 3 minutes**: Peer ist online
-- **3-10 minutes**: Peer wahrscheinlich online (Keepalive-Intervall)
-- **> 10 minutes**: Peer offline oder schläft
+**Last Seen Meaning:**
+- **< 3 minutes**: Peer is online
+- **3-10 minutes**: Peer probably online (keepalive interval)
+- **> 10 minutes**: Peer offline or sleeping
 
-### Tab 2: Config (Konfiguration)
+### Tab 2: Config (Configuration)
 
-Im Config-Tab sehen Sie **weitere Untertabs**:
+In Config tab you see **additional subtabs**:
 
 ```
 Config
@@ -380,8 +380,8 @@ Endpoints | System | Monitoring | VPN | Firewall | Security | Routing | Drift | 
 
 #### Config → Endpoints
 
-**Was sind Endpoints?**
-Die Adressen, unter denen der Server erreichbar ist.
+**What are Endpoints?**
+The addresses where the server is reachable.
 
 ```
 ┌─────────────────────────────────────┐
@@ -398,16 +398,16 @@ Die Adressen, unter denen der Server erreichbar ist.
 └─────────────────────────────────────┘
 ```
 
-**Warum ist das wichtig?** VPN-Clients müssen wissen, wo sie sich verbinden sollen. Die Endpoint-Adresse wird in der Peer-Konfiguration benutzt.
+**Why is this important?** VPN clients must know where to connect. Endpoint address is used in peer configuration.
 
-**Typische Konfiguration:**
-- **Feste IP**: `89.123.45.67:51820`
-- **DNS Name**: `vpn.example.com:51820` (besser, weil IP ändern kann)
-- **DynDNS**: `home-router.dyndns.org:51820` (für Home-Server)
+**Typical Configuration:**
+- **Fixed IP**: `89.123.45.67:51820`
+- **DNS Name**: `vpn.example.com:51820` (better, because IP can change)
+- **DynDNS**: `home-router.dyndns.org:51820` (for home servers)
 
 #### Config → System
 
-**System-weite Einstellungen:**
+**System-wide settings:**
 
 ```
 ┌─────────────────────────────────────┐
@@ -430,11 +430,11 @@ Die Adressen, unter denen der Server erreichbar ist.
 └─────────────────────────────────────┘
 ```
 
-**Tipp:** Aktivieren Sie "Security Updates" immer. Kernel Updates sollten manuell in Wartungsfenstern gemacht werden.
+**Tip:** Always enable "Security Updates". Kernel updates should be done manually during maintenance windows.
 
 #### Config → VPN
 
-**WireGuard-spezifische Einstellungen:**
+**WireGuard-specific settings:**
 
 ```
 ┌─────────────────────────────────────┐
@@ -455,13 +455,13 @@ Die Adressen, unter denen der Server erreichbar ist.
 └─────────────────────────────────────┘
 ```
 
-**IP Forwarding:** MUSS aktiviert sein, sonst kann Server keinen Traffic weiterleiten.
-**MTU:** Maximum Transmission Unit - Standard 1420 für WireGuard (passt)
-**Keepalive:** Wie oft Clients "Ich bin noch da" senden (25s ist gut)
+**IP Forwarding:** MUST be enabled, otherwise server cannot forward traffic.
+**MTU:** Maximum Transmission Unit - standard 1420 for WireGuard (optimal)
+**Keepalive:** How often clients send "I'm still here" (25s is good)
 
 #### Config → Firewall
 
-**Firewall-Regeln verwalten:**
+**Manage firewall rules:**
 
 ```
 ┌─────────────────────────────────────────────────────┐
@@ -490,17 +490,17 @@ Die Adressen, unter denen der Server erreichbar ist.
 └─────────────────────────────────────────────────────┘
 ```
 
-**Wichtige Default-Regeln:**
-1. **SSH (22)**: Damit Sie sich anmelden können
-2. **WireGuard (51820 UDP)**: Damit VPN funktioniert
-3. **VPN-Netzwerk (10.8.0.0/24)**: Damit Clients Internet haben
-4. **Default DROP**: Alles andere wird blockiert (sicher!)
+**Important Default Rules:**
+1. **SSH (22)**: So you can log in
+2. **WireGuard (51820 UDP)**: So VPN works
+3. **VPN Network (10.8.0.0/24)**: So clients have internet
+4. **Default DROP**: Everything else is blocked (secure!)
 
-**Achtung:** Wenn Sie Regel 1 (SSH) löschen, können Sie sich nicht mehr anmelden!
+**Warning:** If you delete rule 1 (SSH), you cannot log in anymore!
 
 #### Config → Security
 
-**CrowdSec und Suricata Einstellungen:**
+**CrowdSec and Suricata settings:**
 
 ```
 ┌─────────────────────────────────────┐
@@ -526,15 +526,15 @@ Die Adressen, unter denen der Server erreichbar ist.
 └─────────────────────────────────────┘
 ```
 
-**Empfehlungen:**
-- **CrowdSec**: Immer aktiviert lassen
-- **Auto-Ban**: Ja, aber nicht zu streng (5 Versuche ist gut)
-- **Suricata IDS**: Ja, aber Block-Mode nur wenn Sie wissen was Sie tun
-- **Geo-Blocking**: Nur wenn nötig (kann echte Benutzer aussperren)
+**Recommendations:**
+- **CrowdSec**: Always enabled
+- **Auto-Ban**: Yes, but not too strict (5 attempts is good)
+- **Suricata IDS**: Yes, but block mode only if you know what you're doing
+- **Geo-Blocking**: Only if needed (can lock out real users)
 
 ### Tab 3: Monitoring
 
-**Echtzeit-Monitoring und Metriken:**
+**Real-time monitoring and metrics:**
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -551,24 +551,24 @@ Die Adressen, unter denen der Server erreichbar ist.
 │ └────────────────────────────────────────────────────┘  │
 │                                                          │
 │ RAM Usage (Last 24h)                                     │
-│ [Ähnliches Diagramm]                                     │
+│ [Similar chart]                                          │
 │                                                          │
 │ Network Traffic (Last 24h)                               │
-│ [RX/TX Diagramm]                                         │
+│ [RX/TX chart]                                            │
 │                                                          │
 └──────────────────────────────────────────────────────────┘
 ```
 
-**Was sehen Sie?**
-- **CPU-Spitzen**: Wann war Server ausgelastet?
-- **RAM-Trends**: Steigt RAM kontinuierlich? (Memory Leak?)
-- **Network-Traffic**: Wann ist Haupt-Traffic-Zeit?
+**What do you see?**
+- **CPU spikes**: When was server busy?
+- **RAM trends**: Is RAM continuously increasing? (memory leak?)
+- **Network traffic**: When is peak traffic time?
 
-**Tipp:** Nutzen Sie diese Diagramme für Kapazitätsplanung. Wenn CPU oft > 80%, brauchen Sie einen stärkeren Server.
+**Tip:** Use these charts for capacity planning. If CPU often > 80%, you need a stronger server.
 
 ### Tab 4: Logs
 
-**Server-Logs in Echtzeit ansehen:**
+**View server logs in real-time:**
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -586,97 +586,97 @@ Die Adressen, unter denen der Server erreichbar ist.
 └──────────────────────────────────────────────────────────┘
 ```
 
-**Log-Level:**
-- **[INFO]**: Normale Informationen (z.B. "Peer connected")
-- **[WARN]**: Warnungen (z.B. "High CPU", "Slow DNS")
-- **[ERROR]**: Fehler (z.B. "Service failed", "Connection lost")
-- **[CRITICAL]**: Kritische Fehler (z.B. "Out of memory", "Disk full")
+**Log Levels:**
+- **[INFO]**: Normal information (e.g., "Peer connected")
+- **[WARN]**: Warnings (e.g., "High CPU", "Slow DNS")
+- **[ERROR]**: Errors (e.g., "Service failed", "Connection lost")
+- **[CRITICAL]**: Critical errors (e.g., "Out of memory", "Disk full")
 
-**Filter-Optionen:**
-- **All Logs**: Alles anzeigen
-- **Privycs Agent**: Nur Agent-Logs
-- **WireGuard**: Nur VPN-Logs
-- **CrowdSec**: Nur Security-Logs
-- **Suricata**: Nur IDS-Logs
-- **System**: Nur System-Logs (kernel, systemd)
+**Filter Options:**
+- **All Logs**: Show everything
+- **Privycs Agent**: Only agent logs
+- **WireGuard**: Only VPN logs
+- **CrowdSec**: Only security logs
+- **Suricata**: Only IDS logs
+- **System**: Only system logs (kernel, systemd)
 
-**Tipp:** Bei Problemen:
-1. Filter auf ERROR/CRITICAL setzen
-2. Zeitraum eingrenzen (z.B. letzte Stunde)
-3. Nach Keywords suchen (z.B. "failed", "error", Peer-Name)
+**Tip:** When troubleshooting:
+1. Filter to ERROR/CRITICAL
+2. Narrow time range (e.g., last hour)
+3. Search keywords (e.g., "failed", "error", peer name)
 
 ---
 
-## Server-Status überwachen
+## Monitor Server Status
 
-### Status-Indikatoren
+### Status Indicators
 
-**Grün (● Online):**
+**Green (● Online):**
 ```
-Alles ok:
-- Server ist verbunden
-- Alle Services laufen
-- Metriken im normalen Bereich
-- Letzter Kontakt < 3 Minuten
+Everything ok:
+- Server is connected
+- All services running
+- Metrics in normal range
+- Last contact < 3 minutes
 ```
 
-**Gelb (⚠️ Warning):**
+**Yellow (⚠️ Warning):**
 ```
-Server läuft, aber:
+Server running but:
 - CPU/RAM > 80%
 - Disk > 90%
-- Ein Service hat Probleme
-- Letzter Kontakt 3-10 Minuten
+- Service has issues
+- Last contact 3-10 minutes
 ```
 
-**Rot (❌ Error):**
+**Red (❌ Error):**
 ```
-Kritische Probleme:
-- Wichtiger Service crashed
+Critical issues:
+- Important service crashed
 - CPU/RAM > 95%
 - Disk > 98%
-- Massive Fehler in Logs
+- Massive errors in logs
 ```
 
-**Grau (○ Offline):**
+**Gray (○ Offline):**
 ```
-Server nicht erreichbar:
-- Letzter Kontakt > 10 Minuten
-- Netzwerk-Problem
-- Server heruntergefahren
+Server unreachable:
+- Last contact > 10 minutes
+- Network problem
+- Server shut down
 - Agent crashed
 ```
 
-### Automatische Checks
+### Automatic Checks
 
-Privycs prüft automatisch alle 30 Sekunden:
+Privycs automatically checks every 30 seconds:
 
-1. **Connectivity**: Ist Server erreichbar?
-2. **Services**: Laufen alle Dienste?
-3. **Resources**: CPU, RAM, Disk im grünen Bereich?
-4. **VPN Status**: Funktionieren Interfaces?
-5. **Security**: Läuft CrowdSec/Suricata?
+1. **Connectivity**: Is server reachable?
+2. **Services**: Are all services running?
+3. **Resources**: CPU, RAM, disk in green range?
+4. **VPN Status**: Are interfaces working?
+5. **Security**: Are CrowdSec/Suricata running?
 
-**Bei Problemen:**
-- **Notification**: Sie erhalten eine Benachrichtigung
-- **Alert**: Alert wird im Alert-Center angezeigt
-- **Dashboard**: Server wird als Warning/Error markiert
+**When problems occur:**
+- **Notification**: You receive a notification
+- **Alert**: Alert is shown in alert center
+- **Dashboard**: Server is marked as warning/error
 
 ---
 
-## Server entfernen
+## Remove Server
 
-**Achtung:** Das Entfernen eines Servers ist unwiderruflich!
+**Warning:** Removing a server is irreversible!
 
-### Schritt-für-Schritt
+### Step-by-Step
 
-1. **Server-Detail öffnen:**
-   - Servers → [Server auswählen]
+1. **Open server detail:**
+   - Servers → [Select server]
 
-2. **Delete-Button klicken:**
-   - Oben rechts: "Delete" Button (rot)
+2. **Click Delete button:**
+   - Top right: "Delete" button (red)
 
-3. **Bestätigung:**
+3. **Confirmation:**
 ```
 ┌────────────────────────────────────────┐
 │ ⚠️ Delete Server                       │
@@ -697,250 +697,250 @@ Privycs prüft automatisch alle 30 Sekunden:
 └────────────────────────────────────────┘
 ```
 
-4. **Server-Name eingeben** zur Bestätigung
+4. **Enter server name** to confirm
 
-5. **"Delete Server" klicken**
+5. **Click "Delete Server"**
 
-**Was passiert?**
-- Server wird aus Privycs entfernt
-- Alle Interfaces auf diesem Server gelöscht
-- Alle Peers auf diesen Interfaces gelöscht
-- Agent auf dem Server wird **NICHT** deinstalliert
+**What happens?**
+- Server is removed from Privycs
+- All interfaces on this server deleted
+- All peers on these interfaces deleted
+- Agent on server is **NOT** uninstalled
 
-**Nachdem Server gelöscht:**
+**After server deletion:**
 
-**Option A: Agent auch deinstallieren**
+**Option A: Also uninstall agent**
 ```bash
-# Auf dem Linux-Server via SSH:
+# On Linux server via SSH:
 sudo /opt/privycs/uninstall.sh
 ```
 
-**Option B: Server später wieder hinzufügen**
+**Option B: Re-add server later**
 ```bash
-# Agent läuft weiter, kann mit neuem Token reconnected werden
-sudo /opt/privycs/agent reconnect --token NEUER_TOKEN
+# Agent continues running, can be reconnected with new token
+sudo /opt/privycs/agent reconnect --token NEW_TOKEN
 ```
 
 ---
 
-## Troubleshooting: Server offline
+## Troubleshooting: Server Offline
 
-### Problem: Server zeigt "Offline"
+### Problem: Server Shows "Offline"
 
-**Mögliche Ursachen und Lösungen:**
+**Possible Causes and Solutions:**
 
-#### Ursache 1: Netzwerk-Problem
+#### Cause 1: Network Problem
 
-**Symptome:**
-- Server war online, jetzt plötzlich offline
-- Ping funktioniert nicht: `ping 89.123.45.67`
+**Symptoms:**
+- Server was online, now suddenly offline
+- Ping doesn't work: `ping 89.123.45.67`
 
-**Lösung:**
-1. Prüfen Sie Ihre Internet-Verbindung
-2. Prüfen Sie Firewall (Port 443 TCP muss offen sein)
-3. Prüfen Sie Server-Firewall: `sudo ufw status` oder `sudo iptables -L`
+**Solution:**
+1. Check your internet connection
+2. Check firewall (port 443 TCP must be open)
+3. Check server firewall: `sudo ufw status` or `sudo iptables -L`
 
-#### Ursache 2: Privycs Agent gestoppt
+#### Cause 2: Privycs Agent Stopped
 
-**Symptome:**
-- Server ist per SSH erreichbar
-- Aber Privycs zeigt "Offline"
+**Symptoms:**
+- Server is reachable via SSH
+- But Privycs shows "Offline"
 
-**Lösung:**
+**Solution:**
 ```bash
-# SSH zum Server
-ssh root@ihr-server.example.com
+# SSH to server
+ssh root@your-server.example.com
 
-# Agent-Status prüfen
+# Check agent status
 sudo systemctl status privycs-agent
 
-# Wenn gestoppt: Starten
+# If stopped: Start
 sudo systemctl start privycs-agent
 
-# Auto-Start aktivieren
+# Enable auto-start
 sudo systemctl enable privycs-agent
 ```
 
-#### Ursache 3: Server neu gestartet
+#### Cause 3: Server Restarted
 
-**Symptome:**
-- Uptime ist sehr kurz (< 10 Minuten)
-- Server geht kurz offline, dann online
+**Symptoms:**
+- Uptime is very short (< 10 minutes)
+- Server goes offline briefly, then online
 
-**Lösung:**
-- Normal nach Update/Wartung
-- Agent startet automatisch neu
-- Warten Sie 1-2 Minuten
+**Solution:**
+- Normal after update/maintenance
+- Agent restarts automatically
+- Wait 1-2 minutes
 
-#### Ursache 4: Zu wenig RAM
+#### Cause 4: Too Little RAM
 
-**Symptome:**
-- Server geht immer wieder offline
-- Logs zeigen "Out of memory"
-- System sehr langsam
+**Symptoms:**
+- Server goes offline repeatedly
+- Logs show "Out of memory"
+- System very slow
 
-**Lösung:**
+**Solution:**
 ```bash
-# RAM-Nutzung prüfen
+# Check RAM usage
 free -h
 
-# Wenn > 90% voll:
-# Option A: Dienste neustarten (kurzfristig)
+# If > 90% full:
+# Option A: Restart services (short-term)
 sudo systemctl restart privycs-agent
 
-# Option B: Mehr RAM installieren (langfristig)
+# Option B: Install more RAM (long-term)
 ```
 
-#### Ursache 5: Festplatte voll
+#### Cause 5: Disk Full
 
-**Symptome:**
-- Disk Usage 98%+
-- Logs zeigen "No space left on device"
+**Symptoms:**
+- Disk usage 98%+
+- Logs show "No space left on device"
 
-**Lösung:**
+**Solution:**
 ```bash
-# Festplatten-Nutzung prüfen
+# Check disk usage
 df -h
 
-# Log-Dateien rotieren
+# Rotate log files
 sudo journalctl --vacuum-time=7d
 
-# Alte Logs löschen
+# Delete old logs
 sudo find /var/log -type f -name "*.log" -mtime +30 -delete
 ```
 
-### Problem: Server verbindet nicht initial
+### Problem: Server Doesn't Connect Initially
 
-**Nach Installation zeigt Server "Offline":**
+**After installation, server shows "Offline":**
 
-#### Check 1: Installation erfolgreich?
+#### Check 1: Installation Successful?
 
 ```bash
-# Auf dem Server:
+# On server:
 sudo systemctl status privycs-agent
 
-# Sollte zeigen: active (running)
-# Wenn nicht: Logs prüfen
+# Should show: active (running)
+# If not: Check logs
 sudo journalctl -u privycs-agent -n 50
 ```
 
-#### Check 2: Gateway erreichbar?
+#### Check 2: Gateway Reachable?
 
 ```bash
-# Auf dem Server:
+# On server:
 curl https://privycs.example.com/health
 
-# Sollte zeigen: {"status":"ok"}
-# Wenn nicht: DNS/Firewall-Problem
+# Should show: {"status":"ok"}
+# If not: DNS/firewall problem
 ```
 
-#### Check 3: Token noch gültig?
+#### Check 3: Token Still Valid?
 
-Token ist nur 24h gültig. Wenn abgelaufen:
+Token is only valid for 24h. If expired:
 1. Privycs → Servers → [Server] → "Regenerate Token"
-2. Neuen Token auf Server eintragen:
+2. Enter new token on server:
 ```bash
-sudo /opt/privycs/agent reconnect --token NEUER_TOKEN
+sudo /opt/privycs/agent reconnect --token NEW_TOKEN
 ```
 
-#### Check 4: Firewall blockiert?
+#### Check 4: Firewall Blocking?
 
 ```bash
-# Ausgehende Verbindung auf Port 443 testen
+# Test outgoing connection on port 443
 nc -zv privycs.example.com 443
 
-# Sollte zeigen: Connection succeeded
-# Wenn nicht: Firewall-Regel hinzufügen
+# Should show: Connection succeeded
+# If not: Add firewall rule
 ```
 
 ---
 
-## Best Practices für Server-Management
+## Best Practices for Server Management
 
 ### 1. Naming Convention
 
-**Empfohlene Namen-Schema:**
+**Recommended naming scheme:**
 ```
 [function]-[location]-[number]
 
-Beispiele:
+Examples:
 vpn-gateway-munich-01
 vpn-gateway-berlin-02
 site-to-site-aws-01
 security-gateway-office-01
 ```
 
-**Warum?** In 6 Monaten bei 20 Servern wissen Sie noch, was was ist.
+**Why?** In 6 months with 20 servers, you'll still know what's what.
 
-### 2. Regelmäßige Updates
+### 2. Regular Updates
 
-**Update-Zeitplan:**
+**Update schedule:**
 ```
-Täglich:     Security Updates (automatisch)
-Wöchentlich: Privycs Agent Updates (automatisch)
-Monatlich:   Kernel Updates (manuell, Wartungsfenster)
+Daily:     Security updates (automatic)
+Weekly:    Privycs agent updates (automatic)
+Monthly:   Kernel updates (manual, maintenance window)
 ```
 
-**Wartungsfenster planen:**
-- Jeden 1. Sonntag im Monat, 2:00 Uhr nachts
-- Benutzer vorher informieren
-- Backup vor Update
-- Rollback-Plan bereit haben
+**Plan maintenance windows:**
+- Every 1st Sunday of month, 2:00 AM
+- Inform users beforehand
+- Backup before update
+- Have rollback plan ready
 
-### 3. Monitoring einrichten
+### 3. Set Up Monitoring
 
-**Was überwachen?**
-- CPU > 80% für > 10 Minuten → Alert
+**What to monitor?**
+- CPU > 80% for > 10 minutes → Alert
 - RAM > 90% → Alert
 - Disk > 85% → Warning, > 95% → Alert
-- Server offline > 5 Minuten → Alert
+- Server offline > 5 minutes → Alert
 
-**E-Mail-Benachrichtigungen:**
-Settings → Email & SMTP → Notifications aktivieren
+**Email notifications:**
+Settings → Email & SMTP → Enable notifications
 
-### 4. Backup-Strategie
+### 4. Backup Strategy
 
-**Was sichern?**
+**What to backup?**
 ```
-/etc/privycs/          - Konfiguration
-/etc/wireguard/        - WireGuard Configs
-/var/lib/crowdsec/     - CrowdSec Daten
+/etc/privycs/          - Configuration
+/etc/wireguard/        - WireGuard configs
+/var/lib/crowdsec/     - CrowdSec data
 ```
 
-**Wie oft?**
-- Täglich: Automatisches Backup
-- Vor Updates: Manuelles Backup
-- Retention: 30 Tage
+**How often?**
+- Daily: Automatic backup
+- Before updates: Manual backup
+- Retention: 30 days
 
-**Backup-Command:**
+**Backup command:**
 ```bash
 sudo /opt/privycs/scripts/backup.sh
 ```
 
 ### 5. Security Hardening
 
-**Minimale Maßnahmen:**
+**Minimum measures:**
 ```
-[✓] SSH nur mit Key (kein Passwort)
-[✓] Firewall aktiviert (nur nötige Ports offen)
-[✓] Automatic Security Updates
-[✓] Fail2ban oder CrowdSec
-[✓] Root-Login deaktiviert
-[✓] Regelmäßige Log-Analyse
-```
-
-**Empfohlene Maßnahmen:**
-```
-[✓] 2FA für SSH
-[✓] Intrusion Detection (Suricata)
-[✓] File Integrity Monitoring (AIDE)
-[✓] SELinux oder AppArmor
-[✓] VPN für Management (kein direktes SSH aus Internet)
+[✓] SSH only with key (no password)
+[✓] Firewall enabled (only necessary ports open)
+[✓] Automatic security updates
+[✓] Fail2ban or CrowdSec
+[✓] Root login disabled
+[✓] Regular log analysis
 ```
 
-### 6. Dokumentation
+**Recommended measures:**
+```
+[✓] 2FA for SSH
+[✓] Intrusion detection (Suricata)
+[✓] File integrity monitoring (AIDE)
+[✓] SELinux or AppArmor
+[✓] VPN for management (no direct SSH from internet)
+```
 
-**Pro Server dokumentieren:**
+### 6. Documentation
+
+**Document per server:**
 ```
 Server: vpn-gateway-munich-01
 ─────────────────────────────
@@ -952,88 +952,88 @@ RAM:       8GB
 Disk:      80GB SSD
 OS:        Ubuntu 22.04 LTS
 
-Zweck:     VPN Gateway für Remote-Mitarbeiter
-Kontakt:   Max Mustermann (max@example.com)
+Purpose:   VPN gateway for remote employees
+Contact:   Max Mustermann (max@example.com)
 SSH-Key:   /keys/vpn-gw-munich-01.pem
 
 Interfaces:
 - wg0: Client VPN (10.8.0.0/24)
 - wg1: Site-to-Site Berlin (10.9.0.0/24)
 
-Wartung:
-Letzte Updates: 2025-10-01
-Nächste Wartung: 2025-11-03 02:00
+Maintenance:
+Last updates: 2025-10-01
+Next maintenance: 2025-11-03 02:00
 ```
 
 ---
 
-## Häufige Fragen
+## Frequently Asked Questions
 
-### Wie viele Server kann ich haben?
+### How many servers can I have?
 
-**Antwort:** Unbegrenzt. Privycs skaliert horizontal. Große Installationen haben 100+ Server.
+**Answer:** Unlimited. Privycs scales horizontally. Large installations have 100+ servers.
 
-### Kann ich Server in Cloud betreiben?
+### Can I run servers in cloud?
 
-**Antwort:** Ja! Funktioniert mit:
+**Answer:** Yes! Works with:
 - AWS EC2
 - Azure VMs
 - Google Cloud Compute
 - Hetzner Cloud
 - DigitalOcean Droplets
-- Eigenen Servern (on-premise)
+- Own servers (on-premise)
 
-### Braucht jeder Server eine öffentliche IP?
+### Does every server need a public IP?
 
-**Antwort:** Kommt drauf an:
-- **VPN-Gateway für Clients**: Ja, öffentliche IP nötig
-- **Site-to-Site im internen Netz**: Nein, private IP reicht
-- **Behind NAT**: Möglich, aber Port-Forwarding einrichten
+**Answer:** Depends:
+- **VPN gateway for clients**: Yes, public IP required
+- **Site-to-site in internal network**: No, private IP sufficient
+- **Behind NAT**: Possible, but set up port forwarding
 
-### Kann ich Windows Server nutzen?
+### Can I use Windows Server?
 
-**Antwort:** Nein, aktuell nur Linux:
+**Answer:** No, currently Linux only:
 - Ubuntu 20.04+
 - Debian 11+
 - CentOS 8+ / Rocky Linux 8+
 - Fedora 35+
-- Arch Linux (experimentell)
+- Arch Linux (experimental)
 
-**Geplant:** Windows Server Support für Version 2.1
+**Planned:** Windows Server support for version 2.1
 
-### Wie viel RAM braucht ein Server?
+### How much RAM does a server need?
 
-**Antwort:** Abhängig von Nutzung:
+**Answer:** Depends on usage:
 ```
-Kleine Installation (1-10 Peers):
+Small installation (1-10 peers):
 - Minimum: 1GB RAM
-- Empfohlen: 2GB RAM
+- Recommended: 2GB RAM
 
-Mittlere Installation (10-100 Peers):
+Medium installation (10-100 peers):
 - Minimum: 2GB RAM
-- Empfohlen: 4GB RAM
+- Recommended: 4GB RAM
 
-Große Installation (100-1000 Peers):
+Large installation (100-1000 peers):
 - Minimum: 4GB RAM
-- Empfohlen: 8-16GB RAM
+- Recommended: 8-16GB RAM
 
-Enterprise (1000+ Peers):
+Enterprise (1000+ peers):
 - Minimum: 8GB RAM
-- Empfohlen: 16-32GB RAM
+- Recommended: 16-32GB RAM
 ```
 
-### Kann ich Server nachträglich umbenennen?
+### Can I rename server afterwards?
 
-**Antwort:** Ja:
-1. Servers → [Server] → Edit Button
-2. Neuen Namen eingeben
+**Answer:** Yes:
+1. Servers → [Server] → Edit button
+2. Enter new name
 3. Save
 
-**Achtung:** Konfigurationsdateien auf dem Server ändern sich nicht automatisch.
+**Warning:** Configuration files on server do not change automatically.
 
 ---
 
-**Nächster Schritt:** Lesen Sie "03_VPN_INTERFACES.md" um zu lernen, wie Sie VPN-Interfaces erstellen.
+**Next step:** Read "03_VPN_INTERFACES.md" to learn how to create VPN interfaces.
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025

@@ -1,139 +1,139 @@
-# VPN-Schnittstellen (Interfaces)
+# VPN Interfaces
 
-## Was sind WireGuard Interfaces?
+## What are WireGuard Interfaces?
 
-Ein **WireGuard Interface** ist eine virtuelle Netzwerk-Schnittstelle auf Ihrem Server, die als VPN-Eingangspunkt dient. 
+A **WireGuard interface** is a virtual network interface on your server that serves as VPN entry point.
 
-**Analogie:** 
-- Interface = Eingangstür eines Hotels
-- Peers = Hotelgäste, die durch die Tür kommen
-- Server = Das Hotel-Gebäude selbst
+**Analogy:**
+- Interface = Hotel entrance
+- Peers = Hotel guests entering through the door
+- Server = The hotel building itself
 
-**Technisch:**
-Ein Interface (z.B. `wg0`) ist ein Netzwerk-Adapter mit:
-- Eigenem IP-Bereich (z.B. 10.8.0.0/24)
-- Eigenem Port (z.B. 51820 UDP)
-- Public/Private Key-Paar
-- Liste von Peers (Clients)
+**Technical:**
+An interface (e.g., `wg0`) is a network adapter with:
+- Own IP range (e.g., 10.8.0.0/24)
+- Own port (e.g., 51820 UDP)
+- Public/private key pair
+- List of peers (clients)
 
-**Warum ist das wichtig?** Ohne Interface können Clients sich nicht verbinden. Das Interface ist die Basis für alle VPN-Verbindungen.
+**Why is this important?** Without interface, clients cannot connect. The interface is the foundation for all VPN connections.
 
-**Wo finde ich das?** Klicken Sie in der Seitenleiste auf "Interfaces" (Globus-Symbol) oder gehen Sie zu `/interfaces`
+**Where to find this:** Click "Interfaces" in sidebar (globe icon) or go to `/interfaces`
 
 ---
 
-## Interface-Typen verstehen
+## Understanding Interface Types
 
 ### 1. Full-Tunnel VPN (Road Warrior)
 
-**Was ist das?**
-Der **gesamte** Internet-Traffic des Clients läuft über das VPN.
+**What is this?**
+The **entire** internet traffic of the client goes through VPN.
 
-**Wann nutzen?**
-- Home-Office Mitarbeiter
-- Mobile Geräte (Handy, Laptop)
-- Sicherer Zugang zu Firmen-Ressourcen
-- Umgehen von Geo-Restrictions
+**When to use?**
+- Home office employees
+- Mobile devices (phone, laptop)
+- Secure access to corporate resources
+- Bypass geo-restrictions
 
-**Konfiguration:**
+**Configuration:**
 ```
 Interface IP: 10.8.0.1/24
 Allowed IPs (Client): 0.0.0.0/0, ::/0
 DNS: 1.1.1.1
 
-Bedeutung:
-0.0.0.0/0 = Gesamter IPv4-Traffic
-::/0 = Gesamter IPv6-Traffic
+Meaning:
+0.0.0.0/0 = All IPv4 traffic
+::/0 = All IPv6 traffic
 ```
 
-**Vorteil:**
-- Maximale Sicherheit (alles verschlüsselt)
-- Zentrale Kontrolle über Internet-Zugang
-- Einheitliche Security-Policies
+**Advantage:**
+- Maximum security (everything encrypted)
+- Central control over internet access
+- Unified security policies
 
-**Nachteil:**
-- Hohe Server-Last (viel Bandwidth)
-- Langsamer für Client (alles durch VPN)
-- Split-Tunneling nicht möglich
+**Disadvantage:**
+- High server load (high bandwidth)
+- Slower for client (everything through VPN)
+- Split-tunneling not possible
 
 ### 2. Site-to-Site VPN
 
-**Was ist das?**
-Verbindung zwischen zwei **Netzwerken** (z.B. Büro München ↔ Büro Berlin).
+**What is this?**
+Connection between two **networks** (e.g., Munich office ↔ Berlin office).
 
-**Wann nutzen?**
-- Mehrere Firmen-Standorte verbinden
-- Datacenter mit Büro verbinden
-- Hybrid Cloud Setup
+**When to use?**
+- Connect multiple company locations
+- Connect datacenter with office
+- Hybrid cloud setup
 
-**Konfiguration:**
+**Configuration:**
 ```
-München Interface:
+Munich Interface:
 IP: 10.100.0.1/30
-Allowed IPs: 192.168.1.0/24 (Berlin Netzwerk)
+Allowed IPs: 192.168.1.0/24 (Berlin network)
 
 Berlin Interface:
 IP: 10.100.0.2/30
-Allowed IPs: 192.168.2.0/24 (München Netzwerk)
+Allowed IPs: 192.168.2.0/24 (Munich network)
 
-Resultat:
-München (192.168.2.x) kann Berlin (192.168.1.x) erreichen
+Result:
+Munich (192.168.2.x) can reach Berlin (192.168.1.x)
 ```
 
-**Vorteil:**
-- Transparente Verbindung zwischen Standorten
-- Wie ein großes LAN
-- Ressourcen-Sharing (Fileserver, Drucker, etc.)
+**Advantage:**
+- Transparent connection between locations
+- Like one large LAN
+- Resource sharing (file servers, printers, etc.)
 
-**Nachteil:**
-- Komplexere Routing-Konfiguration
-- Beide Seiten brauchen statische IPs oder DynDNS
+**Disadvantage:**
+- More complex routing configuration
+- Both sides need static IPs or DynDNS
 
 ### 3. Split-Tunnel VPN
 
-**Was ist das?**
-Nur **bestimmter** Traffic geht über VPN, Rest direkt ins Internet.
+**What is this?**
+Only **specific** traffic goes through VPN, rest directly to internet.
 
-**Wann nutzen?**
-- Zugriff auf Firmen-Intranet, aber Internet normal
-- Bandbreite sparen
-- Performance optimieren
+**When to use?**
+- Access to corporate intranet, but internet normal
+- Save bandwidth
+- Optimize performance
 
-**Konfiguration:**
+**Configuration:**
 ```
 Interface IP: 10.8.0.1/24
 Allowed IPs (Client): 192.168.1.0/24, 10.0.0.0/8
 
-Bedeutung:
-Nur Traffic zu 192.168.1.x und 10.x.x.x geht über VPN
-Alles andere (Google, YouTube, etc.) geht direkt
+Meaning:
+Only traffic to 192.168.1.x and 10.x.x.x goes through VPN
+Everything else (Google, YouTube, etc.) goes direct
 ```
 
-**Vorteil:**
-- Geringere Server-Last
-- Schneller für Client
-- Flexibler
+**Advantage:**
+- Lower server load
+- Faster for client
+- More flexible
 
-**Nachteil:**
-- Weniger sicher (nur Firmen-Traffic verschlüsselt)
-- Client kann VPN für Firmen-Zugang umgehen
+**Disadvantage:**
+- Less secure (only corporate traffic encrypted)
+- Client can bypass VPN for corporate access
 
 ---
 
-## Interface erstellen (Schritt-für-Schritt)
+## Create Interface (Step-by-Step)
 
-### Voraussetzungen
+### Prerequisites
 
-- Mindestens ein verbundener Server
-- Server-Status: Online
-- WireGuard auf Server installiert
+- At least one connected server
+- Server status: Online
+- WireGuard installed on server
 
-### Schritt 1: Interface-Wizard starten
+### Step 1: Start Interface Wizard
 
-1. Klicken Sie in der Seitenleiste auf **"Interfaces"**
-2. Klicken Sie auf den blauen Button **"Add Interface"** (oben rechts)
+1. Click **"Interfaces"** in sidebar
+2. Click blue button **"Add Interface"** (top right)
 
-Sie sehen nun den Interface-Wizard:
+You now see the interface wizard:
 
 ```
 ┌────────────────────────────────────────┐
@@ -143,7 +143,7 @@ Sie sehen nun den Interface-Wizard:
 └────────────────────────────────────────┘
 ```
 
-### Schritt 2: Server auswählen
+### Step 2: Select Server
 
 ```
 ┌────────────────────────────────────────┐
@@ -157,11 +157,11 @@ Sie sehen nun den Interface-Wizard:
 └────────────────────────────────────────┘
 ```
 
-Wählen Sie einen **Online** Server aus. Offline-Server können Sie nicht auswählen.
+Select an **Online** server. You cannot select offline servers.
 
-**Tipp:** Wählen Sie den Server geografisch nah zu Ihren Benutzern (München für Süd-Deutschland, Berlin für Nord-Deutschland).
+**Tip:** Choose server geographically close to your users (Munich for southern Germany, Berlin for northern Germany).
 
-### Schritt 3: Protokoll wählen
+### Step 3: Choose Protocol
 
 ```
 ┌────────────────────────────────────────┐
@@ -180,20 +180,20 @@ Wählen Sie einen **Online** Server aus. Offline-Server können Sie nicht auswä
 └────────────────────────────────────────┘
 ```
 
-**Empfehlung:** Wählen Sie **WireGuard**.
+**Recommendation:** Choose **WireGuard**.
 
-**Warum WireGuard?**
-- Schneller (bis zu 2x schneller als OpenVPN)
-- Sicherer (moderne Kryptografie)
-- Einfacher (weniger Konfiguration)
-- Weniger Code (weniger Angriffsfläche)
+**Why WireGuard?**
+- Faster (up to 2x faster than OpenVPN)
+- More secure (modern cryptography)
+- Simpler (less configuration)
+- Less code (smaller attack surface)
 
-**Wann OpenVPN?**
-- Alte Geräte, die WireGuard nicht unterstützen
-- Corporate-Umgebungen mit OpenVPN-Vorgabe
-- TCP-basiert (funktioniert auch hinter strengen Firewalls)
+**When OpenVPN?**
+- Old devices that don't support WireGuard
+- Corporate environments with OpenVPN mandate
+- TCP-based (works behind strict firewalls)
 
-### Schritt 4: Interface-Typ wählen
+### Step 4: Choose Interface Type
 
 ```
 ┌────────────────────────────────────────┐
@@ -215,9 +215,9 @@ Wählen Sie einen **Online** Server aus. Offline-Server können Sie nicht auswä
 └────────────────────────────────────────┘
 ```
 
-Wählen Sie basierend auf Ihrem Use-Case (siehe "Interface-Typen verstehen" oben).
+Choose based on your use case (see "Understanding Interface Types" above).
 
-### Schritt 5: Basis-Konfiguration
+### Step 5: Basic Configuration
 
 ```
 ┌────────────────────────────────────────┐
@@ -237,30 +237,30 @@ Wählen Sie basierend auf Ihrem Use-Case (siehe "Interface-Typen verstehen" oben
 ```
 
 **Interface Name:**
-- Linux-Adapter Name
-- Muss mit `wg` beginnen
-- Standard: `wg0` (erstes Interface), `wg1` (zweites), etc.
-- **Wichtig:** Muss eindeutig auf dem Server sein
+- Linux adapter name
+- Must start with `wg`
+- Standard: `wg0` (first interface), `wg1` (second), etc.
+- **Important:** Must be unique on server
 
 **Display Name:**
-- Anzeigename in Privycs
-- Frei wählbar, Leerzeichen erlaubt
-- Beispiele: "Client VPN", "Site-to-Site Berlin", "Mobile Devices"
+- Display name in Privycs
+- Free choice, spaces allowed
+- Examples: "Client VPN", "Site-to-Site Berlin", "Mobile Devices"
 
 **Listen Port:**
-- UDP-Port für WireGuard
+- UDP port for WireGuard
 - Standard: 51820
-- Muss auf Server-Firewall geöffnet sein
-- **Wichtig:** Muss eindeutig pro Server sein (nicht 2x 51820)
+- Must be open on server firewall
+- **Important:** Must be unique per server (not 2x 51820)
 
-**Tipp:** Wenn Sie mehrere Interfaces haben:
+**Tip:** If you have multiple interfaces:
 ```
 wg0 → Port 51820 (Client VPN)
 wg1 → Port 51821 (Site-to-Site Berlin)
-wg2 → Port 51822 (Site-to-Site München)
+wg2 → Port 51822 (Site-to-Site Munich)
 ```
 
-### Schritt 6: Netzwerk-Konfiguration
+### Step 6: Network Configuration
 
 ```
 ┌────────────────────────────────────────┐
@@ -284,33 +284,33 @@ wg2 → Port 51822 (Site-to-Site München)
 ```
 
 **Interface IP Address:**
-- IP-Adresse des Servers im VPN-Netzwerk
-- Muss im privaten IP-Bereich sein
+- Server's IP address in VPN network
+- Must be in private IP range
 - Standard: 10.8.0.1/24
 
-**Häufige Bereiche:**
+**Common ranges:**
 ```
-10.8.0.0/24   → 254 Clients (klein)
-10.8.0.0/16   → 65.534 Clients (groß)
-172.16.0.0/12 → Alternative zu 10.x.x.x
+10.8.0.0/24   → 254 clients (small)
+10.8.0.0/16   → 65,534 clients (large)
+172.16.0.0/12 → Alternative to 10.x.x.x
 ```
 
-**IP Range für Clients:**
-- Wird automatisch berechnet aus Interface IP
-- 10.8.0.1/24 → Clients bekommen 10.8.0.2 bis 10.8.0.254
-- Erste IP (.1) ist immer der Server
-- Letzte IP (.255) ist Broadcast
+**IP Range for Clients:**
+- Automatically calculated from interface IP
+- 10.8.0.1/24 → Clients get 10.8.0.2 to 10.8.0.254
+- First IP (.1) is always the server
+- Last IP (.255) is broadcast
 
 **DNS Servers:**
-- Welche DNS-Server Clients nutzen sollen
-- **Cloudflare (1.1.1.1)**: Schnell, privat, empfohlen
-- **Google (8.8.8.8)**: Schnell, aber Google trackt
-- **Quad9 (9.9.9.9)**: Sicherheits-fokussiert, blockiert Malware-Domains
-- **Eigener DNS**: z.B. 192.168.1.1 (Firmen-DNS)
+- Which DNS servers clients should use
+- **Cloudflare (1.1.1.1)**: Fast, private, recommended
+- **Google (8.8.8.8)**: Fast, but Google tracks
+- **Quad9 (9.9.9.9)**: Security-focused, blocks malware domains
+- **Own DNS**: e.g., 192.168.1.1 (corporate DNS)
 
-**Tipp:** Für Split-Tunnel VPN nutzen Sie Firmen-DNS, damit interne Domains auflösen.
+**Tip:** For split-tunnel VPN, use corporate DNS so internal domains resolve.
 
-### Schritt 7: Erweiterte Optionen (optional)
+### Step 7: Advanced Options (optional)
 
 ```
 ┌────────────────────────────────────────┐
@@ -334,32 +334,32 @@ wg2 → Port 51822 (Site-to-Site München)
 ```
 
 **MTU (Maximum Transmission Unit):**
-- Maximale Paketgröße
-- Standard: 1420 (optimal für WireGuard)
-- **Nicht ändern** außer Sie wissen, was Sie tun
-- Zu groß: Pakete werden fragmentiert (langsam)
-- Zu klein: Overhead steigt (langsam)
+- Maximum packet size
+- Standard: 1420 (optimal for WireGuard)
+- **Don't change** unless you know what you're doing
+- Too large: Packets fragmented (slow)
+- Too small: Overhead increases (slow)
 
 **Persistent Keepalive:**
-- Wie oft Client "Ich bin noch da" sendet
-- Standard: 25 Sekunden (gut)
-- **Warum?** Hält Verbindung durch NAT/Firewall offen
-- 0 = Aus (nur für Server-zu-Server)
-- 15-30 Sekunden = Normal (Mobile/Laptops)
+- How often client sends "I'm still here"
+- Standard: 25 seconds (good)
+- **Why?** Keeps connection through NAT/firewall open
+- 0 = Off (only for server-to-server)
+- 15-30 seconds = Normal (mobile/laptops)
 
 **IP Forwarding:**
-- MUSS aktiviert sein für VPN
-- IPv4: Für normale IPv4-Clients
-- IPv6: Für IPv6-Unterstützung
+- MUST be enabled for VPN
+- IPv4: For normal IPv4 clients
+- IPv6: For IPv6 support
 
 **MASQUERADE (NAT):**
-- MUSS aktiviert sein für Internet-Zugang
-- Übersetzt VPN-IPs (10.8.0.x) zu Server-IP
-- Ohne MASQUERADE: Clients haben kein Internet
+- MUST be enabled for internet access
+- Translates VPN IPs (10.8.0.x) to server IP
+- Without MASQUERADE: Clients have no internet
 
-**Achtung:** Alle 4 Optionen sollten AKTIVIERT sein (Standard).
+**Warning:** All 4 options should be ENABLED (default).
 
-### Schritt 8: Zusammenfassung und Erstellen
+### Step 8: Summary and Create
 
 ```
 ┌────────────────────────────────────────┐
@@ -379,9 +379,9 @@ wg2 → Port 51822 (Site-to-Site München)
 └────────────────────────────────────────┘
 ```
 
-Prüfen Sie alle Angaben. Klicken Sie **"Create & Deploy"**.
+Check all information. Click **"Create & Deploy"**.
 
-**Was passiert jetzt?**
+**What happens now?**
 
 ```
 [Privycs] Deploying interface...
@@ -396,13 +396,13 @@ Prüfen Sie alle Angaben. Klicken Sie **"Create & Deploy"**.
 You can now add peers to this interface.
 ```
 
-**Dauer:** 10-30 Sekunden
+**Duration:** 10-30 seconds
 
 ---
 
-## Interface-Liste
+## Interface List
 
-Nach Erstellen sehen Sie Ihr Interface in der Liste:
+After creation, you see your interface in the list:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -416,22 +416,22 @@ Nach Erstellen sehen Sie Ihr Interface in der Liste:
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Status-Symbole:**
-- **● Up (Grün)**: Interface läuft, empfängt Verbindungen
-- **○ Down (Grau)**: Interface gestoppt
-- **⚠️ Warning (Gelb)**: Interface läuft, aber Probleme
-- **❌ Error (Rot)**: Interface failed
+**Status symbols:**
+- **● Up (Green)**: Interface running, receiving connections
+- **○ Down (Gray)**: Interface stopped
+- **⚠️ Warning (Yellow)**: Interface running but issues
+- **❌ Error (Red)**: Interface failed
 
-**Peers-Anzahl:**
-- Wie viele Clients auf diesem Interface konfiguriert sind
-- **Aktive:** Grün hinterlegt
-- **Inaktive:** Grau hinterlegt
+**Peer count:**
+- How many clients configured on this interface
+- **Active:** Green highlighted
+- **Inactive:** Gray highlighted
 
 ---
 
-## Interface-Detail-Ansicht
+## Interface Detail View
 
-Klicken Sie auf einen Interface-Namen für Details:
+Click interface name for details:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -443,7 +443,7 @@ Klicken Sie auf einen Interface-Namen für Details:
 
 ### Tab: Overview
 
-**Interface-Informationen:**
+**Interface information:**
 ```
 ┌─────────────────────────────────────┐
 │ Interface Details                   │
@@ -466,14 +466,14 @@ Klicken Sie auf einen Interface-Namen für Details:
 └─────────────────────────────────────┘
 ```
 
-**Aktionen:**
-- **Start/Stop**: Interface starten oder stoppen
-- **Restart**: Interface neu starten (bei Problemen)
-- **Rebuild**: Konfiguration neu generieren
+**Actions:**
+- **Start/Stop**: Start or stop interface
+- **Restart**: Restart interface (when problems)
+- **Rebuild**: Regenerate configuration
 
 ### Tab: Peers
 
-Liste aller Peers (Clients) auf diesem Interface:
+List of all peers (clients) on this interface:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -487,11 +487,11 @@ Liste aller Peers (Clients) auf diesem Interface:
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Details:** Siehe Dokument "04_VPN_PEERS.md"
+**Details:** See document "04_VPN_PEERS.md"
 
 ### Tab: Configuration
 
-**Konfigurationsdatei anzeigen:**
+**View configuration file:**
 
 ```
 ┌────────────────────────────────────────┐
@@ -516,26 +516,26 @@ Liste aller Peers (Clients) auf diesem Interface:
 └────────────────────────────────────────┘
 ```
 
-**Wofür?**
+**What for?**
 - Debugging
-- Manuelle Konfiguration auf Server
-- Import in andere Tools
+- Manual configuration on server
+- Import into other tools
 
 ### Tab: Statistics
 
-**Traffic-Statistiken:**
+**Traffic statistics:**
 
-Zeigt Diagramme für:
-- Bandwidth (RX/TX über Zeit)
-- Aktive Peers (Anzahl über Zeit)
-- Datenvolumen pro Peer
-- Uptime-Historie
+Shows charts for:
+- Bandwidth (RX/TX over time)
+- Active peers (count over time)
+- Data volume per peer
+- Uptime history
 
-**Tipp:** Nutzen Sie dies für Capacity-Planning. Wenn ständig > 80% Auslastung, brauchen Sie ein zweites Interface oder stärkeren Server.
+**Tip:** Use this for capacity planning. If constantly > 80% utilization, you need second interface or stronger server.
 
 ### Tab: Logs
 
-**Interface-spezifische Logs:**
+**Interface-specific logs:**
 
 ```
 2025-10-24 14:32:15 [INFO] Interface wg0 started
@@ -547,57 +547,57 @@ Zeigt Diagramme für:
 
 ---
 
-## Interface starten/stoppen
+## Start/Stop Interface
 
-### Interface stoppen
+### Stop Interface
 
-**Wann?**
-- Wartungsarbeiten
-- Temporär Zugang sperren
-- Konfiguration ändern
+**When?**
+- Maintenance work
+- Temporarily block access
+- Change configuration
 
-**Wie?**
-1. Interfaces → [Interface wählen]
-2. Klicken Sie auf **"Stop"** Button (oben rechts)
-3. Bestätigen Sie
+**How?**
+1. Interfaces → [Select interface]
+2. Click **"Stop"** button (top right)
+3. Confirm
 
-**Was passiert?**
-- Interface wird heruntergefahren
-- Alle Peers werden getrennt
-- Keine neuen Verbindungen möglich
-- Konfiguration bleibt erhalten
+**What happens?**
+- Interface shuts down
+- All peers disconnected
+- No new connections possible
+- Configuration remains
 
-**Achtung:** Benutzer verlieren sofort VPN-Verbindung!
+**Warning:** Users immediately lose VPN connection!
 
-### Interface starten
+### Start Interface
 
-**Wie?**
-1. Interfaces → [Gestopptes Interface wählen]
-2. Klicken Sie auf **"Start"** Button
-3. Warten Sie 5-10 Sekunden
+**How?**
+1. Interfaces → [Select stopped interface]
+2. Click **"Start"** button
+3. Wait 5-10 seconds
 
-**Was passiert?**
-- Interface startet
-- Peers können sich wieder verbinden
-- Firewall-Regeln werden angelegt
+**What happens?**
+- Interface starts
+- Peers can reconnect
+- Firewall rules applied
 
 ---
 
-## Konfiguration exportieren/importieren
+## Export/Import Configuration
 
 ### Export
 
-**Wofür?**
-- Backup der Konfiguration
-- Migration auf anderen Server
-- Manuelle Konfiguration von Clients
+**What for?**
+- Backup configuration
+- Migration to other server
+- Manual client configuration
 
-**Wie?**
-1. Interfaces → [Interface wählen]
-2. Klicken Sie auf **"Export"** Button
-3. Datei wird heruntergeladen: `wg0.conf`
+**How?**
+1. Interfaces → [Select interface]
+2. Click **"Export"** button
+3. File downloads: `wg0.conf`
 
-**Inhalt:**
+**Content:**
 ```
 [Interface]
 PrivateKey = ...
@@ -613,90 +613,90 @@ AllowedIPs = 10.8.0.2/32
 
 ### Import
 
-**Wofür?**
-- Bestehende Konfiguration übernehmen
-- Schnelles Setup
-- Migration von anderem VPN-System
+**What for?**
+- Adopt existing configuration
+- Quick setup
+- Migration from other VPN system
 
-**Wie?**
-1. Interfaces → **"Import Configuration"** Button
-2. Wählen Sie `.conf` Datei
-3. Privycs parsed die Datei automatisch
-4. Wizard wird mit Werten aus Datei vorausgefüllt
-5. Prüfen Sie Werte
+**How?**
+1. Interfaces → **"Import Configuration"** button
+2. Select `.conf` file
+3. Privycs automatically parses file
+4. Wizard pre-filled with values from file
+5. Check values
 6. **"Create & Deploy"**
 
-**Tipp:** Funktioniert auch mit Konfigurationen von anderen WireGuard-Systemen.
+**Tip:** Also works with configurations from other WireGuard systems.
 
 ---
 
-## Häufige Probleme
+## Common Problems
 
-### Problem: Interface startet nicht
+### Problem: Interface Won't Start
 
-**Symptome:**
-- Status bleibt "Down"
-- Logs zeigen Fehler
+**Symptoms:**
+- Status remains "Down"
+- Logs show errors
 
-**Lösungen:**
+**Solutions:**
 
-**1. Port bereits belegt:**
+**1. Port already in use:**
 ```
 Error: Address already in use
 ```
-→ Lösung: Anderen Port wählen (z.B. 51821 statt 51820)
+→ Solution: Choose different port (e.g., 51821 instead of 51820)
 
-**2. IP-Konflikt:**
+**2. IP conflict:**
 ```
 Error: RTNETLINK answers: File exists
 ```
-→ Lösung: Anderen IP-Bereich wählen (z.B. 10.9.0.0/24)
+→ Solution: Choose different IP range (e.g., 10.9.0.0/24)
 
-**3. WireGuard nicht installiert:**
+**3. WireGuard not installed:**
 ```
 Error: wireguard-tools not found
 ```
-→ Lösung: Server → Config → Dienste → WireGuard installieren
+→ Solution: Server → Config → Services → Install WireGuard
 
-### Problem: Clients können sich nicht verbinden
+### Problem: Clients Cannot Connect
 
-**Checkliste:**
+**Checklist:**
 
-1. **Interface läuft?**
-   - Status muss "● Up" sein
-   - Wenn "Down": Starten
+1. **Interface running?**
+   - Status must be "● Up"
+   - If "Down": Start
 
-2. **Firewall offen?**
-   - Port 51820 UDP muss erreichbar sein
+2. **Firewall open?**
+   - Port 51820 UDP must be reachable
    - Test: `nc -zvu SERVER_IP 51820`
 
-3. **Richtige Endpoint-Adresse?**
-   - Client-Config muss richtige Server-IP haben
-   - DNS-Name muss auflösen
+3. **Correct endpoint address?**
+   - Client config must have correct server IP
+   - DNS name must resolve
 
-4. **Peer hinzugefügt?**
-   - Peer muss in Interface-Peer-Liste sein
-   - Public Keys müssen übereinstimmen
+4. **Peer added?**
+   - Peer must be in interface peer list
+   - Public keys must match
 
-### Problem: VPN verbindet, aber kein Internet
+### Problem: VPN Connects But No Internet
 
-**Ursache 1: NAT nicht aktiviert**
+**Cause 1: NAT not enabled**
 ```
-Lösung:
-Interface → Config → "Enable MASQUERADE" aktivieren
-Interface neu starten
-```
-
-**Ursache 2: IP Forwarding deaktiviert**
-```
-Lösung:
-Server → Config → VPN → IP Forwarding aktivieren
+Solution:
+Interface → Config → "Enable MASQUERADE" activate
+Restart interface
 ```
 
-**Ursache 3: Firewall blockiert**
+**Cause 2: IP forwarding disabled**
 ```
-Lösung:
-Server → Config → Firewall → FORWARD-Regel hinzufügen:
+Solution:
+Server → Config → VPN → Enable IP forwarding
+```
+
+**Cause 3: Firewall blocks**
+```
+Solution:
+Server → Config → Firewall → Add FORWARD rule:
 Source: 10.8.0.0/24
 Action: ACCEPT
 ```
@@ -705,70 +705,70 @@ Action: ACCEPT
 
 ## Best Practices
 
-### 1. Interface-Planung
+### 1. Interface Planning
 
-**Empfohlene Struktur:**
+**Recommended structure:**
 ```
-wg0 → Client VPN (Mitarbeiter)
+wg0 → Client VPN (employees)
       IP: 10.8.0.0/24
       Port: 51820
 
-wg1 → Site-to-Site (Standort A)
+wg1 → Site-to-Site (location A)
       IP: 10.100.1.0/30
       Port: 51821
 
-wg2 → Site-to-Site (Standort B)
+wg2 → Site-to-Site (location B)
       IP: 10.100.2.0/30
       Port: 51822
 
-wg3 → Guest WiFi VPN (eingeschränkt)
+wg3 → Guest WiFi VPN (restricted)
       IP: 10.99.0.0/24
       Port: 51823
 ```
 
-### 2. IP-Bereiche nicht überlappen
+### 2. IP Ranges Don't Overlap
 
-**Falsch:**
+**Wrong:**
 ```
-wg0: 10.8.0.0/24  ← Überlapp!
-wg1: 10.8.0.0/24  ← Überlapp!
+wg0: 10.8.0.0/24  ← Overlap!
+wg1: 10.8.0.0/24  ← Overlap!
 ```
 
-**Richtig:**
+**Correct:**
 ```
 wg0: 10.8.0.0/24
 wg1: 10.9.0.0/24
 ```
 
-### 3. DNS sinnvoll wählen
+### 3. Choose DNS Wisely
 
-**Für Full-Tunnel (gesamtes Internet über VPN):**
+**For full-tunnel (entire internet through VPN):**
 ```
-DNS: 1.1.1.1, 1.0.0.1 (Cloudflare - schnell und privat)
-```
-
-**Für Split-Tunnel (nur Firmen-Netzwerk):**
-```
-DNS: 192.168.1.1 (Firmen-DNS - damit interne Domains auflösen)
+DNS: 1.1.1.1, 1.0.0.1 (Cloudflare - fast and private)
 ```
 
-### 4. Dokumentation
+**For split-tunnel (only corporate network):**
+```
+DNS: 192.168.1.1 (corporate DNS - so internal domains resolve)
+```
 
-Dokumentieren Sie jedes Interface:
+### 4. Documentation
+
+Document each interface:
 ```
 Interface: wg0
-Zweck: Mitarbeiter-VPN für Remote-Arbeit
-Erstellt: 2025-10-01
+Purpose: Employee VPN for remote work
+Created: 2025-10-01
 Port: 51820
-IP-Bereich: 10.8.0.0/24 (254 IPs)
-Max. Clients: 200 (Reserve für Wachstum)
+IP Range: 10.8.0.0/24 (254 IPs)
+Max. Clients: 200 (reserve for growth)
 DNS: Cloudflare (1.1.1.1)
-Notizen: Full-Tunnel, alle Mitarbeiter nutzen dies
+Notes: Full-tunnel, all employees use this
 ```
 
 ---
 
-**Nächster Schritt:** Lesen Sie "04_VPN_PEERS.md" um zu lernen, wie Sie Clients (Peers) hinzufügen.
+**Next step:** Read "04_VPN_PEERS.md" to learn how to add clients (peers).
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025

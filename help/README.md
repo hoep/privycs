@@ -1,217 +1,217 @@
-# Privycs 2.0 - Administratoren-Hilfe (Deutsch)
+# Privycs 2.0 - Administrator Help (English)
 
-Willkommen zur deutschen Dokumentation für Privycs 2.0 Enterprise VPN Management Platform.
+Welcome to the English documentation for Privycs 2.0 Enterprise VPN Management Platform.
 
-## Übersicht
+## Overview
 
-Diese Dokumentation enthält 12 umfassende Hilfe-Dokumente für Administratoren:
+This documentation contains 13 comprehensive help documents for administrators:
 
-### 📚 Dokumentations-Index
+### Documentation Index
 
-| Datei | Thema | Zeilen | Beschreibung |
-|-------|-------|--------|--------------|
-| **00_START.md** | Willkommen & Übersicht | 471 | Einstieg, Navigation, erste Schritte |
-| **01_DASHBOARD.md** | Dashboard verstehen | 911 | Metriken, Live-Status, Diagramme |
-| **02_SERVERS.md** | Server-Verwaltung | 1,039 | Server hinzufügen, überwachen, verwalten |
-| **03_VPN_INTERFACES.md** | VPN-Schnittstellen | 774 | Interfaces erstellen und konfigurieren |
-| **04_VPN_PEERS.md** | VPN-Clients (Peers) | 947 | Clients hinzufügen, Mobile-Setup, Traffic |
-| **05_ROUTING.md** | Netzwerk-Routing | 703 | 4-Ebenen Routing-System |
-| **06_SECURITY.md** | Sicherheitsüberwachung | 294 | CrowdSec, Suricata, Bedrohungen |
-| **07_ALERTS.md** | Benachrichtigungen | 150 | Alert-Management, Filterung |
-| **08_USERS.md** | Benutzerverwaltung | 221 | Rollen, OAuth, MFA |
-| **09_SETTINGS.md** | System-Einstellungen | 302 | SSL, SMTP, Backup, Tools |
-| **10_TROUBLESHOOTING.md** | Problemlösung | 435 | Häufige Probleme und Lösungen |
-| **11_BEST_PRACTICES.md** | Best Practices | 474 | Empfehlungen, Security, Performance |
+| File | Topic | Lines | Description |
+|------|-------|-------|-------------|
+| **00_START.md** | Welcome & Getting Started | 471 | Introduction, navigation, quick start |
+| **01_DASHBOARD.md** | Understanding Dashboard | 911 | Metrics, live status, charts |
+| **02_SERVERS.md** | Server Management | 1,039 | Add, monitor, manage servers |
+| **03_VPN_INTERFACES.md** | VPN Interfaces | 774 | Create and configure interfaces |
+| **04_VPN_PEERS.md** | VPN Clients (Peers) | 947 | Add clients, mobile setup, traffic |
+| **05_ROUTING.md** | Network Routing | 703 | 4-layer routing system |
+| **06_SECURITY.md** | Security Monitoring | 294 | CrowdSec, Suricata, threats |
+| **07_ALERTS.md** | Notifications | 150 | Alert management, filtering |
+| **08_USERS.md** | User Management | 221 | Roles, OAuth, MFA |
+| **09_SETTINGS.md** | System Settings | 302 | SSL, SMTP, backup, tools |
+| **10_TROUBLESHOOTING.md** | Problem Solving | 435 | Common problems and solutions |
+| **11_BEST_PRACTICES.md** | Best Practices | 474 | Recommendations, security, performance |
 
-**Gesamt:** 6,721 Zeilen • 236 KB • 12 Dokumente
-
----
-
-## Empfohlene Lesereihenfolge
-
-### Für neue Administratoren:
-
-1. ✅ **00_START.md** - Grundlagen verstehen (15 Min)
-2. ✅ **01_DASHBOARD.md** - Dashboard kennenlernen (20 Min)
-3. ✅ **02_SERVERS.md** - Ersten Server hinzufügen (30 Min)
-4. ✅ **03_VPN_INTERFACES.md** - Erstes Interface erstellen (20 Min)
-5. ✅ **04_VPN_PEERS.md** - Ersten Client verbinden (20 Min)
-6. ✅ **06_SECURITY.md** - Sicherheit verstehen (15 Min)
-7. ✅ **11_BEST_PRACTICES.md** - Empfehlungen lesen (20 Min)
-
-**Gesamtzeit:** ~2,5 Stunden
-
-### Für erfahrene Administratoren:
-
-- **05_ROUTING.md** - Erweiterte Routing-Konfiguration
-- **08_USERS.md** - Team-Management, OAuth-Setup
-- **09_SETTINGS.md** - System-Optimierung
-- **10_TROUBLESHOOTING.md** - Als Referenz bei Problemen
+**Total:** 6,949 lines • 243 KB • 13 documents
 
 ---
 
-## Schnellzugriff
+## Recommended Reading Order
 
-### "Ich will..."
+### For new administrators:
 
-**...einen VPN-Server aufsetzen**
-→ 02_SERVERS.md → Abschnitt "Server hinzufügen"
+1. **00_START.md** - Welcome and first steps (15 min)
+2. **01_DASHBOARD.md** - Understand basics (20 min)
+3. **02_SERVERS.md** - Add first server (30 min)
+4. **03_VPN_INTERFACES.md** - Create first interface (20 min)
+5. **04_VPN_PEERS.md** - Connect first client (20 min)
+6. **06_SECURITY.md** - Understand security (15 min)
+7. **11_BEST_PRACTICES.md** - Read recommendations (20 min)
 
-**...ein VPN-Interface erstellen**
-→ 03_VPN_INTERFACES.md → Abschnitt "Interface erstellen"
+**Total time:** ~2.5 hours
 
-**...einen VPN-Client hinzufügen**
-→ 04_VPN_PEERS.md → Abschnitt "Peer hinzufügen"
+### For experienced administrators:
 
-**...Standorte verbinden (Site-to-Site)**
-→ 05_ROUTING.md → Abschnitt "Praktisches Beispiel"
-
-**...Sicherheit überwachen**
-→ 06_SECURITY.md → Abschnitt "Security Center Navigation"
-
-**...ein Problem lösen**
-→ 10_TROUBLESHOOTING.md → Entsprechenden Abschnitt suchen
-
-**...Best Practices befolgen**
-→ 11_BEST_PRACTICES.md → Gesamtes Dokument lesen
+- **05_ROUTING.md** - Advanced routing configuration
+- **08_USERS.md** - Team management, OAuth setup
+- **09_SETTINGS.md** - System optimization
+- **10_TROUBLESHOOTING.md** - Reference when problems occur
 
 ---
 
-## Dokumentations-Features
+## Quick Access
 
-### ✨ Highlights:
+### "I want to..."
 
-- **Deutsch**: Alle Dokumente in klarem, technischem Deutsch
-- **Praxisnah**: Schritt-für-Schritt Anleitungen mit Beispielen
-- **Umfassend**: Von Basics bis Advanced Topics
-- **Aktuell**: Basierend auf Privycs 2.0 (Oktober 2025)
-- **Benutzerfreundlich**: "Warum ist das wichtig?" Erklärungen
-- **Troubleshooting**: Häufige Probleme und Lösungen
-- **Best Practices**: Enterprise-Grade Empfehlungen
+**...set up a VPN server**
+→ 02_SERVERS.md → Section "Adding a Server"
 
-### 📖 Schreibstil:
+**...create a VPN interface**
+→ 03_VPN_INTERFACES.md → Section "Creating Interface"
 
-- Freundlicher, hilfreicher Ton
-- Vermeidung von Fachjargon (oder Erklärung)
-- Praktische Beispiele aus der Praxis
-- "Tipp:" Boxen für hilfreiche Hinweise
-- "Achtung:" Boxen für Warnungen
-- "Wo finde ich das?" Navigationshilfen
+**...add a VPN client**
+→ 04_VPN_PEERS.md → Section "Adding Peer"
+
+**...connect sites (Site-to-Site)**
+→ 05_ROUTING.md → Section "Practical Example"
+
+**...monitor security**
+→ 06_SECURITY.md → Section "Security Center Navigation"
+
+**...solve a problem**
+→ 10_TROUBLESHOOTING.md → Find corresponding section
+
+**...follow best practices**
+→ 11_BEST_PRACTICES.md → Read entire document
 
 ---
 
-## Technische Details
+## Documentation Features
 
-### Basierend auf:
+### Highlights:
+
+- **English**: All documents in clear, technical English
+- **Practical**: Step-by-step guides with examples
+- **Comprehensive**: From basics to advanced topics
+- **Current**: Based on Privycs 2.0 (October 2025)
+- **User-friendly**: "Why is this important?" explanations
+- **Troubleshooting**: Common problems and solutions
+- **Best Practices**: Enterprise-grade recommendations
+
+### Writing Style:
+
+- Friendly, helpful tone
+- Avoid jargon (or explain it)
+- Practical real-world examples
+- "Tip:" boxes for helpful hints
+- "Warning:" boxes for cautions
+- "Where do I find this?" navigation aids
+
+---
+
+## Technical Details
+
+### Based on:
 
 **Frontend:**
 - `/home/privycs/projects/privycs/frontend/src/router/index.ts`
 - `/home/privycs/projects/privycs/frontend/src/components/layout/Sidebar.vue`
-- Vue.js Component-Struktur
+- Vue.js component structure
 
-**Tatsächliche UI-Routen:**
+**Actual UI Routes:**
 - `/dashboard` - Enterprise VPN Dashboard
-- `/servers` - Server-Verwaltung
-- `/interfaces` - VPN-Interfaces
-- `/peers` - VPN-Clients
-- `/connectivity/*` - 4-Ebenen Routing (Networks, Templates, Groups, Assignments)
+- `/servers` - Server management
+- `/interfaces` - VPN interfaces
+- `/peers` - VPN clients
+- `/connectivity/*` - 4-layer routing (Networks, Templates, Groups, Assignments)
 - `/security` - Security Center (CrowdSec, Suricata)
-- `/alerts` - Alert-Management
-- `/users` - Benutzerverwaltung
-- `/settings/*` - System-Einstellungen (SSL, OAuth, Email, Tools)
+- `/alerts` - Alert management
+- `/users` - User management
+- `/settings/*` - System settings (SSL, OAuth, Email, Tools)
 
-### Dokumentations-Standard:
+### Documentation Standard:
 
 - **Format**: Markdown (.md)
 - **Encoding**: UTF-8
-- **Länge**: 400-1,000 Zeilen pro Dokument
-- **Struktur**: H1 Titel, H2 Hauptabschnitte, H3 Unterabschnitte
-- **Code-Blöcke**: Mit Syntax-Highlighting
-- **Tabellen**: Für strukturierte Daten
-- **ASCII-Art**: Für visuelle Darstellungen
+- **Length**: 400-1,000 lines per document
+- **Structure**: H1 title, H2 main sections, H3 subsections
+- **Code blocks**: With syntax highlighting
+- **Tables**: For structured data
+- **ASCII art**: For visual representations
 
 ---
 
-## Nutzung
+## Usage
 
-### In Privycs integrieren:
+### Integrate into Privycs:
 
-Die Dokumentation kann in die Privycs-Oberfläche integriert werden:
+The documentation can be integrated into the Privycs interface:
 
 1. **Documentation View** (`/documentation`)
-2. Markdown-Renderer (z.B. `marked.js`)
-3. Sidebar-Navigation nach Dokumenten
-4. Suchfunktion über alle Dokumente
+2. Markdown renderer (e.g. `marked.js`)
+3. Sidebar navigation by document
+4. Search function across all documents
 
-### Als PDF exportieren:
+### Export as PDF:
 
 ```bash
-# Mit pandoc (Beispiel)
+# Using pandoc (example)
 for file in *.md; do
   pandoc "$file" -o "${file%.md}.pdf" --toc --number-sections
 done
 ```
 
-### Als HTML hosten:
+### Host as HTML:
 
 ```bash
-# Mit MkDocs (Beispiel)
+# Using MkDocs (example)
 mkdocs build
 mkdocs serve
 ```
 
 ---
 
-## Wartung & Updates
+## Maintenance & Updates
 
 ### Version Control:
 
-Diese Dokumentation ist Teil des Privycs-Repositories:
-- **Location**: `/home/privycs/projects/privycs/doku/`
-- **Git**: Unter Version Control
-- **Updates**: Bei Feature-Releases aktualisieren
+This documentation is part of the Privycs repository:
+- **Location**: `/home/privycs/projects/privycs/help/`
+- **Git**: Under version control
+- **Updates**: Update with feature releases
 
-### Aktualisierungs-Richtlinien:
+### Update Guidelines:
 
-**Bei jedem Major Release (X.0.0):**
-- Alle Dokumente auf neue Features prüfen
-- Screenshots/Beispiele aktualisieren
-- Neue Abschnitte hinzufügen
+**With each major release (X.0.0):**
+- Check all documents for new features
+- Update screenshots/examples
+- Add new sections
 
-**Bei Minor Releases (0.X.0):**
-- Betroffene Dokumente aktualisieren
-- Changelog in START.md erwähnen
+**With minor releases (0.X.0):**
+- Update affected documents
+- Mention changelog in README.md
 
-**Bei Patch Releases (0.0.X):**
-- Nur bei dokumentations-relevanten Änderungen
+**With patch releases (0.0.X):**
+- Only when documentation-relevant changes occur
 
 ---
 
-## Feedback & Verbesserungen
+## Feedback & Improvements
 
-### Fehler gefunden?
+### Found an error?
 
 - **GitHub Issues**: https://github.com/privycs/privycs/issues
-- **E-Mail**: docs@privycs.com
-- **Format**: `[DOCS] Dateiname: Beschreibung des Fehlers`
+- **Email**: docs@privycs.com
+- **Format**: `[DOCS] Filename: Error description`
 
-### Verbesserungsvorschläge:
+### Suggestions for improvement:
 
-- Fehlende Themen
-- Unklare Erklärungen
-- Zusätzliche Beispiele gewünscht
-- Übersetzungen in andere Sprachen
+- Missing topics
+- Unclear explanations
+- Additional examples desired
+- Translations to other languages
 
 ---
 
 ## Credits
 
-**Erstellt:** Oktober 2025
-**Für:** Privycs 2.0 Enterprise VPN Management Platform
-**Sprache:** Deutsch (Deutschland)
-**Zielgruppe:** System-Administratoren, IT-Operator en, Network Engineers
+**Created:** October 2025
+**For:** Privycs 2.0 Enterprise VPN Management Platform
+**Language:** English
+**Target audience:** System administrators, IT operators, network engineers
 
-**Copyright © 2025 Privycs. Alle Rechte vorbehalten.**
+**Copyright © 2025 Privycs. All rights reserved.**
 
 ---
 
@@ -225,6 +225,6 @@ Diese Dokumentation ist Teil des Privycs-Repositories:
 
 ---
 
-**Viel Erfolg mit Privycs! 🚀**
+**Success with Privycs!**
 
-Bei Fragen stehen wir gerne zur Verfügung.
+Feel free to contact us with questions.

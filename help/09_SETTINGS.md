@@ -1,8 +1,8 @@
-# System-Einstellungen
+# System Settings
 
-## Settings-Übersicht
+## Settings Overview
 
-**Wo finde ich das?** Settings (Zahnrad-Symbol) unten in der Seitenleiste
+**Where to find it:** Settings (gear icon) at the bottom of the sidebar
 
 ```
 Settings
@@ -12,12 +12,12 @@ SSL | System | OAuth | Email | Tools
 
 ---
 
-## SSL/TLS Zertifikate
+## SSL/TLS Certificates
 
-**Warum wichtig?**
-HTTPS für sichere Verbindung zur Privycs-Oberfläche.
+**Why important?**
+HTTPS for secure connection to the Privycs interface.
 
-### Zertifikat hochladen
+### Upload Certificate
 
 ```
 ┌────────────────────────────────────────┐
@@ -38,7 +38,7 @@ HTTPS für sichere Verbindung zur Privycs-Oberfläche.
 └────────────────────────────────────────┘
 ```
 
-### Let's Encrypt (Automatisch)
+### Let's Encrypt (Automatic)
 
 ```
 ┌────────────────────────────────────────┐
@@ -56,7 +56,7 @@ HTTPS für sichere Verbindung zur Privycs-Oberfläche.
 
 ---
 
-## System-Konfiguration
+## System Configuration
 
 ```
 ┌────────────────────────────────────────┐
@@ -81,17 +81,17 @@ HTTPS für sichere Verbindung zur Privycs-Oberfläche.
 ```
 
 **Maintenance Mode:**
-- Aktivieren für Updates
-- Alle User außer Admins werden ausgeloggt
-- Nur Admins können sich anmelden
+- Enable for updates
+- All users except admins will be logged out
+- Only admins can log in
 
 ---
 
-## OAuth-Provider
+## OAuth Providers
 
-Siehe **08_USERS.md** für Details.
+See **08_USERS.md** for details.
 
-**Verfügbare Provider:**
+**Available Providers:**
 - Google Workspace
 - Microsoft Azure AD
 - GitHub
@@ -100,9 +100,9 @@ Siehe **08_USERS.md** für Details.
 
 ---
 
-## E-Mail/SMTP Konfiguration
+## Email/SMTP Configuration
 
-### SMTP-Server einrichten
+### Configure SMTP Server
 
 ```
 ┌────────────────────────────────────────┐
@@ -122,7 +122,7 @@ Siehe **08_USERS.md** für Details.
 └────────────────────────────────────────┘
 ```
 
-### Benachrichtigungs-Einstellungen
+### Notification Settings
 
 ```
 ┌────────────────────────────────────────┐
@@ -145,8 +145,8 @@ Siehe **08_USERS.md** für Details.
 └────────────────────────────────────────┘
 ```
 
-**SMTP-Provider:**
-- **Gmail**: smtp.gmail.com:587 (App-Password nötig)
+**SMTP Providers:**
+- **Gmail**: smtp.gmail.com:587 (App password required)
 - **Office365**: smtp.office365.com:587
 - **SendGrid**: smtp.sendgrid.net:587
 - **Mailgun**: smtp.mailgun.org:587
@@ -177,10 +177,10 @@ Siehe **08_USERS.md** für Details.
 └────────────────────────────────────────┘
 ```
 
-**Nutzen:**
-- IPs aus Logs analysieren
-- Bedrohungs-Level checken
-- Geo-Location bestimmen
+**Use cases:**
+- Analyze IPs from logs
+- Check threat level
+- Determine geo-location
 
 ### Database Backup
 
@@ -202,10 +202,10 @@ Siehe **08_USERS.md** für Details.
 └────────────────────────────────────────┘
 ```
 
-**Wichtig:**
-- Backups regelmäßig testen
-- Offline-Kopie aufbewahren
-- Vor großen Änderungen Backup machen
+**Important:**
+- Test backups regularly
+- Keep offline copies
+- Create backup before major changes
 
 ### System Diagnostics
 
@@ -230,7 +230,7 @@ Siehe **08_USERS.md** für Details.
 
 ---
 
-## Update-Verwaltung
+## Update Management
 
 ```
 ┌────────────────────────────────────────┐
@@ -251,52 +251,52 @@ Siehe **08_USERS.md** für Details.
 └────────────────────────────────────────┘
 ```
 
-**Empfehlung:**
-- Security Patches: Auto-Update
-- Feature Releases: Manuell (nach Testing)
+**Recommendation:**
+- Security Patches: Auto-update
+- Feature Releases: Manual (after testing)
 
 ---
 
 ## Best Practices
 
-### 1. SSL immer aktiviert
+### 1. Always Enable SSL
 
-**Niemals:**
-- HTTP ohne TLS
-- Self-signed Cert in Production
+**Never:**
+- HTTP without TLS
+- Self-signed certificate in production
 
-**Immer:**
-- Let's Encrypt oder kommerzielles Cert
-- Auto-Renewal aktiviert
+**Always:**
+- Let's Encrypt or commercial certificate
+- Auto-renewal enabled
 
-### 2. SMTP konfigurieren
+### 2. Configure SMTP
 
-**Warum:**
-- Passwort-Reset funktioniert
-- Kritische Alerts per E-Mail
-- User-Benachrichtigungen
+**Why:**
+- Password reset functionality
+- Critical alerts via email
+- User notifications
 
-### 3. Regelmäßige Backups
+### 3. Regular Backups
 
-**Täglich:**
-- Automatisches Backup um 03:00 AM
+**Daily:**
+- Automatic backup at 03:00 AM
 
-**Wöchentlich:**
-- Backup testen (Restore auf Test-System)
+**Weekly:**
+- Test backup (restore on test system)
 
-**Monatlich:**
-- Offline-Kopie erstellen
+**Monthly:**
+- Create offline copy
 
-### 4. Audit Logging aktiviert
+### 4. Enable Audit Logging
 
-**Für Compliance:**
-- GDPR Anforderungen
+**For compliance:**
+- GDPR requirements
 - SOC 2
-- Forensik bei Security Incidents
+- Forensics in security incidents
 
 ---
 
-**Nächster Schritt:** 10_TROUBLESHOOTING.md für Problemlösung
+**Next step:** 10_TROUBLESHOOTING.md for problem resolution
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025

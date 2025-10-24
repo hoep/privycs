@@ -1,149 +1,149 @@
-# Problemlösung (Troubleshooting)
+# Troubleshooting
 
-## Häufige Probleme und Lösungen
+## Common Problems and Solutions
 
 ---
 
-## Problem: Server verbindet nicht
+## Problem: Server Not Connecting
 
 ### Symptom
-Server zeigt "Offline" im Dashboard
+Server shows "Offline" in dashboard
 
-### Diagnose
+### Diagnosis
 
-**1. Ist Server erreichbar?**
+**1. Is server reachable?**
 ```bash
 ping SERVER_IP
 ```
 
-**2. Ist Privycs Agent installiert?**
+**2. Is Privycs Agent installed?**
 ```bash
 ssh root@server
 systemctl status privycs-agent
 ```
 
-**3. Sind Firewall-Ports offen?**
+**3. Are firewall ports open?**
 ```bash
-# Port 443 TCP muss offen sein
+# Port 443 TCP must be open
 nc -zv gateway.example.com 443
 ```
 
-### Lösungen
+### Solutions
 
-**Agent neu starten:**
+**Restart agent:**
 ```bash
 sudo systemctl restart privycs-agent
 sudo systemctl status privycs-agent
 ```
 
-**Logs prüfen:**
+**Check logs:**
 ```bash
 sudo journalctl -u privycs-agent -n 100 --no-pager
 ```
 
-**Token abgelaufen?**
-Neuen Token generieren:
+**Token expired?**
+Generate new token:
 1. Privycs → Servers → [Server] → "Regenerate Token"
-2. Auf Server: `sudo /opt/privycs/agent reconnect --token NEW_TOKEN`
+2. On server: `sudo /opt/privycs/agent reconnect --token NEW_TOKEN`
 
 ---
 
-## Problem: VPN-Verbindung funktioniert nicht
+## Problem: VPN Connection Not Working
 
 ### Symptom
-Peer kann sich nicht mit VPN verbinden
+Peer cannot connect to VPN
 
-### Diagnose-Schritte
+### Diagnostic Steps
 
-**1. Interface läuft?**
-- Interfaces → [Interface prüfen] → Status muss "● Up"
+**1. Is interface running?**
+- Interfaces → [Check interface] → Status must be "● Up"
 
-**2. Richtige Endpoint-Adresse?**
+**2. Correct endpoint address?**
 ```
-In Peer-Config muss stehen:
+In peer config should be:
 Endpoint = vpn.example.com:51820
 
-NICHT:
+NOT:
 Endpoint = 192.168.1.1:51820 (private IP)
 ```
 
-**3. Firewall blockiert?**
+**3. Firewall blocking?**
 ```bash
-# Auf Server
+# On server
 sudo iptables -L INPUT -v -n | grep 51820
 
-# Sollte ACCEPT haben für Port 51820 UDP
+# Should have ACCEPT for port 51820 UDP
 ```
 
-**4. Peer hinzugefügt?**
-- Peers → Liste prüfen → Peer muss existieren
+**4. Peer added?**
+- Peers → Check list → Peer must exist
 
-### Lösungen
+### Solutions
 
-**Interface neu starten:**
+**Restart interface:**
 1. Interfaces → [Interface] → "Stop"
-2. Warten 5 Sekunden
+2. Wait 5 seconds
 3. "Start"
 
-**Firewall-Regel hinzufügen:**
+**Add firewall rule:**
 ```bash
 sudo ufw allow 51820/udp
-# oder
+# or
 sudo iptables -A INPUT -p udp --dport 51820 -j ACCEPT
 ```
 
-**Peer-Config neu generieren:**
+**Regenerate peer config:**
 1. Peers → [Peer] → "Delete"
-2. Neu erstellen mit gleichem Namen
-3. Config neu herunterladen
+2. Create new with same name
+3. Download config again
 
 ---
 
-## Problem: VPN verbindet, aber kein Internet
+## Problem: VPN Connects but No Internet
 
 ### Symptom
-VPN ist connected, aber Websites laden nicht
+VPN is connected, but websites do not load
 
-### Diagnose
+### Diagnosis
 
-**1. DNS funktioniert?**
+**1. DNS working?**
 ```bash
-# Auf Client mit aktivem VPN
+# On client with active VPN
 nslookup google.com
 
-# Sollte Antwort geben
+# Should return response
 ```
 
-**2. NAT aktiviert?**
+**2. NAT enabled?**
 ```bash
-# Auf Server
+# On server
 sudo iptables -t nat -L POSTROUTING -v -n
 
-# Sollte MASQUERADE für VPN-Netz haben
+# Should have MASQUERADE for VPN network
 ```
 
-**3. IP Forwarding aktiv?**
+**3. IP forwarding active?**
 ```bash
-# Auf Server
+# On server
 cat /proc/sys/net/ipv4/ip_forward
 
-# Muss "1" sein
+# Must be "1"
 ```
 
-### Lösungen
+### Solutions
 
-**DNS in Peer-Config:**
+**DNS in peer config:**
 ```
 [Interface]
 DNS = 1.1.1.1, 1.0.0.1
 ```
 
-**NAT aktivieren:**
+**Enable NAT:**
 ```bash
 sudo iptables -t nat -A POSTROUTING -s 10.8.0.0/24 -o eth0 -j MASQUERADE
 ```
 
-**IP Forwarding aktivieren:**
+**Enable IP forwarding:**
 ```bash
 echo "net.ipv4.ip_forward=1" | sudo tee -a /etc/sysctl.conf
 sudo sysctl -p
@@ -151,99 +151,99 @@ sudo sysctl -p
 
 ---
 
-## Problem: Sehr langsame VPN-Verbindung
+## Problem: Very Slow VPN Connection
 
 ### Symptom
-VPN verbindet, aber sehr langsam (< 10 Mbps)
+VPN connects, but very slow (< 10 Mbps)
 
-### Mögliche Ursachen
+### Possible Causes
 
-**1. Server überlastet**
+**1. Server overloaded**
 - Dashboard → System Health → CPU > 80%?
-- Lösung: Stärkerer Server oder Load-Balancing
+- Solution: More powerful server or load balancing
 
-**2. MTU-Problem**
+**2. MTU problem**
 ```
-Lösung:
-Interface → Edit → MTU auf 1280 setzen
-Client neu verbinden
+Solution:
+Interface → Edit → Set MTU to 1280
+Reconnect client
 ```
 
-**3. Server-Internet langsam**
+**3. Server internet slow**
 ```bash
-# Speedtest auf Server
+# Speedtest on server
 curl -s https://raw.githubusercontent.com/sivel/speedtest-cli/master/speedtest.py | python3 -
 ```
 
-**4. Zu viele Clients**
-- Peers zählen: Interfaces → [Interface] → Peers
-- > 100 Peers pro Server: Zweites Interface auf anderem Server
+**4. Too many clients**
+- Count peers: Interfaces → [Interface] → Peers
+- > 100 peers per server: Second interface on another server
 
 ---
 
-## Problem: Dashboard zeigt keine Daten
+## Problem: Dashboard Shows No Data
 
 ### Symptom
-Dashboard ist leer, keine Statistiken
+Dashboard is empty, no statistics
 
-### Lösungen
+### Solutions
 
-**1. Seite neu laden**
+**1. Reload page**
 ```
-F5 drücken oder Strg+R
-```
-
-**2. WebSocket-Verbindung prüfen**
-- Live-Indikator oben rechts grün?
-- Wenn rot: Browser-Console öffnen (F12) → Fehler suchen
-
-**3. Browser-Cache leeren**
-```
-Strg+Shift+Del
-→ Cache leeren
-→ Cookies behalten
+Press F5 or Ctrl+R
 ```
 
-**4. Anderen Browser testen**
+**2. Check WebSocket connection**
+- Is live indicator green in top right?
+- If red: Open browser console (F12) → Look for errors
+
+**3. Clear browser cache**
 ```
-Funktioniert es in Chrome/Firefox/Safari?
-Wenn ja: Browser-Problem
-Wenn nein: Server-Problem
+Ctrl+Shift+Del
+→ Clear cache
+→ Keep cookies
+```
+
+**4. Test another browser**
+```
+Does it work in Chrome/Firefox/Safari?
+If yes: Browser problem
+If no: Server problem
 ```
 
 ---
 
-## Problem: Peer connected, aber kann Server nicht pingen
+## Problem: Peer Connected but Cannot Ping Server
 
 ### Symptom
 ```bash
-ping 10.8.0.1  # Server VPN-IP
+ping 10.8.0.1  # Server VPN IP
 → Request timeout
 ```
 
-### Diagnose
+### Diagnosis
 
-**1. Ist Interface wirklich up?**
+**1. Is interface really up?**
 ```bash
-# Auf Server
+# On server
 sudo wg show wg0
-# Sollte Interface zeigen mit Peers
+# Should show interface with peers
 ```
 
-**2. Firewall blockiert ICMP?**
+**2. Firewall blocking ICMP?**
 ```bash
-# Auf Server
+# On server
 sudo iptables -L INPUT -v -n | grep icmp
 ```
 
-### Lösungen
+### Solutions
 
-**ICMP erlauben:**
+**Allow ICMP:**
 ```bash
 sudo iptables -A INPUT -p icmp -j ACCEPT
 ```
 
-**Interface neu starten:**
+**Restart interface:**
 ```bash
 sudo wg-quick down wg0
 sudo wg-quick up wg0
@@ -251,26 +251,26 @@ sudo wg-quick up wg0
 
 ---
 
-## Problem: Alerts werden nicht angezeigt
+## Problem: Alerts Not Displayed
 
 ### Symptom
-Keine Alerts im Alert-Center, obwohl Angriffe passieren
+No alerts in Alert Center, even though attacks are happening
 
-### Diagnose
+### Diagnosis
 
-**1. CrowdSec läuft?**
+**1. CrowdSec running?**
 ```bash
 sudo systemctl status crowdsec
 ```
 
-**2. Suricata läuft?**
+**2. Suricata running?**
 ```bash
 sudo systemctl status suricata
 ```
 
-### Lösungen
+### Solutions
 
-**Dienste starten:**
+**Start services:**
 ```bash
 sudo systemctl start crowdsec
 sudo systemctl start suricata
@@ -278,7 +278,7 @@ sudo systemctl enable crowdsec
 sudo systemctl enable suricata
 ```
 
-**Logs prüfen:**
+**Check logs:**
 ```bash
 sudo tail -f /var/log/crowdsec/crowdsec.log
 sudo tail -f /var/log/suricata/fast.log
@@ -286,25 +286,25 @@ sudo tail -f /var/log/suricata/fast.log
 
 ---
 
-## Problem: "Out of Memory" Fehler
+## Problem: "Out of Memory" Error
 
 ### Symptom
-Server crashed, Logs zeigen "OOM" (Out of Memory)
+Server crashed, logs show "OOM" (Out of Memory)
 
-### Kurzfristige Lösung
+### Short-term Solution
 
-**Server neu starten:**
+**Restart server:**
 ```bash
 sudo reboot
 ```
 
-### Langfristige Lösungen
+### Long-term Solutions
 
-**1. Mehr RAM installieren**
-- Aktuell: `free -h` prüfen
-- Benötigt: Mindestens 4GB für 100+ Peers
+**1. Install more RAM**
+- Current: Check with `free -h`
+- Required: Minimum 4GB for 100+ peers
 
-**2. Swap aktivieren**
+**2. Enable swap**
 ```bash
 sudo fallocate -l 2G /swapfile
 sudo chmod 600 /swapfile
@@ -313,35 +313,35 @@ sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-**3. Memory Leaks prüfen**
+**3. Check for memory leaks**
 ```bash
-# Top-Prozesse nach RAM sortiert
+# Top processes sorted by RAM
 ps aux --sort=-%mem | head -n 10
 ```
 
 ---
 
-## Problem: Zertifikat abgelaufen
+## Problem: Certificate Expired
 
 ### Symptom
-Browser zeigt "Your connection is not private" oder "Certificate expired"
+Browser shows "Your connection is not private" or "Certificate expired"
 
-### Lösung
+### Solution
 
-**Let's Encrypt erneuern:**
+**Renew Let's Encrypt:**
 ```bash
 sudo certbot renew
 sudo systemctl reload nginx
 ```
 
-**Oder in Privycs:**
+**Or in Privycs:**
 1. Settings → SSL Configuration
 2. "Request Certificate" (Let's Encrypt)
-3. Oder: Neues Zertifikat hochladen
+3. Or: Upload new certificate
 
 ---
 
-## Debug-Tools
+## Debug Tools
 
 ### WireGuard Status
 
@@ -349,7 +349,7 @@ sudo systemctl reload nginx
 sudo wg show all
 ```
 
-**Ausgabe interpretieren:**
+**Interpret output:**
 ```
 interface: wg0
   public key: abc123...
@@ -359,34 +359,34 @@ interface: wg0
 peer: xyz789...
   endpoint: 78.54.123.45:43210
   allowed ips: 10.8.0.2/32
-  latest handshake: 45 seconds ago  # ← WICHTIG
+  latest handshake: 45 seconds ago  # ← IMPORTANT
   transfer: 1.2 GiB received, 890 MiB sent
 ```
 
 **Latest handshake:**
-- < 3 Min: Peer ist online
-- > 3 Min: Peer offline oder Probleme
+- < 3 min: Peer is online
+- > 3 min: Peer offline or issues
 
-### Interface-Status
+### Interface Status
 
 ```bash
 sudo ip link show wg0
-# Sollte zeigen: state UP
+# Should show: state UP
 ```
 
-### Routing-Table
+### Routing Table
 
 ```bash
 ip route show
 ```
 
-**Sollte zeigen:**
+**Should show:**
 ```
 10.8.0.0/24 dev wg0 proto kernel scope link src 10.8.0.1
 192.168.2.0/24 via 10.100.0.2 dev wg1
 ```
 
-### Logs sammeln
+### Collect Logs
 
 **Privycs Agent:**
 ```bash
@@ -410,26 +410,26 @@ dmesg | tail -n 100 > system.log
 
 ---
 
-## Notfall-Kontakte
+## Emergency Contacts
 
-**Wenn nichts funktioniert:**
+**If nothing works:**
 
-1. **Support-Ticket:**
-   - E-Mail: support@privycs.com
-   - Logs anhängen (siehe oben)
-   - Problem-Beschreibung
+1. **Support Ticket:**
+   - Email: support@privycs.com
+   - Attach logs (see above)
+   - Problem description
 
 2. **Community Forum:**
    - https://community.privycs.com
-   - Viele Probleme wurden schon gelöst
+   - Many problems have been solved
 
 3. **GitHub Issues:**
    - https://github.com/privycs/privycs/issues
-   - Für Bug-Reports
+   - For bug reports
 
 ---
 
-**Nächster Schritt:** 11_BEST_PRACTICES.md für Empfehlungen
+**Next step:** 11_BEST_PRACTICES.md for recommendations
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025
