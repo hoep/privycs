@@ -88,10 +88,12 @@ type AgentGroup struct {
 	Tags        []string       `json:"tags"`
 	IsActive    bool           `json:"is_active"`
 	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
-	CreatedBy   *uuid.UUID     `json:"created_by,omitempty"`
-	UpdatedBy   *uuid.UUID     `json:"updated_by,omitempty"`
-	Metadata    map[string]any `json:"metadata,omitempty"`
+	UpdatedAt        time.Time      `json:"updated_at"`
+	CreatedBy        *uuid.UUID     `json:"created_by,omitempty"`
+	UpdatedBy        *uuid.UUID     `json:"updated_by,omitempty"`
+	Metadata         map[string]any `json:"metadata,omitempty"`
+	MemberCount      int            `json:"member_count,omitempty"`
+	AssignmentCount  int            `json:"assignment_count,omitempty"`
 }
 
 // AgentGroupMember represents membership of an agent in a group
@@ -273,6 +275,167 @@ func (r *RoutingRepository) GetRoutesForAgentCount(ctx context.Context, agentID 
 	}
 
 	return count, nil
+}
+
+// GetAssignedRoutesForAgent returns assigned routes from agent_routes_expanded view
+// This is used for applying route assignments to agents/gateway
+func (r *RoutingRepository) GetAssignedRoutesForAgent(ctx context.Context, agentID string) ([]AgentRouteExpanded, error) {
+	db := r.connectionPool.GetDB()
+	if db == nil {
+		return nil, fmt.Errorf("failed to get database connection")
+	}
+
+	query := `
+		SELECT
+			agent_id,
+			route_template_id,
+			template_name,
+			destination_cidr,
+			destination_name,
+			gateway,
+			metric,
+			interface_name,
+			routing_table_id,
+			failover_enabled,
+			failover_gateway,
+			health_check_enabled,
+			health_check_interval,
+			health_check_timeout,
+			assignment_id,
+			target_type,
+			assignment_enabled,
+			assignment_created_at,
+			network_type,
+			location
+		FROM agent_routes_expanded
+		WHERE agent_id = $1
+		AND assignment_enabled = TRUE
+		ORDER BY metric ASC, destination_cidr ASC;
+	`
+
+	rows, err := db.QueryContext(ctx, query, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query assigned routes: %w", err)
+	}
+	defer rows.Close()
+
+	routes := []AgentRouteExpanded{}
+	for rows.Next() {
+		var route AgentRouteExpanded
+		err := rows.Scan(
+			&route.AgentID,
+			&route.RouteTemplateID,
+			&route.TemplateName,
+			&route.DestinationCIDR,
+			&route.DestinationName,
+			&route.Gateway,
+			&route.Metric,
+			&route.InterfaceName,
+			&route.RoutingTableID,
+			&route.FailoverEnabled,
+			&route.FailoverGateway,
+			&route.HealthCheckEnabled,
+			&route.HealthCheckInterval,
+			&route.HealthCheckTimeout,
+			&route.AssignmentID,
+			&route.TargetType,
+			&route.AssignmentEnabled,
+			&route.AssignmentCreatedAt,
+			&route.NetworkType,
+			&route.Location,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan assigned route: %w", err)
+		}
+
+		routes = append(routes, route)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating assigned routes: %w", err)
+	}
+
+	log.Printf("[RoutingRepository] Retrieved %d assigned routes for agent %s", len(routes), agentID)
+	return routes, nil
+}
+
+// GetExpandedRoutesForAssignment returns expanded route information for a specific assignment
+// Used for explicit route deletion when assignment is deleted via UI
+func (r *RoutingRepository) GetExpandedRoutesForAssignment(ctx context.Context, assignmentID uuid.UUID) ([]AgentRouteExpanded, error) {
+	db := r.connectionPool.GetDB()
+	if db == nil {
+		return nil, fmt.Errorf("failed to get database connection")
+	}
+
+	query := `
+		SELECT
+			agent_id,
+			route_template_id,
+			template_name,
+			destination_cidr,
+			destination_name,
+			gateway,
+			metric,
+			interface_name,
+			routing_table_id,
+			failover_enabled,
+			failover_gateway,
+			health_check_enabled,
+			health_check_interval,
+			health_check_timeout,
+			assignment_id,
+			target_type,
+			assignment_enabled,
+			assignment_created_at,
+			network_type,
+			location
+		FROM agent_routes_expanded
+		WHERE assignment_id = $1;
+	`
+
+	rows, err := db.QueryContext(ctx, query, assignmentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query expanded routes for assignment: %w", err)
+	}
+	defer rows.Close()
+
+	routes := []AgentRouteExpanded{}
+	for rows.Next() {
+		var route AgentRouteExpanded
+		err := rows.Scan(
+			&route.AgentID,
+			&route.RouteTemplateID,
+			&route.TemplateName,
+			&route.DestinationCIDR,
+			&route.DestinationName,
+			&route.Gateway,
+			&route.Metric,
+			&route.InterfaceName,
+			&route.RoutingTableID,
+			&route.FailoverEnabled,
+			&route.FailoverGateway,
+			&route.HealthCheckEnabled,
+			&route.HealthCheckInterval,
+			&route.HealthCheckTimeout,
+			&route.AssignmentID,
+			&route.TargetType,
+			&route.AssignmentEnabled,
+			&route.AssignmentCreatedAt,
+			&route.NetworkType,
+			&route.Location,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan expanded route: %w", err)
+		}
+
+		routes = append(routes, route)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating expanded routes: %w", err)
+	}
+
+	return routes, nil
 }
 
 // ============================================================================

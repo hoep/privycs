@@ -1,14 +1,23 @@
 <template>
   <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
-    <!-- Page Header -->
+    <!-- Modern Clean Header -->
     <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
-          <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Route Templates</h1>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Define reusable route templates and assign them to agents or groups
-            </p>
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-cyan-600 rounded-lg flex items-center justify-center">
+                <GlobeAltIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  Connectivity
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Manage networks, routing templates, and agent assignments
+                </p>
+              </div>
+            </div>
           </div>
           <button
             @click="openCreateModal"
@@ -18,42 +27,60 @@
             Create Template
           </button>
         </div>
-      </div>
-    </div>
 
-    <!-- Sub Navigation Tabs -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-      <div class="max-w-7xl mx-auto px-6">
-        <nav class="flex space-x-8">
-          <router-link
-            to="/connectivity/networks"
-            class="flex items-center space-x-2 py-4 px-1 border-b-2 transition-colors border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300"
-          >
-            <GlobeAltIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Networks</span>
-          </router-link>
-          <router-link
-            to="/connectivity/templates"
-            class="flex items-center space-x-2 py-4 px-1 border-b-2 transition-colors border-blue-500 text-blue-600 dark:text-blue-400"
-          >
-            <MapIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Route Templates</span>
-          </router-link>
-          <router-link
-            to="/connectivity/groups"
-            class="flex items-center space-x-2 py-4 px-1 border-b-2 transition-colors border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300"
-          >
-            <ServerIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Agent Groups</span>
-          </router-link>
-          <router-link
-            to="/connectivity/assignments"
-            class="flex items-center space-x-2 py-4 px-1 border-b-2 transition-colors border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:border-gray-300"
-          >
-            <ArrowsRightLeftIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Assignments</span>
-          </router-link>
-        </nav>
+        <!-- Tabs -->
+        <div class="mt-6">
+          <nav class="flex space-x-8">
+            <router-link
+              to="/connectivity/networks"
+              :class="[
+                $route.path === '/connectivity/networks'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <GlobeAltIcon class="h-4 w-4" />
+              <span>Networks</span>
+            </router-link>
+            <router-link
+              to="/connectivity/templates"
+              :class="[
+                $route.path === '/connectivity/templates'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <MapIcon class="h-4 w-4" />
+              <span>Route Templates</span>
+            </router-link>
+            <router-link
+              to="/connectivity/groups"
+              :class="[
+                $route.path === '/connectivity/groups'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <ServerIcon class="h-4 w-4" />
+              <span>Agent Groups</span>
+            </router-link>
+            <router-link
+              to="/connectivity/assignments"
+              :class="[
+                $route.path === '/connectivity/assignments'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <ArrowsRightLeftIcon class="h-4 w-4" />
+              <span>Assignments</span>
+            </router-link>
+          </nav>
+        </div>
       </div>
     </div>
 
@@ -201,6 +228,65 @@
       </div>
     </div>
 
+    <!-- Validation Error Modal -->
+    <TransitionRoot appear :show="showValidationError" as="template">
+      <Dialog as="div" @close="showValidationError = false" class="relative z-50">
+        <TransitionChild
+          as="template"
+          enter="duration-300 ease-out"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="duration-200 ease-in"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/30" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4 text-center">
+            <TransitionChild
+              as="template"
+              enter="duration-300 ease-out"
+              enter-from="opacity-0 scale-95"
+              enter-to="opacity-100 scale-100"
+              leave="duration-200 ease-in"
+              leave-from="opacity-100 scale-100"
+              leave-to="opacity-0 scale-95"
+            >
+              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+                <div class="flex items-start space-x-3">
+                  <div class="flex-shrink-0">
+                    <ExclamationTriangleIcon class="h-6 w-6 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <div class="flex-1">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                      Validation Error
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-line">
+                        {{ validationErrorMessage }}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-6 flex justify-end">
+                  <button
+                    type="button"
+                    @click="showValidationError = false"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  >
+                    OK
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
     <!-- Create/Edit Modal -->
     <TransitionRoot appear :show="isModalOpen" as="template">
       <Dialog as="div" @close="closeModal" class="relative z-50">
@@ -263,17 +349,15 @@
                   <!-- Destination CIDR -->
                   <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Destination CIDR <span class="text-red-500">*</span>
+                      Destination CIDR
                     </label>
                     <input
                       v-model="formData.destination_cidr"
                       type="text"
-                      required
-                      pattern="^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$"
                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       placeholder="e.g., 10.0.0.0/8"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Use CIDR notation (e.g., 192.168.1.0/24)</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Use CIDR notation (e.g., 192.168.1.0/24) OR select a Network below</p>
                   </div>
 
                   <!-- Gateway IP -->
@@ -284,10 +368,14 @@
                     <input
                       v-model="formData.gateway"
                       type="text"
-                      pattern="^(\d{1,3}\.){3}\d{1,3}$"
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="e.g., 192.168.1.1"
+                      :class="[
+                        'w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:border-transparent',
+                        gatewayError ? 'border-red-500 dark:border-red-500 focus:ring-red-500' : 'border-gray-300 dark:border-gray-600 focus:ring-blue-500'
+                      ]"
+                      placeholder="e.g., 192.168.1.1 or 2001:db8::1"
                     />
+                    <p v-if="gatewayError" class="mt-1 text-xs text-red-600 dark:text-red-400">{{ gatewayError }}</p>
+                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">IPv4 or IPv6 address</p>
                   </div>
 
                   <!-- Interface Name -->
@@ -443,8 +531,10 @@ import {
   ArrowsRightLeftIcon,
   ChevronUpIcon,
   ChevronDownIcon,
-  CheckIcon
+  CheckIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
+import { isValidIP } from '@/utils/ipValidation'
 
 interface RouteTemplateExtended extends RouteTemplate {
   assignment_count?: number
@@ -458,6 +548,10 @@ const isModalOpen = ref(false)
 const isEditMode = ref(false)
 const currentEditId = ref<string | null>(null)
 
+// Validation error modal state
+const showValidationError = ref(false)
+const validationErrorMessage = ref('')
+
 const formData = ref({
   template_name: '',
   description: '',
@@ -466,7 +560,7 @@ const formData = ref({
   interface_name: '',
   metric: 0,
   destination_network_id: null as string | null,
-  routing_table_id: 254,
+  routing_table_id: 0, // Main routing table (0-252 allowed by DB constraint)
   failover_enabled: false,
   failover_gateway: '',
   health_check_enabled: false,
@@ -481,6 +575,22 @@ const getNetworkLabel = computed(() => {
   const network = networks.value.find(n => n.id === formData.value.destination_network_id)
   return network ? `${network.network_name} (${network.network_cidr})` : 'Select network...'
 })
+
+// IP validation computed properties
+const gatewayError = computed(() => {
+  if (!formData.value.gateway || formData.value.gateway.trim() === '') return ''
+  return isValidIP(formData.value.gateway) ? '' : 'Invalid IP address (IPv4 or IPv6)'
+})
+
+const failoverGatewayError = computed(() => {
+  if (!formData.value.failover_gateway || formData.value.failover_gateway.trim() === '') return ''
+  return isValidIP(formData.value.failover_gateway) ? '' : 'Invalid IP address (IPv4 or IPv6)'
+})
+
+function showValidationModal(message: string) {
+  validationErrorMessage.value = message
+  showValidationError.value = true
+}
 
 function getNetworkName(networkId: string | null | undefined): string {
   if (!networkId) return ''
@@ -518,7 +628,7 @@ function openCreateModal() {
     interface_name: '',
     metric: 0,
     destination_network_id: null,
-    routing_table_id: 254,
+    routing_table_id: 0, // Main routing table (0-252 allowed by DB constraint)
     failover_enabled: false,
     failover_gateway: '',
     health_check_enabled: false,
@@ -541,7 +651,7 @@ function openEditModal(template: RouteTemplateExtended) {
     interface_name: template.interface_name || '',
     metric: template.metric,
     destination_network_id: template.destination_network_id || null,
-    routing_table_id: template.routing_table_id || 254,
+    routing_table_id: template.routing_table_id || 0, // Main routing table (0-252 allowed by DB constraint)
     failover_enabled: template.failover_enabled || false,
     failover_gateway: template.failover_gateway || '',
     health_check_enabled: template.health_check_enabled || false,
@@ -558,8 +668,9 @@ function closeModal() {
 }
 
 async function handleSubmit() {
+  // Validate template name
   if (!formData.value.template_name) {
-    alert('Please fill in Template Name')
+    showValidationModal('Please fill in Template Name')
     return
   }
 
@@ -568,12 +679,28 @@ async function handleSubmit() {
   const hasCidr = !!formData.value.destination_cidr && formData.value.destination_cidr.trim() !== ''
 
   if (!hasNetwork && !hasCidr) {
-    alert('Please specify either a Network or a Destination CIDR')
+    showValidationModal('Please specify either a Network or a Destination CIDR.\n\nYou must select one option to define where traffic should be routed.')
     return
   }
   if (hasNetwork && hasCidr) {
-    alert('Please specify EITHER a Network OR a Destination CIDR (not both)')
+    showValidationModal('Cannot specify both Network and Destination CIDR.\n\nPlease choose EITHER a Network OR a Destination CIDR (not both).')
     return
+  }
+
+  // Validate Gateway IP if provided
+  if (formData.value.gateway && formData.value.gateway.trim() !== '') {
+    if (!isValidIP(formData.value.gateway)) {
+      showValidationModal('Invalid Gateway IP address.\n\nPlease enter a valid IPv4 or IPv6 address.')
+      return
+    }
+  }
+
+  // Validate Failover Gateway IP if provided
+  if (formData.value.failover_gateway && formData.value.failover_gateway.trim() !== '') {
+    if (!isValidIP(formData.value.failover_gateway)) {
+      showValidationModal('Invalid Failover Gateway IP address.\n\nPlease enter a valid IPv4 or IPv6 address.')
+      return
+    }
   }
 
   isSaving.value = true
@@ -610,7 +737,7 @@ async function handleSubmit() {
     closeModal()
   } catch (error) {
     console.error('Failed to save template:', error)
-    alert(`Failed to ${isEditMode.value ? 'update' : 'create'} template. Please check the console for details.`)
+    showValidationModal(`Failed to ${isEditMode.value ? 'update' : 'create'} template.\n\nPlease check the console for details.`)
   } finally {
     isSaving.value = false
   }

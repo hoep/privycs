@@ -1,14 +1,23 @@
 <template>
   <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
-    <!-- Page Header -->
+    <!-- Modern Clean Header -->
     <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
-          <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Agent Groups</h1>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Organize agents into groups for bulk route assignments
-            </p>
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-cyan-600 rounded-lg flex items-center justify-center">
+                <GlobeAltIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  Connectivity
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Manage networks, routing templates, and agent assignments
+                </p>
+              </div>
+            </div>
           </div>
           <button
             @click="openCreateModal"
@@ -18,30 +27,60 @@
             Create Group
           </button>
         </div>
-      </div>
-    </div>
 
-    <!-- Sub Navigation -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-      <div class="max-w-7xl mx-auto px-6">
-        <nav class="flex space-x-8">
-          <router-link to="/connectivity/networks" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <GlobeAltIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Networks</span>
-          </router-link>
-          <router-link to="/connectivity/templates" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <MapIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Route Templates</span>
-          </router-link>
-          <router-link to="/connectivity/groups" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-blue-500 text-blue-600 dark:text-blue-400">
-            <ServerIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Agent Groups</span>
-          </router-link>
-          <router-link to="/connectivity/assignments" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <ArrowsRightLeftIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Assignments</span>
-          </router-link>
-        </nav>
+        <!-- Tabs -->
+        <div class="mt-6">
+          <nav class="flex space-x-8">
+            <router-link
+              to="/connectivity/networks"
+              :class="[
+                $route.path === '/connectivity/networks'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <GlobeAltIcon class="h-4 w-4" />
+              <span>Networks</span>
+            </router-link>
+            <router-link
+              to="/connectivity/templates"
+              :class="[
+                $route.path === '/connectivity/templates'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <MapIcon class="h-4 w-4" />
+              <span>Route Templates</span>
+            </router-link>
+            <router-link
+              to="/connectivity/groups"
+              :class="[
+                $route.path === '/connectivity/groups'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <ServerIcon class="h-4 w-4" />
+              <span>Agent Groups</span>
+            </router-link>
+            <router-link
+              to="/connectivity/assignments"
+              :class="[
+                $route.path === '/connectivity/assignments'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <ArrowsRightLeftIcon class="h-4 w-4" />
+              <span>Assignments</span>
+            </router-link>
+          </nav>
+        </div>
       </div>
     </div>
 
@@ -250,6 +289,78 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Delete Confirmation Modal -->
+    <TransitionRoot appear :show="isDeleteModalOpen" as="template">
+      <Dialog as="div" @close="cancelDelete" class="relative z-50">
+        <TransitionChild
+          as="template"
+          enter="duration-300 ease-out"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="duration-200 ease-in"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/30" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4 text-center">
+            <TransitionChild
+              as="template"
+              enter="duration-300 ease-out"
+              enter-from="opacity-0 scale-95"
+              enter-to="opacity-100 scale-100"
+              leave="duration-200 ease-in"
+              leave-from="opacity-100 scale-100"
+              leave-to="opacity-0 scale-95"
+            >
+              <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+                <div class="flex items-start space-x-3">
+                  <div class="flex-shrink-0">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
+                      <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" />
+                    </div>
+                  </div>
+                  <div class="flex-1">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                      Delete Agent Group
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-gray-700 dark:text-gray-300">
+                        Are you sure you want to delete the group <span class="font-semibold">"{{ groupToDelete?.group_name }}"</span>?
+                      </p>
+                      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                        This action cannot be undone. All route assignments to this group will remain but will no longer affect any agents.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-6 flex justify-end space-x-3">
+                  <button
+                    type="button"
+                    @click="cancelDelete"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    @click="handleDelete"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                  >
+                    <TrashIcon class="h-4 w-4 mr-2" />
+                    Delete Group
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
   </div>
 </template>
 
@@ -265,6 +376,7 @@ import {
   removeAgentFromGroup,
   type AgentGroup
 } from '@/services/routingApi'
+import { apiRequest } from '@/config/api'
 import {
   Dialog,
   DialogPanel,
@@ -276,7 +388,7 @@ import {
   ListboxOptions,
   ListboxOption
 } from '@headlessui/vue'
-import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 
 interface AgentGroupExtended extends AgentGroup {
   assignment_count?: number
@@ -290,6 +402,8 @@ interface Agent {
 const groups = ref<AgentGroupExtended[]>([])
 const availableAgents = ref<Agent[]>([])
 const loading = ref(false)
+const isDeleteModalOpen = ref(false)
+const groupToDelete = ref<AgentGroupExtended | null>(null)
 const isSaving = ref(false)
 const isModalOpen = ref(false)
 const isEditMode = ref(false)
@@ -325,16 +439,15 @@ async function loadGroups() {
 
 async function loadAvailableAgents() {
   try {
-    // TODO: Replace with actual agents API when available
-    // For now, using mock data
-    availableAgents.value = [
-      { id: '1', name: 'agent-prod-01' },
-      { id: '2', name: 'agent-prod-02' },
-      { id: '3', name: 'agent-dev-01' },
-      { id: '4', name: 'agent-staging-01' }
-    ]
+    // Load real agents from database
+    const agents = await apiRequest('/api/agents', 'GET')
+    availableAgents.value = agents.map((agent: any) => ({
+      id: agent.id,
+      name: agent.id
+    }))
   } catch (error) {
     console.error('Failed to load agents:', error)
+    availableAgents.value = []
   }
 }
 
@@ -430,16 +543,28 @@ async function handleSubmit() {
   }
 }
 
-async function confirmDelete(group: AgentGroupExtended) {
-  if (confirm(`Are you sure you want to delete group "${group.group_name}"?\n\nThis action cannot be undone.`)) {
-    try {
-      await deleteAgentGroup(group.id)
-      await loadGroups()
-    } catch (error) {
-      console.error('Failed to delete group:', error)
-      alert('Failed to delete group. Please check the console for details.')
-    }
+function confirmDelete(group: AgentGroupExtended) {
+  groupToDelete.value = group
+  isDeleteModalOpen.value = true
+}
+
+async function handleDelete() {
+  if (!groupToDelete.value) return
+
+  try {
+    await deleteAgentGroup(groupToDelete.value.id)
+    await loadGroups()
+    isDeleteModalOpen.value = false
+    groupToDelete.value = null
+  } catch (error) {
+    console.error('Failed to delete group:', error)
+    alert('Failed to delete group. Please check the console for details.')
   }
+}
+
+function cancelDelete() {
+  isDeleteModalOpen.value = false
+  groupToDelete.value = null
 }
 
 onMounted(() => {

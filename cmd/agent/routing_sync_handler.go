@@ -280,14 +280,11 @@ func (w *WebSocketAgent) calculateRouteDelta(desiredRoutes []AgentRouteExpanded,
 		}
 	}
 
-	// Remaining routes in currentRoutesMap need to be removed
-	// IMPORTANT: Only remove routes that match our management pattern
-	// Don't touch system routes (local, link-local, etc.)
-	for _, route := range currentRoutesMap {
-		if w.isManageableRoute(route) {
-			delta.RoutesToRemove = append(delta.RoutesToRemove, route)
-		}
-	}
+	// NOTE: We do NOT automatically remove routes!
+	// Routes are only removed when explicitly deleted via UI
+	// This prevents accidental deletion of WireGuard routes and other system routes
+	// The old auto-deletion logic has been removed to prevent routing table disasters
+	logger.Debug("Routing delta calculated - only adding/updating routes, no automatic deletions")
 
 	return delta
 }
@@ -344,20 +341,14 @@ func (w *WebSocketAgent) isManageableRoute(route RouteEntry) bool {
 }
 
 // applyRoutingChanges applies routing delta to kernel routing table
+// NOTE: Only adds and updates routes. Deletion only happens via explicit UI delete action.
 func (w *WebSocketAgent) applyRoutingChanges(delta RouteDelta) (int, int, error) {
 	appliedCount := 0
 	removedCount := 0
 
-	// Remove obsolete routes first
-	for _, route := range delta.RoutesToRemove {
-		if err := w.removeRoute(route); err != nil {
-			logger.Warning("Failed to remove route %s: %v", route.DestinationCIDR, err)
-			// Continue with other routes - don't fail entire sync
-		} else {
-			removedCount++
-			logger.Debug("Removed route: %s via %s", route.DestinationCIDR, route.Gateway)
-		}
-	}
+	// NOTE: We do NOT remove routes during sync anymore
+	// Routes are only removed when explicitly deleted via UI (handleDeleteRouteAssignment)
+	// This prevents accidental deletion of WireGuard routes and other system routes
 
 	// Update existing routes (remove + add pattern for atomic update)
 	for _, route := range delta.RoutesToUpdate {
@@ -379,7 +370,7 @@ func (w *WebSocketAgent) applyRoutingChanges(delta RouteDelta) (int, int, error)
 		}
 	}
 
-	// Add new routes
+	// Add new routes (ONLY ADD - never auto-delete)
 	for _, route := range delta.RoutesToAdd {
 		if err := w.addRoute(route); err != nil {
 			logger.Warning("Failed to add route %s: %v", route.DestinationCIDR, err)
@@ -389,7 +380,8 @@ func (w *WebSocketAgent) applyRoutingChanges(delta RouteDelta) (int, int, error)
 		}
 	}
 
-	logger.Info("Routing changes applied - Success: %d added, %d removed", appliedCount, removedCount)
+	logger.Info("Routing sync complete - only added missing routes, no automatic deletions")
+	logger.Info("Routing changes applied - Success: %d added/updated", appliedCount)
 	return appliedCount, removedCount, nil
 }
 

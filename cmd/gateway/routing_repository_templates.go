@@ -473,11 +473,17 @@ func (r *RoutingRepository) ListAgentGroups(ctx context.Context, activeOnly bool
 
 	query := `
 		SELECT
-			id, group_name, description, tags, is_active,
-			created_at, updated_at, created_by, updated_by, metadata
-		FROM agent_groups
-		WHERE ($1 = FALSE OR is_active = TRUE)
-		ORDER BY group_name ASC;
+			ag.id, ag.group_name, ag.description, ag.tags, ag.is_active,
+			ag.created_at, ag.updated_at, ag.created_by, ag.updated_by, ag.metadata,
+			COALESCE(COUNT(DISTINCT agm.id), 0) as member_count,
+			COALESCE(COUNT(DISTINCT ra.id), 0) as assignment_count
+		FROM agent_groups ag
+		LEFT JOIN agent_group_members agm ON ag.id = agm.agent_group_id
+		LEFT JOIN route_assignments ra ON ra.agent_group_id = ag.id AND ra.target_type = 'agent_group' AND ra.enabled = TRUE
+		WHERE ($1 = FALSE OR ag.is_active = TRUE)
+		GROUP BY ag.id, ag.group_name, ag.description, ag.tags, ag.is_active,
+			ag.created_at, ag.updated_at, ag.created_by, ag.updated_by, ag.metadata
+		ORDER BY ag.group_name ASC;
 	`
 
 	rows, err := db.QueryContext(ctx, query, activeOnly)
@@ -495,7 +501,7 @@ func (r *RoutingRepository) ListAgentGroups(ctx context.Context, activeOnly bool
 		err := rows.Scan(
 			&group.ID, &group.GroupName, &group.Description, &groupTags, &group.IsActive,
 			&group.CreatedAt, &group.UpdatedAt, &group.CreatedBy, &group.UpdatedBy,
-			&metadataJSON,
+			&metadataJSON, &group.MemberCount, &group.AssignmentCount,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan agent group: %w", err)

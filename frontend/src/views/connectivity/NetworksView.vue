@@ -1,40 +1,79 @@
 <template>
   <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
-    <!-- Page Header -->
+    <!-- Modern Clean Header -->
     <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
-          <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Networks</h1>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Network catalog for routing architecture
-            </p>
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-cyan-600 rounded-lg flex items-center justify-center">
+                <GlobeAltIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  Connectivity
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Manage networks, routing templates, and agent assignments
+                </p>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- Sub Navigation -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-      <div class="max-w-7xl mx-auto px-6">
-        <nav class="flex space-x-8">
-          <router-link to="/connectivity/networks" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-blue-500 text-blue-600 dark:text-blue-400">
-            <GlobeAltIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Networks</span>
-          </router-link>
-          <router-link to="/connectivity/templates" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <MapIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Route Templates</span>
-          </router-link>
-          <router-link to="/connectivity/groups" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <ServerIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Agent Groups</span>
-          </router-link>
-          <router-link to="/connectivity/assignments" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <ArrowsRightLeftIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Assignments</span>
-          </router-link>
-        </nav>
+        <!-- Tabs -->
+        <div class="mt-6">
+          <nav class="flex space-x-8">
+            <router-link
+              to="/connectivity/networks"
+              :class="[
+                $route.path === '/connectivity/networks'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <GlobeAltIcon class="h-4 w-4" />
+              <span>Networks</span>
+            </router-link>
+            <router-link
+              to="/connectivity/templates"
+              :class="[
+                $route.path === '/connectivity/templates'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <MapIcon class="h-4 w-4" />
+              <span>Route Templates</span>
+            </router-link>
+            <router-link
+              to="/connectivity/groups"
+              :class="[
+                $route.path === '/connectivity/groups'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <ServerIcon class="h-4 w-4" />
+              <span>Agent Groups</span>
+            </router-link>
+            <router-link
+              to="/connectivity/assignments"
+              :class="[
+                $route.path === '/connectivity/assignments'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <ArrowsRightLeftIcon class="h-4 w-4" />
+              <span>Assignments</span>
+            </router-link>
+          </nav>
+        </div>
       </div>
     </div>
 
@@ -180,20 +219,20 @@
                   {{ network.is_active ? 'Active' : 'Inactive' }}
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
                 <button
                   @click="openEditModal(network)"
-                  class="inline-flex items-center text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                  class="text-blue-600 hover:text-blue-900 dark:text-blue-400"
+                  title="Edit network"
                 >
-                  <PencilIcon class="h-4 w-4 mr-1" />
-                  Edit
+                  <PencilIcon class="h-5 w-5" />
                 </button>
                 <button
                   @click="confirmDelete(network)"
-                  class="inline-flex items-center text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                  class="text-red-600 hover:text-red-900 dark:text-red-400"
+                  title="Delete network"
                 >
-                  <TrashIcon class="h-4 w-4 mr-1" />
-                  Delete
+                  <TrashIcon class="h-5 w-5" />
                 </button>
               </td>
             </tr>

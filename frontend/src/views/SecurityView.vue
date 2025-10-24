@@ -42,11 +42,12 @@
                 activeTab === tab.id
                   ? 'text-red-600 dark:text-red-400 font-semibold'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
-                'whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
                 activeTab === tab.id && 'bg-red-50 dark:bg-red-900/20'
               ]"
             >
-              {{ tab.name }}
+              <component :is="tab.icon" class="h-4 w-4" />
+              <span>{{ tab.name }}</span>
             </button>
           </nav>
         </div>
@@ -792,6 +793,9 @@
                 :key="alert.alert_id || alert.timestamp"
                 :alert="alert"
                 :banned-ips="decisions"
+                :get-geo-data="getGeoData"
+                :on-tooltip-show="showTooltip"
+                :on-tooltip-hide="hideTooltip"
                 @click="selectedSuricataAlert = alert"
                 @details="selectedSuricataAlert = alert"
                 @ban="handleBanFromAlert"
@@ -1738,7 +1742,11 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   TrashIcon,
-  ShieldExclamationIcon
+  ShieldExclamationIcon,
+  ChartBarIcon,
+  ChartPieIcon,
+  CheckCircleIcon,
+  GlobeAltIcon
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
@@ -2049,16 +2057,16 @@ const selectedDurationOption = computed(() => {
 // Security tabs with conditional Geo tab
 const securityTabs = computed(() => {
   const tabs = [
-    { id: 'metrics', name: 'Metrics' },
-    { id: 'bans', name: 'Bans' },
-    { id: 'intrusion', name: 'Intrusion' },
-    { id: 'analytics', name: 'Analytics' },
-    { id: 'whitelist', name: 'Whitelist' }
+    { id: 'metrics', name: 'Metrics', icon: ChartBarIcon },
+    { id: 'bans', name: 'Bans', icon: ShieldExclamationIcon },
+    { id: 'intrusion', name: 'Intrusion', icon: ExclamationTriangleIcon },
+    { id: 'analytics', name: 'Analytics', icon: ChartPieIcon },
+    { id: 'whitelist', name: 'Whitelist', icon: CheckCircleIcon }
   ]
 
   // Only show Geo tab if geolocation database is installed
   if (geolocationAvailable.value) {
-    tabs.push({ id: 'geo', name: 'Geo' })
+    tabs.push({ id: 'geo', name: 'Geo', icon: GlobeAltIcon })
   }
 
   return tabs
@@ -2230,7 +2238,11 @@ const getGeoData = (ip) => {
 const performGeoLookups = async () => {
   if (!geolocationAvailable.value) return
 
-  const ips = [...new Set(decisions.value.map(d => d.ip_address).filter(Boolean))]
+  // Collect IPs from both decisions and Suricata alerts
+  const decisionIps = decisions.value.map(d => d.ip_address).filter(Boolean)
+  const suricataIps = suricataAlerts.value.map(a => a.src_ip).filter(Boolean)
+  const ips = [...new Set([...decisionIps, ...suricataIps])]
+
   if (ips.length === 0) return
 
   try {

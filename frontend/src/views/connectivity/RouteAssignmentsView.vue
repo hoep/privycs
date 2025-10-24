@@ -1,14 +1,23 @@
 <template>
   <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
-    <!-- Page Header -->
+    <!-- Modern Clean Header -->
     <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
       <div class="max-w-7xl mx-auto px-6 py-6">
         <div class="flex items-center justify-between">
-          <div>
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Route Assignments</h1>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Manage which route templates are assigned to agents and groups
-            </p>
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-cyan-600 rounded-lg flex items-center justify-center">
+                <GlobeAltIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  Connectivity
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Manage networks, routing templates, and agent assignments
+                </p>
+              </div>
+            </div>
           </div>
           <button
             @click="openCreateModal"
@@ -18,30 +27,60 @@
             Create Assignment
           </button>
         </div>
-      </div>
-    </div>
 
-    <!-- Sub Navigation -->
-    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
-      <div class="max-w-7xl mx-auto px-6">
-        <nav class="flex space-x-8">
-          <router-link to="/connectivity/networks" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <GlobeAltIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Networks</span>
-          </router-link>
-          <router-link to="/connectivity/templates" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <MapIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Route Templates</span>
-          </router-link>
-          <router-link to="/connectivity/groups" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300">
-            <ServerIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Agent Groups</span>
-          </router-link>
-          <router-link to="/connectivity/assignments" class="flex items-center space-x-2 py-4 px-1 border-b-2 border-blue-500 text-blue-600 dark:text-blue-400">
-            <ArrowsRightLeftIcon class="h-5 w-5" />
-            <span class="font-medium text-sm">Assignments</span>
-          </router-link>
-        </nav>
+        <!-- Tabs -->
+        <div class="mt-6">
+          <nav class="flex space-x-8">
+            <router-link
+              to="/connectivity/networks"
+              :class="[
+                $route.path === '/connectivity/networks'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <GlobeAltIcon class="h-4 w-4" />
+              <span>Networks</span>
+            </router-link>
+            <router-link
+              to="/connectivity/templates"
+              :class="[
+                $route.path === '/connectivity/templates'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <MapIcon class="h-4 w-4" />
+              <span>Route Templates</span>
+            </router-link>
+            <router-link
+              to="/connectivity/groups"
+              :class="[
+                $route.path === '/connectivity/groups'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <ServerIcon class="h-4 w-4" />
+              <span>Agent Groups</span>
+            </router-link>
+            <router-link
+              to="/connectivity/assignments"
+              :class="[
+                $route.path === '/connectivity/assignments'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <ArrowsRightLeftIcon class="h-4 w-4" />
+              <span>Assignments</span>
+            </router-link>
+          </nav>
+        </div>
       </div>
     </div>
 
@@ -201,7 +240,7 @@
                     assignment.target_type === 'agent' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' :
                     'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300'
                   ]">
-                    {{ assignment.target_type === 'agent' ? 'Agent' : 'Group' }}
+                    {{ assignment.target_type === 'agent' ? 'Server/Agent' : 'Group' }}
                   </span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
@@ -220,9 +259,16 @@
                   {{ formatDate(assignment.created_at) }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                  <button @click="toggleAssignment(assignment.id, !assignment.enabled)" :class="assignment.enabled ? 'text-amber-600 hover:text-amber-900' : 'text-green-600 hover:text-green-900'">
-                    <span v-if="assignment.enabled">Disable</span>
-                    <span v-else>Enable</span>
+                  <button @click="openEditModal(assignment)" class="text-blue-600 hover:text-blue-900 dark:text-blue-400">
+                    <PencilIcon class="h-5 w-5" />
+                  </button>
+                  <button
+                    @click="toggleAssignment(assignment.id, !assignment.enabled)"
+                    :class="assignment.enabled ? 'text-amber-600 hover:text-amber-900 dark:text-amber-400' : 'text-green-600 hover:text-green-900 dark:text-green-400'"
+                    :title="assignment.enabled ? 'Disable assignment' : 'Enable assignment'"
+                  >
+                    <PauseCircleIcon v-if="assignment.enabled" class="h-5 w-5" />
+                    <PlayCircleIcon v-else class="h-5 w-5" />
                   </button>
                   <button @click="confirmDelete(assignment)" class="text-red-600 hover:text-red-900 dark:text-red-400">
                     <TrashIcon class="h-5 w-5" />
@@ -263,7 +309,7 @@
             >
               <DialogPanel class="w-full max-w-2xl transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
                 <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
-                  Create Route Assignment
+                  {{ isEditMode ? 'Edit Route Assignment' : 'Create Route Assignment' }}
                 </DialogTitle>
 
                 <form @submit.prevent="handleSubmit" class="mt-6 space-y-4">
@@ -312,7 +358,7 @@
                       <div class="relative w-full">
                         <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-blue-500">
                           <span :class="formData.target_type ? '' : 'text-gray-500 dark:text-gray-400'">
-                            {{ formData.target_type === 'agent' ? 'Single Agent' : formData.target_type === 'agent_group' ? 'Agent Group' : 'Select type...' }}
+                            {{ formData.target_type === 'agent' ? 'Single Server/Agent' : formData.target_type === 'agent_group' ? 'Agent Group' : 'Select type...' }}
                           </span>
                           <ChevronDownIcon class="-mr-1 size-5 text-gray-500 dark:text-gray-400" />
                         </ListboxButton>
@@ -328,7 +374,7 @@
                             <ListboxOption value="agent" v-slot="{ active, selected }">
                               <div :class="[active ? 'bg-gray-100 dark:bg-gray-700' : '', 'cursor-pointer select-none relative py-2 pl-3 pr-9']">
                                 <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                  Single Agent
+                                  Single Server/Agent
                                 </span>
                                 <CheckIcon v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-3 h-5 w-5 text-blue-600 dark:text-blue-400" />
                               </div>
@@ -385,7 +431,7 @@
 
                   <div v-else-if="formData.target_type === 'agent'">
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Agent <span class="text-red-500">*</span>
+                      Server/Agent <span class="text-red-500">*</span>
                     </label>
                     <Listbox v-model="formData.target_agent_id">
                       <div class="relative w-full">
@@ -462,7 +508,7 @@
                       class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowPathIcon v-if="isSaving" class="h-4 w-4 mr-2 animate-spin" />
-                      {{ isSaving ? 'Creating...' : 'Create Assignment' }}
+                      {{ isSaving ? (isEditMode ? 'Updating...' : 'Creating...') : (isEditMode ? 'Update Assignment' : 'Create Assignment') }}
                     </button>
                   </div>
                 </form>
@@ -488,6 +534,7 @@ import {
   type RouteTemplate,
   type AgentGroup
 } from '@/services/routingApi'
+import { apiRequest } from '@/config/api'
 import {
   Dialog,
   DialogPanel,
@@ -499,7 +546,7 @@ import {
   ListboxOptions,
   ListboxOption
 } from '@headlessui/vue'
-import { PlusIcon, ArrowPathIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, ArrowPathIcon, TrashIcon, PencilIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, PauseCircleIcon, PlayCircleIcon } from '@heroicons/vue/24/outline'
 
 interface RouteAssignmentExtended extends RouteAssignment {
   template_name?: string
@@ -518,6 +565,8 @@ const availableAgents = ref<Agent[]>([])
 const loading = ref(false)
 const isSaving = ref(false)
 const isModalOpen = ref(false)
+const isEditMode = ref(false)
+const editingAssignmentId = ref<string | null>(null)
 
 const filters = ref({
   templateId: null as string | null,
@@ -573,7 +622,27 @@ const isFormValid = computed(() => {
 async function loadAssignments() {
   loading.value = true
   try {
-    assignments.value = await listRouteAssignments()
+    const rawAssignments = await listRouteAssignments()
+
+    // Enrich assignments with template names and target names
+    assignments.value = rawAssignments.map((assignment: RouteAssignment) => {
+      const template = templates.value.find(t => t.id === assignment.route_template_id)
+      let targetName = 'Unknown'
+
+      if (assignment.target_type === 'agent') {
+        const agent = availableAgents.value.find(a => a.id === assignment.agent_id)
+        targetName = agent?.name || assignment.agent_id || 'Unknown Agent'
+      } else if (assignment.target_type === 'agent_group') {
+        const group = groups.value.find(g => g.id === assignment.agent_group_id)
+        targetName = group?.group_name || 'Unknown Group'
+      }
+
+      return {
+        ...assignment,
+        template_name: template?.template_name || 'Unknown Template',
+        target_name: targetName
+      } as RouteAssignmentExtended
+    })
   } catch (error) {
     console.error('Failed to load assignments:', error)
   } finally {
@@ -599,15 +668,25 @@ async function loadGroups() {
 
 async function loadAvailableAgents() {
   try {
-    // TODO: Replace with actual agents API when available
+    // Add Gateway/Server as first option for local routing
     availableAgents.value = [
-      { id: '1', name: 'agent-prod-01' },
-      { id: '2', name: 'agent-prod-02' },
-      { id: '3', name: 'agent-dev-01' },
-      { id: '4', name: 'agent-staging-01' }
+      { id: 'gateway', name: 'Gateway (Local Server)' }
     ]
+
+    // Load real agents from database
+    const agentsData = await apiRequest('/api/agents', 'GET')
+    const agents = agentsData.map((agent: any) => ({
+      id: agent.id,
+      name: agent.id
+    }))
+
+    availableAgents.value = [...availableAgents.value, ...agents]
   } catch (error) {
     console.error('Failed to load agents:', error)
+    // Keep Gateway option even if agent loading fails
+    availableAgents.value = [
+      { id: 'gateway', name: 'Gateway (Local Server)' }
+    ]
   }
 }
 
@@ -616,6 +695,8 @@ function applyFilters() {
 }
 
 function openCreateModal() {
+  isEditMode.value = false
+  editingAssignmentId.value = null
   formData.value = {
     route_template_id: '',
     target_type: '',
@@ -627,8 +708,24 @@ function openCreateModal() {
   isModalOpen.value = true
 }
 
+function openEditModal(assignment: RouteAssignmentExtended) {
+  isEditMode.value = true
+  editingAssignmentId.value = assignment.id
+  formData.value = {
+    route_template_id: assignment.route_template_id,
+    target_type: assignment.target_type as 'agent' | 'agent_group',
+    target_agent_id: assignment.agent_id || '',
+    target_agent_group_id: assignment.agent_group_id || '',
+    priority: 100,
+    is_enabled: assignment.enabled
+  }
+  isModalOpen.value = true
+}
+
 function closeModal() {
   isModalOpen.value = false
+  isEditMode.value = false
+  editingAssignmentId.value = null
 }
 
 async function handleSubmit() {
@@ -639,18 +736,22 @@ async function handleSubmit() {
     const payload: Partial<RouteAssignment> = {
       route_template_id: formData.value.route_template_id,
       target_type: formData.value.target_type as 'agent' | 'agent_group',
-      target_agent_id: formData.value.target_type === 'agent' ? formData.value.target_agent_id : null,
-      target_agent_group_id: formData.value.target_type === 'agent_group' ? formData.value.target_agent_group_id : null,
-      priority: formData.value.priority,
-      is_enabled: formData.value.is_enabled
+      agent_id: formData.value.target_type === 'agent' ? formData.value.target_agent_id : null,
+      agent_group_id: formData.value.target_type === 'agent_group' ? formData.value.target_agent_group_id : null,
+      enabled: formData.value.is_enabled
     }
 
-    await createRouteAssignment(payload)
+    if (isEditMode.value && editingAssignmentId.value) {
+      await updateRouteAssignment(editingAssignmentId.value, payload)
+    } else {
+      await createRouteAssignment(payload)
+    }
+
     await loadAssignments()
     closeModal()
   } catch (error) {
-    console.error('Failed to create assignment:', error)
-    alert('Failed to create assignment. Please check the console for details.')
+    console.error('Failed to save assignment:', error)
+    alert('Failed to save assignment. Please check the console for details.')
   } finally {
     isSaving.value = false
   }
@@ -682,10 +783,14 @@ function formatDate(date: string): string {
   return new Date(date).toLocaleDateString()
 }
 
-onMounted(() => {
-  loadAssignments()
-  loadTemplates()
-  loadGroups()
-  loadAvailableAgents()
+onMounted(async () => {
+  // Load templates, groups, and agents first (needed for enrichment)
+  await Promise.all([
+    loadTemplates(),
+    loadGroups(),
+    loadAvailableAgents()
+  ])
+  // Then load assignments with enriched data
+  await loadAssignments()
 })
 </script>

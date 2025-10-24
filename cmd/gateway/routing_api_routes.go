@@ -34,7 +34,7 @@ import (
 //   - Audit logging for all mutations
 
 // RegisterRoutingAPIRoutes registers all routing-related API routes
-func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository, authMiddleware func(http.HandlerFunc) http.HandlerFunc) {
+func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository, gateway *Gateway, authMiddleware func(http.HandlerFunc) http.HandlerFunc) {
 	// Base path for routing API
 	routingRouter := router.PathPrefix("/api/v1/routing").Subrouter()
 
@@ -156,27 +156,27 @@ func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository
 
 	// Create new route assignment
 	routingRouter.HandleFunc("/assignments", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleCreateRouteAssignment(w, r, routingRepo)
+		handleCreateRouteAssignment(w, r, routingRepo, gateway)
 	})).Methods("POST")
 
 	// Update route assignment
 	routingRouter.HandleFunc("/assignments/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleUpdateRouteAssignment(w, r, routingRepo)
+		handleUpdateRouteAssignment(w, r, routingRepo, gateway)
 	})).Methods("PUT")
 
 	// Enable route assignment
 	routingRouter.HandleFunc("/assignments/{id}/enable", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleEnableRouteAssignment(w, r, routingRepo)
+		handleEnableRouteAssignment(w, r, routingRepo, gateway)
 	})).Methods("POST")
 
 	// Disable route assignment
 	routingRouter.HandleFunc("/assignments/{id}/disable", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleDisableRouteAssignment(w, r, routingRepo)
+		handleDisableRouteAssignment(w, r, routingRepo, gateway)
 	})).Methods("POST")
 
 	// Delete route assignment
 	routingRouter.HandleFunc("/assignments/{id}", authMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		handleDeleteRouteAssignment(w, r, routingRepo)
+		handleDeleteRouteAssignment(w, r, routingRepo, gateway)
 	})).Methods("DELETE")
 
 	// ============================================================================

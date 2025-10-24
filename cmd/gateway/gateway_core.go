@@ -19,6 +19,15 @@ func (g *Gateway) Start() error {
 	// Start CrowdSec decisions expiration background task
 	go g.ExpireDecisionsPeriodically()
 
+	// Apply gateway local routing on startup
+	go func() {
+		if err := g.applyGatewayRouting("gateway"); err != nil {
+			log.Printf("[Gateway] Failed to apply local routes on startup: %v", err)
+		} else {
+			log.Printf("[Gateway] Successfully applied local routes on startup")
+		}
+	}()
+
 	router := mux.NewRouter()
 
 	// Create authentication middleware

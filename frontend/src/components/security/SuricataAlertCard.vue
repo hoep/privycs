@@ -29,8 +29,19 @@
         <div class="mt-1 flex items-center flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
           <div class="flex items-center">
             <span class="font-medium">Source:</span>
-            <span class="ml-1">{{ alert.src_ip }}</span>
-            <span v-if="alert.src_port" class="ml-0.5">:{{ alert.src_port }}</span>
+            <div
+              class="ml-1 inline-flex items-center space-x-1 cursor-pointer rounded px-1 py-0.5 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+              @mouseenter="handleTooltipShow($event, alert.src_ip)"
+              @mouseleave="handleTooltipHide"
+            >
+              <FlagIcon
+                v-if="getGeoData && getGeoData(alert.src_ip)"
+                :country-code="getGeoData(alert.src_ip)?.country_code"
+                size="sm"
+              />
+              <span>{{ alert.src_ip }}</span>
+              <span v-if="alert.src_port">:{{ alert.src_port }}</span>
+            </div>
           </div>
           <span class="text-gray-300 dark:text-gray-600">→</span>
           <div class="flex items-center">
@@ -107,6 +118,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { formatCategory as formatCategoryHelper } from '@/services/suricataApi'
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
 
 export default {
   name: 'SuricataAlertCard',
@@ -117,7 +129,8 @@ export default {
     ShieldExclamationIcon,
     ChevronRightIcon,
     CheckBadgeIcon,
-    ThreatCategoryBadge
+    ThreatCategoryBadge,
+    FlagIcon
   },
   props: {
     alert: {
@@ -127,6 +140,18 @@ export default {
     bannedIps: {
       type: Array,
       default: () => []
+    },
+    getGeoData: {
+      type: Function,
+      default: null
+    },
+    onTooltipShow: {
+      type: Function,
+      default: null
+    },
+    onTooltipHide: {
+      type: Function,
+      default: null
     }
   },
   emits: ['click', 'ban', 'details'],
@@ -213,13 +238,27 @@ export default {
       return false
     })
 
+    const handleTooltipShow = (event, ip) => {
+      if (props.onTooltipShow) {
+        props.onTooltipShow(event, ip)
+      }
+    }
+
+    const handleTooltipHide = () => {
+      if (props.onTooltipHide) {
+        props.onTooltipHide()
+      }
+    }
+
     return {
       severityLabel,
       severityClasses,
       severityIcon,
       formatTime,
       formatCategory,
-      isIpBanned
+      isIpBanned,
+      handleTooltipShow,
+      handleTooltipHide
     }
   }
 }

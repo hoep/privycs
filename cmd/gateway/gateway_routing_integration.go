@@ -20,7 +20,7 @@ func (g *Gateway) registerRoutingAPIRoutes(router *mux.Router, authMiddleware *A
 		return authMiddleware.RequireAuthentication(h)
 	}
 
-	RegisterRoutingAPIRoutes(router, routingRepo, authFunc)
+	RegisterRoutingAPIRoutes(router, routingRepo, g, authFunc)
 
 	logger.Info("Routing Architecture API initialized with %d endpoints", 21)
 }
