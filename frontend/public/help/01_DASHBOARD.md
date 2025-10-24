@@ -1,21 +1,21 @@
-# Dashboard verstehen
+# Understanding the Dashboard
 
-## Was ist das Dashboard?
+## What is the Dashboard?
 
-Das Dashboard ist Ihre zentrale Kommandozentrale für Privycs. Es zeigt Ihnen auf einen Blick:
+The Dashboard is your central command center for Privycs. It shows you at a glance:
 
-- **System Health**: Ist alles ok oder gibt es Probleme?
-- **Statistiken**: Wie viele Server, Clients, wie viel Traffic?
-- **Echtzeit-Daten**: Live-Updates alle 30 Sekunden
-- **Aktuelle Warnungen**: Sicherheitsbedrohungen der letzten Stunden
+- **System Health**: Is everything okay or are there problems?
+- **Statistics**: How many servers, clients, how much traffic?
+- **Real-time Data**: Live updates every 30 seconds
+- **Current Warnings**: Security threats from the last few hours
 
-**Wo finde ich das?** Klicken Sie in der linken Seitenleiste auf "Dashboard" (Haus-Symbol) oder gehen Sie zu `/dashboard`
+**Where do I find it?** Click "Dashboard" (house icon) in the left sidebar or go to `/dashboard`
 
-**Warum ist das wichtig?** Das Dashboard ist wie ein Auto-Armaturenbrett - ein Blick zeigt Ihnen, ob Sie weiterfahren können oder ob Sie anhalten und nachschauen müssen.
+**Why is this important?** The Dashboard is like a car dashboard - one look tells you whether you can continue or need to stop and check.
 
 ---
 
-## Dashboard-Layout
+## Dashboard Layout
 
 ```
 ┌────────────────────────────────────────────────────────────┐
@@ -30,12 +30,12 @@ Das Dashboard ist Ihre zentrale Kommandozentrale für Privycs. Es zeigt Ihnen au
 │                                                            │
 │  ┌──────────────────────────────────────────────────────┐ │
 │  │        Bandwidth Traffic (Last 24h)                  │ │
-│  │  [Live-Diagramm mit Traffic RX/TX]                   │ │
+│  │  [Live diagram with Traffic RX/TX]                   │ │
 │  └──────────────────────────────────────────────────────┘ │
 │                                                            │
 │  ┌──────────────────────────────────────────────────────┐ │
 │  │        Recent Security Alerts                        │ │
-│  │  [Liste der letzten Alerts]                          │ │
+│  │  [List of recent alerts]                             │ │
 │  └──────────────────────────────────────────────────────┘ │
 │                                                            │
 └────────────────────────────────────────────────────────────┘
@@ -43,13 +43,13 @@ Das Dashboard ist Ihre zentrale Kommandozentrale für Privycs. Es zeigt Ihnen au
 
 ---
 
-## Die vier Haupt-Statistik-Karten
+## The Four Main Statistics Cards
 
-### 1. Servers (Blau)
+### 1. Servers (Blue)
 
 ```
 ┌─────────────────────────┐
-│ 🖥️ Servers              │
+│ Servers                 │
 │                         │
 │       3                 │
 │                         │
@@ -57,32 +57,32 @@ Das Dashboard ist Ihre zentrale Kommandozentrale für Privycs. Es zeigt Ihnen au
 └─────────────────────────┘
 ```
 
-**Was zeigt die Karte?**
-- **Große Zahl (3)**: Anzahl verbundener Server/Agents
-- **Trend (↑ +1)**: Veränderung zur Vorwoche
-- **Farbe**: Blauer Gradient
+**What does the card show?**
+- **Large number (3)**: Number of connected servers/agents
+- **Trend (↑ +1)**: Change from previous week
+- **Color**: Blue gradient
 
-**Was bedeutet das?**
-- **3 Server**: Sie haben 3 Linux-Server mit Privycs-Agent verbunden
-- **↑ +1**: Diese Woche ein Server dazugekommen
-- **↓ -1**: Diese Woche ein Server entfernt oder offline
+**What does it mean?**
+- **3 Servers**: You have 3 Linux servers with Privycs agent connected
+- **↑ +1**: One server added this week
+- **↓ -1**: One server removed or offline this week
 
-**Warum ist das wichtig?**
-Wenn die Anzahl plötzlich sinkt, ist ein Server offline gegangen. Prüfen Sie dann:
-→ Servers (Seitenleiste) → Status der Server checken
+**Why is this important?**
+If the number suddenly drops, a server went offline. Then check:
+→ Servers (sidebar) → Check server status
 
-**Farbbedeutung:**
-- **Blau**: Neutral, normale Information
-- **Trend Grün**: Positive Entwicklung (mehr Server)
-- **Trend Rot**: Negative Entwicklung (weniger Server)
+**Color meaning:**
+- **Blue**: Neutral, normal information
+- **Trend Green**: Positive development (more servers)
+- **Trend Red**: Negative development (fewer servers)
 
 ---
 
-### 2. Bandwidth (Grün)
+### 2. Bandwidth (Green)
 
 ```
 ┌─────────────────────────┐
-│ 📊 Bandwidth            │
+│ Bandwidth               │
 │                         │
 │  ↓ RX        ↑ TX      │
 │  22.5 MB/s   22.5 MB/s │
@@ -91,36 +91,36 @@ Wenn die Anzahl plötzlich sinkt, ist ein Server offline gegangen. Prüfen Sie d
 └─────────────────────────┘
 ```
 
-**Was zeigt die Karte?**
-- **RX (Receive/Download)**: Daten, die vom Internet zum VPN kommen
-- **TX (Transmit/Upload)**: Daten, die vom VPN ins Internet gehen
-- **Trend**: Veränderung der Bandbreiten-Nutzung
+**What does the card show?**
+- **RX (Receive/Download)**: Data coming from the internet to the VPN
+- **TX (Transmit/Upload)**: Data going from the VPN to the internet
+- **Trend**: Change in bandwidth usage
 
-**Was bedeuten die Werte?**
-- **22.5 MB/s RX**: Pro Sekunde werden 22.5 Megabytes heruntergeladen
-- **22.5 MB/s TX**: Pro Sekunde werden 22.5 Megabytes hochgeladen
-- **+12% usage**: 12% mehr Traffic als in der Vorwoche
+**What do the values mean?**
+- **22.5 MB/s RX**: 22.5 megabytes are downloaded per second
+- **22.5 MB/s TX**: 22.5 megabytes are uploaded per second
+- **+12% usage**: 12% more traffic than previous week
 
-**Typische Werte:**
-- **Wenig Traffic**: 1-10 MB/s (normale Büro-Nutzung)
-- **Mittlerer Traffic**: 10-50 MB/s (mehrere aktive Benutzer)
-- **Hoher Traffic**: 50-500 MB/s (Video-Konferenzen, Downloads)
-- **Sehr hoher Traffic**: 500+ MB/s (Daten-Backups, Server-Replikation)
+**Typical values:**
+- **Low traffic**: 1-10 MB/s (normal office use)
+- **Medium traffic**: 10-50 MB/s (multiple active users)
+- **High traffic**: 50-500 MB/s (video conferences, downloads)
+- **Very high traffic**: 500+ MB/s (data backups, server replication)
 
-**Warum ist das wichtig?**
-- **Plötzlich hoher Traffic**: Eventuell ungewöhnliche Aktivität → prüfen
-- **Kein Traffic**: Keine Clients verbunden oder Problem
-- **Ungleiche RX/TX**: Normal bei Web-Browsing (mehr Download als Upload)
+**Why is this important?**
+- **Suddenly high traffic**: Possibly unusual activity → check
+- **No traffic**: No clients connected or problem
+- **Unequal RX/TX**: Normal for web browsing (more download than upload)
 
-**Tipp:** Klicken Sie auf die Karte für detaillierte Bandwidth-Statistiken pro Server und Interface.
+**Tip:** Click on the card for detailed bandwidth statistics per server and interface.
 
 ---
 
-### 3. System Health (Orange/Gelb)
+### 3. System Health (Orange/Yellow)
 
 ```
 ┌─────────────────────────┐
-│ ⚡ System Health        │
+│ System Health           │
 │                         │
 │ ✓ CPU: 35%             │
 │ ✓ RAM: 8.9%            │
@@ -132,129 +132,129 @@ Wenn die Anzahl plötzlich sinkt, ist ein Server offline gegangen. Prüfen Sie d
 └─────────────────────────┘
 ```
 
-**Was zeigt die Karte?**
+**What does the card show?**
 
-System Health ist ein Gesundheitscheck Ihres gesamten VPN-Systems. Es zeigt 5 wichtige Kriterien:
+System Health is a health check of your entire VPN system. It shows 5 important criteria:
 
-#### 1. CPU Usage (CPU-Auslastung)
+#### 1. CPU Usage
 
-**Was ist das?** Wie viel Prozessor-Power wird gerade benutzt.
+**What is it?** How much processor power is currently being used.
 
-**Bewertung:**
-- ✅ **Grün (0-70%)**: Alles ok, genug Rechenleistung frei
-- ⚠️ **Gelb (70-85%)**: Erhöhte Last, System unter Belastung
-- ⚠️ **Orange (85-95%)**: Hohe Last, Performance-Einbußen möglich
-- ❌ **Rot (95-100%)**: Kritisch, System überlastet
+**Rating:**
+- ✅ **Green (0-70%)**: Everything ok, enough computing power available
+- ⚠️ **Yellow (70-85%)**: Increased load, system under stress
+- ⚠️ **Orange (85-95%)**: High load, performance degradation possible
+- ❌ **Red (95-100%)**: Critical, system overloaded
 
-**Beispiel:**
+**Example:**
 ```
-✓ CPU: 35%  ← Grün, alles ok
-```
-
-**Was tun bei Rot?**
-1. Zu viele Clients verbunden? → Peers prüfen
-2. Angriff im Gange? → Security/Alerts prüfen
-3. Server zu klein? → Mehr RAM/CPU notwendig
-
-#### 2. RAM Usage (Arbeitsspeicher-Auslastung)
-
-**Was ist das?** Wie viel Arbeitsspeicher wird benutzt.
-
-**Bewertung:**
-- ✅ **Grün (0-70%)**: Ausreichend RAM verfügbar
-- ⚠️ **Gelb (70-85%)**: RAM wird knapp
-- ⚠️ **Orange (85-95%)**: Sehr wenig RAM frei
-- ❌ **Rot (95-100%)**: Kritisch, System kann abstürzen
-
-**Beispiel:**
-```
-✓ RAM: 8.9%  ← Grün, nur 8.9% von 16GB benutzt
+✓ CPU: 35%  ← Green, everything ok
 ```
 
-**Was tun bei Rot?**
-1. Server neustarten (kurzfristig)
-2. Mehr RAM installieren (langfristig)
-3. Weniger Dienste auf dem Server laufen lassen
+**What to do when red?**
+1. Too many clients connected? → Check peers
+2. Attack in progress? → Check Security/Alerts
+3. Server too small? → More RAM/CPU needed
 
-#### 3. Disk Usage (Festplatten-Auslastung)
+#### 2. RAM Usage
 
-**Was ist das?** Wie voll ist die Festplatte.
+**What is it?** How much memory is being used.
 
-**Bewertung:**
-- ✅ **Grün (0-70%)**: Genug Speicherplatz
-- ⚠️ **Gelb (70-85%)**: Speicherplatz wird knapp
-- ⚠️ **Orange (85-95%)**: Kritisch, bald voll
-- ❌ **Rot (95-100%)**: Festplatte fast voll, System kann hängen
+**Rating:**
+- ✅ **Green (0-70%)**: Sufficient RAM available
+- ⚠️ **Yellow (70-85%)**: RAM getting tight
+- ⚠️ **Orange (85-95%)**: Very little RAM free
+- ❌ **Red (95-100%)**: Critical, system may crash
 
-**Beispiel:**
+**Example:**
 ```
-✓ Disk: 45%  ← Grün, noch 55% frei
-```
-
-**Was tun bei Rot?**
-1. Alte Log-Dateien löschen
-2. Nicht benötigte Dateien entfernen
-3. Größere Festplatte installieren
-
-#### 4. Uptime (Betriebszeit)
-
-**Was ist das?** Wie lange läuft der Server ohne Neustart.
-
-**Bewertung:**
-- ⚠️ **Gelb (< 7 Tage)**: Kürzlich neugestartet (nicht unbedingt schlecht)
-- ✅ **Grün (7-90 Tage)**: Stabil, läuft gut
-- ⚠️ **Orange (> 90 Tage)**: Sehr lange ohne Neustart (Updates installieren!)
-
-**Beispiel:**
-```
-⚠ Uptime: 2d  ← Gelb, vor 2 Tagen neugestartet
-✓ Uptime: 45d ← Grün, läuft seit 45 Tagen stabil
+✓ RAM: 8.9%  ← Green, only 8.9% of 16GB used
 ```
 
-**Warum ist das wichtig?**
-- **Sehr kurz (Minuten/Stunden)**: Server ist gerade abgestürzt oder wurde neugestartet
-- **Sehr lang (> 3 Monate)**: Kernel-Updates wurden nicht eingespielt (Sicherheitsrisiko!)
+**What to do when red?**
+1. Restart server (short-term)
+2. Install more RAM (long-term)
+3. Run fewer services on the server
 
-**Tipp:** Planen Sie alle 1-3 Monate einen Wartungs-Neustart für Updates.
+#### 3. Disk Usage
 
-#### 5. Services (Dienste-Status)
+**What is it?** How full is the hard drive.
 
-**Was ist das?** Laufen alle wichtigen VPN-Dienste?
+**Rating:**
+- ✅ **Green (0-70%)**: Enough storage space
+- ⚠️ **Yellow (70-85%)**: Storage space getting tight
+- ⚠️ **Orange (85-95%)**: Critical, soon full
+- ❌ **Red (95-100%)**: Disk almost full, system may hang
 
-**Bewertung:**
-- ✅ **Grün (All OK)**: WireGuard, CrowdSec, Suricata laufen
-- ❌ **Rot (Service Down)**: Mindestens ein Dienst ist offline
-
-**Beispiel:**
+**Example:**
 ```
-✓ Services: All OK  ← Alle Dienste laufen
-❌ Services: WireGuard Down  ← WireGuard ist offline!
-```
-
-**Was tun bei Rot?**
-1. Servers → [Server auswählen] → Overview → Service-Status prüfen
-2. Server neu starten (Button "Restart Services")
-3. Bei anhaltenden Problemen: Server-Logs prüfen
-
-**Gesamtbewertung:**
-
-Am unteren Rand der Karte sehen Sie:
-```
-4/5 checks passed  ← 4 von 5 Checks sind grün
+✓ Disk: 45%  ← Green, still 55% free
 ```
 
-**Bedeutung:**
-- **5/5**: Perfekt, alles grün ✅
-- **4/5**: Ein Problem, schauen Sie nach welches ⚠️
-- **3/5 oder weniger**: Mehrere Probleme, dringend prüfen ❌
+**What to do when red?**
+1. Delete old log files
+2. Remove unnecessary files
+3. Install larger hard drive
+
+#### 4. Uptime
+
+**What is it?** How long the server has been running without restart.
+
+**Rating:**
+- ⚠️ **Yellow (< 7 days)**: Recently restarted (not necessarily bad)
+- ✅ **Green (7-90 days)**: Stable, running well
+- ⚠️ **Orange (> 90 days)**: Very long without restart (install updates!)
+
+**Example:**
+```
+⚠ Uptime: 2d  ← Yellow, restarted 2 days ago
+✓ Uptime: 45d ← Green, running stable for 45 days
+```
+
+**Why is this important?**
+- **Very short (minutes/hours)**: Server just crashed or was restarted
+- **Very long (> 3 months)**: Kernel updates were not applied (security risk!)
+
+**Tip:** Plan a maintenance restart every 1-3 months for updates.
+
+#### 5. Services
+
+**What is it?** Are all important VPN services running?
+
+**Rating:**
+- ✅ **Green (All OK)**: WireGuard, CrowdSec, Suricata running
+- ❌ **Red (Service Down)**: At least one service is offline
+
+**Example:**
+```
+✓ Services: All OK  ← All services running
+❌ Services: WireGuard Down  ← WireGuard is offline!
+```
+
+**What to do when red?**
+1. Servers → [select server] → Overview → Check service status
+2. Restart server (Button "Restart Services")
+3. If problems persist: Check server logs
+
+**Overall rating:**
+
+At the bottom of the card you see:
+```
+4/5 checks passed  ← 4 out of 5 checks are green
+```
+
+**Meaning:**
+- **5/5**: Perfect, everything green ✅
+- **4/5**: One problem, see which one ⚠️
+- **3/5 or less**: Multiple problems, check urgently ❌
 
 ---
 
-### 4. Security (Lila/Violett)
+### 4. Security (Purple/Violet)
 
 ```
 ┌─────────────────────────┐
-│ 🛡️ Security            │
+│ Security                │
 │                         │
 │ Active Bans: 2         │
 │ Alerts (1h): 5         │
@@ -263,98 +263,98 @@ Am unteren Rand der Karte sehen Sie:
 └─────────────────────────┘
 ```
 
-**Was zeigt die Karte?**
-- **Active Bans**: Anzahl aktuell blockierter IP-Adressen
-- **Alerts (1h)**: Sicherheits-Alerts der letzten Stunde
-- **Trend**: Veränderung der Sicherheits-Lage
+**What does the card show?**
+- **Active Bans**: Number of currently blocked IP addresses
+- **Alerts (1h)**: Security alerts from the last hour
+- **Trend**: Change in security situation
 
-**Was bedeutet das?**
-- **2 Active Bans**: 2 IP-Adressen werden gerade blockiert (z.B. nach Login-Versuchen)
-- **5 Alerts**: In der letzten Stunde gab es 5 Sicherheitswarnungen
-- **↑ +2 bans today**: Heute 2 neue IPs blockiert
+**What does it mean?**
+- **2 Active Bans**: 2 IP addresses are currently being blocked (e.g., after login attempts)
+- **5 Alerts**: There were 5 security warnings in the last hour
+- **↑ +2 bans today**: 2 new IPs blocked today
 
-**Farbbedeutung:**
-- **Lila/Violett**: Sicherheits-relevante Information
-- **Trend Grün**: Mehr Bans = mehr Schutz (positiv in diesem Kontext)
-- **Trend Rot**: Weniger Bans = weniger Angriffe (ebenfalls positiv)
+**Color meaning:**
+- **Purple/Violet**: Security-relevant information
+- **Trend Green**: More bans = more protection (positive in this context)
+- **Trend Red**: Fewer bans = fewer attacks (also positive)
 
-**Warum ist das wichtig?**
+**Why is this important?**
 
-**Normale Situation:**
+**Normal situation:**
 ```
 Active Bans: 0-10
 Alerts (1h): 0-5
 ```
-→ Normales Internet-Hintergrundrauschen, einzelne Port-Scans
+→ Normal internet background noise, individual port scans
 
-**Erhöhte Aktivität:**
+**Increased activity:**
 ```
 Active Bans: 10-50
 Alerts (1h): 5-20
 ```
-→ Leichter Angriff oder automatisierte Scans, CrowdSec arbeitet
+→ Light attack or automated scans, CrowdSec is working
 
-**Angriff im Gange:**
+**Attack in progress:**
 ```
 Active Bans: 50+
 Alerts (1h): 20+
 ```
-→ Größerer Angriff, prüfen Sie:
-1. Security (Seitenleiste) → Top Attackers
-2. Alerts (Seitenleiste) → Filter nach letzter Stunde
-3. Eventuell Geo-Blocking aktivieren
+→ Larger attack, check:
+1. Security (sidebar) → Top Attackers
+2. Alerts (sidebar) → Filter by last hour
+3. Possibly activate geo-blocking
 
-**Tipp:** Klicken Sie auf die Karte, um direkt zur Security-Übersicht zu springen.
+**Tip:** Click on the card to jump directly to the security overview.
 
 ---
 
-## Live-Status Indikator
+## Live Status Indicator
 
-Oben rechts im Dashboard-Header sehen Sie:
+In the top right of the dashboard header you see:
 
 ```
 ● Live   [↻]
 ```
 
-### Live-Punkt (●)
+### Live Dot (●)
 
-**Grün pulsierend:**
-- WebSocket-Verbindung aktiv
-- Sie erhalten Echtzeit-Updates
-- Daten werden automatisch aktualisiert
+**Green pulsing:**
+- WebSocket connection active
+- You receive real-time updates
+- Data is automatically updated
 
-**Rot:**
-- WebSocket-Verbindung unterbrochen
-- Keine Echtzeit-Updates
-- Sie sehen möglicherweise veraltete Daten
+**Red:**
+- WebSocket connection interrupted
+- No real-time updates
+- You may be seeing outdated data
 
-**Was tun bei Rot?**
-1. Warten Sie 10 Sekunden (Reconnect-Versuch läuft automatisch)
-2. Wenn weiterhin rot: Seite neu laden (F5)
-3. Wenn immer noch rot: Backend-Server prüfen
+**What to do when red?**
+1. Wait 10 seconds (reconnect attempt runs automatically)
+2. If still red: Reload page (F5)
+3. If still red: Check backend server
 
-### Refresh-Button (↻)
+### Refresh Button (↻)
 
-**Was macht der Button?**
-Lädt alle Dashboard-Daten manuell neu.
+**What does the button do?**
+Manually reloads all dashboard data.
 
-**Wann nutzen?**
-- Nach großen Änderungen (Server hinzugefügt, Interface gelöscht)
-- Wenn Daten veraltet erscheinen
-- Nach längerer Inaktivität
+**When to use?**
+- After major changes (server added, interface deleted)
+- If data appears outdated
+- After prolonged inactivity
 
-**Tipp:** Normalerweise nicht nötig, da Live-Updates automatisch kommen.
+**Tip:** Usually not necessary, as live updates come automatically.
 
-**Während Refresh:**
-- Button zeigt rotierenden Pfeil (Animation)
-- Button ist ausgegraut (disabled)
-- Nach 2-5 Sekunden: Neue Daten geladen
+**During refresh:**
+- Button shows rotating arrow (animation)
+- Button is grayed out (disabled)
+- After 2-5 seconds: New data loaded
 
 ---
 
-## Bandwidth Traffic Diagramm
+## Bandwidth Traffic Diagram
 
-Unterhalb der 4 Statistik-Karten sehen Sie ein großes Live-Diagramm:
+Below the 4 statistics cards you see a large live diagram:
 
 ```
 ┌────────────────────────────────────────────────────────────┐
@@ -372,19 +372,19 @@ Unterhalb der 4 Statistik-Karten sehen Sie ein großes Live-Diagramm:
 └────────────────────────────────────────────────────────────┘
 ```
 
-### Was zeigt das Diagramm?
+### What does the diagram show?
 
-**Zeitraum:** Letzte 24 Stunden (von jetzt zurückgerechnet)
-**X-Achse (horizontal):** Zeit (0h = jetzt, 24h = vor 24 Stunden)
-**Y-Achse (vertikal):** Bandbreite in MB/s (Megabytes pro Sekunde)
+**Time period:** Last 24 hours (calculated back from now)
+**X-axis (horizontal):** Time (0h = now, 24h = 24 hours ago)
+**Y-axis (vertical):** Bandwidth in MB/s (megabytes per second)
 
-**Zwei Linien:**
-- **Blaue Linie**: RX (Receive/Download) - Daten zum VPN
-- **Grüne Linie**: TX (Transmit/Upload) - Daten vom VPN
+**Two lines:**
+- **Blue line**: RX (Receive/Download) - data to VPN
+- **Green line**: TX (Transmit/Upload) - data from VPN
 
-### Typische Muster erkennen
+### Recognizing typical patterns
 
-#### Muster 1: Büro-Arbeitszeit
+#### Pattern 1: Office working hours
 
 ```
 MB/s
@@ -395,18 +395,18 @@ MB/s
   0 ┴────────────────────────────
     8h      12h      18h     22h
 
-    Niedrig → Hoch → Niedrig
+    Low → High → Low
 ```
 
-**Bedeutung:**
-- **Morgens (8h)**: Traffic steigt (Mitarbeiter starten Arbeit)
-- **Mittags (12h-14h)**: Hoch (volle Auslastung)
-- **Abends (18h+)**: Sinkt (Feierabend)
-- **Nachts**: Minimal (nur automatische Backups)
+**Meaning:**
+- **Morning (8h)**: Traffic increases (employees start work)
+- **Noon (12h-14h)**: High (full utilization)
+- **Evening (18h+)**: Decreases (end of work day)
+- **Night**: Minimal (only automatic backups)
 
-**Das ist normal für:** Firmen-VPN mit Standard-Arbeitszeiten
+**This is normal for:** Corporate VPN with standard working hours
 
-#### Muster 2: Gleichbleibend hoch
+#### Pattern 2: Consistently high
 
 ```
 MB/s
@@ -418,15 +418,15 @@ MB/s
     0h      6h      12h     18h
 ```
 
-**Bedeutung:**
-- Konstant hoher Traffic 24/7
-- Server-zu-Server Verbindung
-- Backup-Jobs
-- Daten-Replikation
+**Meaning:**
+- Constant high traffic 24/7
+- Server-to-server connection
+- Backup jobs
+- Data replication
 
-**Das ist normal für:** Site-to-Site VPN zwischen Rechenzentren
+**This is normal for:** Site-to-site VPN between data centers
 
-#### Muster 3: Spitzen und Täler
+#### Pattern 3: Peaks and valleys
 
 ```
 MB/s
@@ -437,14 +437,14 @@ MB/s
   0 ┴────────────────────────────
 ```
 
-**Bedeutung:**
-- Unregelmäßige Nutzung
-- Mehrere Benutzer mit unterschiedlichen Arbeitszeiten
-- Gelegentliche große Downloads/Uploads
+**Meaning:**
+- Irregular usage
+- Multiple users with different working hours
+- Occasional large downloads/uploads
 
-**Das ist normal für:** VPN mit internationalen Benutzern oder Home-Office
+**This is normal for:** VPN with international users or home office
 
-#### Muster 4: Plötzliche Spitze
+#### Pattern 4: Sudden spike
 
 ```
 MB/s
@@ -455,67 +455,67 @@ MB/s
   0 ┴────────────────────────────
 ```
 
-**Bedeutung:**
-- Großer Download/Upload
-- Backup-Job
-- Daten-Synchronisation
+**Meaning:**
+- Large download/upload
+- Backup job
+- Data synchronization
 
-**Was tun?**
-1. Prüfen: Servers → [Server wählen] → Monitoring → Bandwidth Details
-2. Nachsehen: Welcher Peer/Client verursacht Traffic?
-3. Wenn unbekannt: Security/Alerts prüfen
+**What to do?**
+1. Check: Servers → [select server] → Monitoring → Bandwidth Details
+2. Look: Which peer/client is causing traffic?
+3. If unknown: Check Security/Alerts
 
-**Achtung:** Wenn Spitze sehr hoch und unerwartet:
-→ Könnte Daten-Exfiltration sein (Angreifer lädt Daten herunter)
-→ Security Center und Alerts prüfen!
+**Warning:** If spike is very high and unexpected:
+→ Could be data exfiltration (attacker downloading data)
+→ Check Security Center and Alerts!
 
-### Wie lese ich das Diagramm?
+### How do I read the diagram?
 
-**Beispiel-Szenario:**
+**Example scenario:**
 
-Sie sehen aktuell:
+You currently see:
 ```
-RX: 45 MB/s (blau)
-TX: 15 MB/s (grün)
+RX: 45 MB/s (blue)
+TX: 15 MB/s (green)
 ```
 
-**Was bedeutet das?**
-- **RX höher als TX**: Benutzer laden mehr herunter als hoch (normal beim Surfen, Video-Streaming)
-- **45 MB/s RX**: Zum Beispiel 3 Benutzer schauen je ein HD-Video (15 MB/s pro Stream)
-- **15 MB/s TX**: E-Mails senden, kleine Uploads
+**What does it mean?**
+- **RX higher than TX**: Users are downloading more than uploading (normal for browsing, video streaming)
+- **45 MB/s RX**: For example, 3 users watching HD video each (15 MB/s per stream)
+- **15 MB/s TX**: Sending emails, small uploads
 
-**RX und TX etwa gleich:**
+**RX and TX about equal:**
 ```
 RX: 50 MB/s
 TX: 48 MB/s
 ```
-→ Video-Konferenz, Screen-Sharing, oder Server-zu-Server Sync
+→ Video conference, screen sharing, or server-to-server sync
 
-**TX höher als RX:**
+**TX higher than RX:**
 ```
 RX: 10 MB/s
 TX: 50 MB/s
 ```
-→ Jemand lädt große Dateien hoch (Cloud-Backup, File-Upload)
+→ Someone is uploading large files (cloud backup, file upload)
 
-### Interaktivität
+### Interactivity
 
-**Hover (Maus drüber):**
-- Tooltip erscheint mit exakten Werten für den Zeitpunkt
-- Zeigt RX und TX separat an
+**Hover (mouse over):**
+- Tooltip appears with exact values for that moment
+- Shows RX and TX separately
 
-**Zoom (geplant):**
-- Klicken und Ziehen für Zoom in Zeitbereich
-- Doppelklick für Zoom reset
+**Zoom (planned):**
+- Click and drag to zoom into time range
+- Double-click for zoom reset
 
-**Tipp:** Wenn Sie nur einen bestimmten Server sehen möchten:
-→ Servers → [Server wählen] → Monitoring → Dort gibt's Server-spezifisches Bandwidth-Diagramm
+**Tip:** If you want to see only a specific server:
+→ Servers → [select server] → Monitoring → There's a server-specific bandwidth diagram
 
 ---
 
-## Recent Security Alerts (Letzte Sicherheitswarnungen)
+## Recent Security Alerts
 
-Unterhalb des Bandwidth-Diagramms sehen Sie eine Tabelle mit den letzten Security Alerts:
+Below the bandwidth diagram you see a table with the latest security alerts:
 
 ```
 ┌────────────────────────────────────────────────────────────┐
@@ -531,381 +531,380 @@ Unterhalb des Bandwidth-Diagramms sehen Sie eine Tabelle mit den letzten Securit
 └────────────────────────────────────────────────────────────┘
 ```
 
-### Was zeigt die Tabelle?
+### What does the table show?
 
-**Spalten:**
-1. **Time**: Wann wurde der Angriff erkannt (HH:MM:SS)
-2. **Source IP**: Von welcher IP-Adresse kam der Angriff
-3. **Type**: Art des Angriffs
-4. **Severity**: Schweregrad (Critical, High, Medium, Low)
+**Columns:**
+1. **Time**: When was the attack detected (HH:MM:SS)
+2. **Source IP**: From which IP address did the attack come
+3. **Type**: Type of attack
+4. **Severity**: Severity level (Critical, High, Medium, Low)
 
-### Severity-Stufen verstehen
+### Understanding severity levels
 
-**Critical (Kritisch) - Rot:**
+**Critical - Red:**
 ```
 ❌ Critical
 ```
-- **DDoS-Angriff**: Versuch, Server lahmzulegen
-- **Exploit-Versuch**: Bekannte Sicherheitslücke wird ausgenutzt
-- **SQL Injection**: Datenbank-Angriff
-- **Remote Code Execution**: Versuch, Code auszuführen
+- **DDoS attack**: Attempt to bring down server
+- **Exploit attempt**: Known vulnerability being exploited
+- **SQL Injection**: Database attack
+- **Remote Code Execution**: Attempt to execute code
 
-**Was tun?** Sofort prüfen:
-1. Alerts → Details ansehen
-2. Security → Ist IP geblockt?
-3. Server-Logs prüfen
+**What to do?** Check immediately:
+1. Alerts → View details
+2. Security → Is IP blocked?
+3. Check server logs
 
-**High (Hoch) - Orange:**
+**High - Orange:**
 ```
 ⚠️ High
 ```
-- **SSH Bruteforce**: Viele Login-Versuche
-- **HTTP Attack**: Web-Server Angriff
-- **Directory Traversal**: Versuch, Dateien zu lesen
+- **SSH Bruteforce**: Many login attempts
+- **HTTP Attack**: Web server attack
+- **Directory Traversal**: Attempt to read files
 
-**Was tun?** Zeitnah prüfen (innerhalb 1 Stunde)
+**What to do?** Check promptly (within 1 hour)
 
-**Medium (Mittel) - Gelb:**
+**Medium - Yellow:**
 ```
 ⚠ Medium
 ```
-- **Port Scan**: Jemand sucht offene Ports
-- **Suspicious Traffic**: Ungewöhnlicher Netzwerk-Traffic
-- **Failed Login**: Einzelne fehlgeschlagene Logins
+- **Port Scan**: Someone searching for open ports
+- **Suspicious Traffic**: Unusual network traffic
+- **Failed Login**: Individual failed logins
 
-**Was tun?** Bei Gelegenheit prüfen (Ende des Tages)
+**What to do?** Check when convenient (end of day)
 
-**Low (Niedrig) - Blau:**
+**Low - Blue:**
 ```
 ℹ️ Low
 ```
-- **Informational Alerts**: Normale Netzwerk-Aktivität
-- **Harmless Scans**: Standard Internet-Background-Noise
+- **Informational Alerts**: Normal network activity
+- **Harmless Scans**: Standard internet background noise
 
-**Was tun?** Kann ignoriert werden (wird trotzdem geloggt)
+**What to do?** Can be ignored (still logged)
 
-### Alert-Typen verstehen
+### Understanding alert types
 
 **SSH Bruteforce:**
 ```
-Jemand versucht sich per SSH anzumelden mit vielen Passwörtern
+Someone trying to log in via SSH with many passwords
 ```
-**Warum passiert das?** Automatisierte Bots scannen das Internet nach SSH-Zugängen
-**Ist das gefährlich?** Nein, solange:
-- Sie starke Passwörter haben
-- CrowdSec blockt nach 3-5 Versuchen
-- Idealerweise: SSH Key statt Passwort
+**Why does this happen?** Automated bots scan the internet for SSH access
+**Is it dangerous?** No, as long as:
+- You have strong passwords
+- CrowdSec blocks after 3-5 attempts
+- Ideally: SSH key instead of password
 
 **Port Scan:**
 ```
-Jemand prüft, welche Ports offen sind
+Someone checking which ports are open
 ```
-**Warum passiert das?** Reconnaissance = Vorbereitung für Angriff
-**Ist das gefährlich?** Nein, aber:
-- Zeigt Interesse an Ihrem Server
-- Eventuell folgt tatsächlicher Angriff
-- CrowdSec blockt aggressive Scans automatisch
+**Why does this happen?** Reconnaissance = preparation for attack
+**Is it dangerous?** No, but:
+- Shows interest in your server
+- Actual attack may follow
+- CrowdSec automatically blocks aggressive scans
 
 **HTTP Attack:**
 ```
-Angriff auf Web-Server (Apache, Nginx)
+Attack on web server (Apache, Nginx)
 ```
-**Häufige Typen:**
+**Common types:**
 - SQL Injection: `admin' OR '1'='1`
 - XSS: `<script>alert('XSS')</script>`
 - Path Traversal: `../../etc/passwd`
 
-**Ist das gefährlich?** Kommt drauf an:
-- Wenn Sie einen Web-Server betreiben: Ja, prüfen
-- Wenn nicht: Harmlos, Angreifer findet nichts
+**Is it dangerous?** Depends:
+- If you run a web server: Yes, check
+- If not: Harmless, attacker finds nothing
 
 **DDoS Attempt:**
 ```
-Distributed Denial of Service - Versuch Server lahmzulegen
+Distributed Denial of Service - attempt to bring down server
 ```
-**Wie funktioniert das?** Viele Anfragen gleichzeitig → Server überlastet
-**Ist das gefährlich?** Ja, kann sein:
-- Kleiner DDoS: CrowdSec blockt automatisch
-- Großer DDoS: Eventuell externe DDoS-Protection nötig
+**How does it work?** Many requests simultaneously → server overloaded
+**Is it dangerous?** Yes, can be:
+- Small DDoS: CrowdSec blocks automatically
+- Large DDoS: External DDoS protection may be needed
 
 **DNS Amplification:**
 ```
-Missbrauch Ihres DNS-Servers für DDoS-Angriff gegen andere
+Abuse of your DNS server for DDoS attack against others
 ```
-**Wie funktioniert das?** Angreifer fälscht Source-IP, nutzt Ihren DNS zur Verstärkung
-**Ist das gefährlich?** Ja:
-- Sie werden Mittäter in DDoS-Angriff
-- Ihre IP kann auf Blacklists landen
-- DNS-Server sollte nur für autorisierte Clients antworten
+**How does it work?** Attacker forges source IP, uses your DNS for amplification
+**Is it dangerous?** Yes:
+- You become accomplice in DDoS attack
+- Your IP can end up on blacklists
+- DNS server should only respond to authorized clients
 
-### Wie reagiere ich auf Alerts?
+### How do I respond to alerts?
 
-**Schritt-für-Schritt:**
+**Step-by-step:**
 
-**1. Alert-Details ansehen**
-- Klicken Sie auf den Alert in der Tabelle
-- Oder: Alerts (Seitenleiste) → Alert suchen → Details
+**1. View alert details**
+- Click on the alert in the table
+- Or: Alerts (sidebar) → Search for alert → Details
 
-**2. Ist die IP bereits geblockt?**
-- Security → Blocklists → IP suchen
-- Wenn JA: Gut, CrowdSec hat reagiert
-- Wenn NEIN: Manuell blockieren
+**2. Is the IP already blocked?**
+- Security → Blocklists → Search for IP
+- If YES: Good, CrowdSec has responded
+- If NO: Block manually
 
-**3. Ist es ein einzelner Vorfall oder Serie?**
-- Alerts → Nach Source IP filtern
-- Wenn Serie: Eventuell gezielte Angriffe
-- Wenn einzeln: Wahrscheinlich automatisierter Scan
+**3. Is it a single incident or series?**
+- Alerts → Filter by source IP
+- If series: Possibly targeted attacks
+- If single: Probably automated scan
 
-**4. Kommt der Angriff aus einem Land?**
+**4. Does the attack come from one country?**
 - Security → Countries Tab
-- Wenn viele Angriffe aus einem Land: Geo-Blocking erwägen
+- If many attacks from one country: Consider geo-blocking
 
-**5. Sind mehrere Server betroffen?**
-- Alerts → Nach Agent/Server filtern
-- Wenn nur einer: Lokales Problem
-- Wenn alle: Größerer Angriff
+**5. Are multiple servers affected?**
+- Alerts → Filter by agent/server
+- If only one: Local problem
+- If all: Larger attack
 
-**Tipp:** Die meisten Alerts sind "Internet-Hintergrundrauschen" - automatisierte Scans, die ständig laufen. CrowdSec blockt diese automatisch. Sie müssen nur bei Critical/High Alerts aktiv werden.
+**Tip:** Most alerts are "internet background noise" - automated scans that run constantly. CrowdSec blocks these automatically. You only need to act on Critical/High alerts.
 
 ---
 
-## Dashboard-Aktualisierung
+## Dashboard Refresh
 
-### Automatische Aktualisierung
+### Automatic refresh
 
-**Wie oft?**
-- **Live-Daten (WebSocket)**: Sofort bei Änderung
-- **Statistiken**: Alle 30 Sekunden
-- **Diagramme**: Alle 60 Sekunden
-- **Alerts**: Alle 30 Sekunden
+**How often?**
+- **Live data (WebSocket)**: Immediately on change
+- **Statistics**: Every 30 seconds
+- **Diagrams**: Every 60 seconds
+- **Alerts**: Every 30 seconds
 
-**Was wird aktualisiert?**
-- Server-Anzahl und Status
-- Bandwidth RX/TX in Echtzeit
-- System Health Checks
-- Security Metrics
-- Recent Alerts Liste
+**What is updated?**
+- Server count and status
+- Bandwidth RX/TX in real-time
+- System Health checks
+- Security metrics
+- Recent alerts list
 
-### Manuelle Aktualisierung
+### Manual refresh
 
-**Refresh-Button (oben rechts):**
+**Refresh button (top right):**
 ```
 [↻] Refresh
 ```
 
-**Tastatur-Shortcut:**
+**Keyboard shortcut:**
 ```
-F5  = Komplettes Dashboard neu laden
+F5  = Reload complete dashboard
 ```
 
-**Wann manuell aktualisieren?**
-- Nach großen Änderungen (Server hinzugefügt/entfernt)
-- Wenn Live-Indikator rot ist
-- Wenn Daten inkonsistent erscheinen
-- Nach längerem Tab-Wechsel im Browser
+**When to manually refresh?**
+- After major changes (server added/removed)
+- If live indicator is red
+- If data appears inconsistent
+- After extended tab switching in browser
 
 ---
 
-## Dashboard-Responsiveness (Mobile/Tablet)
+## Dashboard Responsiveness (Mobile/Tablet)
 
-Das Dashboard ist responsive und passt sich verschiedenen Bildschirmgrößen an:
+The dashboard is responsive and adapts to different screen sizes:
 
 ### Desktop (> 1280px)
 ```
-4 Karten nebeneinander
-Breites Diagramm
-Tabelle mit allen Spalten
+4 cards side by side
+Wide diagram
+Table with all columns
 ```
 
 ### Tablet (768px - 1280px)
 ```
-2 Karten pro Reihe
-Diagramm etwas schmaler
-Tabelle scrollbar horizontal
+2 cards per row
+Diagram slightly narrower
+Table scrollable horizontally
 ```
 
 ### Mobile (< 768px)
 ```
-1 Karte pro Reihe (vertikal gestapelt)
-Diagramm optimiert für Touch
-Tabelle vereinfacht (weniger Spalten)
+1 card per row (stacked vertically)
+Diagram optimized for touch
+Table simplified (fewer columns)
 ```
 
-**Tipp:** Für optimale Übersicht nutzen Sie einen Desktop-Browser mit mindestens 1920x1080 Auflösung.
+**Tip:** For optimal overview, use a desktop browser with at least 1920x1080 resolution.
 
 ---
 
-## Häufige Fragen zum Dashboard
+## Common Dashboard Questions
 
-### Warum sehe ich keine Daten?
+### Why don't I see any data?
 
-**Mögliche Ursachen:**
+**Possible causes:**
 
-**1. Noch kein Server verbunden**
+**1. No server connected yet**
 ```
 Servers: 0
 Bandwidth: 0 MB/s
 System Health: No data
 ```
-→ Lösung: Servers → Add Server → Ersten Server hinzufügen
+→ Solution: Servers → Add Server → Add first server
 
-**2. WebSocket-Verbindung unterbrochen**
+**2. WebSocket connection interrupted**
 ```
-● Live = Rot
+● Live = Red
 ```
-→ Lösung: Seite neu laden (F5)
+→ Solution: Reload page (F5)
 
 **3. Server offline**
 ```
-Servers: 3 → 0 (plötzlich)
+Servers: 3 → 0 (suddenly)
 ```
-→ Lösung: Servers → Server-Status prüfen → Server neu starten
+→ Solution: Servers → Check server status → Restart server
 
-**4. Browser-Cache veraltet**
+**4. Browser cache outdated**
 ```
-Daten scheinen veraltet/eingefroren
+Data seems outdated/frozen
 ```
-→ Lösung: Hard Refresh (Ctrl+F5 oder Cmd+Shift+R)
+→ Solution: Hard refresh (Ctrl+F5 or Cmd+Shift+R)
 
-### Warum ist meine Bandwidth so hoch?
+### Why is my bandwidth so high?
 
-**Normale Gründe:**
-- Viele Benutzer gleichzeitig verbunden
-- Video-Konferenzen (Zoom, Teams, etc.)
-- Cloud-Backups laufen
-- Große Downloads/Uploads
+**Normal reasons:**
+- Many users connected simultaneously
+- Video conferences (Zoom, Teams, etc.)
+- Cloud backups running
+- Large downloads/uploads
 
-**Ungewöhnliche Gründe:**
-- Peer nutzt VPN für Torrents (gegen Policy?)
-- Kompromittiertes Gerät lädt Daten hoch
-- DDoS-Angriff verursacht Traffic
+**Unusual reasons:**
+- Peer using VPN for torrents (against policy?)
+- Compromised device uploading data
+- DDoS attack causing traffic
 
-**Was tun?**
-1. Servers → [Server wählen] → Monitoring → Bandwidth Details
-2. Schauen: Welcher Peer verursacht Traffic?
-3. Peers → [Peer wählen] → Traffic Statistics
-4. Bei Verdacht: Peer temporär deaktivieren
+**What to do?**
+1. Servers → [select server] → Monitoring → Bandwidth Details
+2. Look: Which peer is causing traffic?
+3. Peers → [select peer] → Traffic Statistics
+4. If suspicious: Temporarily disable peer
 
-### Warum ist System Health rot?
+### Why is System Health red?
 
-**Häufigste Ursachen:**
+**Most common causes:**
 
-**1. CPU bei 100%**
-→ Zu viele Clients oder Angriff
-→ Lösung: Server-Ressourcen erhöhen oder Clients verteilen
+**1. CPU at 100%**
+→ Too many clients or attack
+→ Solution: Increase server resources or distribute clients
 
-**2. RAM bei 95%+**
-→ Server zu klein dimensioniert
-→ Lösung: Mehr RAM installieren
+**2. RAM at 95%+**
+→ Server undersized
+→ Solution: Install more RAM
 
-**3. Disk bei 98%+**
-→ Festplatte voll
-→ Lösung: Logs rotieren, alte Dateien löschen
+**3. Disk at 98%+**
+→ Hard drive full
+→ Solution: Rotate logs, delete old files
 
 **4. Service Down**
-→ WireGuard oder CrowdSec crashed
-→ Lösung: Service neu starten
+→ WireGuard or CrowdSec crashed
+→ Solution: Restart service
 
-**5. Uptime sehr kurz**
-→ Server gerade abgestürzt
-→ Lösung: Logs prüfen, Grund finden
+**5. Uptime very short**
+→ Server just crashed
+→ Solution: Check logs, find cause
 
-### Wie viele Security Alerts sind normal?
+### How many security alerts are normal?
 
-**Normal (keine Sorge):**
+**Normal (no worries):**
 ```
 Active Bans: 0-20
 Alerts (1h): 0-10
-Severity: Meist Low/Medium
+Severity: Mostly Low/Medium
 ```
 
-**Erhöht (beobachten):**
+**Elevated (monitor):**
 ```
 Active Bans: 20-100
 Alerts (1h): 10-50
-Severity: Mix aus allen
+Severity: Mix of all
 ```
 
-**Angriff (handeln):**
+**Attack (act):**
 ```
 Active Bans: 100+
 Alerts (1h): 50+
-Severity: Viele High/Critical
+Severity: Many High/Critical
 ```
 
-**Tipp:** Ein Server, der im Internet steht, wird IMMER gescannt und angegriffen. Das ist normal. CrowdSec schützt Sie automatisch. Sie müssen nur bei ungewöhnlich vielen Critical Alerts aktiv werden.
+**Tip:** A server on the internet will ALWAYS be scanned and attacked. This is normal. CrowdSec protects you automatically. You only need to act on unusually many Critical alerts.
 
 ---
 
 ## Dashboard Best Practices
 
-### 1. Dashboard als Monitoring-Screen
+### 1. Dashboard as monitoring screen
 
 **Setup:**
-- Großer Monitor (2. Bildschirm)
-- Browser im Fullscreen-Modus (F11)
-- Dashboard im Auto-Refresh (Live-Updates)
+- Large monitor (2nd screen)
+- Browser in fullscreen mode (F11)
+- Dashboard with auto-refresh (live updates)
 
-**Nutzen:**
-- Ständiger Überblick über VPN-Status
-- Sofortige Erkennung von Problemen
-- Perfekt für NOC (Network Operations Center)
+**Benefit:**
+- Constant overview of VPN status
+- Immediate detection of problems
+- Perfect for NOC (Network Operations Center)
 
-### 2. Regelmäßige Checks
+### 2. Regular checks
 
-**Morgens (Arbeitsbeginn):**
-- System Health: Alles grün?
-- Server-Count: Alle online?
-- Alerts: Neue Critical Alerts über Nacht?
+**Morning (start of work):**
+- System Health: Everything green?
+- Server count: All online?
+- Alerts: New Critical alerts overnight?
 
-**Mittags (Mittagspause):**
-- Bandwidth: Traffic-Spitzen erkennbar?
-- Security: Ungewöhnliche Aktivität?
+**Noon (lunch break):**
+- Bandwidth: Traffic spikes noticeable?
+- Security: Unusual activity?
 
-**Abends (Feierabend):**
-- Alerts durchsehen
-- Auffällige Patterns dokumentieren
+**Evening (end of day):**
+- Review alerts
+- Document noticeable patterns
 
-### 3. Alert-Triage
+### 3. Alert triage
 
-**Priorität 1 (sofort):**
-- Critical Alerts
-- System Health rot
+**Priority 1 (immediately):**
+- Critical alerts
+- System Health red
 - Server offline
 
-**Priorität 2 (innerhalb 1h):**
-- High Alerts
+**Priority 2 (within 1h):**
+- High alerts
 - System Health orange
-- Ungewöhnlich hohe Bandwidth
+- Unusually high bandwidth
 
-**Priorität 3 (bei Gelegenheit):**
-- Medium Alerts
-- Neue Bans durchsehen
+**Priority 3 (when convenient):**
+- Medium alerts
+- Review new bans
 
-**Priorität 4 (optional):**
-- Low Alerts
-- Statistik-Trends analysieren
+**Priority 4 (optional):**
+- Low alerts
+- Analyze statistic trends
 
-### 4. Dokumentation
+### 4. Documentation
 
-**Führen Sie ein Log-Buch:**
+**Keep a log book:**
 ```
-Datum | Zeit  | Event | Aktion | Resultat
-------|-------|-------|--------|----------
-24.10 | 14:30 | CPU   | Server| Resolved
-      |       | 95%   | neu-  |
-      |       |       | start |
+Date  | Time  | Event | Action | Result
+------|-------|-------|--------|--------
+24.10 | 14:30 | CPU   | Server | Resolved
+      |       | 95%   | restart|
 ```
 
-**Warum?**
-- Muster erkennen
-- Wiederkehrende Probleme identifizieren
-- Kapazitätsplanung
+**Why?**
+- Recognize patterns
+- Identify recurring problems
+- Capacity planning
 - Compliance/Audit
 
 ---
 
-**Nächster Schritt:** Lesen Sie "02_SERVERS.md" um zu lernen, wie Sie Server hinzufügen und verwalten.
+**Next step:** Read "02_SERVERS.md" to learn how to add and manage servers.
 
 **Version:** 1.0
-**Stand:** Oktober 2025
+**Date:** October 2025
