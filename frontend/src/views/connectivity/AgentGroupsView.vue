@@ -298,7 +298,9 @@ const currentEditId = ref<string | null>(null)
 const formData = ref({
   group_name: '',
   description: '',
-  agent_ids: [] as string[]
+  agent_ids: [] as string[],
+  tags: [] as string[],
+  is_active: true
 })
 
 const getAgentsLabel = computed(() => {
@@ -342,7 +344,9 @@ function openCreateModal() {
   formData.value = {
     group_name: '',
     description: '',
-    agent_ids: []
+    agent_ids: [],
+    tags: [],
+    is_active: true
   }
   isModalOpen.value = true
 }
@@ -353,7 +357,9 @@ async function openEditModal(group: AgentGroupExtended) {
   formData.value = {
     group_name: group.group_name,
     description: group.description || '',
-    agent_ids: []
+    agent_ids: [],
+    tags: group.tags || [],
+    is_active: group.is_active !== undefined ? group.is_active : true
   }
 
   // Load current group members
@@ -375,7 +381,9 @@ async function handleSubmit() {
   try {
     const payload = {
       group_name: formData.value.group_name,
-      description: formData.value.description
+      description: formData.value.description || '',
+      tags: formData.value.tags || [],
+      is_active: formData.value.is_active
     }
 
     let groupId: string

@@ -465,7 +465,15 @@ const formData = ref({
   gateway: '',
   interface_name: '',
   metric: 0,
-  destination_network_id: null as string | null
+  destination_network_id: null as string | null,
+  routing_table_id: 254,
+  failover_enabled: false,
+  failover_gateway: '',
+  health_check_enabled: false,
+  health_check_interval: 30,
+  health_check_timeout: 5,
+  tags: [] as string[],
+  is_active: true
 })
 
 const getNetworkLabel = computed(() => {
@@ -509,7 +517,15 @@ function openCreateModal() {
     gateway: '',
     interface_name: '',
     metric: 0,
-    destination_network_id: null
+    destination_network_id: null,
+    routing_table_id: 254,
+    failover_enabled: false,
+    failover_gateway: '',
+    health_check_enabled: false,
+    health_check_interval: 30,
+    health_check_timeout: 5,
+    tags: [],
+    is_active: true
   }
   isModalOpen.value = true
 }
@@ -524,7 +540,15 @@ function openEditModal(template: RouteTemplateExtended) {
     gateway: template.gateway || '',
     interface_name: template.interface_name || '',
     metric: template.metric,
-    destination_network_id: template.destination_network_id || null
+    destination_network_id: template.destination_network_id || null,
+    routing_table_id: template.routing_table_id || 254,
+    failover_enabled: template.failover_enabled || false,
+    failover_gateway: template.failover_gateway || '',
+    health_check_enabled: template.health_check_enabled || false,
+    health_check_interval: template.health_check_interval || 30,
+    health_check_timeout: template.health_check_timeout || 5,
+    tags: template.tags || [],
+    is_active: template.is_active !== undefined ? template.is_active : true
   }
   isModalOpen.value = true
 }
@@ -536,15 +560,23 @@ function closeModal() {
 async function handleSubmit() {
   isSaving.value = true
   try {
+    // Convert empty strings to null for optional pointer fields
     const payload = {
-      ...formData.value,
-      // Set defaults for required fields from API
-      routing_table_id: 254,
-      failover_enabled: false,
-      health_check_enabled: false,
-      health_check_interval: 30,
-      health_check_timeout: 5,
-      is_active: true
+      template_name: formData.value.template_name,
+      description: formData.value.description || '',
+      destination_cidr: formData.value.destination_cidr || null,
+      destination_network_id: formData.value.destination_network_id || null,
+      gateway: formData.value.gateway || null,
+      interface_name: formData.value.interface_name || null,
+      metric: formData.value.metric || 0,
+      routing_table_id: formData.value.routing_table_id,
+      failover_enabled: formData.value.failover_enabled,
+      failover_gateway: formData.value.failover_gateway || null,
+      health_check_enabled: formData.value.health_check_enabled,
+      health_check_interval: formData.value.health_check_interval,
+      health_check_timeout: formData.value.health_check_timeout,
+      tags: formData.value.tags || [],
+      is_active: formData.value.is_active
     }
 
     if (isEditMode.value && currentEditId.value) {

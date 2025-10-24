@@ -352,11 +352,11 @@
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                       Agent Group <span class="text-red-500">*</span>
                     </label>
-                    <Listbox v-model="formData.agent_group_id">
+                    <Listbox v-model="formData.target_agent_group_id">
                       <div class="relative w-full">
                         <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-blue-500">
-                          <span :class="formData.agent_group_id ? '' : 'text-gray-500 dark:text-gray-400'">
-                            {{ getGroupLabel }}
+                          <span :class="formData.target_agent_group_id ? '' : 'text-gray-500 dark:text-gray-400'">
+                            {{ getGroupLabelForm }}
                           </span>
                           <ChevronDownIcon class="-mr-1 size-5 text-gray-500 dark:text-gray-400" />
                         </ListboxButton>
@@ -387,10 +387,10 @@
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                       Agent <span class="text-red-500">*</span>
                     </label>
-                    <Listbox v-model="formData.agent_id">
+                    <Listbox v-model="formData.target_agent_id">
                       <div class="relative w-full">
                         <ListboxButton class="inline-flex w-full justify-between gap-x-1.5 rounded-lg bg-white dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 focus:ring-2 focus:ring-blue-500">
-                          <span :class="formData.agent_id ? '' : 'text-gray-500 dark:text-gray-400'">
+                          <span :class="formData.target_agent_id ? '' : 'text-gray-500 dark:text-gray-400'">
                             {{ getAgentLabel }}
                           </span>
                           <ChevronDownIcon class="-mr-1 size-5 text-gray-500 dark:text-gray-400" />
@@ -418,15 +418,31 @@
                     </Listbox>
                   </div>
 
+                  <!-- Priority -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Priority
+                    </label>
+                    <input
+                      v-model.number="formData.priority"
+                      type="number"
+                      min="0"
+                      max="999"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="100"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Lower values have higher priority</p>
+                  </div>
+
                   <!-- Enabled Toggle -->
                   <div class="flex items-center">
                     <input
-                      v-model="formData.enabled"
+                      v-model="formData.is_enabled"
                       type="checkbox"
-                      id="enabled"
+                      id="is_enabled"
                       class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                     />
-                    <label for="enabled" class="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+                    <label for="is_enabled" class="ml-2 block text-sm text-gray-700 dark:text-gray-300">
                       Assignment is enabled
                     </label>
                   </div>
@@ -511,9 +527,10 @@ const filters = ref({
 const formData = ref({
   route_template_id: '',
   target_type: '' as 'agent' | 'agent_group' | '',
-  agent_id: '',
-  agent_group_id: '',
-  enabled: true
+  target_agent_id: '',
+  target_agent_group_id: '',
+  priority: 100,
+  is_enabled: true
 })
 
 const getTemplateFilterLabel = computed(() => {
@@ -534,22 +551,22 @@ const getTemplateLabel = computed(() => {
   return template?.template_name || 'Select template...'
 })
 
-const getGroupLabel = computed(() => {
-  if (!formData.value.agent_group_id) return 'Select group...'
-  const group = groups.value.find(g => g.id === formData.value.agent_group_id)
-  return group?.group_name || 'Select group...'
+const getAgentLabel = computed(() => {
+  if (!formData.value.target_agent_id) return 'Select agent...'
+  const agent = availableAgents.value.find(a => a.id === formData.value.target_agent_id)
+  return agent?.name || 'Select agent...'
 })
 
-const getAgentLabel = computed(() => {
-  if (!formData.value.agent_id) return 'Select agent...'
-  const agent = availableAgents.value.find(a => a.id === formData.value.agent_id)
-  return agent?.name || 'Select agent...'
+const getGroupLabelForm = computed(() => {
+  if (!formData.value.target_agent_group_id) return 'Select group...'
+  const group = groups.value.find(g => g.id === formData.value.target_agent_group_id)
+  return group?.group_name || 'Select group...'
 })
 
 const isFormValid = computed(() => {
   if (!formData.value.route_template_id || !formData.value.target_type) return false
-  if (formData.value.target_type === 'agent' && !formData.value.agent_id) return false
-  if (formData.value.target_type === 'agent_group' && !formData.value.agent_group_id) return false
+  if (formData.value.target_type === 'agent' && !formData.value.target_agent_id) return false
+  if (formData.value.target_type === 'agent_group' && !formData.value.target_agent_group_id) return false
   return true
 })
 
@@ -602,9 +619,10 @@ function openCreateModal() {
   formData.value = {
     route_template_id: '',
     target_type: '',
-    agent_id: '',
-    agent_group_id: '',
-    enabled: true
+    target_agent_id: '',
+    target_agent_group_id: '',
+    priority: 100,
+    is_enabled: true
   }
   isModalOpen.value = true
 }
@@ -621,13 +639,10 @@ async function handleSubmit() {
     const payload: Partial<RouteAssignment> = {
       route_template_id: formData.value.route_template_id,
       target_type: formData.value.target_type as 'agent' | 'agent_group',
-      enabled: formData.value.enabled
-    }
-
-    if (formData.value.target_type === 'agent') {
-      payload.agent_id = formData.value.agent_id
-    } else {
-      payload.agent_group_id = formData.value.agent_group_id
+      target_agent_id: formData.value.target_type === 'agent' ? formData.value.target_agent_id : null,
+      target_agent_group_id: formData.value.target_type === 'agent_group' ? formData.value.target_agent_group_id : null,
+      priority: formData.value.priority,
+      is_enabled: formData.value.is_enabled
     }
 
     await createRouteAssignment(payload)
@@ -641,9 +656,9 @@ async function handleSubmit() {
   }
 }
 
-async function toggleAssignment(id: string, enabled: boolean) {
+async function toggleAssignment(id: string, is_enabled: boolean) {
   try {
-    await updateRouteAssignment(id, { enabled })
+    await updateRouteAssignment(id, { is_enabled })
     await loadAssignments()
   } catch (error) {
     console.error('Failed to toggle assignment:', error)
