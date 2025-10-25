@@ -350,6 +350,7 @@ func (r *SuricataRepository) GetConfig(ctx context.Context, agentID string) (*Su
 			ban_duration_critical, ban_duration_high,
 			ban_duration_medium, ban_duration_low,
 			COALESCE(auto_ban_categories::text, '[]') as auto_ban_categories,
+			threshold_count, threshold_window,
 			respect_crowdsec_whitelist,
 			enable_et_open, enable_et_pro, enable_custom_rules,
 			eve_log_path, created_at, updated_at
@@ -363,7 +364,8 @@ func (r *SuricataRepository) GetConfig(ctx context.Context, agentID string) (*Su
 		&config.Threads, &config.RingSize, &config.UseMmap,
 		&config.AutoBanEnabled, &config.AutoBanCritical, &config.AutoBanHigh, &config.AutoBanMedium, &config.AutoBanLow,
 		&config.BanDurationCritical, &config.BanDurationHigh, &config.BanDurationMedium, &config.BanDurationLow,
-		&config.AutoBanCategories, &config.RespectCrowdSecWhitelist,
+		&config.AutoBanCategories, &config.ThresholdCount, &config.ThresholdWindow,
+		&config.RespectCrowdSecWhitelist,
 		&config.EnableETOpen, &config.EnableETPro, &config.EnableCustomRules,
 		&config.EveLogPath, &config.CreatedAt, &config.UpdatedAt,
 	)
@@ -407,13 +409,14 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 			auto_ban_medium, auto_ban_low,
 			ban_duration_critical, ban_duration_high,
 			ban_duration_medium, ban_duration_low,
-			auto_ban_categories, respect_crowdsec_whitelist,
+			auto_ban_categories, threshold_count, threshold_window,
+			respect_crowdsec_whitelist,
 			enable_et_open, enable_et_pro, enable_custom_rules,
 			eve_log_path, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-			$11, $12, $13, $14, $15, $16, $17, $18, $19,
-			$20, $21, $22, $23, NOW()
+			$11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+			$21, $22, $23, $24, $25, NOW()
 		)
 		ON CONFLICT (agent_id)
 		DO UPDATE SET
@@ -434,6 +437,8 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 			ban_duration_medium = EXCLUDED.ban_duration_medium,
 			ban_duration_low = EXCLUDED.ban_duration_low,
 			auto_ban_categories = EXCLUDED.auto_ban_categories,
+			threshold_count = EXCLUDED.threshold_count,
+			threshold_window = EXCLUDED.threshold_window,
 			respect_crowdsec_whitelist = EXCLUDED.respect_crowdsec_whitelist,
 			enable_et_open = EXCLUDED.enable_et_open,
 			enable_et_pro = EXCLUDED.enable_et_pro,
@@ -447,7 +452,8 @@ func (r *SuricataRepository) UpsertConfig(ctx context.Context, config *SuricataC
 		config.Threads, config.RingSize, config.UseMmap,
 		config.AutoBanEnabled, config.AutoBanCritical, config.AutoBanHigh, config.AutoBanMedium, config.AutoBanLow,
 		config.BanDurationCritical, config.BanDurationHigh, config.BanDurationMedium, config.BanDurationLow,
-		categoriesJSON, config.RespectCrowdSecWhitelist,
+		categoriesJSON, config.ThresholdCount, config.ThresholdWindow,
+		config.RespectCrowdSecWhitelist,
 		config.EnableETOpen, config.EnableETPro, config.EnableCustomRules, config.EveLogPath,
 	)
 

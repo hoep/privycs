@@ -326,11 +326,32 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	if req.AutoBanHigh != nil {
 		config.AutoBanHigh = *req.AutoBanHigh
 	}
+	if req.AutoBanMedium != nil {
+		config.AutoBanMedium = *req.AutoBanMedium
+	}
+	if req.AutoBanLow != nil {
+		config.AutoBanLow = *req.AutoBanLow
+	}
 	if req.BanDurationCritical != nil && *req.BanDurationCritical != "" {
 		config.BanDurationCritical = *req.BanDurationCritical
 	}
 	if req.BanDurationHigh != nil && *req.BanDurationHigh != "" {
 		config.BanDurationHigh = *req.BanDurationHigh
+	}
+	if req.BanDurationMedium != nil && *req.BanDurationMedium != "" {
+		config.BanDurationMedium = *req.BanDurationMedium
+	}
+	if req.BanDurationLow != nil && *req.BanDurationLow != "" {
+		config.BanDurationLow = *req.BanDurationLow
+	}
+	if req.ThresholdCount != nil {
+		config.ThresholdCount = *req.ThresholdCount
+	}
+	if req.ThresholdWindow != nil && *req.ThresholdWindow != "" {
+		config.ThresholdWindow = *req.ThresholdWindow
+	}
+	if req.RespectCrowdSecWhitelist != nil {
+		config.RespectCrowdSecWhitelist = *req.RespectCrowdSecWhitelist
 	}
 
 	// Upsert to database
@@ -369,12 +390,10 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 			req.AgentID)
 	}
 
-	// Log performance metric
+	// Log performance metric and send success response
 	elapsed := time.Since(startTime)
 	log.Printf("INFO: [Suricata API] Config update completed - AgentID: %s, Duration: %dms",
 		req.AgentID, elapsed.Milliseconds())
-
-	// Send success response
 	response := SuricataConfigUpdateResponse{
 		Status:  "success",
 		Message: "Suricata configuration updated successfully",
@@ -386,7 +405,6 @@ func (g *Gateway) HandleUpdateConfig(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("ERROR: [Suricata API] Failed to encode response: %v", err)
 	}
-
 	// Audit log: Success
 	log.Printf("AUDIT: [Suricata API] Config update SUCCESS - User: %s, AgentID: %s",
 		claims.Email, req.AgentID)

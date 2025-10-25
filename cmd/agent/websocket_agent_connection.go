@@ -315,9 +315,43 @@ func (w *WebSocketAgent) handleSuricataReloadRules(msg GatewayMessage) {
 func (w *WebSocketAgent) handleSuricataConfigUpdate(msg GatewayMessage) {
 	log.Printf("[INFO] Received Suricata config update from gateway")
 
-	// This would call a suricataConfigUpdate function if it exists
-	// For now, just log that we received it
-	log.Printf("[INFO] Suricata config update received (handler not yet implemented)")
+	// Extract config map from message data
+	configData, ok := msg.Data["config"].(map[string]interface{})
+	if !ok || configData == nil {
+		log.Printf("[ERROR] Missing or invalid config data in message")
+		w.sendConfigUpdateResponse(msg.RequestID, false, "Missing or invalid config data")
+		return
+	}
+
+	log.Printf("[INFO] Updating Suricata configuration with %d settings", len(configData))
+
+	// Call the updateSuricataConfig function from suricata_config_manager.go
+	if err := updateSuricataConfig(configData); err != nil {
+		log.Printf("[ERROR] Failed to update Suricata config: %v", err)
+		w.sendConfigUpdateResponse(msg.RequestID, false, fmt.Sprintf("Failed to update config: %v", err))
+		return
+	}
+
+	log.Printf("[SUCCESS] Suricata configuration updated successfully")
+	w.sendConfigUpdateResponse(msg.RequestID, true, "Suricata configuration updated and reloaded successfully")
+}
+
+// sendConfigUpdateResponse sends the config update result back to gateway
+func (w *WebSocketAgent) sendConfigUpdateResponse(requestID string, success bool, message string) {
+	response := GatewayMessage{
+		Type:      "suricata_config_update_result",
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"success": success,
+			"message": message,
+		},
+	}
+
+	if err := w.sendMessage(response); err != nil {
+		log.Printf("[ERROR] Failed to send config update response to gateway: %v", err)
+	} else {
+		log.Printf("[DEBUG] Config update response sent to gateway: success=%v", success)
+	}
 }
 
 // handleSuricataUpdateHomeNet handles HOME_NET configuration update

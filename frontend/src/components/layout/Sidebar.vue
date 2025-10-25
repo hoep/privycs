@@ -362,9 +362,11 @@ const loadAccessControlMatrixCount = async () => {
   }
 
   try {
-    const response = await apiRequest('/api/v1/access-control/matrix')
-    if (response.success && Array.isArray(response.grants)) {
-      accessControlMatrixCount.value = response.grants.length
+    const response = await apiRequest('/api/v1/access-control')
+    if (response.success && Array.isArray(response.data)) {
+      accessControlMatrixCount.value = response.data.length
+    } else if (response.count !== undefined) {
+      accessControlMatrixCount.value = response.count
     } else {
       accessControlMatrixCount.value = 0
     }
@@ -384,6 +386,8 @@ const loadNetworksCount = async () => {
     const response = await apiRequest('/api/v1/networks')
     if (response.success && Array.isArray(response.data)) {
       networksCount.value = response.data.length
+    } else if (response.count !== undefined) {
+      networksCount.value = response.count
     } else {
       networksCount.value = 0
     }
@@ -427,13 +431,13 @@ const navigationItems = computed(() => [
     name: 'Access Control',
     to: '/access',
     icon: ShieldCheckIcon,
-    badge: accessControlMatrixCount.value > 0 ? accessControlMatrixCount.value.toString() : null,
+    badge: accessControlMatrixCount.value.toString(),
   },
   {
     name: 'Connectivity',
     to: '/connectivity',
     icon: ArrowsRightLeftIcon,
-    badge: networksCount.value > 0 ? networksCount.value.toString() : null,
+    badge: networksCount.value.toString(),
   },
   {
     name: 'Security',

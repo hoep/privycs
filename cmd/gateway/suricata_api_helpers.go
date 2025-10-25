@@ -90,14 +90,35 @@ func convertConfigUpdateToMap(req *SuricataConfigUpdateRequest) map[string]inter
 	if req.AutoBanHigh != nil {
 		data["auto_ban_high"] = *req.AutoBanHigh
 	}
+	if req.AutoBanMedium != nil {
+		data["auto_ban_medium"] = *req.AutoBanMedium
+	}
+	if req.AutoBanLow != nil {
+		data["auto_ban_low"] = *req.AutoBanLow
+	}
 	if req.BanDurationCritical != nil {
 		data["ban_duration_critical"] = *req.BanDurationCritical
 	}
 	if req.BanDurationHigh != nil {
 		data["ban_duration_high"] = *req.BanDurationHigh
 	}
+	if req.BanDurationMedium != nil {
+		data["ban_duration_medium"] = *req.BanDurationMedium
+	}
+	if req.BanDurationLow != nil {
+		data["ban_duration_low"] = *req.BanDurationLow
+	}
 	if req.AutoBanCategories != nil {
 		data["auto_ban_categories"] = req.AutoBanCategories
+	}
+	if req.ThresholdCount != nil {
+		data["threshold_count"] = *req.ThresholdCount
+	}
+	if req.ThresholdWindow != nil {
+		data["threshold_window"] = *req.ThresholdWindow
+	}
+	if req.RespectCrowdSecWhitelist != nil {
+		data["respect_crowdsec_whitelist"] = *req.RespectCrowdSecWhitelist
 	}
 	if req.EnableETOpen != nil {
 		data["enable_et_open"] = *req.EnableETOpen

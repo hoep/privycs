@@ -113,6 +113,8 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 			"ban_duration_high":          config.BanDurationHigh,
 			"ban_duration_medium":        config.BanDurationMedium,
 			"ban_duration_low":           config.BanDurationLow,
+			"threshold_count":            config.ThresholdCount,
+			"threshold_window":           config.ThresholdWindow,
 			"respect_crowdsec_whitelist": config.RespectCrowdSecWhitelist,
 		}
 	} else {

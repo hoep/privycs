@@ -122,6 +122,166 @@ func updateSuricataHomeNet(homeNet string) error {
 	return nil
 }
 
+// updateYAMLValue updates a nested YAML key with a new value, creating sections if they don't exist
+//
+// This function handles dot-notation keys (e.g., "auto-ban.enabled", "threshold.count")
+// and updates the corresponding YAML structure. If sections don't exist, they are created.
+//
+// YAML structure examples:
+// auto-ban:
+//   enabled: true
+//   critical: true
+//   duration:
+//     critical: "168h"
+//
+// threshold:
+//   count: 3
+//   window: "5m"
+//
+// Parameters:
+//   - yamlContent: Original YAML content as string
+//   - key: Dot-notation key (e.g., "auto-ban.enabled", "threshold.count")
+//   - value: New value as string
+//
+// Returns:
+//   - Updated YAML content as string
+//   - error if parsing fails
+func updateYAMLValue(yamlContent, key, value string) (string, error) {
+	lines := strings.Split(yamlContent, "\n")
+	keyParts := strings.Split(key, ".")
+
+	if len(keyParts) == 0 {
+		return yamlContent, fmt.Errorf("empty key")
+	}
+
+	// Try to find and update existing key
+	updated, result := tryUpdateExistingKey(lines, keyParts, value)
+	if updated {
+		return result, nil
+	}
+
+	// Key not found - create the section hierarchy
+	log.Printf("[INFO] Key '%s' not found - creating YAML section", key)
+	return addYAMLSection(lines, keyParts, value)
+}
+
+// tryUpdateExistingKey attempts to find and update an existing YAML key
+func tryUpdateExistingKey(lines []string, keyParts []string, value string) (bool, string) {
+	targetDepth := len(keyParts) - 1
+	matchedDepths := make(map[int]int) // depth -> line index
+
+	for i, line := range lines {
+		trimmedLine := strings.TrimSpace(line)
+
+		// Skip empty lines and comments
+		if trimmedLine == "" || strings.HasPrefix(trimmedLine, "#") {
+			continue
+		}
+
+		// Calculate indentation depth (spaces / 2)
+		indentation := len(line) - len(strings.TrimLeft(line, " "))
+		depth := indentation / 2
+
+		// Track which depths we've matched
+		for d := 0; d < len(keyParts); d++ {
+			expectedKey := keyParts[d] + ":"
+			if depth == d && strings.HasPrefix(trimmedLine, expectedKey) {
+				matchedDepths[d] = i
+
+				// Check if we have a complete path match
+				if d == targetDepth {
+					// Verify all parent levels are matched
+					allMatched := true
+					for parentDepth := 0; parentDepth < d; parentDepth++ {
+						if _, exists := matchedDepths[parentDepth]; !exists {
+							allMatched = false
+							break
+						}
+					}
+
+					if allMatched {
+						// Update the value
+						indent := strings.Repeat(" ", indentation)
+						lines[i] = fmt.Sprintf("%s%s: %s", indent, keyParts[d], value)
+						return true, strings.Join(lines, "\n")
+					}
+				}
+			}
+		}
+	}
+
+	return false, ""
+}
+
+// addYAMLSection creates a new YAML section hierarchy or extends existing section
+func addYAMLSection(lines []string, keyParts []string, value string) (string, error) {
+	// Check if the root section already exists (e.g., "auto-ban:" or "threshold:")
+	rootKey := keyParts[0] + ":"
+	rootLineIndex := -1
+	rootIndent := 0
+
+	for i, line := range lines {
+		trimmedLine := strings.TrimSpace(line)
+		if trimmedLine == rootKey {
+			// Found existing root section
+			rootLineIndex = i
+			rootIndent = len(line) - len(strings.TrimLeft(line, " "))
+			break
+		}
+	}
+
+	if rootLineIndex >= 0 {
+		// Root section exists - try to add nested key
+		if len(keyParts) > 1 {
+			// Find where to insert the nested key (after root section)
+			insertIndex := rootLineIndex + 1
+
+			// Build the nested hierarchy (skip root since it exists)
+			nestedSection := buildYAMLHierarchy(keyParts[1:], value, (rootIndent/2)+1)
+
+			// Insert after root section
+			newLines := make([]string, 0, len(lines)+len(nestedSection))
+			newLines = append(newLines, lines[:insertIndex]...)
+			newLines = append(newLines, nestedSection...)
+			newLines = append(newLines, lines[insertIndex:]...)
+
+			return strings.Join(newLines, "\n"), nil
+		}
+	}
+
+	// Root section doesn't exist - create complete hierarchy
+	newSection := buildYAMLHierarchy(keyParts, value, 0)
+
+	// Append with blank line separator
+	lines = append(lines, "")
+	lines = append(lines, fmt.Sprintf("# Privycs Auto-Ban Configuration (auto-generated)"))
+	lines = append(lines, newSection...)
+
+	return strings.Join(lines, "\n"), nil
+}
+
+// buildYAMLHierarchy recursively builds YAML hierarchy for nested keys
+func buildYAMLHierarchy(keyParts []string, value string, depth int) []string {
+	if len(keyParts) == 0 {
+		return []string{}
+	}
+
+	indent := strings.Repeat("  ", depth)
+	var lines []string
+
+	if len(keyParts) == 1 {
+		// Leaf node - add key: value
+		lines = append(lines, fmt.Sprintf("%s%s: %s", indent, keyParts[0], value))
+	} else {
+		// Intermediate node - add key: and recurse
+		lines = append(lines, fmt.Sprintf("%s%s:", indent, keyParts[0]))
+		childLines := buildYAMLHierarchy(keyParts[1:], value, depth+1)
+		lines = append(lines, childLines...)
+	}
+
+	return lines
+}
+
 // updateHomeNetInYAML updates the HOME_NET value in YAML content
 //
 // This function parses the YAML structure to find the vars.address-groups.HOME_NET
@@ -208,6 +368,198 @@ func validateSuricataConfig() error {
 	}
 
 	log.Printf("[DEBUG] Suricata config validation output: %s", outputStr)
+	return nil
+}
+
+// updateSuricataConfig updates multiple Suricata configuration settings
+//
+// This function handles comprehensive configuration updates including:
+// - Auto-ban settings (enabled/disabled per severity)
+// - Ban duration per severity (critical/high/medium/low)
+// - Threshold-based alerting (count and time window)
+// - CrowdSec whitelist integration
+// - ET Open/Pro ruleset configuration
+//
+// Process:
+// 1. Extract configuration values from config map
+// 2. Read current suricata.yaml
+// 3. Create backup of current config
+// 4. Update configuration values
+// 5. Write updated config atomically
+// 6. Validate new config with suricata -T
+// 7. Reload Suricata service
+// 8. Return success/error
+//
+// Parameters:
+//   - config: Map of configuration key-value pairs from gateway
+//
+// Returns:
+//   - error if any step fails, nil on success
+func updateSuricataConfig(config map[string]interface{}) error {
+	log.Printf("[INFO] Updating Suricata configuration with %d settings", len(config))
+
+	// Check if Suricata config file exists
+	if _, err := os.Stat(suricataConfigPath); os.IsNotExist(err) {
+		return fmt.Errorf("suricata config file not found: %s", suricataConfigPath)
+	}
+
+	// Read current configuration
+	content, err := os.ReadFile(suricataConfigPath)
+	if err != nil {
+		return fmt.Errorf("failed to read suricata config: %w", err)
+	}
+
+	// Create backup of current configuration using sudo
+	backupCmd := exec.Command("sudo", "tee", suricataConfigBackupPath) // #nosec G204
+	backupCmd.Stdin = strings.NewReader(string(content))
+	if _, err := backupCmd.CombinedOutput(); err != nil {
+		log.Printf("[WARN] Failed to create config backup: %v", err)
+	} else {
+		log.Printf("[INFO] Created config backup: %s", suricataConfigBackupPath)
+	}
+
+	// Parse and update configuration values
+	updatedContent := string(content)
+	var err2 error
+
+	// Update threshold_count if present
+	if thresholdCount, ok := config["threshold_count"]; ok {
+		if count, ok := thresholdCount.(float64); ok {
+			updatedContent, err2 = updateYAMLValue(updatedContent, "threshold.count", fmt.Sprintf("%d", int(count)))
+			if err2 != nil {
+				log.Printf("[WARN] Failed to update threshold.count: %v", err2)
+			} else {
+				log.Printf("[INFO] Updated threshold.count = %d", int(count))
+			}
+		}
+	}
+
+	// Update threshold_window if present
+	if thresholdWindow, ok := config["threshold_window"]; ok {
+		if window, ok := thresholdWindow.(string); ok {
+			updatedContent, err2 = updateYAMLValue(updatedContent, "threshold.window", window)
+			if err2 != nil {
+				log.Printf("[WARN] Failed to update threshold.window: %v", err2)
+			} else {
+				log.Printf("[INFO] Updated threshold.window = %s", window)
+			}
+		}
+	}
+
+	// Update auto_ban_enabled if present
+	if autoBanEnabled, ok := config["auto_ban_enabled"]; ok {
+		if enabled, ok := autoBanEnabled.(bool); ok {
+			updatedContent, err2 = updateYAMLValue(updatedContent, "auto-ban.enabled", fmt.Sprintf("%t", enabled))
+			if err2 != nil {
+				log.Printf("[WARN] Failed to update auto-ban.enabled: %v", err2)
+			} else {
+				log.Printf("[INFO] Updated auto-ban.enabled = %t", enabled)
+			}
+		}
+	}
+
+	// Update severity-specific auto-ban settings
+	severities := []string{"critical", "high", "medium", "low"}
+	for _, severity := range severities {
+		// Auto-ban enabled per severity
+		if val, ok := config[fmt.Sprintf("auto_ban_%s", severity)]; ok {
+			if enabled, ok := val.(bool); ok {
+				updatedContent, err2 = updateYAMLValue(updatedContent, fmt.Sprintf("auto-ban.%s", severity), fmt.Sprintf("%t", enabled))
+				if err2 != nil {
+					log.Printf("[WARN] Failed to update auto-ban.%s: %v", severity, err2)
+				} else {
+					log.Printf("[INFO] Updated auto-ban.%s = %t", severity, enabled)
+				}
+			}
+		}
+
+		// Ban duration per severity
+		if val, ok := config[fmt.Sprintf("ban_duration_%s", severity)]; ok {
+			if duration, ok := val.(string); ok {
+				updatedContent, err2 = updateYAMLValue(updatedContent, fmt.Sprintf("auto-ban.duration.%s", severity), duration)
+				if err2 != nil {
+					log.Printf("[WARN] Failed to update ban_duration_%s: %v", severity, err2)
+				} else {
+					log.Printf("[INFO] Updated ban_duration_%s = %s", severity, duration)
+				}
+			}
+		}
+	}
+
+	// Update respect_crowdsec_whitelist if present
+	if respectWhitelist, ok := config["respect_crowdsec_whitelist"]; ok {
+		if respect, ok := respectWhitelist.(bool); ok {
+			updatedContent, err2 = updateYAMLValue(updatedContent, "auto-ban.respect-crowdsec-whitelist", fmt.Sprintf("%t", respect))
+			if err2 != nil {
+				log.Printf("[WARN] Failed to update respect-crowdsec-whitelist: %v", err2)
+			} else {
+				log.Printf("[INFO] Updated respect-crowdsec-whitelist = %t", respect)
+			}
+		}
+	}
+
+	// Update enable_et_open if present
+	if enableETOpen, ok := config["enable_et_open"]; ok {
+		if enabled, ok := enableETOpen.(bool); ok {
+			updatedContent, err2 = updateYAMLValue(updatedContent, "rule-files.et-open.enabled", fmt.Sprintf("%t", enabled))
+			if err2 != nil {
+				log.Printf("[WARN] Failed to update et-open.enabled: %v", err2)
+			} else {
+				log.Printf("[INFO] Updated et-open.enabled = %t", enabled)
+			}
+		}
+	}
+
+	// Update enable_et_pro if present
+	if enableETPro, ok := config["enable_et_pro"]; ok {
+		if enabled, ok := enableETPro.(bool); ok {
+			updatedContent, err2 = updateYAMLValue(updatedContent, "rule-files.et-pro.enabled", fmt.Sprintf("%t", enabled))
+			if err2 != nil {
+				log.Printf("[WARN] Failed to update et-pro.enabled: %v", err2)
+			} else {
+				log.Printf("[INFO] Updated et-pro.enabled = %t", enabled)
+			}
+		}
+	}
+
+	// Log all configuration changes
+	for key, value := range config {
+		log.Printf("[DEBUG] Config parameter received: %s = %v", key, value)
+	}
+
+	// Write updated configuration using sudo
+	cmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
+	cmd.Stdin = strings.NewReader(updatedContent)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to write config file with sudo: %w\nOutput: %s", err, string(output))
+	}
+
+	log.Printf("[INFO] Successfully updated Suricata configuration file")
+
+	// Validate new configuration
+	if err := validateSuricataConfig(); err != nil {
+		// Rollback to backup using sudo
+		log.Printf("[ERROR] New config validation failed, rolling back: %v", err)
+		if backupContent, readErr := os.ReadFile(suricataConfigBackupPath); readErr == nil {
+			rollbackCmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
+			rollbackCmd.Stdin = strings.NewReader(string(backupContent))
+			if rollbackErr := rollbackCmd.Run(); rollbackErr != nil {
+				return fmt.Errorf("config validation failed and rollback also failed: %w", rollbackErr)
+			}
+			return fmt.Errorf("config validation failed, rolled back to previous config: %w", err)
+		}
+		return fmt.Errorf("config validation failed and rollback also failed: %w", err)
+	}
+
+	log.Printf("[INFO] New configuration validated successfully")
+
+	// Reload Suricata service to apply changes
+	if err := reloadSuricataService(); err != nil {
+		return fmt.Errorf("failed to reload Suricata service: %w", err)
+	}
+
+	log.Printf("[SUCCESS] Suricata configuration updated and reloaded successfully")
 	return nil
 }
 

@@ -377,6 +377,12 @@ type SuricataConfig struct {
 	// Example: ["Exploit", "Malware", "Botnet"]
 	AutoBanCategories string `db:"auto_ban_categories"`
 
+	// ThresholdCount number of alerts required within time window to trigger ban
+	ThresholdCount int `db:"threshold_count"`
+
+	// ThresholdWindow time window for counting alerts (e.g., "5m", "1h")
+	ThresholdWindow string `db:"threshold_window"`
+
 	// RespectCrowdSecWhitelist whether to check CrowdSec whitelist before banning
 	RespectCrowdSecWhitelist bool `db:"respect_crowdsec_whitelist"`
 

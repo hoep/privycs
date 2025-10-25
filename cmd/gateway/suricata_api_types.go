@@ -329,15 +329,15 @@ type SuricataAlertData struct {
 	CrowdSecDecisionID *int `json:"crowdsec_decision_id,omitempty"`
 
 	// Unified Threat Taxonomy Fields
-	ThreatDomain             *string  `json:"threat_domain,omitempty"`
-	ThreatCategoryID         *string  `json:"threat_category_id,omitempty"`
-	ThreatCategoryName       *string  `json:"threat_category_name,omitempty"`
-	ThreatSubcategoryID      *string  `json:"threat_subcategory_id,omitempty"`
-	ThreatSubcategoryName    *string  `json:"threat_subcategory_name,omitempty"`
-	ThreatSeverity           *string  `json:"threat_severity,omitempty"`
-	ThreatPriority           *int     `json:"threat_priority,omitempty"`
-	MitreTacticID            *string  `json:"mitre_tactic_id,omitempty"`
-	ClassificationConfidence *float64 `json:"classification_confidence,omitempty"`
+	ThreatDomain             *string    `json:"threat_domain,omitempty"`
+	ThreatCategoryID         *string    `json:"threat_category_id,omitempty"`
+	ThreatCategoryName       *string    `json:"threat_category_name,omitempty"`
+	ThreatSubcategoryID      *string    `json:"threat_subcategory_id,omitempty"`
+	ThreatSubcategoryName    *string    `json:"threat_subcategory_name,omitempty"`
+	ThreatSeverity           *string    `json:"threat_severity,omitempty"`
+	ThreatPriority           *int       `json:"threat_priority,omitempty"`
+	MitreTacticID            *string    `json:"mitre_tactic_id,omitempty"`
+	ClassificationConfidence *float64   `json:"classification_confidence,omitempty"`
 	ClassifiedAt             *time.Time `json:"classified_at,omitempty"`
 }
 
@@ -362,14 +362,35 @@ type SuricataConfigUpdateRequest struct {
 	// AutoBanHigh enable auto-ban for high severity alerts
 	AutoBanHigh *bool `json:"auto_ban_high,omitempty"`
 
+	// AutoBanMedium enable auto-ban for medium severity alerts
+	AutoBanMedium *bool `json:"auto_ban_medium,omitempty"`
+
+	// AutoBanLow enable auto-ban for low severity alerts
+	AutoBanLow *bool `json:"auto_ban_low,omitempty"`
+
 	// BanDurationCritical ban duration for critical threats (e.g., "24h")
 	BanDurationCritical *string `json:"ban_duration_critical,omitempty" validate:"omitempty,duration"`
 
 	// BanDurationHigh ban duration for high severity threats (e.g., "1h")
 	BanDurationHigh *string `json:"ban_duration_high,omitempty" validate:"omitempty,duration"`
 
+	// BanDurationMedium ban duration for medium severity threats (e.g., "30m")
+	BanDurationMedium *string `json:"ban_duration_medium,omitempty" validate:"omitempty,duration"`
+
+	// BanDurationLow ban duration for low severity threats (e.g., "15m")
+	BanDurationLow *string `json:"ban_duration_low,omitempty" validate:"omitempty,duration"`
+
 	// AutoBanCategories specific threat categories that trigger auto-ban
 	AutoBanCategories []string `json:"auto_ban_categories,omitempty"`
+
+	// ThresholdCount number of alerts required within time window to trigger ban
+	ThresholdCount *int `json:"threshold_count,omitempty" validate:"omitempty,gte=1,lte=100"`
+
+	// ThresholdWindow time window for counting alerts (e.g., "5m", "1h")
+	ThresholdWindow *string `json:"threshold_window,omitempty" validate:"omitempty,duration"`
+
+	// RespectCrowdSecWhitelist skip auto-ban for IPs whitelisted in CrowdSec
+	RespectCrowdSecWhitelist *bool `json:"respect_crowdsec_whitelist,omitempty"`
 
 	// EnableETOpen enable Emerging Threats Open ruleset
 	EnableETOpen *bool `json:"enable_et_open,omitempty"`

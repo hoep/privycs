@@ -140,7 +140,27 @@ func validateConfigUpdateRequest(req *SuricataConfigUpdateRequest) error {
 			return fmt.Errorf("ban_duration_high must be valid duration format (e.g., '1h')")
 		}
 	}
-
+	if req.BanDurationMedium != nil && *req.BanDurationMedium != "" {
+		if _, err := time.ParseDuration(*req.BanDurationMedium); err != nil {
+			return fmt.Errorf("ban_duration_medium must be valid duration format (e.g., '30m')")
+		}
+	}
+	if req.BanDurationLow != nil && *req.BanDurationLow != "" {
+		if _, err := time.ParseDuration(*req.BanDurationLow); err != nil {
+			return fmt.Errorf("ban_duration_low must be valid duration format (e.g., '15m')")
+		}
+	}
+	if req.ThresholdWindow != nil && *req.ThresholdWindow != "" {
+		if _, err := time.ParseDuration(*req.ThresholdWindow); err != nil {
+			return fmt.Errorf("threshold_window must be valid duration format (e.g., '5m')")
+		}
+	}
+	// Validate threshold count range
+	if req.ThresholdCount != nil {
+		if *req.ThresholdCount < 1 || *req.ThresholdCount > 100 {
+			return fmt.Errorf("threshold_count must be between 1 and 100")
+		}
+	}
 	return nil
 }
 
