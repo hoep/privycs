@@ -11,14 +11,16 @@ type FirewallRuleGenerator struct {
 	networkAccessRepo *NetworkAccessRepository
 	groupsRepo        *UserGroupsRepository
 	peersRepo         *VPNPeersRepository
+	accessControlRepo *AccessControlRepository // New unified access control repository
 }
 
 // NewFirewallRuleGenerator creates a new firewall rule generator
-func NewFirewallRuleGenerator(networkAccessRepo *NetworkAccessRepository, groupsRepo *UserGroupsRepository, peersRepo *VPNPeersRepository) *FirewallRuleGenerator {
+func NewFirewallRuleGenerator(networkAccessRepo *NetworkAccessRepository, groupsRepo *UserGroupsRepository, peersRepo *VPNPeersRepository, accessControlRepo *AccessControlRepository) *FirewallRuleGenerator {
 	return &FirewallRuleGenerator{
 		networkAccessRepo: networkAccessRepo,
 		groupsRepo:        groupsRepo,
 		peersRepo:         peersRepo,
+		accessControlRepo: accessControlRepo,
 	}
 }
 
@@ -424,4 +426,211 @@ func convertToRestoreFormat(rule FirewallRule, chainName string) string {
 	// Replace "iptables -A FORWARD" with "-A chainName"
 	restoreRule := strings.Replace(rule.RuleContent, "iptables -A FORWARD", fmt.Sprintf("-A %s", chainName), 1)
 	return restoreRule
+}
+
+// ============================================================================
+// ACCESS CONTROL MATRIX-BASED RULE GENERATION
+// ============================================================================
+
+// GenerateRulesFromAccessMatrix generates iptables rules using the new unified access control matrix
+// This replaces the old separate user_network_access and group_network_access logic
+func (g *FirewallRuleGenerator) GenerateRulesFromAccessMatrix(ctx context.Context, userID string, userVPNIP string) ([]FirewallRule, error) {
+	var rules []FirewallRule
+
+	// Get all access grants from the unified matrix
+	grants, err := g.accessControlRepo.ListAllAccessGrants(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list access grants: %w", err)
+	}
+
+	// Filter grants applicable to this user (direct user grants, user group grants, or all_users grants)
+	for _, grant := range grants {
+		// Check if grant applies to this user
+		appliesToUser := false
+
+		if grant.UserID != nil && *grant.UserID == userID {
+			appliesToUser = true
+		} else if grant.UserGroupID != nil {
+			// Check if user is member of this group
+			isMember, err := g.groupsRepo.IsUserInGroup(ctx, userID, *grant.UserGroupID)
+			if err == nil && isMember {
+				appliesToUser = true
+			}
+		} else if grant.AppliesToAllUsers {
+			appliesToUser = true
+		}
+
+		if !appliesToUser {
+			continue
+		}
+
+		// Resolve the network(s) this grant applies to
+		var networkCIDRs []string
+		var networkNames []string
+
+		if grant.NetworkID != nil {
+			// Single network grant
+			networkCIDRs = append(networkCIDRs, grant.NetworkCIDR)
+			networkNames = append(networkNames, grant.NetworkName)
+		} else if grant.NetworkGroupID != nil {
+			// Network group grant - get all networks in group
+			networks, err := g.accessControlRepo.GetNetworkGroupMembers(ctx, *grant.NetworkGroupID)
+			if err != nil {
+				continue
+			}
+			for _, net := range networks {
+				if cidr, ok := net["cidr"].(string); ok {
+					networkCIDRs = append(networkCIDRs, cidr)
+					if name, ok := net["name"].(string); ok {
+						networkNames = append(networkNames, name)
+					}
+				}
+			}
+		} else if grant.AppliesToAllNetworks {
+			// All networks grant - get all active networks
+			networks, err := g.accessControlRepo.ListNetworks(ctx)
+			if err != nil {
+				continue
+			}
+			for _, net := range networks {
+				if cidr, ok := net["network_cidr"].(string); ok {
+					networkCIDRs = append(networkCIDRs, cidr)
+					if name, ok := net["network_name"].(string); ok {
+						networkNames = append(networkNames, name)
+					}
+				}
+			}
+		}
+
+		// Generate rules for each network
+		for i, networkCIDR := range networkCIDRs {
+			networkName := ""
+			if i < len(networkNames) {
+				networkName = networkNames[i]
+			}
+
+			// Determine action based on access type
+			action := "ACCEPT"
+			if grant.AccessType == "deny" {
+				action = "DROP"
+			}
+
+			// Generate rules based on access type
+			switch grant.AccessType {
+			case "full":
+				// Full access - allow all protocols
+				rules = append(rules, FirewallRule{
+					Chain:           "FORWARD",
+					SourceIP:        userVPNIP,
+					DestinationCIDR: networkCIDR,
+					Protocol:        "all",
+					Action:          action,
+					Comment:         fmt.Sprintf("Full access to %s", networkName),
+					Priority:        grant.Priority,
+				})
+
+			case "restricted":
+				// Restricted access - apply protocol and port filters
+				if len(grant.AllowedProtocols) > 0 {
+					for _, protocol := range grant.AllowedProtocols {
+						if len(grant.AllowedPorts) > 0 {
+							// Generate rule for each allowed port
+							for _, port := range grant.AllowedPorts {
+								rules = append(rules, FirewallRule{
+									Chain:           "FORWARD",
+									SourceIP:        userVPNIP,
+									DestinationCIDR: networkCIDR,
+									Protocol:        protocol,
+									DestinationPort: port,
+									Action:          "ACCEPT",
+									Comment:         fmt.Sprintf("Restricted access to %s port %d/%s", networkName, port, protocol),
+									Priority:        grant.Priority,
+								})
+							}
+						} else {
+							// Allow protocol without port restriction
+							rules = append(rules, FirewallRule{
+								Chain:           "FORWARD",
+								SourceIP:        userVPNIP,
+								DestinationCIDR: networkCIDR,
+								Protocol:        protocol,
+								Action:          "ACCEPT",
+								Comment:         fmt.Sprintf("Restricted access to %s protocol %s", networkName, protocol),
+								Priority:        grant.Priority,
+							})
+						}
+					}
+				}
+
+				// Generate explicit deny rules for denied ports
+				for _, port := range grant.DeniedPorts {
+					rules = append(rules, FirewallRule{
+						Chain:           "FORWARD",
+						SourceIP:        userVPNIP,
+						DestinationCIDR: networkCIDR,
+						Protocol:        "tcp",
+						DestinationPort: port,
+						Action:          "DROP",
+						Comment:         fmt.Sprintf("Deny port %d to %s", port, networkName),
+						Priority:        grant.Priority + 100, // Higher priority for deny
+					})
+				}
+
+			case "deny":
+				// Explicit deny - drop all traffic
+				rules = append(rules, FirewallRule{
+					Chain:           "FORWARD",
+					SourceIP:        userVPNIP,
+					DestinationCIDR: networkCIDR,
+					Protocol:        "all",
+					Action:          "DROP",
+					Comment:         fmt.Sprintf("Explicit deny to %s", networkName),
+					Priority:        grant.Priority + 100, // Higher priority for deny
+				})
+			}
+		}
+	}
+
+	return rules, nil
+}
+
+// ConvertRulesToIptablesCommands converts FirewallRule structs to iptables command strings
+func (g *FirewallRuleGenerator) ConvertRulesToIptablesCommands(rules []FirewallRule) []string {
+	var commands []string
+
+	for _, rule := range rules {
+		cmd := fmt.Sprintf("iptables -A %s", rule.Chain)
+
+		// Source IP
+		if rule.SourceIP != "" {
+			cmd += fmt.Sprintf(" -s %s", rule.SourceIP)
+		}
+
+		// Destination CIDR
+		if rule.DestinationCIDR != "" {
+			cmd += fmt.Sprintf(" -d %s", rule.DestinationCIDR)
+		}
+
+		// Protocol
+		if rule.Protocol != "" && rule.Protocol != "all" {
+			cmd += fmt.Sprintf(" -p %s", rule.Protocol)
+		}
+
+		// Destination port
+		if rule.DestinationPort > 0 {
+			cmd += fmt.Sprintf(" --dport %d", rule.DestinationPort)
+		}
+
+		// Comment
+		if rule.Comment != "" {
+			cmd += fmt.Sprintf(" -m comment --comment \"%s\"", rule.Comment)
+		}
+
+		// Action
+		cmd += fmt.Sprintf(" -j %s", rule.Action)
+
+		commands = append(commands, cmd)
+	}
+
+	return commands
 }

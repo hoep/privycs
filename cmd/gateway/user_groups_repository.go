@@ -49,7 +49,10 @@ type UserGroupMember struct {
 	Metadata    []byte    `json:"metadata,omitempty"`
 
 	// Joined fields
-	UserEmail string `json:"user_email,omitempty"`
+	UserEmail string `json:"email,omitempty"`
+	FirstName string `json:"first_name,omitempty"`
+	LastName  string `json:"last_name,omitempty"`
+	FullName  string `json:"full_name,omitempty"`
 	GroupName string `json:"group_name,omitempty"`
 }
 
@@ -290,7 +293,10 @@ func (r *UserGroupsRepository) ListGroupMembers(ctx context.Context, groupID str
 	query := `
 		SELECT
 			ugm.id, ugm.user_group_id, ugm.user_id, ugm.is_active, ugm.added_at, ugm.added_by,
-			u.email AS user_email,
+			u.email,
+			u.first_name,
+			u.last_name,
+			CONCAT(u.first_name, ' ', u.last_name) AS full_name,
 			ug.group_name
 		FROM user_group_members ugm
 		JOIN users u ON ugm.user_id = u.id
@@ -310,7 +316,8 @@ func (r *UserGroupsRepository) ListGroupMembers(ctx context.Context, groupID str
 		var member UserGroupMember
 		err := rows.Scan(
 			&member.ID, &member.UserGroupID, &member.UserID, &member.IsActive,
-			&member.AddedAt, &member.AddedBy, &member.UserEmail, &member.GroupName,
+			&member.AddedAt, &member.AddedBy, &member.UserEmail, &member.FirstName,
+			&member.LastName, &member.FullName, &member.GroupName,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan group member: %w", err)
@@ -531,4 +538,75 @@ func (r *UserGroupsRepository) GetUserCombinedNetworkAccess(ctx context.Context,
 	}
 
 	return accessList, nil
+}
+
+// ListAllGroupNetworkAccess lists ALL group network access grants across all groups
+func (r *UserGroupsRepository) ListAllGroupNetworkAccess(ctx context.Context) ([]GroupNetworkAccess, error) {
+	query := `
+		SELECT
+			gna.id, gna.user_group_id, gna.network_id, gna.access_type,
+			gna.allowed_protocols, gna.allowed_ports, gna.denied_ports,
+			gna.is_active, gna.priority, gna.starts_at, gna.expires_at,
+			gna.created_at, gna.updated_at, gna.created_by, gna.updated_by,
+			ug.group_name,
+			n.network_name,
+			n.network_cidr
+		FROM group_network_access gna
+		LEFT JOIN user_groups ug ON gna.user_group_id = ug.id
+		LEFT JOIN networks n ON gna.network_id = n.id
+		WHERE gna.is_active = TRUE
+		ORDER BY gna.created_at DESC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query all group network access: %w", err)
+	}
+	defer rows.Close()
+
+	var accessList []GroupNetworkAccess
+	for rows.Next() {
+		var access GroupNetworkAccess
+		var allowedProtocols, deniedPorts pq.StringArray
+		var allowedPorts pq.Int64Array
+
+		err := rows.Scan(
+			&access.ID, &access.UserGroupID, &access.NetworkID, &access.AccessType,
+			&allowedProtocols, &allowedPorts, &deniedPorts,
+			&access.IsActive, &access.Priority, &access.StartsAt, &access.ExpiresAt,
+			&access.CreatedAt, &access.UpdatedAt, &access.CreatedBy, &access.UpdatedBy,
+			&access.GroupName,
+			&access.NetworkName,
+			&access.NetworkCIDR,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan group network access: %w", err)
+		}
+
+		// Convert pq arrays to Go slices
+		access.AllowedProtocols = []string(allowedProtocols)
+		access.AllowedPorts = int64ArrayToIntArray(allowedPorts)
+		access.DeniedPorts = stringArrayToIntArray(deniedPorts)
+
+		accessList = append(accessList, access)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating all group network access: %w", err)
+	}
+
+	return accessList, nil
+}
+
+// IsUserInGroup checks if a user is a member of a specific group
+func (r *UserGroupsRepository) IsUserInGroup(ctx context.Context, userID string, groupID string) (bool, error) {
+	query := `SELECT EXISTS(SELECT 1 FROM user_group_members WHERE user_id = $1 AND user_group_id = $2)`
+
+	var exists bool
+	err := r.db.QueryRowContext(ctx, query, userID, groupID).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("failed to check group membership: %w", err)
+	}
+
+	return exists, nil
 }

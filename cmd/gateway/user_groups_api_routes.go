@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -270,6 +271,47 @@ func (h *NetworkAccessAPIHandler) GrantGroupNetworkAccess(w http.ResponseWriter,
 		createdBy = &userIDStr
 	}
 
+	// Handle "all" networks - grant access to all active networks
+	if req.NetworkID == "all" {
+		networks, err := h.repo.ListNetworks(r.Context())
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to retrieve networks", err)
+			return
+		}
+
+		var grantedAccess []interface{}
+		var failedGrants []string
+
+		for _, network := range networks {
+			networkID, ok := network["id"].(string)
+			if !ok {
+				continue
+			}
+
+			access, err := h.groupsRepo.GrantGroupNetworkAccess(r.Context(), groupID, networkID, req.AccessType, createdBy)
+			if err != nil {
+				failedGrants = append(failedGrants, networkID)
+				continue
+			}
+			grantedAccess = append(grantedAccess, access)
+		}
+
+		message := fmt.Sprintf("Granted access to %d networks", len(grantedAccess))
+		if len(failedGrants) > 0 {
+			message += fmt.Sprintf(" (%d failed)", len(failedGrants))
+		}
+
+		respondWithJSON(w, http.StatusOK, map[string]interface{}{
+			"success":       true,
+			"message":       message,
+			"granted_count": len(grantedAccess),
+			"failed_count":  len(failedGrants),
+			"data":          grantedAccess,
+		})
+		return
+	}
+
+	// Single network grant
 	access, err := h.groupsRepo.GrantGroupNetworkAccess(r.Context(), groupID, req.NetworkID, req.AccessType, createdBy)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to grant group network access", err)

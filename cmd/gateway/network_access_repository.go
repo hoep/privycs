@@ -476,8 +476,8 @@ func (r *NetworkAccessRepository) ListAllNetworkAccess(ctx context.Context) ([]U
 			una.is_active, una.priority, una.starts_at, una.expires_at,
 			una.created_at, una.updated_at, una.created_by, una.updated_by,
 			u.email as user_email,
-			n.name as network_name,
-			n.cidr as network_cidr
+			n.network_name as network_name,
+			n.network_cidr as network_cidr
 		FROM user_network_access una
 		LEFT JOIN users u ON una.user_id = u.id
 		LEFT JOIN networks n ON una.network_id = n.id
@@ -521,4 +521,88 @@ func (r *NetworkAccessRepository) ListAllNetworkAccess(ctx context.Context) ([]U
 	}
 
 	return grants, nil
+}
+
+// ListNetworks returns all active networks from the database
+// Note: Uses the Network struct from routing_repository.go
+func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[string]interface{}, error) {
+	query := `
+		SELECT
+			id, network_name, network_cidr, network_type,
+			location, description, tags, is_active,
+			created_at, updated_at, vlan_id
+		FROM networks
+		WHERE is_active = true
+		ORDER BY network_name ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query networks: %w", err)
+	}
+	defer rows.Close()
+
+	var networks []map[string]interface{}
+	for rows.Next() {
+		var id string
+		var networkName, networkCIDR, networkType string
+		var tags pq.StringArray
+		var location, description sql.NullString
+		var vlanID sql.NullInt64
+		var isActive bool
+		var createdAt, updatedAt time.Time
+
+		err := rows.Scan(
+			&id,
+			&networkName,
+			&networkCIDR,
+			&networkType,
+			&location,
+			&description,
+			&tags,
+			&isActive,
+			&createdAt,
+			&updatedAt,
+			&vlanID,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan network: %w", err)
+		}
+
+		// Build network map
+		network := map[string]interface{}{
+			"id":           id,
+			"name":         networkName, // Frontend expects 'name'
+			"network_name": networkName,
+			"cidr":         networkCIDR, // Frontend expects 'cidr'
+			"network_cidr": networkCIDR,
+			"type":         networkType, // Frontend expects 'type'
+			"network_type": networkType,
+			"is_active":    isActive,
+			"created_at":   createdAt,
+			"updated_at":   updatedAt,
+		}
+
+		// Add optional fields
+		if location.Valid {
+			network["location"] = location.String
+		}
+		if description.Valid {
+			network["description"] = description.String
+		}
+		if vlanID.Valid {
+			network["vlan_id"] = int(vlanID.Int64)
+		}
+		if len(tags) > 0 {
+			network["tags"] = []string(tags)
+		}
+
+		networks = append(networks, network)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating networks: %w", err)
+	}
+
+	return networks, nil
 }

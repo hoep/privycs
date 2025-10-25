@@ -157,9 +157,9 @@
                     All Access Types
                   </button>
                 </MenuItem>
-                <MenuItem v-for="type in accessTypes" :key="type" v-slot="{ active }">
-                  <button @click="filters.access_type = type" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    {{ formatAccessType(type) }}
+                <MenuItem v-for="type in accessTypes" :key="type.value" v-slot="{ active }">
+                  <button @click="filters.access_type = type.value" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    {{ type.label }}
                   </button>
                 </MenuItem>
               </div>
@@ -246,17 +246,21 @@
                   <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
                     <div class="flex items-center">
                       <div class="flex-shrink-0 h-8 w-8 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center">
-                        <UserIcon class="h-4 w-4 text-gray-600 dark:text-gray-300" />
+                        <component :is="grant.grant_source === 'group' ? UserGroupIcon : UserIcon" class="h-4 w-4 text-gray-600 dark:text-gray-300" />
                       </div>
                       <div class="ml-3">
-                        <div class="font-medium text-gray-900 dark:text-white">{{ grant.user?.email || 'Unknown' }}</div>
-                        <div class="text-gray-500 dark:text-gray-400">{{ grant.user?.name || '-' }}</div>
+                        <div class="font-medium text-gray-900 dark:text-white">
+                          {{ grant.grant_source === 'group' ? grant.group_name : (grant.user_email || 'Unknown') }}
+                        </div>
+                        <div class="text-gray-500 dark:text-gray-400 text-xs">
+                          {{ grant.grant_source === 'group' ? 'User Group' : 'Individual User' }}
+                        </div>
                       </div>
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
-                    <div class="font-medium text-gray-900 dark:text-white">{{ grant.network?.name || 'Unknown' }}</div>
-                    <div class="text-gray-500 dark:text-gray-400">{{ grant.network?.cidr || '-' }}</div>
+                    <div class="font-medium text-gray-900 dark:text-white">{{ grant.network_name || 'Unknown' }}</div>
+                    <div class="text-gray-500 dark:text-gray-400">{{ grant.network_cidr || '-' }}</div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span :class="[
@@ -292,6 +296,280 @@
         </div>
       </div>
     </div>
+
+    <!-- Grant Access Modal - Enhanced with Headless UI -->
+    <div v-if="showGrantModal" class="fixed inset-0 z-50 overflow-y-auto">
+      <div class="flex min-h-screen items-center justify-center p-4">
+        <div class="fixed inset-0 bg-black bg-opacity-50" @click="closeGrantModal"></div>
+        <div class="relative bg-white dark:bg-gray-800 rounded-lg p-6 w-full max-w-md shadow-xl">
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Grant Network Access</h3>
+
+          <form @submit.prevent="saveGrant" class="space-y-4">
+            <!-- Grant Type Selection -->
+            <div>
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Grant To</label>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="flex items-center">
+                    <component :is="grantForm.grant_type === 'user' ? UserIcon : UserGroupIcon" class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <span class="ml-3 block truncate">{{ selectedGrantTypeLabel }}</span>
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                  </span>
+                </MenuButton>
+
+                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-slot="{ active }" v-for="type in grantTypes" :key="type.value">
+                      <button
+                        type="button"
+                        @click="grantForm.grant_type = type.value"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <component :is="type.value === 'user' ? UserIcon : UserGroupIcon" :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <span :class="[grantForm.grant_type === type.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
+                            {{ type.label }}
+                          </span>
+                        </div>
+
+                        <span v-if="grantForm.grant_type === type.value" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
+            </div>
+
+            <!-- User Selection (if grant_type === 'user') -->
+            <div v-if="grantForm.grant_type === 'user'">
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">User</label>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="flex items-center">
+                    <UserIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <span class="ml-3 block truncate">{{ selectedGrantUserLabel }}</span>
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                  </span>
+                </MenuButton>
+
+                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-slot="{ active }" v-for="user in users" :key="user.id">
+                      <button
+                        type="button"
+                        @click="grantForm.user_id = user.id"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <UserIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <div class="ml-3 flex-1 min-w-0">
+                            <span :class="[grantForm.user_id === user.id ? 'font-semibold' : 'font-normal', 'block truncate']">
+                              {{ user.email }}
+                            </span>
+                            <span v-if="user.first_name && user.last_name" class="text-xs opacity-75 truncate block">
+                              {{ user.first_name }} {{ user.last_name }}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span v-if="grantForm.user_id === user.id" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
+            </div>
+
+            <!-- Group Selection (if grant_type === 'group') -->
+            <div v-else>
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">User Group</label>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="flex items-center">
+                    <UserGroupIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <span class="ml-3 block truncate">{{ selectedGrantGroupLabel }}</span>
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                  </span>
+                </MenuButton>
+
+                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-slot="{ active }" v-for="group in userGroups" :key="group.id">
+                      <button
+                        type="button"
+                        @click="grantForm.group_id = group.id"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <UserGroupIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <div class="ml-3 flex-1 min-w-0">
+                            <span :class="[grantForm.group_id === group.id ? 'font-semibold' : 'font-normal', 'block truncate']">
+                              {{ group.group_name || group.name }}
+                            </span>
+                            <span v-if="group.description" class="text-xs opacity-75 truncate block">
+                              {{ group.description }}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span v-if="grantForm.group_id === group.id" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
+            </div>
+
+            <!-- Network Selection -->
+            <div>
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Network</label>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="flex items-center">
+                    <GlobeAltIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <span class="ml-3 block truncate">{{ selectedGrantNetworkLabel }}</span>
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                  </span>
+                </MenuButton>
+
+                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <!-- All Networks Option -->
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        type="button"
+                        @click="grantForm.network_id = 'all'"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <GlobeAltIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <span :class="[grantForm.network_id === 'all' ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
+                            All Networks
+                          </span>
+                        </div>
+
+                        <span v-if="grantForm.network_id === 'all'" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+
+                    <!-- Individual Networks -->
+                    <MenuItem v-slot="{ active }" v-for="network in networks" :key="network.id">
+                      <button
+                        type="button"
+                        @click="grantForm.network_id = network.id"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <GlobeAltIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <span :class="[grantForm.network_id === network.id ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
+                            {{ network.name }}
+                          </span>
+                        </div>
+
+                        <span v-if="grantForm.network_id === network.id" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
+            </div>
+
+            <!-- Access Type Selection -->
+            <div>
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Access Type</label>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="flex items-center">
+                    <ShieldCheckIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <span class="ml-3 block truncate">{{ selectedGrantAccessTypeLabel }}</span>
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                  </span>
+                </MenuButton>
+
+                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-slot="{ active }" v-for="type in accessTypes" :key="type.value">
+                      <button
+                        type="button"
+                        @click="grantForm.access_type = type.value"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <ShieldCheckIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <span :class="[grantForm.access_type === type.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
+                            {{ type.label }}
+                          </span>
+                        </div>
+
+                        <span v-if="grantForm.access_type === type.value" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
+            </div>
+
+            <!-- Expires At -->
+            <div>
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+                <ClockIcon class="h-4 w-4 inline-block mr-1" />
+                Expires At (Optional)
+              </label>
+              <input type="datetime-local" v-model="grantForm.expires_at" class="w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600">
+            </div>
+
+            <div class="flex space-x-3 mt-6">
+              <button type="submit" class="flex-1 bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-500 font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">
+                Grant Access
+              </button>
+              <button type="button" @click="closeGrantModal" class="flex-1 bg-gray-300 dark:bg-gray-600 text-gray-900 dark:text-white px-4 py-2 rounded-md hover:bg-gray-400 dark:hover:bg-gray-500 font-semibold shadow-sm">
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -307,7 +585,10 @@ import {
   ChevronDownIcon,
   PlusIcon,
   UsersIcon,
-  UserIcon
+  UserIcon,
+  ChevronUpDownIcon,
+  CheckIcon,
+  UserGroupIcon
 } from '@heroicons/vue/24/outline'
 
 // Mock data - replace with real API calls
@@ -316,6 +597,18 @@ const error = ref(null)
 const grants = ref([])
 const users = ref([])
 const networks = ref([])
+
+// Grant Access Modal
+const showGrantModal = ref(false)
+const grantForm = ref({
+  grant_type: 'user', // 'user' or 'group'
+  user_id: '',
+  group_id: '',
+  network_id: 'all', // Default to 'All Networks'
+  access_type: 'full',
+  expires_at: ''
+})
+const userGroups = ref([])
 
 const filters = ref({
   search: '',
@@ -331,7 +624,18 @@ const stats = computed(() => ({
   networks: new Set(grants.value.map(g => g.network_id)).size
 }))
 
-const accessTypes = ['full', 'ssh_only', 'web_only', 'rdp_only', 'custom']
+const accessTypes = [
+  { value: 'full', label: 'Full Access' },
+  { value: 'ssh_only', label: 'SSH Only' },
+  { value: 'web_only', label: 'Web Only' },
+  { value: 'rdp_only', label: 'RDP Only' },
+  { value: 'custom', label: 'Custom' }
+]
+
+const grantTypes = [
+  { value: 'user', label: 'Individual User' },
+  { value: 'group', label: 'User Group' }
+]
 
 const selectedUserName = computed(() => {
   const user = users.value.find(u => u.id === filters.value.user_id)
@@ -341,6 +645,41 @@ const selectedUserName = computed(() => {
 const selectedNetworkName = computed(() => {
   const network = networks.value.find(n => n.id === filters.value.network_id)
   return network ? network.name : null
+})
+
+// Grant Modal computed labels
+const selectedGrantUserLabel = computed(() => {
+  if (!grantForm.value.user_id) return 'Select a user'
+  const user = users.value.find(u => u.id === grantForm.value.user_id)
+  if (!user) return 'Select a user'
+  if (user.first_name && user.last_name) {
+    return `${user.email} - ${user.first_name} ${user.last_name}`
+  }
+  return user.email
+})
+
+const selectedGrantGroupLabel = computed(() => {
+  if (!grantForm.value.group_id) return 'Select a group'
+  const group = userGroups.value.find(g => g.id === grantForm.value.group_id)
+  return group ? (group.group_name || group.name) : 'Select a group'
+})
+
+const selectedGrantNetworkLabel = computed(() => {
+  if (!grantForm.value.network_id) return 'Select a network'
+  if (grantForm.value.network_id === 'all') return 'All Networks'
+  const network = networks.value.find(n => n.id === grantForm.value.network_id)
+  if (!network) return 'Select a network'
+  return network.type ? `${network.name} (${network.type})` : network.name
+})
+
+const selectedGrantAccessTypeLabel = computed(() => {
+  const type = accessTypes.find(t => t.value === grantForm.value.access_type)
+  return type ? type.label : 'Select access type'
+})
+
+const selectedGrantTypeLabel = computed(() => {
+  const type = grantTypes.find(t => t.value === grantForm.value.grant_type)
+  return type ? type.label : 'Select grant type'
 })
 
 const filteredGrants = computed(() => {
@@ -390,21 +729,17 @@ const fetchData = async () => {
   error.value = null
   try {
     const { apiRequest, buildApiUrl } = await import('@/config/api')
-    const [grantsRes, usersRes, networksRes] = await Promise.all([
+    const [grantsData, usersData, networksData, groupsData] = await Promise.all([
       apiRequest(buildApiUrl('/api/v1/network-access')),
       apiRequest(buildApiUrl('/api/v1/users')),
-      apiRequest(buildApiUrl('/api/v1/networks'))
-    ])
-
-    const [grantsData, usersData, networksData] = await Promise.all([
-      grantsRes.json(),
-      usersRes.json(),
-      networksRes.json()
+      apiRequest(buildApiUrl('/api/v1/networks')),
+      apiRequest(buildApiUrl('/api/v1/user-groups'))
     ])
 
     grants.value = grantsData.access_grants || []
     users.value = usersData.users || []
     networks.value = networksData.networks || []
+    userGroups.value = groupsData.data || []
   } catch (err: any) {
     error.value = err.message || 'Failed to load access grants'
   } finally {
@@ -413,8 +748,62 @@ const fetchData = async () => {
 }
 
 const openGrantModal = () => {
-  // TODO: Implement grant access modal
-  console.log('Open grant access modal')
+  grantForm.value = {
+    grant_type: 'user',
+    user_id: '',
+    group_id: '',
+    network_id: '',
+    access_type: 'full',
+    expires_at: ''
+  }
+  showGrantModal.value = true
+}
+
+const closeGrantModal = () => {
+  showGrantModal.value = false
+  // Reset form to defaults
+  grantForm.value = {
+    grant_type: 'user',
+    user_id: '',
+    group_id: '',
+    network_id: 'all',
+    access_type: 'full',
+    expires_at: ''
+  }
+}
+
+const saveGrant = async () => {
+  try {
+    const { apiRequest, buildApiUrl } = await import('@/config/api')
+
+    if (grantForm.value.grant_type === 'user') {
+      // Grant to individual user
+      await apiRequest(buildApiUrl(`/api/v1/users/${grantForm.value.user_id}/network-access`), {
+        method: 'POST',
+        body: JSON.stringify({
+          network_id: grantForm.value.network_id,
+          access_type: grantForm.value.access_type,
+          expires_at: grantForm.value.expires_at || null
+        })
+      })
+    } else {
+      // Grant to group
+      await apiRequest(buildApiUrl(`/api/v1/user-groups/${grantForm.value.group_id}/network-access`), {
+        method: 'POST',
+        body: JSON.stringify({
+          network_id: grantForm.value.network_id,
+          access_type: grantForm.value.access_type,
+          expires_at: grantForm.value.expires_at || null
+        })
+      })
+    }
+
+    closeGrantModal()
+    await fetchData()
+  } catch (err) {
+    console.error('Failed to grant access:', err)
+    alert('Failed to grant access')
+  }
 }
 
 const revokeAccess = async (grant: any) => {

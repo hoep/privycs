@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -46,6 +47,7 @@ func (h *NetworkAccessAPIHandler) RegisterNetworkAccessRoutes(router *mux.Router
 	// Register other route modules
 	h.RegisterUserGroupsRoutes(router)
 	h.RegisterVPNPeersRoutes(router)
+	h.RegisterAccessControlRoutes(router) // NEW: Unified access control matrix routes
 }
 
 // GrantUserNetworkAccessRequest represents the request body for granting access
@@ -90,7 +92,60 @@ func (h *NetworkAccessAPIHandler) GrantUserNetworkAccess(w http.ResponseWriter, 
 		createdBy = &userIDStr
 	}
 
-	// Call repository
+	// Handle "all" networks - grant access to all active networks
+	if req.NetworkID == "all" {
+		networks, err := h.repo.ListNetworks(r.Context())
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to retrieve networks", err)
+			return
+		}
+
+		var grantedAccess []interface{}
+		var failedGrants []string
+
+		for _, network := range networks {
+			networkID, ok := network["id"].(string)
+			if !ok {
+				continue
+			}
+
+			grantReq := &GrantNetworkAccessRequest{
+				UserID:           userID,
+				NetworkID:        networkID,
+				AccessType:       req.AccessType,
+				AllowedProtocols: req.AllowedProtocols,
+				AllowedPorts:     req.AllowedPorts,
+				DeniedPorts:      req.DeniedPorts,
+				Priority:         req.Priority,
+				StartsAt:         req.StartsAt,
+				ExpiresAt:        req.ExpiresAt,
+				CreatedBy:        createdBy,
+			}
+
+			access, err := h.repo.GrantNetworkAccess(r.Context(), grantReq)
+			if err != nil {
+				failedGrants = append(failedGrants, networkID)
+				continue
+			}
+			grantedAccess = append(grantedAccess, access)
+		}
+
+		message := fmt.Sprintf("Granted access to %d networks", len(grantedAccess))
+		if len(failedGrants) > 0 {
+			message += fmt.Sprintf(" (%d failed)", len(failedGrants))
+		}
+
+		respondWithJSON(w, http.StatusOK, map[string]interface{}{
+			"success":       true,
+			"message":       message,
+			"granted_count": len(grantedAccess),
+			"failed_count":  len(failedGrants),
+			"data":          grantedAccess,
+		})
+		return
+	}
+
+	// Single network grant
 	grantReq := &GrantNetworkAccessRequest{
 		UserID:           userID,
 		NetworkID:        req.NetworkID,
@@ -300,16 +355,92 @@ func respondWithError(w http.ResponseWriter, code int, message string, err error
 func (h *NetworkAccessAPIHandler) ListAllNetworkAccess(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// Get all access grants from repository
-	grants, err := h.repo.ListAllNetworkAccess(ctx)
+	// Get user access grants
+	userGrants, err := h.repo.ListAllNetworkAccess(ctx)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Failed to list network access grants", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list user network access grants", err)
 		return
+	}
+
+	// Get all group access grants
+	groupGrants, err := h.groupsRepo.ListAllGroupNetworkAccess(ctx)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to list group network access grants", err)
+		return
+	}
+
+	// Convert group grants to a format compatible with user grants for frontend display
+	var allGrants []interface{}
+
+	// Add user grants
+	for _, grant := range userGrants {
+		grantMap := map[string]interface{}{
+			"id":           grant.ID,
+			"user_id":      grant.UserID,
+			"network_id":   grant.NetworkID,
+			"access_type":  grant.AccessType,
+			"is_active":    grant.IsActive,
+			"priority":     grant.Priority,
+			"created_at":   grant.CreatedAt,
+			"updated_at":   grant.UpdatedAt,
+			"user_email":   grant.UserEmail,
+			"network_name": grant.NetworkName,
+			"network_cidr": grant.NetworkCIDR,
+			"grant_source": "user",
+			"expires_at":   grant.ExpiresAt,
+		}
+		allGrants = append(allGrants, grantMap)
+	}
+
+	// Add group grants (expanded per group member)
+	for _, groupGrant := range groupGrants {
+		grantMap := map[string]interface{}{
+			"id":           groupGrant.ID,
+			"group_id":     groupGrant.UserGroupID,
+			"network_id":   groupGrant.NetworkID,
+			"access_type":  groupGrant.AccessType,
+			"is_active":    groupGrant.IsActive,
+			"priority":     groupGrant.Priority,
+			"created_at":   groupGrant.CreatedAt,
+			"updated_at":   groupGrant.UpdatedAt,
+			"group_name":   groupGrant.GroupName,
+			"network_name": groupGrant.NetworkName,
+			"network_cidr": groupGrant.NetworkCIDR,
+			"grant_source": "group",
+			"expires_at":   groupGrant.ExpiresAt,
+		}
+		allGrants = append(allGrants, grantMap)
 	}
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success":       true,
-		"access_grants": grants,
+		"access_grants": allGrants,
+		"user_count":    len(userGrants),
+		"group_count":   len(groupGrants),
+		"total_count":   len(allGrants),
+	})
+}
+
+// ListNetworks returns all available networks for access control
+func (h *NetworkAccessAPIHandler) ListNetworks(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Get networks from repository
+	networks, err := h.repo.ListNetworks(ctx)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve networks", err)
+		return
+	}
+
+	// Handle empty result
+	if networks == nil {
+		networks = []map[string]interface{}{}
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success":  true,
+		"networks": networks,
+		"count":    len(networks),
 	})
 }
 

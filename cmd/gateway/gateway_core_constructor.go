@@ -68,9 +68,10 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	networkAccessRepo := NewNetworkAccessRepository(db)
 	userGroupsRepo := NewUserGroupsRepository(db)
 	vpnPeersRepo := NewVPNPeersRepository(db)
+	accessControlRepo := NewAccessControlRepository(db) // NEW: Unified access control matrix repository
 
 	// Initialize firewall management components
-	firewallGenerator := NewFirewallRuleGenerator(networkAccessRepo, userGroupsRepo, vpnPeersRepo)
+	firewallGenerator := NewFirewallRuleGenerator(networkAccessRepo, userGroupsRepo, vpnPeersRepo, accessControlRepo)
 	firewallCacheRepo := NewFirewallRulesCacheRepository(db)
 	firewallService := NewFirewallService(db, firewallGenerator, firewallCacheRepo)
 
@@ -83,16 +84,16 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 			ReadBufferSize:  16384, // 16KB for large VPN metrics
 			WriteBufferSize: 16384, // 16KB for large VPN metrics
 		},
-		tlsConfig:            tlsConfig,
-		browserClients:       make(map[*BrowserClient]bool),
-		throughputHistory:    make(map[string]*ThroughputData),
-		agentKeyManager:      agentKeyManager,
-		peerConnectionStates: make(map[string]bool), // Track peer connection states
-		connectionPool:       connectionPool,
-		jwtManager:           jwtManager,
-		oauthService:         oauthService,
-		emailService:         emailService,
-		shutdownCh:           make(chan struct{}),
+		tlsConfig:              tlsConfig,
+		browserClients:         make(map[*BrowserClient]bool),
+		throughputHistory:      make(map[string]*ThroughputData),
+		agentKeyManager:        agentKeyManager,
+		peerConnectionStates:   make(map[string]bool), // Track peer connection states
+		connectionPool:         connectionPool,
+		jwtManager:             jwtManager,
+		oauthService:           oauthService,
+		emailService:           emailService,
+		shutdownCh:             make(chan struct{}),
 		pendingCommands:        make(map[string]chan *GatewayMessage),
 		interfaceCommands:      make(map[string]*InterfaceCommandContext),
 		pendingConfigUpdates:   make(map[string]*ConfigUpdateContext), // Two-Phase Commit tracking

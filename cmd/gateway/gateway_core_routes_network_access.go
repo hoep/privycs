@@ -1,11 +1,15 @@
 package main
 
 import (
+	"log"
+
 	"github.com/gorilla/mux"
 )
 
 // registerNetworkAccessRoutes registers data plane access control API endpoints
 func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	log.Println("[INFO] Registering Network Access Control API routes...")
+
 	// Create network access API handler with repositories
 	networkAccessHandler := NewNetworkAccessAPIHandler(
 		g.networkAccessRepo,
@@ -41,6 +45,13 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(networkAccessHandler.ListAllNetworkAccess))))).Methods("GET", "OPTIONS")
+
+	// List all networks (VPN networks/peers)
+	router.HandleFunc("/api/v1/networks",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.ListNetworks))))).Methods("GET", "OPTIONS")
 
 	// User Groups CRUD endpoints
 	router.HandleFunc("/api/v1/user-groups",
@@ -123,4 +134,87 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(firewallHandler.SyncAllFirewalls))))).Methods("POST", "OPTIONS")
+
+	// Network Groups Management endpoints
+	router.HandleFunc("/api/v1/network-groups",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.CreateNetworkGroup))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/network-groups",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.ListNetworkGroups))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/network-groups/{group_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.GetNetworkGroup))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/network-groups/{group_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.UpdateNetworkGroup))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/network-groups/{group_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.DeleteNetworkGroup))))).Methods("DELETE", "OPTIONS")
+
+	// Network group members routes
+	router.HandleFunc("/api/v1/network-groups/{group_id}/members",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.AddNetworkToGroup))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/network-groups/{group_id}/members",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.GetNetworkGroupMembers))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/network-groups/{group_id}/members/{network_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.RemoveNetworkFromGroup))))).Methods("DELETE", "OPTIONS")
+
+	// Unified Access Control Matrix endpoints
+	router.HandleFunc("/api/v1/access-control",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.GrantAccessFromMatrix))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/access-control",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.ListAllAccessFromMatrix))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/access-control/{grant_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.RevokeAccessFromMatrix))))).Methods("DELETE", "OPTIONS")
+
+	router.HandleFunc("/api/v1/access-control/resolve/{user_id}/{network_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.ResolveUserAccess))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/access-control/check/{user_id}/{network_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.CheckUserAccess))))).Methods("GET", "OPTIONS")
+
+	log.Println("[INFO] Network Access Control API routes registered successfully (including Network Groups and Access Control Matrix)")
 }

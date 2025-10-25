@@ -70,6 +70,32 @@
               <UserGroupIcon class="h-4 w-4" />
               <span>Groups</span>
             </button>
+            <button
+              @click="activeTab = 'network-groups'"
+              :class="[
+                activeTab === 'network-groups'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'network-groups' && 'bg-blue-50 dark:bg-blue-900/20'
+              ]"
+            >
+              <ServerStackIcon class="h-4 w-4" />
+              <span>Network Groups</span>
+            </button>
+            <button
+              @click="activeTab = 'access-control'"
+              :class="[
+                activeTab === 'access-control'
+                  ? 'text-orange-600 dark:text-orange-400 font-semibold'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'access-control' && 'bg-orange-50 dark:bg-orange-900/20'
+              ]"
+            >
+              <ShieldCheckIcon class="h-4 w-4" />
+              <span>Access Control</span>
+            </button>
           </nav>
         </div>
       </div>
@@ -905,6 +931,18 @@
         </div>
       </div>
       <!-- End Groups Tab -->
+
+      <!-- Network Groups Tab -->
+      <div v-show="activeTab === 'network-groups'">
+        <NetworkGroupsManagement />
+      </div>
+      <!-- End Network Groups Tab -->
+
+      <!-- Access Control Matrix Tab -->
+      <div v-show="activeTab === 'access-control'">
+        <AccessControlMatrix />
+      </div>
+      <!-- End Access Control Matrix Tab -->
     </div>
 
     <!-- Add User Modal -->
@@ -1103,7 +1141,7 @@
   <!-- Add/Edit Group Modal -->
   <div v-if="showAddGroupModal || showEditGroupModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
     <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="showAddGroupModal = false; showEditGroupModal = false"></div>
+      <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="closeGroupModal"></div>
       <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
       <div class="relative inline-block transform rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
         <div>
@@ -1154,6 +1192,39 @@
               />
               <label for="group_active" class="ml-2 text-sm text-gray-900 dark:text-white">Active</label>
             </div>
+
+            <!-- Current Members Display (Edit Mode Only) -->
+            <div v-if="showEditGroupModal" class="mt-4">
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                Current Members ({{ currentGroupMembers.length }})
+              </label>
+              <div v-if="loadingGroupMembers" class="text-sm text-gray-500 dark:text-gray-400 italic">
+                Loading members...
+              </div>
+              <div v-else-if="currentGroupMembers.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic">
+                No members in this group
+              </div>
+              <div v-else class="max-h-40 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-md">
+                <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                  <li v-for="member in currentGroupMembers" :key="member.user_id" class="px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-700">
+                    <div class="flex items-center justify-between">
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                          {{ member.full_name || member.email }}
+                        </p>
+                        <p v-if="member.full_name" class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                          {{ member.email }}
+                        </p>
+                      </div>
+                      <CheckCircleIcon class="h-5 w-5 text-green-500 flex-shrink-0" />
+                    </div>
+                  </li>
+                </ul>
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                To add or remove members, edit individual users and update their group assignments.
+              </p>
+            </div>
           </div>
           <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
             <button
@@ -1164,7 +1235,7 @@
             </button>
             <button
               type="button"
-              @click="showAddGroupModal = false; showEditGroupModal = false"
+              @click="closeGroupModal"
               class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
             >
               Cancel
@@ -1229,6 +1300,8 @@ import { apiRequest, buildApiUrl } from '@/config/api'
 import { useAuthStore } from '@/stores/auth'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
+import NetworkGroupsManagement from '@/components/NetworkGroupsManagement.vue'
+import AccessControlMatrix from '@/components/AccessControlMatrix.vue'
 import {
   UserGroupIcon,
   CheckCircleIcon,
@@ -1248,7 +1321,8 @@ import {
   EyeIcon,
   XCircleIcon,
   CheckIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  ServerStackIcon
 } from '@heroicons/vue/24/outline'
 
 interface User {
@@ -1341,6 +1415,9 @@ const groupForm = ref({
   is_active: true
 })
 
+const currentGroupMembers = ref<Array<{user_id: string, email: string, full_name: string}>>([])
+const loadingGroupMembers = ref(false)
+
 const toggleUserGroup = (groupId: string) => {
   if (!editForm.value.groups) {
     editForm.value.groups = []
@@ -1411,13 +1488,34 @@ const sortedGroups = computed(() => {
 })
 
 // Group CRUD
-const editGroup = (group: any) => {
+const editGroup = async (group: any) => {
   groupForm.value = {
     id: group.id,
     name: group.group_name || group.name,
     description: group.description || '',
     is_active: group.is_active
   }
+
+  // Load current group members
+  loadingGroupMembers.value = true
+  currentGroupMembers.value = []
+
+  try {
+    const url = buildApiUrl(`/api/v1/user-groups/${group.id}/members`)
+    const data = await apiRequest(url)
+    if (data && data.success && Array.isArray(data.data)) {
+      currentGroupMembers.value = data.data.map((member: any) => ({
+        user_id: member.user_id,
+        email: member.email || '',
+        full_name: member.full_name || ''
+      }))
+    }
+  } catch (error) {
+    console.error('Failed to load group members:', error)
+  } finally {
+    loadingGroupMembers.value = false
+  }
+
   showEditGroupModal.value = true
 }
 
@@ -1450,6 +1548,13 @@ const cancelDeleteGroup = () => {
   groupToDelete.value = null
 }
 
+const closeGroupModal = () => {
+  showAddGroupModal.value = false
+  showEditGroupModal.value = false
+  currentGroupMembers.value = []
+  groupForm.value = { id: '', name: '', description: '', is_active: true }
+}
+
 const saveGroup = async () => {
   try {
     if (groupForm.value.id) {
@@ -1475,10 +1580,8 @@ const saveGroup = async () => {
         })
       })
     }
-    showAddGroupModal.value = false
-    showEditGroupModal.value = false
+    closeGroupModal()
     await fetchUserGroups()
-    groupForm.value = { id: '', name: '', description: '', is_active: true }
   } catch (error) {
     console.error('Failed to save group:', error)
     alert('Failed to save group')
