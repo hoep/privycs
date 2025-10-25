@@ -133,6 +133,18 @@
           </div>
         </Transition>
       </div>
+
+      <!-- Version Display -->
+      <Transition name="fade">
+        <div
+          v-if="!collapsed"
+          class="mt-2 px-3 py-1 text-center border-t border-border/50"
+        >
+          <p class="text-xs text-text-secondary">
+            v{{ appVersion }}
+          </p>
+        </div>
+      </Transition>
     </div>
   </aside>
 </template>
@@ -160,6 +172,7 @@ import {
   ChevronLeftIcon,
   ArrowsRightLeftIcon,
 } from '@heroicons/vue/24/outline'
+import packageJson from '../../../package.json'
 
 // Props
 interface Props {
@@ -180,6 +193,9 @@ const router = useRouter()
 // Auth store
 const authStore = useAuthStore()
 
+// App version from package.json
+const appVersion = packageJson.version
+
 // Navigation items
 // Real counts from API
 const serverCount = ref(0)
@@ -188,6 +204,8 @@ const interfaceCount = ref(0)
 const peerCount = ref(0)
 const securityAlertsCount = ref(0)
 const activeBansCount = ref(0)
+const accessControlMatrixCount = ref(0)
+const networksCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -337,6 +355,44 @@ const loadPeerCount = async () => {
   }
 }
 
+// Load access control matrix count from API
+const loadAccessControlMatrixCount = async () => {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const response = await apiRequest('/api/v1/access-control/matrix')
+    if (response.success && Array.isArray(response.grants)) {
+      accessControlMatrixCount.value = response.grants.length
+    } else {
+      accessControlMatrixCount.value = 0
+    }
+  } catch (error) {
+    console.error('Failed to load access control matrix count:', error)
+    accessControlMatrixCount.value = 0
+  }
+}
+
+// Load networks count from API
+const loadNetworksCount = async () => {
+  if (!authStore.isAuthenticated) {
+    return
+  }
+
+  try {
+    const response = await apiRequest('/api/v1/networks')
+    if (response.success && Array.isArray(response.data)) {
+      networksCount.value = response.data.length
+    } else {
+      networksCount.value = 0
+    }
+  } catch (error) {
+    console.error('Failed to load networks count:', error)
+    networksCount.value = 0
+  }
+}
+
 const navigationItems = computed(() => [
   {
     name: 'Dashboard',
@@ -371,11 +427,13 @@ const navigationItems = computed(() => [
     name: 'Access Control',
     to: '/access',
     icon: ShieldCheckIcon,
+    badge: accessControlMatrixCount.value > 0 ? accessControlMatrixCount.value.toString() : null,
   },
   {
     name: 'Connectivity',
     to: '/connectivity',
     icon: ArrowsRightLeftIcon,
+    badge: networksCount.value > 0 ? networksCount.value.toString() : null,
   },
   {
     name: 'Security',
@@ -449,6 +507,8 @@ onMounted(() => {
   loadPeerCount()
   loadSecurityAlertsCount()
   loadActiveBansCount()
+  loadAccessControlMatrixCount()
+  loadNetworksCount()
 
   // Subscribe to real-time updates via WebSocket
   const { on } = useWebSocket()
@@ -467,10 +527,32 @@ onMounted(() => {
     }
   })
 
+  // Subscribe to access control matrix count updates
+  const unsubscribeAccessControlCount = on('access_control_matrix_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      accessControlMatrixCount.value = data.count
+    } else {
+      // Fallback: reload from API
+      loadAccessControlMatrixCount()
+    }
+  })
+
+  // Subscribe to networks count updates
+  const unsubscribeNetworksCount = on('networks_update', (data) => {
+    if (data && typeof data.count === 'number') {
+      networksCount.value = data.count
+    } else {
+      // Fallback: reload from API
+      loadNetworksCount()
+    }
+  })
+
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeBanCount()
     unsubscribeAlertCount()
+    unsubscribeAccessControlCount()
+    unsubscribeNetworksCount()
   })
 })
 
@@ -483,6 +565,8 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadPeerCount()
     loadSecurityAlertsCount()
     loadActiveBansCount()
+    loadAccessControlMatrixCount()
+    loadNetworksCount()
   } else {
     serverCount.value = 0
     userCount.value = 0
@@ -490,6 +574,8 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     peerCount.value = 0
     securityAlertsCount.value = 0
     activeBansCount.value = 0
+    accessControlMatrixCount.value = 0
+    networksCount.value = 0
   }
 })
 </script>

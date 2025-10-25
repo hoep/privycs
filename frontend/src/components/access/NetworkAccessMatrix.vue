@@ -205,8 +205,8 @@
 
     <!-- Access Grants Table -->
     <div v-else-if="filteredGrants.length === 0" class="mt-8 pb-12">
-      <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
-        <div class="px-4 py-12 text-center bg-surface">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="px-4 py-12 text-center">
           <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
           <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No access grants</h3>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Get started by granting network access to users.</p>
@@ -224,43 +224,93 @@
     </div>
 
     <!-- Table View -->
-    <div v-else class="mt-8 flow-root">
-      <div class="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-        <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
-          <div class="overflow-hidden shadow ring-1 ring-black ring-opacity-5 sm:rounded-lg">
-            <table class="min-w-full divide-y divide-gray-300 dark:divide-gray-700">
-              <thead class="bg-gray-50 dark:bg-gray-800">
-                <tr>
-                  <th scope="col" class="py-3.5 pl-4 pr-3 text-left text-xs font-semibold text-gray-900 dark:text-white sm:pl-6">User</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-900 dark:text-white">Network</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-900 dark:text-white">Access Type</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-900 dark:text-white">Status</th>
-                  <th scope="col" class="px-3 py-3.5 text-left text-xs font-semibold text-gray-900 dark:text-white">Expires</th>
-                  <th scope="col" class="relative py-3.5 pl-3 pr-4 sm:pr-6">
-                    <span class="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
-                <tr v-for="grant in filteredGrants" :key="grant.id" class="hover:bg-gray-50 dark:hover:bg-gray-800">
-                  <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm sm:pl-6">
+    <div v-else class="mt-8 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Access Control Matrix</h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage network access permissions for users and groups</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900/50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <button @click="sortBy('subject')" class="group inline-flex">
+                  Subject
+                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <ChevronDownIcon v-if="sortColumn === 'subject' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'subject' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <button @click="sortBy('object')" class="group inline-flex">
+                  Object
+                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <ChevronDownIcon v-if="sortColumn === 'object' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'object' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <button @click="sortBy('access_type')" class="group inline-flex">
+                  Access Type
+                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <ChevronDownIcon v-if="sortColumn === 'access_type' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'access_type' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <button @click="sortBy('priority')" class="group inline-flex">
+                  Priority
+                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                    <ChevronDownIcon v-if="sortColumn === 'priority' && sortOrder === 'desc'" class="h-5 w-5" />
+                    <ChevronUpIcon v-else-if="sortColumn === 'priority' && sortOrder === 'asc'" class="h-5 w-5" />
+                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                  </span>
+                </button>
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                <tr v-for="grant in filteredGrants" :key="grant.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                  <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
                       <div class="flex-shrink-0 h-8 w-8 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center">
-                        <component :is="grant.grant_source === 'group' ? UserGroupIcon : UserIcon" class="h-4 w-4 text-gray-600 dark:text-gray-300" />
+                        <component :is="grant.grant_source === 'user_group' ? UserGroupIcon : UserIcon" class="h-4 w-4 text-gray-600 dark:text-gray-300" />
                       </div>
                       <div class="ml-3">
                         <div class="font-medium text-gray-900 dark:text-white">
-                          {{ grant.grant_source === 'group' ? grant.group_name : (grant.user_email || 'Unknown') }}
+                          {{ grant.grant_source === 'user_group' ? grant.group_name : (grant.user_email || 'Unknown') }}
                         </div>
                         <div class="text-gray-500 dark:text-gray-400 text-xs">
-                          {{ grant.grant_source === 'group' ? 'User Group' : 'Individual User' }}
+                          {{ grant.grant_source === 'user_group' ? 'User Group' : 'Individual User' }}
                         </div>
                       </div>
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
-                    <div class="font-medium text-gray-900 dark:text-white">{{ grant.network_name || 'Unknown' }}</div>
-                    <div class="text-gray-500 dark:text-gray-400">{{ grant.network_cidr || '-' }}</div>
+                    <div class="flex items-center">
+                      <component :is="grant.grant_target === 'network_group' ? Square3Stack3DIcon : GlobeAltIcon" class="h-4 w-4 mr-2" :class="grant.grant_target === 'network_group' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-gray-300'" />
+                      <div>
+                        <div class="font-medium text-gray-900 dark:text-white">
+                          {{ grant.grant_target === 'network_group' ? grant.network_group : (grant.network_name || 'All Networks') }}
+                        </div>
+                        <div class="text-gray-500 dark:text-gray-400 text-xs">
+                          {{ grant.grant_target === 'network_group' ? 'Network Group' : (grant.network_cidr || 'All Networks') }}
+                        </div>
+                      </div>
+                    </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <span :class="[
@@ -281,7 +331,7 @@
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
                     {{ grant.expires_at ? formatDate(grant.expires_at) : 'Never' }}
                   </td>
-                  <td class="relative whitespace-nowrap py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-6">
+                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <button
                       @click="revokeAccess(grant)"
                       class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300"
@@ -295,7 +345,6 @@
           </div>
         </div>
       </div>
-    </div>
 
     <!-- Grant Access Modal - Enhanced with Headless UI -->
     <div v-if="showGrantModal" class="fixed inset-0 z-50 overflow-y-auto">
@@ -441,8 +490,50 @@
               </Menu>
             </div>
 
-            <!-- Network Selection -->
+            <!-- Network Target Type Selection -->
             <div>
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Target Type</label>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="flex items-center">
+                    <component :is="grantForm.network_target_type === 'network' ? GlobeAltIcon : Square3Stack3DIcon" class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <span class="ml-3 block truncate">{{ selectedNetworkTargetTypeLabel }}</span>
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                  </span>
+                </MenuButton>
+
+                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-slot="{ active }" v-for="type in networkTargetTypes" :key="type.value">
+                      <button
+                        type="button"
+                        @click="grantForm.network_target_type = type.value"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <component :is="type.value === 'network' ? GlobeAltIcon : Square3Stack3DIcon" :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <span :class="[grantForm.network_target_type === type.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
+                            {{ type.label }}
+                          </span>
+                        </div>
+
+                        <span v-if="grantForm.network_target_type === type.value" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
+            </div>
+
+            <!-- Network Selection (if network_target_type === 'network') -->
+            <div v-if="grantForm.network_target_type === 'network'">
               <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Network</label>
               <Menu as="div" class="relative mt-1">
                 <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
@@ -498,6 +589,53 @@
                         </div>
 
                         <span v-if="grantForm.network_id === network.id" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
+            </div>
+
+            <!-- Network Group Selection (if network_target_type === 'network_group') -->
+            <div v-else>
+              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Network Group</label>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-white dark:bg-gray-700 py-1.5 pl-3 pr-10 text-left text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="flex items-center">
+                    <Square3Stack3DIcon class="h-5 w-5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
+                    <span class="ml-3 block truncate">{{ selectedGrantNetworkGroupLabel }}</span>
+                  </span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                  </span>
+                </MenuButton>
+
+                <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-slot="{ active }" v-for="group in networkGroups" :key="group.id">
+                      <button
+                        type="button"
+                        @click="grantForm.network_group_id = group.id"
+                        :class="[
+                          active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                          'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                        ]"
+                      >
+                        <div class="flex items-center">
+                          <Square3Stack3DIcon :class="[active ? 'text-white' : 'text-gray-500 dark:text-gray-400', 'h-5 w-5 flex-shrink-0']" />
+                          <div class="ml-3 flex-1 min-w-0">
+                            <span :class="[grantForm.network_group_id === group.id ? 'font-semibold' : 'font-normal', 'block truncate']">
+                              {{ group.group_name }}
+                            </span>
+                            <span v-if="group.description" class="text-xs opacity-75 truncate block">
+                              {{ group.description }}
+                            </span>
+                          </div>
+                        </div>
+
+                        <span v-if="grantForm.network_group_id === group.id" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
                           <CheckIcon class="h-5 w-5" />
                         </span>
                       </button>
@@ -570,7 +708,6 @@
         </div>
       </div>
     </div>
-  </div>
 </template>
 
 <script setup lang="ts">
@@ -583,12 +720,14 @@ import {
   GlobeAltIcon,
   MagnifyingGlassIcon,
   ChevronDownIcon,
+  ChevronUpIcon,
+  ChevronUpDownIcon,
   PlusIcon,
   UsersIcon,
   UserIcon,
-  ChevronUpDownIcon,
   CheckIcon,
-  UserGroupIcon
+  UserGroupIcon,
+  Square3Stack3DIcon
 } from '@heroicons/vue/24/outline'
 
 // Mock data - replace with real API calls
@@ -598,17 +737,24 @@ const grants = ref([])
 const users = ref([])
 const networks = ref([])
 
+// Sorting
+const sortColumn = ref('subject')
+const sortOrder = ref<'asc' | 'desc'>('asc')
+
 // Grant Access Modal
 const showGrantModal = ref(false)
 const grantForm = ref({
   grant_type: 'user', // 'user' or 'group'
   user_id: '',
   group_id: '',
+  network_target_type: 'network', // 'network' or 'network_group'
   network_id: 'all', // Default to 'All Networks'
+  network_group_id: '',
   access_type: 'full',
   expires_at: ''
 })
 const userGroups = ref([])
+const networkGroups = ref([])
 
 const filters = ref({
   search: '',
@@ -635,6 +781,11 @@ const accessTypes = [
 const grantTypes = [
   { value: 'user', label: 'Individual User' },
   { value: 'group', label: 'User Group' }
+]
+
+const networkTargetTypes = [
+  { value: 'network', label: 'Individual Network' },
+  { value: 'network_group', label: 'Network Group' }
 ]
 
 const selectedUserName = computed(() => {
@@ -672,6 +823,17 @@ const selectedGrantNetworkLabel = computed(() => {
   return network.type ? `${network.name} (${network.type})` : network.name
 })
 
+const selectedGrantNetworkGroupLabel = computed(() => {
+  if (!grantForm.value.network_group_id) return 'Select a network group'
+  const group = networkGroups.value.find(g => g.id === grantForm.value.network_group_id)
+  return group ? group.group_name : 'Select a network group'
+})
+
+const selectedNetworkTargetTypeLabel = computed(() => {
+  const type = networkTargetTypes.find(t => t.value === grantForm.value.network_target_type)
+  return type ? type.label : 'Select target type'
+})
+
 const selectedGrantAccessTypeLabel = computed(() => {
   const type = accessTypes.find(t => t.value === grantForm.value.access_type)
   return type ? type.label : 'Select access type'
@@ -683,7 +845,7 @@ const selectedGrantTypeLabel = computed(() => {
 })
 
 const filteredGrants = computed(() => {
-  return grants.value.filter(grant => {
+  const filtered = grants.value.filter(grant => {
     if (filters.value.user_id && grant.user_id !== filters.value.user_id) return false
     if (filters.value.network_id && grant.network_id !== filters.value.network_id) return false
     if (filters.value.access_type && grant.access_type !== filters.value.access_type) return false
@@ -695,7 +857,55 @@ const filteredGrants = computed(() => {
     }
     return true
   })
+
+  // Apply sorting
+  return filtered.sort((a, b) => {
+    let aVal, bVal
+
+    switch (sortColumn.value) {
+      case 'subject':
+        aVal = a.grant_source === 'group' ? a.group_name : a.user_email
+        bVal = b.grant_source === 'group' ? b.group_name : b.user_email
+        break
+      case 'object':
+        aVal = a.grant_target === 'network_group' ? a.network_group : a.network_name
+        bVal = b.grant_target === 'network_group' ? b.network_group : b.network_name
+        break
+      case 'access_type':
+        aVal = a.access_type
+        bVal = b.access_type
+        break
+      case 'priority':
+        aVal = a.priority || 0
+        bVal = b.priority || 0
+        break
+      default:
+        return 0
+    }
+
+    if (aVal === null || aVal === undefined) return 1
+    if (bVal === null || bVal === undefined) return -1
+
+    if (typeof aVal === 'string' && typeof bVal === 'string') {
+      return sortOrder.value === 'asc'
+        ? aVal.localeCompare(bVal)
+        : bVal.localeCompare(aVal)
+    }
+
+    return sortOrder.value === 'asc'
+      ? (aVal < bVal ? -1 : 1)
+      : (aVal > bVal ? -1 : 1)
+  })
 })
+
+const sortBy = (column: string) => {
+  if (sortColumn.value === column) {
+    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
+}
 
 const formatAccessType = (type: string) => {
   const types = {
@@ -729,17 +939,19 @@ const fetchData = async () => {
   error.value = null
   try {
     const { apiRequest, buildApiUrl } = await import('@/config/api')
-    const [grantsData, usersData, networksData, groupsData] = await Promise.all([
-      apiRequest(buildApiUrl('/api/v1/network-access')),
+    const [grantsData, usersData, networksData, groupsData, networkGroupsData] = await Promise.all([
+      apiRequest(buildApiUrl('/api/v1/access-control')),
       apiRequest(buildApiUrl('/api/v1/users')),
       apiRequest(buildApiUrl('/api/v1/networks')),
-      apiRequest(buildApiUrl('/api/v1/user-groups'))
+      apiRequest(buildApiUrl('/api/v1/user-groups')),
+      apiRequest(buildApiUrl('/api/v1/network-groups'))
     ])
 
-    grants.value = grantsData.access_grants || []
+    grants.value = grantsData.data || []
     users.value = usersData.users || []
     networks.value = networksData.networks || []
     userGroups.value = groupsData.data || []
+    networkGroups.value = networkGroupsData.data || []
   } catch (err: any) {
     error.value = err.message || 'Failed to load access grants'
   } finally {
@@ -776,27 +988,35 @@ const saveGrant = async () => {
   try {
     const { apiRequest, buildApiUrl } = await import('@/config/api')
 
-    if (grantForm.value.grant_type === 'user') {
-      // Grant to individual user
-      await apiRequest(buildApiUrl(`/api/v1/users/${grantForm.value.user_id}/network-access`), {
-        method: 'POST',
-        body: JSON.stringify({
-          network_id: grantForm.value.network_id,
-          access_type: grantForm.value.access_type,
-          expires_at: grantForm.value.expires_at || null
-        })
-      })
-    } else {
-      // Grant to group
-      await apiRequest(buildApiUrl(`/api/v1/user-groups/${grantForm.value.group_id}/network-access`), {
-        method: 'POST',
-        body: JSON.stringify({
-          network_id: grantForm.value.network_id,
-          access_type: grantForm.value.access_type,
-          expires_at: grantForm.value.expires_at || null
-        })
-      })
+    // Build payload for unified access control API
+    const payload: any = {
+      access_type: grantForm.value.access_type,
+      expires_at: grantForm.value.expires_at || null,
+      priority: 1000
     }
+
+    // Set subject (user, user_group, or all_users)
+    if (grantForm.value.grant_type === 'user') {
+      payload.user_id = grantForm.value.user_id
+    } else {
+      payload.user_group_id = grantForm.value.group_id
+    }
+
+    // Set object (network, network_group, or all_networks)
+    if (grantForm.value.network_target_type === 'network') {
+      if (grantForm.value.network_id === 'all') {
+        payload.applies_to_all_networks = true
+      } else {
+        payload.network_id = grantForm.value.network_id
+      }
+    } else {
+      payload.network_group_id = grantForm.value.network_group_id
+    }
+
+    await apiRequest(buildApiUrl('/api/v1/access-control'), {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    })
 
     closeGrantModal()
     await fetchData()
@@ -807,10 +1027,12 @@ const saveGrant = async () => {
 }
 
 const revokeAccess = async (grant: any) => {
-  if (confirm(`Revoke access for ${grant.user?.email} to ${grant.network?.name}?`)) {
+  const targetName = grant.grant_target === 'network_group' ? grant.network_group : grant.network_name
+  const sourceName = grant.grant_source === 'user_group' ? grant.group_name : grant.user_email
+  if (confirm(`Revoke access for ${sourceName} to ${targetName}?`)) {
     try {
       const { apiRequest, buildApiUrl } = await import('@/config/api')
-      await apiRequest(buildApiUrl(`/api/v1/users/${grant.user_id}/network-access/${grant.id}`), {
+      await apiRequest(buildApiUrl(`/api/v1/access-control/${grant.id}`), {
         method: 'DELETE'
       })
       await fetchData()

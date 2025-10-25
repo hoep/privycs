@@ -44,6 +44,18 @@
               <span>Networks</span>
             </router-link>
             <router-link
+              to="/connectivity/network-groups"
+              :class="[
+                $route.path === '/connectivity/network-groups'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50 dark:bg-blue-900/20'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <Square3Stack3DIcon class="h-4 w-4" />
+              <span>Network Groups</span>
+            </router-link>
+            <router-link
               to="/connectivity/templates"
               :class="[
                 $route.path === '/connectivity/templates'
@@ -532,7 +544,8 @@ import {
   ChevronUpIcon,
   ChevronDownIcon,
   CheckIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  Square3Stack3DIcon
 } from '@heroicons/vue/24/outline'
 import { isValidIP } from '@/utils/ipValidation'
 

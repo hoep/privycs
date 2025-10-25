@@ -301,9 +301,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { PlusIcon, ShieldCheckIcon, UserIcon, UserGroupIcon, ServerIcon, GlobeAltIcon, FolderIcon } from '@heroicons/vue/24/outline'
-import axios from 'axios'
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8090'
+import { apiRequest, buildApiUrl } from '@/config/api'
 
 const accessGrants = ref([])
 const users = ref([])
@@ -372,11 +370,9 @@ const formatDate = (dateString) => {
 const loadAccessGrants = async () => {
   loading.value = true
   try {
-    const token = localStorage.getItem('access_token')
-    const response = await axios.get(`${API_BASE}/api/v1/access-control`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    accessGrants.value = response.data.data || []
+    const url = buildApiUrl('/api/v1/access-control')
+    const data = await apiRequest(url)
+    accessGrants.value = data.data || []
   } catch (error) {
     console.error('Failed to load access grants:', error)
   } finally {
@@ -386,11 +382,9 @@ const loadAccessGrants = async () => {
 
 const loadUsers = async () => {
   try {
-    const token = localStorage.getItem('access_token')
-    const response = await axios.get(`${API_BASE}/api/v1/users`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    users.value = response.data.users || []
+    const url = buildApiUrl('/api/v1/users')
+    const data = await apiRequest(url)
+    users.value = data.users || []
   } catch (error) {
     console.error('Failed to load users:', error)
   }
@@ -398,11 +392,9 @@ const loadUsers = async () => {
 
 const loadUserGroups = async () => {
   try {
-    const token = localStorage.getItem('access_token')
-    const response = await axios.get(`${API_BASE}/api/v1/user-groups`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    userGroups.value = response.data.data || []
+    const url = buildApiUrl('/api/v1/user-groups')
+    const data = await apiRequest(url)
+    userGroups.value = data.data || []
   } catch (error) {
     console.error('Failed to load user groups:', error)
   }
@@ -410,11 +402,9 @@ const loadUserGroups = async () => {
 
 const loadNetworks = async () => {
   try {
-    const token = localStorage.getItem('access_token')
-    const response = await axios.get(`${API_BASE}/api/v1/networks`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    networks.value = response.data.networks || []
+    const url = buildApiUrl('/api/v1/networks')
+    const data = await apiRequest(url)
+    networks.value = data.networks || []
   } catch (error) {
     console.error('Failed to load networks:', error)
   }
@@ -422,11 +412,9 @@ const loadNetworks = async () => {
 
 const loadNetworkGroups = async () => {
   try {
-    const token = localStorage.getItem('access_token')
-    const response = await axios.get(`${API_BASE}/api/v1/network-groups`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    networkGroups.value = response.data.data || []
+    const url = buildApiUrl('/api/v1/network-groups')
+    const data = await apiRequest(url)
+    networkGroups.value = data.data || []
   } catch (error) {
     console.error('Failed to load network groups:', error)
   }
@@ -434,7 +422,6 @@ const loadNetworkGroups = async () => {
 
 const grantAccess = async () => {
   try {
-    const token = localStorage.getItem('access_token')
     const payload = {
       access_type: newGrant.value.access_type,
       priority: newGrant.value.priority
@@ -463,8 +450,10 @@ const grantAccess = async () => {
       payload.expires_at = new Date(newGrant.value.expires_at).toISOString()
     }
 
-    await axios.post(`${API_BASE}/api/v1/access-control`, payload, {
-      headers: { Authorization: `Bearer ${token}` }
+    const url = buildApiUrl('/api/v1/access-control')
+    await apiRequest(url, {
+      method: 'POST',
+      body: JSON.stringify(payload)
     })
 
     showGrantModal.value = false
@@ -487,10 +476,8 @@ const grantAccess = async () => {
 const revokeAccess = async (grant) => {
   if (!confirm('Revoke this access grant?')) return
   try {
-    const token = localStorage.getItem('access_token')
-    await axios.delete(`${API_BASE}/api/v1/access-control/${grant.id}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
+    const url = buildApiUrl(`/api/v1/access-control/${grant.id}`)
+    await apiRequest(url, { method: 'DELETE' })
     await loadAccessGrants()
   } catch (error) {
     console.error('Failed to revoke access:', error)

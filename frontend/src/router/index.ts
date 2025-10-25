@@ -287,6 +287,15 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/connectivity/network-groups',
+    name: 'NetworkGroups',
+    component: () => import('@/views/connectivity/NetworkGroupsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Network Groups'
+    }
+  },
+  {
     path: '/connectivity/assignments',
     name: 'RouteAssignments',
     component: () => import('@/views/connectivity/RouteAssignmentsView.vue'),

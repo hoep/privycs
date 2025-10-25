@@ -266,9 +266,7 @@
 import { ref, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { PlusIcon, ServerIcon, EyeIcon, TrashIcon, CloudIcon, GlobeAltIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
-import axios from 'axios'
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8090'
+import { apiRequest, buildApiUrl } from '@/config/api'
 
 const networkGroups = ref([])
 const loading = ref(true)
@@ -298,11 +296,9 @@ const getIcon = (iconName) => {
 const loadNetworkGroups = async () => {
   loading.value = true
   try {
-    const token = localStorage.getItem('access_token')
-    const response = await axios.get(`${API_BASE}/api/v1/network-groups`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    networkGroups.value = response.data.data || []
+    const url = buildApiUrl('/api/v1/network-groups')
+    const data = await apiRequest(url)
+    networkGroups.value = data.data || []
   } catch (error) {
     console.error('Failed to load network groups:', error)
   } finally {
@@ -312,9 +308,10 @@ const loadNetworkGroups = async () => {
 
 const createGroup = async () => {
   try {
-    const token = localStorage.getItem('access_token')
-    await axios.post(`${API_BASE}/api/v1/network-groups`, newGroup.value, {
-      headers: { Authorization: `Bearer ${token}` }
+    const url = buildApiUrl('/api/v1/network-groups')
+    await apiRequest(url, {
+      method: 'POST',
+      body: JSON.stringify(newGroup.value)
     })
     showCreateModal.value = false
     newGroup.value = {
@@ -335,11 +332,9 @@ const viewGroup = async (group) => {
   showViewModal.value = true
   loadingMembers.value = true
   try {
-    const token = localStorage.getItem('access_token')
-    const response = await axios.get(`${API_BASE}/api/v1/network-groups/${group.id}/members`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    groupMembers.value = response.data.data || []
+    const url = buildApiUrl(`/api/v1/network-groups/${group.id}/members`)
+    const data = await apiRequest(url)
+    groupMembers.value = data.data || []
   } catch (error) {
     console.error('Failed to load group members:', error)
   } finally {
@@ -350,10 +345,8 @@ const viewGroup = async (group) => {
 const removeMember = async (networkId) => {
   if (!confirm('Remove this network from the group?')) return
   try {
-    const token = localStorage.getItem('access_token')
-    await axios.delete(`${API_BASE}/api/v1/network-groups/${selectedGroup.value.id}/members/${networkId}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
+    const url = buildApiUrl(`/api/v1/network-groups/${selectedGroup.value.id}/members/${networkId}`)
+    await apiRequest(url, { method: 'DELETE' })
     await viewGroup(selectedGroup.value)
     await loadNetworkGroups()
   } catch (error) {
@@ -365,10 +358,8 @@ const removeMember = async (networkId) => {
 const deleteGroup = async (group) => {
   if (!confirm(`Delete network group "${group.group_name}"?`)) return
   try {
-    const token = localStorage.getItem('access_token')
-    await axios.delete(`${API_BASE}/api/v1/network-groups/${group.id}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
+    const url = buildApiUrl(`/api/v1/network-groups/${group.id}`)
+    await apiRequest(url, { method: 'DELETE' })
     await loadNetworkGroups()
   } catch (error) {
     console.error('Failed to delete network group:', error)

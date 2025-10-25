@@ -118,18 +118,7 @@ CREATE INDEX idx_acm_user_resolution ON access_control_matrix(user_id, network_i
     WHERE user_id IS NOT NULL AND network_id IS NOT NULL;
 
 -- ============================================================================
--- PART 3: CREATE INITIAL NETWORK GROUPS
--- ============================================================================
-
--- Insert initial network groups
-INSERT INTO network_groups (group_name, description, color, icon, created_at)
-VALUES
-    ('Cloud Networks', 'Networks hosted in cloud infrastructure (AWS, Azure, GCP)', '#3B82F6', 'cloud', CURRENT_TIMESTAMP),
-    ('Home Networks', 'Home and personal networks', '#10B981', 'home', CURRENT_TIMESTAMP)
-ON CONFLICT (group_name) DO NOTHING;
-
--- ============================================================================
--- PART 4: MIGRATE EXISTING DATA
+-- PART 3: MIGRATE EXISTING DATA
 -- ============================================================================
 
 -- Migrate from user_network_access to access_control_matrix

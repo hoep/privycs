@@ -125,20 +125,58 @@ func (h *NetworkAccessAPIHandler) GetNetworkGroup(w http.ResponseWriter, r *http
 
 // UpdateNetworkGroup updates a network group
 func (h *NetworkAccessAPIHandler) UpdateNetworkGroup(w http.ResponseWriter, r *http.Request) {
-	// vars := mux.Vars(r)
-	// groupID := vars["group_id"]
+	vars := mux.Vars(r)
+	groupID := vars["group_id"]
 
-	// TODO: Implement update logic
-	respondWithError(w, http.StatusNotImplemented, "Update network group not implemented yet", nil)
+	var req CreateNetworkGroupRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+
+	if req.GroupName == "" {
+		respondWithError(w, http.StatusBadRequest, "group_name is required", nil)
+		return
+	}
+
+	// Get authenticated user
+	authenticatedUserID := r.Context().Value("user_id")
+	var updatedBy *string
+	if authenticatedUserID != nil {
+		userIDStr := authenticatedUserID.(string)
+		updatedBy = &userIDStr
+	}
+
+	accessControlRepo := NewAccessControlRepository(h.repo.db)
+	group, err := accessControlRepo.UpdateNetworkGroup(r.Context(), groupID, req.GroupName, req.Description, req.Color, req.Icon, updatedBy)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to update network group", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Network group updated successfully",
+		"data":    group,
+	})
 }
 
 // DeleteNetworkGroup deletes a network group
 func (h *NetworkAccessAPIHandler) DeleteNetworkGroup(w http.ResponseWriter, r *http.Request) {
-	// vars := mux.Vars(r)
-	// groupID := vars["group_id"]
+	vars := mux.Vars(r)
+	groupID := vars["group_id"]
 
-	// TODO: Implement delete logic
-	respondWithError(w, http.StatusNotImplemented, "Delete network group not implemented yet", nil)
+	accessControlRepo := NewAccessControlRepository(h.repo.db)
+	err := accessControlRepo.DeleteNetworkGroup(r.Context(), groupID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete network group", err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "Network group deleted successfully",
+	})
 }
 
 // AddNetworkToGroupRequest represents request body for adding network to group

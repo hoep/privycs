@@ -36,13 +36,21 @@ import (
 // HELPER FUNCTIONS
 // ============================================================================
 
-// isSuricataInstalled checks if Suricata is installed on the system
+// Suricata installation status - checked ONCE at startup
+var (
+	suricataInstalledOnce sync.Once
+	suricataInstalled     bool
+)
+
+// isSuricataInstalled checks if Suricata is installed on the system (checked once at startup)
 func isSuricataInstalled() bool {
-	cmd := exec.Command("which", "suricata")
-	err := cmd.Run()
-	installed := err == nil
-	log.Printf("[DEBUG] isSuricataInstalled: %v", installed)
-	return installed
+	suricataInstalledOnce.Do(func() {
+		cmd := exec.Command("which", "suricata")
+		err := cmd.Run()
+		suricataInstalled = err == nil
+		log.Printf("[INFO] Suricata installation check: installed=%v", suricataInstalled)
+	})
+	return suricataInstalled
 }
 
 // isSuricataRunning checks if Suricata service is currently running

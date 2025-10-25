@@ -192,6 +192,79 @@ func (r *AccessControlRepository) RemoveNetworkFromGroup(ctx context.Context, ne
 	return nil
 }
 
+// UpdateNetworkGroup updates a network group
+func (r *AccessControlRepository) UpdateNetworkGroup(ctx context.Context, groupID, name, description, color, icon string, updatedBy *string) (*NetworkGroup, error) {
+	query := `
+		UPDATE network_groups
+		SET group_name = $1, description = $2, color = $3, icon = $4, updated_by = $5, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $6 AND is_active = true
+		RETURNING id, group_name, description, color, icon, is_active, created_at, updated_at, created_by, updated_by
+	`
+
+	var group NetworkGroup
+	err := r.db.QueryRowContext(ctx, query, name, description, color, icon, updatedBy, groupID).Scan(
+		&group.ID,
+		&group.GroupName,
+		&group.Description,
+		&group.Color,
+		&group.Icon,
+		&group.IsActive,
+		&group.CreatedAt,
+		&group.UpdatedAt,
+		&group.CreatedBy,
+		&group.UpdatedBy,
+	)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("network group not found")
+		}
+		return nil, fmt.Errorf("failed to update network group: %w", err)
+	}
+
+	// Get member count
+	countQuery := `SELECT COUNT(*) FROM network_group_members WHERE network_group_id = $1`
+	err = r.db.QueryRowContext(ctx, countQuery, groupID).Scan(&group.MemberCount)
+	if err != nil {
+		// Non-fatal error, set to 0
+		group.MemberCount = 0
+	}
+
+	return &group, nil
+}
+
+// DeleteNetworkGroup soft deletes a network group
+func (r *AccessControlRepository) DeleteNetworkGroup(ctx context.Context, groupID string) error {
+	// Check if group is used in access control matrix
+	checkQuery := `SELECT COUNT(*) FROM access_control_matrix WHERE network_group_id = $1 AND is_active = true`
+	var count int
+	err := r.db.QueryRowContext(ctx, checkQuery, groupID).Scan(&count)
+	if err != nil {
+		return fmt.Errorf("failed to check group usage: %w", err)
+	}
+
+	if count > 0 {
+		return fmt.Errorf("cannot delete network group: %d active access grants depend on it", count)
+	}
+
+	// Soft delete the group
+	query := `UPDATE network_groups SET is_active = false, updated_at = CURRENT_TIMESTAMP WHERE id = $1`
+	result, err := r.db.ExecContext(ctx, query, groupID)
+	if err != nil {
+		return fmt.Errorf("failed to delete network group: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("network group not found")
+	}
+
+	return nil
+}
+
 // GetNetworkGroupMembers returns all networks in a network group
 func (r *AccessControlRepository) GetNetworkGroupMembers(ctx context.Context, networkGroupID string) ([]map[string]interface{}, error) {
 	query := `
@@ -222,11 +295,11 @@ func (r *AccessControlRepository) GetNetworkGroupMembers(ctx context.Context, ne
 		}
 
 		network := map[string]interface{}{
-			"id":        id,
-			"name":      name,
-			"cidr":      cidr,
-			"type":      networkType,
-			"is_active": isActive,
+			"id":           id,
+			"network_name": name,
+			"network_cidr": cidr,
+			"network_type": networkType,
+			"is_active":    isActive,
 		}
 
 		if location.Valid {

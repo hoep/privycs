@@ -68,33 +68,7 @@
               ]"
             >
               <UserGroupIcon class="h-4 w-4" />
-              <span>Groups</span>
-            </button>
-            <button
-              @click="activeTab = 'network-groups'"
-              :class="[
-                activeTab === 'network-groups'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'network-groups' && 'bg-blue-50 dark:bg-blue-900/20'
-              ]"
-            >
-              <ServerStackIcon class="h-4 w-4" />
-              <span>Network Groups</span>
-            </button>
-            <button
-              @click="activeTab = 'access-control'"
-              :class="[
-                activeTab === 'access-control'
-                  ? 'text-orange-600 dark:text-orange-400 font-semibold'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'access-control' && 'bg-orange-50 dark:bg-orange-900/20'
-              ]"
-            >
-              <ShieldCheckIcon class="h-4 w-4" />
-              <span>Access Control</span>
+              <span>User Groups</span>
             </button>
           </nav>
         </div>
@@ -912,6 +886,13 @@
                       <PencilIcon class="h-4 w-4" />
                     </button>
                     <button
+                      @click="openManageMembersModal(group)"
+                      class="inline-flex items-center text-green-600 hover:text-green-900 dark:text-green-400 dark:hover:text-green-300 transition-colors"
+                      title="Manage members"
+                    >
+                      <UsersIcon class="h-5 w-5" />
+                    </button>
+                    <button
                       @click="confirmDeleteGroup(group)"
                       class="inline-flex items-center text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
                       title="Delete group"
@@ -931,18 +912,6 @@
         </div>
       </div>
       <!-- End Groups Tab -->
-
-      <!-- Network Groups Tab -->
-      <div v-show="activeTab === 'network-groups'">
-        <NetworkGroupsManagement />
-      </div>
-      <!-- End Network Groups Tab -->
-
-      <!-- Access Control Matrix Tab -->
-      <div v-show="activeTab === 'access-control'">
-        <AccessControlMatrix />
-      </div>
-      <!-- End Access Control Matrix Tab -->
     </div>
 
     <!-- Add User Modal -->
@@ -1139,112 +1108,255 @@
   </div>
 
   <!-- Add/Edit Group Modal -->
-  <div v-if="showAddGroupModal || showEditGroupModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="closeGroupModal"></div>
-      <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-      <div class="relative inline-block transform rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
-        <div>
-          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-            <UserGroupIcon class="h-6 w-6 text-green-600 dark:text-green-400" aria-hidden="true" />
-          </div>
-          <div class="mt-3 text-center sm:mt-5">
-            <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white" id="modal-title">
-              {{ showEditGroupModal ? 'Edit Group' : 'Create Group' }}
-            </h3>
-          </div>
-        </div>
-        <form @submit.prevent="saveGroup" class="mt-5 sm:mt-6">
-          <div class="space-y-4">
-            <div>
-              <label for="group_name" class="block text-sm font-medium text-gray-900 dark:text-white">Group Name</label>
-              <div class="mt-1">
-                <input
-                  v-model="groupForm.name"
-                  type="text"
-                  name="group_name"
-                  id="group_name"
-                  required
-                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 sm:text-sm"
-                  placeholder="Engineering, Admins, etc."
-                />
-              </div>
-            </div>
-            <div>
-              <label for="group_description" class="block text-sm font-medium text-gray-900 dark:text-white">Description</label>
-              <div class="mt-1">
-                <textarea
-                  v-model="groupForm.description"
-                  name="group_description"
-                  id="group_description"
-                  rows="3"
-                  class="block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 sm:text-sm"
-                  placeholder="Optional description..."
-                />
-              </div>
-            </div>
-            <div class="flex items-center">
-              <input
-                v-model="groupForm.is_active"
-                type="checkbox"
-                id="group_active"
-                class="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-600"
-              />
-              <label for="group_active" class="ml-2 text-sm text-gray-900 dark:text-white">Active</label>
-            </div>
+  <TransitionRoot :show="showAddGroupModal || showEditGroupModal" as="template">
+    <Dialog as="div" class="relative z-50" @close="closeGroupModal">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+      </TransitionChild>
 
-            <!-- Current Members Display (Edit Mode Only) -->
-            <div v-if="showEditGroupModal" class="mt-4">
-              <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
-                Current Members ({{ currentGroupMembers.length }})
-              </label>
-              <div v-if="loadingGroupMembers" class="text-sm text-gray-500 dark:text-gray-400 italic">
-                Loading members...
-              </div>
-              <div v-else-if="currentGroupMembers.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic">
-                No members in this group
-              </div>
-              <div v-else class="max-h-40 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-md">
-                <ul class="divide-y divide-gray-200 dark:divide-gray-700">
-                  <li v-for="member in currentGroupMembers" :key="member.user_id" class="px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-700">
-                    <div class="flex items-center justify-between">
-                      <div class="flex-1 min-w-0">
-                        <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
-                          {{ member.full_name || member.email }}
-                        </p>
-                        <p v-if="member.full_name" class="text-xs text-gray-500 dark:text-gray-400 truncate">
-                          {{ member.email }}
-                        </p>
-                      </div>
-                      <CheckCircleIcon class="h-5 w-5 text-green-500 flex-shrink-0" />
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-visible rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <div>
+                <div class="mt-3 text-center sm:mt-0 sm:text-left">
+                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                    {{ showEditGroupModal ? 'Edit Group' : 'Create Group' }}
+                  </DialogTitle>
+                  <div class="mt-4 space-y-4">
+                    <div>
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        Group Name *
+                      </label>
+                      <input
+                        v-model="groupForm.name"
+                        type="text"
+                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                        placeholder="Engineering, Admins, etc."
+                      />
                     </div>
-                  </li>
-                </ul>
+
+                    <div>
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        Description
+                      </label>
+                      <textarea
+                        v-model="groupForm.description"
+                        rows="3"
+                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500"
+                        placeholder="Optional description..."
+                      ></textarea>
+                    </div>
+
+                    <div class="flex items-center">
+                      <input
+                        v-model="groupForm.is_active"
+                        type="checkbox"
+                        id="group_active"
+                        class="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-600"
+                      />
+                      <label for="group_active" class="ml-2 text-sm text-gray-700 dark:text-gray-300">Active</label>
+                    </div>
+
+                    <!-- Current Members Display (Edit Mode Only) -->
+                    <div v-if="showEditGroupModal" class="mt-4">
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        Current Members ({{ currentGroupMembers.length }})
+                      </label>
+                      <div v-if="loadingGroupMembers" class="text-sm text-gray-500 dark:text-gray-400 italic">
+                        Loading members...
+                      </div>
+                      <div v-else-if="currentGroupMembers.length === 0" class="text-sm text-gray-500 dark:text-gray-400 italic">
+                        No members in this group
+                      </div>
+                      <div v-else class="max-h-40 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-md">
+                        <ul class="divide-y divide-gray-200 dark:divide-gray-700">
+                          <li v-for="member in currentGroupMembers" :key="member.user_id" class="px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-700">
+                            <div class="flex items-center justify-between">
+                              <div class="flex-1 min-w-0">
+                                <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                                  {{ member.full_name || member.email }}
+                                </p>
+                                <p v-if="member.full_name" class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                                  {{ member.email }}
+                                </p>
+                              </div>
+                              <CheckCircleIcon class="h-5 w-5 text-green-500 flex-shrink-0" />
+                            </div>
+                          </li>
+                        </ul>
+                      </div>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        To add or remove members, edit individual users and update their group assignments.
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                To add or remove members, edit individual users and update their group assignments.
-              </p>
-            </div>
-          </div>
-          <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
-            <button
-              type="submit"
-              class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:col-start-2"
-            >
-              {{ showEditGroupModal ? 'Save Changes' : 'Create Group' }}
-            </button>
-            <button
-              type="button"
-              @click="closeGroupModal"
-              class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-hover sm:col-start-1 sm:mt-0"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+                <button
+                  @click="saveGroup"
+                  :disabled="!groupForm.name"
+                  type="button"
+                  class="inline-flex w-full justify-center rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {{ showEditGroupModal ? 'Save Changes' : 'Create Group' }}
+                </button>
+                <button
+                  @click="closeGroupModal"
+                  type="button"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                >
+                  Cancel
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
       </div>
-    </div>
-  </div>
+    </Dialog>
+  </TransitionRoot>
+
+  <!-- Manage Members Modal - Tailwind Plus Style -->
+  <TransitionRoot :show="showManageMembersModal" as="template">
+    <Dialog as="div" class="relative z-50" @close="showManageMembersModal = false">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-3xl sm:p-6">
+              <div>
+                <div class="sm:flex sm:items-start">
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                    <Square3Stack3DIcon class="h-6 w-6 text-green-600 dark:text-green-400" aria-hidden="true" />
+                  </div>
+                  <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left flex-1">
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                      Manage Members - {{ selectedGroupForMembers?.group_name || selectedGroupForMembers?.name }}
+                    </DialogTitle>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                      Assign and remove users from this group
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Two Column Layout: Available Users (Left) and Assigned Users (Right) -->
+                <div class="mt-6 grid grid-cols-2 gap-6">
+                  <!-- Available Users (LEFT) -->
+                  <div>
+                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">
+                      Available Users ({{ availableUsers.length }})
+                    </h4>
+                    <div class="border border-gray-200 dark:border-gray-700 rounded-lg max-h-96 overflow-y-auto">
+                      <div v-if="availableUsers.length === 0" class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                        All users are assigned
+                      </div>
+                      <div
+                        v-for="user in availableUsers"
+                        :key="user.id"
+                        class="p-3 border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center justify-between"
+                      >
+                        <div class="flex items-center space-x-3">
+                          <UserIcon class="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                          <div>
+                            <p class="text-sm font-medium text-gray-900 dark:text-white">{{ user.first_name }} {{ user.last_name }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ user.email }}</p>
+                          </div>
+                        </div>
+                        <button
+                          @click="addUserToGroup(user)"
+                          class="p-1 text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300"
+                          title="Add to group"
+                        >
+                          <PlusCircleIcon class="h-5 w-5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Assigned Users (RIGHT) -->
+                  <div>
+                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">
+                      Assigned Users ({{ assignedGroupUsers.length }})
+                    </h4>
+                    <div class="border border-gray-200 dark:border-gray-700 rounded-lg max-h-96 overflow-y-auto">
+                      <div v-if="assignedGroupUsers.length === 0" class="p-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                        No users assigned
+                      </div>
+                      <div
+                        v-for="user in assignedGroupUsers"
+                        :key="user.id"
+                        class="p-3 border-b border-gray-200 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center justify-between"
+                      >
+                        <div class="flex items-center space-x-3">
+                          <UserIcon class="h-5 w-5 text-green-600 dark:text-green-400" />
+                          <div>
+                            <p class="text-sm font-medium text-gray-900 dark:text-white">{{ user.first_name }} {{ user.last_name }}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ user.email }}</p>
+                          </div>
+                        </div>
+                        <button
+                          @click="removeUserFromGroup(user)"
+                          class="p-1 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                          title="Remove from group"
+                        >
+                          <MinusCircleIcon class="h-5 w-5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+                <button
+                  @click="showManageMembersModal = false"
+                  type="button"
+                  class="inline-flex w-full justify-center rounded-md bg-green-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-green-500 sm:ml-3 sm:w-auto"
+                >
+                  Done
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
 
   <!-- Delete Group Confirmation Modal -->
   <div v-if="showDeleteGroupModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
@@ -1298,10 +1410,8 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { apiRequest, buildApiUrl } from '@/config/api'
 import { useAuthStore } from '@/stores/auth'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPanel, DialogTitle, TransitionChild } from '@headlessui/vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
-import NetworkGroupsManagement from '@/components/NetworkGroupsManagement.vue'
-import AccessControlMatrix from '@/components/AccessControlMatrix.vue'
 import {
   UserGroupIcon,
   CheckCircleIcon,
@@ -1322,7 +1432,10 @@ import {
   XCircleIcon,
   CheckIcon,
   ExclamationTriangleIcon,
-  ServerStackIcon
+  UserIcon,
+  PlusCircleIcon,
+  MinusCircleIcon,
+  Square3Stack3DIcon
 } from '@heroicons/vue/24/outline'
 
 interface User {
@@ -1378,7 +1491,11 @@ const showEditModal = ref(false)
 const showAddGroupModal = ref(false)
 const showEditGroupModal = ref(false)
 const showDeleteGroupModal = ref(false)
+const showManageMembersModal = ref(false)
 const groupToDelete = ref<{id: string, name: string} | null>(null)
+const selectedGroupForMembers = ref<any>(null)
+const assignedGroupUsers = ref<User[]>([])
+const loadingGroupUsers = ref(false)
 const editForm = ref({
   id: '',
   first_name: '',
@@ -1429,6 +1546,12 @@ const toggleUserGroup = (groupId: string) => {
     editForm.value.groups.push(groupId)
   }
 }
+
+// Available users for group member assignment
+const availableUsers = computed(() => {
+  const assignedIds = new Set(assignedGroupUsers.value.map(u => u.id))
+  return users.value.filter(u => !assignedIds.has(u.id))
+})
 
 // Group stats
 const totalGroupMembers = computed(() => {
@@ -1585,6 +1708,50 @@ const saveGroup = async () => {
   } catch (error) {
     console.error('Failed to save group:', error)
     alert('Failed to save group')
+  }
+}
+
+// Manage Members Modal Functions
+const openManageMembersModal = async (group: any) => {
+  selectedGroupForMembers.value = group
+  showManageMembersModal.value = true
+  loadingGroupUsers.value = true
+  try {
+    const url = buildApiUrl(`/api/v1/user-groups/${group.id}/members`)
+    const data = await apiRequest(url)
+    assignedGroupUsers.value = data.data || []
+  } catch (error) {
+    console.error('Failed to load group members:', error)
+    assignedGroupUsers.value = []
+  } finally {
+    loadingGroupUsers.value = false
+  }
+}
+
+const addUserToGroup = async (user: User) => {
+  try {
+    const url = buildApiUrl(`/api/v1/user-groups/${selectedGroupForMembers.value.id}/members`)
+    await apiRequest(url, {
+      method: 'POST',
+      body: JSON.stringify({ user_id: user.id })
+    })
+    assignedGroupUsers.value.push(user)
+    await fetchUserGroups()
+  } catch (error) {
+    console.error('Failed to add user to group:', error)
+    alert('Failed to add user to group')
+  }
+}
+
+const removeUserFromGroup = async (user: User) => {
+  try {
+    const url = buildApiUrl(`/api/v1/user-groups/${selectedGroupForMembers.value.id}/members/${user.id}`)
+    await apiRequest(url, { method: 'DELETE' })
+    assignedGroupUsers.value = assignedGroupUsers.value.filter(u => u.id !== user.id)
+    await fetchUserGroups()
+  } catch (error) {
+    console.error('Failed to remove user from group:', error)
+    alert('Failed to remove user from group')
   }
 }
 
