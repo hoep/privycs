@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // applyGatewayRouting applies routing configuration directly to the gateway/server
@@ -187,6 +188,11 @@ func (g *Gateway) addKernelRoute(route RouteSpec) error {
 
 // deleteKernelRoute removes a route from the Linux kernel routing table
 func (g *Gateway) deleteKernelRoute(destination string) error {
+	// Validate destination CIDR
+	if _, _, err := security.ValidateIPOrCIDR(destination); err != nil {
+		return fmt.Errorf("invalid destination CIDR: %w", err)
+	}
+
 	args := []string{"ip", "route", "del", destination}
 
 	logger.Debug("Executing: sudo %s", strings.Join(args, " "))

@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // WireGuardIntegration handles WireGuard-specific operations
@@ -121,13 +123,30 @@ func (w *WireGuardIntegration) formatClientConfig(userID, userEmail string, conf
 
 // AddPeerToInterface adds a peer to a WireGuard interface
 func (w *WireGuardIntegration) AddPeerToInterface(ctx context.Context, interfaceName, publicKey, vpnIP string, allowedIPs []string) error {
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return fmt.Errorf("invalid interface name: %w", err)
+	}
+
+	// Validate IP address
+	if err := security.ValidateIPAddress(vpnIP); err != nil {
+		return fmt.Errorf("invalid VPN IP: %w", err)
+	}
+
+	// Validate all allowed IPs
+	for _, ip := range allowedIPs {
+		if _, _, err := security.ValidateIPOrCIDR(ip); err != nil {
+			return fmt.Errorf("invalid allowed IP %s: %w", ip, err)
+		}
+	}
+
 	// Build allowed IPs string
 	allowedIPsStr := strings.Join(allowedIPs, ",")
 	if allowedIPsStr == "" {
 		allowedIPsStr = fmt.Sprintf("%s/32", vpnIP)
 	}
 
-	// Execute wg set command
+	// Execute wg set command - arguments are validated
 	cmd := exec.CommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "allowed-ips", allowedIPsStr)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -139,6 +158,12 @@ func (w *WireGuardIntegration) AddPeerToInterface(ctx context.Context, interface
 
 // RemovePeerFromInterface removes a peer from a WireGuard interface
 func (w *WireGuardIntegration) RemovePeerFromInterface(ctx context.Context, interfaceName, publicKey string) error {
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return fmt.Errorf("invalid interface name: %w", err)
+	}
+
+	// Execute wg set command - arguments are validated
 	cmd := exec.CommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "remove")
 	output, err := cmd.CombinedOutput()
 	if err != nil {

@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // FirewallService manages firewall rules and applies them atomically
@@ -247,6 +249,11 @@ func (s *FirewallService) addRulesToChain(chainName string, rules []FirewallRule
 	for _, rule := range rules {
 		// Convert rule to iptables command
 		args := s.ruleToIPTablesArgs(chainName, rule)
+
+		// Validate all arguments
+		if err := security.ValidateArguments(args); err != nil {
+			return fmt.Errorf("invalid iptables arguments: %w", err)
+		}
 
 		cmd := exec.Command("iptables", args...)
 		output, err := cmd.CombinedOutput()

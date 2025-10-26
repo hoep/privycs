@@ -2,12 +2,12 @@ package main
 
 import (
 	"fmt"
-	"net"
 	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // RouteVerificationResult represents result of route verification
@@ -57,7 +57,7 @@ func (w *WebSocketAgent) verifyRoutesAfterApply(appliedRoutes []AgentRouteExpand
 		}
 	}
 
-	logger.Info("Route verification completed - OK: %d, Failed: %d", 
+	logger.Info("Route verification completed - OK: %d, Failed: %d",
 		len(result.VerifiedOK), len(result.VerifiedFail))
 
 	return result
@@ -66,8 +66,8 @@ func (w *WebSocketAgent) verifyRoutesAfterApply(appliedRoutes []AgentRouteExpand
 // pingGateway checks if gateway IP is reachable via ICMP ping
 func (w *WebSocketAgent) pingGateway(gateway string, timeout time.Duration) bool {
 	// Validate IP address format
-	if net.ParseIP(gateway) == nil {
-		logger.Warning("Invalid gateway IP format: %s", gateway)
+	if err := security.ValidateIPAddress(gateway); err != nil {
+		logger.Warning("Invalid gateway IP format: %s - %v", gateway, err)
 		return false
 	}
 
@@ -77,6 +77,7 @@ func (w *WebSocketAgent) pingGateway(gateway string, timeout time.Duration) bool
 		timeoutSeconds = 5 // Default 5 seconds
 	}
 
+	// Arguments are safe: validated IP and integer timeout
 	cmd := exec.Command("ping", "-c", "3", "-W", fmt.Sprintf("%d", timeoutSeconds), gateway)
 	output, err := cmd.CombinedOutput()
 
@@ -220,29 +221,29 @@ func (w *WebSocketAgent) applyRoutingChangesWithVerification(delta RouteDelta) (
 	appliedCount, removedCount, err := w.applyRoutingChanges(delta)
 	if err != nil {
 		logger.Error("Failed to apply routing changes: %v", err)
-		
+
 		// Attempt rollback
 		if rollbackErr := w.rollbackToSnapshot(snapshot); rollbackErr != nil {
 			logger.Error("CRITICAL: Rollback failed: %v", rollbackErr)
 			return appliedCount, removedCount, fmt.Errorf("apply failed and rollback failed: %w, rollback error: %v", err, rollbackErr)
 		}
-		
+
 		logger.Info("Rollback successful after apply failure")
 		return 0, 0, fmt.Errorf("apply failed, rolled back: %w", err)
 	}
 
 	// Verify applied routes
 	verificationResult := w.verifyRoutesAfterApply(delta.RoutesToAdd, 10*time.Second)
-	
+
 	if !verificationResult.Success {
 		logger.Warning("Route verification failed - %d routes unreachable", len(verificationResult.VerifiedFail))
-		
+
 		// Rollback due to verification failure
 		if rollbackErr := w.rollbackToSnapshot(snapshot); rollbackErr != nil {
 			logger.Error("CRITICAL: Rollback after verification failure failed: %v", rollbackErr)
 			return appliedCount, removedCount, fmt.Errorf("verification failed and rollback failed: %v", rollbackErr)
 		}
-		
+
 		logger.Info("Rolled back routes due to verification failure")
 		return 0, 0, fmt.Errorf("route verification failed for: %v", verificationResult.VerifiedFail)
 	}

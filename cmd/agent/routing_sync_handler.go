@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
 )
 
 // RouteEntry represents a single route in the kernel routing table
@@ -120,11 +121,11 @@ func (w *WebSocketAgent) sendRoutingSyncResponse(success bool, appliedCount int,
 		AgentID:   w.config.AgentID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"success":        success,
-			"applied_count":  appliedCount,
-			"removed_count":  removedCount,
-			"error":          errorMsg,
-			"timestamp":      time.Now().Unix(),
+			"success":       success,
+			"applied_count": appliedCount,
+			"removed_count": removedCount,
+			"error":         errorMsg,
+			"timestamp":     time.Now().Unix(),
 		},
 	}
 
@@ -153,12 +154,13 @@ func (w *WebSocketAgent) getCurrentKernelRoutes() ([]RouteEntry, error) {
 
 // getRoutesFromTable queries specific routing table by ID
 func (w *WebSocketAgent) getRoutesFromTable(tableID int) ([]RouteEntry, error) {
+	// tableID is an integer, validated by strconv.Itoa - safe from injection
 	var cmd *exec.Cmd
 	if tableID == 254 {
 		// Main routing table (default)
 		cmd = exec.Command("ip", "route", "show")
 	} else {
-		// Custom routing table
+		// Custom routing table - tableID is integer, safe
 		cmd = exec.Command("ip", "route", "show", "table", strconv.Itoa(tableID))
 	}
 
@@ -195,9 +197,10 @@ func (w *WebSocketAgent) parseIPRouteOutput(output string, tableID int) ([]Route
 
 // parseRouteLine parses a single line from ip route show output
 // Example formats:
-//   10.0.0.0/16 via 192.168.1.1 dev eth0 metric 100
-//   192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.2 metric 100
-//   default via 192.168.1.1 dev eth0 metric 100
+//
+//	10.0.0.0/16 via 192.168.1.1 dev eth0 metric 100
+//	192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.2 metric 100
+//	default via 192.168.1.1 dev eth0 metric 100
 func (w *WebSocketAgent) parseRouteLine(line string, tableID int) (RouteEntry, error) {
 	fields := strings.Fields(line)
 	if len(fields) < 2 {
@@ -387,29 +390,42 @@ func (w *WebSocketAgent) applyRoutingChanges(delta RouteDelta) (int, int, error)
 
 // addRoute adds route to kernel routing table using ip route add
 func (w *WebSocketAgent) addRoute(route AgentRouteExpanded) error {
+	// Validate destination CIDR
+	if _, _, err := security.ValidateIPOrCIDR(route.DestinationCIDR); err != nil {
+		return fmt.Errorf("invalid destination CIDR: %w", err)
+	}
+
 	args := []string{"route", "add", route.DestinationCIDR}
 
 	// Add gateway if specified
 	if route.Gateway != nil && *route.Gateway != "" {
+		// Validate gateway IP
+		if err := security.ValidateIPAddress(*route.Gateway); err != nil {
+			return fmt.Errorf("invalid gateway IP: %w", err)
+		}
 		args = append(args, "via", *route.Gateway)
 	}
 
 	// Add interface if specified
 	if route.InterfaceName != nil && *route.InterfaceName != "" {
+		// Validate interface name
+		if err := security.ValidateInterface(*route.InterfaceName); err != nil {
+			return fmt.Errorf("invalid interface name: %w", err)
+		}
 		args = append(args, "dev", *route.InterfaceName)
 	}
 
-	// Add metric
+	// Add metric (integer, safe)
 	if route.Metric > 0 {
 		args = append(args, "metric", strconv.Itoa(route.Metric))
 	}
 
-	// Add routing table ID if not main table
+	// Add routing table ID if not main table (integer, safe)
 	if route.RoutingTableID != 254 {
 		args = append(args, "table", strconv.Itoa(route.RoutingTableID))
 	}
 
-	// Execute ip route add command with sudo
+	// Execute ip route add command with sudo - arguments are validated
 	cmd := exec.Command("sudo", append([]string{"ip"}, args...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -421,14 +437,19 @@ func (w *WebSocketAgent) addRoute(route AgentRouteExpanded) error {
 
 // removeRoute removes route from kernel routing table using ip route del
 func (w *WebSocketAgent) removeRoute(route RouteEntry) error {
+	// Validate destination CIDR
+	if _, _, err := security.ValidateIPOrCIDR(route.DestinationCIDR); err != nil {
+		return fmt.Errorf("invalid destination CIDR: %w", err)
+	}
+
 	args := []string{"route", "del", route.DestinationCIDR}
 
-	// Add routing table ID if not main table
+	// Add routing table ID if not main table (integer, safe)
 	if route.RoutingTableID != 254 {
 		args = append(args, "table", strconv.Itoa(route.RoutingTableID))
 	}
 
-	// Execute ip route del command with sudo
+	// Execute ip route del command with sudo - arguments are validated
 	cmd := exec.Command("sudo", append([]string{"ip"}, args...)...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
