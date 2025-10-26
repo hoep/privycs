@@ -75,7 +75,7 @@ func (f *DefaultFileManager) BackupFile(src, dst string) error {
 	}
 	defer srcFile.Close()
 
-	dstFile, err := os.Create(dst)
+	dstFile, err := os.Create(dst) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
 		return fmt.Errorf("failed to create destination file: %w", err)
 	}
