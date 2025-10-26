@@ -89,10 +89,6 @@
                 <span class="ml-2 font-semibold text-gray-900 dark:text-white uppercase">{{ status.mode || 'N/A' }}</span>
               </div>
               <div>
-                <span class="text-gray-500 dark:text-gray-400">Interface:</span>
-                <span class="ml-2 font-medium text-gray-700 dark:text-gray-300">{{ status.interface || 'N/A' }}</span>
-              </div>
-              <div>
                 <span class="text-gray-500 dark:text-gray-400">Engine Version:</span>
                 <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.version || 'Unknown' }}</span>
                 <button
@@ -127,7 +123,7 @@
                 title="Check for Suricata engine updates"
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingEngineUpdates && 'animate-spin']" />
-                Check Engine Updates
+                Check Engine
               </button>
               <button
                 @click="checkRulesetUpdates"
@@ -136,7 +132,7 @@
                 title="Check for ruleset updates"
               >
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', isCheckingRulesetUpdates && 'animate-spin']" />
-                Check Ruleset Updates
+                Check Ruleset
               </button>
               <button
                 @click="refreshStatus"
