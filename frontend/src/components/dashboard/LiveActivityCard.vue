@@ -72,11 +72,11 @@
               </p>
               <span class="text-xs text-gray-400">•</span>
               <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ activity.interface_name }}
+                {{ formatIP(activity.interface_name) }}
               </p>
               <span v-if="activity.peer_endpoint" class="text-xs text-gray-400">•</span>
               <p v-if="activity.peer_endpoint" class="text-xs text-gray-500 dark:text-gray-400">
-                {{ activity.peer_endpoint }}
+                {{ formatIP(activity.peer_endpoint) }}
               </p>
             </div>
           </div>
