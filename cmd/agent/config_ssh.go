@@ -260,7 +260,9 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 	cmd := exec.Command("sshd", "-t")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Rollback on error
-		os.WriteFile(configPath, data, 0600)
+		if rollbackErr := os.WriteFile(configPath, data, 0600); rollbackErr != nil {
+			log.Printf("Error: Failed to rollback SSH config after validation failure: %v", rollbackErr)
+		}
 		return fmt.Errorf("sshd configuration test failed: %w (output: %s)", err, string(output))
 	}
 
@@ -271,7 +273,9 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 		cmd = exec.Command("systemctl", "reload", "ssh")
 		if output2, err2 := cmd.CombinedOutput(); err2 != nil {
 			// Rollback on error
-			os.WriteFile(configPath, data, 0600)
+			if rollbackErr := os.WriteFile(configPath, data, 0600); rollbackErr != nil {
+				log.Printf("Error: Failed to rollback SSH config after reload failure: %v", rollbackErr)
+			}
 			return fmt.Errorf("systemctl reload failed: %w / %w (output: %s / %s)", err, err2, string(output), string(output2))
 		}
 	}

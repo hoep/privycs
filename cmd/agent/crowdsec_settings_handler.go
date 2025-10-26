@@ -89,7 +89,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	// Regex patterns
 	profileNameRegex := regexp.MustCompile(`^name:\s*(.+)`)
 	debugRegex := regexp.MustCompile(`^#?debug:\s*`)
-	durationExprRegex := regexp.MustCompile(`^#?duration_expr:`)  // Profile-level (no leading spaces)
+	durationExprRegex := regexp.MustCompile(`^#?duration_expr:`) // Profile-level (no leading spaces)
 	filtersRegex := regexp.MustCompile(`^filters:`)
 	decisionsRegex := regexp.MustCompile(`^decisions:`)
 	durationRegex := regexp.MustCompile(`^\s+duration:\s*\d+[smhd]`)
@@ -216,14 +216,22 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	for _, line := range outputLines {
 		_, err := writer.WriteString(line + "\n")
 		if err != nil {
-			tmpFileHandle.Close()
+			if closeErr := tmpFileHandle.Close(); closeErr != nil {
+				log.Printf("Warning: Failed to close temp file after write error: %v", closeErr)
+			}
 			return fmt.Errorf("failed to write to temp file: %w", err)
 		}
 	}
 
-	writer.Flush()
+	if err := writer.Flush(); err != nil {
+		if closeErr := tmpFileHandle.Close(); closeErr != nil {
+			log.Printf("Warning: Failed to close temp file after flush error: %v", closeErr)
+		}
+		return fmt.Errorf("failed to flush temp file: %w", err)
+	}
+
 	if err := tmpFileHandle.Close(); err != nil {
-		// Failed to close tmpFileHandle
+		return fmt.Errorf("failed to close temp file: %w", err)
 	}
 
 	// VALIDATE BEFORE APPLYING: Test the new config with CrowdSec
@@ -270,8 +278,8 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 		}
 
 		// Cleanup
-		_ = os.Remove(tmpFile)  // Best-effort cleanup
-		_ = os.Remove(testFile) // Best-effort cleanup
+		_ = os.Remove(tmpFile)                           // Best-effort cleanup
+		_ = os.Remove(testFile)                          // Best-effort cleanup
 		_ = exec.Command("sudo", "rm", backupFile).Run() // Best-effort cleanup
 
 		return fmt.Errorf("CrowdSec config validation failed: %v - %s", validateErr, string(validateOutput))
@@ -282,8 +290,8 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 
 	// Clean up backup and temp files
 	_ = exec.Command("sudo", "rm", backupFile).Run() // Best-effort cleanup
-	_ = os.Remove(tmpFile)  // Best-effort cleanup
-	_ = os.Remove(testFile) // Best-effort cleanup
+	_ = os.Remove(tmpFile)                           // Best-effort cleanup
+	_ = os.Remove(testFile)                          // Best-effort cleanup
 
 	log.Printf("[SUCCESS] CrowdSec profiles.yaml updated and validated successfully")
 	return nil

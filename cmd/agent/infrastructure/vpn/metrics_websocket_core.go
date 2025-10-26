@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // NewMetricsWebSocketService creates a new WebSocket metrics service
@@ -102,14 +103,16 @@ func (ws *MetricsWebSocketService) Stop() {
 	ws.mutex.Lock()
 	for conn := range ws.clients {
 		if err := conn.Close(); err != nil {
-			// Failed to close conn
+			logger.Warning("Failed to close WebSocket connection during shutdown: %v", err)
 		}
 	}
 	ws.clients = make(map[*websocket.Conn]*MetricsClient)
 	ws.mutex.Unlock()
 
 	if ws.db != nil {
-		ws.db.Close()
+		if err := ws.db.Close(); err != nil {
+			logger.Warning("Failed to close database connection during shutdown: %v", err)
+		}
 	}
 }
 
@@ -222,38 +225,63 @@ func (c *MetricsClient) writePump() {
 	ticker := time.NewTicker(54 * time.Second)
 	defer func() {
 		ticker.Stop()
-		c.conn.Close()
+		if err := c.conn.Close(); err != nil {
+			logger.Debug("Failed to close WebSocket connection in writePump cleanup: %v", err)
+		}
 	}()
 
 	for {
 		select {
 		case message, ok := <-c.send:
-			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
+				logger.Debug("Failed to set write deadline: %v", err)
+				return
+			}
+
 			if !ok {
-				c.conn.WriteMessage(websocket.CloseMessage, []byte{})
+				// Hub closed the channel
+				if err := c.conn.WriteMessage(websocket.CloseMessage, []byte{}); err != nil {
+					logger.Debug("Failed to send close message: %v", err)
+				}
 				return
 			}
 
 			w, err := c.conn.NextWriter(websocket.TextMessage)
 			if err != nil {
+				logger.Debug("Failed to get next writer: %v", err)
 				return
 			}
-			w.Write(message)
+
+			if _, err := w.Write(message); err != nil {
+				logger.Debug("Failed to write message: %v", err)
+				return
+			}
 
 			// Add queued messages to current message
 			n := len(c.send)
 			for i := 0; i < n; i++ {
-				w.Write([]byte{'\n'})
-				w.Write(<-c.send)
+				if _, err := w.Write([]byte{'\n'}); err != nil {
+					logger.Debug("Failed to write newline separator: %v", err)
+					return
+				}
+				if _, err := w.Write(<-c.send); err != nil {
+					logger.Debug("Failed to write queued message: %v", err)
+					return
+				}
 			}
 
 			if err := w.Close(); err != nil {
+				logger.Debug("Failed to close writer: %v", err)
 				return
 			}
 
 		case <-ticker.C:
-			c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+			if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
+				logger.Debug("Failed to set ping write deadline: %v", err)
+				return
+			}
 			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				logger.Debug("Failed to send ping message: %v", err)
 				return
 			}
 		}
@@ -264,13 +292,22 @@ func (c *MetricsClient) writePump() {
 func (c *MetricsClient) readPump() {
 	defer func() {
 		c.hub.unregister <- c
-		c.conn.Close()
+		if err := c.conn.Close(); err != nil {
+			logger.Debug("Failed to close WebSocket connection in readPump cleanup: %v", err)
+		}
 	}()
 
 	c.conn.SetReadLimit(512)
-	c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+	if err := c.conn.SetReadDeadline(time.Now().Add(60 * time.Second)); err != nil {
+		logger.Debug("Failed to set initial read deadline: %v", err)
+		return
+	}
+
 	c.conn.SetPongHandler(func(string) error {
-		c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
+		if err := c.conn.SetReadDeadline(time.Now().Add(60 * time.Second)); err != nil {
+			logger.Debug("Failed to set read deadline in pong handler: %v", err)
+			return err
+		}
 		return nil
 	})
 

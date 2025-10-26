@@ -13,15 +13,15 @@ import (
 
 // FirewallConfig represents complete firewall configuration
 type FirewallConfig struct {
-	Mode     string          `json:"mode"`              // always "iptables"
+	Mode     string          `json:"mode"` // always "iptables"
 	Iptables *IptablesConfig `json:"iptables,omitempty"`
 }
 
 // IptablesConfig represents iptables configuration
 type IptablesConfig struct {
-	IPv4Rules []IptablesRule    `json:"ipv4_rules"`
-	IPv6Rules []IptablesRule    `json:"ipv6_rules"`
-	Persist   IptablesPersist   `json:"persist"`
+	IPv4Rules []IptablesRule  `json:"ipv4_rules"`
+	IPv6Rules []IptablesRule  `json:"ipv6_rules"`
+	Persist   IptablesPersist `json:"persist"`
 }
 
 // IptablesRule represents a single iptables rule
@@ -346,7 +346,7 @@ func (w *WebSocketAgent) getActiveIptablesRules(command string) ([]IptablesRule,
 	lines := strings.Split(string(output), "\n")
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
-		
+
 		// Skip empty lines and policy lines (-P)
 		if line == "" || strings.HasPrefix(line, "-P ") || strings.HasPrefix(line, "#") {
 			continue
@@ -417,11 +417,11 @@ func (w *WebSocketAgent) handleGetActiveFirewallRules(msg GatewayMessage) {
 	response := GatewayMessage{
 		Type: "active_firewall_rules_response",
 		Data: map[string]interface{}{
-			"request_id":  requestID,
-			"mode":        "iptables",
-			"ipv4_rules":  ipv4Rules,
-			"ipv6_rules":  ipv6Rules,
-			"read_at":     time.Now().Format(time.RFC3339),
+			"request_id": requestID,
+			"mode":       "iptables",
+			"ipv4_rules": ipv4Rules,
+			"ipv6_rules": ipv6Rules,
+			"read_at":    time.Now().Format(time.RFC3339),
 		},
 	}
 
@@ -436,7 +436,7 @@ func (w *WebSocketAgent) handleGetActiveFirewallRules(msg GatewayMessage) {
 // handleRemoveFirewallRule handles requests to remove a specific iptables rule
 func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	requestID, _ := msg.Data["request_id"].(string)
-	command, _ := msg.Data["command"].(string)     // iptables or ip6tables
+	command, _ := msg.Data["command"].(string) // iptables or ip6tables
 	ruleData, _ := msg.Data["rule"].(map[string]interface{})
 
 	log.Printf("[INFO] Received request to remove firewall rule (request_id: %s, command: %s)", requestID, command)
@@ -497,7 +497,9 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 				"rule":       ruleData,
 			},
 		}
-		w.sendMessage(response)
+		if err := w.sendMessage(response); err != nil {
+			log.Printf("[ERROR] Failed to send error response for rule parsing failure: %v", err)
+		}
 		return
 	}
 
@@ -516,7 +518,9 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 				"rule":       ruleData,
 			},
 		}
-		w.sendMessage(response)
+		if err := w.sendMessage(response); err != nil {
+			log.Printf("[ERROR] Failed to send error response for validation failure: %v", err)
+		}
 		return
 	}
 
@@ -552,10 +556,10 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 
 		// Report updated baseline to gateway (for database update)
 		w.reportActualState("firewall_config", newBaselineJSON, "success", 0, map[string]interface{}{
-			"action":         "rule_deleted",
-			"ipv4_rules":     len(ipv4Rules),
-			"ipv6_rules":     len(ipv6Rules),
-			"deleted_rule":   ruleData,
+			"action":       "rule_deleted",
+			"ipv4_rules":   len(ipv4Rules),
+			"ipv6_rules":   len(ipv6Rules),
+			"deleted_rule": ruleData,
 		}, "", "")
 
 		// Trigger immediate drift check to resolve any existing drift
@@ -658,7 +662,7 @@ func filterDynamicFirewallRules(rules []IptablesRule) []IptablesRule {
 func (w *WebSocketAgent) parseIptablesRule(line string) *IptablesRule {
 	// Remove "-A " prefix
 	line = strings.TrimPrefix(line, "-A ")
-	
+
 	parts := strings.Fields(line)
 	if len(parts) < 2 {
 		return nil

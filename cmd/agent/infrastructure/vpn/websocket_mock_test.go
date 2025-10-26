@@ -24,11 +24,7 @@ func TestWebSocketConnectionHandlerDirect(t *testing.T) {
 		// This will call handleWebSocketConnection for coverage
 		service.handleWebSocketConnection(w, r)
 	}))
-	defer func() {
-		if err := server.Close(); err != nil {
-			// Failed to close server
-		}
-	}()
+	defer server.Close()
 
 	// Convert http:// to ws://
 	wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
@@ -95,11 +91,7 @@ func TestWebSocketPumpsDirect(t *testing.T) {
 		// Let them run briefly
 		time.Sleep(100 * time.Millisecond)
 	}))
-	defer func() {
-		if err := server.Close(); err != nil {
-			// Failed to close server
-		}
-	}()
+	defer server.Close()
 
 	// Connect to the test server
 	wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
@@ -238,11 +230,7 @@ func TestWebSocketServiceWithRealConnection(t *testing.T) {
 		// Keep connection alive briefly
 		time.Sleep(200 * time.Millisecond)
 	}))
-	defer func() {
-		if err := server.Close(); err != nil {
-			// Failed to close server
-		}
-	}()
+	defer server.Close()
 
 	// Connect as client
 	wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
@@ -342,11 +330,7 @@ func TestWebSocketWritePumpDirectly(t *testing.T) {
 		// Let writePump run briefly
 		time.Sleep(100 * time.Millisecond)
 	}))
-	defer func() {
-		if err := server.Close(); err != nil {
-			// Failed to close server
-		}
-	}()
+	defer server.Close()
 
 	// Connect as client to trigger the server handler
 	wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
