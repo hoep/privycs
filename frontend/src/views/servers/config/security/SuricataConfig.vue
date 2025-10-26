@@ -82,39 +82,52 @@
 
         <!-- Service Info -->
         <div class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
-          <div class="flex items-center justify-between text-sm">
-            <div class="flex items-center space-x-6">
-              <div>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-8">
+              <!-- Mode -->
+              <div class="text-sm">
                 <span class="text-gray-500 dark:text-gray-400">Mode:</span>
                 <span class="ml-2 font-semibold text-gray-900 dark:text-white uppercase">{{ status.mode || 'N/A' }}</span>
               </div>
-              <div>
-                <span class="text-gray-500 dark:text-gray-400">Engine Version:</span>
-                <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.version || 'Unknown' }}</span>
-                <button
-                  v-if="updateInfo.engine.updateAvailable"
-                  @click="performEngineUpdate"
-                  :disabled="isUpdatingEngine"
-                  class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 rounded transition-colors"
-                >
-                  <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingEngine && 'animate-spin']" />
-                  Update to {{ updateInfo.engine.availableVersion }}
-                </button>
-              </div>
-              <div>
-                <span class="text-gray-500 dark:text-gray-400">Ruleset Version:</span>
-                <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.ruleset_version || 'Unknown' }}</span>
-                <button
-                  v-if="updateInfo.ruleset.updateAvailable"
-                  @click="performRulesetUpdate"
-                  :disabled="isUpdatingRuleset"
-                  class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 rounded transition-colors"
-                >
-                  <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingRuleset && 'animate-spin']" />
-                  Update Available
-                </button>
+
+              <!-- Version Info Stack -->
+              <div class="flex items-center space-x-3">
+                <div class="space-y-1">
+                  <div class="flex items-center text-sm">
+                    <span class="text-gray-500 dark:text-gray-400">Engine:</span>
+                    <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.version || 'Unknown' }}</span>
+                  </div>
+                  <div class="flex items-center text-sm">
+                    <span class="text-gray-500 dark:text-gray-400">Ruleset:</span>
+                    <span class="ml-2 font-semibold text-gray-900 dark:text-white">{{ status.ruleset_version || 'Unknown' }}</span>
+                  </div>
+                </div>
+
+                <!-- Update Buttons -->
+                <div class="flex flex-col space-y-1">
+                  <button
+                    v-if="updateInfo.engine.updateAvailable"
+                    @click="performEngineUpdate"
+                    :disabled="isUpdatingEngine"
+                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 rounded transition-colors"
+                  >
+                    <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingEngine && 'animate-spin']" />
+                    Update to {{ updateInfo.engine.availableVersion }}
+                  </button>
+                  <button
+                    v-if="updateInfo.ruleset.updateAvailable"
+                    @click="performRulesetUpdate"
+                    :disabled="isUpdatingRuleset"
+                    class="inline-flex items-center px-2 py-0.5 text-xs font-medium text-white bg-purple-600 hover:bg-purple-700 disabled:bg-gray-600 rounded transition-colors"
+                  >
+                    <ArrowPathIcon :class="['h-3 w-3 mr-1', isUpdatingRuleset && 'animate-spin']" />
+                    Update Available
+                  </button>
+                </div>
               </div>
             </div>
+
+            <!-- Action Buttons -->
             <div class="flex items-center space-x-2">
               <button
                 @click="checkEngineUpdates"
