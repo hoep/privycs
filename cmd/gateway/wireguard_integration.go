@@ -146,8 +146,8 @@ func (w *WireGuardIntegration) AddPeerToInterface(ctx context.Context, interface
 		allowedIPsStr = fmt.Sprintf("%s/32", vpnIP)
 	}
 
-	// Execute wg set command - arguments are validated
-	cmd := exec.CommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "allowed-ips", allowedIPsStr)
+	// Execute wg set command - arguments are validated above
+	cmd := exec.CommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "allowed-ips", allowedIPsStr) // #nosec G204 -- interfaceName, publicKey, vpnIP, and allowedIPs validated by security.Validate* functions above
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to add peer to interface: %w, output: %s", err, string(output))
@@ -163,8 +163,8 @@ func (w *WireGuardIntegration) RemovePeerFromInterface(ctx context.Context, inte
 		return fmt.Errorf("invalid interface name: %w", err)
 	}
 
-	// Execute wg set command - arguments are validated
-	cmd := exec.CommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "remove")
+	// Execute wg set command - arguments are validated above
+	cmd := exec.CommandContext(ctx, "wg", "set", interfaceName, "peer", publicKey, "remove") // #nosec G204 -- interfaceName validated by security.ValidateInterface above
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to remove peer from interface: %w, output: %s", err, string(output))

@@ -255,7 +255,7 @@ func (s *FirewallService) addRulesToChain(chainName string, rules []FirewallRule
 			return fmt.Errorf("invalid iptables arguments: %w", err)
 		}
 
-		cmd := exec.Command("iptables", args...)
+		cmd := exec.Command("iptables", args...) // #nosec G204 -- all args validated by security.ValidateArguments above
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			return fmt.Errorf("failed to add rule to chain %s: %w, output: %s", chainName, err, string(output))

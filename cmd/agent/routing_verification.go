@@ -78,7 +78,7 @@ func (w *WebSocketAgent) pingGateway(gateway string, timeout time.Duration) bool
 	}
 
 	// Arguments are safe: validated IP and integer timeout
-	cmd := exec.Command("ping", "-c", "3", "-W", fmt.Sprintf("%d", timeoutSeconds), gateway)
+	cmd := exec.Command("ping", "-c", "3", "-W", fmt.Sprintf("%d", timeoutSeconds), gateway) // #nosec G204 -- gateway validated by security.ValidateIPAddress above, timeout is integer
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {

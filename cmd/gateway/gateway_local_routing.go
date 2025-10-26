@@ -197,7 +197,7 @@ func (g *Gateway) deleteKernelRoute(destination string) error {
 
 	logger.Debug("Executing: sudo %s", strings.Join(args, " "))
 
-	cmd := exec.Command("sudo", args...)
+	cmd := exec.Command("sudo", args...) // #nosec G204 -- destination validated by security.ValidateIPOrCIDR above
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		// Ignore "No such process" errors (route doesn't exist)
