@@ -1,0 +1,238 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"strings"
+)
+
+// TOTPChallenge handles TOTP challenge during login
+func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
+	// Parse TOTP challenge request
+	var req TOTPChallengeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("ERROR: Failed to decode TOTP challenge request: %v", err)
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Code == "" {
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, TOTPResponse{
+			Success: false,
+			Message: "TOTP code is required",
+		})
+		return
+	}
+
+	// Manually extract and validate JWT token for MFA challenge
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		log.Printf("ERROR: Missing or invalid Authorization header in TOTP challenge")
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	token := strings.TrimPrefix(authHeader, "Bearer ")
+	if token == "" {
+		log.Printf("ERROR: Empty Bearer token in TOTP challenge")
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	// Get gateway instance for token validation
+	gateway, ok := api.gateway.(*Gateway)
+	if !ok {
+		log.Printf("ERROR: Failed to get gateway instance for token validation")
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	// Validate JWT token
+	claims, err := gateway.ValidateAuthToken(token)
+	if err != nil {
+		log.Printf("ERROR: JWT token validation failed in TOTP challenge: %v", err)
+		http.Error(w, "Invalid or expired token", http.StatusUnauthorized)
+		return
+	}
+
+	log.Printf("INFO: TOTP challenge token validated successfully for user %s", claims.UserID)
+
+	// Validate TOTP code
+	valid, err := api.totpService.ValidateTOTPCode(claims.UserID, req.Code)
+	if err != nil {
+		log.Printf("ERROR: TOTP validation failed for user %s: %v", claims.UserID, err)
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, TOTPResponse{
+			Success: false,
+			Message: "TOTP validation failed",
+		})
+		return
+	}
+
+	if !valid {
+		log.Printf("Invalid TOTP code provided by user %s during login challenge", claims.UserID)
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, TOTPResponse{
+			Success: false,
+			Message: "Invalid TOTP code",
+		})
+		return
+	}
+
+	// TOTP code is valid - generate new MFA-verified token
+	log.Printf("TOTP challenge successful for user %s", claims.UserID)
+
+	// Get user from database for complete auth response
+	user, err := gateway.authManager.GetAuthService().GetUserByID(claims.UserID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get user for MFA completion: %v", err)
+		http.Error(w, "User not found", http.StatusUnauthorized)
+		return
+	}
+
+	// Generate full MFA-verified tokens
+	ipAddress := r.RemoteAddr
+	userAgent := r.Header.Get("User-Agent")
+	accessToken, refreshToken, _, err := gateway.authManager.GetAuthService().GenerateTokens(
+		user, ipAddress, userAgent, true, []string{"totp"}, false)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate MFA-verified tokens: %v", err)
+		http.Error(w, "Token generation failed", http.StatusInternalServerError)
+		return
+	}
+
+	// Update last login
+	if err := gateway.authManager.GetAuthService().UpdateLastLogin(user.ID); err != nil {
+		log.Printf("Warning: Failed to update last login time: %v", err)
+	}
+	gateway.authManager.GetAuthService().LogAuthEvent(user.ID, user.Email, "mfa_login", ipAddress, userAgent, true, "TOTP MFA login successful")
+
+	// Complete login response for frontend
+	loginResponse := LoginResponse{
+		Success:      true,
+		Token:        accessToken,
+		RefreshToken: refreshToken,
+		User:         user,
+		Message:      "TOTP verification successful",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	api.respondJSON(w, loginResponse)
+}
+
+// BackupCodeChallenge handles backup code challenge during login
+func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) {
+	// Parse backup code challenge request
+	var req TOTPChallengeRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("ERROR: Failed to decode backup code challenge request: %v", err)
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Code == "" {
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, TOTPResponse{
+			Success: false,
+			Message: "Backup code is required",
+		})
+		return
+	}
+
+	// Manually extract and validate JWT token for backup code challenge
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		log.Printf("ERROR: Missing or invalid Authorization header in backup code challenge")
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	token := strings.TrimPrefix(authHeader, "Bearer ")
+	if token == "" {
+		log.Printf("ERROR: Empty Bearer token in backup code challenge")
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	// Get gateway instance for token validation
+	gateway, ok := api.gateway.(*Gateway)
+	if !ok {
+		log.Printf("ERROR: Failed to get gateway instance for backup code token validation")
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+
+	// Validate JWT token
+	claims, err := gateway.ValidateAuthToken(token)
+	if err != nil {
+		log.Printf("ERROR: JWT token validation failed in backup code challenge: %v", err)
+		http.Error(w, "Invalid or expired token", http.StatusUnauthorized)
+		return
+	}
+
+	log.Printf("INFO: Backup code challenge token validated successfully for user %s", claims.UserID)
+
+	// Validate backup code
+	valid, err := api.totpService.ValidateBackupCode(claims.UserID, req.Code)
+	if err != nil {
+		log.Printf("ERROR: Backup code validation failed for user %s: %v", claims.UserID, err)
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, TOTPResponse{
+			Success: false,
+			Message: "Backup code validation failed",
+		})
+		return
+	}
+
+	if !valid {
+		log.Printf("Invalid backup code provided by user %s during login challenge", claims.UserID)
+		w.Header().Set("Content-Type", "application/json")
+		api.respondJSON(w, TOTPResponse{
+			Success: false,
+			Message: "Invalid backup code",
+		})
+		return
+	}
+
+	// Backup code is valid - generate new MFA-verified token
+	log.Printf("Backup code challenge successful for user %s", claims.UserID)
+
+	// Get user from database for complete auth response
+	user, err := gateway.authManager.GetAuthService().GetUserByID(claims.UserID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get user for backup code MFA completion: %v", err)
+		http.Error(w, "User not found", http.StatusUnauthorized)
+		return
+	}
+
+	// Generate full MFA-verified tokens
+	ipAddress := r.RemoteAddr
+	userAgent := r.Header.Get("User-Agent")
+	accessToken, refreshToken, _, err := gateway.authManager.GetAuthService().GenerateTokens(
+		user, ipAddress, userAgent, true, []string{"backup-code"}, false)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate MFA-verified tokens for backup code: %v", err)
+		http.Error(w, "Token generation failed", http.StatusInternalServerError)
+		return
+	}
+
+	// Update last login
+	if err := gateway.authManager.GetAuthService().UpdateLastLogin(user.ID); err != nil {
+		log.Printf("Warning: Failed to update last login time: %v", err)
+	}
+	gateway.authManager.GetAuthService().LogAuthEvent(user.ID, user.Email, "mfa_login", ipAddress, userAgent, true, "Backup code MFA login successful")
+
+	// Complete login response for frontend
+	loginResponse := LoginResponse{
+		Success:      true,
+		Token:        accessToken,
+		RefreshToken: refreshToken,
+		User:         user,
+		Message:      "Backup code verification successful",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	api.respondJSON(w, loginResponse)
+}
