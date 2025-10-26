@@ -1621,84 +1621,78 @@ onMounted(async () => {
   } finally {
     isLoading.value = false
   }
+})
 
-  // WebSocket listeners for settings update responses
-  const unsubscribeSuccess = on('crowdsec_settings_update_success', (data) => {
-    if (data.agent_id === props.serverId) {
-      console.log('[CrowdSec] Settings update success:', data)
-      showToast('Settings Applied', data.message || 'CrowdSec settings updated successfully', 'success', 4000)
-      // Reload settings to confirm
-      loadSettings()
-    }
-  })
+// WebSocket listeners registered OUTSIDE onMounted to prevent duplicates
+const unsubscribeSuccess = on('crowdsec_settings_update_success', (data) => {
+  if (data.agent_id === props.serverId) {
+    console.log('[CrowdSec] Settings update success:', data)
+    showToast('Settings Applied', data.message || 'CrowdSec settings updated successfully', 'success', 4000)
+    loadSettings()
+  }
+})
 
-  const unsubscribeError = on('crowdsec_settings_update_error', (data) => {
-    if (data.agent_id === props.serverId) {
-      console.error('[CrowdSec] Settings update error:', data)
-      showToast('Settings Failed', data.error || 'Failed to apply settings on agent', 'error', 6000)
-    }
-  })
+const unsubscribeError = on('crowdsec_settings_update_error', (data) => {
+  if (data.agent_id === props.serverId) {
+    console.error('[CrowdSec] Settings update error:', data)
+    showToast('Settings Failed', data.error || 'Failed to apply settings on agent', 'error', 6000)
+  }
+})
 
-  // WebSocket listeners for update check results
-  const unsubscribeCheckUpdate = on('crowdsec_check_update_result', (data) => {
-    if (data.agent_id !== props.serverId) return
+const unsubscribeCheckUpdate = on('crowdsec_check_update_result', (data) => {
+  if (data.agent_id !== props.serverId) return
 
-    const wasSilent = isSilentCheck.value
-    isCheckingUpdates.value = false
-    isSilentCheck.value = false
-    const result = data.result || {}
+  const wasSilent = isSilentCheck.value
+  isCheckingUpdates.value = false
+  isSilentCheck.value = false
+  const result = data.result || {}
 
-    if (result.success === false) {
-      if (!wasSilent) {
-        showToast(result.error || 'Failed to check for updates', 'error')
-      }
-      return
-    }
-
-    const checkResult = result.result || {}
-    crowdsecVersion.value = checkResult.current_version || null
-    updateInfo.value.updateAvailable = checkResult.update_available || false
-    updateInfo.value.availableVersion = checkResult.available_version || null
-
-    // Only show toast if this was not a silent check
+  if (result.success === false) {
     if (!wasSilent) {
-      if (checkResult.update_available) {
-        showToast(`Update available: ${checkResult.current_version} → ${checkResult.available_version}`, 'success')
-      } else {
-        showToast(`No update available - already on version ${checkResult.current_version || 'latest'}`, 'success')
-      }
+      showToast(result.error || 'Failed to check for updates', 'error')
     }
-  })
+    return
+  }
 
-  // WebSocket listeners for update execution results
-  const unsubscribePerformUpdate = on('crowdsec_perform_update_result', (data) => {
-    if (data.agent_id !== props.serverId) return
+  const checkResult = result.result || {}
+  crowdsecVersion.value = checkResult.current_version || null
+  updateInfo.value.updateAvailable = checkResult.update_available || false
+  updateInfo.value.availableVersion = checkResult.available_version || null
 
-    isUpdating.value = false
-
-    if (!data.success) {
-      showToast(data.error || 'Failed to update CrowdSec', 'error')
-      return
+  // Only show toast if this was not a silent check
+  if (!wasSilent) {
+    if (checkResult.update_available) {
+      showToast(`Update available: ${checkResult.current_version} → ${checkResult.available_version}`, 'success')
+    } else {
+      showToast(`No update available - already on version ${checkResult.current_version || 'latest'}`, 'success')
     }
+  }
+})
 
-    const result = data.result || {}
-    const newVersion = result.new_version || 'unknown'
-    crowdsecVersion.value = newVersion
+const unsubscribePerformUpdate = on('crowdsec_perform_update_result', (data) => {
+  if (data.agent_id !== props.serverId) return
 
-    showToast(`CrowdSec updated successfully to version ${newVersion}`, 'success')
+  isUpdating.value = false
 
-    // Refresh stats after update
-    setTimeout(() => {
-      loadStats()
-    }, 2000)
-  })
+  if (!data.success) {
+    showToast(data.error || 'Failed to update CrowdSec', 'error')
+    return
+  }
 
-  // Cleanup on unmount
-  onUnmounted(() => {
-    unsubscribeSuccess()
-    unsubscribeError()
-    unsubscribeCheckUpdate()
-    unsubscribePerformUpdate()
-  })
+  const result = data.result || {}
+  const newVersion = result.new_version || 'unknown'
+  crowdsecVersion.value = newVersion
+
+  showToast(`CrowdSec updated successfully to version ${newVersion}`, 'success')
+
+  setTimeout(() => loadStats(), 2000)
+})
+
+// Cleanup listeners on unmount
+onUnmounted(() => {
+  unsubscribeSuccess()
+  unsubscribeError()
+  unsubscribeCheckUpdate()
+  unsubscribePerformUpdate()
 })
 </script>
