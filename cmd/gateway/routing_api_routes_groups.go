@@ -30,7 +30,7 @@ func handleListAgentGroups(w http.ResponseWriter, r *http.Request, repo *Routing
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    groups,
 		"count":   len(groups),
@@ -56,7 +56,7 @@ func handleGetAgentGroup(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    group,
 	})
@@ -83,7 +83,7 @@ func handleCreateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    group,
 		"message": "Agent group created successfully",
@@ -118,7 +118,7 @@ func handleUpdateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    group,
 		"message": "Agent group updated successfully",
@@ -143,7 +143,7 @@ func handleDeleteAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Agent group deleted successfully",
 	})
@@ -168,7 +168,7 @@ func handleGetGroupMembers(w http.ResponseWriter, r *http.Request, repo *Routing
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    members,
 		"count":   len(members),
@@ -209,7 +209,7 @@ func handleAddAgentToGroup(w http.ResponseWriter, r *http.Request, repo *Routing
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Agent added to group successfully",
 	})
@@ -239,7 +239,7 @@ func handleRemoveAgentFromGroup(w http.ResponseWriter, r *http.Request, repo *Ro
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Agent removed from group successfully",
 	})
@@ -274,7 +274,7 @@ func handleGetAgentRoutes(w http.ResponseWriter, r *http.Request, repo *RoutingR
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success":  true,
 		"agent_id": agentID,
 		"data":     routes,
@@ -298,7 +298,7 @@ func handleGetRoutingStatistics(w http.ResponseWriter, r *http.Request, repo *Ro
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    stats,
 	})

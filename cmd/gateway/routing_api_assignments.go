@@ -34,7 +34,7 @@ func handleListRouteAssignments(w http.ResponseWriter, r *http.Request, repo *Ro
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    assignments,
 		"count":   len(assignments),
@@ -60,7 +60,7 @@ func handleGetRouteAssignment(w http.ResponseWriter, r *http.Request, repo *Rout
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    assignment,
 	})
@@ -110,7 +110,7 @@ func handleCreateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    assignment,
 		"message": "Route assignment created successfully",
@@ -152,7 +152,7 @@ func handleUpdateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    assignment,
 		"message": "Route assignment updated successfully",
@@ -194,7 +194,7 @@ func handleEnableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Route assignment enabled successfully",
 	})
@@ -245,7 +245,7 @@ func handleDisableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Route assignment disabled successfully",
 	})
@@ -297,7 +297,7 @@ func handleDeleteRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Route assignment deleted successfully",
 	})

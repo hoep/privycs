@@ -33,6 +33,13 @@ import (
 //   - No emojis in logs or responses
 //   - Audit logging for all mutations
 
+// respondRoutingJSON writes JSON response with error handling for routing API
+func respondRoutingJSON(w http.ResponseWriter, data interface{}) {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode routing JSON response: %v", err)
+	}
+}
+
 // RegisterRoutingAPIRoutes registers all routing-related API routes
 func RegisterRoutingAPIRoutes(router *mux.Router, routingRepo *RoutingRepository, gateway *Gateway, authMiddleware func(http.HandlerFunc) http.HandlerFunc) {
 	// Base path for routing API
@@ -221,7 +228,7 @@ func handleListNetworks(w http.ResponseWriter, r *http.Request, repo *RoutingRep
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    networks,
 		"count":   len(networks),
@@ -247,7 +254,7 @@ func handleGetNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRepos
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    network,
 	})
@@ -274,7 +281,7 @@ func handleCreateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    network,
 		"message": "Network created successfully",
@@ -309,7 +316,7 @@ func handleUpdateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    network,
 		"message": "Network updated successfully",
@@ -334,7 +341,7 @@ func handleDeleteNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Network deleted successfully",
 	})
@@ -358,7 +365,7 @@ func handleListRouteTemplates(w http.ResponseWriter, r *http.Request, repo *Rout
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    templates,
 		"count":   len(templates),
@@ -384,7 +391,7 @@ func handleGetRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Routin
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    template,
 	})
@@ -411,7 +418,7 @@ func handleCreateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    template,
 		"message": "Route template created successfully",
@@ -446,7 +453,7 @@ func handleUpdateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"data":    template,
 		"message": "Route template updated successfully",
@@ -471,7 +478,7 @@ func handleDeleteRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	respondRoutingJSON(w, map[string]interface{}{
 		"success": true,
 		"message": "Route template deleted successfully",
 	})
