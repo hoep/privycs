@@ -258,7 +258,8 @@ func (h *APIHandlers) HandleCertificateStatus(w http.ResponseWriter, r *http.Req
 	if h.gateway.config.TLSEnabled && certFile != "" {
 		// Validate cert file path
 		if err := security.ValidatePath(certFile); err == nil {
-			if certData, err := os.ReadFile(certFile); err == nil { // #nosec G304 -- path validated by security.ValidatePath above
+			// #nosec G304 -- Path validated by security.ValidatePath above
+			if certData, err := os.ReadFile(certFile); err == nil {
 				if block, _ := tls.X509KeyPair(certData, nil); len(block.Certificate) > 0 {
 					if cert, err := x509.ParseCertificate(block.Certificate[0]); err == nil {
 						response["certificate"] = map[string]interface{}{

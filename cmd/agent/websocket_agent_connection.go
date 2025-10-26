@@ -202,7 +202,7 @@ func (w *WebSocketAgent) connectionManager() {
 			w.mutex.Lock()
 			// Fixed: Don't aggressively reset authenticated - let auth process handle it
 			if w.conn != nil {
-				w.conn.Close()
+				_ = w.conn.Close()
 				w.conn = nil
 			}
 			w.mutex.Unlock()

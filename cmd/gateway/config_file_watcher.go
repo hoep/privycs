@@ -51,7 +51,7 @@ func (cfw *ConfigFileWatcher) Start() error {
 // Stop stops the config file watcher
 func (cfw *ConfigFileWatcher) Stop() {
 	close(cfw.stopChan)
-	cfw.watcher.Close()
+	_ = cfw.watcher.Close()
 	log.Printf("INFO: Config file watcher stopped")
 }
 

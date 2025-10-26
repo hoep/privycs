@@ -271,7 +271,7 @@ func (w *WebSocketAlertStreamer) UnregisterClient(conn *websocket.Conn) {
 	}
 	w.clientsMux.Unlock()
 
-	conn.Close()
+	_ = conn.Close()
 }
 
 // UpdateClientSubscription updates a client's alert subscriptions
@@ -374,7 +374,7 @@ func (w *WebSocketAlertStreamer) cleanupDeadConnections() {
 			log.Printf("Cleaning up dead connection: %s", client.userID)
 		}
 		delete(w.clients, conn)
-		conn.Close()
+		_ = conn.Close()
 	}
 }
 

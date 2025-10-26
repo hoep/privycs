@@ -45,19 +45,23 @@ func (g *Gateway) storePeerActivityEvent(
 
 // checkPeerEventDuplicate checks if peer event is duplicate and should be suppressed
 func (g *Gateway) checkPeerEventDuplicate(eventType, peerPublicKey, interfaceName string) bool {
-	var lastEventType string
+	// Check peer_connection_state table for current state
+	var isConnected bool
 	err := g.dbManager.GetDB().QueryRow(`
-		SELECT event_type FROM peer_activity_events
+		SELECT is_connected FROM peer_connection_state
 		WHERE peer_public_key = $1 AND interface_name = $2
-		ORDER BY event_timestamp DESC LIMIT 1
-	`, peerPublicKey, interfaceName).Scan(&lastEventType)
+	`, peerPublicKey, interfaceName).Scan(&isConnected)
 
-	if err == nil && lastEventType == eventType {
-		log.Printf("[DEBUG] gateway: Suppressed duplicate PEER_%s event for %s", eventType, peerPublicKey[:8])
-		return true
+	// If state exists in DB, check if it matches the event
+	if err == nil {
+		expectedConnected := (eventType == "connected")
+		if isConnected == expectedConnected {
+			log.Printf("[DEBUG] gateway: Suppressed duplicate PEER_%s event for %s (DB state already %t)", eventType, peerPublicKey[:8], isConnected)
+			return true
+		}
 	}
 
-	// Additional check for disconnect events
+	// Also suppress disconnect events that have no recent connection
 	if eventType == "disconnected" && !g.peerConnectedRecently(peerPublicKey, interfaceName) {
 		log.Printf("[DEBUG] gateway: Suppressed PEER_disconnected event for %s (no connection in last 24h)", peerPublicKey[:8])
 		return true
@@ -98,6 +102,7 @@ func (g *Gateway) insertPeerActivityEvent(
 	eventID, peerID, peerPublicKey, peerEndpoint, allowedIPs, agentID, interfaceName, eventType string,
 	lastHandshake *time.Time, disconnectReason string,
 ) error {
+	// Insert event into peer_activity_events
 	_, err := g.dbManager.GetDB().Exec(`
 		INSERT INTO peer_activity_events (
 			event_id, peer_id, peer_public_key, peer_endpoint, allowed_ips, server_id,
@@ -109,6 +114,27 @@ func (g *Gateway) insertPeerActivityEvent(
 	if err != nil {
 		return fmt.Errorf("failed to store peer activity event: %w", err)
 	}
+
+	// UPSERT current connection state
+	isConnected := (eventType == "connected")
+	_, err = g.dbManager.GetDB().Exec(`
+		INSERT INTO peer_connection_state (
+			peer_public_key, interface_name, is_connected, last_state_change,
+			last_endpoint, last_handshake
+		) VALUES ($1, $2, $3, NOW(), $4, $5)
+		ON CONFLICT (peer_public_key, interface_name)
+		DO UPDATE SET
+			is_connected = EXCLUDED.is_connected,
+			last_state_change = NOW(),
+			last_endpoint = EXCLUDED.last_endpoint,
+			last_handshake = EXCLUDED.last_handshake
+	`, peerPublicKey, interfaceName, isConnected, peerEndpoint, lastHandshake)
+
+	if err != nil {
+		log.Printf("[WARN] Failed to upsert peer connection state: %v", err)
+		// Don't fail the whole operation if state upsert fails
+	}
+
 	return nil
 }
 

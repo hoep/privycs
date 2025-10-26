@@ -365,7 +365,7 @@ func (v *VPNMetricsCollector) pingPeer(ip string) float64 {
 			if len(parts) > 1 {
 				timeStr := strings.Split(parts[1], " ")[0]
 				var latency float64
-				fmt.Sscanf(timeStr, "%f", &latency)
+				_, _ = fmt.Sscanf(timeStr, "%f", &latency)
 				return latency
 			}
 		}
@@ -393,7 +393,7 @@ func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
 			if len(parts) > 1 {
 				timeStr := strings.Split(parts[1], " ")[0]
 				var latency float64
-				fmt.Sscanf(timeStr, "%f", &latency)
+				_, _ = fmt.Sscanf(timeStr, "%f", &latency)
 				return latency
 			}
 		}
@@ -425,7 +425,7 @@ func parseBytes(str string) int64 {
 
 	str = strings.TrimSpace(str)
 	var value float64
-	fmt.Sscanf(str, "%f", &value)
+	_, _ = fmt.Sscanf(str, "%f", &value)
 	return int64(value * float64(multiplier))
 }
 

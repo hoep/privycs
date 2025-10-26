@@ -112,7 +112,7 @@ func (ws *WebSocketStreamer) cleanupClient(conn *websocket.Conn) {
 	ws.clientsMux.Lock()
 	delete(ws.clients, conn)
 	ws.clientsMux.Unlock()
-	conn.Close()
+	_ = conn.Close()
 }
 
 // setupClientHandlers configures WebSocket event handlers
@@ -141,7 +141,7 @@ func (ws *WebSocketStreamer) handleClientMessages(client *Client) {
 
 			if err := ws.handleClientMessage(client, &msg); err != nil {
 				log.Printf("Error handling client message: %v", err)
-				ws.sendError(client, err.Error())
+				_ = ws.sendError(client, err.Error())
 			}
 		}
 	}
@@ -285,7 +285,7 @@ func (ws *WebSocketStreamer) broadcastStatistics() {
 func (ws *WebSocketStreamer) sendInterfaceStatistics(client *Client, interfaceName string) {
 	stats, err := ws.statisticsCollector.CollectInterfaceStatistics(interfaceName)
 	if err != nil {
-		ws.sendError(client, fmt.Sprintf("Failed to collect stats for %s: %v", interfaceName, err))
+		_ = ws.sendError(client, fmt.Sprintf("Failed to collect stats for %s: %v", interfaceName, err))
 		return
 	}
 
@@ -306,7 +306,7 @@ func (ws *WebSocketStreamer) sendInterfaceStatistics(client *Client, interfaceNa
 func (ws *WebSocketStreamer) sendAllStatistics(client *Client) {
 	allStats, err := ws.statisticsCollector.CollectAllStatistics()
 	if err != nil {
-		ws.sendError(client, fmt.Sprintf("Failed to collect all stats: %v", err))
+		_ = ws.sendError(client, fmt.Sprintf("Failed to collect all stats: %v", err))
 		return
 	}
 
@@ -335,7 +335,7 @@ func (ws *WebSocketStreamer) pingRoutine(client *Client) {
 			// Check if client is still responsive
 			if time.Since(client.lastPongReceived) > 60*time.Second {
 				log.Printf("Client unresponsive, closing connection")
-				client.conn.Close()
+				_ = client.conn.Close()
 				return
 			}
 
@@ -357,7 +357,7 @@ func (ws *WebSocketStreamer) Stop() {
 	ws.clientsMux.Lock()
 	for conn := range ws.clients {
 		if conn != nil {
-			conn.Close()
+			_ = conn.Close()
 		}
 	}
 	ws.clients = make(map[*websocket.Conn]*Client)

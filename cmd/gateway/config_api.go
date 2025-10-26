@@ -385,7 +385,8 @@ func (h *ConfigAPIHandler) saveConfig(config map[string]interface{}) error {
 		// Try to restore from backup if rename fails
 		// Validate backup path
 		if verr := security.ValidatePath(backupPath); verr == nil {
-			if backupData, berr := os.ReadFile(backupPath); berr == nil { // #nosec G304 -- path validated by security.ValidatePath above
+			// #nosec G304 -- Path validated by security.ValidatePath above
+			if backupData, berr := os.ReadFile(backupPath); berr == nil {
 				// Configuration restore - owner only for security
 				if werr := os.WriteFile(h.configPath, backupData, 0600); werr != nil {
 					log.Printf("Critical: Failed to restore configuration from backup: %v", werr)

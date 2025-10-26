@@ -74,7 +74,8 @@ func loadFallbackGateways() []string {
 				continue // Skip invalid paths
 			}
 
-			if data, err := ioutil.ReadFile(path); err == nil { // #nosec G304 -- path validated by security.ValidatePath above
+			// #nosec G304 -- Path validated by security.ValidatePath above
+			if data, err := ioutil.ReadFile(path); err == nil {
 				var fallbackTargets FallbackTargets
 				if err := json.Unmarshal(data, &fallbackTargets); err == nil && len(fallbackTargets.LatencyGateways) > 0 {
 					return fallbackTargets.LatencyGateways

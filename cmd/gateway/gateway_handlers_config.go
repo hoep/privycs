@@ -117,9 +117,10 @@ func (h *APIHandlers) saveConfig(configPath string, config map[string]interface{
 
 	// Create a backup
 	backupPath := configPath + ".backup"
-	if data, err := os.ReadFile(configPath); err == nil { // #nosec G304 -- path validated by security.ValidatePath above
+	// #nosec G304 -- Path validated by security.ValidatePath above
+	if data, err := os.ReadFile(configPath); err == nil {
 		// Configuration backup - owner only for security
-		os.WriteFile(backupPath, data, 0600)
+		_ = os.WriteFile(backupPath, data, 0600)
 	}
 
 	// Marshal the configuration with indentation
@@ -140,9 +141,10 @@ func (h *APIHandlers) saveConfig(configPath string, config map[string]interface{
 		// Try to restore from backup if rename fails
 		// Validate backup path (it's derived from configPath, so should be safe, but validate anyway)
 		if verr := security.ValidatePath(backupPath); verr == nil {
-			if backupData, berr := os.ReadFile(backupPath); berr == nil { // #nosec G304 -- path validated by security.ValidatePath above
+			// #nosec G304 -- Path validated by security.ValidatePath above
+			if backupData, berr := os.ReadFile(backupPath); berr == nil {
 				// Configuration restore - owner only for security
-				os.WriteFile(configPath, backupData, 0600)
+				_ = os.WriteFile(configPath, backupData, 0600)
 			}
 		}
 		return fmt.Errorf("failed to save configuration: %v", err)

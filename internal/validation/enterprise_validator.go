@@ -270,7 +270,7 @@ func (ev *EnterpriseValidator) ValidateIPAddress(ip string) *ValidationResult {
 			}
 			// Convert to int and check range
 			var octetVal int
-			fmt.Sscanf(octet, "%d", &octetVal)
+			_, _ = fmt.Sscanf(octet, "%d", &octetVal)
 			if octetVal > 255 {
 				result.Errors = append(result.Errors, "IPv4 address contains octet greater than 255")
 				result.Valid = false
