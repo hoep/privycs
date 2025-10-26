@@ -277,11 +277,7 @@ func TestExchangeCodeForToken(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := tt.mockServer()
-			defer func() {
-				if err := server.Close(); err != nil {
-					// Failed to close server
-				}
-			}()
+			defer server.Close()
 
 			tt.provider.TokenURL = server.URL
 
@@ -516,11 +512,7 @@ func TestGetUserInfo(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := tt.mockServer()
-			defer func() {
-				if err := server.Close(); err != nil {
-					// Failed to close server
-				}
-			}()
+			defer server.Close()
 
 			tt.provider.UserInfoURL = server.URL
 
@@ -620,11 +612,7 @@ func TestGetGitHubUserEmails(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := tt.mockServer()
-			defer func() {
-				if err := server.Close(); err != nil {
-					// Failed to close server
-				}
-			}()
+			defer server.Close()
 
 			service := &OAuthProviderService{
 				config: &OAuthConfig{
@@ -944,11 +932,7 @@ func TestOAuthErrorHandling(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				time.Sleep(100 * time.Millisecond)
 			}))
-			defer func() {
-				if err := server.Close(); err != nil {
-					// Failed to close server
-				}
-			}()
+			defer server.Close()
 
 			service := &OAuthProviderService{
 				config: &OAuthConfig{

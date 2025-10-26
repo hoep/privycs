@@ -125,9 +125,7 @@ func setupSSLHandlerTest(t *testing.T) (*mockSSLAPIHandler, *httptest.Server, sq
 	server := httptest.NewServer(router)
 
 	t.Cleanup(func() {
-		if err := server.Close(); err != nil {
-			// Failed to close server
-		}
+		server.Close()
 		if err := db.Close(); err != nil {
 			// Failed to close db
 		}
@@ -767,11 +765,7 @@ func TestPathValidation(t *testing.T) {
 
 func BenchmarkCertificateValidation(b *testing.B) {
 	_, server, _ := setupSSLHandlerTest(&testing.T{})
-	defer func() {
-		if err := server.Close(); err != nil {
-			// Failed to close server
-		}
-	}()
+	defer server.Close()
 
 	requestBody := map[string]interface{}{
 		"email":        "admin@example.com",
