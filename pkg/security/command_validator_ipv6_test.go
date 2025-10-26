@@ -120,11 +120,11 @@ func TestValidateCIDR_IPv6Formats(t *testing.T) {
 // TestValidateIPOrCIDR_IPv6Formats tests combined IP or CIDR validation
 func TestValidateIPOrCIDR_IPv6Formats(t *testing.T) {
 	tests := []struct {
-		name      string
-		input     string
-		wantIsIP  bool
+		name       string
+		input      string
+		wantIsIP   bool
 		wantIsCIDR bool
-		shouldErr bool
+		shouldErr  bool
 	}{
 		// IPv6 addresses
 		{"IPv6 compressed", "2001:db8::1", true, false, false},
@@ -171,17 +171,17 @@ func TestValidateIPOrCIDR_IPv6Formats(t *testing.T) {
 func TestCrowdSecCompatibility(t *testing.T) {
 	// These are real-world IPv6 formats that CrowdSec's IpInRange should accept
 	crowdsecFormats := []string{
-		"2001:db8::1",             // Compressed documentation prefix
-		"fe80::1",                 // Link-local
-		"::1",                     // Loopback
-		"::ffff:192.0.2.1",        // IPv4-mapped IPv6
-		"2001:db8::/32",           // Documentation CIDR
-		"fe80::/10",               // Link-local CIDR
-		"fc00::/7",                // Unique local CIDR
-		"::/0",                    // Default route
-		"ff02::1",                 // Multicast all nodes
-		"2001:0db8::1",            // With leading zeros
-		"2001:db8:0:0:0:0:0:1",    // Expanded without compression
+		"2001:db8::1",          // Compressed documentation prefix
+		"fe80::1",              // Link-local
+		"::1",                  // Loopback
+		"::ffff:192.0.2.1",     // IPv4-mapped IPv6
+		"2001:db8::/32",        // Documentation CIDR
+		"fe80::/10",            // Link-local CIDR
+		"fc00::/7",             // Unique local CIDR
+		"::/0",                 // Default route
+		"ff02::1",              // Multicast all nodes
+		"2001:0db8::1",         // With leading zeros
+		"2001:db8:0:0:0:0:0:1", // Expanded without compression
 	}
 
 	for _, format := range crowdsecFormats {

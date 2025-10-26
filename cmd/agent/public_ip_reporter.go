@@ -76,8 +76,8 @@ func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
 	}
 
 	payload := map[string]interface{}{
-		"public_ipv4": ipv4,
-		"public_ipv6": ipv6,
+		"public_ipv4":        ipv4,
+		"public_ipv6":        ipv6,
 		"managed_by_gateway": false, // Auto-detected values
 	}
 

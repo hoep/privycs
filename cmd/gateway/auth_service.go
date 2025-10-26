@@ -230,7 +230,9 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	}
 
 	// Update last login time
-	as.UpdateLastLogin(user.ID)
+	if err := as.UpdateLastLogin(user.ID); err != nil {
+		log.Printf("Warning: Failed to update last login time: %v", err)
+	}
 	as.LogAuthEvent(user.ID, user.Email, "login", ipAddress, userAgent, true, "Successful login")
 
 	return &LoginResponse{

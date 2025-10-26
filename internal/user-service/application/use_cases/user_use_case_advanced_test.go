@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
+	"github.com/hoep/privycs/internal/user-service/domain/repositories"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -597,11 +598,11 @@ func BenchmarkUserUseCase_SoftDeleteUser(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		// Create a user
 		createReq := &CreateUserRequest{
-			Email:     "test" + string(rune(48+i%1000)) + "@example.com",
-			Username:  "testuser" + string(rune(48+i%1000)),
-			Password:  "Test@Password123!",
-			FirstName: "Test",
-			LastName:  "User",
+			Email:          "test" + string(rune(48+i%1000)) + "@example.com",
+			Username:       "testuser" + string(rune(48+i%1000)),
+			Password:       "Test@Password123!",
+			FirstName:      "Test",
+			LastName:       "User",
 			RequestContext: actorContext,
 		}
 

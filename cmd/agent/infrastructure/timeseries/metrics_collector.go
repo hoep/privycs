@@ -124,7 +124,9 @@ func (mc *MetricsCollector) Start() {
 func (mc *MetricsCollector) Stop() {
 	close(mc.stopChan)
 	if mc.db != nil {
-		mc.db.Close()
+		if err := mc.db.Close(); err != nil {
+			log.Printf("Warning: Failed to close metrics database: %v", err)
+		}
 	}
 }
 

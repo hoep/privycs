@@ -146,12 +146,16 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 
 		client, err = smtp.NewClient(conn, config.SMTPHost)
 		if err != nil {
-			conn.Close()
+			if closeErr := conn.Close(); closeErr != nil {
+				log.Printf("Warning: Failed to close connection: %v", closeErr)
+			}
 			return fmt.Errorf("failed to create SMTP client: %w", err)
 		}
 
 		if err = client.StartTLS(tlsConfig); err != nil {
-			client.Close()
+			if closeErr := client.Close(); closeErr != nil {
+				log.Printf("Warning: Failed to close SMTP client: %v", closeErr)
+			}
 			return fmt.Errorf("failed to start TLS: %w", err)
 		}
 
@@ -167,7 +171,9 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 
 		client, err = smtp.NewClient(conn, config.SMTPHost)
 		if err != nil {
-			conn.Close()
+			if closeErr := conn.Close(); closeErr != nil {
+				log.Printf("Warning: Failed to close connection: %v", closeErr)
+			}
 			return fmt.Errorf("failed to create SMTP client: %w", err)
 		}
 	}
@@ -204,7 +210,9 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 
 	_, err = writer.Write([]byte(message))
 	if err != nil {
-		writer.Close()
+		if closeErr := writer.Close(); closeErr != nil {
+			log.Printf("Warning: Failed to close writer: %v", closeErr)
+		}
 		return fmt.Errorf("failed to write message: %w", err)
 	}
 

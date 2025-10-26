@@ -62,7 +62,11 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	// Upsert interface with encrypted private key
 	var interfaceID int

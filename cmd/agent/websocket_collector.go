@@ -25,7 +25,6 @@ type VPNManagerInterface interface {
 	GetInterfaceStats() []map[string]interface{}
 }
 
-
 // NewWSMetricsCollector creates a new WebSocket metrics collector
 func NewWSMetricsCollector(agentID, location string, wsAgent *WebSocketAgent, vpnManager VPNManagerInterface) *WSMetricsCollector {
 	return &WSMetricsCollector{
@@ -108,27 +107,27 @@ func (c *WSMetricsCollector) collectAndSend() {
 	// Add system metrics
 	if systemMetrics != nil {
 		consolidatedMetrics["system"] = map[string]interface{}{
-			"cpu_usage":           systemMetrics.CPUUsage,
-			"memory_usage":        systemMetrics.MemoryUsage,
-			"memory_total":        systemMetrics.MemoryTotal,
-			"disk_usage":          systemMetrics.DiskUsage,
-			"disk_total":          systemMetrics.DiskTotal,
-			"load_average":        systemMetrics.LoadAverage,
-			"load_avg_1m":         systemMetrics.LoadAvg1m,
-			"load_avg_5m":         systemMetrics.LoadAvg5m,
-			"load_avg_15m":        systemMetrics.LoadAvg15m,
-			"process_count":       systemMetrics.ProcessCount,
-			"uptime_seconds":      systemMetrics.UptimeSeconds,
-			"os_name":             systemMetrics.OSName,
-			"os_version":          systemMetrics.OSVersion,
-			"kernel_version":      systemMetrics.KernelVersion,
-			"architecture":        systemMetrics.Architecture,
-			"cpu_model":           systemMetrics.CPUModel,
-			"cpu_cores":           systemMetrics.CPUCores,
-			"cpu_threads":         systemMetrics.CPUThreads,
-			"primary_interface":   systemMetrics.PrimaryInterface,
-			"root_disk_usage_gb":  systemMetrics.RootDiskUsageGB,
-			"root_disk_total_gb":  systemMetrics.RootDiskTotalGB,
+			"cpu_usage":          systemMetrics.CPUUsage,
+			"memory_usage":       systemMetrics.MemoryUsage,
+			"memory_total":       systemMetrics.MemoryTotal,
+			"disk_usage":         systemMetrics.DiskUsage,
+			"disk_total":         systemMetrics.DiskTotal,
+			"load_average":       systemMetrics.LoadAverage,
+			"load_avg_1m":        systemMetrics.LoadAvg1m,
+			"load_avg_5m":        systemMetrics.LoadAvg5m,
+			"load_avg_15m":       systemMetrics.LoadAvg15m,
+			"process_count":      systemMetrics.ProcessCount,
+			"uptime_seconds":     systemMetrics.UptimeSeconds,
+			"os_name":            systemMetrics.OSName,
+			"os_version":         systemMetrics.OSVersion,
+			"kernel_version":     systemMetrics.KernelVersion,
+			"architecture":       systemMetrics.Architecture,
+			"cpu_model":          systemMetrics.CPUModel,
+			"cpu_cores":          systemMetrics.CPUCores,
+			"cpu_threads":        systemMetrics.CPUThreads,
+			"primary_interface":  systemMetrics.PrimaryInterface,
+			"root_disk_usage_gb": systemMetrics.RootDiskUsageGB,
+			"root_disk_total_gb": systemMetrics.RootDiskTotalGB,
 		}
 	}
 
@@ -238,15 +237,3 @@ func (c *WSMetricsCollector) collectAndSend() {
 
 	// WebSocket collector only handles system metrics - VPN metrics are handled by VPN metrics collector exclusively
 }
-
-
-
-
-
-
-
-
-
-
-
-

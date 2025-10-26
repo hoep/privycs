@@ -724,8 +724,8 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"message":       "CrowdSec deployed successfully",
-			"ipset_mode":    configureIPSet,
+			"message":         "CrowdSec deployed successfully",
+			"ipset_mode":      configureIPSet,
 			"service_started": startService,
 		},
 	}

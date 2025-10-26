@@ -23,40 +23,40 @@ var (
 // Safe command whitelist - only these base commands are allowed
 var safeCommands = map[string]bool{
 	// Network tools
-	"ip":         true,
-	"iptables":   true,
-	"ip6tables":  true,
-	"nft":        true,
-	"wg":         true,
-	"wg-quick":   true,
-	"ifconfig":   true,
-	"route":      true,
-	"ping":       true, // Latency monitoring
+	"ip":        true,
+	"iptables":  true,
+	"ip6tables": true,
+	"nft":       true,
+	"wg":        true,
+	"wg-quick":  true,
+	"ifconfig":  true,
+	"route":     true,
+	"ping":      true, // Latency monitoring
 
 	// System management
-	"systemctl":  true,
-	"service":    true,
-	"sysctl":     true,
-	"kill":       true,
-	"pkill":      true,
+	"systemctl": true,
+	"service":   true,
+	"sysctl":    true,
+	"kill":      true,
+	"pkill":     true,
 
 	// File operations
-	"mkdir":      true,
-	"rm":         true,
-	"cp":         true,
-	"mv":         true,
-	"chmod":      true,
-	"chown":      true,
-	"ln":         true,
+	"mkdir": true,
+	"rm":    true,
+	"cp":    true,
+	"mv":    true,
+	"chmod": true,
+	"chown": true,
+	"ln":    true,
 
 	// SSL/Certificate tools
-	"nginx":      true,
-	"openssl":    true,
-	"certbot":    true,
+	"nginx":   true,
+	"openssl": true,
+	"certbot": true,
 
 	// CrowdSec
-	"cscli":      true,
-	"crowdsec":   true,
+	"cscli":    true,
+	"crowdsec": true,
 
 	// Suricata IDS/IPS
 	"suricata":        true,
@@ -64,33 +64,33 @@ var safeCommands = map[string]bool{
 	"suricatasc":      true,
 
 	// OpenVPN
-	"openvpn":    true,
-	"easy-rsa":   true,
+	"openvpn":  true,
+	"easy-rsa": true,
 
 	// Package management (read-only operations)
 	"apt-cache": true,
 
 	// Other system tools
-	"cat":        true,
-	"grep":       true,
-	"awk":        true,
-	"sed":        true,
-	"sh":         true,
-	"bash":       true,
-	"sudo":       true,
-	"tee":        true,
+	"cat":  true,
+	"grep": true,
+	"awk":  true,
+	"sed":  true,
+	"sh":   true,
+	"bash": true,
+	"sudo": true,
+	"tee":  true,
 }
 
 // Dangerous patterns that should never appear in commands or arguments
 var dangerousPatterns = []*regexp.Regexp{
-	regexp.MustCompile("[;&|><$`]"),             // Shell metacharacters
-	regexp.MustCompile("\\$\\{"),                // Variable expansion
-	regexp.MustCompile("\\$\\("),                // Command substitution
-	regexp.MustCompile("\\.\\./"),               // Path traversal
-	regexp.MustCompile("\\bsu\\s"),              // su command
-	regexp.MustCompile("\\bsudo\\s+su\\b"),      // sudo su
-	regexp.MustCompile("\\beval\\b"),            // eval command
-	regexp.MustCompile("\\bexec\\b"),            // exec command
+	regexp.MustCompile("[;&|><$`]"),        // Shell metacharacters
+	regexp.MustCompile("\\$\\{"),           // Variable expansion
+	regexp.MustCompile("\\$\\("),           // Command substitution
+	regexp.MustCompile("\\.\\./"),          // Path traversal
+	regexp.MustCompile("\\bsu\\s"),         // su command
+	regexp.MustCompile("\\bsudo\\s+su\\b"), // sudo su
+	regexp.MustCompile("\\beval\\b"),       // eval command
+	regexp.MustCompile("\\bexec\\b"),       // exec command
 }
 
 // ValidateCommand validates that a command is safe to execute

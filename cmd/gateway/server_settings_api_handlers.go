@@ -389,7 +389,11 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 		h.sendError(w, "Failed to start transaction", http.StatusInternalServerError)
 		return
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	query := `
 		INSERT INTO server_settings (

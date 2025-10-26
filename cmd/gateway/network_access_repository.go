@@ -390,7 +390,11 @@ func (r *NetworkAccessRepository) BulkGrantAccess(ctx context.Context, userIDs [
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	query := `
 		INSERT INTO user_network_access (
@@ -479,7 +483,9 @@ func stringArrayToIntArray(strArr pq.StringArray) []int {
 	for i, v := range strArr {
 		// Note: This assumes the string array contains valid integers
 		// In production, add proper error handling
-		fmt.Sscanf(v, "%d", &intArr[i])
+		if _, err := fmt.Sscanf(v, "%d", &intArr[i]); err != nil {
+			log.Printf("Warning: Failed to parse parameter: %v", err)
+		}
 	}
 	return intArr
 }

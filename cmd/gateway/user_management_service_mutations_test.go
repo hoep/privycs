@@ -283,12 +283,12 @@ func TestUpdateUserRole(t *testing.T) {
 
 func TestUpdateSessionTimeoutForRoleChange(t *testing.T) {
 	tests := []struct {
-		name          string
-		userID        string
-		role          string
+		name            string
+		userID          string
+		role            string
 		expectedTimeout int32
-		setupMock     func(sqlmock.Sqlmock, string, int32)
-		expectError   bool
+		setupMock       func(sqlmock.Sqlmock, string, int32)
+		expectError     bool
 	}{
 		{
 			name:            "update for super_admin role",

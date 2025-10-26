@@ -216,7 +216,9 @@ func (g *Gateway) sendCommandToAgent(agent *AgentConnection, command string, arg
 	}
 
 	// Send message to agent
-	agent.Conn.WriteJSON(msg)
+	if err := agent.Conn.WriteJSON(msg); err != nil {
+		log.Printf("Warning: Failed to send WebSocket message: %v", err)
+	}
 
 	// TODO: Implement response waiting with timeout
 	// This requires a response tracking mechanism
@@ -235,7 +237,9 @@ func (g *Gateway) sendWebSocketErrorResponse(agent *AgentConnection, requestID s
 		},
 	}
 
-	agent.Conn.WriteJSON(msg)
+	if err := agent.Conn.WriteJSON(msg); err != nil {
+		log.Printf("Warning: Failed to send WebSocket message: %v", err)
+	}
 }
 
 // sendSuccessResponse sends success response to agent
@@ -248,5 +252,7 @@ func (g *Gateway) sendSuccessResponse(agent *AgentConnection, requestID string, 
 		Data:      data,
 	}
 
-	agent.Conn.WriteJSON(msg)
+	if err := agent.Conn.WriteJSON(msg); err != nil {
+		log.Printf("Warning: Failed to send WebSocket message: %v", err)
+	}
 }

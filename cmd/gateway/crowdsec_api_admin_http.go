@@ -310,10 +310,12 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 	g.broadcastSecurityAlertCount()
 
 	// Send command to agent via WebSocket
-	g.SendCommandToAgent(agentID, map[string]interface{}{
+	if err := g.SendCommandToAgent(agentID, map[string]interface{}{
 		"command":    "crowdsec_unblock_ip",
 		"ip_address": req.IPAddress,
-	})
+	}); err != nil {
+		log.Printf("Warning: Failed to send unblock command to agent: %v", err)
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -490,11 +492,13 @@ func sendBlockCommandToAgent(g *Gateway, agentID string, req CrowdSecDecisionReq
 		durationStr = *req.Duration
 	}
 
-	g.SendCommandToAgent(agentID, map[string]interface{}{
+	if err := g.SendCommandToAgent(agentID, map[string]interface{}{
 		"command":       "crowdsec_block_ip",
 		"ip_address":    req.IPAddress,
 		"decision_type": req.DecisionType,
 		"duration":      durationStr,
 		"reason":        req.Reason,
-	})
+	}); err != nil {
+		log.Printf("Warning: Failed to send block command to agent: %v", err)
+	}
 }

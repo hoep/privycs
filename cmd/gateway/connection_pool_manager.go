@@ -219,7 +219,11 @@ func (cpm *ConnectionPoolManager) testConnectionPool(db *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("connection pool transaction test failed: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	err = tx.QueryRowContext(ctx, "SELECT 1").Scan(&result)
 	if err != nil {

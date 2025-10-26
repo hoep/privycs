@@ -80,7 +80,9 @@ func (g *Gateway) HandleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(wrappedResponse)
+	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
+		log.Printf("Warning: Failed to encode JSON response: %v", err)
+	}
 }
 
 // ============================================================================
@@ -151,7 +153,9 @@ func (g *Gateway) HandlePerformUpdate(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(wrappedResponse)
+	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
+		log.Printf("Warning: Failed to encode JSON response: %v", err)
+	}
 }
 
 // ============================================================================
@@ -222,7 +226,9 @@ func (g *Gateway) HandleUpdateRules(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(wrappedResponse)
+	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
+		log.Printf("Warning: Failed to encode JSON response: %v", err)
+	}
 }
 
 // ============================================================================
@@ -284,5 +290,7 @@ func (g *Gateway) HandleCheckRulesetUpdate(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(wrappedResponse)
+	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
+		log.Printf("Warning: Failed to encode JSON response: %v", err)
+	}
 }

@@ -150,9 +150,13 @@ func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces
 	}
 	defer func() {
 		if err != nil {
-			tx.Rollback()
+			if rbErr := tx.Rollback(); rbErr != nil {
+				log.Printf("Warning: Failed to rollback transaction: %v", rbErr)
+			}
 		} else {
-			tx.Commit()
+			if cmErr := tx.Commit(); cmErr != nil {
+				log.Printf("Warning: Failed to commit transaction: %v", cmErr)
+			}
 		}
 	}()
 
@@ -357,9 +361,13 @@ func (dm *DatabaseManager) SyncWireGuardConfigurationWithPeers(agentID string, i
 	}
 	defer func() {
 		if err != nil {
-			tx.Rollback()
+			if rbErr := tx.Rollback(); rbErr != nil {
+				log.Printf("Warning: Failed to rollback transaction: %v", rbErr)
+			}
 		} else {
-			tx.Commit()
+			if cmErr := tx.Commit(); cmErr != nil {
+				log.Printf("Warning: Failed to commit transaction: %v", cmErr)
+			}
 		}
 	}()
 

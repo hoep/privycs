@@ -370,7 +370,9 @@ func (as *AuthService) RefreshSession(refreshToken, ipAddress, userAgent string)
 	}
 
 	// Revoke old session
-	as.RevokeSession(sessionToken)
+	if err := as.RevokeSession(sessionToken); err != nil {
+		log.Printf("Warning: Failed to revoke old session: %v", err)
+	}
 
 	// Generate new tokens
 	newToken, newRefreshToken, _, err := as.GenerateTokens(user, ipAddress, userAgent, mfaEnabled, []string{}, false)

@@ -195,7 +195,11 @@ func (ts *TOTPService) DisableTOTP(userID string) error {
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	// Delete TOTP secret
 	_, err = tx.Exec("DELETE FROM user_totp_secrets WHERE user_id = $1", userID)
@@ -316,7 +320,11 @@ func (ts *TOTPService) markTOTPVerified(userID string) error {
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	// Mark TOTP secret as verified
 	_, err = tx.Exec("UPDATE user_totp_secrets SET verified = true WHERE user_id = $1", userID)

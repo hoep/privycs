@@ -109,7 +109,9 @@ func (g *Gateway) handleGetEndpointConfig(w http.ResponseWriter, r *http.Request
 
 	// Return the desired state (which includes managed_by_gateway flag)
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(desiredState))
+	if _, err := w.Write([]byte(desiredState)); err != nil {
+		log.Printf("Warning: Failed to write response: %v", err)
+	}
 }
 
 // updateEndpoints is the shared implementation for updating endpoints

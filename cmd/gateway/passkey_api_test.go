@@ -32,18 +32,18 @@ func TestRespondJSON(t *testing.T) {
 			expectError: false,
 		},
 		{
-			name: "valid JSON array",
-			data: []string{"item1", "item2", "item3"},
+			name:        "valid JSON array",
+			data:        []string{"item1", "item2", "item3"},
 			expectError: false,
 		},
 		{
-			name: "string value",
-			data: "simple string",
+			name:        "string value",
+			data:        "simple string",
 			expectError: false,
 		},
 		{
-			name: "nil value",
-			data: nil,
+			name:        "nil value",
+			data:        nil,
 			expectError: false,
 		},
 	}
@@ -118,10 +118,10 @@ func TestSendJSONError(t *testing.T) {
 
 func TestPasskeyGetClientIP(t *testing.T) {
 	tests := []struct {
-		name      string
-		headers   map[string]string
+		name       string
+		headers    map[string]string
 		remoteAddr string
-		expectIP  string
+		expectIP   string
 	}{
 		{
 			name: "X-Forwarded-For header present",
@@ -369,7 +369,7 @@ func TestBeginPasskeyLogin(t *testing.T) {
 			expectStatus: http.StatusBadRequest,
 		},
 		{
-			name: "invalid JSON body",
+			name:        "invalid JSON body",
 			requestBody: nil,
 			setupService: func() *PasskeyService {
 				return &PasskeyService{}
@@ -472,7 +472,7 @@ func TestFinishPasskeyLogin(t *testing.T) {
 			expectError:  true,
 		},
 		{
-			name: "invalid JSON body",
+			name:        "invalid JSON body",
 			requestBody: nil,
 			setupService: func() *PasskeyService {
 				return &PasskeyService{}
@@ -648,20 +648,20 @@ func TestRegisterPasskeyEndpoints(t *testing.T) {
 
 func TestGeneratePasskeySessionTest(t *testing.T) {
 	tests := []struct {
-		name       string
-		length     int
+		name   string
+		length int
 	}{
 		{
-			name:      "32 byte session",
-			length:    32,
+			name:   "32 byte session",
+			length: 32,
 		},
 		{
-			name:      "16 byte session",
-			length:    16,
+			name:   "16 byte session",
+			length: 16,
 		},
 		{
-			name:      "64 byte session",
-			length:    64,
+			name:   "64 byte session",
+			length: 64,
 		},
 	}
 
@@ -851,4 +851,3 @@ func parseIPAddressTest(addr string) string {
 
 	return addr
 }
-

@@ -24,7 +24,9 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		// If there's an old connection, close it gracefully before replacing
 		if alreadyRegistered && oldAgent != nil && oldAgent.Conn != nil {
 			logger.Debug("Closing old connection for agent %s before registering new one", agent.ID)
-			oldAgent.Conn.Close()
+			if err := oldAgent.Conn.Close(); err != nil {
+				logger.Warning("Failed to close old agent connection: %v", err)
+			}
 		}
 
 		g.agents[agent.ID] = agent

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -335,7 +336,9 @@ func (h *NetworkAccessAPIHandler) ListExpiringAccess(w http.ResponseWriter, r *h
 func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(payload)
+	if err := json.NewEncoder(w).Encode(payload); err != nil {
+		log.Printf("Warning: Failed to encode JSON response: %v", err)
+	}
 }
 
 func respondWithError(w http.ResponseWriter, code int, message string, err error) {

@@ -206,7 +206,9 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Printf("Warning: Failed to encode JSON response: %v", err)
+	}
 }
 
 // validateCIDR validates a CIDR notation (IPv4 or IPv6)

@@ -129,14 +129,16 @@ func updateSuricataHomeNet(homeNet string) error {
 //
 // YAML structure examples:
 // auto-ban:
-//   enabled: true
-//   critical: true
-//   duration:
-//     critical: "168h"
+//
+//	enabled: true
+//	critical: true
+//	duration:
+//	  critical: "168h"
 //
 // threshold:
-//   count: 3
-//   window: "5m"
+//
+//	count: 3
+//	window: "5m"
 //
 // Parameters:
 //   - yamlContent: Original YAML content as string

@@ -60,9 +60,9 @@ func (h *UserManagementHelpers) GetUser(ctx context.Context, userID entities.Use
 		// Create audit log for failed access
 		auditLog, _ := entities.NewAuditLog(entities.AuditActionDataAccessed, "user", userID, actorContext.ActorID)
 		auditLog.SetSuccess(false, err.Error())
-	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
-		log.Printf("Warning: Failed to create audit log: %v", err)
-	}
+		if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+			log.Printf("Warning: Failed to create audit log: %v", err)
+		}
 		return nil, fmt.Errorf("failed to get user: %w", err)
 	}
 
@@ -121,9 +121,9 @@ func (h *UserManagementHelpers) ChangePassword(ctx context.Context, req *ChangeP
 		auditLog, _ := entities.NewAuditLog(entities.AuditActionPasswordChanged, "user", user.ID, req.RequestContext.ActorID)
 		auditLog.SetSuccess(false, "Invalid current password")
 		auditLog.IPAddress = req.RequestContext.IPAddress
-	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
-		log.Printf("Warning: Failed to create audit log: %v", err)
-	}
+		if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+			log.Printf("Warning: Failed to create audit log: %v", err)
+		}
 
 		return fmt.Errorf("current password is incorrect")
 	}
@@ -183,9 +183,9 @@ func (h *UserManagementHelpers) SoftDeleteUser(ctx context.Context, userID entit
 		auditLog, _ := entities.NewAuditLog(entities.AuditActionUserDeleted, "user", userID, actorContext.ActorID)
 		auditLog.IPAddress = actorContext.IPAddress
 		auditLog.SetCompliance("restricted", []string{"GDPR"}, "data_retention")
-	if err := h.auditRepo.Create(txCtx, auditLog); err != nil {
-		log.Printf("Warning: Failed to create audit log: %v", err)
-	}
+		if err := h.auditRepo.Create(txCtx, auditLog); err != nil {
+			log.Printf("Warning: Failed to create audit log: %v", err)
+		}
 
 		return nil
 	})

@@ -420,7 +420,9 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Update last login
-	gateway.authManager.GetAuthService().UpdateLastLogin(user.ID)
+	if err := gateway.authManager.GetAuthService().UpdateLastLogin(user.ID); err != nil {
+		log.Printf("Warning: Failed to update last login time: %v", err)
+	}
 	gateway.authManager.GetAuthService().LogAuthEvent(user.ID, user.Email, "mfa_login", ipAddress, userAgent, true, "TOTP MFA login successful")
 
 	// Complete login response for frontend
@@ -533,7 +535,9 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Update last login
-	gateway.authManager.GetAuthService().UpdateLastLogin(user.ID)
+	if err := gateway.authManager.GetAuthService().UpdateLastLogin(user.ID); err != nil {
+		log.Printf("Warning: Failed to update last login time: %v", err)
+	}
 	gateway.authManager.GetAuthService().LogAuthEvent(user.ID, user.Email, "mfa_login", ipAddress, userAgent, true, "Backup code MFA login successful")
 
 	// Complete login response for frontend

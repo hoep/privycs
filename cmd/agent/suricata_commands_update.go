@@ -310,13 +310,13 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 		Success: true,
 		Error:   successMsg,
 		Result: map[string]interface{}{
-			"old_version":     oldVersion,
-			"new_version":     newVersion,
-			"output":          string(output),
-			"ruleset_info":    rulesetInfo,
-			"files_updated":   updated,
-			"old_timestamp":   oldTimestamp.Format(time.RFC3339),
-			"new_timestamp":   newTimestamp.Format(time.RFC3339),
+			"old_version":   oldVersion,
+			"new_version":   newVersion,
+			"output":        string(output),
+			"ruleset_info":  rulesetInfo,
+			"files_updated": updated,
+			"old_timestamp": oldTimestamp.Format(time.RFC3339),
+			"new_timestamp": newTimestamp.Format(time.RFC3339),
 		},
 	}
 }

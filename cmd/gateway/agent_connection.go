@@ -113,7 +113,9 @@ func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 func (a *AgentConnection) Close() {
 	a.closeOnce.Do(func() {
 		if a.Conn != nil {
-			a.Conn.Close()
+			if err := a.Conn.Close(); err != nil {
+				log.Printf("Warning: Failed to close agent connection: %v", err)
+			}
 		}
 		if a.commandChannel != nil {
 			close(a.commandChannel)

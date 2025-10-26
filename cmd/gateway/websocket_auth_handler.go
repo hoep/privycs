@@ -53,7 +53,9 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			"message":       message,
 		},
 	}
-	agent.Conn.WriteJSON(response)
+	if err := agent.Conn.WriteJSON(response); err != nil {
+		log.Printf("Warning: Failed to send WebSocket message: %v", err)
+	}
 
 	// If authentication successful, send configurations after a small delay
 	// to ensure agent's message handler is ready

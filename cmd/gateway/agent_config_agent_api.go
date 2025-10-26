@@ -488,7 +488,9 @@ func (g *Gateway) handleConfigApplied(agent *AgentConnection, msg GatewayMessage
 	// Parse changes_made JSON string to map
 	var changesApplied map[string]interface{}
 	if changesMadeStr != "" {
-		json.Unmarshal([]byte(changesMadeStr), &changesApplied)
+		if err := json.Unmarshal([]byte(changesMadeStr), &changesApplied); err != nil {
+			log.Printf("Warning: Failed to unmarshal changes_made: %v", err)
+		}
 	}
 
 	// Parse actual_state - can come as json.RawMessage, []byte, or string

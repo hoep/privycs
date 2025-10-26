@@ -20,8 +20,8 @@ type WebSocketAgent struct {
 	statusCh                 chan interface{}
 	mutex                    sync.RWMutex
 	writeMutex               sync.Mutex
-	connectMutex             sync.Mutex     // Prevents concurrent reconnection attempts
-	lastFirewallAppliedState json.RawMessage // Last applied firewall state for drift detection
+	connectMutex             sync.Mutex          // Prevents concurrent reconnection attempts
+	lastFirewallAppliedState json.RawMessage     // Last applied firewall state for drift detection
 	runtimeConfig            *AgentRuntimeConfig // Runtime config received from Gateway
 	runtimeConfigMutex       sync.RWMutex        // Protects runtimeConfig
 	crowdsecReporter         *CrowdSecReporter   // CrowdSec metrics reporter (set after initialization)

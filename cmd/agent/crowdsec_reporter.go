@@ -201,9 +201,9 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 		totalCount++
 
 		// Extract fields using correct indices
-		source := record[1]  // Field 1: source (crowdsec, cscli, capi, etc.)
-		reason := record[3]  // Field 3: reason
-		action := record[4]  // Field 4: action (ban/captcha/throttle)
+		source := record[1] // Field 1: source (crowdsec, cscli, capi, etc.)
+		reason := record[3] // Field 3: reason
+		action := record[4] // Field 4: action (ban/captcha/throttle)
 
 		// Determine if this is a CrowdSec-only decision (exclude Suricata and manual bans)
 		reasonLower := strings.ToLower(reason)

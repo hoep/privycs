@@ -40,14 +40,14 @@ func TestNewSecurityValidator(t *testing.T) {
 
 func TestValidateDatabasePasswordRotation(t *testing.T) {
 	tests := []struct {
-		name             string
-		username         string
-		password         string
-		clientIP         string
-		userAgent        string
-		expectValid      bool
-		expectedErrors   []string
-		minScore         int
+		name           string
+		username       string
+		password       string
+		clientIP       string
+		userAgent      string
+		expectValid    bool
+		expectedErrors []string
+		minScore       int
 	}{
 		{
 			name:           "valid strong password",
@@ -561,46 +561,46 @@ func TestCalculateEntropy(t *testing.T) {
 	validator := NewSecurityValidator()
 
 	tests := []struct {
-		name           string
-		input          string
-		minEntropy     float64
-		maxEntropy     float64
+		name       string
+		input      string
+		minEntropy float64
+		maxEntropy float64
 	}{
 		{
-			name:           "empty string",
-			input:          "",
-			minEntropy:     0,
-			maxEntropy:     0,
+			name:       "empty string",
+			input:      "",
+			minEntropy: 0,
+			maxEntropy: 0,
 		},
 		{
-			name:           "single character repeated",
-			input:          "aaaaaaa",
-			minEntropy:     0,
-			maxEntropy:     0,
+			name:       "single character repeated",
+			input:      "aaaaaaa",
+			minEntropy: 0,
+			maxEntropy: 0,
 		},
 		{
-			name:           "low entropy pattern",
-			input:          "123123123",
-			minEntropy:     1.5,
-			maxEntropy:     2.0,
+			name:       "low entropy pattern",
+			input:      "123123123",
+			minEntropy: 1.5,
+			maxEntropy: 2.0,
 		},
 		{
-			name:           "moderate entropy",
-			input:          "abcdefgh",
-			minEntropy:     2.8,
-			maxEntropy:     3.2,
+			name:       "moderate entropy",
+			input:      "abcdefgh",
+			minEntropy: 2.8,
+			maxEntropy: 3.2,
 		},
 		{
-			name:           "high entropy random",
-			input:          "9f86d081884c7d659a2feaa0c55ad015",
-			minEntropy:     3.5,
-			maxEntropy:     5.0,
+			name:       "high entropy random",
+			input:      "9f86d081884c7d659a2feaa0c55ad015",
+			minEntropy: 3.5,
+			maxEntropy: 5.0,
 		},
 		{
-			name:           "maximum entropy diverse characters",
-			input:          "aB3$xY7!pQ9#mN2@",
-			minEntropy:     3.8,
-			maxEntropy:     5.0,
+			name:       "maximum entropy diverse characters",
+			input:      "aB3$xY7!pQ9#mN2@",
+			minEntropy: 3.8,
+			maxEntropy: 5.0,
 		},
 	}
 
@@ -715,11 +715,11 @@ func TestDetectSuspiciousActivity(t *testing.T) {
 	validator := NewSecurityValidator()
 
 	tests := []struct {
-		name          string
-		clientIP      string
-		userAgent     string
-		operation     string
-		setupTracking func()
+		name             string
+		clientIP         string
+		userAgent        string
+		operation        string
+		setupTracking    func()
 		expectSuspicious bool
 	}{
 		{
@@ -763,10 +763,10 @@ func TestDetectSuspiciousActivity(t *testing.T) {
 			expectSuspicious: true,
 		},
 		{
-			name:          "rapid requests",
-			clientIP:      "192.168.1.105",
-			userAgent:     "Mozilla/5.0",
-			operation:     "rapid_test",
+			name:      "rapid requests",
+			clientIP:  "192.168.1.105",
+			userAgent: "Mozilla/5.0",
+			operation: "rapid_test",
 			setupTracking: func() {
 				// Simulate a recent request
 				validator.attemptTracking["192.168.1.105:rapid_test"] = &AttemptTracker{
@@ -842,9 +842,9 @@ func TestCleanupTracking(t *testing.T) {
 
 func TestIsIPWhitelisted(t *testing.T) {
 	tests := []struct {
-		name        string
-		whitelist   []string
-		testIP      string
+		name              string
+		whitelist         []string
+		testIP            string
 		expectWhitelisted bool
 	}{
 		{

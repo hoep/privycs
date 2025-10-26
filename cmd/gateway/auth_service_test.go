@@ -38,19 +38,19 @@ func setupAuthServiceTest(t *testing.T) (*AuthService, sqlmock.Sqlmock, *sql.DB)
 func createTestUser() *User {
 	now := time.Now()
 	return &User{
-		ID:           "test_user",
-		Email:        "test@example.com",
-		PasswordHash: "$2a$04$kQ1XvBzKHCqZ9MvK4xFyGOjOE/dXe8G8Y4uKHKHKHKHKHKHKHKHKH.", // "password123"
-		Role:         "user",
-		FirstName:    "Test",
-		LastName:     "User",
-		IsActive:     true,
-		MFAEnabled:   false,
-		TOTPEnabled:  false,
+		ID:             "test_user",
+		Email:          "test@example.com",
+		PasswordHash:   "$2a$04$kQ1XvBzKHCqZ9MvK4xFyGOjOE/dXe8G8Y4uKHKHKHKHKHKHKHKHKH.", // "password123"
+		Role:           "user",
+		FirstName:      "Test",
+		LastName:       "User",
+		IsActive:       true,
+		MFAEnabled:     false,
+		TOTPEnabled:    false,
 		PasskeyEnabled: false,
 		FailedAttempts: 0,
-		CreatedAt:    now,
-		UpdatedAt:    now,
+		CreatedAt:      now,
+		UpdatedAt:      now,
 	}
 }
 
@@ -160,10 +160,10 @@ func TestVerifyPassword(t *testing.T) {
 	require.NoError(t, err)
 
 	tests := []struct {
-		name         string
-		hashedPw     string
-		password     string
-		expectError  bool
+		name        string
+		hashedPw    string
+		password    string
+		expectError bool
 	}{
 		{
 			name:        "correct password",
@@ -390,12 +390,12 @@ func TestLogin_MFARequired(t *testing.T) {
 
 func TestLogin_FailedCases(t *testing.T) {
 	tests := []struct {
-		name           string
-		setupMock      func(sqlmock.Sqlmock, *User)
-		user           *User
-		password       string
-		expectedMsg    string
-		expectSuccess  bool
+		name          string
+		setupMock     func(sqlmock.Sqlmock, *User)
+		user          *User
+		password      string
+		expectedMsg   string
+		expectSuccess bool
 	}{
 		{
 			name: "user not found",
@@ -579,32 +579,32 @@ func TestGenerateTokens(t *testing.T) {
 
 func TestGenerateTokens_WithMFA(t *testing.T) {
 	tests := []struct {
-		name              string
-		mfaVerified       bool
-		mfaMethods        []string
-		passkeyUsed       bool
-		expectedSecLevel  string
+		name             string
+		mfaVerified      bool
+		mfaMethods       []string
+		passkeyUsed      bool
+		expectedSecLevel string
 	}{
 		{
-			name:              "basic security without MFA",
-			mfaVerified:       false,
-			mfaMethods:        []string{},
-			passkeyUsed:       false,
-			expectedSecLevel:  "basic",
+			name:             "basic security without MFA",
+			mfaVerified:      false,
+			mfaMethods:       []string{},
+			passkeyUsed:      false,
+			expectedSecLevel: "basic",
 		},
 		{
-			name:              "enhanced security with TOTP",
-			mfaVerified:       true,
-			mfaMethods:        []string{"totp"},
-			passkeyUsed:       false,
-			expectedSecLevel:  "enhanced",
+			name:             "enhanced security with TOTP",
+			mfaVerified:      true,
+			mfaMethods:       []string{"totp"},
+			passkeyUsed:      false,
+			expectedSecLevel: "enhanced",
 		},
 		{
-			name:              "maximum security with passkey",
-			mfaVerified:       true,
-			mfaMethods:        []string{"passkey"},
-			passkeyUsed:       true,
-			expectedSecLevel:  "maximum",
+			name:             "maximum security with passkey",
+			mfaVerified:      true,
+			mfaMethods:       []string{"passkey"},
+			passkeyUsed:      true,
+			expectedSecLevel: "maximum",
 		},
 	}
 
@@ -732,7 +732,7 @@ func TestValidateToken(t *testing.T) {
 				tokenString, _ := token.SignedString([]byte(authService.config.JWTSecret))
 				return tokenString
 			},
-			setupMock: func(m sqlmock.Sqlmock) {},
+			setupMock:   func(m sqlmock.Sqlmock) {},
 			expectError: true,
 			errorMsg:    "token is expired",
 		},
@@ -751,7 +751,7 @@ func TestValidateToken(t *testing.T) {
 				tokenString, _ := token.SignedString([]byte("wrong-secret"))
 				return tokenString
 			},
-			setupMock: func(m sqlmock.Sqlmock) {},
+			setupMock:   func(m sqlmock.Sqlmock) {},
 			expectError: true,
 			errorMsg:    "signature is invalid",
 		},
@@ -760,7 +760,7 @@ func TestValidateToken(t *testing.T) {
 			setupToken: func() string {
 				return "not-a-valid-jwt-token"
 			},
-			setupMock: func(m sqlmock.Sqlmock) {},
+			setupMock:   func(m sqlmock.Sqlmock) {},
 			expectError: true,
 			errorMsg:    "token contains an invalid number of segments",
 		},
@@ -794,12 +794,12 @@ func TestValidateToken(t *testing.T) {
 
 func TestChangePassword(t *testing.T) {
 	tests := []struct {
-		name           string
-		setupMock      func(sqlmock.Sqlmock, *User, string)
-		currentPw      string
-		newPw          string
-		expectError    bool
-		errorContains  string
+		name          string
+		setupMock     func(sqlmock.Sqlmock, *User, string)
+		currentPw     string
+		newPw         string
+		expectError   bool
+		errorContains string
 	}{
 		{
 			name: "successful password change",
@@ -824,9 +824,9 @@ func TestChangePassword(t *testing.T) {
 				mock.ExpectExec("INSERT INTO auth_audit_log").
 					WillReturnResult(sqlmock.NewResult(1, 1))
 			},
-			currentPw:     "OldPassword123!",
-			newPw:         "NewPassword456!",
-			expectError:   false,
+			currentPw:   "OldPassword123!",
+			newPw:       "NewPassword456!",
+			expectError: false,
 		},
 		{
 			name: "incorrect current password",
@@ -845,10 +845,10 @@ func TestChangePassword(t *testing.T) {
 				mock.ExpectExec("INSERT INTO auth_audit_log").
 					WillReturnResult(sqlmock.NewResult(1, 1))
 			},
-			currentPw:      "WrongPassword",
-			newPw:          "NewPassword456!",
-			expectError:    true,
-			errorContains:  "current password is incorrect",
+			currentPw:     "WrongPassword",
+			newPw:         "NewPassword456!",
+			expectError:   true,
+			errorContains: "current password is incorrect",
 		},
 		{
 			name: "new password too short",
@@ -865,10 +865,10 @@ func TestChangePassword(t *testing.T) {
 					WithArgs(u.ID).
 					WillReturnRows(rows)
 			},
-			currentPw:      "OldPassword123!",
-			newPw:          "short",
-			expectError:    true,
-			errorContains:  "at least 8 characters long",
+			currentPw:     "OldPassword123!",
+			newPw:         "short",
+			expectError:   true,
+			errorContains: "at least 8 characters long",
 		},
 	}
 

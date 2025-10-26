@@ -360,7 +360,9 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 	limitStr := r.URL.Query().Get("limit")
 	limit := 30
 	if limitStr != "" {
-		fmt.Sscanf(limitStr, "%d", &limit)
+		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
+			log.Printf("Warning: Failed to parse parameter: %v", err)
+		}
 	}
 
 	// Validate limit
@@ -431,7 +433,9 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 	limitStr := r.URL.Query().Get("limit")
 	limit := 30
 	if limitStr != "" {
-		fmt.Sscanf(limitStr, "%d", &limit)
+		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
+			log.Printf("Warning: Failed to parse parameter: %v", err)
+		}
 	}
 
 	// Validate limit
@@ -540,7 +544,9 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 	// Parse limit parameter (default 150 for 5min window at 2s interval)
 	limit := 150
 	if limitParam := r.URL.Query().Get("limit"); limitParam != "" {
-		fmt.Sscanf(limitParam, "%d", &limit)
+		if _, err := fmt.Sscanf(limitParam, "%d", &limit); err != nil {
+			log.Printf("Warning: Failed to parse parameter: %v", err)
+		}
 	}
 
 	// Query system_metrics_timeseries for this specific agent
@@ -668,7 +674,9 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 	// Parse limit parameter (default 150 for 5min window at 2s interval)
 	limit := 150
 	if limitParam := r.URL.Query().Get("limit"); limitParam != "" {
-		fmt.Sscanf(limitParam, "%d", &limit)
+		if _, err := fmt.Sscanf(limitParam, "%d", &limit); err != nil {
+			log.Printf("Warning: Failed to parse parameter: %v", err)
+		}
 	}
 
 	// Query network_metrics_timeseries aggregated by time (sum across all interfaces)

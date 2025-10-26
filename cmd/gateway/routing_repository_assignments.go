@@ -515,7 +515,11 @@ func (r *RoutingRepository) BulkAssignRouteToAgents(ctx context.Context, templat
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	query := `
 		INSERT INTO route_assignments (
@@ -554,7 +558,11 @@ func (r *RoutingRepository) BulkRemoveRouteFromAgents(ctx context.Context, templ
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	query := `
 		DELETE FROM route_assignments

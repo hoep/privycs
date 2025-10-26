@@ -727,10 +727,10 @@ func TestTestSMTPConfiguration(t *testing.T) {
 
 func TestTestSMTPConnection(t *testing.T) {
 	tests := []struct {
-		name         string
-		config       *SMTPConfiguration
-		expectError  bool
-		skipActual   bool
+		name        string
+		config      *SMTPConfiguration
+		expectError bool
+		skipActual  bool
 	}{
 		{
 			name: "valid starttls configuration",
@@ -777,16 +777,16 @@ func TestTestSMTPConnection(t *testing.T) {
 
 func TestSMTPConfigurationDefaults(t *testing.T) {
 	tests := []struct {
-		name           string
-		input          *SMTPConfiguration
-		expectedPort   int
-		expectedSec    string
-		expectedFrom   string
-		expectedConnTO int
-		expectedReadTO int
+		name            string
+		input           *SMTPConfiguration
+		expectedPort    int
+		expectedSec     string
+		expectedFrom    string
+		expectedConnTO  int
+		expectedReadTO  int
 		expectedMaxConn int
 		expectedPerHour int
-		expectedPerDay int
+		expectedPerDay  int
 	}{
 		{
 			name: "all defaults applied",

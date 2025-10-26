@@ -27,10 +27,10 @@ func TestParseIPRouteOutput(t *testing.T) {
 			expectedMetric: 100,
 		},
 		{
-			name:           "Empty output",
-			output:         "",
-			tableID:        254,
-			expectedCount:  0,
+			name:          "Empty output",
+			output:        "",
+			tableID:       254,
+			expectedCount: 0,
 		},
 	}
 

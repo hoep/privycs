@@ -164,7 +164,11 @@ func (s *UserManagementService) DeleteUser(userID, currentUserID string) error {
 	if err != nil {
 		return fmt.Errorf("failed to start transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() {
+		if err := tx.Rollback(); err != nil {
+			log.Printf("Warning: Failed to rollback transaction: %v", err)
+		}
+	}()
 
 	// Invalidate all user sessions first
 	s.jwtManager.InvalidateUserSessions(userID, "Account deleted")

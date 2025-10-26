@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -276,5 +277,7 @@ func (h *SSLAPIHandler) ExportCertificate(w http.ResponseWriter, r *http.Request
 
 	w.Header().Set("Content-Type", "application/x-pem-file")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s.crt", domain))
-	w.Write(certData)
+	if _, err := w.Write(certData); err != nil {
+		log.Printf("Warning: Failed to write certificate data: %v", err)
+	}
 }

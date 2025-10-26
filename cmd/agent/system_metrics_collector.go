@@ -32,16 +32,16 @@ type SystemMetrics struct {
 	UptimeSeconds int64
 
 	// System Information
-	OSName             string
-	OSVersion          string
-	KernelVersion      string
-	Architecture       string
-	CPUModel           string
-	CPUCores           int
-	CPUThreads         int
-	PrimaryInterface   string
-	RootDiskUsageGB    float64
-	RootDiskTotalGB    float64
+	OSName           string
+	OSVersion        string
+	KernelVersion    string
+	Architecture     string
+	CPUModel         string
+	CPUCores         int
+	CPUThreads       int
+	PrimaryInterface string
+	RootDiskUsageGB  float64
+	RootDiskTotalGB  float64
 }
 
 // NetworkMetric represents network interface metrics

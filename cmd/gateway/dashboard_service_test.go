@@ -238,14 +238,14 @@ func TestGetConfiguredAgentsFromDB(t *testing.T) {
 			},
 			expectCount: 1,
 			expectFields: map[string]interface{}{
-				"id":           "agent1",
-				"location":     "server1.example.com",
-				"status":       "active",
-				"public_ip":    "1.2.3.4",
-				"public_ipv4":  "1.2.3.4",
-				"public_ipv6":  "2001:db8::1",
-				"public_fqdn":  "server1.fqdn.com",
-				"connected":    false,
+				"id":          "agent1",
+				"location":    "server1.example.com",
+				"status":      "active",
+				"public_ip":   "1.2.3.4",
+				"public_ipv4": "1.2.3.4",
+				"public_ipv6": "2001:db8::1",
+				"public_fqdn": "server1.fqdn.com",
+				"connected":   false,
 			},
 		},
 		{
@@ -336,8 +336,8 @@ func TestEnrichWithConnectionStatus(t *testing.T) {
 	now := time.Now()
 
 	tests := []struct {
-		name           string
-		agentData      map[string]interface{}
+		name            string
+		agentData       map[string]interface{}
 		setupConnection func(*Gateway)
 		expectConnected bool
 		expectFields    []string
@@ -556,12 +556,12 @@ func TestGetNetworkInterfaces(t *testing.T) {
 	now := time.Now()
 
 	tests := []struct {
-		name         string
-		setupDB      func(sqlmock.Sqlmock)
-		expectCount  int
-		expectPeers  map[int]int // interfaceID -> peer count
-		noDBManager  bool
-		dbNil        bool
+		name        string
+		setupDB     func(sqlmock.Sqlmock)
+		expectCount int
+		expectPeers map[int]int // interfaceID -> peer count
+		noDBManager bool
+		dbNil       bool
 	}{
 		{
 			name: "interfaces with peers",
@@ -681,9 +681,9 @@ func TestGetNetworkInterfaces(t *testing.T) {
 
 func TestIsProductionAgent(t *testing.T) {
 	tests := []struct {
-		name      string
-		agent     map[string]interface{}
-		expect    bool
+		name   string
+		agent  map[string]interface{}
+		expect bool
 	}{
 		{
 			name: "production agent with privycs pattern",
@@ -767,14 +767,14 @@ func TestScanConfiguredAgent(t *testing.T) {
 			},
 			expectNil: false,
 			expectAgent: map[string]interface{}{
-				"id":           "agent1",
-				"location":     "server1.example.com",
-				"status":       "active",
-				"connected":    false,
-				"public_ip":    "1.2.3.4",
-				"public_ipv4":  "1.2.3.4",
-				"public_ipv6":  "2001:db8::1",
-				"public_fqdn":  "server1.fqdn.com",
+				"id":          "agent1",
+				"location":    "server1.example.com",
+				"status":      "active",
+				"connected":   false,
+				"public_ip":   "1.2.3.4",
+				"public_ipv4": "1.2.3.4",
+				"public_ipv6": "2001:db8::1",
+				"public_fqdn": "server1.fqdn.com",
 			},
 		},
 		{
@@ -870,7 +870,6 @@ func (m *mockScanner) Scan(dest ...interface{}) error {
 func stringPtrDash(s string) *string {
 	return &s
 }
-
 
 func TestDashboardServiceJSONMarshaling(t *testing.T) {
 	db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))

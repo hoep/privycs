@@ -18,7 +18,6 @@ func (rds *RemoteDeploymentService) respondJSON(w http.ResponseWriter, data inte
 	}
 }
 
-
 func (rds *RemoteDeploymentService) handleDeploy(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
