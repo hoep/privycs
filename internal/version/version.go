@@ -36,7 +36,9 @@ type Info struct {
 	Platform    string `json:"platform"`
 }
 
-// GetInfo returns the version information
+// GetInfo returns comprehensive version information including version number,
+// build metadata, git commit, build time, Go version, and platform details.
+// This function is safe to call concurrently and always returns current build information.
 func GetInfo() Info {
 	return Info{
 		Version:     Version,
@@ -48,7 +50,9 @@ func GetInfo() Info {
 	}
 }
 
-// GetVersionString returns a human-readable version string
+// GetVersionString returns a human-readable version string containing all build metadata.
+// The format is: "v{version} build {buildNumber} (commit: {shortCommit}, built: {buildTime}, go: {goVersion})"
+// Git commit hashes longer than 7 characters are automatically truncated for readability.
 func GetVersionString() string {
 	commitLen := len(GitCommit)
 	if commitLen > 7 {
@@ -63,12 +67,29 @@ func GetVersionString() string {
 	)
 }
 
-// GetShortVersion returns just the version number
+// GetShortVersion returns just the semantic version number without any additional metadata.
+// This is useful for version comparisons and when only the version number is needed.
 func GetShortVersion() string {
 	return Version
 }
 
-// PrintVersion prints version information to stdout
+// PrintVersion prints version information to stdout in a formatted table.
+// This is a CLI utility function specifically designed for command-line output.
+// The use of fmt.Printf is intentional for direct console output and is acceptable
+// for CLI tools where structured logging is not required.
+//
+// Parameters:
+//   - component: the name of the component/service being versioned (e.g., "API Server", "Agent")
+//
+// Example output:
+//
+//	Privycs API Server
+//	Version:     0.6.12.33
+//	Build:       dev
+//	Git Commit:  abc1234
+//	Build Time:  2025-10-26T10:00:00Z
+//	Go Version:  go1.21.0
+//	Platform:    linux/amd64
 func PrintVersion(component string) {
 	fmt.Printf("Privycs %s\n", component)
 	fmt.Printf("Version:     %s\n", Version)
