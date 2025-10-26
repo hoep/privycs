@@ -215,6 +215,76 @@
             </div>
           </div>
 
+          <!-- Banlist Details (Active Bans) -->
+          <div class="mb-8">
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">Banlist Details</h3>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- IPv4 Banlist -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border-2 border-red-200 dark:border-red-800 overflow-hidden">
+                <div class="bg-gradient-to-r from-red-50 to-red-100 dark:from-red-900/30 dark:to-red-800/30 px-6 py-4 border-b border-red-200 dark:border-red-700">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                      <div class="p-2 bg-red-600 rounded-lg">
+                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                        </svg>
+                      </div>
+                      <div>
+                        <h4 class="text-lg font-bold text-gray-900 dark:text-white">IPv4 Banlist</h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Active IPv4 bans</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-8">
+                  <div class="text-center">
+                    <p class="text-6xl font-extrabold text-red-600 dark:text-red-400">{{ formatNumber(stats.ipv4BanCount) }}</p>
+                    <p class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Banned IPv4 Addresses</p>
+                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                      <div class="flex items-center justify-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 font-medium">
+                          {{ ((stats.ipv4BanCount / (stats.ipv4BanCount + stats.ipv6BanCount || 1)) * 100).toFixed(1) }}% of total bans
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- IPv6 Banlist -->
+              <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border-2 border-orange-200 dark:border-orange-800 overflow-hidden">
+                <div class="bg-gradient-to-r from-orange-50 to-orange-100 dark:from-orange-900/30 dark:to-orange-800/30 px-6 py-4 border-b border-orange-200 dark:border-orange-700">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                      <div class="p-2 bg-orange-600 rounded-lg">
+                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                        </svg>
+                      </div>
+                      <div>
+                        <h4 class="text-lg font-bold text-gray-900 dark:text-white">IPv6 Banlist</h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">Active IPv6 bans</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-8">
+                  <div class="text-center">
+                    <p class="text-6xl font-extrabold text-orange-600 dark:text-orange-400">{{ formatNumber(stats.ipv6BanCount) }}</p>
+                    <p class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400 uppercase tracking-wide">Banned IPv6 Addresses</p>
+                    <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                      <div class="flex items-center justify-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 font-medium">
+                          {{ ((stats.ipv6BanCount / (stats.ipv4BanCount + stats.ipv6BanCount || 1)) * 100).toFixed(1) }}% of total bans
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
 
         <!-- Bans Tab -->
@@ -1844,7 +1914,9 @@ const stats = ref({
   recentAlerts: 0,
   blockedIPs: 0,
   ipv4Count: 0,
-  ipv6Count: 0
+  ipv6Count: 0,
+  ipv4BanCount: 0,
+  ipv6BanCount: 0
 })
 
 const topScenarios = ref([])
@@ -2336,10 +2408,25 @@ const loadSecurityData = async () => {
     })
     decisions.value = allDecisions
 
+    // Count active bans by IP version
+    let ipv4Bans = 0
+    let ipv6Bans = 0
+    allDecisions.forEach(decision => {
+      if (decision.is_active && decision.ip_address) {
+        if (decision.ip_address.includes(':')) {
+          ipv6Bans++
+        } else if (decision.ip_address.includes('.')) {
+          ipv4Bans++
+        }
+      }
+    })
+
     stats.value.totalBans = totalBans
     stats.value.blockedIPs = totalBlockedIPs
     stats.value.ipv4Count = totalIPv4
     stats.value.ipv6Count = totalIPv6
+    stats.value.ipv4BanCount = ipv4Bans
+    stats.value.ipv6BanCount = ipv6Bans
     // Don't set recentAlerts here - will be updated after loading Suricata data
 
     // Calculate top scenarios
