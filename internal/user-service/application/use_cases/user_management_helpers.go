@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
@@ -59,7 +60,9 @@ func (h *UserManagementHelpers) GetUser(ctx context.Context, userID entities.Use
 		// Create audit log for failed access
 		auditLog, _ := entities.NewAuditLog(entities.AuditActionDataAccessed, "user", userID, actorContext.ActorID)
 		auditLog.SetSuccess(false, err.Error())
-		h.auditRepo.Create(ctx, auditLog)
+	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 		return nil, fmt.Errorf("failed to get user: %w", err)
 	}
 
@@ -118,7 +121,9 @@ func (h *UserManagementHelpers) ChangePassword(ctx context.Context, req *ChangeP
 		auditLog, _ := entities.NewAuditLog(entities.AuditActionPasswordChanged, "user", user.ID, req.RequestContext.ActorID)
 		auditLog.SetSuccess(false, "Invalid current password")
 		auditLog.IPAddress = req.RequestContext.IPAddress
-		h.auditRepo.Create(ctx, auditLog)
+	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 		return fmt.Errorf("current password is incorrect")
 	}
@@ -137,7 +142,9 @@ func (h *UserManagementHelpers) ChangePassword(ctx context.Context, req *ChangeP
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionPasswordChanged, "user", user.ID, req.RequestContext.ActorID)
 	auditLog.IPAddress = req.RequestContext.IPAddress
 	auditLog.SetCompliance("confidential", []string{"GDPR", "SOC2"}, "security")
-	h.auditRepo.Create(ctx, auditLog)
+	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	// Revoke all sessions except current
 	h.sessionRepo.RevokeAllByUser(ctx, user.ID)
@@ -176,7 +183,9 @@ func (h *UserManagementHelpers) SoftDeleteUser(ctx context.Context, userID entit
 		auditLog, _ := entities.NewAuditLog(entities.AuditActionUserDeleted, "user", userID, actorContext.ActorID)
 		auditLog.IPAddress = actorContext.IPAddress
 		auditLog.SetCompliance("restricted", []string{"GDPR"}, "data_retention")
-		h.auditRepo.Create(txCtx, auditLog)
+	if err := h.auditRepo.Create(txCtx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 		return nil
 	})
@@ -237,7 +246,9 @@ func (h *UserManagementHelpers) ListUsers(ctx context.Context, filter repositori
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionDataAccessed, "user_list", "", actorContext.ActorID)
 	auditLog.AddDetail("filter", filter)
 	auditLog.AddDetail("count", len(result.Users))
-	h.auditRepo.Create(ctx, auditLog)
+	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	return responses, result.Total, nil
 }
@@ -369,5 +380,7 @@ func (h *UserManagementHelpers) createAuditLog(action entities.AuditAction, reso
 	auditLog.UserAgent = reqCtx.UserAgent
 	auditLog.RequestID = reqCtx.RequestID
 	auditLog.TraceID = reqCtx.TraceID
-	h.auditRepo.Create(context.Background(), auditLog)
+	if err := h.auditRepo.Create(context.Background(), auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 }

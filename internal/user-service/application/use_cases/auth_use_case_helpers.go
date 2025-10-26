@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 	"fmt"
+	"log"
 	"net"
 	"time"
 
@@ -335,7 +336,9 @@ func (h *AuthHelpers) createFailedTokenRefreshAudit(ctx context.Context, req *Re
 	auditLog.IPAddress = req.RequestContext.IPAddress
 	auditLog.UserAgent = req.RequestContext.UserAgent
 	auditLog.SetSuccess(false, reason)
-	h.auditRepo.Create(ctx, auditLog)
+	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 }
 
 // createSuccessfulTokenRefreshAudit creates audit log for successful token refresh
@@ -343,7 +346,9 @@ func (h *AuthHelpers) createSuccessfulTokenRefreshAudit(ctx context.Context, ses
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionTokenRefreshed, "session", session.UserID, session.UserID)
 	auditLog.SessionID = session.ID
 	auditLog.SetSuccess(true, "")
-	h.auditRepo.Create(ctx, auditLog)
+	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 }
 
 // createFailedMFAVerificationAudit creates audit log for failed MFA verification
@@ -353,7 +358,9 @@ func (h *AuthHelpers) createFailedMFAVerificationAudit(ctx context.Context, req 
 	auditLog.IPAddress = req.RequestContext.IPAddress
 	auditLog.UserAgent = req.RequestContext.UserAgent
 	auditLog.SetSuccess(false, "invalid_code")
-	h.auditRepo.Create(ctx, auditLog)
+	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 }
 
 // createSuccessfulMFAVerificationAudit creates audit log for successful MFA verification
@@ -363,7 +370,9 @@ func (h *AuthHelpers) createSuccessfulMFAVerificationAudit(ctx context.Context, 
 	auditLog.IPAddress = req.RequestContext.IPAddress
 	auditLog.UserAgent = req.RequestContext.UserAgent
 	auditLog.SetSuccess(true, "")
-	h.auditRepo.Create(ctx, auditLog)
+	if err := h.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 }
 
 // createSuccessfulLoginAudit creates audit log for successful login

@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/hoep/privycs/internal/user-service/domain/entities"
@@ -125,7 +126,9 @@ func (uc *RoleUseCase) GetRole(ctx context.Context, roleID entities.RoleID, acto
 	// Create audit log
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionDataAccessed, "role", "", actorContext.ActorID)
 	auditLog.AddDetail("role_id", string(roleID))
-	uc.auditRepo.Create(ctx, auditLog)
+	if err := uc.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	return uc.toRoleResponse(role, int64(0)), nil
 }
@@ -174,7 +177,9 @@ func (uc *RoleUseCase) DeleteRole(ctx context.Context, roleID entities.RoleID, a
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionRoleDeleted, "role", "", actorContext.ActorID)
 	auditLog.AddDetail("role_id", string(roleID))
 	auditLog.AddDetail("name", role.Name)
-	uc.auditRepo.Create(ctx, auditLog)
+	if err := uc.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	// Publish event
 	eventPayload := map[string]interface{}{
@@ -182,7 +187,9 @@ func (uc *RoleUseCase) DeleteRole(ctx context.Context, roleID entities.RoleID, a
 		"name":    role.Name,
 		"action":  "deleted",
 	}
-	uc.eventPublisher.Publish("role.deleted", eventPayload)
+	if err := uc.eventPublisher.Publish("role.deleted", eventPayload); err != nil {
+		log.Printf("Warning: Failed to publish event: %v", err)
+	}
 
 	return nil
 }
@@ -217,7 +224,9 @@ func (uc *RoleUseCase) AssignRoleToUser(ctx context.Context, req *AssignRoleRequ
 	auditLog.AddDetail("role_id", string(req.RoleID))
 	auditLog.AddDetail("role_name", role.Name)
 	auditLog.AddDetail("user_email", user.Email)
-	uc.auditRepo.Create(ctx, auditLog)
+	if err := uc.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	// Publish event
 	eventPayload := map[string]interface{}{
@@ -225,7 +234,9 @@ func (uc *RoleUseCase) AssignRoleToUser(ctx context.Context, req *AssignRoleRequ
 		"role_id": string(req.RoleID),
 		"action":  "role_assigned",
 	}
-	uc.eventPublisher.Publish("user.role_assigned", eventPayload)
+	if err := uc.eventPublisher.Publish("user.role_assigned", eventPayload); err != nil {
+		log.Printf("Warning: Failed to publish event: %v", err)
+	}
 
 	return nil
 }
@@ -251,7 +262,9 @@ func (uc *RoleUseCase) RevokeRoleFromUser(ctx context.Context, roleID entities.R
 	auditLog.AddDetail("role_id", string(roleID))
 	auditLog.AddDetail("role_name", role.Name)
 	auditLog.AddDetail("user_email", user.Email)
-	uc.auditRepo.Create(ctx, auditLog)
+	if err := uc.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	// Publish event
 	eventPayload := map[string]interface{}{
@@ -259,7 +272,9 @@ func (uc *RoleUseCase) RevokeRoleFromUser(ctx context.Context, roleID entities.R
 		"role_id": string(roleID),
 		"action":  "role_revoked",
 	}
-	uc.eventPublisher.Publish("user.role_revoked", eventPayload)
+	if err := uc.eventPublisher.Publish("user.role_revoked", eventPayload); err != nil {
+		log.Printf("Warning: Failed to publish event: %v", err)
+	}
 
 	return nil
 }
@@ -312,7 +327,9 @@ func (uc *RoleUseCase) GetUserRoles(ctx context.Context, userID entities.UserID,
 	// Create audit log
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionDataAccessed, "user_roles", userID, actorContext.ActorID)
 	auditLog.AddDetail("role_count", len(roles))
-	uc.auditRepo.Create(ctx, auditLog)
+	if err := uc.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	return responses, nil
 }
@@ -394,7 +411,9 @@ func (uc *RoleUseCase) saveAndProcessRole(ctx context.Context, role *entities.Ro
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionRoleCreated, "role", "", actorID)
 	auditLog.AddDetail("role_id", string(role.ID))
 	auditLog.AddDetail("name", role.Name)
-	uc.auditRepo.Create(ctx, auditLog)
+	if err := uc.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	// Publish event
 	eventPayload := map[string]interface{}{
@@ -402,7 +421,9 @@ func (uc *RoleUseCase) saveAndProcessRole(ctx context.Context, role *entities.Ro
 		"name":    role.Name,
 		"action":  "created",
 	}
-	uc.eventPublisher.Publish("role.created", eventPayload)
+	if err := uc.eventPublisher.Publish("role.created", eventPayload); err != nil {
+		log.Printf("Warning: Failed to publish event: %v", err)
+	}
 
 	return nil
 }
@@ -443,7 +464,9 @@ func (uc *RoleUseCase) saveUpdatedRole(ctx context.Context, role *entities.Role,
 	auditLog, _ := entities.NewAuditLog(entities.AuditActionRoleUpdated, "role", "", actorID)
 	auditLog.AddDetail("role_id", string(role.ID))
 	auditLog.AddDetail("name", role.Name)
-	uc.auditRepo.Create(ctx, auditLog)
+	if err := uc.auditRepo.Create(ctx, auditLog); err != nil {
+		log.Printf("Warning: Failed to create audit log: %v", err)
+	}
 
 	// Publish event
 	eventPayload := map[string]interface{}{
@@ -451,7 +474,9 @@ func (uc *RoleUseCase) saveUpdatedRole(ctx context.Context, role *entities.Role,
 		"name":    role.Name,
 		"action":  "updated",
 	}
-	uc.eventPublisher.Publish("role.updated", eventPayload)
+	if err := uc.eventPublisher.Publish("role.updated", eventPayload); err != nil {
+		log.Printf("Warning: Failed to publish event: %v", err)
+	}
 
 	return nil
 }
