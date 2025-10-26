@@ -8,15 +8,15 @@
     <template v-else>
       <!-- CrowdSec Status Header -->
       <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5">
+        <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
-              <div class="p-3 bg-white/10 backdrop-blur-sm rounded-lg">
-                <ShieldCheckIcon class="h-8 w-8 text-white" />
+              <div class="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+                <ShieldCheckIcon class="h-8 w-8 text-blue-600 dark:text-blue-400" />
               </div>
               <div>
-                <h3 class="text-xl font-bold text-white">CrowdSec Security</h3>
-                <p class="text-sm text-blue-100">Community-powered IPS/IDS with real-time threat blocking</p>
+                <h3 class="text-xl font-bold text-gray-900 dark:text-white">CrowdSec Security</h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Community-powered IPS/IDS with real-time threat blocking</p>
               </div>
             </div>
             <div class="flex items-center space-x-3">
@@ -24,12 +24,12 @@
               <span
                 :class="[
                   stats.serviceRunning
-                    ? 'bg-green-400/20 text-green-100 ring-2 ring-green-400'
-                    : 'bg-gray-400/20 text-gray-100 ring-2 ring-gray-400',
-                  'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold backdrop-blur-sm'
+                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 ring-2 ring-green-500 dark:ring-green-600'
+                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 ring-2 ring-gray-400 dark:ring-gray-600',
+                  'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold'
                 ]"
               >
-                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="stats.serviceRunning ? 'bg-green-300' : 'bg-gray-300'"></span>
+                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="stats.serviceRunning ? 'bg-green-600 dark:bg-green-400' : 'bg-gray-500 dark:bg-gray-400'"></span>
                 {{ stats.serviceRunning ? 'Service Active' : 'Service Inactive' }}
               </span>
 
@@ -930,6 +930,7 @@ const selectedDecision = ref(null)
 const crowdsecVersion = ref(null)
 const isCheckingUpdates = ref(false)
 const isUpdating = ref(false)
+const isSilentCheck = ref(false)
 const updateInfo = ref({
   updateAvailable: false,
   availableVersion: null
@@ -1481,22 +1482,28 @@ const deployCrowdSec = async () => {
 // ============================================================================
 
 // Check for CrowdSec updates
-const checkForUpdates = async () => {
+const checkForUpdates = async (silent = false) => {
   isCheckingUpdates.value = true
+  isSilentCheck.value = silent
   try {
     const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/check-update`, {
       method: 'POST'
     })
 
     if (data.success) {
-      showToast('Checking for updates...', 'info')
+      if (!silent) {
+        showToast('Checking for updates...', 'info')
+      }
     } else {
       throw new Error(data.message || 'Failed to initiate update check')
     }
   } catch (error) {
     console.error('Failed to check for CrowdSec updates:', error)
-    showToast(`Failed to check for updates: ${error.message}`, 'error')
+    if (!silent) {
+      showToast(`Failed to check for updates: ${error.message}`, 'error')
+    }
     isCheckingUpdates.value = false
+    isSilentCheck.value = false
   }
 }
 
@@ -1604,6 +1611,10 @@ onMounted(async () => {
   isLoading.value = true
   try {
     await Promise.all([loadStats(), loadDecisions(), loadAlerts(), loadSettings()])
+    // Check for version info after initial load (silent mode - no toast)
+    if (isCrowdSecInstalled.value) {
+      setTimeout(() => checkForUpdates(true), 1000)
+    }
   } catch (error) {
     console.error('Failed to load CrowdSec data:', error)
     showToast('Load Failed', 'Could not load CrowdSec configuration', 'error')
@@ -1632,11 +1643,15 @@ onMounted(async () => {
   const unsubscribeCheckUpdate = on('crowdsec_check_update_result', (data) => {
     if (data.agent_id !== props.serverId) return
 
+    const wasSilent = isSilentCheck.value
     isCheckingUpdates.value = false
+    isSilentCheck.value = false
     const result = data.result || {}
 
     if (result.success === false) {
-      showToast(result.error || 'Failed to check for updates', 'error')
+      if (!wasSilent) {
+        showToast(result.error || 'Failed to check for updates', 'error')
+      }
       return
     }
 
@@ -1645,10 +1660,13 @@ onMounted(async () => {
     updateInfo.value.updateAvailable = checkResult.update_available || false
     updateInfo.value.availableVersion = checkResult.available_version || null
 
-    if (checkResult.update_available) {
-      showToast(`Update available: ${checkResult.current_version} → ${checkResult.available_version}`, 'success')
-    } else {
-      showToast(`No update available - already on version ${checkResult.current_version || 'latest'}`, 'success')
+    // Only show toast if this was not a silent check
+    if (!wasSilent) {
+      if (checkResult.update_available) {
+        showToast(`Update available: ${checkResult.current_version} → ${checkResult.available_version}`, 'success')
+      } else {
+        showToast(`No update available - already on version ${checkResult.current_version || 'latest'}`, 'success')
+      }
     }
   })
 

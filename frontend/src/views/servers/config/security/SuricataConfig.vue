@@ -8,15 +8,15 @@
     <template v-else>
       <!-- Suricata Status Header -->
       <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <div class="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-5">
+        <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
-              <div class="p-3 bg-white/10 backdrop-blur-sm rounded-lg">
-                <ShieldExclamationIcon class="h-8 w-8 text-white" />
+              <div class="p-3 bg-purple-50 dark:bg-purple-900/30 rounded-lg">
+                <ShieldExclamationIcon class="h-8 w-8 text-purple-600 dark:text-purple-400" />
               </div>
               <div>
-                <h3 class="text-xl font-bold text-white">Suricata IDS/IPS</h3>
-                <p class="text-sm text-purple-100">Deep packet inspection with signature-based threat detection</p>
+                <h3 class="text-xl font-bold text-gray-900 dark:text-white">Suricata IDS/IPS</h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Deep packet inspection with signature-based threat detection</p>
               </div>
             </div>
             <div class="flex items-center space-x-3">
@@ -24,12 +24,12 @@
               <span
                 :class="[
                   status.service_running
-                    ? 'bg-green-400/20 text-green-100 ring-2 ring-green-400'
-                    : 'bg-gray-400/20 text-gray-100 ring-2 ring-gray-400',
-                  'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold backdrop-blur-sm'
+                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 ring-2 ring-green-500 dark:ring-green-600'
+                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 ring-2 ring-gray-400 dark:ring-gray-600',
+                  'inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold'
                 ]"
               >
-                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="status.service_running ? 'bg-green-300' : 'bg-gray-300'"></span>
+                <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse" :class="status.service_running ? 'bg-green-600 dark:bg-green-400' : 'bg-gray-500 dark:bg-gray-400'"></span>
                 {{ status.service_running ? 'Service Active' : 'Service Inactive' }}
               </span>
 
@@ -750,7 +750,7 @@ export default {
       }
 
       // WebSocket listeners for update check results
-      on('suricata_check_update_result', (data) => {
+      const unsubscribeEngineCheck = on('suricata_check_update_result', (data) => {
         if (data.agent_id !== props.serverId) return
 
         isCheckingEngineUpdates.value = false
@@ -772,7 +772,7 @@ export default {
         }
       })
 
-      on('suricata_check_ruleset_update_result', (data) => {
+      const unsubscribeRulesetCheck = on('suricata_check_ruleset_update_result', (data) => {
         if (data.agent_id !== props.serverId) return
 
         isCheckingRulesetUpdates.value = false
@@ -792,6 +792,13 @@ export default {
           showToast(`No ruleset update available - current: ${checkResult.current_version || 'up to date'}`, 'success')
         }
       })
+
+      // Store unsubscribe functions for cleanup
+      window._suricataUnsubscribers = {
+        status: unsubscribeStatus,
+        engineCheck: unsubscribeEngineCheck,
+        rulesetCheck: unsubscribeRulesetCheck
+      }
     })
 
     // Check for Suricata engine updates
@@ -908,7 +915,13 @@ export default {
     }
 
     onUnmounted(() => {
-      unsubscribeStatus()
+      // Cleanup all WebSocket subscriptions
+      if (window._suricataUnsubscribers) {
+        window._suricataUnsubscribers.status()
+        window._suricataUnsubscribers.engineCheck()
+        window._suricataUnsubscribers.rulesetCheck()
+        delete window._suricataUnsubscribers
+      }
     })
 
     return {

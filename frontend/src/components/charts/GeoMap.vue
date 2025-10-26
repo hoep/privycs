@@ -137,16 +137,14 @@
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ topCountry.name || '-' }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
-                <svg class="h-7 w-7 text-yellow-600 dark:text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
+              <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
+                <ShieldExclamationIcon class="h-7 w-7 text-red-600 dark:text-red-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ topCountry.count || 0 }} {{ selectedDataType === 'bans' ? 'bans' : 'alerts' }}</p>
         </div>
-        <div class="h-1 bg-gradient-to-r from-yellow-500 to-yellow-600"></div>
+        <div class="h-1 bg-gradient-to-r from-red-500 to-red-600"></div>
       </div>
 
       <!-- Unique IPs -->
@@ -225,6 +223,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'
+import { ShieldExclamationIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useTheme } from '@/composables/useTheme'

@@ -193,15 +193,25 @@ func (w *WebSocketAgent) suricataCheckRulesetUpdate(args map[string]interface{})
 		log.Printf("[ERROR] Failed to check ruleset sources: %v", err)
 	}
 
-	// For now, we assume update is available if rules are older than 24h
+	// Check if update is available based on rules file age
+	// Rules are considered outdated if older than 24 hours
 	updateAvailable := false
 	rulesFile := "/var/lib/suricata/rules/suricata.rules"
+	var rulesAge time.Duration
+
 	if info, err := os.Stat(rulesFile); err == nil {
-		age := time.Since(info.ModTime())
-		updateAvailable = age > 24*time.Hour
+		rulesAge = time.Since(info.ModTime())
+		// Only mark update as available if rules are OLDER than 24h
+		// This prevents false positives immediately after an update
+		updateAvailable = rulesAge > 24*time.Hour
+		log.Printf("[DEBUG] Rules file age: %.1f hours (threshold: 24h)", rulesAge.Hours())
+	} else {
+		log.Printf("[DEBUG] Rules file not found: %s", rulesFile)
+		updateAvailable = true // If rules don't exist, update is definitely needed
 	}
 
-	log.Printf("[INFO] Ruleset check: current=%s, update_available=%v", currentVersion, updateAvailable)
+	log.Printf("[INFO] Ruleset check: current=%s, rules_age=%.1fh, update_available=%v",
+		currentVersion, rulesAge.Hours(), updateAvailable)
 
 	return &CommandResult{
 		Success: true,
@@ -243,9 +253,17 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 	// Get current version before update
 	oldVersion := getRulesetVersion()
 
-	// Run suricata-update to fetch latest rulesets
-	log.Printf("[INFO] Running suricata-update")
-	cmd := exec.Command("sudo", "suricata-update") // #nosec G204
+	// Get rules file timestamp before update
+	rulesFile := "/var/lib/suricata/rules/suricata.rules"
+	var oldTimestamp time.Time
+	if info, err := os.Stat(rulesFile); err == nil {
+		oldTimestamp = info.ModTime()
+		log.Printf("[DEBUG] Rules file timestamp before update: %s", oldTimestamp.Format(time.RFC3339))
+	}
+
+	// Run suricata-update with explicit 'update' subcommand to fetch latest rulesets
+	log.Printf("[INFO] Running suricata-update update")
+	cmd := exec.Command("sudo", "suricata-update", "update") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		log.Printf("[ERROR] Failed to update rulesets: %v, output: %s", err, string(output))
@@ -254,6 +272,15 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 			Error:   fmt.Sprintf("failed to update rulesets: %v", err),
 			Result:  string(output),
 		}
+	}
+
+	// Verify rules file was actually updated
+	var newTimestamp time.Time
+	var updated bool
+	if info, err := os.Stat(rulesFile); err == nil {
+		newTimestamp = info.ModTime()
+		updated = newTimestamp.After(oldTimestamp)
+		log.Printf("[DEBUG] Rules file timestamp after update: %s (updated: %v)", newTimestamp.Format(time.RFC3339), updated)
 	}
 
 	// Parse output to get ruleset info
@@ -271,16 +298,25 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 		}
 	}
 
-	log.Printf("[SUCCESS] Suricata rulesets updated: %s → %s", oldVersion, newVersion)
+	successMsg := fmt.Sprintf("Rulesets updated: %s → %s", oldVersion, newVersion)
+	if !updated {
+		successMsg = fmt.Sprintf("Rulesets checked (no changes): %s", newVersion)
+		log.Printf("[INFO] %s", successMsg)
+	} else {
+		log.Printf("[SUCCESS] %s", successMsg)
+	}
 
 	return &CommandResult{
 		Success: true,
-		Error:   fmt.Sprintf("Rulesets updated: %s → %s", oldVersion, newVersion),
+		Error:   successMsg,
 		Result: map[string]interface{}{
-			"old_version":  oldVersion,
-			"new_version":  newVersion,
-			"output":       string(output),
-			"ruleset_info": rulesetInfo,
+			"old_version":     oldVersion,
+			"new_version":     newVersion,
+			"output":          string(output),
+			"ruleset_info":    rulesetInfo,
+			"files_updated":   updated,
+			"old_timestamp":   oldTimestamp.Format(time.RFC3339),
+			"new_timestamp":   newTimestamp.Format(time.RFC3339),
 		},
 	}
 }
@@ -297,11 +333,27 @@ func parseAvailableVersion(output string) string {
 		if strings.Contains(line, "Candidate:") {
 			parts := strings.Fields(line)
 			if len(parts) >= 2 {
-				return parts[1]
+				return normalizeDebianVersion(parts[1])
 			}
 		}
 	}
 	return "unknown"
+}
+
+// normalizeDebianVersion removes Debian epoch prefix and package revision suffix
+// Converts "1:7.0.10-1" to "7.0.10" for comparison with upstream versions
+func normalizeDebianVersion(debianVersion string) string {
+	// Remove epoch prefix (e.g., "1:" in "1:7.0.10-1")
+	if idx := strings.Index(debianVersion, ":"); idx != -1 {
+		debianVersion = debianVersion[idx+1:]
+	}
+
+	// Remove package revision suffix (e.g., "-1" in "7.0.10-1")
+	if idx := strings.Index(debianVersion, "-"); idx != -1 {
+		debianVersion = debianVersion[:idx]
+	}
+
+	return debianVersion
 }
 
 // parseRulesetUpdateInfo parses suricata-update output to extract ruleset info
