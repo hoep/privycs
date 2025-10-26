@@ -256,7 +256,7 @@
                         size="lg"
                       />
                       <code class="text-sm font-mono text-gray-900 dark:text-white bg-gray-50 dark:bg-gray-800/50 px-2 py-1 rounded">
-                        {{ alert.ip_address || 'N/A' }}
+                        {{ formatIP(alert.ip_address) || 'N/A' }}
                       </code>
                     </div>
                   </td>
@@ -315,6 +315,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket'
+import { formatIP } from '@/utils/ipFormat.js'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'

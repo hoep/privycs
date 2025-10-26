@@ -90,6 +90,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
+import { formatIP } from '@/utils/ipFormat.js'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import {
   ClockIcon,
@@ -499,9 +500,9 @@ const getActivityMessage = (activity) => {
     const autoBan = activity.auto_ban || activity.event_type === 'suricata_alert_banned'
 
     if (autoBan) {
-      return `${signature} detected from ${srcIp} (auto-banned)`
+      return `${signature} detected from ${formatIP(srcIp)} (auto-banned)`
     }
-    return `${signature} detected from ${srcIp}`
+    return `${signature} detected from ${formatIP(srcIp)}`
   }
 
   // Suricata auto-ban events
@@ -515,7 +516,7 @@ const getActivityMessage = (activity) => {
     const signature = activity.signature ||
                       (activity.metadata && activity.metadata.signature) ||
                       'security threat'
-    return `Suricata auto-banned ${ipAddress} for ${signature}`
+    return `Suricata auto-banned ${formatIP(ipAddress)} for ${signature}`
   }
 
   // Suricata service/deployment events
@@ -551,7 +552,7 @@ const getActivityMessage = (activity) => {
         } else if (scenario.startsWith('suricata:')) {
           signature = scenario.split(':').slice(2).join(':').trim()
         }
-        return `Suricata auto-banned ${ipAddress} for ${signature}`
+        return `Suricata auto-banned ${formatIP(ipAddress)} for ${signature}`
       }
 
       // Map origin to friendly names

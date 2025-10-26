@@ -389,7 +389,7 @@
                             :country-code="getGeoData(decision.ip_address)?.country_code"
                             size="lg"
                           />
-                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.cidr_range || decision.ip_address }}</code>
+                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ formatIP(decision.cidr_range || decision.ip_address) }}</code>
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
@@ -572,7 +572,7 @@
                             :country-code="getGeoData(decision.ip_address)?.country_code"
                             size="lg"
                           />
-                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ decision.cidr_range || decision.ip_address }}</code>
+                          <code class="text-sm font-mono text-gray-900 dark:text-white">{{ formatIP(decision.cidr_range || decision.ip_address) }}</code>
                         </div>
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
@@ -1671,7 +1671,7 @@
                       <p class="text-sm text-gray-500 dark:text-gray-400">
                         Are you sure you want to delete the ban for
                         <span class="font-semibold text-gray-900 dark:text-white">
-                          {{ banToDelete?.cidr_range || banToDelete?.ip_address }}
+                          {{ formatIP(banToDelete?.cidr_range || banToDelete?.ip_address) }}
                         </span>?
                       </p>
                       <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
@@ -1750,6 +1750,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
+import { formatIP } from '@/utils/ipFormat.js'
 import WhitelistManagement from '@/components/WhitelistManagement.vue'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
 import CategoryMiniChart from '@/components/charts/CategoryMiniChart.vue'
