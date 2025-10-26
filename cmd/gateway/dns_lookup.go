@@ -18,7 +18,6 @@ type DNSLookupResponse struct {
 
 // HandleDNSLookup performs DNS resolution for a given FQDN
 
-
 func (g *Gateway) HandleDNSLookup(w http.ResponseWriter, r *http.Request) {
 	// Only allow GET requests
 	if r.Method != http.MethodGet {

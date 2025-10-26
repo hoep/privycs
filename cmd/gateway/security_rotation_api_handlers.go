@@ -11,11 +11,10 @@ import (
 // RotateDatabasePassword handles database password rotation with zero downtime
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (api *SecurityRotationAPI) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context

@@ -15,7 +15,6 @@ import (
 
 // handleListAgents returns all agents with their configuration status
 
-
 func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	db := g.dbManager.GetDB()
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/lib/pq"
@@ -186,7 +187,11 @@ func (r *VPNPeersRepository) ListUserPeers(ctx context.Context, userID string) (
 	if err != nil {
 		return nil, fmt.Errorf("failed to list user peers: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var peers []VPNPeer
 	for rows.Next() {
@@ -236,7 +241,11 @@ func (r *VPNPeersRepository) ListInterfacePeers(ctx context.Context, interfaceID
 	if err != nil {
 		return nil, fmt.Errorf("failed to list interface peers: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var peers []VPNPeer
 	for rows.Next() {

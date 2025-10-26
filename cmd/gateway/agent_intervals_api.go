@@ -19,7 +19,6 @@ type AgentIntervalsConfig struct {
 
 // handleGetAgentIntervals returns current intervals for an agent
 
-
 func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]

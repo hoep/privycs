@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/lib/pq"
@@ -50,7 +51,11 @@ func (r *CrowdSecRepository) GetUnsynchronizedSuricataBans(agentID string) ([]*C
 	if err != nil {
 		return nil, fmt.Errorf("failed to get unsynchronized suricata bans: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var decisions []*CrowdSecDecision
 	for rows.Next() {

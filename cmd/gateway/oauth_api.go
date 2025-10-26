@@ -15,7 +15,6 @@ import (
 
 // GetOAuthProvidersHandler returns all OAuth providers (public endpoint for login page)
 
-
 func (g *Gateway) GetOAuthProvidersHandler(w http.ResponseWriter, r *http.Request) {
 	// This endpoint is public to show available providers on login page
 	enabledOnly := r.URL.Query().Get("enabled_only") == "true"
@@ -115,7 +114,7 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	}
 
 	var provider OAuthProvider
- if err := json.NewDecoder(r.Body).Decode(&provider); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&provider); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
@@ -198,7 +197,7 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	providerID := vars["id"]
 
 	var updates OAuthProvider
- if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return
 	}
@@ -543,7 +542,7 @@ func (g *Gateway) getCookieDomainFromConfig() string {
 	}
 
 	var config map[string]interface{}
- if err := json.Unmarshal(configData, &config); err != nil {
+	if err := json.Unmarshal(configData, &config); err != nil {
 		log.Printf("WARNING: Could not parse config/privycs.json for cookie domain: %v", err)
 		return defaultDomain
 	}
@@ -574,7 +573,7 @@ func (g *Gateway) getFrontendURLFromConfig() string {
 	}
 
 	var config map[string]interface{}
- if err := json.Unmarshal(configData, &config); err != nil {
+	if err := json.Unmarshal(configData, &config); err != nil {
 		log.Printf("WARNING: Could not parse config/privycs.json for frontend URL: %v", err)
 		return defaultURL
 	}

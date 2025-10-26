@@ -54,7 +54,7 @@ func (c *BrowserClient) SendMessage(message map[string]interface{}) {
 	c.writeMutex.Lock()
 	defer c.writeMutex.Unlock()
 
- if err := c.conn.WriteJSON(message); err != nil {
+	if err := c.conn.WriteJSON(message); err != nil {
 		log.Printf("Failed to send message to browser client: %v", err)
 		// Remove client on error
 		c.gateway.unregisterBrowserClient(c)

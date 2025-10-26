@@ -30,13 +30,13 @@ func parseProviderRow(rows *sql.Rows) (*OAuthProvider, error) {
 		return nil, fmt.Errorf("failed to scan OAuth provider: %w", err)
 	}
 
- if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
+	if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
 		log.Printf("Warning: failed to parse scopes for provider %s: %v", provider.ID, err)
 		provider.Scopes = []string{}
 	}
 
 	if additionalParamsJSON.Valid && additionalParamsJSON.String != "" {
-  if err := json.Unmarshal([]byte(additionalParamsJSON.String), &provider.AdditionalParams); err != nil {
+		if err := json.Unmarshal([]byte(additionalParamsJSON.String), &provider.AdditionalParams); err != nil {
 			log.Printf("Warning: failed to parse additional params for provider %s: %v", provider.ID, err)
 		}
 	}
@@ -135,13 +135,13 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 	}
 
 	// Parse JSON fields
- if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
+	if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
 		log.Printf("Warning: failed to parse scopes for provider %s: %v", provider.ID, err)
 		provider.Scopes = []string{}
 	}
 
 	if additionalParamsJSON != "" {
-  if err := json.Unmarshal([]byte(additionalParamsJSON), &provider.AdditionalParams); err != nil {
+		if err := json.Unmarshal([]byte(additionalParamsJSON), &provider.AdditionalParams); err != nil {
 			log.Printf("Warning: failed to parse additional params for provider %s: %v", provider.ID, err)
 		}
 	}

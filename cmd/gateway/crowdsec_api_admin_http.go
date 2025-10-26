@@ -245,9 +245,9 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 		log.Printf("INFO: IP %s is already banned for agent %s (decision_id: %d)", ipAddress, agentID, existingDecision.ID)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
-			"success":     false,
-			"message":     fmt.Sprintf("IP %s is already banned", req.IPAddress),
-			"decision_id": existingDecision.ID,
+			"success":        false,
+			"message":        fmt.Sprintf("IP %s is already banned", req.IPAddress),
+			"decision_id":    existingDecision.ID,
 			"already_banned": true,
 		})
 		return

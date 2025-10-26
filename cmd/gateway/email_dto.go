@@ -57,28 +57,28 @@ type APIResponse struct {
 
 // SMTPConfigResponse represents SMTP configuration response
 type SMTPConfigResponse struct {
-	Success        bool                  `json:"success"`
+	Success        bool                 `json:"success"`
 	Configurations []*SMTPConfiguration `json:"configurations,omitempty"`
 	Configuration  *SMTPConfiguration   `json:"configuration,omitempty"`
-	Message        string                `json:"message,omitempty"`
+	Message        string               `json:"message,omitempty"`
 }
 
 // EmailTemplatesResponse represents email templates response
 type EmailTemplatesResponse struct {
-	Success   bool                 `json:"success"`
-	Templates []*EmailTemplate   `json:"templates"`
+	Success   bool             `json:"success"`
+	Templates []*EmailTemplate `json:"templates"`
 }
 
 // EmailSendResponse represents email send response
 type EmailSendResponse struct {
-	Success bool             `json:"success"`
-	Message string           `json:"message"`
-	Email   *EmailQueueItem  `json:"email,omitempty"`
-	Error   string           `json:"error,omitempty"`
+	Success bool            `json:"success"`
+	Message string          `json:"message"`
+	Email   *EmailQueueItem `json:"email,omitempty"`
+	Error   string          `json:"error,omitempty"`
 }
 
 // FrontendEmailConfigResponse represents frontend config response
 type FrontendEmailConfigResponse struct {
-	Success bool                    `json:"success"`
-	Config  map[string]interface{}  `json:"config"`
+	Success bool                   `json:"success"`
+	Config  map[string]interface{} `json:"config"`
 }

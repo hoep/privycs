@@ -20,7 +20,7 @@ func (g *Gateway) handleAgentHeartbeat(agent *AgentConnection, msg GatewayMessag
 			"status": "alive",
 		},
 	}
- if err := agent.Conn.WriteJSON(response); err != nil {
+	if err := agent.Conn.WriteJSON(response); err != nil {
 		log.Printf("Warning: Failed to send heartbeat response to agent %s: %v", agent.ID, err)
 	}
 }

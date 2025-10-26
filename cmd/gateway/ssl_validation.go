@@ -15,7 +15,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 		AccountID string `json:"accountId"`
 	}
 
- if err := json.Unmarshal(credentials, &cfCreds); err != nil {
+	if err := json.Unmarshal(credentials, &cfCreds); err != nil {
 		return false, "Invalid credentials format"
 	}
 
@@ -60,7 +60,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 		} `json:"result"`
 	}
 
- if err := json.NewDecoder(verifyResp.Body).Decode(&verifyResult); err != nil {
+	if err := json.NewDecoder(verifyResp.Body).Decode(&verifyResult); err != nil {
 		return false, "Failed to parse token verification response"
 	}
 
@@ -107,7 +107,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 				} `json:"result"`
 			}
 
-   if err := json.NewDecoder(userResp.Body).Decode(&userResult); err != nil {
+			if err := json.NewDecoder(userResp.Body).Decode(&userResult); err != nil {
 				warnings = append(warnings, "Could not parse user information")
 			} else if !userResult.Success {
 				if len(userResult.Errors) > 0 {
@@ -146,7 +146,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 				} `json:"errors"`
 			}
 
-   if err := json.NewDecoder(zoneResp.Body).Decode(&zoneResult); err != nil {
+			if err := json.NewDecoder(zoneResp.Body).Decode(&zoneResult); err != nil {
 				warnings = append(warnings, "Could not parse zone test response")
 			} else if !zoneResult.Success {
 				if len(zoneResult.Errors) > 0 {
@@ -183,7 +183,7 @@ func (h *SSLAPIHandler) testCloudflareConfig(credentials json.RawMessage) (bool,
 					} `json:"errors"`
 				}
 
-    if err := json.NewDecoder(accountResp.Body).Decode(&accountResult); err != nil {
+				if err := json.NewDecoder(accountResp.Body).Decode(&accountResult); err != nil {
 					warnings = append(warnings, "Could not parse account verification")
 				} else if !accountResult.Success {
 					if len(accountResult.Errors) > 0 {

@@ -34,7 +34,6 @@ type ConnectedClientsHistorySummary struct {
 
 // handleConnectedClientsHistory handles requests for historical connected clients data
 
-
 func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	timeRange := vars["range"]

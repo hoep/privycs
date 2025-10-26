@@ -23,11 +23,10 @@ func NewAuthMiddleware(gateway *Gateway) *AuthMiddleware {
 // RequireAuthentication middleware validates JWT Bearer tokens
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (am *AuthMiddleware) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +80,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			go func() {
 				authService := am.gateway.authManager.GetAuthService()
 				if authService != nil {
-     if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+					if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
 						// Log error but don't fail the request
 						log.Printf("Failed to update session activity: %v", err)
 					}
@@ -184,7 +183,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 						go func() {
 							authService := am.gateway.authManager.GetAuthService()
 							if authService != nil {
-        if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+								if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
 									// Log error but don't fail the request
 									log.Printf("Failed to update session activity: %v", err)
 								}
@@ -211,7 +210,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 						go func() {
 							authService := am.gateway.authManager.GetAuthService()
 							if authService != nil {
-        if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+								if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
 									// Log error but don't fail the request
 									log.Printf("Failed to update session activity: %v", err)
 								}

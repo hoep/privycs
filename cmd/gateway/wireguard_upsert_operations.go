@@ -245,7 +245,7 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 	deletedCount := 0
 	for rows.Next() {
 		var deletedKey string
-  if err := rows.Scan(&deletedKey); err != nil {
+		if err := rows.Scan(&deletedKey); err != nil {
 			return fmt.Errorf("failed to scan deleted peer key: %w", err)
 		}
 		deletedCount++

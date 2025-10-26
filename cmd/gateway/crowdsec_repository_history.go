@@ -119,22 +119,22 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 		}
 
 		history = append(history, map[string]interface{}{
-			"time":                        timestamp,
-			"total_decisions":             activeBans,
-			"active_bans":                 activeBans,
-			"new_bans":                    newBans,
-			"reconnaissance":              reconnaissance,
-			"unauthorized_access":         unauthorizedAccess,
-			"execution_exploitation":      executionExploitation,
-			"command_control":             commandControl,
-			"exfiltration_impact":         exfiltrationImpact,
-			"policy_reputation":           policyReputation,
-			"new_reconnaissance":          newReconnaissance,
-			"new_unauthorized_access":     newUnauthorizedAccess,
-			"new_execution_exploitation":  newExecutionExploitation,
-			"new_command_control":         newCommandControl,
-			"new_exfiltration_impact":     newExfiltrationImpact,
-			"new_policy_reputation":       newPolicyReputation,
+			"time":                       timestamp,
+			"total_decisions":            activeBans,
+			"active_bans":                activeBans,
+			"new_bans":                   newBans,
+			"reconnaissance":             reconnaissance,
+			"unauthorized_access":        unauthorizedAccess,
+			"execution_exploitation":     executionExploitation,
+			"command_control":            commandControl,
+			"exfiltration_impact":        exfiltrationImpact,
+			"policy_reputation":          policyReputation,
+			"new_reconnaissance":         newReconnaissance,
+			"new_unauthorized_access":    newUnauthorizedAccess,
+			"new_execution_exploitation": newExecutionExploitation,
+			"new_command_control":        newCommandControl,
+			"new_exfiltration_impact":    newExfiltrationImpact,
+			"new_policy_reputation":      newPolicyReputation,
 		})
 	}
 

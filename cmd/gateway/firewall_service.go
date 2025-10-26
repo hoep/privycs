@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"os/exec"
 	"strings"
 	"time"
@@ -447,7 +448,11 @@ func (r *FirewallRulesCacheRepository) ListUserRules(ctx context.Context, userID
 	if err != nil {
 		return nil, fmt.Errorf("failed to list user rules: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var rules []FirewallRuleCacheEntry
 	for rows.Next() {
@@ -520,7 +525,11 @@ func (r *FirewallRulesCacheRepository) ListAllRules(ctx context.Context) ([]Fire
 	if err != nil {
 		return nil, fmt.Errorf("failed to query all rules: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var rules []FirewallRuleCacheEntry
 	for rows.Next() {
@@ -560,7 +569,11 @@ func (s *FirewallService) SyncAllUsers(ctx context.Context, interfaceID int) err
 	if err != nil {
 		return fmt.Errorf("failed to query user IDs: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var userIDs []string
 	for rows.Next() {

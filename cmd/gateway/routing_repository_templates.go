@@ -199,7 +199,11 @@ func (r *RoutingRepository) ListRouteTemplates(ctx context.Context, activeOnly b
 	if err != nil {
 		return nil, fmt.Errorf("failed to list route templates: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	templates := []RouteTemplate{}
 	for rows.Next() {
@@ -490,7 +494,11 @@ func (r *RoutingRepository) ListAgentGroups(ctx context.Context, activeOnly bool
 	if err != nil {
 		return nil, fmt.Errorf("failed to list agent groups: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	groups := []AgentGroup{}
 	for rows.Next() {
@@ -693,7 +701,11 @@ func (r *RoutingRepository) GetGroupMembers(ctx context.Context, groupID uuid.UU
 	if err != nil {
 		return nil, fmt.Errorf("failed to get group members: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	members := []AgentGroupMember{}
 	for rows.Next() {
@@ -746,7 +758,11 @@ func (r *RoutingRepository) GetAgentGroups(ctx context.Context, agentID string) 
 	if err != nil {
 		return nil, fmt.Errorf("failed to get agent groups: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	groups := []AgentGroup{}
 	for rows.Next() {

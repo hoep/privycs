@@ -103,12 +103,5 @@ func (api *UserManagementAPI) RegisterUserManagementEndpoints(router *mux.Router
 // All handler methods have been extracted to user_management_handlers.go
 // The API now delegates to the handlers layer following Clean Architecture principles
 
-
-
-
-
-
-
-
 // All helper methods have been extracted to user_management_service.go and user_management_handlers.go
 // following Clean Architecture separation of concerns

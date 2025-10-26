@@ -39,7 +39,6 @@ type BandwidthHistoryResponse struct {
 
 // handleCurrentBandwidth handles requests for current bandwidth usage
 
-
 func (h *AgentMetricsAPIHandler) handleCurrentBandwidth(w http.ResponseWriter, r *http.Request) {
 	bandwidthData, err := h.gateway.dbManager.GetCurrentBandwidth()
 	if err != nil {

@@ -45,9 +45,9 @@ func (g *Gateway) sendRoutingSyncToAgent(agent *AgentConnection) {
 		AgentID:   agent.ID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"routes":     routes,
+			"routes":      routes,
 			"route_count": len(routes),
-			"sync_time":  time.Now().Unix(),
+			"sync_time":   time.Now().Unix(),
 		},
 	}
 
@@ -168,7 +168,11 @@ func (g *Gateway) broadcastRoutingResyncToGroup(groupID string) error {
 		logger.Error("Failed to query agents in group %s: %v", groupID, err)
 		return err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	agentIDs := []string{}
 	for rows.Next() {
@@ -238,7 +242,11 @@ func (g *Gateway) performRoutingSyncHealthCheck() {
 		logger.Warning("Failed to query stale routing sync agents: %v", err)
 		return
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	staleCount := 0
 	for rows.Next() {

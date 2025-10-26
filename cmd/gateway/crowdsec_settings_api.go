@@ -15,12 +15,12 @@ import (
 
 // CrowdSecSettings represents CrowdSec configuration for an agent
 type CrowdSecSettings struct {
-	AgentID              string    `json:"agent_id"`
-	BanDuration          string    `json:"ban_duration"`           // e.g., "4h", "24h", "168h"
-	ProgressiveBan       bool      `json:"progressive_ban"`        // Enable progressive ban escalation
-	ProgressiveMultiplier int      `json:"progressive_multiplier"` // 2, 3, or 4
-	DebugMode            bool      `json:"debug_mode"`             // Enable CrowdSec debug logging
-	UpdatedAt            time.Time `json:"updated_at"`
+	AgentID               string    `json:"agent_id"`
+	BanDuration           string    `json:"ban_duration"`           // e.g., "4h", "24h", "168h"
+	ProgressiveBan        bool      `json:"progressive_ban"`        // Enable progressive ban escalation
+	ProgressiveMultiplier int       `json:"progressive_multiplier"` // 2, 3, or 4
+	DebugMode             bool      `json:"debug_mode"`             // Enable CrowdSec debug logging
+	UpdatedAt             time.Time `json:"updated_at"`
 }
 
 // CrowdSecSettingsUpdateRequest is the request to update settings
@@ -36,7 +36,6 @@ type CrowdSecSettingsUpdateRequest struct {
 // ============================================================================
 
 // handleGetCrowdSecSettings returns CrowdSec settings for an agent
-
 
 func (g *Gateway) handleGetCrowdSecSettings(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -92,7 +91,7 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 
 	// Parse request body
 	var req CrowdSecSettingsUpdateRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("[ERROR] Failed to parse CrowdSec settings update request: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
@@ -221,7 +220,7 @@ func (g *Gateway) sendCrowdSecSettingsUpdate(agentID string, settings CrowdSecSe
 	agent.mutex.Lock()
 	defer agent.mutex.Unlock()
 
- if err := agent.Conn.WriteJSON(message); err != nil {
+	if err := agent.Conn.WriteJSON(message); err != nil {
 		log.Printf("[ERROR] Failed to send crowdsec_settings_update to agent %s: %v", agentID, err)
 		return false
 	}

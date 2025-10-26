@@ -23,7 +23,6 @@ func safeIntToInt32(val int) (int32, error) {
 
 // GetUserSettings retrieves user settings
 
-
 func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)

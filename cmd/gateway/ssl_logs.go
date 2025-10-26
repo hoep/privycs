@@ -12,7 +12,6 @@ import (
 
 // GetDeploymentLogs returns deployment logs
 
-
 func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]

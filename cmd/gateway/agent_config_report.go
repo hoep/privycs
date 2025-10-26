@@ -11,7 +11,6 @@ import (
 
 // handleAgentConfigReport handles actual state reports from agents
 
-
 func (g *Gateway) handleAgentConfigReport(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]

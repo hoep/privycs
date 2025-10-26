@@ -13,7 +13,6 @@ import (
 
 // SendInterfaceControlCommand sends an interface control command with request tracking
 
-
 func (g *Gateway) SendInterfaceControlCommand(agentID string, interfaceID int, interfaceName, commandType, userEmail string, command map[string]interface{}) (string, error) {
 	g.agentsMutex.RLock()
 	agent, exists := g.agents[agentID]

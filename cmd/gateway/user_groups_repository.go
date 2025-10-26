@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/lib/pq"
@@ -163,7 +164,11 @@ func (r *UserGroupsRepository) ListUserGroups(ctx context.Context, activeOnly bo
 	if err != nil {
 		return nil, fmt.Errorf("failed to list user groups: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var groups []UserGroup
 	for rows.Next() {
@@ -309,7 +314,11 @@ func (r *UserGroupsRepository) ListGroupMembers(ctx context.Context, groupID str
 	if err != nil {
 		return nil, fmt.Errorf("failed to list group members: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var members []UserGroupMember
 	for rows.Next() {
@@ -347,7 +356,11 @@ func (r *UserGroupsRepository) ListUserGroupsForUser(ctx context.Context, userID
 	if err != nil {
 		return nil, fmt.Errorf("failed to list user groups for user: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var groups []UserGroup
 	for rows.Next() {
@@ -464,7 +477,11 @@ func (r *UserGroupsRepository) ListGroupNetworkAccess(ctx context.Context, group
 	if err != nil {
 		return nil, fmt.Errorf("failed to list group network access: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var accessList []GroupNetworkAccess
 	for rows.Next() {
@@ -506,7 +523,11 @@ func (r *UserGroupsRepository) GetUserCombinedNetworkAccess(ctx context.Context,
 	if err != nil {
 		return nil, fmt.Errorf("failed to get combined network access: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var accessList []UserNetworkAccess
 	for rows.Next() {
@@ -562,7 +583,11 @@ func (r *UserGroupsRepository) ListAllGroupNetworkAccess(ctx context.Context) ([
 	if err != nil {
 		return nil, fmt.Errorf("failed to query all group network access: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var accessList []GroupNetworkAccess
 	for rows.Next() {

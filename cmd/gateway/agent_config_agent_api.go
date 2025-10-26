@@ -17,7 +17,6 @@ import (
 
 // handleGetDesiredState returns the desired configuration state for a module
 
-
 func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]

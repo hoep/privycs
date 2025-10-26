@@ -9,7 +9,6 @@ import (
 
 // GetCertificateStatus returns certificate status for a domain
 
-
 func (h *SSLAPIHandler) GetCertificateStatus(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]

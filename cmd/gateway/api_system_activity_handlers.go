@@ -10,7 +10,6 @@ import (
 // handleGetSystemActivity returns system activity events with filtering
 // GET /api/v1/system-activity?range=1h&limit=50&category=auth&severity=warning
 
-
 func (g *Gateway) handleGetSystemActivity(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

@@ -3,7 +3,7 @@ package main
 // WebSocket Agent Management
 // All WebSocket agent functionality has been modularized into focused components:
 //
-// websocket_connection_handler.go - Connection lifecycle management  
+// websocket_connection_handler.go - Connection lifecycle management
 // websocket_message_router.go - Message routing and processing
 // websocket_auth_handler.go - Authentication and authorization
 // websocket_metrics_handler.go - Metrics processing and buffering

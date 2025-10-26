@@ -1,9 +1,9 @@
 package main
 
 import (
-	"log"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -24,11 +24,10 @@ func NewServerMetricsAPIHandler(gateway *Gateway) *ServerMetricsAPIHandler {
 // HandleLatestServerMetrics returns the latest server metrics
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *ServerMetricsAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

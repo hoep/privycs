@@ -38,11 +38,10 @@ func NewUserAvatarAPIHandler(getDB func() *sql.DB) *UserAvatarAPIHandler {
 // getCorsOrigins loads CORS origins from privycs.json (NO HARDCODING!)
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *UserAvatarAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (h *UserAvatarAPIHandler) getCorsOrigins() []string {
 	// Read privycs.json directly
@@ -53,7 +52,7 @@ func (h *UserAvatarAPIHandler) getCorsOrigins() []string {
 	}
 
 	var config map[string]interface{}
- if err := json.Unmarshal(data, &config); err != nil {
+	if err := json.Unmarshal(data, &config); err != nil {
 		logger.Error("Failed to parse privycs.json for CORS origins: %v", err)
 		return []string{}
 	}
@@ -148,7 +147,7 @@ func (h *UserAvatarAPIHandler) uploadAvatar(w http.ResponseWriter, r *http.Reque
 	}
 
 	var req AvatarRequest
- if err := json.Unmarshal(body, &req); err != nil {
+	if err := json.Unmarshal(body, &req); err != nil {
 		h.sendError(w, "Invalid JSON format", http.StatusBadRequest)
 		return
 	}
@@ -272,7 +271,7 @@ func (h *UserAvatarAPIHandler) getUserID(r *http.Request) string {
 
 func (h *UserAvatarAPIHandler) sendJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }

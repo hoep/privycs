@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/lib/pq"
@@ -171,7 +172,11 @@ func (r *NetworkAccessRepository) ListUserNetworkAccess(ctx context.Context, use
 	if err != nil {
 		return nil, fmt.Errorf("failed to list user network access: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var accessList []UserNetworkAccess
 	for rows.Next() {
@@ -274,7 +279,11 @@ func (r *NetworkAccessRepository) ListNetworkUsers(ctx context.Context, networkI
 	if err != nil {
 		return nil, fmt.Errorf("failed to list network users: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var userList []UserNetworkAccess
 	for rows.Next() {
@@ -330,7 +339,11 @@ func (r *NetworkAccessRepository) FindExpiredAccessGrants(ctx context.Context) (
 	if err != nil {
 		return nil, fmt.Errorf("failed to find expired access grants: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var expiredList []UserNetworkAccess
 	for rows.Next() {
@@ -397,7 +410,11 @@ func (r *NetworkAccessRepository) BulkGrantAccess(ctx context.Context, userIDs [
 	if err != nil {
 		return fmt.Errorf("failed to prepare bulk grant statement: %w", err)
 	}
-	defer stmt.Close()
+	defer func() {
+		if err := stmt.Close(); err != nil {
+			log.Printf("Warning: Failed to close statement: %v", err)
+		}
+	}()
 
 	for _, userID := range userIDs {
 		_, err := stmt.ExecContext(ctx, userID, networkID, accessType, createdBy)
@@ -489,7 +506,11 @@ func (r *NetworkAccessRepository) ListAllNetworkAccess(ctx context.Context) ([]U
 	if err != nil {
 		return nil, fmt.Errorf("failed to query network access: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var grants []UserNetworkAccess
 	for rows.Next() {
@@ -540,7 +561,11 @@ func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[strin
 	if err != nil {
 		return nil, fmt.Errorf("failed to query networks: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var networks []map[string]interface{}
 	for rows.Next() {

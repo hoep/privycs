@@ -12,7 +12,6 @@ import (
 
 // GetEvents returns SSL events
 
-
 func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]

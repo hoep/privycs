@@ -280,10 +280,10 @@ func (g *Gateway) handleDownloadGeolocationUpdate(w http.ResponseWriter, r *http
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
-		"success":         true,
-		"message":         fmt.Sprintf("Database updated successfully from %s to %s", currentVersion, release.TagName),
+		"success":          true,
+		"message":          fmt.Sprintf("Database updated successfully from %s to %s", currentVersion, release.TagName),
 		"previous_version": currentVersion,
-		"new_version":     release.TagName,
+		"new_version":      release.TagName,
 	})
 }
 

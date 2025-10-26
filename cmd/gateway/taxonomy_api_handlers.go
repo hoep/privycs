@@ -111,12 +111,12 @@ func (h *TaxonomyAPIHandler) HandleGetDomainStatistics(w http.ResponseWriter, r 
 
 	// Validate domain name (must be one of the 6 valid domains)
 	validDomains := map[string]bool{
-		"RECONNAISSANCE":          true,
-		"UNAUTHORIZED ACCESS":     true,
+		"RECONNAISSANCE":           true,
+		"UNAUTHORIZED ACCESS":      true,
 		"EXECUTION & EXPLOITATION": true,
-		"COMMAND & CONTROL":       true,
-		"EXFILTRATION & IMPACT":   true,
-		"POLICY & REPUTATION":     true,
+		"COMMAND & CONTROL":        true,
+		"EXFILTRATION & IMPACT":    true,
+		"POLICY & REPUTATION":      true,
 	}
 	if !validDomains[domain] {
 		http.Error(w, `{"error":"invalid domain name"}`, http.StatusBadRequest)
@@ -159,12 +159,12 @@ func (h *TaxonomyAPIHandler) HandleGetCategories(w http.ResponseWriter, r *http.
 
 	// Validate domain name
 	validDomains := map[string]bool{
-		"RECONNAISSANCE":          true,
-		"UNAUTHORIZED ACCESS":     true,
+		"RECONNAISSANCE":           true,
+		"UNAUTHORIZED ACCESS":      true,
 		"EXECUTION & EXPLOITATION": true,
-		"COMMAND & CONTROL":       true,
-		"EXFILTRATION & IMPACT":   true,
-		"POLICY & REPUTATION":     true,
+		"COMMAND & CONTROL":        true,
+		"EXFILTRATION & IMPACT":    true,
+		"POLICY & REPUTATION":      true,
 	}
 	if !validDomains[domain] {
 		http.Error(w, `{"error":"invalid domain name"}`, http.StatusBadRequest)
@@ -308,6 +308,7 @@ func isValidAgentID(agentID string) bool {
 	}
 	return true
 }
+
 // CategoryStats represents statistics for a single threat category
 type CategoryStats struct {
 	CategoryID   string `json:"category_id"`
@@ -410,7 +411,11 @@ func (g *Gateway) getTopCategoriesConsolidated(agentID string, limit int) ([]Cat
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	return scanCategoryStats(rows)
 }
@@ -436,7 +441,11 @@ func (g *Gateway) getTopCategoriesCrowdSec(agentID string, limit int) ([]Categor
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	return scanCategoryStats(rows)
 }
@@ -462,7 +471,11 @@ func (g *Gateway) getTopCategoriesSuricata(agentID string, limit int) ([]Categor
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	return scanCategoryStats(rows)
 }

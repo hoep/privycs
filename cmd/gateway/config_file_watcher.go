@@ -3,19 +3,19 @@ package main
 import (
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"time"
-	"os"
 
 	"github.com/fsnotify/fsnotify"
 )
 
 // ConfigFileWatcher monitors privycs.json for changes and triggers reloads
 type ConfigFileWatcher struct {
-	configPath   string
-	poolManager  *ConnectionPoolManager
-	watcher      *fsnotify.Watcher
-	stopChan     chan bool
+	configPath  string
+	poolManager *ConnectionPoolManager
+	watcher     *fsnotify.Watcher
+	stopChan    chan bool
 }
 
 // NewConfigFileWatcher creates a new config file watcher
@@ -58,7 +58,7 @@ func (cfw *ConfigFileWatcher) Stop() {
 // watchLoop handles file system events
 func (cfw *ConfigFileWatcher) watchLoop() {
 	configFileName := filepath.Base(cfw.configPath)
-	
+
 	for {
 		select {
 		case event, ok := <-cfw.watcher.Events:
@@ -69,10 +69,10 @@ func (cfw *ConfigFileWatcher) watchLoop() {
 			// Only respond to writes to our specific config file
 			if filepath.Base(event.Name) == configFileName && event.Op&fsnotify.Write == fsnotify.Write {
 				log.Printf("INFO: Config file change detected: %s", event.Name)
-				
+
 				// Small delay to ensure file write is complete
 				time.Sleep(500 * time.Millisecond)
-				
+
 				// Trigger config reload
 				go cfw.handleConfigChange()
 			}
@@ -103,14 +103,14 @@ func (cfw *ConfigFileWatcher) handleConfigChange() {
 	}
 
 	// Try to test current connection with new password
- if err := cfw.testCurrentConnection(); err != nil {
+	if err := cfw.testCurrentConnection(); err != nil {
 		log.Printf("WARNING: Current database connection failed: %v", err)
 		log.Printf("INFO: Attempting automatic password rotation")
-		
+
 		cfw.logActivityEvent("DB_AUTH_FAILURE_DETECTED", "warning", fmt.Sprintf("Connection test failed: %v", err))
-		
+
 		// Trigger hot-swap with new password
-  if err := cfw.poolManager.RotatePassword(newConfig.Password); err != nil {
+		if err := cfw.poolManager.RotatePassword(newConfig.Password); err != nil {
 			log.Printf("ERROR: Automatic password rotation failed: %v", err)
 			cfw.logActivityEvent("DB_PASSWORD_ROTATION_FAILED", "critical", err.Error())
 		} else {
@@ -140,7 +140,7 @@ func (cfw *ConfigFileWatcher) logActivityEvent(eventType, severity, message stri
 	}
 
 	hostname, _ := os.Hostname()
-	
+
 	query := `
 		INSERT INTO system_alerts_history (
 			alert_id, alert_type, severity, category, title, message,
@@ -148,9 +148,9 @@ func (cfw *ConfigFileWatcher) logActivityEvent(eventType, severity, message stri
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP
 		)`
-	
+
 	alertID := fmt.Sprintf("db_resilience_%d", time.Now().UnixNano())
-	
+
 	_, err := db.Exec(query,
 		alertID,
 		eventType,
@@ -162,7 +162,7 @@ func (cfw *ConfigFileWatcher) logActivityEvent(eventType, severity, message stri
 		hostname,
 		fmt.Sprintf(`{"config_path": "%s", "auto_rotation": true}`, cfw.configPath),
 	)
-	
+
 	if err != nil {
 		log.Printf("WARNING: Failed to log activity event: %v", err)
 	} else {

@@ -208,7 +208,7 @@ func main() {
 	gateway.LogGatewayStopped()
 
 	// Graceful shutdown
- if err := gateway.Stop(); err != nil {
+	if err := gateway.Stop(); err != nil {
 		logger.Error("Error during shutdown: %v", err)
 		log.Printf("Error during shutdown: %v", err)
 	} else {

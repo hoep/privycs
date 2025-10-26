@@ -337,7 +337,7 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 	for rows.Next() {
 		var role string
 		var count int
-  if err := rows.Scan(&role, &count); err != nil {
+		if err := rows.Scan(&role, &count); err != nil {
 			continue
 		}
 		roleStats[role] = count
@@ -374,12 +374,12 @@ func (s *AuthSeeder) RunDailyMaintenance() error {
 	log.Println("Running daily authentication system maintenance")
 
 	// Cleanup expired sessions
- if err := s.authService.CleanupExpiredSessions(); err != nil {
+	if err := s.authService.CleanupExpiredSessions(); err != nil {
 		log.Printf("Warning: Failed to cleanup expired sessions: %v", err)
 	}
 
 	// Cleanup old audit logs
- if err := s.CleanupOldAuditLogs(); err != nil {
+	if err := s.CleanupOldAuditLogs(); err != nil {
 		log.Printf("Warning: Failed to cleanup old audit logs: %v", err)
 	}
 

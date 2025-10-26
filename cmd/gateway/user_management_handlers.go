@@ -26,11 +26,10 @@ func NewUserManagementHandlers(service *UserManagementService) *UserManagementHa
 // GetUsers handles GET /api/v1/users
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *UserManagementHandlers) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (h *UserManagementHandlers) GetUsers(w http.ResponseWriter, r *http.Request) {
 	// Parse query parameters
@@ -75,7 +74,7 @@ func (h *UserManagementHandlers) UpdateUser(w http.ResponseWriter, r *http.Reque
 	userID := vars["id"]
 
 	var updateReq UserUpdateRequest
- if err := json.NewDecoder(r.Body).Decode(&updateReq); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&updateReq); err != nil {
 		h.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -102,7 +101,7 @@ func (h *UserManagementHandlers) UpdateUserRole(w http.ResponseWriter, r *http.R
 	userID := vars["id"]
 
 	var req RoleUpdateRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		h.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -202,7 +201,7 @@ func (h *UserManagementHandlers) GetUserStats(w http.ResponseWriter, r *http.Req
 // CreateUser handles POST /api/v1/users
 func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req UserCreateRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode request body: %v", err)
 		h.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -260,9 +259,9 @@ func (h *UserManagementHandlers) sendJSONSuccess(w http.ResponseWriter, message 
 
 func (h *UserManagementHandlers) parseUserQueryParams(r *http.Request) UserQueryParams {
 	params := UserQueryParams{
-		Page:     1,
-		PageSize: 50,
-		SortBy:   "created_at",
+		Page:      1,
+		PageSize:  50,
+		SortBy:    "created_at",
 		SortOrder: "DESC",
 	}
 

@@ -24,7 +24,7 @@ func (g *Gateway) handleWireGuardSync(agent *AgentConnection, msg GatewayMessage
 	}
 
 	// Store encrypted interface data in database
- if err := g.storeEncryptedInterface(payloadData); err != nil {
+	if err := g.storeEncryptedInterface(payloadData); err != nil {
 		log.Printf("ERROR: Failed to store encrypted WireGuard interface from agent %s: %v", agent.ID, err)
 		return
 	}
@@ -42,7 +42,7 @@ func convertToInterfaceSyncPayload(data map[string]interface{}) (InterfaceSyncPa
 	}
 
 	var payload InterfaceSyncPayload
- if err := json.Unmarshal(jsonData, &payload); err != nil {
+	if err := json.Unmarshal(jsonData, &payload); err != nil {
 		return InterfaceSyncPayload{}, fmt.Errorf("failed to unmarshal to InterfaceSyncPayload: %w", err)
 	}
 
@@ -134,7 +134,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	}
 
 	// Commit transaction
- if err := tx.Commit(); err != nil {
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 

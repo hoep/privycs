@@ -1,9 +1,9 @@
 package main
 
 import (
-	"log"
 	"database/sql"
 	"encoding/json"
+	"log"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -26,11 +26,10 @@ func NewSSLAPIHandler(gateway *Gateway) *SSLAPIHandler {
 // RegisterSSLRoutes registers all SSL API routes
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *SSLAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router) {
 	// Configuration endpoints with CORS support
@@ -76,7 +75,7 @@ func (h *SSLAPIHandler) TestConfiguration(w http.ResponseWriter, r *http.Request
 		DNSCredentials json.RawMessage `json:"dnsCredentials"`
 	}
 
- if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}

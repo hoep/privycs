@@ -38,62 +38,62 @@ import (
 
 // Network represents a network in the central catalog
 type Network struct {
-	ID                 uuid.UUID      `json:"id"`
-	NetworkName        string         `json:"network_name"`
-	NetworkCIDR        string         `json:"network_cidr"`
-	NetworkType        string         `json:"network_type"`
-	Location           *string        `json:"location,omitempty"`
-	Description        *string        `json:"description,omitempty"`
-	Tags               []string       `json:"tags"`
-	VlanID             *int           `json:"vlan_id,omitempty"`
-	IsActive           bool           `json:"is_active"`
-	CreatedAt          time.Time      `json:"created_at"`
-	UpdatedAt          time.Time      `json:"updated_at"`
-	CreatedBy          *uuid.UUID     `json:"created_by,omitempty"`
-	UpdatedBy          *uuid.UUID     `json:"updated_by,omitempty"`
-	Metadata           map[string]any `json:"metadata,omitempty"`
-	DiscoveredByAgent  *string        `json:"discovered_by_agent,omitempty"`
+	ID                uuid.UUID      `json:"id"`
+	NetworkName       string         `json:"network_name"`
+	NetworkCIDR       string         `json:"network_cidr"`
+	NetworkType       string         `json:"network_type"`
+	Location          *string        `json:"location,omitempty"`
+	Description       *string        `json:"description,omitempty"`
+	Tags              []string       `json:"tags"`
+	VlanID            *int           `json:"vlan_id,omitempty"`
+	IsActive          bool           `json:"is_active"`
+	CreatedAt         time.Time      `json:"created_at"`
+	UpdatedAt         time.Time      `json:"updated_at"`
+	CreatedBy         *uuid.UUID     `json:"created_by,omitempty"`
+	UpdatedBy         *uuid.UUID     `json:"updated_by,omitempty"`
+	Metadata          map[string]any `json:"metadata,omitempty"`
+	DiscoveredByAgent *string        `json:"discovered_by_agent,omitempty"`
 }
 
 // RouteTemplate represents a reusable route definition
 type RouteTemplate struct {
-	ID                    uuid.UUID      `json:"id"`
-	TemplateName          string         `json:"template_name"`
-	Description           string         `json:"description"`
-	DestinationNetworkID  *uuid.UUID     `json:"destination_network_id,omitempty"`
-	DestinationCIDR       *string        `json:"destination_cidr,omitempty"`
-	Gateway               *string        `json:"gateway,omitempty"`
-	Metric                int            `json:"metric"`
-	InterfaceName         *string        `json:"interface_name,omitempty"`
-	RoutingTableID        int            `json:"routing_table_id"`
-	FailoverEnabled       bool           `json:"failover_enabled"`
-	FailoverGateway       *string        `json:"failover_gateway,omitempty"`
-	HealthCheckEnabled    bool           `json:"health_check_enabled"`
-	HealthCheckInterval   int            `json:"health_check_interval"`
-	HealthCheckTimeout    int            `json:"health_check_timeout"`
-	Tags                  []string       `json:"tags"`
-	IsActive              bool           `json:"is_active"`
-	CreatedAt             time.Time      `json:"created_at"`
-	UpdatedAt             time.Time      `json:"updated_at"`
-	CreatedBy             *uuid.UUID     `json:"created_by,omitempty"`
-	UpdatedBy             *uuid.UUID     `json:"updated_by,omitempty"`
-	Metadata              map[string]any `json:"metadata,omitempty"`
+	ID                   uuid.UUID      `json:"id"`
+	TemplateName         string         `json:"template_name"`
+	Description          string         `json:"description"`
+	DestinationNetworkID *uuid.UUID     `json:"destination_network_id,omitempty"`
+	DestinationCIDR      *string        `json:"destination_cidr,omitempty"`
+	Gateway              *string        `json:"gateway,omitempty"`
+	Metric               int            `json:"metric"`
+	InterfaceName        *string        `json:"interface_name,omitempty"`
+	RoutingTableID       int            `json:"routing_table_id"`
+	FailoverEnabled      bool           `json:"failover_enabled"`
+	FailoverGateway      *string        `json:"failover_gateway,omitempty"`
+	HealthCheckEnabled   bool           `json:"health_check_enabled"`
+	HealthCheckInterval  int            `json:"health_check_interval"`
+	HealthCheckTimeout   int            `json:"health_check_timeout"`
+	Tags                 []string       `json:"tags"`
+	IsActive             bool           `json:"is_active"`
+	CreatedAt            time.Time      `json:"created_at"`
+	UpdatedAt            time.Time      `json:"updated_at"`
+	CreatedBy            *uuid.UUID     `json:"created_by,omitempty"`
+	UpdatedBy            *uuid.UUID     `json:"updated_by,omitempty"`
+	Metadata             map[string]any `json:"metadata,omitempty"`
 }
 
 // AgentGroup represents a group of agents for bulk operations
 type AgentGroup struct {
-	ID          uuid.UUID      `json:"id"`
-	GroupName   string         `json:"group_name"`
-	Description string         `json:"description"`
-	Tags        []string       `json:"tags"`
-	IsActive    bool           `json:"is_active"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt        time.Time      `json:"updated_at"`
-	CreatedBy        *uuid.UUID     `json:"created_by,omitempty"`
-	UpdatedBy        *uuid.UUID     `json:"updated_by,omitempty"`
-	Metadata         map[string]any `json:"metadata,omitempty"`
-	MemberCount      int            `json:"member_count,omitempty"`
-	AssignmentCount  int            `json:"assignment_count,omitempty"`
+	ID              uuid.UUID      `json:"id"`
+	GroupName       string         `json:"group_name"`
+	Description     string         `json:"description"`
+	Tags            []string       `json:"tags"`
+	IsActive        bool           `json:"is_active"`
+	CreatedAt       time.Time      `json:"created_at"`
+	UpdatedAt       time.Time      `json:"updated_at"`
+	CreatedBy       *uuid.UUID     `json:"created_by,omitempty"`
+	UpdatedBy       *uuid.UUID     `json:"updated_by,omitempty"`
+	Metadata        map[string]any `json:"metadata,omitempty"`
+	MemberCount     int            `json:"member_count,omitempty"`
+	AssignmentCount int            `json:"assignment_count,omitempty"`
 }
 
 // AgentGroupMember represents membership of an agent in a group
@@ -108,48 +108,48 @@ type AgentGroupMember struct {
 
 // RouteAssignment represents assignment of a route template to agent or group
 type RouteAssignment struct {
-	ID                      uuid.UUID      `json:"id"`
-	RouteTemplateID         uuid.UUID      `json:"route_template_id"`
-	TargetType              string         `json:"target_type"` // 'agent' or 'agent_group'
-	AgentID                 *string        `json:"agent_id,omitempty"`
-	AgentGroupID            *uuid.UUID     `json:"agent_group_id,omitempty"`
-	OverrideGateway         *string        `json:"override_gateway,omitempty"`
-	OverrideMetric          *int           `json:"override_metric,omitempty"`
-	OverrideInterface       *string        `json:"override_interface,omitempty"`
-	OverrideRoutingTableID  *int           `json:"override_routing_table_id,omitempty"`
-	Enabled                 bool           `json:"enabled"`
-	CreatedAt               time.Time      `json:"created_at"`
-	UpdatedAt               time.Time      `json:"updated_at"`
-	CreatedBy               *uuid.UUID     `json:"created_by,omitempty"`
-	UpdatedBy               *uuid.UUID     `json:"updated_by,omitempty"`
-	Metadata                map[string]any `json:"metadata,omitempty"`
+	ID                     uuid.UUID      `json:"id"`
+	RouteTemplateID        uuid.UUID      `json:"route_template_id"`
+	TargetType             string         `json:"target_type"` // 'agent' or 'agent_group'
+	AgentID                *string        `json:"agent_id,omitempty"`
+	AgentGroupID           *uuid.UUID     `json:"agent_group_id,omitempty"`
+	OverrideGateway        *string        `json:"override_gateway,omitempty"`
+	OverrideMetric         *int           `json:"override_metric,omitempty"`
+	OverrideInterface      *string        `json:"override_interface,omitempty"`
+	OverrideRoutingTableID *int           `json:"override_routing_table_id,omitempty"`
+	Enabled                bool           `json:"enabled"`
+	CreatedAt              time.Time      `json:"created_at"`
+	UpdatedAt              time.Time      `json:"updated_at"`
+	CreatedBy              *uuid.UUID     `json:"created_by,omitempty"`
+	UpdatedBy              *uuid.UUID     `json:"updated_by,omitempty"`
+	Metadata               map[string]any `json:"metadata,omitempty"`
 }
 
 // AgentRouteExpanded represents a fully expanded route for an agent
 type AgentRouteExpanded struct {
-	AgentID              string    `json:"agent_id"`
-	RouteTemplateID      uuid.UUID `json:"route_template_id"`
-	TemplateName         string    `json:"template_name"`
-	DestinationCIDR      string    `json:"destination_cidr"`
-	DestinationName      string    `json:"destination_name"`
-	Gateway              *string   `json:"gateway,omitempty"`
-	Metric               int       `json:"metric"`
-	InterfaceName        *string   `json:"interface_name,omitempty"`
-	RoutingTableID       int       `json:"routing_table_id"`
-	FailoverEnabled      bool      `json:"failover_enabled"`
-	FailoverGateway      *string   `json:"failover_gateway,omitempty"`
-	HealthCheckEnabled   bool      `json:"health_check_enabled"`
-	HealthCheckInterval  int       `json:"health_check_interval"`
-	HealthCheckTimeout   int       `json:"health_check_timeout"`
-	AssignmentID         uuid.UUID `json:"assignment_id"`
-	TargetType           string    `json:"target_type"`
-	AssignmentEnabled    bool      `json:"assignment_enabled"`
-	AssignmentCreatedAt  time.Time `json:"assignment_created_at"`
-	IsActive             bool      `json:"is_active"`
-	NetworkType          *string   `json:"network_type,omitempty"`
-	Location             *string   `json:"location,omitempty"`
-	NetworkTags          []string  `json:"network_tags,omitempty"`
-	TemplateTags         []string  `json:"template_tags,omitempty"`
+	AgentID             string    `json:"agent_id"`
+	RouteTemplateID     uuid.UUID `json:"route_template_id"`
+	TemplateName        string    `json:"template_name"`
+	DestinationCIDR     string    `json:"destination_cidr"`
+	DestinationName     string    `json:"destination_name"`
+	Gateway             *string   `json:"gateway,omitempty"`
+	Metric              int       `json:"metric"`
+	InterfaceName       *string   `json:"interface_name,omitempty"`
+	RoutingTableID      int       `json:"routing_table_id"`
+	FailoverEnabled     bool      `json:"failover_enabled"`
+	FailoverGateway     *string   `json:"failover_gateway,omitempty"`
+	HealthCheckEnabled  bool      `json:"health_check_enabled"`
+	HealthCheckInterval int       `json:"health_check_interval"`
+	HealthCheckTimeout  int       `json:"health_check_timeout"`
+	AssignmentID        uuid.UUID `json:"assignment_id"`
+	TargetType          string    `json:"target_type"`
+	AssignmentEnabled   bool      `json:"assignment_enabled"`
+	AssignmentCreatedAt time.Time `json:"assignment_created_at"`
+	IsActive            bool      `json:"is_active"`
+	NetworkType         *string   `json:"network_type,omitempty"`
+	Location            *string   `json:"location,omitempty"`
+	NetworkTags         []string  `json:"network_tags,omitempty"`
+	TemplateTags        []string  `json:"template_tags,omitempty"`
 }
 
 // ============================================================================
@@ -214,7 +214,11 @@ func (r *RoutingRepository) GetRoutesForAgent(ctx context.Context, agentID strin
 	if err != nil {
 		return nil, fmt.Errorf("failed to query discovered routes: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	routes := []AgentRouteExpanded{}
 	for rows.Next() {
@@ -317,7 +321,11 @@ func (r *RoutingRepository) GetAssignedRoutesForAgent(ctx context.Context, agent
 	if err != nil {
 		return nil, fmt.Errorf("failed to query assigned routes: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	routes := []AgentRouteExpanded{}
 	for rows.Next() {
@@ -397,7 +405,11 @@ func (r *RoutingRepository) GetExpandedRoutesForAssignment(ctx context.Context, 
 	if err != nil {
 		return nil, fmt.Errorf("failed to query expanded routes for assignment: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	routes := []AgentRouteExpanded{}
 	for rows.Next() {
@@ -603,7 +615,11 @@ func (r *RoutingRepository) ListNetworks(ctx context.Context, activeOnly bool, n
 	if err != nil {
 		return nil, fmt.Errorf("failed to list networks: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	networks := []Network{}
 	for rows.Next() {

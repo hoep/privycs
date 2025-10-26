@@ -83,12 +83,12 @@ type UserQueryParams struct {
 
 // UserStatsResponse represents user statistics response
 type UserStatsResponse struct {
-	TotalUsers        int            `json:"total_users"`
-	ActiveUsers       int            `json:"active_users"`
-	OnlineUsers       int            `json:"online_users"`
-	UsersByRole       map[string]int `json:"users_by_role"`
-	MFAEnabledUsers   int            `json:"mfa_enabled_users"`
-	PasskeyUsers      int            `json:"passkey_users"`
-	RecentSignups     int            `json:"recent_signups"`
-	UnverifiedUsers   int            `json:"unverified_users"`
+	TotalUsers      int            `json:"total_users"`
+	ActiveUsers     int            `json:"active_users"`
+	OnlineUsers     int            `json:"online_users"`
+	UsersByRole     map[string]int `json:"users_by_role"`
+	MFAEnabledUsers int            `json:"mfa_enabled_users"`
+	PasskeyUsers    int            `json:"passkey_users"`
+	RecentSignups   int            `json:"recent_signups"`
+	UnverifiedUsers int            `json:"unverified_users"`
 }

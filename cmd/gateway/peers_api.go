@@ -15,7 +15,6 @@ import (
 
 // HandleGetPeers returns all peers with their interface information
 
-
 func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	if g.dbManager == nil {
 		http.Error(w, "Database not available", http.StatusInternalServerError)
@@ -125,7 +124,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 		var allowedIPsList []string
 
 		// Try JSON first
-  if err := json.Unmarshal([]byte(allowedIPsRaw), &allowedIPsList); err != nil {
+		if err := json.Unmarshal([]byte(allowedIPsRaw), &allowedIPsList); err != nil {
 			// Fallback to comma-separated string
 			if allowedIPsRaw != "" {
 				allowedIPsList = strings.Split(allowedIPsRaw, ",")
@@ -204,7 +203,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		UserID              *string  `json:"user_id"`
 	}
 
- if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}

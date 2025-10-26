@@ -15,7 +15,6 @@ import (
 
 // GetServiceStatus returns service deployment status
 
-
 func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	domain := vars["domain"]
@@ -82,7 +81,7 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 		ForceRestart bool     `json:"forceRestart"`
 	}
 
- if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -115,7 +114,7 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 		case "agent":
 			// Reload Agent services via systemctl
 			// Validate command
-   if err := security.ValidateCommand("sudo"); err != nil {
+			if err := security.ValidateCommand("sudo"); err != nil {
 				message = fmt.Sprintf("Command validation failed: %v", err)
 				break
 			}
@@ -126,7 +125,7 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 			}
 
 			args := []string{"systemctl", action, "privycs-agent"}
-   if err := security.ValidateArguments(args); err != nil {
+			if err := security.ValidateArguments(args); err != nil {
 				message = fmt.Sprintf("Argument validation failed: %v", err)
 				break
 			}

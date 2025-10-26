@@ -79,7 +79,6 @@ func (h *AgentMetricsAPIHandler) respondJSON(w http.ResponseWriter, data interfa
 	}
 }
 
-
 func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *http.Request) {
 	if h.gateway.dbManager == nil {
 		// Fallback to connected agents when database unavailable
@@ -341,18 +340,18 @@ type ServerHistoricalMetric struct {
 
 // VPNMetricsHistoryResponse represents historical VPN metrics
 type VPNMetricsHistoryResponse struct {
-	Timestamp       time.Time              `json:"timestamp"`
-	Data            []VPNHistoricalMetric  `json:"data"`
-	Count           int                    `json:"count"`
-	IntervalSeconds int                    `json:"interval_seconds"`
-	Source          string                 `json:"source"`
+	Timestamp       time.Time             `json:"timestamp"`
+	Data            []VPNHistoricalMetric `json:"data"`
+	Count           int                   `json:"count"`
+	IntervalSeconds int                   `json:"interval_seconds"`
+	Source          string                `json:"source"`
 }
 
 // VPNHistoricalMetric represents a single VPN metric snapshot
 type VPNHistoricalMetric struct {
-	Timestamp              time.Time `json:"timestamp"`
-	VPNLatencyMS           float64   `json:"vpn_latency_ms"`
-	VPNThroughputMBPerSec  float64   `json:"vpn_throughput_mb_per_sec"`
+	Timestamp             time.Time `json:"timestamp"`
+	VPNLatencyMS          float64   `json:"vpn_latency_ms"`
+	VPNThroughputMBPerSec float64   `json:"vpn_throughput_mb_per_sec"`
 }
 
 // handleServerMetricsHistory returns historical server metrics (CPU, Memory)

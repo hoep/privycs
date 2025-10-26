@@ -11,11 +11,10 @@ import (
 // ChangePassword handles user password change
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (api *UserSettingsAPI) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
@@ -30,7 +29,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 
 	// Parse request body
 	var req ChangePasswordRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode password change request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return

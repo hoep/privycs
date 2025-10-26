@@ -34,7 +34,6 @@ type BatchGeolocationResponse struct {
 
 // handleGeolocationLookup performs a single IP geolocation lookup
 
-
 func (g *Gateway) handleGeolocationLookup(w http.ResponseWriter, r *http.Request) {
 	// Get IP from query parameter
 	ipStr := r.URL.Query().Get("ip")
@@ -82,7 +81,7 @@ func (g *Gateway) handleGeolocationLookup(w http.ResponseWriter, r *http.Request
 // handleBatchGeolocationLookup performs batch IP geolocation lookups
 func (g *Gateway) handleBatchGeolocationLookup(w http.ResponseWriter, r *http.Request) {
 	var req BatchGeolocationRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		g.respondJSON(w, map[string]interface{}{

@@ -20,7 +20,6 @@ type UpdateEndpointsRequest struct {
 
 // handleUpdatePublicEndpoints updates agent public endpoints (Admin UI)
 
-
 func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -144,11 +143,11 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 
 	// Write endpoint configuration to agent_config_modules for config stream
 	desiredStateJSON, err := json.Marshal(map[string]interface{}{
-		"public_ipv4":          req.PublicIPv4,
-		"public_ipv6":          req.PublicIPv6,
-		"public_fqdn":          req.PublicFQDN,
-		"endpoint_preference":  req.EndpointPreference,
-		"managed_by_gateway":   true,
+		"public_ipv4":         req.PublicIPv4,
+		"public_ipv6":         req.PublicIPv6,
+		"public_fqdn":         req.PublicFQDN,
+		"endpoint_preference": req.EndpointPreference,
+		"managed_by_gateway":  true,
 	})
 	if err != nil {
 		log.Printf("[ERROR] Failed to marshal endpoint config: %v", err)

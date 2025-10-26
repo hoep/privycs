@@ -29,7 +29,7 @@ func wireGuardSyncHandler(w http.ResponseWriter, r *http.Request) {
 
 	// Parse payload
 	var payload InterfaceSyncPayload
- if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
 		return
 	}
@@ -124,7 +124,7 @@ func wireGuardBatchSyncHandler(w http.ResponseWriter, r *http.Request) {
 		Interfaces []InterfaceSyncPayload `json:"interfaces"`
 	}
 
- if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
 		return
 	}

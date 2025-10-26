@@ -1,8 +1,8 @@
 package main
 
 import (
-	"log"
 	"fmt"
+	"log"
 )
 
 // MigrateBrandCompliantProviders updates existing providers with brand-compliant icons and colors
@@ -45,7 +45,7 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 
 	for rows.Next() {
 		var id, providerType, iconURL, buttonColor string
-  if err := rows.Scan(&id, &providerType, &iconURL, &buttonColor); err != nil {
+		if err := rows.Scan(&id, &providerType, &iconURL, &buttonColor); err != nil {
 			log.Printf("Failed to scan provider row: %v", err)
 			continue
 		}

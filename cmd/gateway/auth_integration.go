@@ -55,19 +55,19 @@ func (am *AuthManager) Initialize() error {
 
 	// Step 1: Run database migrations
 	log.Println("Running authentication database migrations")
- if err := am.migration.RunMigration(); err != nil {
+	if err := am.migration.RunMigration(); err != nil {
 		return fmt.Errorf("failed to run auth migrations: %w", err)
 	}
 
 	// Step 2: Verify migration status
 	log.Println("Verifying migration status")
- if err := am.migration.CheckMigrationStatus(); err != nil {
+	if err := am.migration.CheckMigrationStatus(); err != nil {
 		return fmt.Errorf("migration verification failed: %w", err)
 	}
 
 	// Step 3: Seed default users
 	log.Println("Seeding default users")
- if err := am.authSeeder.SeedDefaultUsers(); err != nil {
+	if err := am.authSeeder.SeedDefaultUsers(); err != nil {
 		log.Printf("Warning: Failed to seed default users: %v", err)
 		// Don't fail startup for seeding issues
 	}
@@ -79,7 +79,7 @@ func (am *AuthManager) Initialize() error {
 	// }
 
 	// Step 5: Run daily maintenance
- if err := am.authSeeder.RunDailyMaintenance(); err != nil {
+	if err := am.authSeeder.RunDailyMaintenance(); err != nil {
 		log.Printf("Warning: Daily maintenance had issues: %v", err)
 	}
 
@@ -231,7 +231,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	}
 
 	// Initialize the authentication system
- if err := g.authManager.Initialize(); err != nil {
+	if err := g.authManager.Initialize(); err != nil {
 		return fmt.Errorf("failed to initialize gateway authentication: %w", err)
 	}
 
@@ -246,7 +246,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 			log.Printf("WARNING: Could not read config/privycs.json for WebAuthn: %v", err)
 		} else {
 			var config map[string]interface{}
-   if err := json.Unmarshal(configData, &config); err != nil {
+			if err := json.Unmarshal(configData, &config); err != nil {
 				log.Printf("WARNING: Could not parse config/privycs.json for WebAuthn: %v", err)
 			} else if systemConfig, exists := config["system_config"].(map[string]interface{}); exists {
 				if domain, ok := systemConfig["domain"].(string); ok {
@@ -533,7 +533,7 @@ func (g *Gateway) StartAuthMaintenanceScheduler() {
 		for {
 			select {
 			case <-ticker.C:
-    if err := g.authManager.authSeeder.RunDailyMaintenance(); err != nil {
+				if err := g.authManager.authSeeder.RunDailyMaintenance(); err != nil {
 					log.Printf("Auth maintenance error: %v", err)
 				}
 			case <-g.shutdownCh:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/lib/pq"
@@ -138,7 +139,11 @@ func (r *AccessControlRepository) ListNetworkGroups(ctx context.Context) ([]Netw
 	if err != nil {
 		return nil, fmt.Errorf("failed to list network groups: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var groups []NetworkGroup
 	for rows.Next() {
@@ -281,7 +286,11 @@ func (r *AccessControlRepository) GetNetworkGroupMembers(ctx context.Context, ne
 	if err != nil {
 		return nil, fmt.Errorf("failed to get network group members: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var networks []map[string]interface{}
 	for rows.Next() {
@@ -471,7 +480,11 @@ func (r *AccessControlRepository) ListAllAccessGrants(ctx context.Context) ([]Ac
 	if err != nil {
 		return nil, fmt.Errorf("failed to list access grants: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var grants []AccessGrant
 	for rows.Next() {
@@ -547,7 +560,11 @@ func (r *AccessControlRepository) ResolveUserAccess(ctx context.Context, userID 
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve user access: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var accesses []ResolvedAccess
 	for rows.Next() {
@@ -612,7 +629,11 @@ func (r *AccessControlRepository) ListNetworks(ctx context.Context) ([]map[strin
 	if err != nil {
 		return nil, fmt.Errorf("failed to list networks: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var networks []map[string]interface{}
 	for rows.Next() {

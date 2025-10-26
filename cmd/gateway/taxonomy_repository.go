@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 )
 
@@ -61,16 +62,16 @@ type ThreatCategory struct {
 
 // TaxonomyMapping represents classification mapping result
 type TaxonomyMapping struct {
-	ThreatDomain      string  `json:"threat_domain"`
-	CategoryID        string  `json:"category_id"`
-	CategoryName      string  `json:"category_name"`
-	SubcategoryID     string  `json:"subcategory_id"`
-	SubcategoryName   string  `json:"subcategory_name"`
-	Severity          string  `json:"severity"`
-	Priority          int     `json:"priority"`
-	MitreTacticID     string  `json:"mitre_tactic_id"`
-	Confidence        float64 `json:"confidence"`
-	MappingSource     string  `json:"mapping_source"` // "suricata", "crowdsec", "blocklist"
+	ThreatDomain    string  `json:"threat_domain"`
+	CategoryID      string  `json:"category_id"`
+	CategoryName    string  `json:"category_name"`
+	SubcategoryID   string  `json:"subcategory_id"`
+	SubcategoryName string  `json:"subcategory_name"`
+	Severity        string  `json:"severity"`
+	Priority        int     `json:"priority"`
+	MitreTacticID   string  `json:"mitre_tactic_id"`
+	Confidence      float64 `json:"confidence"`
+	MappingSource   string  `json:"mapping_source"` // "suricata", "crowdsec", "blocklist"
 }
 
 // ============================================================================
@@ -111,7 +112,11 @@ func (r *TaxonomyRepository) GetAllDomains(ctx context.Context, agentID string) 
 	if err != nil {
 		return nil, fmt.Errorf("failed to query threat domains: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var domains []ThreatDomain
 	for rows.Next() {
@@ -211,7 +216,11 @@ func (r *TaxonomyRepository) GetCategoriesByDomain(ctx context.Context, domain s
 	if err != nil {
 		return nil, fmt.Errorf("failed to query categories for domain %s: %w", domain, err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	var categories []ThreatCategory
 	for rows.Next() {

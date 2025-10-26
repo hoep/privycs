@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gorilla/mux"
 	"github.com/google/uuid"
+	"github.com/gorilla/mux"
 )
 
 // ============================================================================
@@ -24,7 +24,6 @@ func (g *Gateway) respondJSON(w http.ResponseWriter, data interface{}) {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

@@ -86,15 +86,15 @@ type CrowdSecAlert struct {
 	Decisions   json.RawMessage `json:"decisions,omitempty"`
 
 	// Unified Threat Taxonomy fields
-	ThreatDomain             *string   `json:"threat_domain,omitempty"`
-	ThreatCategoryID         *string   `json:"threat_category_id,omitempty"`
-	ThreatCategoryName       *string   `json:"threat_category_name,omitempty"`
-	ThreatSubcategoryID      *string   `json:"threat_subcategory_id,omitempty"`
-	ThreatSubcategoryName    *string   `json:"threat_subcategory_name,omitempty"`
-	ThreatSeverity           *string   `json:"threat_severity,omitempty"`
-	ThreatPriority           *int      `json:"threat_priority,omitempty"`
-	MitreTacticID            *string   `json:"mitre_tactic_id,omitempty"`
-	ClassificationConfidence *float64  `json:"classification_confidence,omitempty"`
+	ThreatDomain             *string    `json:"threat_domain,omitempty"`
+	ThreatCategoryID         *string    `json:"threat_category_id,omitempty"`
+	ThreatCategoryName       *string    `json:"threat_category_name,omitempty"`
+	ThreatSubcategoryID      *string    `json:"threat_subcategory_id,omitempty"`
+	ThreatSubcategoryName    *string    `json:"threat_subcategory_name,omitempty"`
+	ThreatSeverity           *string    `json:"threat_severity,omitempty"`
+	ThreatPriority           *int       `json:"threat_priority,omitempty"`
+	MitreTacticID            *string    `json:"mitre_tactic_id,omitempty"`
+	ClassificationConfidence *float64   `json:"classification_confidence,omitempty"`
 	ClassifiedAt             *time.Time `json:"classified_at,omitempty"`
 }
 

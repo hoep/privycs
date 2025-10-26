@@ -76,7 +76,6 @@ func (lm *LatencyMonitor) respondJSON(w http.ResponseWriter, data interface{}) {
 	}
 }
 
-
 func (lm *LatencyMonitor) Start() error {
 	if lm.running {
 		return nil

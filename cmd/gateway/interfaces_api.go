@@ -90,7 +90,6 @@ type PeerCreateRequest struct {
 
 // HandleGetInterfaces returns list of all interfaces with optional filtering
 
-
 func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	// Parse query parameters for filtering
 	agentID := r.URL.Query().Get("agent_id")
@@ -349,7 +348,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 // HandleCreateInterface creates new interface via agent command
 func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) {
 	var req InterfaceCreateRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -443,7 +442,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	interfaceID := vars["id"]
 
 	var req InterfaceCreateRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -690,7 +689,7 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 	}()
 
 	// Send command
- if err := agent.Conn.WriteJSON(msg); err != nil {
+	if err := agent.Conn.WriteJSON(msg); err != nil {
 		return nil, fmt.Errorf("failed to send command: %w", err)
 	}
 

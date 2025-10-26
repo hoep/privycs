@@ -18,7 +18,6 @@ import (
 
 // handleReportCrowdSecMetrics handles metrics reporting from agent
 
-
 func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -40,7 +39,7 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 
 	// Store metrics in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
- if err := repo.RecordMetrics(req); err != nil {
+	if err := repo.RecordMetrics(req); err != nil {
 		log.Printf("ERROR: Failed to record CrowdSec metrics for agent %s: %v", agentID, err)
 		http.Error(w, "Failed to record metrics", http.StatusInternalServerError)
 		return
@@ -56,7 +55,7 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 // decodeAndValidateMetricsRequest decodes and validates the metrics request
 func (g *Gateway) decodeAndValidateMetricsRequest(r *http.Request, agentID string) (map[string]interface{}, error) {
 	var rawData map[string]interface{}
- if err := json.NewDecoder(r.Body).Decode(&rawData); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&rawData); err != nil {
 		return nil, err
 	}
 
@@ -81,7 +80,7 @@ func (g *Gateway) convertRawMetricsToStruct(rawData map[string]interface{}, agen
 		agentID, rawData["collections_list"] != nil, rawData["scenarios_list"] != nil)
 
 	var req CrowdSecMetrics
- if err := json.Unmarshal(jsonBytes, &req); err != nil {
+	if err := json.Unmarshal(jsonBytes, &req); err != nil {
 		return nil, err
 	}
 
@@ -99,7 +98,7 @@ func (g *Gateway) handleReportCrowdSecAlert(w http.ResponseWriter, r *http.Reque
 
 	// Accept raw JSON map from cscli alerts list -o json
 	var rawAlert map[string]interface{}
- if err := json.NewDecoder(r.Body).Decode(&rawAlert); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&rawAlert); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -109,7 +108,7 @@ func (g *Gateway) handleReportCrowdSecAlert(w http.ResponseWriter, r *http.Reque
 
 	// Store alert in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
- if err := repo.CreateAlert(alert); err != nil {
+	if err := repo.CreateAlert(alert); err != nil {
 		log.Printf("ERROR: Failed to create CrowdSec alert for agent %s: %v", agentID, err)
 		http.Error(w, "Failed to create alert", http.StatusInternalServerError)
 		return
@@ -235,7 +234,7 @@ func (g *Gateway) handleReportCrowdSecDecision(w http.ResponseWriter, r *http.Re
 	agentID := vars["agent_id"]
 
 	var req CrowdSecDecision
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -245,7 +244,7 @@ func (g *Gateway) handleReportCrowdSecDecision(w http.ResponseWriter, r *http.Re
 
 	// Store decision in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
- if err := repo.CreateDecision(&req); err != nil {
+	if err := repo.CreateDecision(&req); err != nil {
 		log.Printf("ERROR: Failed to create CrowdSec decision for agent %s: %v", agentID, err)
 		http.Error(w, "Failed to create decision", http.StatusInternalServerError)
 		return

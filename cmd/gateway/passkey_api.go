@@ -32,11 +32,10 @@ func NewPasskeyAPI(gateway *Gateway, passkeyService *PasskeyService) *PasskeyAPI
 // RegisterPasskeyEndpoints registers all passkey API endpoints
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (api *PasskeyAPI) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (api *PasskeyAPI) RegisterPasskeyEndpoints(router *mux.Router, authMiddleware *AuthMiddleware) {
 	log.Println("Registering Passkey API endpoints...")
@@ -133,7 +132,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 		Credential interface{} `json:"credential"`
 	}
 
- if err := json.NewDecoder(r.Body).Decode(&requestData); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&requestData); err != nil {
 		log.Printf("ERROR: Failed to decode JSON request body: %v", err)
 		api.sendJSONError(w, "Invalid JSON request body", http.StatusBadRequest)
 		return
@@ -195,7 +194,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 		Usernameless bool   `json:"usernameless"`
 	}
 
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode passkey login request: %v", err)
 		api.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -292,7 +291,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		Usernameless bool        `json:"usernameless"`
 	}
 
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode passkey login request: %v", err)
 		api.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return

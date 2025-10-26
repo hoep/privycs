@@ -29,7 +29,7 @@ func (cm *ConfigManager) LoadDatabaseConfig() (DatabaseConfig, error) {
 	}
 
 	var fullConfig map[string]interface{}
- if err := json.Unmarshal(configData, &fullConfig); err != nil {
+	if err := json.Unmarshal(configData, &fullConfig); err != nil {
 		return DatabaseConfig{}, fmt.Errorf("failed to parse config file: %w", err)
 	}
 
@@ -72,13 +72,13 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 
 	// Step 2: Parse current config into generic map to preserve all fields
 	var config map[string]interface{}
- if err := json.Unmarshal(configData, &config); err != nil {
+	if err := json.Unmarshal(configData, &config); err != nil {
 		return fmt.Errorf("failed to parse current config: %w", err)
 	}
 
 	// Step 3: Create backup of current file
 	backupPath := fmt.Sprintf("%s.backup.%s", cm.configPath, time.Now().Format("20060102-150405"))
- if err := ioutil.WriteFile(backupPath, configData, 0600); err != nil {
+	if err := ioutil.WriteFile(backupPath, configData, 0600); err != nil {
 		log.Printf("WARNING: Failed to create backup: %v", err)
 		// Continue anyway - backup failure shouldn't block operation
 	} else {
@@ -101,12 +101,12 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 
 	// Step 6: Write to temporary file first (atomic operation)
 	tempPath := cm.configPath + ".tmp"
- if err := ioutil.WriteFile(tempPath, updatedData, 0600); err != nil {
+	if err := ioutil.WriteFile(tempPath, updatedData, 0600); err != nil {
 		return fmt.Errorf("failed to write temporary config: %w", err)
 	}
 
 	// Step 7: Atomic rename (atomic operation on most filesystems)
- if err := os.Rename(tempPath, cm.configPath); err != nil {
+	if err := os.Rename(tempPath, cm.configPath); err != nil {
 		// Cleanup temp file on failure
 		_ = os.Remove(tempPath) // Best-effort cleanup
 		return fmt.Errorf("failed to atomically update config: %w", err)
@@ -119,7 +119,7 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 	}
 
 	var verifyConfig map[string]interface{}
- if err := json.Unmarshal(verifyData, &verifyConfig); err != nil {
+	if err := json.Unmarshal(verifyData, &verifyConfig); err != nil {
 		return fmt.Errorf("failed to parse verification config: %w", err)
 	}
 

@@ -18,7 +18,6 @@ import (
 
 // handleCrowdSecServiceStart starts the CrowdSec service
 
-
 func (g *Gateway) handleCrowdSecServiceStart(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -132,7 +131,7 @@ func (g *Gateway) handleCrowdSecDeploy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Send deploy command to agent
- if err := g.sendCrowdSecDeployCommand(agent, agentID, req); err != nil {
+	if err := g.sendCrowdSecDeployCommand(agent, agentID, req); err != nil {
 		g.respondDeployCommandFailed(w, agentID, err)
 		return
 	}
@@ -150,7 +149,7 @@ func (g *Gateway) handleCrowdSecDeploy(w http.ResponseWriter, r *http.Request) {
 // parseCrowdSecDeployRequest parses and validates the deployment request body
 func (g *Gateway) parseCrowdSecDeployRequest(r *http.Request) (*CrowdSecDeployRequest, error) {
 	var req CrowdSecDeployRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		return nil, fmt.Errorf("failed to decode JSON: %w", err)
 	}
 	return &req, nil
@@ -197,7 +196,7 @@ func (g *Gateway) sendCrowdSecDeployCommand(agent *AgentConnection, agentID stri
 		},
 	}
 
- if err := agent.Conn.WriteJSON(message); err != nil {
+	if err := agent.Conn.WriteJSON(message); err != nil {
 		return fmt.Errorf("WebSocket write failed: %w", err)
 	}
 
@@ -225,7 +224,7 @@ func (g *Gateway) sendCrowdSecServiceCommand(agentID string, action string) (boo
 		},
 	}
 
- if err := agent.Conn.WriteJSON(message); err != nil {
+	if err := agent.Conn.WriteJSON(message); err != nil {
 		log.Printf("ERROR: Failed to send CrowdSec service command to agent %s: %v", agentID, err)
 		return false, fmt.Sprintf("Failed to send command: %v", err)
 	}

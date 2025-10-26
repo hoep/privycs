@@ -287,7 +287,7 @@ func (g *Gateway) GetNetworkInterfaces() []map[string]interface{} {
 
 		// Parse peers JSON
 		var peers []interface{}
-  if err := json.Unmarshal(peersJSON, &peers); err != nil {
+		if err := json.Unmarshal(peersJSON, &peers); err != nil {
 			log.Printf("Failed to parse peers JSON: %v", err)
 			peers = []interface{}{}
 		}

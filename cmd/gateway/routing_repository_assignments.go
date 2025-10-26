@@ -130,7 +130,11 @@ func (r *RoutingRepository) ListRouteAssignments(ctx context.Context, enabledOnl
 	if err != nil {
 		return nil, fmt.Errorf("failed to list route assignments: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	assignments := []RouteAssignment{}
 	for rows.Next() {
@@ -188,7 +192,11 @@ func (r *RoutingRepository) ListRouteAssignmentsForAgent(ctx context.Context, ag
 	if err != nil {
 		return nil, fmt.Errorf("failed to list agent route assignments: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	assignments := []RouteAssignment{}
 	for rows.Next() {
@@ -246,7 +254,11 @@ func (r *RoutingRepository) ListRouteAssignmentsForGroup(ctx context.Context, gr
 	if err != nil {
 		return nil, fmt.Errorf("failed to list group route assignments: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	assignments := []RouteAssignment{}
 	for rows.Next() {
@@ -303,7 +315,11 @@ func (r *RoutingRepository) ListRouteAssignmentsForTemplate(ctx context.Context,
 	if err != nil {
 		return nil, fmt.Errorf("failed to list template route assignments: %w", err)
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
 
 	assignments := []RouteAssignment{}
 	for rows.Next() {

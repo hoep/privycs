@@ -31,10 +31,10 @@ func (h *SSLAPIHandler) executeWithStreaming(w http.ResponseWriter, cmd *exec.Cm
 	w.Header().Set("Transfer-Encoding", "chunked")
 
 	// Send progress messages immediately with proper flushing
-	writeJSON(w, []byte(`{"type":"progress","message":"Starting certificate generation..."}` + "\n"))
+	writeJSON(w, []byte(`{"type":"progress","message":"Starting certificate generation..."}`+"\n"))
 	flushResponse(w)
 
-	writeJSON(w, []byte(`{"type":"progress","message":"Validating domain ownership via DNS challenge..."}` + "\n"))
+	writeJSON(w, []byte(`{"type":"progress","message":"Validating domain ownership via DNS challenge..."}`+"\n"))
 	flushResponse(w)
 
 	// Execute the certbot command with real-time output streaming
@@ -107,7 +107,7 @@ func (h *SSLAPIHandler) executeWithStreaming(w http.ResponseWriter, cmd *exec.Cm
 	if cmdErr != nil {
 		h.logDeployment(domain, "generation", "failed", "error", cmdErr.Error(), 100)
 
-		writeJSON(w, []byte(`{"type":"progress","message":"Certificate generation failed"}` + "\n"))
+		writeJSON(w, []byte(`{"type":"progress","message":"Certificate generation failed"}`+"\n"))
 		flushResponse(w)
 
 		writeJSON(w, []byte(fmt.Sprintf(`{"type":"error","success":false,"message":"Certificate generation failed: %s"}`+"\n",
@@ -116,33 +116,33 @@ func (h *SSLAPIHandler) executeWithStreaming(w http.ResponseWriter, cmd *exec.Cm
 		// Certificate exists and is not due for renewal
 		h.logDeployment(domain, "generation", "skipped", "info", "Certificate not yet due for renewal", 100)
 
-		writeJSON(w, []byte(`{"type":"progress","message":"Certificate not yet due for renewal"}` + "\n"))
+		writeJSON(w, []byte(`{"type":"progress","message":"Certificate not yet due for renewal"}`+"\n"))
 		flushResponse(w)
 
-		writeJSON(w, []byte(`{"type":"info","success":true,"message":"Certificate not yet due for renewal - no action taken"}` + "\n"))
+		writeJSON(w, []byte(`{"type":"info","success":true,"message":"Certificate not yet due for renewal - no action taken"}`+"\n"))
 	} else {
 		// New certificate was generated
 		h.logDeployment(domain, "generation", "completed", "success", "Certificate generated successfully", 100)
 		h.logEvent(domain, "certificate_generated", "info", "New certificate generated", nil)
 
-		writeJSON(w, []byte(`{"type":"progress","message":"Certificate generated successfully!"}` + "\n"))
+		writeJSON(w, []byte(`{"type":"progress","message":"Certificate generated successfully!"}`+"\n"))
 		flushResponse(w)
 
 		// Automatically configure Nginx after successful certificate generation
-		writeJSON(w, []byte(`{"type":"progress","message":"Configuring Nginx SSL termination..."}` + "\n"))
+		writeJSON(w, []byte(`{"type":"progress","message":"Configuring Nginx SSL termination..."}`+"\n"))
 		flushResponse(w)
 
 		nginxConfigured := h.autoConfigureNginx(domain)
 		if nginxConfigured {
-			writeJSON(w, []byte(`{"type":"progress","message":"Nginx configuration updated successfully!"}` + "\n"))
+			writeJSON(w, []byte(`{"type":"progress","message":"Nginx configuration updated successfully!"}`+"\n"))
 			h.logDeployment(domain, "nginx", "completed", "success", "Nginx configuration automated", 100)
 		} else {
-			writeJSON(w, []byte(`{"type":"progress","message":"Warning: Nginx configuration failed, manual setup required"}` + "\n"))
+			writeJSON(w, []byte(`{"type":"progress","message":"Warning: Nginx configuration failed, manual setup required"}`+"\n"))
 			h.logDeployment(domain, "nginx", "failed", "warning", "Nginx configuration automation failed", 100)
 		}
 		flushResponse(w)
 
-		writeJSON(w, []byte(`{"type":"success","success":true,"message":"Certificate generated and SSL termination configured successfully"}` + "\n"))
+		writeJSON(w, []byte(`{"type":"success","success":true,"message":"Certificate generated and SSL termination configured successfully"}`+"\n"))
 		flushResponse(w)
 	}
 }

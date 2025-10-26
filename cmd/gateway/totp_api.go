@@ -69,11 +69,10 @@ type BackupCodesResponse struct {
 // RegisterTOTPRoutes registers all TOTP-related routes
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (api *TOTPApi) respondJSON(w http.ResponseWriter, data interface{}) {
- if err := json.NewEncoder(w).Encode(data); err != nil {
+	if err := json.NewEncoder(w).Encode(data); err != nil {
 		log.Printf("ERROR: Failed to encode JSON response: %v", err)
 	}
 }
-
 
 func (api *TOTPApi) RegisterTOTPRoutes(router *mux.Router) {
 	// Get authentication middleware from gateway
@@ -139,7 +138,7 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 
 	// Parse request
 	var req TOTPSetupRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode TOTP setup request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -187,7 +186,7 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 
 	// Parse request
 	var req TOTPVerifyRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode TOTP verify request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -328,7 +327,7 @@ func (api *TOTPApi) GetBackupCodes(w http.ResponseWriter, r *http.Request) {
 func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	// Parse TOTP challenge request
 	var req TOTPChallengeRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode TOTP challenge request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
@@ -441,7 +440,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) {
 	// Parse backup code challenge request
 	var req TOTPChallengeRequest
- if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode backup code challenge request: %v", err)
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
