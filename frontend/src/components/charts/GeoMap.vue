@@ -128,13 +128,13 @@
         <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
       </div>
 
-      <!-- Top Country -->
+      <!-- Top Aggressor -->
       <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Top Country</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ topCountry.name || '-' }}</p>
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Top Aggressor</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ topCountry.name || '-' }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
