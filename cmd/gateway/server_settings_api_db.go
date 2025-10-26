@@ -1,0 +1,64 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+
+	"github.com/lib/pq"
+)
+
+// ensureServerSettingsTable creates the server_settings table if it doesn't exist
+func (h *ServerSettingsAPIHandler) ensureServerSettingsTable() error {
+	createTableQuery := `
+		CREATE TABLE IF NOT EXISTS server_settings (
+			id INTEGER PRIMARY KEY DEFAULT 1,
+			system_hostname TEXT,
+			system_timezone TEXT DEFAULT 'UTC',
+			system_log_level TEXT DEFAULT 'info',
+			network_primary_dns TEXT,
+			network_secondary_dns TEXT,
+			network_default_gateway TEXT,
+			security_firewall_enabled BOOLEAN DEFAULT true,
+			security_auto_updates BOOLEAN DEFAULT true,
+			security_ssh_key_auth BOOLEAN DEFAULT false,
+			backup_automatic_backups BOOLEAN DEFAULT true,
+			backup_retention TEXT DEFAULT '30',
+			backup_location TEXT DEFAULT '/var/backups/privycs',
+			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+			updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+			CONSTRAINT check_single_row CHECK (id = 1)
+		)
+	`
+
+	_, err := h.db.Exec(createTableQuery)
+	if err != nil {
+		// Check if it's a permission error
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "42501" {
+			log.Printf("Permission denied for schema public - table creation skipped")
+			return nil // Don't fail - table might already exist
+		}
+		return fmt.Errorf("failed to create server_settings table: %v", err)
+	}
+
+	return nil
+}
+
+// sendJSON sends a JSON response
+func (h *ServerSettingsAPIHandler) sendJSON(w http.ResponseWriter, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+	}
+}
+
+// sendError sends an error response
+func (h *ServerSettingsAPIHandler) sendError(w http.ResponseWriter, message string, statusCode int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	h.respondJSON(w, map[string]interface{}{
+		"success": false,
+		"message": message,
+	})
+}

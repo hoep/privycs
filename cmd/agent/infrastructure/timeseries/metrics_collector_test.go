@@ -151,25 +151,33 @@ func TestMetricsStructures(t *testing.T) {
 
 	// Test SystemMetric structure
 	sm := SystemMetric{
-		Time:                     time.Now(),
-		AgentID:                  "test-agent",
-		CPUUsagePercent:          25.5,
-		CPUCores:                 4,
-		MemoryTotalBytes:         8589934592,
-		MemoryUsedBytes:          4294967296,
-		MemoryAvailableBytes:     4294967296,
-		MemoryUsedPercent:        50.0,
-		NetworkTotalRxBytes:      1048576,
-		NetworkTotalTxBytes:      2097152,
-		NetworkActiveConnections: 42,
-		VPNActiveConnections:     3,
-		SystemUptimeSeconds:      12345,
+		Time:    time.Now(),
+		AgentID: "test-agent",
+		CPU: CPUMetrics{
+			UsagePercent: 25.5,
+			Cores:        4,
+		},
+		Memory: MemoryMetrics{
+			TotalBytes:     8589934592,
+			UsedBytes:      4294967296,
+			AvailableBytes: 4294967296,
+			UsedPercent:    50.0,
+		},
+		NetworkTotal: NetworkTotalMetrics{
+			TotalRxBytes:      1048576,
+			TotalTxBytes:      2097152,
+			ActiveConnections: 42,
+		},
+		VPN: VPNMetrics{
+			ActiveConnections: 3,
+		},
+		UptimeSeconds: 12345,
 	}
 
 	assert.Equal(t, "test-agent", sm.AgentID)
-	assert.Equal(t, 25.5, sm.CPUUsagePercent)
-	assert.Equal(t, 4, sm.CPUCores)
-	assert.Equal(t, 50.0, sm.MemoryUsedPercent)
+	assert.Equal(t, 25.5, sm.CPU.UsagePercent)
+	assert.Equal(t, 4, sm.CPU.Cores)
+	assert.Equal(t, 50.0, sm.Memory.UsedPercent)
 }
 
 func TestCollectNetworkMetrics_InvalidData(t *testing.T) {
@@ -198,10 +206,10 @@ func TestCollectSystemMetrics_Structure(t *testing.T) {
 	if err == nil {
 		assert.Equal(t, "test-agent", metric.AgentID)
 		assert.True(t, metric.Time.Equal(timestamp))
-		assert.True(t, metric.CPUUsagePercent >= 0.0)
-		assert.True(t, metric.CPUCores >= 1)
-		assert.True(t, metric.MemoryTotalBytes >= 0)
-		assert.True(t, metric.SystemUptimeSeconds >= 0)
+		assert.True(t, metric.CPU.UsagePercent >= 0.0)
+		assert.True(t, metric.CPU.Cores >= 1)
+		assert.True(t, metric.Memory.TotalBytes >= 0)
+		assert.True(t, metric.UptimeSeconds >= 0)
 	}
 }
 
@@ -261,36 +269,46 @@ func TestStoreSystemMetric(t *testing.T) {
 	}
 
 	metric := SystemMetric{
-		Time:                     time.Now(),
-		AgentID:                  "test-agent",
-		CPUUsagePercent:          25.5,
-		CPUCores:                 4,
-		MemoryTotalBytes:         8589934592,
-		MemoryUsedBytes:          4294967296,
-		MemoryAvailableBytes:     4294967296,
-		MemoryUsedPercent:        50.0,
-		NetworkTotalRxBytes:      1048576,
-		NetworkTotalTxBytes:      2097152,
-		NetworkActiveConnections: 42,
-		NetworkInterfacesCount:   5,
-		VPNActiveConnections:     3,
-		VPNTotalPeers:            3,
-		VPNInterfacesCount:       2,
-		SystemUptimeSeconds:      12345,
-		SystemLoadAvg1m:          1.25,
-		SystemLoadAvg5m:          0.85,
-		SystemLoadAvg15m:         0.42,
-		SystemProcesses:          200,
+		Time:    time.Now(),
+		AgentID: "test-agent",
+		CPU: CPUMetrics{
+			UsagePercent: 25.5,
+			Cores:        4,
+		},
+		Memory: MemoryMetrics{
+			TotalBytes:     8589934592,
+			UsedBytes:      4294967296,
+			AvailableBytes: 4294967296,
+			UsedPercent:    50.0,
+		},
+		NetworkTotal: NetworkTotalMetrics{
+			TotalRxBytes:      1048576,
+			TotalTxBytes:      2097152,
+			ActiveConnections: 42,
+			InterfacesCount:   5,
+		},
+		VPN: VPNMetrics{
+			ActiveConnections: 3,
+			TotalPeers:        3,
+			InterfacesCount:   2,
+		},
+		LoadAverage: LoadAverageMetrics{
+			LoadAvg1m:  1.25,
+			LoadAvg5m:  0.85,
+			LoadAvg15m: 0.42,
+		},
+		UptimeSeconds:   12345,
+		SystemProcesses: 200,
 	}
 
 	// Expect the insert query with all 20 parameters
 	mock.ExpectExec(`INSERT INTO system_metrics_timeseries`).
 		WithArgs(
-			metric.Time, metric.AgentID, metric.CPUUsagePercent, metric.CPUCores,
-			metric.MemoryTotalBytes, metric.MemoryUsedBytes, metric.MemoryAvailableBytes, metric.MemoryUsedPercent,
-			metric.NetworkTotalRxBytes, metric.NetworkTotalTxBytes, metric.NetworkActiveConnections, metric.NetworkInterfacesCount,
-			metric.VPNActiveConnections, metric.VPNTotalPeers, metric.VPNInterfacesCount,
-			metric.SystemUptimeSeconds, metric.SystemLoadAvg1m, metric.SystemLoadAvg5m, metric.SystemLoadAvg15m, metric.SystemProcesses,
+			metric.Time, metric.AgentID, metric.CPU.UsagePercent, metric.CPU.Cores,
+			metric.Memory.TotalBytes, metric.Memory.UsedBytes, metric.Memory.AvailableBytes, metric.Memory.UsedPercent,
+			metric.NetworkTotal.TotalRxBytes, metric.NetworkTotal.TotalTxBytes, metric.NetworkTotal.ActiveConnections, metric.NetworkTotal.InterfacesCount,
+			metric.VPN.ActiveConnections, metric.VPN.TotalPeers, metric.VPN.InterfacesCount,
+			metric.UptimeSeconds, metric.LoadAverage.LoadAvg1m, metric.LoadAverage.LoadAvg5m, metric.LoadAverage.LoadAvg15m, metric.SystemProcesses,
 		).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 

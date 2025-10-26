@@ -1,0 +1,402 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+)
+
+// HistoricalMetricPoint represents a single historical data point
+type HistoricalMetricPoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	Value     float64   `json:"value"`
+}
+
+// ServerMetricsHistoryResponse represents historical server metrics
+type ServerMetricsHistoryResponse struct {
+	Timestamp       time.Time                `json:"timestamp"`
+	Data            []ServerHistoricalMetric `json:"data"`
+	Count           int                      `json:"count"`
+	IntervalSeconds int                      `json:"interval_seconds"`
+	Source          string                   `json:"source"`
+}
+
+// ServerHistoricalMetric represents a single server metric snapshot
+type ServerHistoricalMetric struct {
+	Timestamp          time.Time `json:"timestamp"`
+	CPUUsagePercent    float64   `json:"cpu_usage_percent"`
+	MemoryUsagePercent float64   `json:"memory_usage_percent"`
+}
+
+// VPNMetricsHistoryResponse represents historical VPN metrics
+type VPNMetricsHistoryResponse struct {
+	Timestamp       time.Time             `json:"timestamp"`
+	Data            []VPNHistoricalMetric `json:"data"`
+	Count           int                   `json:"count"`
+	IntervalSeconds int                   `json:"interval_seconds"`
+	Source          string                `json:"source"`
+}
+
+// VPNHistoricalMetric represents a single VPN metric snapshot
+type VPNHistoricalMetric struct {
+	Timestamp             time.Time `json:"timestamp"`
+	VPNLatencyMS          float64   `json:"vpn_latency_ms"`
+	VPNThroughputMBPerSec float64   `json:"vpn_throughput_mb_per_sec"`
+}
+
+// handleServerMetricsHistory returns historical server metrics (CPU, Memory)
+func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWriter, r *http.Request) {
+	// Get limit from query parameter (default 30)
+	limitStr := r.URL.Query().Get("limit")
+	limit := 30
+	if limitStr != "" {
+		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
+			log.Printf("Warning: Failed to parse parameter: %v", err)
+		}
+	}
+
+	// Validate limit
+	if limit < 1 || limit > 200 {
+		http.Error(w, "limit must be between 1 and 200", http.StatusBadRequest)
+		return
+	}
+
+	if h.gateway.dbManager == nil {
+		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Get historical server metrics from database
+	query := `
+		SELECT timestamp, cpu_usage_percent, memory_usage_percent
+		FROM server_metrics_timeseries
+		WHERE server_id = $1
+		ORDER BY timestamp DESC
+		LIMIT $2`
+
+	serverID := "privycs-server" // Default server ID
+	rows, err := h.gateway.dbManager.GetDB().Query(query, serverID, limit)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to query server metrics history: %v", err), http.StatusInternalServerError)
+		return
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
+
+	var metrics []ServerHistoricalMetric
+	for rows.Next() {
+		var metric ServerHistoricalMetric
+		if err := rows.Scan(&metric.Timestamp, &metric.CPUUsagePercent, &metric.MemoryUsagePercent); err != nil {
+			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
+			return
+		}
+		metrics = append(metrics, metric)
+	}
+
+	if err := rows.Err(); err != nil {
+		http.Error(w, fmt.Sprintf("Row iteration error: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	// Reverse to get chronological order (oldest first)
+	for i, j := 0, len(metrics)-1; i < j; i, j = i+1, j-1 {
+		metrics[i], metrics[j] = metrics[j], metrics[i]
+	}
+
+	response := ServerMetricsHistoryResponse{
+		Timestamp:       time.Now(),
+		Data:            metrics,
+		Count:           len(metrics),
+		IntervalSeconds: 2, // Agent writes every 2 seconds
+		Source:          "database_historical",
+	}
+
+	h.sendJSON(w, response)
+}
+
+// handleVPNMetricsHistory returns historical VPN metrics (Latency, Bandwidth)
+func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, r *http.Request) {
+	// Get limit from query parameter (default 30)
+	limitStr := r.URL.Query().Get("limit")
+	limit := 30
+	if limitStr != "" {
+		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
+			log.Printf("Warning: Failed to parse parameter: %v", err)
+		}
+	}
+
+	// Validate limit
+	if limit < 1 || limit > 200 {
+		http.Error(w, "limit must be between 1 and 200", http.StatusBadRequest)
+		return
+	}
+
+	if h.gateway.dbManager == nil {
+		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	// Get historical VPN metrics from wireguard_metrics_timeseries table
+	// Aggregate by time bucket to get average latency (excluding zeros) and total throughput
+	query := `
+		SELECT
+			time,
+			AVG(CASE WHEN latency_ms > 0 THEN latency_ms ELSE NULL END) as avg_latency,
+			SUM(rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) as total_throughput_bytes
+		FROM wireguard_metrics_timeseries
+		WHERE agent_id = $1
+		GROUP BY time
+		ORDER BY time DESC
+		LIMIT $2`
+
+	agentID := "agent-privycs-dev" // Default agent ID
+	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to query VPN metrics history: %v", err), http.StatusInternalServerError)
+		return
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
+
+	var metrics []VPNHistoricalMetric
+	for rows.Next() {
+		var metric VPNHistoricalMetric
+		var latencyMS *float64 // Nullable for cases where all values are 0
+		var throughputBytes *float64
+		if err := rows.Scan(&metric.Timestamp, &latencyMS, &throughputBytes); err != nil {
+			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		// Handle nullable latency (AVG returns NULL when all values filtered out)
+		if latencyMS != nil {
+			metric.VPNLatencyMS = *latencyMS
+		} else {
+			metric.VPNLatencyMS = 0
+		}
+
+		// Handle nullable throughput
+		if throughputBytes != nil {
+			// Convert bytes per second to megabytes per second
+			metric.VPNThroughputMBPerSec = *throughputBytes / (1024 * 1024)
+		} else {
+			metric.VPNThroughputMBPerSec = 0
+		}
+
+		metrics = append(metrics, metric)
+	}
+
+	if err := rows.Err(); err != nil {
+		http.Error(w, fmt.Sprintf("Row iteration error: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	// Reverse to get chronological order (oldest first)
+	for i, j := 0, len(metrics)-1; i < j; i, j = i+1, j-1 {
+		metrics[i], metrics[j] = metrics[j], metrics[i]
+	}
+
+	response := VPNMetricsHistoryResponse{
+		Timestamp:       time.Now(),
+		Data:            metrics,
+		Count:           len(metrics),
+		IntervalSeconds: 2, // Agent writes every 2 seconds
+		Source:          "database_historical",
+	}
+
+	h.sendJSON(w, response)
+}
+
+// BandwidthResponse represents bandwidth metrics response
+type BandwidthResponse struct {
+	Timestamp          time.Time `json:"timestamp"`
+	TotalBandwidthMbps float64   `json:"total_bandwidth_mbps"`
+	Source             string    `json:"source"`
+}
+
+// BandwidthHistoryResponse represents historical bandwidth data
+type BandwidthHistoryResponse struct {
+	Timestamp time.Time                  `json:"timestamp"`
+	Data      []BandwidthHistoricalPoint `json:"data"`
+	Count     int                        `json:"count"`
+	Source    string                     `json:"source"`
+}
+
+// BandwidthHistoricalPoint represents a single bandwidth data point
+type BandwidthHistoricalPoint struct {
+	Timestamp     time.Time `json:"timestamp"`
+	BandwidthMbps float64   `json:"bandwidth_mbps"`
+}
+
+// handleCurrentBandwidth returns current total bandwidth across all agents
+func (h *AgentMetricsAPIHandler) handleCurrentBandwidth(w http.ResponseWriter, r *http.Request) {
+	if h.gateway.dbManager == nil {
+		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	vpnMetrics, err := h.gateway.dbManager.GetVPNAggregatedMetrics()
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to get bandwidth: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	response := BandwidthResponse{
+		Timestamp:          time.Now(),
+		TotalBandwidthMbps: vpnMetrics.BandwidthMbps,
+		Source:             "database_aggregated",
+	}
+
+	h.sendJSON(w, response)
+}
+
+// handleBandwidthHistory returns historical bandwidth data
+func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r *http.Request) {
+	limitStr := r.URL.Query().Get("limit")
+	limit := 30
+	if limitStr != "" {
+		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
+			log.Printf("Warning: Failed to parse parameter: %v", err)
+		}
+	}
+
+	if limit < 1 || limit > 200 {
+		http.Error(w, "limit must be between 1 and 200", http.StatusBadRequest)
+		return
+	}
+
+	if h.gateway.dbManager == nil {
+		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	query := `
+		SELECT
+			time,
+			SUM(rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) / (1024.0 * 1024.0 * 8.0) as bandwidth_mbps
+		FROM wireguard_metrics_timeseries
+		GROUP BY time
+		ORDER BY time DESC
+		LIMIT $1`
+
+	rows, err := h.gateway.dbManager.GetDB().Query(query, limit)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to query bandwidth history: %v", err), http.StatusInternalServerError)
+		return
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
+
+	var dataPoints []BandwidthHistoricalPoint
+	for rows.Next() {
+		var point BandwidthHistoricalPoint
+		if err := rows.Scan(&point.Timestamp, &point.BandwidthMbps); err != nil {
+			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
+			return
+		}
+		dataPoints = append(dataPoints, point)
+	}
+
+	if err := rows.Err(); err != nil {
+		http.Error(w, fmt.Sprintf("Row iteration error: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	// Reverse chronological order
+	for i, j := 0, len(dataPoints)-1; i < j; i, j = i+1, j-1 {
+		dataPoints[i], dataPoints[j] = dataPoints[j], dataPoints[i]
+	}
+
+	response := BandwidthHistoryResponse{
+		Timestamp: time.Now(),
+		Data:      dataPoints,
+		Count:     len(dataPoints),
+		Source:    "database_historical",
+	}
+
+	h.sendJSON(w, response)
+}
+
+// ConnectedClientsHistoryResponse represents historical connected clients data
+type ConnectedClientsHistoryResponse struct {
+	Timestamp time.Time                      `json:"timestamp"`
+	Data      []ConnectedClientsHistoryPoint `json:"data"`
+	Count     int                            `json:"count"`
+	Range     string                         `json:"range"`
+	Source    string                         `json:"source"`
+}
+
+// ConnectedClientsHistoryPoint represents a single connected clients data point
+type ConnectedClientsHistoryPoint struct {
+	Timestamp        time.Time `json:"timestamp"`
+	ConnectedClients int       `json:"connected_clients"`
+}
+
+// handleConnectedClientsHistory returns historical connected clients data
+func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWriter, r *http.Request) {
+	if h.gateway.dbManager == nil {
+		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	query := `
+		SELECT
+			time,
+			SUM(connected_peers) as total_connected_clients
+		FROM wireguard_metrics_timeseries
+		WHERE time >= NOW() - INTERVAL '1 hour'
+		GROUP BY time
+		ORDER BY time DESC
+		LIMIT 60`
+
+	rows, err := h.gateway.dbManager.GetDB().Query(query)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to query connected clients history: %v", err), http.StatusInternalServerError)
+		return
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
+
+	var dataPoints []ConnectedClientsHistoryPoint
+	for rows.Next() {
+		var point ConnectedClientsHistoryPoint
+		if err := rows.Scan(&point.Timestamp, &point.ConnectedClients); err != nil {
+			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
+			return
+		}
+		dataPoints = append(dataPoints, point)
+	}
+
+	if err := rows.Err(); err != nil {
+		http.Error(w, fmt.Sprintf("Row iteration error: %v", err), http.StatusInternalServerError)
+		return
+	}
+
+	// Reverse chronological order
+	for i, j := 0, len(dataPoints)-1; i < j; i, j = i+1, j-1 {
+		dataPoints[i], dataPoints[j] = dataPoints[j], dataPoints[i]
+	}
+
+	response := ConnectedClientsHistoryResponse{
+		Timestamp: time.Now(),
+		Data:      dataPoints,
+		Count:     len(dataPoints),
+		Range:     "1h",
+		Source:    "database_historical",
+	}
+
+	h.sendJSON(w, response)
+}

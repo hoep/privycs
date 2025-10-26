@@ -153,138 +153,111 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handleDriftDetected handles drift_detected messages from agent via WebSocket
-func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage) {
-	moduleName, _ := msg.Data["module_name"].(string)
-	detectedAt, _ := msg.Data["detected_at"].(string)
-	driftItemsRaw, _ := msg.Data["drift_items"].([]interface{})
+// sendAgentCommand sends a command to an agent and returns response channel
+func (g *Gateway) sendAgentCommand(agent *AgentConnection, messageType string, data map[string]interface{}) (chan *GatewayMessage, string, error) {
+	requestID := fmt.Sprintf("%s-%d", messageType, time.Now().UnixNano())
+	data["request_id"] = requestID
 
-	if moduleName == "" {
-		log.Printf("ERROR: drift_detected message missing module_name from agent %s", agent.ID)
-		return
+	responseChan := make(chan *GatewayMessage, 1)
+
+	g.pendingCommandsMutex.Lock()
+	g.pendingCommands[requestID] = responseChan
+	g.pendingCommandsMutex.Unlock()
+
+	msg := GatewayMessage{
+		Type: messageType,
+		Data: data,
 	}
 
-	log.Printf("[INFO] Received drift detection report from agent %s for module %s with %d item(s)", agent.ID, moduleName, len(driftItemsRaw))
-
-	// Convert drift items
-	var driftItems []DriftItemType
-	for _, item := range driftItemsRaw {
-		if itemMap, ok := item.(map[string]interface{}); ok {
-			driftItems = append(driftItems, DriftItemType{
-				DriftType:     getString(itemMap, "drift_type"),
-				ResourceType:  getString(itemMap, "resource_type"),
-				ResourcePath:  getString(itemMap, "resource_path"),
-				ExpectedValue: itemMap["expected_value"],
-				ActualValue:   itemMap["actual_value"],
-			})
-		}
+	if err := agent.Conn.WriteJSON(msg); err != nil {
+		g.pendingCommandsMutex.Lock()
+		delete(g.pendingCommands, requestID)
+		g.pendingCommandsMutex.Unlock()
+		close(responseChan)
+		return nil, "", err
 	}
 
-	db := g.dbManager.GetDB()
-
-	// First, mark all unresolved drifts for this agent/module as potentially resolved
-	_, err := db.Exec(`
-		UPDATE agent_config_drift
-		SET status = 'checking'
-		WHERE agent_id = $1 AND module_name = $2 AND resolved_at IS NULL`,
-		agent.ID, moduleName,
-	)
-	if err != nil {
-		log.Printf("WARNING: Failed to mark drifts for checking: %v", err)
-	}
-
-	// Upsert drift items into database (avoid duplicates using partial unique index)
-	for _, item := range driftItems {
-		expectedJSON, _ := json.Marshal(item.ExpectedValue)
-		actualJSON, _ := json.Marshal(item.ActualValue)
-
-		// First try to update existing unresolved drift
-		result, err := db.Exec(`
-			UPDATE agent_config_drift
-			SET expected_value = $6,
-			    actual_value = $7,
-			    detected_at = $8,
-			    status = 'active'
-			WHERE agent_id = $1
-			  AND module_name = $2
-			  AND drift_type = $3
-			  AND resource_type = $4
-			  AND resource_path = $5
-			  AND resolved_at IS NULL`,
-			agent.ID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
-			expectedJSON, actualJSON, detectedAt,
-		)
-
-		if err != nil {
-			log.Printf("ERROR: Failed to update drift item: %v", err)
-			continue
-		}
-
-		// If no row was updated, insert a new one
-		rowsAffected, _ := result.RowsAffected()
-		if rowsAffected == 0 {
-			_, err = db.Exec(`
-				INSERT INTO agent_config_drift
-				(agent_id, module_name, drift_type, resource_type, resource_path,
-				 expected_value, actual_value, detected_at, resolved_at, status)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, 'active')`,
-				agent.ID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
-				expectedJSON, actualJSON, detectedAt,
-			)
-
-			if err != nil {
-				log.Printf("ERROR: Failed to insert drift item: %v", err)
-			}
-		}
-	}
-
-	// Mark drifts that are no longer present as resolved (were marked 'checking' but not updated to 'active')
-	result, err := db.Exec(`
-		UPDATE agent_config_drift
-		SET resolved_at = NOW(),
-		    resolution = 'auto_resolved',
-		    status = 'resolved'
-		WHERE agent_id = $1 AND module_name = $2 AND status = 'checking'`,
-		agent.ID, moduleName,
-	)
-	if err != nil {
-		log.Printf("WARNING: Failed to resolve drifts: %v", err)
-	} else {
-		if rowsAffected, _ := result.RowsAffected(); rowsAffected > 0 {
-			log.Printf("[INFO] Auto-resolved %d drift(s) for agent %s", rowsAffected, agent.ID)
-		}
-	}
-
-	// Update module status if drift detected
-	if len(driftItems) > 0 {
-		_, _ = db.Exec(`
-			UPDATE agent_config_modules
-			SET status = 'drift_detected',
-			    last_drift_check = NOW()
-			WHERE agent_id = $1 AND module_name = $2`,
-			agent.ID, moduleName,
-		)
-
-		log.Printf("[SUCCESS] Recorded %d firewall drift item(s) for agent %s", len(driftItems), agent.ID)
-	}
+	return responseChan, requestID, nil
 }
 
-// getString safely gets a string from a map
-func getString(m map[string]interface{}, key string) string {
-	if val, ok := m[key].(string); ok {
-		return val
-	}
-	return ""
-}
-
-// DriftItemType represents a drift item
-type DriftItemType struct {
-	DriftType     string
-	ResourceType  string
-	ResourcePath  string
-	ExpectedValue interface{}
-	ActualValue   interface{}
+// cleanupPendingCommand removes pending command and closes response channel
+func (g *Gateway) cleanupPendingCommand(requestID string, responseChan chan *GatewayMessage) {
+	g.pendingCommandsMutex.Lock()
+	delete(g.pendingCommands, requestID)
+	g.pendingCommandsMutex.Unlock()
+	close(responseChan)
 }
 
 // handleGetActiveFirewallRules sends request to agent to get current iptables rules
+func (g *Gateway) handleGetActiveFirewallRules(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		return
+	}
+
+	responseChan, requestID, err := g.sendAgentCommand(agent, "get_active_firewall_rules", map[string]interface{}{})
+	if err != nil {
+		log.Printf("ERROR: Failed to send get_active_firewall_rules request to agent %s: %v", agentID, err)
+		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		return
+	}
+	defer g.cleanupPendingCommand(requestID, responseChan)
+
+	select {
+	case response := <-responseChan:
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, response.Data)
+	case <-time.After(10 * time.Second):
+		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
+	}
+}
+
+// handleRemoveActiveFirewallRule sends request to agent to remove an iptables rule
+func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	var req struct {
+		Command string                 `json:"command"`
+		Rule    map[string]interface{} `json:"rule"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		return
+	}
+
+	responseChan, requestID, err := g.sendAgentCommand(agent, "remove_firewall_rule", map[string]interface{}{
+		"command": req.Command,
+		"rule":    req.Rule,
+	})
+	if err != nil {
+		log.Printf("ERROR: Failed to send remove_firewall_rule request to agent %s: %v", agentID, err)
+		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		return
+	}
+	defer g.cleanupPendingCommand(requestID, responseChan)
+
+	select {
+	case response := <-responseChan:
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, response.Data)
+	case <-time.After(10 * time.Second):
+		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
+	}
 }

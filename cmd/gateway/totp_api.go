@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"strings"
 
 	"github.com/gorilla/mux"
 )
@@ -172,9 +171,17 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 	api.respondJSON(w, response)
 }
 
+// sendTOTPResponse sends a TOTP response as JSON
+func (api *TOTPApi) sendTOTPResponse(w http.ResponseWriter, success bool, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	api.respondJSON(w, TOTPResponse{
+		Success: success,
+		Message: message,
+	})
+}
+
 // VerifyTOTP verifies the initial TOTP setup
 func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
-	// Get user claims from context
 	claims, ok := api.getUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
@@ -182,9 +189,6 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := claims.UserID
-
-	// Parse request
 	var req TOTPVerifyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode TOTP verify request: %v", err)
@@ -193,37 +197,23 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Code == "" {
-		w.Header().Set("Content-Type", "application/json")
-		api.respondJSON(w, TOTPResponse{
-			Success: false,
-			Message: "TOTP code is required",
-		})
+		api.sendTOTPResponse(w, false, "TOTP code is required")
 		return
 	}
 
-	// Verify TOTP code
-	valid, err := api.totpService.VerifyTOTPSetup(userID, req.Code)
+	valid, err := api.totpService.VerifyTOTPSetup(claims.UserID, req.Code)
 	if err != nil {
-		log.Printf("ERROR: Failed to verify TOTP setup for user %s: %v", userID, err)
+		log.Printf("ERROR: Failed to verify TOTP setup for user %s: %v", claims.UserID, err)
 		http.Error(w, "Failed to verify TOTP", http.StatusInternalServerError)
 		return
 	}
 
 	if valid {
-		log.Printf("TOTP setup verified successfully for user %s", userID)
-		response := TOTPResponse{
-			Success: true,
-			Message: "TOTP setup verified successfully. Two-factor authentication is now enabled.",
-		}
-		w.Header().Set("Content-Type", "application/json")
-		api.respondJSON(w, response)
+		log.Printf("TOTP setup verified successfully for user %s", claims.UserID)
+		api.sendTOTPResponse(w, true, "TOTP setup verified successfully. Two-factor authentication is now enabled.")
 	} else {
-		log.Printf("Invalid TOTP code provided by user %s during setup", userID)
-		w.Header().Set("Content-Type", "application/json")
-		api.respondJSON(w, TOTPResponse{
-			Success: false,
-			Message: "Invalid TOTP code. Please check your authenticator app and try again.",
-		})
+		log.Printf("Invalid TOTP code provided by user %s during setup", claims.UserID)
+		api.sendTOTPResponse(w, false, "Invalid TOTP code. Please check your authenticator app and try again.")
 	}
 }
 

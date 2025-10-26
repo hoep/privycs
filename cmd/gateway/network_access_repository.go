@@ -460,36 +460,6 @@ func (r *NetworkAccessRepository) DeactivateNetworkAccess(ctx context.Context, a
 }
 
 // Helper functions
-
-func contains(slice []string, item string) bool {
-	for _, s := range slice {
-		if s == item {
-			return true
-		}
-	}
-	return false
-}
-
-func int64ArrayToIntArray(int64Arr pq.Int64Array) []int {
-	intArr := make([]int, len(int64Arr))
-	for i, v := range int64Arr {
-		intArr[i] = int(v)
-	}
-	return intArr
-}
-
-func stringArrayToIntArray(strArr pq.StringArray) []int {
-	intArr := make([]int, len(strArr))
-	for i, v := range strArr {
-		// Note: This assumes the string array contains valid integers
-		// In production, add proper error handling
-		if _, err := fmt.Sscanf(v, "%d", &intArr[i]); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
-		}
-	}
-	return intArr
-}
-
 // ListAllNetworkAccess lists all network access grants across all users
 func (r *NetworkAccessRepository) ListAllNetworkAccess(ctx context.Context) ([]UserNetworkAccess, error) {
 	query := `
@@ -546,7 +516,6 @@ func (r *NetworkAccessRepository) ListAllNetworkAccess(ctx context.Context) ([]U
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("error iterating network access grants: %w", err)
 	}
-
 	return grants, nil
 }
 
@@ -562,7 +531,6 @@ func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[strin
 		WHERE is_active = true
 		ORDER BY network_name ASC
 	`
-
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query networks: %w", err)
@@ -572,7 +540,6 @@ func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[strin
 			log.Printf("Warning: Failed to close rows: %v", err)
 		}
 	}()
-
 	var networks []map[string]interface{}
 	for rows.Next() {
 		var id string
@@ -582,7 +549,6 @@ func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[strin
 		var vlanID sql.NullInt64
 		var isActive bool
 		var createdAt, updatedAt time.Time
-
 		err := rows.Scan(
 			&id,
 			&networkName,
@@ -599,7 +565,6 @@ func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[strin
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan network: %w", err)
 		}
-
 		// Build network map
 		network := map[string]interface{}{
 			"id":           id,
@@ -613,7 +578,6 @@ func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[strin
 			"created_at":   createdAt,
 			"updated_at":   updatedAt,
 		}
-
 		// Add optional fields
 		if location.Valid {
 			network["location"] = location.String
@@ -627,13 +591,10 @@ func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[strin
 		if len(tags) > 0 {
 			network["tags"] = []string(tags)
 		}
-
 		networks = append(networks, network)
 	}
-
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("error iterating networks: %w", err)
 	}
-
 	return networks, nil
 }

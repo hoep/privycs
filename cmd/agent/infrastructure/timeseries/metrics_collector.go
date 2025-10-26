@@ -3,6 +3,7 @@ package timeseries
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -54,27 +55,53 @@ type NetworkMetric struct {
 }
 
 // SystemMetric represents a timestamped system-wide measurement
+// CPUMetrics holds CPU-related metrics
+type CPUMetrics struct {
+	UsagePercent float64
+	Cores        int
+}
+
+// MemoryMetrics holds memory-related metrics
+type MemoryMetrics struct {
+	TotalBytes     int64
+	UsedBytes      int64
+	AvailableBytes int64
+	UsedPercent    float64
+}
+
+// NetworkTotalMetrics holds network totals
+type NetworkTotalMetrics struct {
+	TotalRxBytes      int64
+	TotalTxBytes      int64
+	ActiveConnections int
+	InterfacesCount   int
+}
+
+// VPNMetrics holds VPN-related metrics
+type VPNMetrics struct {
+	ActiveConnections int
+	TotalPeers        int
+	InterfacesCount   int
+}
+
+// LoadAverageMetrics holds system load averages
+type LoadAverageMetrics struct {
+	LoadAvg1m  float64
+	LoadAvg5m  float64
+	LoadAvg15m float64
+}
+
+// SystemMetric holds aggregated system metrics
 type SystemMetric struct {
-	Time                     time.Time
-	AgentID                  string
-	CPUUsagePercent          float64
-	CPUCores                 int
-	MemoryTotalBytes         int64
-	MemoryUsedBytes          int64
-	MemoryAvailableBytes     int64
-	MemoryUsedPercent        float64
-	NetworkTotalRxBytes      int64
-	NetworkTotalTxBytes      int64
-	NetworkActiveConnections int
-	NetworkInterfacesCount   int
-	VPNActiveConnections     int
-	VPNTotalPeers            int
-	VPNInterfacesCount       int
-	SystemUptimeSeconds      int
-	SystemLoadAvg1m          float64
-	SystemLoadAvg5m          float64
-	SystemLoadAvg15m         float64
-	SystemProcesses          int
+	Time            time.Time
+	AgentID         string
+	CPU             CPUMetrics
+	Memory          MemoryMetrics
+	NetworkTotal    NetworkTotalMetrics
+	VPN             VPNMetrics
+	LoadAverage     LoadAverageMetrics
+	UptimeSeconds   int
+	SystemProcesses int
 }
 
 // NewMetricsCollector creates a new time-series metrics collector
@@ -159,11 +186,48 @@ func (mc *MetricsCollector) collectAndStore() error {
 	return nil
 }
 
+// getInterfaceStatus returns the operational status of a network interface
+func getInterfaceStatus(interfaceName string) string {
+	if err := security.ValidateCommand("sh"); err != nil {
+		return "down"
+	}
+	statusShellCmd := fmt.Sprintf("cat /sys/class/net/%s/operstate 2>/dev/null || echo unknown", interfaceName)
+	statusArgs := []string{"-c", statusShellCmd}
+	if err := security.ValidateArguments(statusArgs); err != nil {
+		return "down"
+	}
+	statusCmd := exec.Command("sh", statusArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if statusOut, err := statusCmd.Output(); err == nil {
+		if strings.TrimSpace(string(statusOut)) == "up" {
+			return "up"
+		}
+	}
+	return "down"
+}
+
+// getInterfaceSpeed returns the speed in Mbps for a network interface
+func getInterfaceSpeed(interfaceName string) int {
+	if err := security.ValidateCommand("sh"); err != nil {
+		return 0
+	}
+	speedShellCmd := fmt.Sprintf("cat /sys/class/net/%s/speed 2>/dev/null || echo 0", interfaceName)
+	speedArgs := []string{"-c", speedShellCmd}
+	if err := security.ValidateArguments(speedArgs); err != nil {
+		return 0
+	}
+	speedCmd := exec.Command("sh", speedArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	if speedOut, err := speedCmd.Output(); err == nil {
+		if s, err := strconv.Atoi(strings.TrimSpace(string(speedOut))); err == nil {
+			return s
+		}
+	}
+	return 0
+}
+
 // collectNetworkMetrics collects current network interface metrics
 func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]NetworkMetric, error) {
 	var metrics []NetworkMetric
 
-	// Read network interfaces from /proc/net/dev
 	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | tail -n +3")
 	output, err := cmd.Output()
 	if err != nil {
@@ -178,7 +242,6 @@ func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]Networ
 		}
 
 		interfaceName := strings.TrimSuffix(fields[0], ":")
-		// Skip loopback
 		if interfaceName == "lo" {
 			continue
 		}
@@ -188,37 +251,7 @@ func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]Networ
 		txBytes, _ := strconv.ParseInt(fields[9], 10, 64)
 		txPackets, _ := strconv.ParseInt(fields[10], 10, 64)
 
-		// Get interface status
-		status := "down"
-		if err := security.ValidateCommand("sh"); err == nil {
-			statusShellCmd := fmt.Sprintf("cat /sys/class/net/%s/operstate 2>/dev/null || echo unknown", interfaceName)
-			statusArgs := []string{"-c", statusShellCmd}
-			if err := security.ValidateArguments(statusArgs); err == nil {
-				statusCmd := exec.Command("sh", statusArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-				if statusOut, err := statusCmd.Output(); err == nil {
-					if strings.TrimSpace(string(statusOut)) == "up" {
-						status = "up"
-					}
-				}
-			}
-		}
-
-		// Get interface speed
-		speedMbps := 0
-		if err := security.ValidateCommand("sh"); err == nil {
-			speedShellCmd := fmt.Sprintf("cat /sys/class/net/%s/speed 2>/dev/null || echo 0", interfaceName)
-			speedArgs := []string{"-c", speedShellCmd}
-			if err := security.ValidateArguments(speedArgs); err == nil {
-				speedCmd := exec.Command("sh", speedArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-				if speedOut, err := speedCmd.Output(); err == nil {
-					if s, err := strconv.Atoi(strings.TrimSpace(string(speedOut))); err == nil {
-						speedMbps = s
-					}
-				}
-			}
-		}
-
-		metric := NetworkMetric{
+		metrics = append(metrics, NetworkMetric{
 			Time:               timestamp,
 			AgentID:            mc.agentID,
 			InterfaceName:      interfaceName,
@@ -226,12 +259,10 @@ func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]Networ
 			TxBytes:            txBytes,
 			RxPackets:          rxPackets,
 			TxPackets:          txPackets,
-			InterfaceStatus:    status,
-			InterfaceSpeedMbps: speedMbps,
+			InterfaceStatus:    getInterfaceStatus(interfaceName),
+			InterfaceSpeedMbps: getInterfaceSpeed(interfaceName),
 			SystemUptime:       mc.getSystemUptimeSeconds(),
-		}
-
-		metrics = append(metrics, metric)
+		})
 	}
 
 	return metrics, nil
@@ -239,39 +270,49 @@ func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]Networ
 
 // collectSystemMetrics collects system-wide metrics
 func (mc *MetricsCollector) collectSystemMetrics(timestamp time.Time) (SystemMetric, error) {
-	metric := SystemMetric{
+	memTotal := mc.getTotalMemory()
+	memAvail := mc.getAvailableMemory()
+	memUsed := memTotal - memAvail
+	var memUsedPercent float64
+	if memTotal > 0 {
+		memUsedPercent = float64(memUsed) / float64(memTotal) * 100.0
+	}
+
+	rxBytes, txBytes := mc.getTotalNetworkBytes()
+	loadAvg1, loadAvg5, loadAvg15 := mc.getLoadAverages()
+
+	return SystemMetric{
 		Time:    timestamp,
 		AgentID: mc.agentID,
-	}
-
-	// CPU usage
-	metric.CPUUsagePercent = mc.getCPUUsage()
-	metric.CPUCores = mc.getCPUCores()
-
-	// Memory metrics
-	metric.MemoryTotalBytes = mc.getTotalMemory()
-	metric.MemoryAvailableBytes = mc.getAvailableMemory()
-	metric.MemoryUsedBytes = metric.MemoryTotalBytes - metric.MemoryAvailableBytes
-	if metric.MemoryTotalBytes > 0 {
-		metric.MemoryUsedPercent = float64(metric.MemoryUsedBytes) / float64(metric.MemoryTotalBytes) * 100.0
-	}
-
-	// Network totals
-	metric.NetworkTotalRxBytes, metric.NetworkTotalTxBytes = mc.getTotalNetworkBytes()
-	metric.NetworkActiveConnections = mc.getActiveConnections()
-	metric.NetworkInterfacesCount = mc.getNetworkInterfacesCount()
-
-	// VPN metrics
-	metric.VPNActiveConnections = mc.getVPNActiveConnections()
-	metric.VPNTotalPeers = mc.getVPNTotalPeers()
-	metric.VPNInterfacesCount = mc.getVPNInterfacesCount()
-
-	// System metrics
-	metric.SystemUptimeSeconds = mc.getSystemUptimeSeconds()
-	metric.SystemLoadAvg1m, metric.SystemLoadAvg5m, metric.SystemLoadAvg15m = mc.getLoadAverages()
-	metric.SystemProcesses = mc.getProcessCount()
-
-	return metric, nil
+		CPU: CPUMetrics{
+			UsagePercent: mc.getCPUUsage(),
+			Cores:        mc.getCPUCores(),
+		},
+		Memory: MemoryMetrics{
+			TotalBytes:     memTotal,
+			UsedBytes:      memUsed,
+			AvailableBytes: memAvail,
+			UsedPercent:    memUsedPercent,
+		},
+		NetworkTotal: NetworkTotalMetrics{
+			TotalRxBytes:      rxBytes,
+			TotalTxBytes:      txBytes,
+			ActiveConnections: mc.getActiveConnections(),
+			InterfacesCount:   mc.getNetworkInterfacesCount(),
+		},
+		VPN: VPNMetrics{
+			ActiveConnections: mc.getVPNActiveConnections(),
+			TotalPeers:        mc.getVPNTotalPeers(),
+			InterfacesCount:   mc.getVPNInterfacesCount(),
+		},
+		LoadAverage: LoadAverageMetrics{
+			LoadAvg1m:  loadAvg1,
+			LoadAvg5m:  loadAvg5,
+			LoadAvg15m: loadAvg15,
+		},
+		UptimeSeconds:   mc.getSystemUptimeSeconds(),
+		SystemProcesses: mc.getProcessCount(),
+	}, nil
 }
 
 // storeNetworkMetric stores a network metric in the database
@@ -343,11 +384,11 @@ func (mc *MetricsCollector) storeSystemMetric(metric SystemMetric) error {
 
 	_, err := mc.db.Exec(query,
 		metric.Time, metric.AgentID,
-		metric.CPUUsagePercent, metric.CPUCores,
-		metric.MemoryTotalBytes, metric.MemoryUsedBytes, metric.MemoryAvailableBytes, metric.MemoryUsedPercent,
-		metric.NetworkTotalRxBytes, metric.NetworkTotalTxBytes, metric.NetworkActiveConnections, metric.NetworkInterfacesCount,
-		metric.VPNActiveConnections, metric.VPNTotalPeers, metric.VPNInterfacesCount,
-		metric.SystemUptimeSeconds, metric.SystemLoadAvg1m, metric.SystemLoadAvg5m, metric.SystemLoadAvg15m, metric.SystemProcesses,
+		metric.CPU.UsagePercent, metric.CPU.Cores,
+		metric.Memory.TotalBytes, metric.Memory.UsedBytes, metric.Memory.AvailableBytes, metric.Memory.UsedPercent,
+		metric.NetworkTotal.TotalRxBytes, metric.NetworkTotal.TotalTxBytes, metric.NetworkTotal.ActiveConnections, metric.NetworkTotal.InterfacesCount,
+		metric.VPN.ActiveConnections, metric.VPN.TotalPeers, metric.VPN.InterfacesCount,
+		metric.UptimeSeconds, metric.LoadAverage.LoadAvg1m, metric.LoadAverage.LoadAvg5m, metric.LoadAverage.LoadAvg15m, metric.SystemProcesses,
 	)
 
 	return err
