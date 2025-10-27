@@ -251,6 +251,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Security Alerts'
     }
   },
+  // Analytics Center
+  {
+    path: '/analytics',
+    name: 'Analytics',
+    component: () => import('@/views/AnalyticsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Analytics'
+    }
+  },
   // Connectivity (Routing Architecture)
   {
     path: '/connectivity',

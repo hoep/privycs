@@ -1,0 +1,169 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/gorilla/mux"
+)
+
+// ============================================================================
+// SECURITY METRICS HTTP API ENDPOINTS (Gateway)
+// ============================================================================
+//
+// This file implements HTTP REST API endpoints for querying security metrics.
+//
+// ENDPOINTS:
+// GET /api/v1/security-metrics/latest/{agent_id}
+// GET /api/v1/security-metrics/history/{agent_id}
+// GET /api/v1/security-metrics/source-specific/{agent_id}/{source}
+//
+// COMPLIANCE: CLAUDE.md
+// - Parameterized queries
+// - Comprehensive error handling
+// - Proper HTTP status codes
+// - Max function complexity: <50 lines
+
+// RegisterSecurityMetricsRoutes registers security metrics API routes
+func (g *Gateway) RegisterSecurityMetricsRoutes(router *mux.Router) {
+	router.HandleFunc("/api/v1/security-metrics/latest/{agent_id}", g.handleGetLatestMetrics).Methods("GET")
+	router.HandleFunc("/api/v1/security-metrics/history/{agent_id}", g.handleGetMetricsHistory).Methods("GET")
+	router.HandleFunc("/api/v1/security-metrics/source-specific/{agent_id}/{source}", g.handleGetSourceSpecific).Methods("GET")
+
+	log.Printf("[INFO] Registered security metrics API routes")
+}
+
+// handleGetLatestMetrics returns the most recent metrics for an agent
+func (g *Gateway) handleGetLatestMetrics(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	// Optional source filter
+	source := r.URL.Query().Get("source") // "crowdsec" or "suricata"
+
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
+	metrics, err := repo.GetLatestCommonMetrics(ctx, agentID, source)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get latest metrics for %s: %v", agentID, err)
+		http.Error(w, "Failed to retrieve metrics", http.StatusInternalServerError)
+		return
+	}
+
+	if metrics == nil {
+		http.Error(w, "No metrics found", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(metrics)
+}
+
+// handleGetMetricsHistory returns metrics history within a time range
+func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	// Query parameters
+	source := r.URL.Query().Get("source")           // Optional: "crowdsec" or "suricata"
+	fromStr := r.URL.Query().Get("from")            // Required: RFC3339 timestamp
+	toStr := r.URL.Query().Get("to")                // Required: RFC3339 timestamp
+
+	if fromStr == "" || toStr == "" {
+		http.Error(w, "Missing required parameters: from, to", http.StatusBadRequest)
+		return
+	}
+
+	from, err := time.Parse(time.RFC3339, fromStr)
+	if err != nil {
+		http.Error(w, "Invalid 'from' timestamp format (use RFC3339)", http.StatusBadRequest)
+		return
+	}
+
+	to, err := time.Parse(time.RFC3339, toStr)
+	if err != nil {
+		http.Error(w, "Invalid 'to' timestamp format (use RFC3339)", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
+	history, err := repo.GetCommonMetricsHistory(ctx, agentID, source, from, to)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get metrics history for %s: %v", agentID, err)
+		http.Error(w, "Failed to retrieve metrics history", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"agent_id": agentID,
+		"source":   source,
+		"from":     from,
+		"to":       to,
+		"count":    len(history),
+		"metrics":  history,
+	})
+}
+
+// handleGetSourceSpecific returns source-specific metrics (full JSONB data)
+func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+	source := vars["source"]
+
+	// Validate source
+	if source != "crowdsec" && source != "suricata" {
+		http.Error(w, "Invalid source (must be 'crowdsec' or 'suricata')", http.StatusBadRequest)
+		return
+	}
+
+	// Query parameters
+	fromStr := r.URL.Query().Get("from") // Required
+	toStr := r.URL.Query().Get("to")     // Required
+
+	if fromStr == "" || toStr == "" {
+		http.Error(w, "Missing required parameters: from, to", http.StatusBadRequest)
+		return
+	}
+
+	from, err := time.Parse(time.RFC3339, fromStr)
+	if err != nil {
+		http.Error(w, "Invalid 'from' timestamp format (use RFC3339)", http.StatusBadRequest)
+		return
+	}
+
+	to, err := time.Parse(time.RFC3339, toStr)
+	if err != nil {
+		http.Error(w, "Invalid 'to' timestamp format (use RFC3339)", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
+	metrics, err := repo.GetSourceSpecificMetrics(ctx, agentID, source, from, to)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get source-specific metrics for %s/%s: %v", agentID, source, err)
+		http.Error(w, "Failed to retrieve source-specific metrics", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"agent_id": agentID,
+		"source":   source,
+		"from":     from,
+		"to":       to,
+		"count":    len(metrics),
+		"metrics":  metrics,
+	})
+}

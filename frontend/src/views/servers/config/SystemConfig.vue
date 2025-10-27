@@ -26,6 +26,215 @@
     </div>
 
     <div class="space-y-8">
+      <!-- Security Metrics Configuration -->
+      <div class="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl shadow-sm overflow-hidden">
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-emerald-200 dark:border-emerald-800 bg-white/50 dark:bg-gray-900/50">
+          <div class="flex items-center space-x-3">
+            <div class="p-2 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg">
+              <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+            </div>
+            <div>
+              <h4 class="text-base font-semibold text-gray-900 dark:text-white">
+                Security Metrics Collection
+              </h4>
+              <p class="text-xs text-gray-600 dark:text-gray-400">
+                Configure real-time security metrics collection interval
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Content -->
+        <div class="px-6 py-5 space-y-4">
+          <!-- Current Status -->
+          <div class="flex items-center justify-between p-4 bg-white dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
+            <div class="flex items-center space-x-3">
+              <div class="flex-shrink-0">
+                <div class="w-3 h-3 rounded-full animate-pulse"
+                     :class="securityMetricsConfig.enabled ? 'bg-green-500' : 'bg-gray-400'">
+                </div>
+              </div>
+              <div>
+                <div class="text-sm font-medium text-gray-900 dark:text-white">
+                  Collection Status
+                </div>
+                <div class="text-xs text-gray-500 dark:text-gray-400">
+                  {{ securityMetricsConfig.enabled ? 'Active' : 'Disabled' }} - Current interval: {{ securityMetricsConfig.interval_sec }}s
+                </div>
+              </div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input
+                v-model="securityMetricsConfig.enabled"
+                type="checkbox"
+                class="sr-only peer"
+              />
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 dark:peer-focus:ring-emerald-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-emerald-600"></div>
+            </label>
+          </div>
+
+          <!-- Interval Presets -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              Collection Interval
+            </label>
+            <div class="grid grid-cols-4 gap-3">
+              <!-- Real-Time -->
+              <button
+                @click="securityMetricsConfig.interval_sec = 5"
+                type="button"
+                :class="[
+                  'p-3 rounded-lg border-2 transition-all duration-200 text-left',
+                  securityMetricsConfig.interval_sec === 5
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-gray-800/50'
+                ]"
+              >
+                <div class="flex flex-col space-y-1">
+                  <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    Real-Time
+                  </div>
+                  <div class="text-xl font-bold text-gray-900 dark:text-white">
+                    5s
+                  </div>
+                  <div class="text-xs text-gray-600 dark:text-gray-400">
+                    High resolution
+                  </div>
+                </div>
+              </button>
+
+              <!-- Standard -->
+              <button
+                @click="securityMetricsConfig.interval_sec = 10"
+                type="button"
+                :class="[
+                  'p-3 rounded-lg border-2 transition-all duration-200 text-left',
+                  securityMetricsConfig.interval_sec === 10
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-gray-800/50'
+                ]"
+              >
+                <div class="flex flex-col space-y-1">
+                  <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    Standard
+                  </div>
+                  <div class="text-xl font-bold text-gray-900 dark:text-white">
+                    10s
+                  </div>
+                  <div class="text-xs text-gray-600 dark:text-gray-400">
+                    Balanced
+                  </div>
+                </div>
+              </button>
+
+              <!-- Efficient -->
+              <button
+                @click="securityMetricsConfig.interval_sec = 30"
+                type="button"
+                :class="[
+                  'p-3 rounded-lg border-2 transition-all duration-200 text-left',
+                  securityMetricsConfig.interval_sec === 30
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-gray-800/50'
+                ]"
+              >
+                <div class="flex flex-col space-y-1">
+                  <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    Efficient
+                  </div>
+                  <div class="text-xl font-bold text-gray-900 dark:text-white">
+                    30s
+                  </div>
+                  <div class="text-xs text-gray-600 dark:text-gray-400">
+                    Low overhead
+                  </div>
+                </div>
+              </button>
+
+              <!-- Conservative -->
+              <button
+                @click="securityMetricsConfig.interval_sec = 60"
+                type="button"
+                :class="[
+                  'p-3 rounded-lg border-2 transition-all duration-200 text-left',
+                  securityMetricsConfig.interval_sec === 60
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/40 shadow-md'
+                    : 'border-gray-200 dark:border-gray-700 hover:border-emerald-300 dark:hover:border-emerald-700 bg-white dark:bg-gray-800/50'
+                ]"
+              >
+                <div class="flex flex-col space-y-1">
+                  <div class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    Conservative
+                  </div>
+                  <div class="text-xl font-bold text-gray-900 dark:text-white">
+                    60s
+                  </div>
+                  <div class="text-xs text-gray-600 dark:text-gray-400">
+                    Minimal load
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Custom Interval -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Custom Interval (seconds)
+            </label>
+            <div class="flex items-center space-x-2">
+              <input
+                v-model.number="securityMetricsConfig.interval_sec"
+                type="number"
+                min="5"
+                max="300"
+                step="5"
+                class="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-sm text-gray-900 dark:text-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+              />
+              <span class="text-sm text-gray-500 dark:text-gray-400">
+                (5-300 seconds)
+              </span>
+            </div>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              Collection rate: ~{{ Math.round(3600 / securityMetricsConfig.interval_sec) }} records/hour per source
+            </p>
+          </div>
+
+          <!-- Info Box -->
+          <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+            <div class="flex items-start space-x-2">
+              <InformationCircleIcon class="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+              <div class="text-xs text-blue-800 dark:text-blue-300">
+                <strong>Note:</strong> Lower intervals provide better real-time visibility but increase database storage.
+                Recommended: 10s for production monitoring, 30-60s for long-term deployments.
+              </div>
+            </div>
+          </div>
+
+          <!-- Save Security Metrics Button -->
+          <div class="flex justify-end pt-2">
+            <button
+              @click="saveSecurityMetricsConfig"
+              :disabled="isSavingMetrics"
+              type="button"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+            >
+              <svg v-if="!isSavingMetrics" class="mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentWidth">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+              </svg>
+              <svg v-else class="animate-spin mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              {{ isSavingMetrics ? 'Saving...' : 'Save Security Metrics' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Performance Profile Templates -->
       <div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/30 dark:to-indigo-900/30 border border-blue-200 dark:border-blue-800 rounded-xl shadow-sm overflow-hidden">
         <!-- Header -->
@@ -487,6 +696,7 @@ const expectedUserCount = ref(100)
 const profileRecommendation = ref('')
 const sysctlExpanded = ref(false)
 const isSaving = ref(false)
+const isSavingMetrics = ref(false)
 
 // Tooltip management with Teleport
 const tooltipVisible = ref({
@@ -503,6 +713,12 @@ const smallScaleCard = ref(null)
 const mediumScaleCard = ref(null)
 const largeScaleCard = ref(null)
 
+// Security Metrics Configuration
+const securityMetricsConfig = ref({
+  enabled: true,
+  interval_sec: 10
+})
+
 // Configuration structured data
 const systemConfigData = ref({
   sysctl: [] as Array<{ key: string; value: string }>,
@@ -511,7 +727,9 @@ const systemConfigData = ref({
 })
 
 const originalConfig = ref({
-  sysctl: [] as Array<{ key: string; value: string }>
+  sysctl: [] as Array<{ key: string; value: string }>,
+  security_metrics_interval_sec: 10,
+  metrics_collection_enabled: true
 })
 
 // Active profile tracking
@@ -614,6 +832,10 @@ const clearSysctlParams = () => {
 
 const resetConfiguration = () => {
   systemConfigData.value.sysctl = [...originalConfig.value.sysctl]
+  securityMetricsConfig.value = {
+    interval_sec: originalConfig.value.security_metrics_interval_sec || 10,
+    enabled: originalConfig.value.metrics_collection_enabled !== false
+  }
   toast.success('Reset to original configuration')
 }
 
@@ -640,8 +862,16 @@ const loadConfiguration = async () => {
           )
         }
 
+        // Load security metrics configuration from backend
+        securityMetricsConfig.value = {
+          enabled: desiredState.metrics_collection_enabled !== false,
+          interval_sec: desiredState.security_metrics_interval_sec || 10
+        }
+
         // Store original config
         originalConfig.value.sysctl = [...systemConfigData.value.sysctl]
+        originalConfig.value.security_metrics_interval_sec = securityMetricsConfig.value.interval_sec
+        originalConfig.value.metrics_collection_enabled = securityMetricsConfig.value.enabled
 
         // Read active profile from metadata
         const metadata = desiredState._metadata || {}
@@ -771,6 +1001,43 @@ const parseParameterStatus = (errorMessage: string, sysctlParams: Record<string,
     failed: failedParams.size,
     failedList: Array.from(failedParams)
   })
+}
+
+// Save security metrics configuration (separate module)
+const saveSecurityMetricsConfig = async () => {
+  isSavingMetrics.value = true
+  try {
+    // Validate interval range
+    if (securityMetricsConfig.value.interval_sec < 5 || securityMetricsConfig.value.interval_sec > 300) {
+      toast.error('Interval must be between 5 and 300 seconds')
+      return
+    }
+
+    const desiredState = {
+      enabled: securityMetricsConfig.value.enabled,
+      interval_sec: securityMetricsConfig.value.interval_sec
+    }
+
+    await apiRequest(`/api/v1/admin/agent/${props.serverId}/config/security_metrics_config`, {
+      method: 'POST',
+      data: {
+        desired_state: desiredState,
+        change_reason: `Security metrics configuration update via UI - interval: ${securityMetricsConfig.value.interval_sec}s`,
+        notify_agent: true
+      }
+    })
+
+    // Update original config
+    originalConfig.value.security_metrics_interval_sec = securityMetricsConfig.value.interval_sec
+    originalConfig.value.metrics_collection_enabled = securityMetricsConfig.value.enabled
+
+    toast.success(`Security metrics configuration saved! Collection interval: ${securityMetricsConfig.value.interval_sec}s`)
+  } catch (error) {
+    console.error('Failed to save security metrics configuration:', error)
+    toast.error('Failed to save security metrics configuration: ' + (error.message || 'Unknown error'))
+  } finally {
+    isSavingMetrics.value = false
+  }
 }
 
 // Save configuration

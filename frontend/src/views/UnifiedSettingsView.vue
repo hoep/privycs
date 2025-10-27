@@ -1104,7 +1104,7 @@
               </p>
               <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-2">
                 <code class="text-sm text-gray-900 dark:text-gray-100 break-all">
-                  https://app.privycs.com/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
+                  {{ window.location.origin }}/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
                 </code>
               </div>
               <p v-if="!editingProvider && providerForm.id" class="text-xs text-blue-600 dark:text-blue-400 mt-2">

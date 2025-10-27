@@ -100,6 +100,12 @@ type AgentSystemConfig struct {
 	KernelModules []string               `json:"kernel_modules"`
 }
 
+// AgentSecurityMetricsConfig represents security metrics collection configuration
+type AgentSecurityMetricsConfig struct {
+	Enabled     bool `json:"enabled"`      // Enable/disable metrics collection (default: true)
+	IntervalSec int  `json:"interval_sec"` // Collection interval in seconds (default: 10, range: 5-300)
+}
+
 // AgentPackageConfig represents package management configuration
 type AgentPackageConfig struct {
 	Required       []string `json:"required"`

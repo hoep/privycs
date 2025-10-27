@@ -46,6 +46,7 @@ func (g *Gateway) Start() error {
 	RegisterTaxonomyRoutes(router, g.dbManager.GetDB)
 	g.registerRoutingAPIRoutes(router, authMiddleware)
 	g.registerNetworkAccessRoutes(router, authMiddleware)
+	g.RegisterSecurityMetricsRoutes(router)
 
 	log.Println("Configuration API endpoints registered")
 	log.Println("CrowdSec API endpoints registered")
@@ -55,6 +56,7 @@ func (g *Gateway) Start() error {
 	log.Println("Threat Taxonomy API endpoints registered")
 	log.Println("Routing Architecture API endpoints registered")
 	log.Println("Network Access Control API endpoints registered")
+	log.Println("Security Metrics API endpoints registered")
 
 	// CORS is handled by nginx reverse proxy
 	// No need for CORS middleware in the gateway

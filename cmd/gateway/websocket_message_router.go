@@ -86,6 +86,13 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleSuricataHomeNetUpdateResponse(agent, msg)
 	case "suricata_alert":
 		g.handleSuricataAlertEvent(agent, msg)
+	case "security_metrics_update":
+		logger.Debug("Received security_metrics_update from agent %s", agent.ID)
+		if err := g.HandleSecurityMetricsMessage(agent.ID, msg.Data); err != nil {
+			logger.Error("Failed to handle security metrics from agent %s: %v", agent.ID, err)
+		} else {
+			logger.Debug("Successfully processed security metrics from agent %s", agent.ID)
+		}
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

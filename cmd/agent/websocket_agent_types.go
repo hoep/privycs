@@ -22,9 +22,10 @@ type WebSocketAgent struct {
 	writeMutex               sync.Mutex
 	connectMutex             sync.Mutex          // Prevents concurrent reconnection attempts
 	lastFirewallAppliedState json.RawMessage     // Last applied firewall state for drift detection
-	runtimeConfig            *AgentRuntimeConfig // Runtime config received from Gateway
-	runtimeConfigMutex       sync.RWMutex        // Protects runtimeConfig
-	crowdsecReporter         *CrowdSecReporter   // CrowdSec metrics reporter (set after initialization)
+	runtimeConfig              *AgentRuntimeConfig        // Runtime config received from Gateway
+	runtimeConfigMutex         sync.RWMutex               // Protects runtimeConfig
+	crowdsecReporter           *CrowdSecReporter          // CrowdSec metrics reporter (set after initialization)
+	securityMetricsCollector   *SecurityMetricsCollector  // Security metrics collector (set after initialization)
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime
@@ -70,4 +71,21 @@ type CommandResult struct {
 // SetCrowdSecReporter sets the CrowdSec reporter for this agent
 func (w *WebSocketAgent) SetCrowdSecReporter(reporter *CrowdSecReporter) {
 	w.crowdsecReporter = reporter
+}
+
+// SetSecurityMetricsCollector sets the security metrics collector for this agent
+func (w *WebSocketAgent) SetSecurityMetricsCollector(collector *SecurityMetricsCollector) {
+	w.securityMetricsCollector = collector
+}
+
+// UpdateSecurityMetricsInterval updates the security metrics collection interval
+func (w *WebSocketAgent) UpdateSecurityMetricsInterval(intervalSec int) {
+	if w.securityMetricsCollector != nil {
+		w.securityMetricsCollector.UpdateInterval(intervalSec)
+	} else {
+		// Log warning if collector not initialized
+		if len(w.config.AgentID) > 0 {
+			// Only log if agent is initialized
+		}
+	}
 }

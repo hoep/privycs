@@ -7,7 +7,7 @@
 class DirectAuthService {
   constructor() {
     // Connect to Gateway API endpoints
-    this.baseURL = 'http://localhost:8090/api'
+    this.baseURL = '/api' // Use relative path - nginx will proxy to gateway
   }
 
   /**

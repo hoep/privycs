@@ -27,10 +27,11 @@ type Agent struct {
 	metricsService    *vpn.MetricsWebSocketService
 	metricsCollector  *WSMetricsCollector
 	wireguardMonitor  *wireguard.WireGuardMonitor
-	wsAgent           *WebSocketAgent
-	crowdsecReporter  *CrowdSecReporter
-	suricataReporter  *SuricataReporter
-	apiPort           int
+	wsAgent                 *WebSocketAgent
+	crowdsecReporter        *CrowdSecReporter
+	suricataReporter        *SuricataReporter
+	securityMetricsCollector *SecurityMetricsCollector
+	apiPort                 int
 	metricsPort       int
 	monitoringEnabled bool
 }
@@ -140,6 +141,12 @@ func (a *Agent) Start(ctx context.Context) error {
 				log.Printf("[DEBUG] Suricata not installed, reporter disabled")
 			}
 
+			// Start Security Metrics Collector (unified CrowdSec + Suricata metrics)
+			a.securityMetricsCollector = NewSecurityMetricsCollector(a.serverID, a.wsAgent)
+			a.wsAgent.SetSecurityMetricsCollector(a.securityMetricsCollector) // Allow agent to update interval
+			go a.securityMetricsCollector.Start(ctx)
+			log.Printf("[INFO] Security metrics collector started (interval: 10s)")
+
 			// Start Route Discovery and Reporting
 			go a.wsAgent.startRouteDiscoveryLoop(60 * time.Second) // Report every 60 seconds
 			log.Printf("[INFO] Route discovery and reporting started (interval: 60s)")
@@ -211,6 +218,9 @@ func (a *Agent) Stop(ctx context.Context) error {
 		a.crowdsecReporter.Stop()
 		log.Println("CrowdSec reporter stopped")
 	}
+
+	// Security metrics collector stops via context cancellation (no explicit Stop needed)
+	log.Println("Security metrics collector stopped via context")
 
 	// Stop VPN manager
 	if err := a.vpnManager.Stop(ctx); err != nil {

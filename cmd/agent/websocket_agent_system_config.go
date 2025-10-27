@@ -55,6 +55,18 @@ func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
 	case "system_config":
 		// System config baseline restoration (if needed in future)
 		log.Printf("[INFO] Baseline received for system_config (%d bytes)", len(appliedConfigJSON))
+	case "security_metrics_config":
+		// Apply security metrics configuration from baseline
+		var metricsConfig struct {
+			Enabled     bool `json:"enabled"`
+			IntervalSec int  `json:"interval_sec"`
+		}
+		if err := json.Unmarshal(appliedConfigJSON, &metricsConfig); err != nil {
+			log.Printf("[ERROR] Failed to parse security metrics config baseline: %v", err)
+		} else if metricsConfig.IntervalSec > 0 {
+			w.UpdateSecurityMetricsInterval(metricsConfig.IntervalSec)
+			log.Printf("[SUCCESS] Baseline restored for security_metrics_config: interval=%ds, enabled=%v", metricsConfig.IntervalSec, metricsConfig.Enabled)
+		}
 	default:
 		log.Printf("[INFO] Baseline received for module %s (%d bytes)", moduleName, len(appliedConfigJSON))
 	}
@@ -119,6 +131,8 @@ func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.
 	switch moduleName {
 	case "system_config":
 		changesApplied, err = w.applySystemConfig(desiredState)
+	case "security_metrics_config":
+		changesApplied, err = w.applySecurityMetricsConfig(desiredState)
 	case "firewall_config":
 		changesApplied, err = w.applyFirewallConfig(desiredState)
 	case "endpoint":
@@ -146,6 +160,35 @@ func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.
 
 	w.reportActualState(moduleName, actualState, "success", applyDuration, changesApplied, "", pendingID)
 	return nil
+}
+
+// applySecurityMetricsConfig applies security metrics collection configuration (separate module)
+func (w *WebSocketAgent) applySecurityMetricsConfig(desiredState json.RawMessage) (map[string]interface{}, error) {
+	var metricsConfig struct {
+		Enabled     bool `json:"enabled"`
+		IntervalSec int  `json:"interval_sec"`
+	}
+
+	if err := json.Unmarshal(desiredState, &metricsConfig); err != nil {
+		return nil, fmt.Errorf("failed to parse security metrics config: %w", err)
+	}
+
+	changesApplied := make(map[string]interface{})
+
+	// Validate interval range (5-300 seconds)
+	if metricsConfig.IntervalSec < 5 || metricsConfig.IntervalSec > 300 {
+		return nil, fmt.Errorf("invalid interval_sec: %d (must be 5-300)", metricsConfig.IntervalSec)
+	}
+
+	// Apply interval change
+	log.Printf("[INFO] Security metrics interval updated to %d seconds", metricsConfig.IntervalSec)
+	w.UpdateSecurityMetricsInterval(metricsConfig.IntervalSec)
+	changesApplied["interval_sec"] = metricsConfig.IntervalSec
+	changesApplied["enabled"] = metricsConfig.Enabled
+
+	log.Printf("[SUCCESS] Security metrics configuration applied: enabled=%v, interval=%ds", metricsConfig.Enabled, metricsConfig.IntervalSec)
+
+	return changesApplied, nil
 }
 
 // applySystemConfig applies system configuration (sysctl, packages, kernel modules)

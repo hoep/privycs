@@ -14,7 +14,8 @@ const { proto } = window
 class GRPCAuthService {
   constructor() {
     // Connect to Gateway which provides API endpoints
-    this.client = new UserServiceClient('http://localhost:8090', null, null)
+    // Use current origin for gRPC-Web - nginx will proxy to gateway
+    this.client = new UserServiceClient(window.location.origin, null, null)
   }
 
   /**
