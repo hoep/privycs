@@ -36,6 +36,12 @@ func (g *Gateway) registerAuthRoutes(router *mux.Router, authMiddleware *AuthMid
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.apiHandlers.HandleAgentList)))))
+	// API v1 route for agents list (same handler as /api/agents)
+	router.HandleFunc("/api/v1/agents",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.apiHandlers.HandleAgentList)))))
 	router.HandleFunc("/api/dashboard/stats",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(

@@ -148,14 +148,25 @@ const chartOption = computed(() => {
             if (param.seriesName === props.throughputLabel) {
               colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.throughputColor}; margin-right: 6px;"></span>`
 
-              // Chart data is always in bytes/second - format accordingly
-              // throughputUnit indicates the expected range but data is always bytes
-              formattedValue = formatBytes(param.value)
+              // Check if throughputUnit is for bytes/bandwidth (MB/s, KB/s, etc.) or percentage
+              if (props.throughputUnit.includes('/s') || props.throughputUnit.includes('B')) {
+                // Bandwidth data - format as bytes
+                formattedValue = formatBytes(param.value)
+              } else {
+                // Other units (%, ms, etc.) - use value directly with unit
+                formattedValue = `${param.value.toFixed(1)} ${props.throughputUnit}`
+              }
             } else if (param.seriesName === props.latencyLabel) {
               colorCircle = `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${props.latencyColor}; margin-right: 6px;"></span>`
 
-              // Latency is in milliseconds (not bytes)
-              formattedValue = `${param.value.toFixed(1)} ${props.latencyUnit}`
+              // Check if latencyUnit is for bytes/bandwidth or other units
+              if (props.latencyUnit.includes('/s') || props.latencyUnit.includes('B')) {
+                // Bandwidth data - format as bytes
+                formattedValue = formatBytes(param.value)
+              } else {
+                // Other units (%, ms, etc.) - use value directly with unit
+                formattedValue = `${param.value.toFixed(1)} ${props.latencyUnit}`
+              }
             }
 
             // Add metric line with same styling as Memory Usage chart

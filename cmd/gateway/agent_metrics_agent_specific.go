@@ -30,6 +30,7 @@ type CPUInfo struct {
 type SystemMetricPoint struct {
 	Time              time.Time  `json:"time"`
 	CPU               CPUInfo    `json:"cpu"`
+	CPUUsagePercent   float64    `json:"cpu_usage_percent"`   // Flattened for frontend compatibility
 	MemoryUsedPercent float64    `json:"memory_used_percent"`
 	NetworkRxBytes    int64      `json:"network_rx_bytes"`
 	NetworkTxBytes    int64      `json:"network_tx_bytes"`
@@ -42,6 +43,15 @@ type SystemMetricPoint struct {
 	RootDiskUsageGB   float64    `json:"root_disk_usage_gb"`
 	RootDiskTotalGB   float64    `json:"root_disk_total_gb"`
 	System            SystemInfo `json:"system"`
+	// Flattened system info for frontend compatibility
+	OSName           string `json:"os_name"`
+	OSVersion        string `json:"os_version"`
+	KernelVersion    string `json:"kernel_version"`
+	Architecture     string `json:"architecture"`
+	CPUModel         string `json:"cpu_model"`
+	CPUCores         int    `json:"cpu_cores"`
+	CPUThreads       int    `json:"cpu_threads"`
+	PrimaryInterface string `json:"primary_interface"`
 }
 
 // handleAgentSystemHistory returns agent-specific system metrics history
@@ -132,6 +142,18 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 		); err != nil {
 			continue
 		}
+
+		// Flatten nested structures for frontend compatibility
+		m.CPUUsagePercent = m.CPU.UsagePercent
+		m.OSName = m.System.OSName
+		m.OSVersion = m.System.OSVersion
+		m.KernelVersion = m.System.KernelVersion
+		m.Architecture = m.System.Architecture
+		m.CPUModel = m.CPU.Model
+		m.CPUCores = m.CPU.Cores
+		m.CPUThreads = m.CPU.Threads
+		m.PrimaryInterface = m.System.PrimaryInterface
+
 		metrics = append(metrics, m)
 	}
 
