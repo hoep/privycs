@@ -951,7 +951,7 @@ const updateServerListFromMetrics = (newMetrics: any) => {
 
     // Use Agent data for VPN connections (more accurate)
     const agentSummary = agentMetrics.value?.summary?.value
-    server.users = agentSummary?.connected_peers || performanceMetrics.value?.vpn?.connections || 0
+    server.users = agentSummary?.connected_clients || performanceMetrics.value?.vpn?.connections || 0
 
     // Use Gateway data for system load (real-time)
     server.load = Math.round(newMetrics.system.cpu_usage || 0)
@@ -1088,12 +1088,12 @@ const loadServersData = async () => {
       recentServers.value = data.map((agent: any) => {
         // Use Agent database data for VPN connections when available
         const agentSummary = agentMetrics.value?.summary?.value
-        const vpnConnections = agentSummary?.connected_peers ||
+        const vpnConnections = agentSummary?.connected_clients ||
                              currentMetrics.value?.vpn?.active_connections || 0
 
         return {
           id: agent.id,
-          name: agent.location || agent.id,
+          name: agent.id,
           location: agent.location || 'Unknown Location',
           status: agent.authenticated ? 'online' : 'offline',
           users: vpnConnections,
@@ -1112,7 +1112,7 @@ const loadServersData = async () => {
     if (recentServers.value.length === 0 && currentMetrics.value?.system) {
       // Use hybrid metrics for fallback server data
       const agentSummary = agentMetrics.value?.summary?.value
-      const vpnConnections = agentSummary?.connected_peers ||
+      const vpnConnections = agentSummary?.connected_clients ||
                            performanceMetrics.value?.vpn?.connections || 0
 
       recentServers.value = [{

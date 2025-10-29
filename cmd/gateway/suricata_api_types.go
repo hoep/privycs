@@ -225,8 +225,8 @@ type SuricataAlertsRequest struct {
 	// Category filter by threat category (optional, empty = all categories)
 	Category string `json:"category" validate:"omitempty"`
 
-	// Limit maximum number of alerts to return (default: 100, max: 1000)
-	Limit int `json:"limit" validate:"omitempty,gte=1,lte=1000"`
+	// Limit maximum number of alerts to return (default: 100, no max limit)
+	Limit int `json:"limit" validate:"omitempty,gte=0"`
 
 	// Offset pagination offset (default: 0)
 	Offset int `json:"offset" validate:"omitempty,gte=0"`
@@ -488,4 +488,26 @@ type SignatureCount struct {
 
 	// Count number of times this signature was triggered
 	Count int `json:"count"`
+}
+
+// SuricataAlertStatistics represents aggregated Suricata alert statistics for fast metrics display.
+// This is returned by COUNT-only queries for performance optimization.
+type SuricataAlertStatistics struct {
+	// AgentID the agent these statistics are for
+	AgentID string `json:"agent_id"`
+
+	// TotalCount total number of alerts matching the filter
+	TotalCount int `json:"total_count"`
+
+	// CriticalCount number of critical severity alerts
+	CriticalCount int `json:"critical_count"`
+
+	// HighCount number of high severity alerts
+	HighCount int `json:"high_count"`
+
+	// MediumCount number of medium severity alerts
+	MediumCount int `json:"medium_count"`
+
+	// LowCount number of low severity alerts
+	LowCount int `json:"low_count"`
 }

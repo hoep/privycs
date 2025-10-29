@@ -297,6 +297,56 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	return alerts, nil
 }
 
+// GetAlertStatistics returns aggregated statistics for alerts (counts by severity, total, etc.)
+// This is optimized for fast metrics display without loading all alert data
+func (r *SuricataRepository) GetAlertStatistics(ctx context.Context, agentID string, filters *AlertFilters) (*SuricataAlertStatistics, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	if agentID == "" {
+		return nil, fmt.Errorf("agent_id is required")
+	}
+
+	// Build query to count alerts by severity
+	queryBuilder := strings.Builder{}
+	queryBuilder.WriteString(`
+		SELECT
+			COUNT(*) as total_count,
+			COUNT(*) FILTER (WHERE severity = 'critical') as critical_count,
+			COUNT(*) FILTER (WHERE severity = 'high') as high_count,
+			COUNT(*) FILTER (WHERE severity = 'medium') as medium_count,
+			COUNT(*) FILTER (WHERE severity = 'low') as low_count
+		FROM suricata_alerts
+		WHERE agent_id = $1
+	`)
+
+	params := []interface{}{agentID}
+
+	// Apply time range filter if specified
+	if filters != nil && filters.TimeRange != "" {
+		queryBuilder.WriteString(fmt.Sprintf(" AND timestamp >= NOW() - INTERVAL '%s'", filters.TimeRange))
+	}
+
+	var stats SuricataAlertStatistics
+	stats.AgentID = agentID
+
+	err := r.getDB().QueryRowContext(ctx, queryBuilder.String(), params...).Scan(
+		&stats.TotalCount,
+		&stats.CriticalCount,
+		&stats.HighCount,
+		&stats.MediumCount,
+		&stats.LowCount,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query alert statistics for agent %s: %w", agentID, err)
+	}
+
+	log.Printf("[DEBUG] GetAlertStatistics for agent %s: Total=%d, Critical=%d, High=%d, Medium=%d, Low=%d",
+		agentID, stats.TotalCount, stats.CriticalCount, stats.HighCount, stats.MediumCount, stats.LowCount)
+
+	return &stats, nil
+}
+
 // UpdateAlertAutoBan marks alert as auto-ban triggered and links to CrowdSec decision
 func (r *SuricataRepository) UpdateAlertAutoBan(ctx context.Context, alertID string, decisionID int) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)

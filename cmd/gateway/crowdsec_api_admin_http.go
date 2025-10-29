@@ -66,13 +66,55 @@ func (g *Gateway) handleGetCrowdSecStatus(w http.ResponseWriter, r *http.Request
 	g.respondJSON(w, response)
 }
 
-// handleGetCrowdSecDecisions returns active decisions for an agent
-func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Request) {
+// handleGetCrowdSecDecisionsPaginated returns active decisions with pagination and time filter
+func (g *Gateway) handleGetCrowdSecDecisionsPaginated(w http.ResponseWriter, r *http.Request) {
+	startTime := time.Now()
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
+	// Parse query parameters
+	limitStr := r.URL.Query().Get("limit")
+	offsetStr := r.URL.Query().Get("offset")
+	timeRangeStr := r.URL.Query().Get("timeRange")
+
+	limit := 100 // Default limit
+	offset := 0
+	timeRangeHours := 0 // 0 = no time filter
+
+	if limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 500 {
+			limit = l
+		}
+	}
+
+	if offsetStr != "" {
+		if o, err := strconv.Atoi(offsetStr); err == nil && o >= 0 {
+			offset = o
+		}
+	}
+
+	// Convert time range string to hours
+	if timeRangeStr != "" {
+		switch timeRangeStr {
+		case "1h":
+			timeRangeHours = 1
+		case "1d":
+			timeRangeHours = 24
+		case "1w":
+			timeRangeHours = 7 * 24
+		case "1m":
+			timeRangeHours = 30 * 24
+		case "1y":
+			timeRangeHours = 365 * 24
+		}
+	}
+
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	decisions, err := repo.GetActiveDecisions(agentID)
+
+	dbStart := time.Now()
+	decisions, totalCount, err := repo.GetActiveDecisionsPaginated(agentID, limit, offset, timeRangeHours)
+	dbDuration := time.Since(dbStart)
+
 	if err != nil {
 		log.Printf("ERROR: Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
@@ -84,10 +126,57 @@ func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+
+	serializationStart := time.Now()
+	g.respondJSON(w, map[string]interface{}{
+		"success":     true,
+		"decisions":   decisions,
+		"total_count": totalCount,
+		"limit":       limit,
+		"offset":      offset,
+		"time_range":  timeRangeStr,
+	})
+	serializationDuration := time.Since(serializationStart)
+	totalDuration := time.Since(startTime)
+
+	log.Printf("[PERF] Decisions Paginated for %s: Rows=%d, Total=%d, DB=%v, Serialize=%v, Total=%v",
+		agentID, len(decisions), totalCount, dbDuration, serializationDuration, totalDuration)
+}
+
+// handleGetCrowdSecDecisions returns active decisions for an agent
+func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Request) {
+	startTime := time.Now()
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+
+	dbStart := time.Now()
+	decisions, err := repo.GetActiveDecisions(agentID)
+	dbDuration := time.Since(dbStart)
+
+	if err != nil {
+		log.Printf("ERROR: Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"message": "Failed to get decisions",
+		})
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	serializationStart := time.Now()
 	g.respondJSON(w, map[string]interface{}{
 		"success":   true,
 		"decisions": decisions,
 	})
+	serializationDuration := time.Since(serializationStart)
+	totalDuration := time.Since(startTime)
+
+	log.Printf("[PERF] Decisions for %s: Rows=%d, DB=%v, Serialize=%v, Total=%v",
+		agentID, len(decisions), dbDuration, serializationDuration, totalDuration)
 }
 
 // handleGetCrowdSecAlerts returns recent alerts for an agent
@@ -95,11 +184,11 @@ func (g *Gateway) handleGetCrowdSecAlerts(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	// Parse limit from query params (default 1000, max 5000)
+	// Parse limit from query params (0 = no limit)
 	limitStr := r.URL.Query().Get("limit")
-	limit := 1000
+	limit := 0 // Default: no limit
 	if limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 5000 {
+		if l, err := strconv.Atoi(limitStr); err == nil && l >= 0 {
 			limit = l
 		}
 	}
@@ -352,6 +441,56 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 		// Override active_bans with real-time filtered count
 		stats.ActiveBans = activeBansCount
 		log.Printf("[DEBUG] Recalculated active_bans for agent %s: %d (non-expired only)", agentID, activeBansCount)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success":    true,
+		"statistics": stats,
+	})
+}
+
+// handleGetCrowdSecAlertStatistics retrieves lightweight alert count statistics (COUNT-only query)
+// GET /api/v1/admin/agent/{agent_id}/crowdsec/alert-statistics?time_range={range}
+func (g *Gateway) handleGetCrowdSecAlertStatistics(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+	timeRange := r.URL.Query().Get("time_range")
+
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	stats, err := repo.GetAlertStatistics(agentID, timeRange)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get CrowdSec alert statistics for agent %s: %v", agentID, err)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"error":   "Failed to retrieve alert statistics",
+		})
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"success":    true,
+		"statistics": stats,
+	})
+}
+
+// handleGetCrowdSecDecisionStatistics retrieves lightweight decision count statistics (COUNT-only query)
+// GET /api/v1/admin/agent/{agent_id}/crowdsec/decision-statistics?time_range={range}
+func (g *Gateway) handleGetCrowdSecDecisionStatistics(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+	timeRange := r.URL.Query().Get("time_range")
+
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	stats, err := repo.GetDecisionStatistics(agentID, timeRange)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get CrowdSec decision statistics for agent %s: %v", agentID, err)
+		g.respondJSON(w, map[string]interface{}{
+			"success": false,
+			"error":   "Failed to retrieve decision statistics",
+		})
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

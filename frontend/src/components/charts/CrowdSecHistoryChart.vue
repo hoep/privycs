@@ -324,7 +324,24 @@ const chartOption = computed(() => ({
       const lineParam = params.find(p => p.seriesName === props.title)
       const barParam = params.find(p => p.seriesName === 'New Bans')
 
-      let html = `<div style="font-weight: 600; margin-bottom: 4px;">${params[0].name}</div>`
+      // Get the actual timestamp from the data
+      const dataIndex = params[0].dataIndex
+      const rawTime = props.historyData[dataIndex]?.timestamp || props.historyData[dataIndex]?.time
+      const timestamp = typeof rawTime === 'number'
+        ? (rawTime > 10000000000 ? rawTime : rawTime * 1000)
+        : new Date(rawTime).getTime()
+      const date = new Date(timestamp)
+
+      // Format with date and time for tooltip (always show time)
+      const dateTimeStr = date.toLocaleString('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+
+      let html = `<div style="font-weight: 600; margin-bottom: 4px;">${dateTimeStr}</div>`
 
       if (lineParam) {
         html += `

@@ -5,6 +5,8 @@ import (
 	"log"
 	"net/http"
 	"time"
+
+	"github.com/gorilla/mux"
 )
 
 // HistoricalMetricPoint represents a single historical data point
@@ -231,8 +233,10 @@ type BandwidthHistoryResponse struct {
 
 // BandwidthHistoricalPoint represents a single bandwidth data point
 type BandwidthHistoricalPoint struct {
-	Timestamp     time.Time `json:"timestamp"`
-	BandwidthMbps float64   `json:"bandwidth_mbps"`
+	Timestamp        time.Time `json:"timestamp"`
+	BandwidthMbps    float64   `json:"bandwidth_mbps"`
+	TxBytesPerSec    int64     `json:"tx_bytes_per_sec"`
+	RxBytesPerSec    int64     `json:"rx_bytes_per_sec"`
 }
 
 // handleCurrentBandwidth returns current total bandwidth across all agents
@@ -280,7 +284,9 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 	query := `
 		SELECT
 			time,
-			SUM(rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) / (1024.0 * 1024.0 * 8.0) as bandwidth_mbps
+			SUM(rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) / (1024.0 * 1024.0 * 8.0) as bandwidth_mbps,
+			SUM(tx_rate_bytes_per_sec) as tx_bytes_per_sec,
+			SUM(rx_rate_bytes_per_sec) as rx_bytes_per_sec
 		FROM wireguard_metrics_timeseries
 		GROUP BY time
 		ORDER BY time DESC
@@ -300,7 +306,7 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 	var dataPoints []BandwidthHistoricalPoint
 	for rows.Next() {
 		var point BandwidthHistoricalPoint
-		if err := rows.Scan(&point.Timestamp, &point.BandwidthMbps); err != nil {
+		if err := rows.Scan(&point.Timestamp, &point.BandwidthMbps, &point.TxBytesPerSec, &point.RxBytesPerSec); err != nil {
 			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
 			return
 		}
@@ -349,17 +355,102 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 		return
 	}
 
-	query := `
-		SELECT
-			time,
-			SUM(connected_peers) as total_connected_clients
-		FROM wireguard_metrics_timeseries
-		WHERE time >= NOW() - INTERVAL '1 hour'
-		GROUP BY time
-		ORDER BY time DESC
-		LIMIT 60`
+	// Get range from URL path parameter
+	vars := mux.Vars(r)
+	rangeParam := vars["range"]
+	if rangeParam == "" {
+		rangeParam = "1h"
+	}
 
-	rows, err := h.gateway.dbManager.GetDB().Query(query)
+	// Map range to interval and limit with time bucketing
+	var query string
+	var limit int
+	var args []interface{}
+
+	switch rangeParam {
+	case "1h":
+		// Use raw timeseries for 1h (3-minute buckets)
+		limit = 20
+		query = `
+			SELECT
+				bucket as time,
+				MAX(time_sum)::int as total_connected_clients
+			FROM (
+				SELECT
+					to_timestamp(floor(extract(epoch from time) / 180) * 180) as bucket,
+					time,
+					SUM(connected_peers) as time_sum
+				FROM wireguard_metrics_timeseries
+				WHERE time >= NOW() - INTERVAL '1 hour'
+				GROUP BY bucket, time
+			) sub
+			GROUP BY bucket
+			ORDER BY bucket DESC
+			LIMIT $1`
+		args = []interface{}{limit}
+
+	case "1d":
+		// Use hourly materialized view for 1d (1-hour buckets)
+		limit = 24
+		query = `
+			SELECT hour as time, connected_clients as total_connected_clients
+			FROM connected_clients_hourly
+			WHERE hour >= NOW() - INTERVAL '1 day'
+			ORDER BY time DESC
+			LIMIT $1`
+		args = []interface{}{limit}
+
+	case "1w":
+		// Use hourly materialized view + bucketing for 1w (12-hour buckets)
+		limit = 14
+		query = `
+			SELECT
+				to_timestamp(floor(extract(epoch from hour) / 43200) * 43200) as time,
+				ROUND(AVG(connected_clients))::int as total_connected_clients
+			FROM connected_clients_hourly
+			WHERE hour >= NOW() - INTERVAL '7 days'
+			GROUP BY 1
+			ORDER BY time DESC
+			LIMIT $1`
+		args = []interface{}{limit}
+
+	case "1mo":
+		// Use hourly materialized view + bucketing for 1mo (24-hour buckets)
+		limit = 30
+		query = `
+			SELECT
+				to_timestamp(floor(extract(epoch from hour) / 86400) * 86400) as time,
+				ROUND(AVG(connected_clients))::int as total_connected_clients
+			FROM connected_clients_hourly
+			WHERE hour >= NOW() - INTERVAL '30 days'
+			GROUP BY 1
+			ORDER BY time DESC
+			LIMIT $1`
+		args = []interface{}{limit}
+
+	default:
+		limit = 20
+		rangeParam = "1h"
+		query = `
+			SELECT
+				bucket as time,
+				MAX(time_sum)::int as total_connected_clients
+			FROM (
+				SELECT
+					to_timestamp(floor(extract(epoch from time) / 180) * 180) as bucket,
+					time,
+					SUM(connected_peers) as time_sum
+				FROM wireguard_metrics_timeseries
+				WHERE time >= NOW() - INTERVAL '1 hour'
+				GROUP BY bucket, time
+			) sub
+			GROUP BY bucket
+			ORDER BY bucket DESC
+			LIMIT $1`
+		args = []interface{}{limit}
+	}
+
+	rows, err := h.gateway.dbManager.GetDB().Query(query, args...)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to query connected clients history: %v", err), http.StatusInternalServerError)
 		return
@@ -394,7 +485,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 		Timestamp: time.Now(),
 		Data:      dataPoints,
 		Count:     len(dataPoints),
-		Range:     "1h",
+		Range:     rangeParam,
 		Source:    "database_historical",
 	}
 

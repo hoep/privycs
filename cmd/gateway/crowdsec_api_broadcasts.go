@@ -210,7 +210,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 		}
 
 		// Count CrowdSec alerts from last hour
-		crowdsecAlerts, err := crowdsecRepo.GetAlerts(agentID, 100)
+		crowdsecAlerts, err := crowdsecRepo.GetAlerts(agentID, 0)
 		if err != nil {
 			log.Printf("[DEBUG] Failed to load CrowdSec alerts for %s: %v", agentID, err)
 		} else {

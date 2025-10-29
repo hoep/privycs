@@ -832,7 +832,7 @@
                 <div>
                   <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Recent Alerts</h4>
                   <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                    Showing {{ filteredSuricataAlerts.length }} of {{ suricataAlerts.length }} intrusion detection alerts
+                    Showing {{ displaySuricataAlerts.length }} of {{ filteredSuricataAlerts.length }} intrusion detection alerts
                   </p>
                 </div>
                 <!-- Pagination Controls -->
@@ -857,6 +857,7 @@
                 </div>
               </div>
             </div>
+            <!-- Alert Cards with Pagination -->
             <div class="divide-y divide-gray-200 dark:divide-gray-700 max-h-[600px] overflow-y-auto">
               <SuricataAlertCard
                 v-for="alert in displaySuricataAlerts"
@@ -872,12 +873,32 @@
               />
             </div>
 
-            <!-- Pagination Controls -->
+            <!-- Pagination Footer -->
             <div v-if="filteredSuricataAlerts.length > 0" class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
               <div class="flex items-center justify-between">
                 <span class="text-sm text-gray-500 dark:text-gray-400">
                   Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalAlerts) }} of {{ totalAlerts }} alert(s)
                 </span>
+                <!-- Pagination Controls -->
+                <div v-if="totalPages > 1" class="flex items-center space-x-2">
+                  <button
+                    @click="currentPage = Math.max(1, currentPage - 1)"
+                    :disabled="currentPage === 1"
+                    class="px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Previous
+                  </button>
+                  <span class="text-sm text-gray-600 dark:text-gray-400">
+                    Page {{ currentPage }} of {{ totalPages }}
+                  </span>
+                  <button
+                    @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                    :disabled="currentPage === totalPages"
+                    class="px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Next
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1011,7 +1032,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <!-- RECONNAISSANCE -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">RECONNAISSANCE</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Reconnaissance</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
@@ -1027,7 +1048,7 @@
 
               <!-- UNAUTHORIZED ACCESS -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">UNAUTHORIZED ACCESS</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Unauthorized Access</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
@@ -1043,7 +1064,7 @@
 
               <!-- EXECUTION & EXPLOITATION -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXECUTION & EXPLOITATION</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Execution & Exploitation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
@@ -1059,7 +1080,7 @@
 
               <!-- COMMAND & CONTROL -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">COMMAND & CONTROL</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Command & Control</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
@@ -1075,7 +1096,7 @@
 
               <!-- EXFILTRATION & IMPACT -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXFILTRATION & IMPACT</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Exfiltration & Impact</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
@@ -1091,7 +1112,7 @@
 
               <!-- POLICY & REPUTATION -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">POLICY & REPUTATION</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Policy & Reputation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="consolidatedData"
@@ -1151,7 +1172,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <!-- RECONNAISSANCE -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">RECONNAISSANCE</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Reconnaissance</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1167,7 +1188,7 @@
 
               <!-- UNAUTHORIZED ACCESS -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">UNAUTHORIZED ACCESS</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Unauthorized Access</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1183,7 +1204,7 @@
 
               <!-- EXECUTION & EXPLOITATION -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXECUTION & EXPLOITATION</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Execution & Exploitation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1199,7 +1220,7 @@
 
               <!-- COMMAND & CONTROL -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">COMMAND & CONTROL</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Command & Control</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1215,7 +1236,7 @@
 
               <!-- EXFILTRATION & IMPACT -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXFILTRATION & IMPACT</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Exfiltration & Impact</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1231,7 +1252,7 @@
 
               <!-- POLICY & REPUTATION -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">POLICY & REPUTATION</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Policy & Reputation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1291,7 +1312,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <!-- RECONNAISSANCE -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">RECONNAISSANCE</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Reconnaissance</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1307,7 +1328,7 @@
 
               <!-- UNAUTHORIZED ACCESS -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">UNAUTHORIZED ACCESS</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Unauthorized Access</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1323,7 +1344,7 @@
 
               <!-- EXECUTION & EXPLOITATION -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXECUTION & EXPLOITATION</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Execution & Exploitation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1339,7 +1360,7 @@
 
               <!-- COMMAND & CONTROL -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">COMMAND & CONTROL</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Command & Control</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1355,7 +1376,7 @@
 
               <!-- EXFILTRATION & IMPACT -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">EXFILTRATION & IMPACT</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Exfiltration & Impact</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1371,7 +1392,7 @@
 
               <!-- POLICY & REPUTATION -->
               <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">POLICY & REPUTATION</h5>
+                <h5 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Policy & Reputation</h5>
                 <div class="w-full">
                   <CrowdSecHistoryChart
                     :historyData="historyData"
@@ -1832,6 +1853,7 @@ import SuricataAlertDetailModal from '@/components/security/SuricataAlertDetailM
 import ThreatCategoryBadge from '@/components/security/ThreatCategoryBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { useGeolocation } from '@/composables/useGeolocation'
+import { useAlertLoader } from '@/composables/useAlertLoader'
 
 const router = useRouter()
 const { showToast } = useToast()
@@ -1844,6 +1866,13 @@ const {
 } = useGeolocation()
 
 const geoLookupResults = ref(new Map())
+
+// Web Worker for background alert loading
+const {
+  isLoading: workerLoading,
+  suricataAlerts: workerSuricataAlerts,
+  loadSuricataAlertsForAgents
+} = useAlertLoader()
 
 // Tooltip state
 const tooltipVisible = ref(false)
@@ -1870,9 +1899,9 @@ const activeTab = ref('metrics')
 const timeRanges = [
   { label: '1H', value: '1h' },
   { label: '1D', value: '1d' },
-  { label: '1W', value: '1w' },
-  { label: '1M', value: '1m' },
-  { label: '1Y', value: '1y' }
+  { label: '1W', value: '1W' },
+  { label: '1M', value: '1M' },
+  { label: '1Y', value: '1Y' }
 ]
 
 // Time filter states for Bans and Intrusion tabs
@@ -1881,7 +1910,7 @@ const selectedTimeRangeIntrusion = ref('1h')
 
 // Pagination state for Intrusion tab
 const currentPage = ref(1)
-const pageSize = ref(50) // Show 50 alerts per page
+const pageSize = ref(25) // Show 25 alerts per page
 const totalAlerts = ref(0)
 
 // Computed total pages
@@ -2343,64 +2372,122 @@ const hideTooltip = () => {
 }
 
 // Load all security data
-const loadSecurityData = async () => {
+// Load ONLY quick aggregated stats (fast DB queries) - no alerts/decisions
+const loadQuickStats = async () => {
   try {
     // Load agents/servers
     const serversData = await apiRequest('/api/servers')
     agents.value = serversData || []
     stats.value.totalAgents = agents.value.length
 
-    // Load alerts from all agents
-    const allAlerts = []
-    const allDecisions = []
+    // Use lightweight COUNT APIs for instant metrics display
     let totalBans = 0
     let totalBlockedIPs = 0
     let totalIPv4 = 0
     let totalIPv6 = 0
+    let totalSuricataAlerts = 0
 
-    for (const agent of agents.value) {
+    const statsPromises = agents.value.map(async (agent) => {
       try {
-        // Load alerts for this agent
-        const alertsData = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=50`)
-        if (alertsData.success && alertsData.alerts) {
-          allAlerts.push(...alertsData.alerts)
-        }
-
-        // Load statistics for this agent
-        const statsData = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/statistics`)
-        if (statsData.success && statsData.statistics) {
-          totalBans += statsData.statistics.active_bans || 0
-          totalIPv4 += statsData.statistics.ipset_size_v4 || 0
-          totalIPv6 += statsData.statistics.ipset_size_v6 || 0
-          totalBlockedIPs += (statsData.statistics.ipset_size_v4 || 0) + (statsData.statistics.ipset_size_v6 || 0)
-
-          // Store stats in agent object for display
-          agent.active_bans = statsData.statistics.active_bans || 0
-          agent.blocked_ips = (statsData.statistics.ipset_size_v4 || 0) + (statsData.statistics.ipset_size_v6 || 0)
-          agent.crowdsec_running = statsData.statistics.service_running || false
-        }
-
-        // Load decisions for this agent
-        const decisionsData = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decisions`)
-        if (decisionsData.success && decisionsData.decisions) {
-          agent.recent_alerts = decisionsData.decisions.length
-          // Add agent_id to each decision for display
-          const agentDecisions = decisionsData.decisions.map(d => ({
-            ...d,
-            agent_id: agent.id
-          }))
-          allDecisions.push(...agentDecisions)
-        }
+        // Parallel COUNT-only queries (ultra-fast <50ms each)
+        const [crowdsecStats, decisionsStats, suricataStats] = await Promise.all([
+          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/statistics`),
+          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decision-statistics`),
+          apiRequest(`/api/v1/admin/suricata/alert-statistics?agent_id=${agent.id}`)
+        ])
+        return { agent, crowdsecStats, decisionsStats, suricataStats }
       } catch (error) {
-        console.error(`Failed to load security data for agent ${agent.id}:`, error)
+        console.error(`Failed to load stats for agent ${agent.id}:`, error)
+        return { agent, crowdsecStats: null, decisionsStats: null, suricataStats: null }
       }
-    }
+    })
 
-    // Sort alerts by date (newest first)
+    const statsResults = await Promise.all(statsPromises)
+
+    statsResults.forEach(({ agent, crowdsecStats, decisionsStats, suricataStats }) => {
+      // CrowdSec statistics (legacy API for service status)
+      if (crowdsecStats?.success && crowdsecStats.statistics) {
+        totalIPv4 += crowdsecStats.statistics.ipset_size_v4 || 0
+        totalIPv6 += crowdsecStats.statistics.ipset_size_v6 || 0
+        totalBlockedIPs += (crowdsecStats.statistics.ipset_size_v4 || 0) + (crowdsecStats.statistics.ipset_size_v6 || 0)
+
+        agent.blocked_ips = (crowdsecStats.statistics.ipset_size_v4 || 0) + (crowdsecStats.statistics.ipset_size_v6 || 0)
+        agent.crowdsec_running = crowdsecStats.statistics.service_running || false
+      }
+
+      // Decision statistics (COUNT API - fast and accurate)
+      if (decisionsStats?.success && decisionsStats.statistics) {
+        totalBans += decisionsStats.statistics.active_count || 0
+        agent.active_bans = decisionsStats.statistics.active_count || 0
+      }
+
+      // Suricata statistics (COUNT API - instant)
+      if (suricataStats?.success && suricataStats.statistics) {
+        totalSuricataAlerts += suricataStats.statistics.total_count || 0
+
+        // Store stats for later use
+        suricataStats.value = {
+          total_alerts: suricataStats.statistics.total_count || 0,
+          alerts_critical: suricataStats.statistics.critical_count || 0,
+          alerts_high: suricataStats.statistics.high_count || 0,
+          alerts_medium: suricataStats.statistics.medium_count || 0,
+          alerts_low: suricataStats.statistics.low_count || 0
+        }
+      }
+    })
+
+    stats.value.totalBans = totalBans
+    stats.value.blockedIPs = totalBlockedIPs
+    stats.value.ipv4Count = totalIPv4
+    stats.value.ipv6Count = totalIPv6
+    stats.value.recentAlerts = totalSuricataAlerts // Use accurate count from COUNT API
+  } catch (error) {
+    console.error('Failed to load quick stats:', error)
+  }
+}
+
+// Load detailed data (alerts, decisions) - LAZY after quick stats
+const loadDetailedSecurityData = async () => {
+  try {
+    const allAlerts = []
+    const allDecisions = []
+
+    // Load alerts and decisions in parallel
+    const detailDataPromises = agents.value.map(async (agent) => {
+      try {
+        const [alertsData, decisionsData] = await Promise.all([
+          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=0`),
+          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decisions`)
+        ])
+
+        return { agent, alertsData, decisionsData }
+      } catch (error) {
+        console.error(`Failed to load detailed data for agent ${agent.id}:`, error)
+        return { agent, alertsData: null, decisionsData: null }
+      }
+    })
+
+    const detailResults = await Promise.all(detailDataPromises)
+
+    detailResults.forEach(({ agent, alertsData, decisionsData }) => {
+      if (alertsData?.success && alertsData.alerts) {
+        allAlerts.push(...alertsData.alerts)
+      }
+
+      if (decisionsData?.success && decisionsData.decisions) {
+        agent.recent_alerts = decisionsData.decisions.length
+        const agentDecisions = decisionsData.decisions.map(d => ({
+          ...d,
+          agent_id: agent.id
+        }))
+        allDecisions.push(...agentDecisions)
+      }
+    })
+
+    // Sort and store
     allAlerts.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    alerts.value = allAlerts.slice(0, 50) // Show latest 50 alerts
+    alerts.value = allAlerts
 
-    // Sort decisions by expires_at (soonest to expire first)
     allDecisions.sort((a, b) => {
       if (!a.expires_at) return 1
       if (!b.expires_at) return -1
@@ -2421,13 +2508,8 @@ const loadSecurityData = async () => {
       }
     })
 
-    stats.value.totalBans = totalBans
-    stats.value.blockedIPs = totalBlockedIPs
-    stats.value.ipv4Count = totalIPv4
-    stats.value.ipv6Count = totalIPv6
     stats.value.ipv4BanCount = ipv4Bans
     stats.value.ipv6BanCount = ipv6Bans
-    // Don't set recentAlerts here - will be updated after loading Suricata data
 
     // Calculate top scenarios
     calculateTopScenarios(allAlerts)
@@ -2438,11 +2520,17 @@ const loadSecurityData = async () => {
     // Load top categories
     await loadTopCategories()
   } catch (error) {
-    console.error('Failed to load security data:', error)
+    console.error('Failed to load detailed security data:', error)
   }
 }
 
-// Load Suricata/IDS data from all agents
+// Legacy function for compatibility - now calls quick + detailed
+const loadSecurityData = async () => {
+  await loadQuickStats()
+  await loadDetailedSecurityData()
+}
+
+// Load Suricata/IDS data from all agents using Web Worker
 const loadSuricataData = async () => {
   try {
     if (agents.value.length === 0) {
@@ -2459,48 +2547,35 @@ const loadSuricataData = async () => {
       total_alerts: 0
     }
 
-    const allSuricataAlerts = []
+    // Get auth token from localStorage (using correct key 'auth-token')
+    const token = localStorage.getItem('auth-token')
+    const apiUrl = import.meta.env.VITE_API_URL || window.location.origin
 
-    // Load ALL alerts from all agents (limit=0 means no limit)
-    // Backend supports up to 50000 alerts, current count ~3000
-    for (const agent of agents.value) {
-      try {
-        const alertsApiUrl = `/api/v1/admin/suricata/alerts?agent_id=${agent.id}&limit=0`
-        const alertsResponse = await apiRequest(alertsApiUrl)
-        if (alertsResponse.status === 'success' && alertsResponse.data?.alerts) {
-          const agentAlerts = alertsResponse.data.alerts.map(alert => ({
-            ...alert,
-            agent_id: agent.id,
-            agent_name: agent.hostname || agent.id
-          }))
-          allSuricataAlerts.push(...agentAlerts)
-        } else {
-          console.error('[DEBUG] loadSuricataData: No alerts data in response for', agent.id)
-        }
-      } catch (error) {
-        console.error(`Failed to load Suricata data for agent ${agent.id}:`, error)
-      }
-    }
+    // Use Web Worker for background loading (non-blocking)
+    console.log('[SecurityView] Loading Suricata alerts via Web Worker for', agents.value.length, 'agents')
+    await loadSuricataAlertsForAgents(agents.value, token, apiUrl, 0)
 
-    // Calculate total
-    suricataStats.value.total_alerts =
-      suricataStats.value.alerts_critical +
-      suricataStats.value.alerts_high +
-      suricataStats.value.alerts_medium +
-      suricataStats.value.alerts_low
+    // Web Worker populates workerSuricataAlerts - copy to local suricataAlerts
+    // Add agent_name to each alert for display
+    const enrichedAlerts = workerSuricataAlerts.value.map(alert => ({
+      ...alert,
+      agent_name: agents.value.find(a => a.id === alert.agent_id)?.hostname || alert.agent_id
+    }))
 
     // Sort alerts by timestamp (newest first)
-    allSuricataAlerts.sort((a, b) => {
+    enrichedAlerts.sort((a, b) => {
       const aTime = new Date(a.timestamp || a.created_at || 0)
       const bTime = new Date(b.timestamp || b.created_at || 0)
       return bTime - aTime
     })
 
     // Store ALL alerts for client-side time filtering
-    suricataAlerts.value = allSuricataAlerts
+    suricataAlerts.value = enrichedAlerts
 
     // Update consolidated alert count (CrowdSec + Suricata)
     stats.value.recentAlerts = alerts.value.length + suricataAlerts.value.length
+
+    console.log('[SecurityView] Loaded', suricataAlerts.value.length, 'Suricata alerts via Web Worker')
   } catch (error) {
     console.error('Failed to load Suricata data:', error)
   }
@@ -2560,7 +2635,7 @@ const calculateTopScenarios = (alertsList) => {
     return true
   })
 
-  // Count by domain
+  // Count by domain (Backend uses UPPERCASE keys)
   const domainCounts = {
     'RECONNAISSANCE': 0,
     'UNAUTHORIZED ACCESS': 0,
@@ -2578,9 +2653,23 @@ const calculateTopScenarios = (alertsList) => {
   })
 
   const total = filteredDecisions.length
+
+  // Helper function to convert UPPERCASE domain names to normal case
+  const formatDomainName = (name: string) => {
+    const nameMap = {
+      'RECONNAISSANCE': 'Reconnaissance',
+      'UNAUTHORIZED ACCESS': 'Unauthorized Access',
+      'EXECUTION & EXPLOITATION': 'Execution & Exploitation',
+      'COMMAND & CONTROL': 'Command & Control',
+      'EXFILTRATION & IMPACT': 'Exfiltration & Impact',
+      'POLICY & REPUTATION': 'Policy & Reputation'
+    }
+    return nameMap[name] || name
+  }
+
   const domains = Object.entries(domainCounts)
     .map(([name, count]) => ({
-      name,
+      name: formatDomainName(name),
       count,
       percentage: total > 0 ? ((count / total) * 100).toFixed(1) : 0
     }))
@@ -2676,13 +2765,14 @@ const loadSuricataHistory = async () => {
       return
     }
 
+    // Backend supports: 1h, 24h, 7d, 30d
     // Map frontend time range format to backend format
     const timeRangeMap = {
       '1h': '1h',
       '1d': '24h',
       '1W': '7d',
       '1M': '30d',
-      '1Y': '30d'  // Backend doesn't support 1Y, use 30d and client-side filter
+      '1Y': '30d'  // Backend supports up to 30d for Suricata alerts, client-side filtering handles full year
     }
     const backendTimeRange = timeRangeMap[selectedTimeRange.value] || '24h'
 
@@ -2838,11 +2928,11 @@ const selectTimeRange = async (range: string) => {
   selectedTimeRange.value = range
 
   // Show warning for large time ranges
-  if (range === '1W' || range === '1w') {
+  if (range === '1W') {
     showToast('Large time range selected - Loading data for 1 week may take a moment...', 'warning', 7000)
-  } else if (range === '1M' || range === '1m') {
+  } else if (range === '1M') {
     showToast('Large time range selected - Loading data for 1 month may take longer...', 'warning', 7000)
-  } else if (range === '1Y' || range === '1y') {
+  } else if (range === '1Y') {
     showToast('Very large time range selected - Loading data for 1 year may take significant time...', 'warning', 10000)
   }
 
@@ -3219,18 +3309,30 @@ const confirmDeleteBan = async () => {
 // WebSocket setup for real-time updates
 const { on } = useWebSocket()
 
-// Initialize
+// Initialize - FAST initial load, then lazy load heavy data
 onMounted(async () => {
   isLoading.value = true
   try {
-    // Check geolocation status first
-    await checkGeolocationStatus()
-    await loadSecurityData()
-    await loadSuricataData()
-    await loadHistory()
+    // PHASE 1: Load ONLY quick aggregated stats (metrics cards) - FAST!
+    await Promise.all([
+      checkGeolocationStatus(),
+      loadQuickStats()
+    ])
+
+    // Page is now interactive with metrics visible!
+    isLoading.value = false
+
+    // PHASE 2: Lazy load heavy data in background (alerts, decisions, geo, history)
+    // This runs AFTER page is interactive
+    Promise.all([
+      loadDetailedSecurityData(),  // Alerts, decisions, geo lookups
+      loadSuricataData(),           // Suricata alerts
+      loadHistory()                 // Historical charts
+    ]).catch(error => {
+      console.error('Failed to load detailed security data:', error)
+    })
   } catch (error) {
     console.error('Failed to load security data:', error)
-  } finally {
     isLoading.value = false
   }
 

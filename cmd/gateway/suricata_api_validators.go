@@ -84,8 +84,8 @@ func parseAlertFilters(r *http.Request) AlertFilters {
 		TimeRange: r.URL.Query().Get("time_range"),
 		Severity:  r.URL.Query().Get("severity"),
 		Category:  r.URL.Query().Get("category"),
-		Limit:     1000, // Default: reasonable limit for UI lists
-		Offset:    0,    // Default offset
+		Limit:     0, // Default: 0 = no limit
+		Offset:    0, // Default offset
 	}
 
 	// Parse limit parameter - if explicitly set to 0, means no limit
@@ -113,9 +113,9 @@ func validateAlertFilters(filters *AlertFilters) error {
 	if filters.Severity != "" && !isValidSeverity(filters.Severity) {
 		return fmt.Errorf("severity must be one of [critical, high, medium, low]")
 	}
-	// limit=0 means no limit, otherwise must be between 1 and 50000
-	if filters.Limit < 0 || filters.Limit > 50000 {
-		return fmt.Errorf("limit must be 0 (no limit) or between 1 and 50000")
+	// limit must be >= 0 (0 means no limit)
+	if filters.Limit < 0 {
+		return fmt.Errorf("limit must be >= 0 (0 = no limit)")
 	}
 	if filters.Offset < 0 {
 		return fmt.Errorf("offset must be >= 0")

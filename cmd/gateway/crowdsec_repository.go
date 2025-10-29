@@ -159,6 +159,90 @@ func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecis
 	return decisions, nil
 }
 
+// GetActiveDecisionsPaginated retrieves active decisions with pagination and time filter
+func (r *CrowdSecRepository) GetActiveDecisionsPaginated(agentID string, limit int, offset int, timeRangeHours int) ([]CrowdSecDecision, int, error) {
+	// Build time filter condition
+	timeFilter := ""
+	args := []interface{}{agentID}
+	argIndex := 2
+
+	if timeRangeHours > 0 {
+		timeFilter = fmt.Sprintf(" AND created_at >= NOW() - INTERVAL '%d hours'", timeRangeHours)
+	}
+
+	// Count total matching rows
+	countQuery := fmt.Sprintf(`
+		SELECT COUNT(*)
+		FROM crowdsec_decisions
+		WHERE agent_id = $1 AND is_active = TRUE
+		AND (expires_at IS NULL OR expires_at > NOW())%s`, timeFilter)
+
+	var totalCount int
+	if err := r.getDB().QueryRow(countQuery, agentID).Scan(&totalCount); err != nil {
+		return nil, 0, fmt.Errorf("failed to count decisions: %w", err)
+	}
+
+	// Query with pagination
+	query := fmt.Sprintf(`
+		SELECT
+			id, agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
+			scenario, scope, value, duration, created_at, expires_at,
+			deleted_at, is_active, reason, metadata, created_by, updated_at,
+			threat_domain, threat_category_id, threat_category_name, threat_severity,
+			threat_priority, mitre_tactic_id, classification_confidence, classified_at
+		FROM crowdsec_decisions
+		WHERE agent_id = $1 AND is_active = TRUE
+		AND (expires_at IS NULL OR expires_at > NOW())%s
+		ORDER BY created_at DESC
+		LIMIT $%d OFFSET $%d`, timeFilter, argIndex, argIndex+1)
+
+	args = append(args, limit, offset)
+
+	rows, err := r.getDB().Query(query, args...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to query active decisions: %w", err)
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			// Failed to close rows
+		}
+	}()
+
+	var decisions []CrowdSecDecision
+	for rows.Next() {
+		var d CrowdSecDecision
+		var ipStr string
+		var durationStr *string
+		var metadataBytes []byte
+
+		err := rows.Scan(
+			&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.CIDRRange, &d.DecisionType, &d.Origin,
+			&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
+			&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
+			&d.ThreatDomain, &d.ThreatCategoryID, &d.ThreatCategoryName, &d.ThreatSeverity,
+			&d.ThreatPriority, &d.MitreTacticID, &d.ClassificationConfidence, &d.ClassifiedAt,
+		)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to scan decision: %w", err)
+		}
+
+		d.IPAddress = net.ParseIP(ipStr)
+		if durationStr != nil {
+			duration, _ := time.ParseDuration(*durationStr)
+			d.Duration = &duration
+		}
+
+		// Convert NULL-safe byte slice to json.RawMessage
+		if len(metadataBytes) > 0 {
+			d.Metadata = json.RawMessage(metadataBytes)
+		}
+
+		decisions = append(decisions, d)
+	}
+
+	return decisions, totalCount, nil
+}
+
 // GetDecisionByIP retrieves a decision for a specific IP
 func (r *CrowdSecRepository) GetDecisionByIP(agentID string, ipAddress net.IP) (*CrowdSecDecision, error) {
 	query := `
@@ -546,6 +630,76 @@ func (r *CrowdSecRepository) GetAlerts(agentID string, limit int) ([]CrowdSecAle
 	}
 
 	return alerts, nil
+}
+
+// GetAlertStatistics retrieves lightweight alert count statistics (COUNT-only query)
+// optimized for fast metrics display without loading full alert data.
+// Supports time_range filtering for dashboard metrics.
+func (r *CrowdSecRepository) GetAlertStatistics(agentID string, timeRange string) (*CrowdSecAlertStatistics, error) {
+	query := `
+		SELECT
+			COUNT(*) as total_count,
+			COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '1 hour') as last_hour,
+			COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours') as last_24h
+		FROM crowdsec_alerts
+		WHERE agent_id = $1`
+
+	// Add time range filter if specified (convert to PostgreSQL INTERVAL format)
+	params := []interface{}{agentID}
+	if timeRange != "" {
+		// Convert shorthand (1h, 24h, 7d) to PostgreSQL INTERVAL format
+		query += fmt.Sprintf(" AND created_at >= NOW() - INTERVAL '%s'", timeRange)
+	}
+
+	stats := &CrowdSecAlertStatistics{AgentID: agentID}
+	err := r.getDB().QueryRow(query, params...).Scan(
+		&stats.TotalCount,
+		&stats.LastHour,
+		&stats.Last24h,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query alert statistics: %w", err)
+	}
+
+	return stats, nil
+}
+
+// GetDecisionStatistics retrieves lightweight decision count statistics (COUNT-only query)
+// optimized for fast ban metrics display without loading full decision data.
+// Supports time_range filtering for dashboard metrics.
+func (r *CrowdSecRepository) GetDecisionStatistics(agentID string, timeRange string) (*CrowdSecDecisionStatistics, error) {
+	query := `
+		SELECT
+			COUNT(*) as total_count,
+			COUNT(*) FILTER (WHERE is_active = TRUE) as active_count,
+			COUNT(*) FILTER (WHERE is_active = FALSE) as expired_count,
+			COUNT(*) FILTER (WHERE origin = 'manual' AND is_active = TRUE) as manual_count,
+			COUNT(*) FILTER (WHERE origin IN ('capi', 'list') AND is_active = TRUE) as community_count,
+			COUNT(*) FILTER (WHERE decision_type = 'ban') as ban_count
+		FROM crowdsec_decisions
+		WHERE agent_id = $1`
+
+	// Add time range filter if specified (convert to PostgreSQL INTERVAL format)
+	params := []interface{}{agentID}
+	if timeRange != "" {
+		// Convert shorthand (1h, 24h, 7d) to PostgreSQL INTERVAL format
+		query += fmt.Sprintf(" AND created_at >= NOW() - INTERVAL '%s'", timeRange)
+	}
+
+	stats := &CrowdSecDecisionStatistics{AgentID: agentID}
+	err := r.getDB().QueryRow(query, params...).Scan(
+		&stats.TotalCount,
+		&stats.ActiveCount,
+		&stats.ExpiredCount,
+		&stats.ManualCount,
+		&stats.CommunityCount,
+		&stats.BanCount,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query decision statistics: %w", err)
+	}
+
+	return stats, nil
 }
 
 // GetStatistics retrieves aggregated CrowdSec statistics for an agent

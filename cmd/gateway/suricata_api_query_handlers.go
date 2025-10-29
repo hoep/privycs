@@ -60,7 +60,7 @@ import (
 //   - time_range (optional): Time window [1h, 24h, 7d, 30d]
 //   - severity (optional): Filter by severity [critical, high, medium, low]
 //   - category (optional): Filter by threat category
-//   - limit (optional): Max results to return (default: 100, max: 1000)
+//   - limit (optional): Max results to return (default: 100, 0 = no limit)
 //   - offset (optional): Pagination offset (default: 0)
 //
 // Response: SuricataAlertsResponse
@@ -300,6 +300,96 @@ func (g *Gateway) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
 	// Audit log: Success
 	log.Printf("AUDIT: [Suricata API] Statistics query SUCCESS - User: %s, AgentID: %s",
 		claims.Email, targetAgent)
+}
+
+// ============================================================================
+// HANDLER: GET ALERT STATISTICS (COUNT-ONLY)
+// ============================================================================
+
+// HandleGetAlertStatistics retrieves lightweight alert statistics (counts only)
+// optimized for fast metrics display without loading full alert data.
+//
+// Endpoint: GET /api/v1/admin/suricata/alert-statistics
+//
+// Query Parameters:
+//   - agent_id (required): Agent UUID to query
+//   - time_range (optional): Time window [1h, 24h, 7d, 30d, all]
+//
+// Response: AlertStatisticsResponse
+//   - status: "success"
+//   - statistics: AlertStatistics
+//
+// Performance: Target <50ms for any dataset size (COUNT-only query)
+func (g *Gateway) HandleGetAlertStatistics(w http.ResponseWriter, r *http.Request) {
+	startTime := time.Now()
+	requestID := generateRequestID()
+
+	// Parse query parameters
+	agentID := r.URL.Query().Get("agent_id")
+	timeRange := r.URL.Query().Get("time_range")
+
+	// Validate agent_id (required)
+	if agentID == "" {
+		g.sendErrorResponse(w, requestID, http.StatusBadRequest,
+			"VALIDATION_ERROR", "agent_id is required", "")
+		return
+	}
+
+	// Validate time_range if provided
+	if timeRange != "" && !isValidTimeRange(timeRange) {
+		g.sendErrorResponse(w, requestID, http.StatusBadRequest,
+			"VALIDATION_ERROR", "Invalid time_range: must be one of [1h, 24h, 7d, 30d, all]", "")
+		return
+	}
+
+	// Extract user claims from context
+	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
+	if !ok || claims == nil {
+		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
+			"UNAUTHORIZED", "Failed to extract user claims", "")
+		return
+	}
+
+	// Audit log: Alert statistics query initiated
+	log.Printf("INFO: [Suricata API] Alert statistics query initiated - User: %s, AgentID: %s, TimeRange: %s",
+		claims.Email, agentID, timeRange)
+
+	// Query repository for alert statistics (COUNT-only)
+	repo := NewSuricataRepository(g.dbManager.GetDB)
+	filters := &AlertFilters{
+		TimeRange: timeRange,
+	}
+
+	stats, err := repo.GetAlertStatistics(r.Context(), agentID, filters)
+	if err != nil {
+		log.Printf("ERROR: [Suricata API] Failed to query alert statistics: %v", err)
+		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
+			"INTERNAL_ERROR", "Failed to query alert statistics from database", err.Error())
+		return
+	}
+
+	// Build response
+	response := map[string]interface{}{
+		"status":     "success",
+		"statistics": stats,
+	}
+
+	// Log performance metric
+	elapsed := time.Since(startTime)
+	log.Printf("INFO: [Suricata API] Alert statistics query completed - User: %s, AgentID: %s, Duration: %dms, Total: %d",
+		claims.Email, agentID, elapsed.Milliseconds(), stats.TotalCount)
+
+	// Send success response
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Request-ID", requestID)
+	w.WriteHeader(http.StatusOK)
+	if err := json.NewEncoder(w).Encode(response); err != nil {
+		log.Printf("ERROR: [Suricata API] Failed to encode response: %v", err)
+	}
+
+	// Audit log: Success
+	log.Printf("AUDIT: [Suricata API] Alert statistics query SUCCESS - User: %s, AgentID: %s, Total: %d",
+		claims.Email, agentID, stats.TotalCount)
 }
 
 // ============================================================================

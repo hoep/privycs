@@ -98,6 +98,27 @@ type CrowdSecAlert struct {
 	ClassifiedAt             *time.Time `json:"classified_at,omitempty"`
 }
 
+// CrowdSecAlertStatistics represents lightweight alert count statistics (COUNT-only)
+// for fast metrics display without loading full alert data.
+type CrowdSecAlertStatistics struct {
+	AgentID    string `json:"agent_id"`
+	TotalCount int    `json:"total_count"`
+	LastHour   int    `json:"last_hour"`
+	Last24h    int    `json:"last_24h"`
+}
+
+// CrowdSecDecisionStatistics represents lightweight decision count statistics (COUNT-only)
+// for fast ban metrics display without loading full decision data.
+type CrowdSecDecisionStatistics struct {
+	AgentID        string `json:"agent_id"`
+	TotalCount     int    `json:"total_count"`
+	ActiveCount    int    `json:"active_count"`
+	ExpiredCount   int    `json:"expired_count"`
+	ManualCount    int    `json:"manual_count"`
+	CommunityCount int    `json:"community_count"`
+	BanCount       int    `json:"ban_count"`
+}
+
 // CrowdSecStatistics represents aggregated CrowdSec statistics
 type CrowdSecStatistics struct {
 	TotalDecisions   int             `json:"total_decisions"`

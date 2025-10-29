@@ -118,16 +118,17 @@ func (g *Gateway) registerSuricataRoutes(router *mux.Router, authMiddleware *Aut
 	// GetAlerts queries historical Suricata security alerts with filtering and pagination
 	// Route: GET /api/v1/admin/suricata/alerts
 	// Query: agent_id (optional), time_range (1h/24h/7d/30d, default: 24h), severity (critical/high/medium/low),
-	//        category (optional), limit (default: 100, max: 1000), offset (default: 0)
+	//        category (optional), limit (default: 100, 0 = no limit), offset (default: 0)
 	// Response: {status, count, alerts: [{id, agent_id, timestamp, src_ip, dest_ip, signature, category, severity, auto_ban_triggered}]}
 	// Use Cases: Security dashboard, incident investigation, threat intelligence, compliance audit
 	// Performance: Indexed queries, P95 < 300ms for 10,000+ alerts
 	// Errors: 400 (invalid params), 401, 403, 500
-	router.HandleFunc("/api/v1/admin/suricata/alerts",
-		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.HandleGetAlerts))))).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/admin/suricata/alerts",
+		GzipMiddleware(
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(g.HandleGetAlerts)))))).Methods("GET", "OPTIONS")
 
 	// ========================================================================
 	// STATISTICS ENDPOINT
@@ -146,6 +147,19 @@ func (g *Gateway) registerSuricataRoutes(router *mux.Router, authMiddleware *Aut
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleGetStatistics))))).Methods("GET", "OPTIONS")
+
+	// GetAlertStatistics retrieves lightweight alert count statistics (optimized COUNT-only query)
+	// Route: GET /api/v1/admin/suricata/alert-statistics?agent_id={id}&time_range={range}
+	// Query Params: agent_id (required), time_range (optional: 1h, 24h, 7d, 30d, all)
+	// Response: {status, statistics: {agent_id, total_count, critical_count, high_count, medium_count, low_count}}
+	// Use Cases: Fast dashboard metrics display without loading full alert data
+	// Performance: COUNT-only query, target P95 < 50ms for any dataset size
+	// Errors: 400 (missing agent_id, invalid params), 401, 403, 500
+	router.HandleFunc("/api/v1/admin/suricata/alert-statistics",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleGetAlertStatistics))))).Methods("GET", "OPTIONS")
 
 	// ========================================================================
 	// CONFIGURATION UPDATE ENDPOINT

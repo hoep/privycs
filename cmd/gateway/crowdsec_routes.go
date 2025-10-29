@@ -42,12 +42,13 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetCrowdSecStatus))))).Methods("GET", "OPTIONS")
 
-	// Get active CrowdSec decisions (blocked IPs)
-	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/decisions",
-		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.handleGetCrowdSecDecisions))))).Methods("GET", "OPTIONS")
+	// Get active CrowdSec decisions (blocked IPs) - with gzip compression for large responses
+	router.Handle("/api/v1/admin/agent/{agent_id}/crowdsec/decisions",
+		GzipMiddleware(
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(g.handleGetCrowdSecDecisions)))))).Methods("GET", "OPTIONS")
 
 	// Get CrowdSec alerts (security events)
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/alerts",
@@ -77,6 +78,20 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetCrowdSecStatistics))))).Methods("GET", "OPTIONS")
+
+	// Get lightweight alert count statistics (COUNT-only query, optimized for metrics)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/alert-statistics",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCrowdSecAlertStatistics))))).Methods("GET", "OPTIONS")
+
+	// Get lightweight decision count statistics (COUNT-only query, optimized for metrics)
+	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/decision-statistics",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetCrowdSecDecisionStatistics))))).Methods("GET", "OPTIONS")
 
 	// Manually block an IP address
 	router.HandleFunc("/api/v1/admin/agent/{agent_id}/crowdsec/block",

@@ -88,8 +88,8 @@ const refreshTimer = ref<number | null>(null)
 
 // Fetch historical data from API
 const fetchHistoricalData = async (range: string) => {
-  // Only show loading on first load or range change
-  if (chartData.value.length === 0 || range !== selectedRange.value) {
+  // Only show loading on very first load when there's no data at all
+  if (chartData.value.length === 0) {
     isLoading.value = true
   }
   error.value = null
@@ -97,7 +97,7 @@ const fetchHistoricalData = async (range: string) => {
   try {
     const data = await apiRequest(`/api/v1/agents/connected-clients/history/${range}`)
 
-    chartData.value = data.data_points || []
+    chartData.value = data.data || []
 
   } catch (err) {
     console.error('Error fetching connected clients history:', err)
@@ -195,8 +195,7 @@ const initializeChart = async () => {
 }
 
 // Update chart data when range changes
-watch(selectedRange, async (newRange) => {
-  await nextTick()
+watch(selectedRange, (newRange) => {
   fetchHistoricalData(newRange)
 })
 

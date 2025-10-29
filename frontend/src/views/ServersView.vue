@@ -605,7 +605,7 @@ const fetchLatestBandwidthData = async () => {
     bandwidthState.value.error = null
 
     const result = await apiRequest('/api/v1/agents/bandwidth/history?limit=1')
-    if (result.success && result.data && result.data.length > 0) {
+    if (result.data && result.data.length > 0) {
       const latestData = result.data[0]
       bandwidthState.value.uploadBytes = latestData.tx_bytes_per_sec || 0
       bandwidthState.value.downloadBytes = latestData.rx_bytes_per_sec || 0

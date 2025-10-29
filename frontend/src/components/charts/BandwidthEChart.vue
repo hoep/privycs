@@ -280,7 +280,7 @@ const fetchBandwidthHistory = async () => {
     const data = await apiRequest(endpoint)
     const result = data
 
-    if (result.success && result.data) {
+    if (result.data) {
       historyData.value = result.data
       updateChart()
     } else {
