@@ -1,6 +1,30 @@
-import axios from 'axios'
+import { apiRequest } from '@/config/api'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+// Axios-compatible wrapper around apiRequest for easy migration
+const axios = {
+  async get(url: string, config?: any) {
+    const cleanUrl = url.replace(/^https?:\/\/[^/]+/, '') // Remove domain if present
+    return { data: await apiRequest(cleanUrl, { ...config, method: 'GET' }) }
+  },
+  async post(url: string, data?: any, config?: any) {
+    const cleanUrl = url.replace(/^https?:\/\/[^/]+/, '')
+    return { data: await apiRequest(cleanUrl, { ...config, method: 'POST', data }) }
+  },
+  async put(url: string, data?: any, config?: any) {
+    const cleanUrl = url.replace(/^https?:\/\/[^/]+/, '')
+    return { data: await apiRequest(cleanUrl, { ...config, method: 'PUT', data }) }
+  },
+  async delete(url: string, config?: any) {
+    const cleanUrl = url.replace(/^https?:\/\/[^/]+/, '')
+    return { data: await apiRequest(cleanUrl, { ...config, method: 'DELETE' }) }
+  },
+  async patch(url: string, data?: any, config?: any) {
+    const cleanUrl = url.replace(/^https?:\/\/[^/]+/, '')
+    return { data: await apiRequest(cleanUrl, { ...config, method: 'PATCH', data }) }
+  }
+}
+
+const API_BASE_URL = '' // Empty - use relative paths for nginx proxy
 
 // Type definitions
 export interface UserNetworkAccess {

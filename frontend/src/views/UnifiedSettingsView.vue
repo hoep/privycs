@@ -1342,7 +1342,6 @@ import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/auth'
 import { useTheme } from '@/composables/useTheme'
 import { apiRequest, buildApiUrl } from '@/config/api'
-import axios from 'axios'
 
 const { showToast } = useToast()
 const authStore = useAuthStore()

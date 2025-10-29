@@ -1,45 +1,17 @@
 /**
  * Gateway API Service
  * Handles all communication with the Privycs Gateway
- * Replaces direct agent communication
+ * Uses unified authentication via apiRequest()
  */
-class GatewayService {
-  constructor() {
-    // Connect to Gateway on port 443 with HTTPS
-    const host = window.location.hostname || 'localhost'
-    this.baseURL = `https://${host}/api`
-    this.wsURL = `wss://${host}/ws`
-  }
+import { apiRequest, buildWSUrl } from '@/config/api'
 
+class GatewayService {
   /**
-   * Make authenticated API request to gateway
+   * Make authenticated API request to gateway using unified apiRequest()
    */
   async makeRequest(endpoint, options = {}) {
-    const url = `${this.baseURL}${endpoint}`
-
-    const config = {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-      },
-      ...options
-    }
-
-    // Add JWT token if available
-    const token = localStorage.getItem('auth-token')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-
     try {
-      const response = await fetch(url, config)
-
-      const contentType = response.headers.get('content-type')
-      if (contentType && contentType.includes('application/json')) {
-        return data
-      }
-
-      return await response.text()
+      return await apiRequest(endpoint, options)
     } catch (error) {
       console.error(`Gateway API request failed: ${endpoint}`, error)
       throw error
@@ -114,14 +86,23 @@ class GatewayService {
 
   /**
    * Create WebSocket connection to gateway
+   * Token will be sent in first message after connection opens
    */
   createWebSocket(endpoint = '/metrics') {
-    const wsUrl = `${this.wsURL}${endpoint}`
+    const wsUrl = buildWSUrl(endpoint)
 
     try {
       const ws = new WebSocket(wsUrl)
 
       ws.onopen = () => {
+        // Send authentication token as first message
+        const token = localStorage.getItem('auth-token')
+        if (token) {
+          ws.send(JSON.stringify({
+            type: 'auth',
+            token: token
+          }))
+        }
       }
 
       ws.onerror = (error) => {
@@ -139,7 +120,7 @@ class GatewayService {
    * Get WebSocket URL for metrics
    */
   getMetricsWebSocketURL() {
-    return `${this.wsURL}/metrics`
+    return buildWSUrl('/ws/metrics')
   }
 }
 

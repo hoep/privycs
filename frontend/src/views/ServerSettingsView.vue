@@ -663,7 +663,6 @@ import SSLConfiguration from './settings/SSLConfiguration.vue'
 import { useToast } from '@/composables/useToast'
 import { getAPIConfigAsync, apiRequest } from '@/config/api'
 import { useAuthStore } from '@/stores/auth'
-import axios from 'axios'
 
 const { showToast } = useToast()
 const authStore = useAuthStore()

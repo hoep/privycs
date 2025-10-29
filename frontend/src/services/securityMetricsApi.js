@@ -1,18 +1,12 @@
 // Security Metrics API Service
 // Handles communication with Gateway security metrics endpoints
 
-import axios from 'axios'
-
-const API_BASE_URL = '' // Use relative path - nginx will proxy to gateway
+import { apiRequest } from '@/config/api'
 
 // Get latest security metrics for an agent
 export async function getLatestMetrics(agentId, source = null) {
   const params = source ? { source } : {}
-  const response = await axios.get(
-    `${API_BASE_URL}/api/v1/security-metrics/latest/${agentId}`,
-    { params }
-  )
-  return response.data
+  return await apiRequest(`/api/v1/security-metrics/latest/${agentId}`, { params })
 }
 
 // Get security metrics history for an agent
@@ -25,11 +19,7 @@ export async function getMetricsHistory(agentId, from, to, source = null) {
     params.source = source
   }
 
-  const response = await axios.get(
-    `${API_BASE_URL}/api/v1/security-metrics/history/${agentId}`,
-    { params }
-  )
-  return response.data
+  return await apiRequest(`/api/v1/security-metrics/history/${agentId}`, { params })
 }
 
 // Get source-specific metrics (full JSONB data)
@@ -39,11 +29,7 @@ export async function getSourceSpecificMetrics(agentId, source, from, to) {
     to: to.toISOString()
   }
 
-  const response = await axios.get(
-    `${API_BASE_URL}/api/v1/security-metrics/source-specific/${agentId}/${source}`,
-    { params }
-  )
-  return response.data
+  return await apiRequest(`/api/v1/security-metrics/source-specific/${agentId}/${source}`, { params })
 }
 
 // Get metrics for all agents (aggregated)

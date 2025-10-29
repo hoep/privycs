@@ -404,7 +404,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import SSLConfiguration from './settings/SSLConfiguration.vue'
 import { reactive, onMounted } from 'vue'
-import axios from 'axios'
+import { apiRequest } from '@/config/api'
 
 const authStore = useAuthStore()
 const { isDark, toggleTheme } = useTheme()
@@ -437,9 +437,9 @@ onMounted(async () => {
 // SMTP Configuration Methods
 const loadSmtpConfiguration = async () => {
   try {
-    const response = await axios.get('/api/v1/email/config')
-    if (response.data.success && response.data.config) {
-      Object.assign(smtpConfig, response.data.config)
+    const response = await apiRequest('/api/v1/email/config')
+    if (response.success && response.config) {
+      Object.assign(smtpConfig, response.config)
     }
   } catch (error) {
     console.error('Failed to load SMTP configuration:', error)
@@ -451,15 +451,18 @@ const saveSmtpConfiguration = async () => {
   smtpMessage.value = ''
 
   try {
-    const response = await axios.post('/api/v1/email/config', smtpConfig)
-    if (response.data.success) {
+    const response = await apiRequest('/api/v1/email/config', {
+      method: 'POST',
+      data: smtpConfig
+    })
+    if (response.success) {
       smtpMessage.value = 'SMTP configuration saved successfully'
       smtpMessageType.value = 'success'
     } else {
-      throw new Error(response.data.message || 'Failed to save configuration')
+      throw new Error(response.message || 'Failed to save configuration')
     }
   } catch (error) {
-    smtpMessage.value = error.response?.data?.message || error.message || 'Failed to save SMTP configuration'
+    smtpMessage.value = error.message || 'Failed to save SMTP configuration'
     smtpMessageType.value = 'error'
   } finally {
     smtpLoading.value = false
@@ -474,15 +477,18 @@ const testSmtpConfiguration = async () => {
   smtpMessage.value = ''
 
   try {
-    const response = await axios.post('/api/v1/email/test', smtpConfig)
-    if (response.data.success) {
+    const response = await apiRequest('/api/v1/email/test', {
+      method: 'POST',
+      data: smtpConfig
+    })
+    if (response.success) {
       smtpMessage.value = 'Test email sent successfully! Check your inbox.'
       smtpMessageType.value = 'success'
     } else {
-      throw new Error(response.data.message || 'Test failed')
+      throw new Error(response.message || 'Test failed')
     }
   } catch (error) {
-    smtpMessage.value = error.response?.data?.message || error.message || 'SMTP test failed'
+    smtpMessage.value = error.message || 'SMTP test failed'
     smtpMessageType.value = 'error'
   } finally {
     smtpTestLoading.value = false

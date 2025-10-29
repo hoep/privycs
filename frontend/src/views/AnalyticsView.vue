@@ -100,9 +100,7 @@
 import { ref, onMounted } from 'vue'
 import { ChartBarIcon, ArrowPathIcon, ShieldCheckIcon, GlobeAltIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
 import SecurityAnalyticsTab from '@/components/analytics/SecurityAnalyticsTab.vue'
-import axios from 'axios'
-
-const API_BASE_URL = '' // Use relative path - nginx will proxy to gateway
+import { apiRequest } from '@/config/api'
 
 // State
 const activeTab = ref('security')
@@ -133,8 +131,8 @@ const analyticsTabs = [
 // Load agents from API
 async function loadAgents() {
   try {
-    const response = await axios.get(`${API_BASE_URL}/api/v1/agents`)
-    agents.value = response.data || []
+    const response = await apiRequest('/api/v1/agents')
+    agents.value = response || []
 
     // Select first agent by default
     if (agents.value.length > 0) {

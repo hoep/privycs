@@ -115,6 +115,45 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 	msgType, _ := msg["type"].(string)
 
 	switch msgType {
+	case "auth":
+		// Handle authentication from message payload
+		token, _ := msg["token"].(string)
+		if token != "" {
+			// Validate JWT token using AuthManager
+			if c.gateway.authManager != nil && c.gateway.authManager.authService != nil {
+				claims, err := c.gateway.authManager.authService.ValidateToken(token)
+				if err == nil && claims != nil {
+					c.authenticated = true
+					c.clientID = claims.Email // Use email as client ID
+					c.sendMessage("auth_success", map[string]interface{}{
+						"authenticated": true,
+						"user":          claims.Email,
+						"timestamp":     time.Now(),
+					})
+					log.Printf("Browser client %s authenticated via WebSocket", claims.Email)
+				} else {
+					c.sendMessage("auth_failed", map[string]interface{}{
+						"authenticated": false,
+						"error":         "Invalid or expired token",
+						"timestamp":     time.Now(),
+					})
+					log.Printf("Browser client authentication failed: %v", err)
+				}
+			} else {
+				c.sendMessage("auth_failed", map[string]interface{}{
+					"authenticated": false,
+					"error":         "Authentication service not available",
+					"timestamp":     time.Now(),
+				})
+				log.Printf("Browser client authentication failed: authManager not initialized")
+			}
+		} else {
+			c.sendMessage("auth_failed", map[string]interface{}{
+				"authenticated": false,
+				"error":         "No token provided",
+				"timestamp":     time.Now(),
+			})
+		}
 	case "ping":
 		// Respond to heartbeat ping with pong - keep connection alive
 		c.sendMessage("pong", map[string]interface{}{

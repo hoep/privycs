@@ -354,8 +354,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import sslConfigAPI from '@/services/sslConfigApi'
-import { API_ENDPOINTS, buildApiUrl } from '@/config/api'
-import axios from 'axios'
+import { API_ENDPOINTS, apiRequest } from '@/config/api'
 
 const { addToast } = useToast()
 
@@ -747,25 +746,28 @@ const updateAutoRenewal = async () => {
   }
 
   try {
-    const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_AUTO_RENEWAL_CONFIGURE), {
-      domain: config.value.domain,
-      enabled: config.value.autoRenewal,
-      schedule: autoRenewalStatus.value.schedule
+    const response = await apiRequest(API_ENDPOINTS.SSL_AUTO_RENEWAL_CONFIGURE, {
+      method: 'POST',
+      data: {
+        domain: config.value.domain,
+        enabled: config.value.autoRenewal,
+        schedule: autoRenewalStatus.value.schedule
+      }
     })
 
-    if (response.data.success) {
+    if (response.success) {
       autoRenewalStatus.value.enabled = config.value.autoRenewal
       const action = config.value.autoRenewal ? 'enabled' : 'disabled'
-      addToast(`Auto-renewal ${action}`, response.data.message, 'success')
+      addToast(`Auto-renewal ${action}`, response.message, 'success')
       addActivity('success', `Auto-renewal ${action} for ${config.value.domain}`)
     } else {
       config.value.autoRenewal = !config.value.autoRenewal
-      addToast('Configuration failed', response.data.message || 'Failed to update auto-renewal', 'error')
+      addToast('Configuration failed', response.message || 'Failed to update auto-renewal', 'error')
     }
   } catch (error) {
     console.error('Auto-renewal configuration error:', error)
     config.value.autoRenewal = !config.value.autoRenewal
-    const errorMessage = error.response?.data?.message || 'Could not update auto-renewal configuration'
+    const errorMessage = error.message || 'Could not update auto-renewal configuration'
     addToast('Update failed', errorMessage, 'error')
   }
 }
