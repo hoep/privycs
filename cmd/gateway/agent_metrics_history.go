@@ -369,62 +369,94 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 
 	switch rangeParam {
 	case "1h":
-		// Use raw timeseries for 1h (3-minute buckets)
+		// 3-minute bucket aggregation for 1h (SUM of MAX per interface)
 		limit = 20
 		query = `
 			SELECT
 				bucket as time,
-				MAX(time_sum)::int as total_connected_clients
+				SUM(max_per_interface)::int as total_connected_clients
 			FROM (
 				SELECT
-					to_timestamp(floor(extract(epoch from time) / 180) * 180) as bucket,
-					time,
-					SUM(connected_peers) as time_sum
+					date_trunc('minute', time) + INTERVAL '3 minutes' * floor(EXTRACT(minute FROM time) / 3) as bucket,
+					interface_name,
+					MAX(connected_peers) as max_per_interface
 				FROM wireguard_metrics_timeseries
 				WHERE time >= NOW() - INTERVAL '1 hour'
-				GROUP BY bucket, time
-			) sub
+				  AND peer_public_key IS NULL
+				  AND connected_peers > 0
+				GROUP BY bucket, interface_name
+			) per_interface
 			GROUP BY bucket
 			ORDER BY bucket DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 
 	case "1d":
-		// Use hourly materialized view for 1d (1-hour buckets)
+		// Hourly aggregation for last 24 hours (SUM of MAX per interface)
 		limit = 24
 		query = `
-			SELECT hour as time, connected_clients as total_connected_clients
-			FROM connected_clients_hourly
-			WHERE hour >= NOW() - INTERVAL '1 day'
-			ORDER BY time DESC
+			SELECT
+				hour as time,
+				SUM(max_per_interface)::int as total_connected_clients
+			FROM (
+				SELECT
+					date_trunc('hour', time) as hour,
+					interface_name,
+					MAX(connected_peers) as max_per_interface
+				FROM wireguard_metrics_timeseries
+				WHERE time >= NOW() - INTERVAL '1 day'
+				  AND peer_public_key IS NULL
+				  AND connected_peers > 0
+				GROUP BY hour, interface_name
+			) per_interface
+			GROUP BY hour
+			ORDER BY hour DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 
 	case "1w":
-		// Use hourly materialized view + bucketing for 1w (12-hour buckets)
+		// 12-hourly aggregation for last 7 days (SUM of MAX per interface)
 		limit = 14
 		query = `
 			SELECT
-				to_timestamp(floor(extract(epoch from hour) / 43200) * 43200) as time,
-				ROUND(AVG(connected_clients))::int as total_connected_clients
-			FROM connected_clients_hourly
-			WHERE hour >= NOW() - INTERVAL '7 days'
-			GROUP BY 1
-			ORDER BY time DESC
+				bucket as time,
+				SUM(max_per_interface)::int as total_connected_clients
+			FROM (
+				SELECT
+					date_trunc('day', time) + INTERVAL '12 hours' * floor(EXTRACT(hour FROM time) / 12) as bucket,
+					interface_name,
+					MAX(connected_peers) as max_per_interface
+				FROM wireguard_metrics_timeseries
+				WHERE time >= NOW() - INTERVAL '7 days'
+				  AND peer_public_key IS NULL
+				  AND connected_peers > 0
+				GROUP BY bucket, interface_name
+			) per_interface
+			GROUP BY bucket
+			ORDER BY bucket DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 
 	case "1mo":
-		// Use hourly materialized view + bucketing for 1mo (24-hour buckets)
+		// Daily aggregation for last 30 days (SUM of MAX per interface)
 		limit = 30
 		query = `
 			SELECT
-				to_timestamp(floor(extract(epoch from hour) / 86400) * 86400) as time,
-				ROUND(AVG(connected_clients))::int as total_connected_clients
-			FROM connected_clients_hourly
-			WHERE hour >= NOW() - INTERVAL '30 days'
-			GROUP BY 1
-			ORDER BY time DESC
+				day as time,
+				SUM(max_per_interface)::int as total_connected_clients
+			FROM (
+				SELECT
+					date_trunc('day', time) as day,
+					interface_name,
+					MAX(connected_peers) as max_per_interface
+				FROM wireguard_metrics_timeseries
+				WHERE time >= NOW() - INTERVAL '30 days'
+				  AND peer_public_key IS NULL
+				  AND connected_peers > 0
+				GROUP BY day, interface_name
+			) per_interface
+			GROUP BY day
+			ORDER BY day DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 
