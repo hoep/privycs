@@ -135,9 +135,9 @@ func buildBlockCommand(ipAddress, decisionType, duration, reason, scenario strin
 }
 
 // buildCscliCommand constructs cscli command arguments
-// IMPORTANT: scenario and reason are separate to avoid duplicate display in alerts table
-// - scenario: Short title (e.g., "Suricata IDS Alert (severity:high)" or "manual/privycs")
-// - reason: Detailed message (e.g., "ET CINS Active Threat... (Severity: high, SID: 2403320)")
+// IMPORTANT: scenario and reason are combined into --reason flag for cscli compatibility
+// CrowdSec removed --scenario flag in newer versions, so we combine both into --reason
+// Format: "scenario: reason" (e.g., "Suricata IDS Alert: ET CINS Active Threat... (Severity: high)")
 func buildCscliCommand(target string, isIP, isCIDR bool, decisionType, duration, reason, scenario string) []string {
 	cmdArgs := []string{"cscli", "decisions", "add"}
 
@@ -148,11 +148,17 @@ func buildCscliCommand(target string, isIP, isCIDR bool, decisionType, duration,
 		cmdArgs = append(cmdArgs, "--range", target)
 	}
 
+	// Combine scenario and reason for --reason flag (cscli no longer supports --scenario)
+	combinedReason := reason
+	if scenario != "" {
+		// If scenario exists, prepend it to reason with clear separation
+		combinedReason = scenario + ": " + reason
+	}
+
 	cmdArgs = append(cmdArgs,
 		"--type", decisionType,
 		"--duration", duration,
-		"--reason", reason,
-		"--scenario", scenario,
+		"--reason", combinedReason,
 	)
 
 	return cmdArgs

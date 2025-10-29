@@ -12,8 +12,9 @@ server {
 # HTTPS SSL termination and reverse proxy
 # Main Application (app.privycs.com)
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name app.privycs.com;
 
     # SSL Certificate Configuration
@@ -78,8 +79,9 @@ server {
 
 # Gateway API (gateway.privycs.com)
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name gateway.privycs.com;
 
     # SSL Certificate Configuration
@@ -158,8 +160,9 @@ server {
 
 # Main Domain (privycs.com) - redirects to app
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name privycs.com;
 
     # SSL Certificate Configuration
@@ -179,8 +182,9 @@ server {
 
 # Fallback for other subdomains
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
     server_name *.privycs.com;
 
     # SSL Certificate Configuration

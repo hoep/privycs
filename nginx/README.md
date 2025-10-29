@@ -136,7 +136,47 @@ Use `./deploy-frontend.sh` to build and deploy the Vue.js frontend.
    curl -I https://app.privycs.com/
    ```
 
+## HTTP/2 Configuration Update (v0.6.2.48)
+
+**Date: October 29, 2025**
+
+Updated nginx configuration to use the new HTTP/2 directive syntax to resolve deprecation warnings.
+
+### Old Syntax (Deprecated)
+```nginx
+listen 443 ssl http2;
+listen [::]:443 ssl http2;
+```
+
+### New Syntax (Current)
+```nginx
+listen 443 ssl;
+listen [::]:443 ssl;
+http2 on;
+```
+
+This change has been applied to all 4 HTTPS server blocks:
+1. app.privycs.com
+2. gateway.privycs.com
+3. privycs.com
+4. *.privycs.com (fallback)
+
+### Verification
+
+Confirm HTTP/2 is working:
+```bash
+curl -I -k https://localhost
+# Look for "HTTP/2 200" in the response
+```
+
+Check for warnings:
+```bash
+sudo journalctl -u nginx --since "1 minute ago" | grep -i warn
+# Should return no HTTP/2 deprecation warnings
+```
+
 ## Version History
 
+- v0.6.2.48 - Updated HTTP/2 configuration syntax (http2 on directive)
 - v0.6.2.40 - Added IPv6 dual-stack support to all server blocks
 - v0.6.2.35 - Initial nginx configuration with WebSocket support
