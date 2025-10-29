@@ -14,6 +14,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/security"
+	"github.com/lib/pq"
 )
 
 // SubdomainConfig represents subdomain configuration
@@ -250,6 +251,8 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 		DNSProvider       string          `json:"dnsProvider"`
 		DNSCredentials    json.RawMessage `json:"dnsCredentials"`
 		AutoRenewal       bool            `json:"autoRenewal"`
+		Wildcard          bool            `json:"wildcard"`
+		KeySize           int             `json:"keySize"`
 		RenewalFrequency  string          `json:"renewalFrequency"`
 		RenewalThreshold  int             `json:"renewalThreshold"`
 		AutoDeployment    bool            `json:"autoDeployment"`
@@ -261,8 +264,8 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 
 	query := `
 		SELECT id, domain, email, certificate_type, dns_provider, dns_credentials,
-		       auto_renewal, renewal_frequency, renewal_threshold, auto_deployment,
-		       deployment_targets, hot_reload, webhook_url, notification_level
+		       auto_renewal, wildcard, key_size, renewal_frequency, renewal_threshold,
+		       auto_deployment, deployment_targets, hot_reload, webhook_url, notification_level
 		FROM ssl_configurations
 		WHERE domain = $1 AND is_active = true
 	`
@@ -270,9 +273,9 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 	err := h.getDB().QueryRow(query, domain).Scan(
 		&config.ID, &config.Domain, &config.Email, &config.CertificateType,
 		&config.DNSProvider, &config.DNSCredentials, &config.AutoRenewal,
-		&config.RenewalFrequency, &config.RenewalThreshold, &config.AutoDeployment,
-		&config.DeploymentTargets, &config.HotReload, &config.WebhookURL,
-		&config.NotificationLevel,
+		&config.Wildcard, &config.KeySize, &config.RenewalFrequency, &config.RenewalThreshold,
+		&config.AutoDeployment, pq.Array(&config.DeploymentTargets), &config.HotReload,
+		&config.WebhookURL, &config.NotificationLevel,
 	)
 
 	if err == sql.ErrNoRows {

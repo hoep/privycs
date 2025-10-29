@@ -353,6 +353,7 @@ import {
   XMarkIcon
 } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
+import sslConfigAPI from '@/services/sslConfigApi'
 import { API_ENDPOINTS, buildApiUrl } from '@/config/api'
 import axios from 'axios'
 
@@ -480,11 +481,11 @@ const refreshStatus = async () => {
 
   isLoading.value = true
   try {
-    const response = await axios.get(buildApiUrl(API_ENDPOINTS.SSL_CERTIFICATE_STATUS(config.value.domain)))
+    const response = await sslConfigAPI.getCertificateStatus(config.value.domain)
 
-    if (response.data.exists && response.data.isValid) {
-      certificateStatus.value = response.data.daysLeft > 30 ? 'Valid' : 'Expiring'
-      expiryDate.value = response.data.notAfter || null
+    if (response && response.exists && response.isValid) {
+      certificateStatus.value = response.daysLeft > 30 ? 'Valid' : 'Expiring'
+      expiryDate.value = response.notAfter || null
       addToast('Status refreshed', 'Certificate status updated', 'success')
       addActivity('success', 'Certificate status refreshed')
     } else {
@@ -504,9 +505,32 @@ const refreshStatus = async () => {
 
 const loadConfiguration = async () => {
   try {
-    const response = await axios.get(buildApiUrl(API_ENDPOINTS.SSL_CONFIG))
-    if (response.data.success && response.data.config) {
-      Object.assign(config.value, response.data.config)
+    const response = await sslConfigAPI.getConfiguration(config.value.domain || 'privycs.com')
+    if (response) {
+      // Extract basic fields
+      Object.assign(config.value, response)
+
+      // Extract DNS credentials from JSONB object to top-level fields
+      if (response.dnsCredentials) {
+        if (response.dnsCredentials.apiToken) {
+          config.value.apiToken = response.dnsCredentials.apiToken
+        }
+        if (response.dnsCredentials.accountId) {
+          config.value.accountId = response.dnsCredentials.accountId
+        }
+        // For Route53
+        if (response.dnsCredentials.accessKeyId) {
+          config.value.apiToken = response.dnsCredentials.accessKeyId
+        }
+        if (response.dnsCredentials.secretAccessKey) {
+          config.value.apiSecret = response.dnsCredentials.secretAccessKey
+        }
+        // For DigitalOcean
+        if (response.dnsCredentials.token) {
+          config.value.apiToken = response.dnsCredentials.token
+        }
+      }
+
       if (config.value.domain) {
         await refreshStatus()
       }
@@ -519,7 +543,7 @@ const loadConfiguration = async () => {
 const saveConfiguration = async () => {
   isSaving.value = true
   try {
-    const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_CONFIG), {
+    const response = await sslConfigAPI.saveConfiguration({
       domain: config.value.domain,
       email: config.value.email,
       dnsProvider: config.value.dnsProvider,
@@ -530,16 +554,16 @@ const saveConfiguration = async () => {
       keySize: parseInt(config.value.keySize)
     })
 
-    if (response.data.success) {
+    if (response) {
       addToast('Configuration saved', 'SSL configuration saved successfully', 'success')
       addActivity('success', 'SSL configuration saved')
     } else {
-      addToast('Save failed', response.data.message || 'Failed to save configuration', 'error')
-      addActivity('error', `Configuration save failed: ${response.data.message}`)
+      addToast('Save failed', 'Failed to save configuration', 'error')
+      addActivity('error', 'Configuration save failed')
     }
   } catch (error) {
     console.error('SSL configuration save error:', error)
-    addToast('Save failed', 'Could not save SSL configuration', 'error')
+    addToast('Save failed', error.message || 'Could not save SSL configuration', 'error')
     addActivity('error', 'Could not save SSL configuration')
   } finally {
     isSaving.value = false
@@ -571,23 +595,23 @@ const testConfiguration = async () => {
       }
     }
 
-    const response = await axios.post(buildApiUrl(API_ENDPOINTS.SSL_TEST), {
+    const response = await sslConfigAPI.testConfiguration({
       domain: config.value.domain,
       dnsProvider: config.value.dnsProvider,
       dnsCredentials: dnsCredentials,
       email: config.value.email
     })
 
-    if (response.data.success) {
+    if (response) {
       addToast('Configuration valid', 'DNS provider configuration is working', 'success')
       addActivity('success', `Configuration test successful for ${config.value.dnsProvider}`)
     } else {
-      addToast('Configuration failed', response.data.message || 'Configuration test failed', 'error')
-      addActivity('error', `Configuration test failed: ${response.data.message}`)
+      addToast('Configuration failed', 'Configuration test failed', 'error')
+      addActivity('error', 'Configuration test failed')
     }
   } catch (error) {
     console.error('Configuration test error:', error)
-    const errorMessage = error.response?.data?.message || 'Could not connect to SSL service'
+    const errorMessage = error.message || 'Could not connect to SSL service'
     addToast('Test failed', errorMessage, 'error')
     addActivity('error', `Configuration test failed: ${errorMessage}`)
   } finally {
@@ -628,53 +652,38 @@ const generateCertificate = async () => {
       }
     }
 
-    const certData = dryRun.value ? {
-      domain: config.value.domain,
-      dnsProvider: config.value.dnsProvider,
-      dnsCredentials: dnsCredentials
-    } : {
-      domain: config.value.domain,
-      email: config.value.email,
-      dns_provider: config.value.dnsProvider,
-      api_token: config.value.apiToken,
-      wildcard: config.value.wildcard,
-      autoRenewal: config.value.autoRenewal,
-      keySize: parseInt(config.value.keySize),
-      dryRun: false,
-      force: forceCreation.value
-    }
-
-    const endpoint = dryRun.value
-      ? API_ENDPOINTS.SSL_TEST
-      : API_ENDPOINTS.SSL_CERTIFICATE_GENERATE(config.value.domain)
-
     addOutputLine('Contacting certificate authority...')
     addOutputLine('Validating domain ownership...')
 
-    const response = await axios.post(buildApiUrl(endpoint), certData)
+    let response
+    if (dryRun.value) {
+      // Test configuration
+      response = await sslConfigAPI.testConfiguration({
+        domain: config.value.domain,
+        dnsProvider: config.value.dnsProvider,
+        dnsCredentials: dnsCredentials
+      })
+    } else {
+      // Generate actual certificate
+      response = await sslConfigAPI.generateCertificate(config.value.domain, {
+        force: forceCreation.value,
+        dryRun: false
+      })
+    }
 
-    let finalResult = response.data
-    if (typeof response.data === 'string') {
-      const lines = response.data.trim().split('\n')
-      for (const line of lines) {
-        try {
-          const parsed = JSON.parse(line)
-          if (parsed.type === 'output' && parsed.message) {
-            addOutputLine(parsed.message)
-          } else if (parsed.type === 'progress' && parsed.message) {
-            addOutputLine(parsed.message)
-          } else if (parsed.type === 'success' || parsed.type === 'error' || parsed.type === 'info' || parsed.success !== undefined) {
-            finalResult = parsed
-          }
-        } catch (e) {
-          if (line.trim()) {
-            addOutputLine(line)
-          }
+    let finalResult = response
+
+    // Handle response output
+    if (finalResult.output) {
+      const outputLines = finalResult.output.split('\n')
+      for (const line of outputLines) {
+        if (line.trim()) {
+          addOutputLine(line.trim())
         }
       }
     }
 
-    if (finalResult.success || finalResult.type === 'success' || finalResult.type === 'info') {
+    if (finalResult.success) {
       let message, toastType, operation, outputIcon
 
       if (dryRun.value) {
@@ -706,9 +715,9 @@ const generateCertificate = async () => {
       addOutputLine(`${outputIcon} ${message}`)
       addActivity(toastType, message)
 
-      if (!dryRun.value && finalResult.type !== 'info' && !message.includes('not yet due for renewal')) {
+      if (!dryRun.value && !message.includes('not yet due for renewal')) {
         certificateStatus.value = 'Valid'
-        expiryDate.value = response.data.expiryDate || '90 days from now'
+        expiryDate.value = '90 days from now'
         setTimeout(() => refreshStatus(), 2000)
       }
     } else {
@@ -720,7 +729,7 @@ const generateCertificate = async () => {
     }
   } catch (error) {
     console.error('Certificate operation error:', error)
-    const errorMessage = error.response?.data?.message || 'Could not connect to SSL service'
+    const errorMessage = error.message || 'Could not connect to SSL service'
     const operation = dryRun.value ? 'Test' : 'Generation'
     addToast(`${operation} failed`, errorMessage, 'error')
     addOutputLine(`✗ ${errorMessage}`)

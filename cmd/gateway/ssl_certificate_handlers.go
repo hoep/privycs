@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/tls"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -21,11 +22,8 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	domain := vars["domain"]
 
 	var request struct {
-		Email       string `json:"email"`
-		DNSProvider string `json:"dns_provider"`
-		APIToken    string `json:"api_token"`
-		Force       bool   `json:"force"`
-		DryRun      bool   `json:"dryRun"`
+		Force  bool `json:"force"`
+		DryRun bool `json:"dryRun"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -33,9 +31,50 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Load configuration from database
+	var config struct {
+		Email          string          `db:"email"`
+		DNSProvider    string          `db:"dns_provider"`
+		DNSCredentials json.RawMessage `db:"dns_credentials"`
+	}
+
+	query := `
+		SELECT email, dns_provider, dns_credentials
+		FROM ssl_configurations
+		WHERE domain = $1 AND is_active = true
+	`
+
+	err := h.getDB().QueryRow(query, domain).Scan(
+		&config.Email, &config.DNSProvider, &config.DNSCredentials,
+	)
+
+	if err == sql.ErrNoRows {
+		http.Error(w, "SSL configuration not found for this domain. Please configure SSL settings first.", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		log.Printf("Error loading SSL configuration: %v", err)
+		http.Error(w, "Failed to load SSL configuration", http.StatusInternalServerError)
+		return
+	}
+
+	// Extract API token from DNS credentials
+	var dnsCredentials map[string]string
+	if err := json.Unmarshal(config.DNSCredentials, &dnsCredentials); err != nil {
+		log.Printf("Error parsing DNS credentials: %v", err)
+		http.Error(w, "Invalid DNS credentials format", http.StatusInternalServerError)
+		return
+	}
+
+	apiToken, ok := dnsCredentials["apiToken"]
+	if !ok || apiToken == "" {
+		http.Error(w, "API token not found in DNS credentials", http.StatusBadRequest)
+		return
+	}
+
 	// Validate required fields
-	if request.Email == "" || request.DNSProvider == "" || request.APIToken == "" {
-		http.Error(w, "Missing required fields: email, dns_provider, api_token", http.StatusBadRequest)
+	if config.Email == "" || config.DNSProvider == "" {
+		http.Error(w, "Incomplete SSL configuration. Please update your SSL settings.", http.StatusBadRequest)
 		return
 	}
 
@@ -44,7 +83,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 
 	// Use helper to create cloudflare configuration
 	helper := &SSLCertificateHelper{}
-	cloudflareIniPath, err := helper.createCloudflareConfig(request.APIToken)
+	cloudflareIniPath, err := helper.createCloudflareConfig(apiToken)
 	if err != nil {
 		h.logDeployment(domain, "generation", "failed", "error", err.Error(), 100)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -62,7 +101,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Build certbot command using helper
-	cmdArgs := helper.buildCertbotCommand(domain, request.Email, cloudflareIniPath,
+	cmdArgs := helper.buildCertbotCommand(domain, config.Email, cloudflareIniPath,
 		certbotConfigDir, certbotWorkDir, certbotLogsDir, request.Force, request.DryRun)
 
 	// Validate command and arguments
@@ -81,8 +120,32 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	cmd := exec.Command("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	h.logDeployment(domain, "generation", "in_progress", "info", "Executing certbot command", 50)
 
-	// Execute certificate generation with streaming output
-	h.executeWithStreaming(w, cmd, domain)
+	// Execute certificate generation
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("Certificate generation failed: %v\nOutput: %s", err, string(output))
+		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Certbot failed: %v", err), 100)
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Certificate generation failed",
+			"error":   err.Error(),
+			"output":  string(output),
+		})
+		return
+	}
+
+	// Success
+	h.logDeployment(domain, "generation", "completed", "info", "Certificate generated successfully", 100)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Certificate generated successfully",
+		"output":  string(output),
+	})
 }
 
 // RenewCertificate renews an existing certificate

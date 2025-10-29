@@ -1,42 +1,17 @@
 /**
  * SSL Configuration API Service
  * Handles all SSL certificate configuration, monitoring, and deployment operations
+ *
+ * UNIFIED AUTHENTICATION: Uses apiRequest() from @/config/api.js for consistent auth handling
  */
 
-import axios from 'axios'
-import { buildApiUrl } from '@/config/api.js'
+import { buildApiUrl, apiRequest } from '@/config/api.js'
 
-// Use dynamic HTTPS gateway URL from config
+// SSL Configuration API Service
 class SSLConfigAPI {
   constructor() {
-    this.client = axios.create({
-      baseURL: buildApiUrl('/api/v1/ssl'),
-      timeout: 30000,
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    })
-
-    // Request interceptor for auth
-    this.client.interceptors.request.use(
-      config => {
-        const token = localStorage.getItem('auth_token')
-        if (token) {
-          config.headers.Authorization = `Bearer ${token}`
-        }
-        return config
-      },
-      error => Promise.reject(error)
-    )
-
-    // Response interceptor for error handling
-    this.client.interceptors.response.use(
-      response => response,
-      error => {
-        console.error('SSL API Error:', error.response?.data || error.message)
-        return Promise.reject(error)
-      }
-    )
+    // Base path for SSL endpoints
+    this.basePath = '/api/v1/ssl'
   }
 
   // ========================================
@@ -48,10 +23,12 @@ class SSLConfigAPI {
    */
   async getConfiguration(domain = 'privycs.com') {
     try {
-      const response = await this.client.get(`/config/${domain}`)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/config/${domain}`, {
+        method: 'GET'
+      })
+      return response
     } catch (error) {
-      if (error.response?.status === 404) {
+      if (error.status === 404) {
         return null // No configuration found
       }
       throw error
@@ -63,10 +40,13 @@ class SSLConfigAPI {
    */
   async saveConfiguration(config) {
     try {
-      const response = await this.client.post('/config', config)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/config`, {
+        method: 'POST',
+        data: config
+      })
+      return response
     } catch (error) {
-      throw new Error(`Failed to save SSL configuration: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Failed to save SSL configuration: ${error.message}`)
     }
   }
 
@@ -75,10 +55,13 @@ class SSLConfigAPI {
    */
   async updateConfiguration(domain, config) {
     try {
-      const response = await this.client.put(`/config/${domain}`, config)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/config/${domain}`, {
+        method: 'PUT',
+        data: config
+      })
+      return response
     } catch (error) {
-      throw new Error(`Failed to update SSL configuration: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Failed to update SSL configuration: ${error.message}`)
     }
   }
 
@@ -87,10 +70,13 @@ class SSLConfigAPI {
    */
   async testConfiguration(config) {
     try {
-      const response = await this.client.post('/config/test', config)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/config/test`, {
+        method: 'POST',
+        data: config
+      })
+      return response
     } catch (error) {
-      throw new Error(`DNS configuration test failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`DNS configuration test failed: ${error.message}`)
     }
   }
 
@@ -103,10 +89,12 @@ class SSLConfigAPI {
    */
   async getCertificateStatus(domain = 'privycs.com') {
     try {
-      const response = await this.client.get(`/certificate/${domain}/status`)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/certificate/${domain}/status`, {
+        method: 'GET'
+      })
+      return response
     } catch (error) {
-      if (error.response?.status === 404) {
+      if (error.status === 404) {
         return null // No certificate found
       }
       throw error
@@ -118,14 +106,17 @@ class SSLConfigAPI {
    */
   async generateCertificate(domain, options = {}) {
     try {
-      const response = await this.client.post(`/certificate/${domain}/generate`, {
-        force: options.force || false,
-        dryRun: options.dryRun || false,
-        ...options
+      const response = await apiRequest(`${this.basePath}/certificate/${domain}/generate`, {
+        method: 'POST',
+        data: {
+          force: options.force || false,
+          dryRun: options.dryRun || false,
+          ...options
+        }
       })
-      return response.data
+      return response
     } catch (error) {
-      throw new Error(`Certificate generation failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Certificate generation failed: ${error.message}`)
     }
   }
 
@@ -134,14 +125,17 @@ class SSLConfigAPI {
    */
   async renewCertificate(domain, options = {}) {
     try {
-      const response = await this.client.post(`/certificate/${domain}/renew`, {
-        force: options.force || false,
-        dryRun: options.dryRun || false,
-        ...options
+      const response = await apiRequest(`${this.basePath}/certificate/${domain}/renew`, {
+        method: 'POST',
+        data: {
+          force: options.force || false,
+          dryRun: options.dryRun || false,
+          ...options
+        }
       })
-      return response.data
+      return response
     } catch (error) {
-      throw new Error(`Certificate renewal failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Certificate renewal failed: ${error.message}`)
     }
   }
 
@@ -150,30 +144,46 @@ class SSLConfigAPI {
    */
   async deployCertificate(domain, options = {}) {
     try {
-      const response = await this.client.post(`/certificate/${domain}/deploy`, {
-        targetServices: options.targetServices || ['gateway', 'agent'],
-        hotReload: options.hotReload !== false,
-        createBackup: options.createBackup !== false,
-        ...options
+      const response = await apiRequest(`${this.basePath}/certificate/${domain}/deploy`, {
+        method: 'POST',
+        data: {
+          targetServices: options.targetServices || ['gateway', 'agent'],
+          hotReload: options.hotReload !== false,
+          createBackup: options.createBackup !== false,
+          ...options
+        }
       })
-      return response.data
+      return response
     } catch (error) {
-      throw new Error(`Certificate deployment failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Certificate deployment failed: ${error.message}`)
     }
   }
 
   /**
    * Export certificate files
+   * Note: Returns blob data for file download
    */
   async exportCertificate(domain, format = 'pem') {
     try {
-      const response = await this.client.get(`/certificate/${domain}/export`, {
-        params: { format },
-        responseType: 'blob'
+      // For blob responses, we need to use fetch directly with proper headers
+      const token = localStorage.getItem('auth-token')
+      const url = buildApiUrl(`${this.basePath}/certificate/${domain}/export?format=${format}`)
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
       })
-      return response.data
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+      }
+
+      // Return blob for download
+      return await response.blob()
     } catch (error) {
-      throw new Error(`Certificate export failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Certificate export failed: ${error.message}`)
     }
   }
 
@@ -186,8 +196,10 @@ class SSLConfigAPI {
    */
   async getServiceStatus(domain = 'privycs.com') {
     try {
-      const response = await this.client.get(`/services/${domain}/status`)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/services/${domain}/status`, {
+        method: 'GET'
+      })
+      return response
     } catch (error) {
       throw error
     }
@@ -198,14 +210,17 @@ class SSLConfigAPI {
    */
   async reloadServices(services = [], options = {}) {
     try {
-      const response = await this.client.post('/services/reload', {
-        services,
-        forceRestart: options.forceRestart || false,
-        ...options
+      const response = await apiRequest(`${this.basePath}/services/reload`, {
+        method: 'POST',
+        data: {
+          services,
+          forceRestart: options.forceRestart || false,
+          ...options
+        }
       })
-      return response.data
+      return response
     } catch (error) {
-      throw new Error(`Service reload failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Service reload failed: ${error.message}`)
     }
   }
 
@@ -214,8 +229,10 @@ class SSLConfigAPI {
    */
   async getAvailableServices() {
     try {
-      const response = await this.client.get('/services/available')
-      return response.data
+      const response = await apiRequest(`${this.basePath}/services/available`, {
+        method: 'GET'
+      })
+      return response
     } catch (error) {
       throw error
     }
@@ -230,7 +247,8 @@ class SSLConfigAPI {
    */
   async getDeploymentLogs(domain = 'privycs.com', options = {}) {
     try {
-      const response = await this.client.get(`/logs/${domain}`, {
+      const response = await apiRequest(`${this.basePath}/logs/${domain}`, {
+        method: 'GET',
         params: {
           limit: options.limit || 100,
           offset: options.offset || 0,
@@ -240,7 +258,7 @@ class SSLConfigAPI {
           endDate: options.endDate
         }
       })
-      return response.data
+      return response
     } catch (error) {
       throw error
     }
@@ -251,20 +269,25 @@ class SSLConfigAPI {
    */
   async clearDeploymentLogs(domain = 'privycs.com', olderThan = null) {
     try {
-      const response = await this.client.delete(`/logs/${domain}`, {
+      const response = await apiRequest(`${this.basePath}/logs/${domain}`, {
+        method: 'DELETE',
         data: { olderThan }
       })
-      return response.data
+      return response
     } catch (error) {
-      throw new Error(`Failed to clear logs: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Failed to clear logs: ${error.message}`)
     }
   }
 
   /**
    * Stream deployment logs in real-time
+   * Note: EventSource doesn't support custom headers, so we append token as query param
    */
   streamDeploymentLogs(domain = 'privycs.com', onMessage, onError) {
-    const eventSource = new EventSource(buildApiUrl(`/api/v1/ssl/logs/${domain}/stream`))
+    const token = localStorage.getItem('auth-token')
+    const url = buildApiUrl(`${this.basePath}/logs/${domain}/stream${token ? `?token=${token}` : ''}`)
+
+    const eventSource = new EventSource(url)
 
     eventSource.onmessage = function(event) {
       try {
@@ -292,8 +315,10 @@ class SSLConfigAPI {
    */
   async getHealthDashboard() {
     try {
-      const response = await this.client.get('/health/dashboard')
-      return response.data
+      const response = await apiRequest(`${this.basePath}/health/dashboard`, {
+        method: 'GET'
+      })
+      return response
     } catch (error) {
       throw error
     }
@@ -304,10 +329,11 @@ class SSLConfigAPI {
    */
   async getHealthMetrics(domain = 'privycs.com', timeRange = '24h') {
     try {
-      const response = await this.client.get(`/health/${domain}/metrics`, {
+      const response = await apiRequest(`${this.basePath}/health/${domain}/metrics`, {
+        method: 'GET',
         params: { timeRange }
       })
-      return response.data
+      return response
     } catch (error) {
       throw error
     }
@@ -318,10 +344,12 @@ class SSLConfigAPI {
    */
   async runHealthCheck(domain = 'privycs.com') {
     try {
-      const response = await this.client.post(`/health/${domain}/check`)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/health/${domain}/check`, {
+        method: 'POST'
+      })
+      return response
     } catch (error) {
-      throw new Error(`Health check failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Health check failed: ${error.message}`)
     }
   }
 
@@ -330,7 +358,8 @@ class SSLConfigAPI {
    */
   async getEvents(domain = 'privycs.com', options = {}) {
     try {
-      const response = await this.client.get(`/events/${domain}`, {
+      const response = await apiRequest(`${this.basePath}/events/${domain}`, {
+        method: 'GET',
         params: {
           limit: options.limit || 50,
           offset: options.offset || 0,
@@ -340,7 +369,7 @@ class SSLConfigAPI {
           endDate: options.endDate
         }
       })
-      return response.data
+      return response
     } catch (error) {
       throw error
     }
@@ -355,8 +384,10 @@ class SSLConfigAPI {
    */
   async getCertManagerStatus() {
     try {
-      const response = await this.client.get('/cert-manager/status')
-      return response.data
+      const response = await apiRequest(`${this.basePath}/cert-manager/status`, {
+        method: 'GET'
+      })
+      return response
     } catch (error) {
       throw error
     }
@@ -367,8 +398,10 @@ class SSLConfigAPI {
    */
   async getRegisteredServices() {
     try {
-      const response = await this.client.get('/cert-manager/services')
-      return response.data
+      const response = await apiRequest(`${this.basePath}/cert-manager/services`, {
+        method: 'GET'
+      })
+      return response
     } catch (error) {
       throw error
     }
@@ -379,10 +412,13 @@ class SSLConfigAPI {
    */
   async registerService(serviceConfig) {
     try {
-      const response = await this.client.post('/cert-manager/services/register', serviceConfig)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/cert-manager/services/register`, {
+        method: 'POST',
+        data: serviceConfig
+      })
+      return response
     } catch (error) {
-      throw new Error(`Service registration failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Service registration failed: ${error.message}`)
     }
   }
 
@@ -391,10 +427,12 @@ class SSLConfigAPI {
    */
   async unregisterService(serviceId) {
     try {
-      const response = await this.client.delete(`/cert-manager/services/${serviceId}`)
-      return response.data
+      const response = await apiRequest(`${this.basePath}/cert-manager/services/${serviceId}`, {
+        method: 'DELETE'
+      })
+      return response
     } catch (error) {
-      throw new Error(`Service unregistration failed: ${error.response?.data?.message || error.message}`)
+      throw new Error(`Service unregistration failed: ${error.message}`)
     }
   }
 
