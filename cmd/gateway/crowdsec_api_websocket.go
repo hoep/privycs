@@ -281,9 +281,20 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 		}
 		extractDecisionFields(decision, decisionData)
 
-		// Fix origin: if decision is from Suricata autoban, correct origin to 'suricata'
-		if decision.Origin == "cscli" && decision.Scenario != nil && strings.Contains(*decision.Scenario, "Suricata IDS Alert:") {
-			decision.Origin = "suricata"
+		// Fix origin: Classify automatic bans by their actual source
+		// cscli is used as origin for various automated systems, we need to identify the real source
+		if decision.Origin == "cscli" {
+			if decision.Scenario != nil {
+				scenario := *decision.Scenario
+				// Suricata IDS/IPS automatic bans
+				if strings.Contains(scenario, "Suricata IDS Alert:") {
+					decision.Origin = "suricata"
+				} else if strings.Contains(scenario, "crowdsec/") || strings.Contains(scenario, "crowdsecurity/") {
+					// CrowdSec community scenarios
+					decision.Origin = "crowdsec"
+				}
+				// Else: Keep as 'cscli' only for truly manual CLI bans (rare)
+			}
 		}
 
 		if decision.IPAddress != nil {

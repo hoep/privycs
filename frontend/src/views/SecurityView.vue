@@ -2189,9 +2189,11 @@ const getTimeRangeMs = (range: string): number => {
 
 const manualBans = computed(() => {
   // Manual bans are ALWAYS shown regardless of time filter
+  // Only 'manual' origin represents bans created via frontend or CLI by admins
+  // 'cscli' is used by automated systems (Suricata, CrowdSec) and should not appear here
   return decisions.value.filter(d => {
-    // Include both 'manual' and 'cscli' origins (cscli is used for manual bans from CLI)
-    if (d.origin !== 'manual' && d.origin !== 'cscli') {
+    // Only include 'manual' origin - truly manual bans created by administrators
+    if (d.origin !== 'manual') {
       return false
     }
 
@@ -2206,8 +2208,9 @@ const crowdsecBans = computed(() => {
   const timeRangeMs = getTimeRangeMs(selectedTimeRangeBans.value)
 
   return decisions.value.filter(d => {
-    // Filter out manual bans (manual and cscli origins - only show automatic bans)
-    if (d.origin === 'manual' || d.origin === 'cscli') {
+    // Filter out manual bans - only show automatic bans from security systems
+    // Automatic origins: 'crowdsec', 'suricata', 'capi', 'lists'
+    if (d.origin === 'manual') {
       return false
     }
 
