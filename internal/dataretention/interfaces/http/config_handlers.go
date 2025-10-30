@@ -21,6 +21,12 @@ import (
 // Response 500:
 //   - Internal server error
 func (h *RetentionHandler) GetActiveConfig(w http.ResponseWriter, r *http.Request) {
+	// Handle OPTIONS for CORS preflight
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -60,6 +66,12 @@ func (h *RetentionHandler) GetActiveConfig(w http.ResponseWriter, r *http.Reques
 // Response 500:
 //   - Internal server error
 func (h *RetentionHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
+	// Handle OPTIONS for CORS preflight
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	if r.Method != http.MethodPut {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return

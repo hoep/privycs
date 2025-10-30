@@ -30,6 +30,15 @@ func (am *AuthMiddleware) respondJSON(w http.ResponseWriter, data interface{}) {
 
 func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Handle OPTIONS for CORS preflight - no authentication required
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
 		// Extract Bearer token from Authorization header
 		authHeader := r.Header.Get("Authorization")
 		log.Printf("DEBUG: RequireAuth - Authorization header: %s",

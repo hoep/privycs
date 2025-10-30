@@ -27,6 +27,12 @@ import (
 // Response 500:
 //   - Internal server error
 func (h *RetentionHandler) ApplyPreset(w http.ResponseWriter, r *http.Request) {
+	// Handle OPTIONS for CORS preflight
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -59,6 +65,12 @@ func (h *RetentionHandler) ApplyPreset(w http.ResponseWriter, r *http.Request) {
 // Response 200:
 //   - Array of preset descriptions
 func (h *RetentionHandler) GetPresetList(w http.ResponseWriter, r *http.Request) {
+	// Handle OPTIONS for CORS preflight
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return

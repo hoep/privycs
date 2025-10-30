@@ -29,6 +29,12 @@ import (
 // Response 500:
 //   - Internal server error
 func (h *RetentionHandler) TriggerAggregation(w http.ResponseWriter, r *http.Request) {
+	// Handle OPTIONS for CORS preflight
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -70,6 +76,12 @@ func (h *RetentionHandler) TriggerAggregation(w http.ResponseWriter, r *http.Req
 // Response 500:
 //   - Internal server error
 func (h *RetentionHandler) GetStorageStatus(w http.ResponseWriter, r *http.Request) {
+	// Handle OPTIONS for CORS preflight
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return

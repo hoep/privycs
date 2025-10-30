@@ -61,11 +61,11 @@
               <div v-if="mode === 'preset'" class="space-y-3">
                 <div
                   v-for="preset in presets"
-                  :key="preset.name"
-                  @click="selectedPreset = preset.name"
+                  :key="preset.preset"
+                  @click="selectedPreset = preset.preset"
                   class="border rounded-lg p-4 cursor-pointer transition-all"
                   :class="[
-                    selectedPreset === preset.name
+                    selectedPreset === preset.preset
                       ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
                       : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                   ]"
@@ -73,7 +73,7 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1">
                       <h4 class="text-sm font-medium text-gray-900 dark:text-white">
-                        {{ preset.display_name }}
+                        {{ preset.name }}
                       </h4>
                       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ preset.description }}
@@ -81,19 +81,19 @@
                       <div class="mt-3 grid grid-cols-4 gap-2 text-xs">
                         <div>
                           <span class="text-gray-500 dark:text-gray-400">Raw:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.raw_retention_hours }}h</span>
+                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.raw_hours }}h</span>
                         </div>
                         <div>
                           <span class="text-gray-500 dark:text-gray-400">1min:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.one_min_retention_days }}d</span>
+                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.one_min_days }}d</span>
                         </div>
                         <div>
                           <span class="text-gray-500 dark:text-gray-400">5min:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.five_min_retention_days }}d</span>
+                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.five_min_days }}d</span>
                         </div>
                         <div>
                           <span class="text-gray-500 dark:text-gray-400">Hourly:</span>
-                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.hourly_retention_days }}d</span>
+                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.hourly_days }}d</span>
                         </div>
                       </div>
                       <div class="mt-2 flex items-center space-x-4 text-xs">
@@ -285,7 +285,9 @@ async function applyConfiguration() {
 
     emit('applied')
   } catch (err) {
-    error.value = err.response?.data?.error || err.message || 'Failed to apply configuration'
+    console.error('Failed to apply retention configuration:', err)
+    // Handle both fetch API errors and other errors
+    error.value = err.message || 'Failed to apply configuration'
   } finally {
     loading.value = false
   }
