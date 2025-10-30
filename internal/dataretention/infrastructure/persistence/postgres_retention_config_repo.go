@@ -1,0 +1,210 @@
+// Package persistence provides database persistence implementations.
+//
+// COMPLIANCE: CLAUDE.md - Clean Architecture
+// - Infrastructure implements domain interfaces
+// - Parameterized queries (no SQL injection)
+// - Context-aware for cancellation
+package persistence
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/hoep/privycs/internal/dataretention/domain/entities"
+	"github.com/hoep/privycs/internal/dataretention/domain/repositories"
+)
+
+// PostgresRetentionConfigRepository implements RetentionConfigRepository.
+type PostgresRetentionConfigRepository struct {
+	db *sql.DB
+}
+
+// NewPostgresRetentionConfigRepository creates a new repository.
+func NewPostgresRetentionConfigRepository(db *sql.DB) repositories.RetentionConfigRepository {
+	return &PostgresRetentionConfigRepository{db: db}
+}
+
+// Create creates a new retention configuration.
+func (r *PostgresRetentionConfigRepository) Create(ctx context.Context, config *entities.RetentionConfig) error {
+	if err := config.Validate(); err != nil {
+		return fmt.Errorf("validation failed: %w", err)
+	}
+
+	query := `
+		INSERT INTO data_retention_config (
+			preset, raw_retention_hours, one_min_retention_days,
+			five_min_retention_days, hourly_retention_days, enabled,
+			updated_by, change_reason, estimated_size_mb, estimated_savings_percent
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING id, created_at, updated_at
+	`
+
+	return r.db.QueryRowContext(ctx, query,
+		config.Preset, config.RawRetentionHours, config.OneMinRetentionDays,
+		config.FiveMinRetentionDays, config.HourlyRetentionDays, config.Enabled,
+		config.UpdatedBy, config.ChangeReason, config.EstimatedSizeMB,
+		config.EstimatedSavingsPercent,
+	).Scan(&config.ID, &config.CreatedAt, &config.UpdatedAt)
+}
+
+// GetActive retrieves the active retention configuration.
+func (r *PostgresRetentionConfigRepository) GetActive(ctx context.Context) (*entities.RetentionConfig, error) {
+	query := `
+		SELECT id, preset, raw_retention_hours, one_min_retention_days,
+		       five_min_retention_days, hourly_retention_days, enabled,
+		       created_at, updated_at, updated_by,
+		       COALESCE(change_reason, ''), COALESCE(estimated_size_mb, 0),
+		       COALESCE(estimated_savings_percent, 0)
+		FROM data_retention_config
+		WHERE enabled = true
+		ORDER BY created_at DESC
+		LIMIT 1
+	`
+
+	return r.scanConfig(r.db.QueryRowContext(ctx, query))
+}
+
+// GetByID retrieves a configuration by ID.
+func (r *PostgresRetentionConfigRepository) GetByID(ctx context.Context, id int64) (*entities.RetentionConfig, error) {
+	query := `
+		SELECT id, preset, raw_retention_hours, one_min_retention_days,
+		       five_min_retention_days, hourly_retention_days, enabled,
+		       created_at, updated_at, updated_by,
+		       COALESCE(change_reason, ''), COALESCE(estimated_size_mb, 0),
+		       COALESCE(estimated_savings_percent, 0)
+		FROM data_retention_config
+		WHERE id = $1
+	`
+
+	return r.scanConfig(r.db.QueryRowContext(ctx, query, id))
+}
+
+// GetByPreset retrieves configurations by preset.
+func (r *PostgresRetentionConfigRepository) GetByPreset(ctx context.Context, preset entities.Preset) ([]*entities.RetentionConfig, error) {
+	query := `
+		SELECT id, preset, raw_retention_hours, one_min_retention_days,
+		       five_min_retention_days, hourly_retention_days, enabled,
+		       created_at, updated_at, updated_by,
+		       COALESCE(change_reason, ''), COALESCE(estimated_size_mb, 0),
+		       COALESCE(estimated_savings_percent, 0)
+		FROM data_retention_config
+		WHERE preset = $1
+		ORDER BY created_at DESC
+	`
+
+	return r.scanConfigs(r.db.QueryContext(ctx, query, string(preset)))
+}
+
+// Update updates an existing configuration.
+func (r *PostgresRetentionConfigRepository) Update(ctx context.Context, config *entities.RetentionConfig) error {
+	if err := config.Validate(); err != nil {
+		return fmt.Errorf("validation failed: %w", err)
+	}
+
+	query := `
+		UPDATE data_retention_config
+		SET preset = $1, raw_retention_hours = $2, one_min_retention_days = $3,
+		    five_min_retention_days = $4, hourly_retention_days = $5, enabled = $6,
+		    updated_by = $7, change_reason = $8, estimated_size_mb = $9,
+		    estimated_savings_percent = $10
+		WHERE id = $11
+		RETURNING updated_at
+	`
+
+	return r.db.QueryRowContext(ctx, query,
+		config.Preset, config.RawRetentionHours, config.OneMinRetentionDays,
+		config.FiveMinRetentionDays, config.HourlyRetentionDays, config.Enabled,
+		config.UpdatedBy, config.ChangeReason, config.EstimatedSizeMB,
+		config.EstimatedSavingsPercent, config.ID,
+	).Scan(&config.UpdatedAt)
+}
+
+// Delete deletes a configuration (business rule: cannot delete active).
+func (r *PostgresRetentionConfigRepository) Delete(ctx context.Context, id int64) error {
+	var enabled bool
+	err := r.db.QueryRowContext(ctx, "SELECT enabled FROM data_retention_config WHERE id = $1", id).Scan(&enabled)
+	if err != nil {
+		return fmt.Errorf("config not found: %w", err)
+	}
+
+	if enabled {
+		return errors.New("cannot delete active configuration")
+	}
+
+	_, err = r.db.ExecContext(ctx, "DELETE FROM data_retention_config WHERE id = $1", id)
+	return err
+}
+
+// GetHistory retrieves configuration history.
+func (r *PostgresRetentionConfigRepository) GetHistory(ctx context.Context, limit int) ([]*entities.RetentionConfig, error) {
+	query := `
+		SELECT id, preset, raw_retention_hours, one_min_retention_days,
+		       five_min_retention_days, hourly_retention_days, enabled,
+		       created_at, updated_at, updated_by,
+		       COALESCE(change_reason, ''), COALESCE(estimated_size_mb, 0),
+		       COALESCE(estimated_savings_percent, 0)
+		FROM data_retention_config
+		ORDER BY created_at DESC
+		LIMIT $1
+	`
+
+	return r.scanConfigs(r.db.QueryContext(ctx, query, limit))
+}
+
+// scanConfig scans a single config row.
+func (r *PostgresRetentionConfigRepository) scanConfig(row *sql.Row) (*entities.RetentionConfig, error) {
+	config := &entities.RetentionConfig{}
+	var presetStr string
+
+	err := row.Scan(
+		&config.ID, &presetStr, &config.RawRetentionHours, &config.OneMinRetentionDays,
+		&config.FiveMinRetentionDays, &config.HourlyRetentionDays, &config.Enabled,
+		&config.CreatedAt, &config.UpdatedAt, &config.UpdatedBy, &config.ChangeReason,
+		&config.EstimatedSizeMB, &config.EstimatedSavingsPercent,
+	)
+
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.New("config not found")
+		}
+		return nil, err
+	}
+
+	config.Preset = entities.Preset(presetStr)
+	return config, nil
+}
+
+// scanConfigs scans multiple config rows.
+func (r *PostgresRetentionConfigRepository) scanConfigs(rows *sql.Rows, err error) ([]*entities.RetentionConfig, error) {
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = rows.Close()
+	}()
+
+	var configs []*entities.RetentionConfig
+
+	for rows.Next() {
+		config := &entities.RetentionConfig{}
+		var presetStr string
+
+		err := rows.Scan(
+			&config.ID, &presetStr, &config.RawRetentionHours, &config.OneMinRetentionDays,
+			&config.FiveMinRetentionDays, &config.HourlyRetentionDays, &config.Enabled,
+			&config.CreatedAt, &config.UpdatedAt, &config.UpdatedBy, &config.ChangeReason,
+			&config.EstimatedSizeMB, &config.EstimatedSavingsPercent,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+		config.Preset = entities.Preset(presetStr)
+		configs = append(configs, config)
+	}
+
+	return configs, rows.Err()
+}
