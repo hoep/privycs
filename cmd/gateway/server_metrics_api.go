@@ -229,17 +229,27 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsCleanup(w http.ResponseWrit
 
 // RegisterServerMetricsRoutes registers all server metrics API routes
 func (h *ServerMetricsAPIHandler) RegisterServerMetricsRoutes(router *mux.Router) {
-	// Server metrics endpoints
+	// Primary /sites routes
+	router.HandleFunc("/api/v1/sites/{serverID}/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
+	router.HandleFunc("/api/v1/sites/{serverID}/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
+	router.HandleFunc("/api/v1/sites/{serverID}/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
+	router.HandleFunc("/api/v1/sites", h.HandleServersList).Methods("GET")
+	router.HandleFunc("/api/v1/sites/metrics/cleanup", h.HandleServerMetricsCleanup).Methods("POST")
+
+	// Legacy /servers routes (backward compatibility)
 	router.HandleFunc("/api/v1/servers/{serverID}/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
 	router.HandleFunc("/api/v1/servers/{serverID}/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
 	router.HandleFunc("/api/v1/servers/{serverID}/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
+	router.HandleFunc("/api/v1/servers", h.HandleServersList).Methods("GET")
+	router.HandleFunc("/api/v1/servers/metrics/cleanup", h.HandleServerMetricsCleanup).Methods("POST")
 
-	// Default server endpoints (privycs-server)
+	// Default server endpoints (privycs-server) - backward compatibility
 	router.HandleFunc("/api/v1/server/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
 	router.HandleFunc("/api/v1/server/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
 	router.HandleFunc("/api/v1/server/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
 
-	// Server management endpoints
-	router.HandleFunc("/api/v1/servers", h.HandleServersList).Methods("GET")
-	router.HandleFunc("/api/v1/servers/metrics/cleanup", h.HandleServerMetricsCleanup).Methods("POST")
+	// Primary /site endpoint
+	router.HandleFunc("/api/v1/site/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
+	router.HandleFunc("/api/v1/site/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
+	router.HandleFunc("/api/v1/site/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
 }

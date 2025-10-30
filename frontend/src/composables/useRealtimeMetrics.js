@@ -189,6 +189,11 @@ export function useRealtimeMetrics(options = {}) {
         status: getMemoryStatus(gatewaySystemMetrics.value.memory_usage || 0),
         trend: 'stable'
       },
+      disk: {
+        current: gatewaySystemMetrics.value.disk_usage || 0,
+        status: getDiskStatus(gatewaySystemMetrics.value.disk_usage || 0),
+        trend: 'stable'
+      },
       network: {
         totalTraffic: formatBytes(
           (gatewaySystemMetrics.value.network_bytes_received || 0) +
@@ -661,6 +666,13 @@ export function useRealtimeMetrics(options = {}) {
     return 'good'
   }
 
+  function getDiskStatus(usage) {
+    if (usage > 90) return 'critical'
+    if (usage > 80) return 'warning'
+    if (usage > 70) return 'moderate'
+    return 'good'
+  }
+
   // New function to get metric color classes based on health thresholds
   function getMetricColorClass(metric, value) {
     switch (metric) {
@@ -674,6 +686,12 @@ export function useRealtimeMetrics(options = {}) {
         if (value > 95) return 'text-red-400'      // -25 points
         if (value > 85) return 'text-yellow-400'   // -10 points
         if (value > 75) return 'text-yellow-400'   // -5 points
+        return ''  // normal/no color
+
+      case 'disk':
+        if (value > 90) return 'text-red-400'      // critical
+        if (value > 80) return 'text-yellow-400'   // warning
+        if (value > 70) return 'text-yellow-400'   // moderate
         return ''  // normal/no color
 
       case 'vpn_connections':

@@ -42,72 +42,108 @@
 
       <!-- Enhanced Key Metrics Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-        <!-- CPU Usage -->
+        <!-- CPU & Memory Usage Combined -->
         <div class="group bg-gradient-to-br from-blue-50 to-blue-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-blue-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg">
                 <CpuChipIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">CPU Usage</span>
+              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">CPU & Memory</span>
             </div>
           </div>
           <div>
-            <div class="flex items-end space-x-2 mb-3">
-              <span :class="['text-3xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-gray-900 dark:text-slate-100']">
-                {{ currentCpuValue.toFixed(1) }}
-              </span>
-              <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
+            <!-- CPU & Memory Values Row -->
+            <div class="grid grid-cols-2 gap-3 mb-3">
+              <!-- CPU Value -->
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium mb-1">CPU</div>
+                <div v-if="currentCpuValue > 0" class="flex items-end space-x-1">
+                  <span :class="['text-2xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-gray-900 dark:text-slate-100']">
+                    {{ currentCpuValue.toFixed(1) }}
+                  </span>
+                  <span class="text-sm text-gray-500 dark:text-slate-400 mb-0.5">%</span>
+                </div>
+                <div v-else class="flex items-center justify-center h-8">
+                  <div class="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                </div>
+              </div>
+              <!-- Memory Value -->
+              <div class="bg-white/60 dark:bg-slate-700/80 rounded-lg px-3 py-2">
+                <div class="text-xs text-gray-600 dark:text-slate-400 font-medium mb-1">Memory</div>
+                <div v-if="currentMemoryValue > 0" class="flex items-end space-x-1">
+                  <span :class="['text-2xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-gray-900 dark:text-slate-100']">
+                    {{ currentMemoryValue.toFixed(1) }}
+                  </span>
+                  <span class="text-sm text-gray-500 dark:text-slate-400 mb-0.5">%</span>
+                </div>
+                <div v-else class="flex items-center justify-center h-8">
+                  <div class="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+                </div>
+              </div>
             </div>
+            <!-- Combined CPU & Memory Chart -->
             <div class="mt-2">
-              <MetricTrendChart
-                :data="cpuHistory"
-                title="CPU Usage"
-                unit="%"
-                height="120px"
-                color="#3B82F6"
+              <DualMetricChart
+                v-if="cpuHistory.length > 0 && memoryHistory.length > 0"
+                :throughput-data="cpuHistory"
+                :latency-data="memoryHistory"
+                :throughput-original="cpuHistory.map(v => v.toFixed(1) + '%')"
+                height="100px"
+                throughput-color="#3B82F6"
+                latency-color="#10B981"
                 background-color="rgba(255, 255, 255, 0.6)"
                 background-color-dark="rgba(51, 65, 85, 0.8)"
-                :warning-threshold="75"
-                :critical-threshold="90"
-                :smooth="true"
-                :show-area="true"
+                throughput-unit="%"
+                latency-unit="%"
+                throughput-label="CPU"
+                latency-label="Memory"
               />
+              <div v-else class="flex items-center justify-center h-[100px] bg-white/60 dark:bg-slate-700/80 rounded-lg">
+                <span class="text-sm text-gray-500 dark:text-slate-400">Waiting for data...</span>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Memory Usage -->
+        <!-- Harddisk Usage -->
         <div class="group bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-slate-800/70 dark:to-slate-700/70 rounded-2xl shadow-lg border border-emerald-200/50 dark:border-slate-600/50 p-6 hover:shadow-xl hover:scale-105 transition-all duration-300">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
               <div class="p-3 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl shadow-lg">
                 <ServerIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Memory Usage</span>
+              <span class="text-lg font-semibold text-gray-900 dark:text-slate-100">Harddisk Usage</span>
             </div>
           </div>
           <div>
-            <div class="flex items-end space-x-2 mb-3">
-              <span :class="['text-3xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-gray-900 dark:text-slate-100']">
-                {{ currentMemoryValue.toFixed(1) }}
+            <div v-if="currentDiskValue > 0" class="flex items-end space-x-2 mb-3">
+              <span :class="['text-3xl font-bold', getMetricColorClass('disk', currentDiskValue) || 'text-gray-900 dark:text-slate-100']">
+                {{ currentDiskValue.toFixed(1) }}
               </span>
               <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
             </div>
+            <div v-else class="flex items-center justify-center h-12 mb-3">
+              <div class="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+            </div>
             <div class="mt-2">
               <MetricTrendChart
-                :data="memoryHistory"
-                title="Memory Usage"
+                v-if="diskHistory.length > 0"
+                :data="diskHistory"
+                title="Harddisk Usage"
                 unit="%"
                 height="120px"
                 color="#10B981"
                 background-color="rgba(255, 255, 255, 0.6)"
                 background-color-dark="rgba(51, 65, 85, 0.8)"
                 :warning-threshold="80"
-                :critical-threshold="95"
+                :critical-threshold="90"
                 :smooth="true"
                 :show-area="true"
               />
+              <div v-else class="flex items-center justify-center h-[120px] bg-white/60 dark:bg-slate-700/80 rounded-lg">
+                <span class="text-sm text-gray-500 dark:text-slate-400">Waiting for data...</span>
+              </div>
             </div>
           </div>
         </div>
@@ -372,6 +408,7 @@ const {
 // History data for trend charts
 const cpuHistory = ref<number[]>([])
 const memoryHistory = ref<number[]>([])
+const diskHistory = ref<number[]>([])
 const throughputHistory = ref<number[]>([])
 const latencyHistory = ref<number[]>([])
 const throughputOriginalValues = ref<string[]>([]) // Store original strings for display
@@ -398,6 +435,9 @@ watch(performanceMetrics, (newMetrics) => {
   }
   if (newMetrics?.memory?.current !== undefined) {
     addToHistory(memoryHistory, newMetrics.memory.current)
+  }
+  if (newMetrics?.disk?.current !== undefined) {
+    addToHistory(diskHistory, newMetrics.disk.current)
   }
   if (newMetrics?.vpn?.throughput !== undefined) {
     // Parse throughput with unit and convert to bytes/second for consistent charting
@@ -503,6 +543,11 @@ watch(vpnAggregated, (newVpnData) => {
 
 // Helper function to add data points to history
 function addToHistory(historyRef: any, value: number) {
+  // Skip 0 values to avoid showing empty/loading states in charts
+  if (value === 0 || value === null || value === undefined) {
+    return
+  }
+
   const history = historyRef.value
 
   // Add new point
@@ -528,16 +573,19 @@ const isHistoricalDataLoaded = ref(false)
 
 async function loadHistoricalData() {
   try {
-    // Fetch historical server metrics (CPU, Memory)
+    // Fetch historical server metrics (CPU, Memory, Disk)
     const serverHistory = await fetchServerMetricsHistory(30)
     if (serverHistory.data && serverHistory.data.length > 0) {
-      // Initialize CPU and Memory history arrays
+      // Initialize CPU, Memory, and Disk history arrays (filter out 0 values)
       serverHistory.data.forEach(point => {
-        if (point.cpu_usage_percent !== undefined) {
+        if (point.cpu_usage_percent !== undefined && point.cpu_usage_percent > 0) {
           cpuHistory.value.push(point.cpu_usage_percent)
         }
-        if (point.memory_usage_percent !== undefined) {
+        if (point.memory_usage_percent !== undefined && point.memory_usage_percent > 0) {
           memoryHistory.value.push(point.memory_usage_percent)
+        }
+        if (point.disk_usage_percent !== undefined && point.disk_usage_percent > 0) {
+          diskHistory.value.push(point.disk_usage_percent)
         }
       })
     }
@@ -761,6 +809,11 @@ const currentMemoryValue = computed(() => {
     (memoryHistory.value.length > 0 ? memoryHistory.value[memoryHistory.value.length - 1] : 0)
 })
 
+const currentDiskValue = computed(() => {
+  return performanceMetrics.value?.disk?.current ??
+    (diskHistory.value.length > 0 ? diskHistory.value[diskHistory.value.length - 1] : 0)
+})
+
 const currentVpnLatency = computed(() => {
   return vpnLatencyHistory.value.length > 0 ?
     vpnLatencyHistory.value[vpnLatencyHistory.value.length - 1] : 0
@@ -817,6 +870,7 @@ const hasMetrics = computed(() => {
   if (isHistoricalDataLoaded.value && (
     cpuHistory.value.length > 0 ||
     memoryHistory.value.length > 0 ||
+    diskHistory.value.length > 0 ||
     vpnLatencyHistory.value.length > 0
   )) {
     return true

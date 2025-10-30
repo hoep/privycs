@@ -5,10 +5,10 @@
       <div class="max-w-7xl mx-auto px-6 py-4">
         <nav class="flex items-center space-x-2 text-sm">
           <router-link
-            to="/servers"
+            to="/sites"
             class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
           >
-            Servers
+            Sites
           </router-link>
           <ChevronRightIcon class="h-4 w-4 text-gray-400" />
           <span class="text-gray-900 dark:text-white font-medium">{{ serverId }}</span>
@@ -130,31 +130,31 @@ const tabs = [
     id: 'overview',
     name: 'Overview',
     icon: Square3Stack3DIcon,
-    to: `/servers/${serverId.value}/overview`
+    to: `/sites/${serverId.value}/overview`
   },
   {
     id: 'config',
     name: 'Configuration',
     icon: Cog6ToothIcon,
-    to: `/servers/${serverId.value}/config`
+    to: `/sites/${serverId.value}/config`
   },
   {
     id: 'routing',
     name: 'Routing',
     icon: MapIcon,
-    to: `/servers/${serverId.value}/routing`
+    to: `/sites/${serverId.value}/routing`
   },
   {
     id: 'monitoring',
     name: 'Monitoring',
     icon: ChartBarIcon,
-    to: `/servers/${serverId.value}/monitoring`
+    to: `/sites/${serverId.value}/monitoring`
   },
   {
     id: 'logs',
     name: 'Logs',
     icon: DocumentTextIcon,
-    to: `/servers/${serverId.value}/logs`
+    to: `/sites/${serverId.value}/logs`
   }
 ]
 

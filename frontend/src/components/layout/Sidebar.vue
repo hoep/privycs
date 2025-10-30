@@ -404,8 +404,8 @@ const navigationItems = computed(() => [
     icon: HomeIcon,
   },
   {
-    name: 'Servers',
-    to: '/servers',
+    name: 'Sites',
+    to: '/sites',
     icon: ServerIcon,
     badge: serverCount.value > 0 ? serverCount.value.toString() : null,
   },

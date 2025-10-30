@@ -63,18 +63,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
-  // Server Management
+  // Site Management
   {
-    path: '/servers',
-    name: 'Servers',
+    path: '/sites',
+    name: 'Sites',
     component: () => import('@/views/ServersView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Servers'
+      title: 'Sites'
     }
   },
   {
-    path: '/servers/:serverId',
+    path: '/sites/:serverId',
     component: () => import('@/views/servers/ServerDetailView.vue'),
     meta: {
       requiresAuth: true

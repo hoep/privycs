@@ -282,13 +282,13 @@
 
       <!-- Enhanced Main Content Grid -->
       <div class="grid grid-cols-1 gap-8 mb-8">
-        <!-- Active Servers - Full width -->
+        <!-- Active Sites - Full width -->
         <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
           <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
             <div class="flex items-center justify-between">
               <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
                 <ServerIcon class="h-6 w-6 text-blue-600" />
-                <span>Active Servers</span>
+                <span>Active Sites</span>
               </h3>
               <div class="text-sm text-gray-500 dark:text-gray-400">
                 {{ recentServers.length }} of {{ stats[0].value }} total
@@ -299,16 +299,16 @@
           <div class="p-6">
             <div v-if="recentServers.length === 0" class="text-center py-12">
               <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-4 text-sm font-medium text-gray-900 dark:text-white">No active servers</h3>
+              <h3 class="mt-4 text-sm font-medium text-gray-900 dark:text-white">No active sites</h3>
               <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                Get started by deploying your first VPN server.
+                Get started by deploying your first VPN site.
               </p>
               <router-link
-                to="/servers/add"
+                to="/sites/add"
                 class="mt-4 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 transition-all duration-200"
               >
                 <PlusIcon class="h-4 w-4 mr-2" />
-                Deploy Server
+                Deploy Site
               </router-link>
             </div>
 
@@ -379,10 +379,10 @@
 
             <div v-if="recentServers.length > 0" class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/50">
               <router-link
-                to="/servers"
+                to="/sites"
                 class="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
               >
-                View all servers
+                View all sites
                 <ArrowUpIcon class="ml-1 h-4 w-4 rotate-45" />
               </router-link>
             </div>
@@ -395,7 +395,7 @@
         <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Quick Actions</h3>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
           <router-link
-            to="/servers/add"
+            to="/sites/add"
             class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
           >
             <div class="absolute inset-0 bg-gradient-to-br from-blue-600/10 to-blue-700/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
@@ -405,8 +405,8 @@
                   <PlusIcon class="h-6 w-6" />
                 </div>
                 <div>
-                  <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Deploy Server</h4>
-                  <p class="text-sm text-gray-600 dark:text-gray-300">Create new VPN server</p>
+                  <h4 class="text-lg font-semibold text-gray-900 dark:text-white">Deploy Site</h4>
+                  <p class="text-sm text-gray-600 dark:text-gray-300">Create new VPN site</p>
                 </div>
               </div>
             </div>
@@ -508,9 +508,9 @@ const sslHealth = ref('valid') // valid, expires_warning, expires_soon, invalid,
 // Reactive stats - connected to real metrics
 const stats = ref([
   {
-    name: 'Active Servers',
+    name: 'Active Sites',
     value: computed(() => {
-      // Active Servers = 1 wenn das System läuft (WebSocket connected)
+      // Active Sites = 1 wenn das System läuft (WebSocket connected)
       const systemRunning = currentMetrics.value?.system ? 1 : 0
       return systemRunning.toString()
     }),
@@ -519,7 +519,7 @@ const stats = ref([
       const systemRunning = currentMetrics.value?.system ? 100 : 0
       return systemRunning
     }),
-    progressLabel: 'Servers Online',
+    progressLabel: 'Sites Online',
     change: null,
     changeType: 'increase',
     icon: ServerIcon

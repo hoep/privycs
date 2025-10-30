@@ -52,49 +52,49 @@ const sections = computed(() => [
     id: 'endpoints',
     name: 'Public Endpoints',
     icon: GlobeAltIcon,
-    to: `/servers/${serverId.value}/config/endpoints`
+    to: `/sites/${serverId.value}/config/endpoints`
   },
   {
     id: 'system',
     name: 'System Settings',
     icon: ServerIcon,
-    to: `/servers/${serverId.value}/config/system`
+    to: `/sites/${serverId.value}/config/system`
   },
   {
     id: 'monitoring',
     name: 'Monitoring Intervals',
     icon: ChartBarIcon,
-    to: `/servers/${serverId.value}/config/monitoring`
+    to: `/sites/${serverId.value}/config/monitoring`
   },
   {
     id: 'firewall',
     name: 'Firewall',
     icon: ShieldCheckIcon,
-    to: `/servers/${serverId.value}/config/firewall`
+    to: `/sites/${serverId.value}/config/firewall`
   },
   {
     id: 'security',
     name: 'Security',
     icon: ShieldExclamationIcon,
-    to: `/servers/${serverId.value}/config/security`
+    to: `/sites/${serverId.value}/config/security`
   },
   {
     id: 'routing',
     name: 'Routing & DNS',
     icon: ArrowPathIcon,
-    to: `/servers/${serverId.value}/config/routing`
+    to: `/sites/${serverId.value}/config/routing`
   },
   {
     id: 'drift',
     name: 'Drift Detection',
     icon: ExclamationTriangleIcon,
-    to: `/servers/${serverId.value}/config/drift`
+    to: `/sites/${serverId.value}/config/drift`
   },
   {
     id: 'history',
     name: 'History',
     icon: ClockIcon,
-    to: `/servers/${serverId.value}/config/history`
+    to: `/sites/${serverId.value}/config/history`
   }
 ])
 </script>

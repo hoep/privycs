@@ -42,7 +42,15 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor': ['vue', 'vue-router', 'pinia'],
-          'ui': ['@headlessui/vue', '@heroicons/vue']
+          'ui': ['@headlessui/vue', '@heroicons/vue'],
+          // Chart.js optimization
+          'chartjs': ['chart.js', 'chartjs-adapter-date-fns'],
+          // Map libraries optimization
+          'leaflet': ['leaflet'],
+          // Date utilities
+          'date-utils': ['date-fns'],
+          // Markdown and sanitization
+          'markdown': ['marked', 'dompurify']
         },
         // Force new hashes for cache busting
         entryFileNames: 'assets/[name]-[hash].js',

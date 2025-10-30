@@ -11,10 +11,10 @@
               </div>
               <div>
                 <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
-                  Server Management
+                  Site Management
                 </h1>
                 <p class="text-sm text-gray-600 dark:text-gray-400">
-                  Manage your VPN servers and their configurations
+                  Manage your VPN sites and their configurations
                 </p>
               </div>
             </div>
@@ -40,7 +40,7 @@
               </div>
               <div>
                 <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Server
+                  Site
                 </p>
                 <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
                   Health
@@ -186,7 +186,7 @@
         <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Quick Actions</h3>
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
           <router-link
-            to="/servers/add"
+            to="/sites/add"
             class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300 cursor-pointer overflow-hidden relative"
           >
             <!-- Animated background gradient -->
@@ -199,10 +199,10 @@
                 </div>
                 <div>
                   <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                    Deploy New Server
+                    Deploy New Site
                   </h4>
                   <p class="text-sm text-gray-600 dark:text-gray-400">
-                    Add a new VPN server
+                    Add a new VPN site
                   </p>
                 </div>
               </div>
@@ -219,10 +219,10 @@
                 </div>
                 <div>
                   <h4 class="font-semibold text-gray-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
-                    Server Settings
+                    Site Settings
                   </h4>
                   <p class="text-sm text-gray-600 dark:text-gray-400">
-                    Configure servers
+                    Configure sites
                   </p>
                 </div>
               </div>
@@ -273,18 +273,18 @@
 
       <!-- Active Agents/Servers List -->
       <div class="mb-1">
-        <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Active Servers</h3>
+        <h3 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Active Sites</h3>
         <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6">
           <div v-if="servers.length === 0" class="text-center py-12">
             <ServerIcon class="mx-auto h-12 w-12 text-gray-400" />
             <h3 class="mt-4 text-lg font-medium text-gray-900 dark:text-white">No active agents</h3>
-            <p class="mt-2 text-gray-500 dark:text-gray-400">Start by deploying your first VPN server agent.</p>
+            <p class="mt-2 text-gray-500 dark:text-gray-400">Start by deploying your first VPN site agent.</p>
             <router-link
-              to="/servers/add"
+              to="/sites/add"
               class="mt-6 inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
             >
               <PlusIcon class="-ml-1 mr-2 h-5 w-5" />
-              Deploy Server
+              Deploy Site
             </router-link>
           </div>
 
@@ -456,7 +456,7 @@ const handleConfigUpdated = () => {
 }
 
 const navigateToServer = (serverId: string) => {
-  router.push(`/servers/${serverId}`)
+  router.push(`/sites/${serverId}`)
 }
 
 // Initialize agent metrics from database for VPN data

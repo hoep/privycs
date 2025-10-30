@@ -29,6 +29,7 @@ type ServerHistoricalMetric struct {
 	Timestamp          time.Time `json:"timestamp"`
 	CPUUsagePercent    float64   `json:"cpu_usage_percent"`
 	MemoryUsagePercent float64   `json:"memory_usage_percent"`
+	DiskUsagePercent   float64   `json:"disk_usage_percent"`
 }
 
 // VPNMetricsHistoryResponse represents historical VPN metrics
@@ -71,7 +72,7 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 
 	// Get historical server metrics from database
 	query := `
-		SELECT timestamp, cpu_usage_percent, memory_usage_percent
+		SELECT timestamp, cpu_usage_percent, memory_usage_percent, disk_usage_percent
 		FROM server_metrics_timeseries
 		WHERE server_id = $1
 		ORDER BY timestamp DESC
@@ -92,7 +93,7 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 	var metrics []ServerHistoricalMetric
 	for rows.Next() {
 		var metric ServerHistoricalMetric
-		if err := rows.Scan(&metric.Timestamp, &metric.CPUUsagePercent, &metric.MemoryUsagePercent); err != nil {
+		if err := rows.Scan(&metric.Timestamp, &metric.CPUUsagePercent, &metric.MemoryUsagePercent, &metric.DiskUsagePercent); err != nil {
 			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
 			return
 		}

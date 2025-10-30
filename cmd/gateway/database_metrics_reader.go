@@ -74,14 +74,14 @@ func (dmr *DatabaseMetricsReader) GetLatestMetrics(agentID string, limit int) ([
 }
 
 // GetAgentSummary returns aggregated count of active agents, VPN endpoints, connected clients
-// with WireGuard/OpenVPN breakdown using the 2-minute active window
+// with WireGuard/OpenVPN breakdown using the 5-minute active window
 func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 	query := `
 		WITH active_agents AS (
-			-- Get agents that have sent metrics in the last 2 minutes
+			-- Get agents that have sent metrics in the last 5 minutes
 			SELECT DISTINCT agent_id
 			FROM wireguard_metrics_timeseries
-			WHERE time >= NOW() - INTERVAL '2 minutes'
+			WHERE time >= NOW() - INTERVAL '5 minutes'
 		),
 		latest_interface_metrics AS (
 			-- Get the latest metrics for each agent-interface combination
@@ -92,7 +92,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 				total_peers
 			FROM wireguard_metrics_timeseries w
 			WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
-			  AND w.time >= NOW() - INTERVAL '2 minutes'
+			  AND w.time >= NOW() - INTERVAL '5 minutes'
 			  AND w.peer_public_key IS NULL  -- Interface-level metrics only
 			ORDER BY agent_id, interface_name, time DESC
 		),
