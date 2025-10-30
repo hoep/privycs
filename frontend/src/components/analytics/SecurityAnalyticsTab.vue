@@ -343,9 +343,6 @@ async function loadMetrics() {
     }
 
     // Load metrics for both sources separately + ban statistics
-    console.log('[loadMetrics] Fetching data for agent:', localSelectedAgent.value)
-    console.log('[loadMetrics] Time range:', { from: from.toISOString(), to: to.toISOString() })
-
     const [crowdsecLatest, suricataLatest, crowdsecHistoryData, suricataHistoryData, banStats] = await Promise.all([
       getLatestMetrics(localSelectedAgent.value, 'crowdsec').catch(err => {
         console.error('[loadMetrics] CrowdSec latest error:', err)
@@ -371,14 +368,6 @@ async function loadMetrics() {
 
     // Store ban statistics
     banStatistics.value = banStats.statistics || []
-    console.log('[loadMetrics] Ban statistics:', banStatistics.value.length, 'entries')
-
-    console.log('[loadMetrics] API responses:', {
-      crowdsecLatest,
-      suricataLatest,
-      crowdsecHistoryLength: crowdsecHistoryData?.metrics?.length || 0,
-      suricataHistoryLength: suricataHistoryData?.metrics?.length || 0
-    })
 
     // Aggregate latest metrics (sum values from both sources)
     latestMetrics.value = {
@@ -402,9 +391,6 @@ async function loadMetrics() {
     // Store separate histories for comparison chart
     crowdsecHistory.value = crowdsecMetrics
     suricataHistory.value = suricataMetrics
-
-    console.log('[loadMetrics] CrowdSec metrics:', crowdsecMetrics.length)
-    console.log('[loadMetrics] Suricata metrics:', suricataMetrics.length)
 
     // Create a map with aggregated values by timestamp
     const timeMap = new Map()
@@ -512,12 +498,6 @@ const aggregatedMetrics = computed(() => {
 
   // Calculate success rate for the period
   const successRate = calculateSuccessRate(totalNewEventsOk, totalNewEvents)
-
-  console.log('[aggregatedMetrics] Period:', timeRange.value)
-  console.log('[aggregatedMetrics] First alerts:', first.alerts_generated, '→ Latest:', latest.alerts_generated)
-  console.log('[aggregatedMetrics] Total new alerts:', totalNewAlerts)
-  console.log('[aggregatedMetrics] Total new events:', totalNewEvents)
-  console.log('[aggregatedMetrics] Success rate:', successRate.toFixed(1) + '%')
 
   return {
     alerts_generated: totalNewAlerts,
@@ -824,12 +804,7 @@ const threatsChartOption = computed(() => {
 
 // Source Comparison Chart (CrowdSec vs Suricata BAN statistics)
 const sourceComparisonChartOption = computed(() => {
-  // Debug logging
-  console.log('[CrowdSec vs Suricata Bans] Rendering chart...')
-  console.log('[Ban Statistics] Total entries:', banStatistics.value.length)
-
   if (banStatistics.value.length === 0) {
-    console.warn('[Ban Statistics] No ban data available')
     return {
       tooltip: {
         trigger: 'axis',
@@ -898,10 +873,6 @@ const sourceComparisonChartOption = computed(() => {
   const formattedTimestamps = sortedEntries.map(entry => formatTimestamp(entry.timestamp))
   const crowdsecBans = sortedEntries.map(entry => entry.crowdsec)
   const suricataBans = sortedEntries.map(entry => entry.suricata)
-
-  console.log('[Ban Statistics] Data points:', sortedEntries.length)
-  console.log('[Ban Statistics] CrowdSec total bans:', crowdsecBans.reduce((a, b) => a + b, 0))
-  console.log('[Ban Statistics] Suricata total bans:', suricataBans.reduce((a, b) => a + b, 0))
 
   return {
     tooltip: {
