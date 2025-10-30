@@ -23,6 +23,7 @@ func NewPostgresStorageHistoryRepository(db *sql.DB) repositories.StorageHistory
 }
 
 // Create creates a new storage snapshot.
+// Note: Multiple snapshots per day are now allowed (no unique constraint).
 func (r *PostgresStorageHistoryRepository) Create(ctx context.Context, snapshot *repositories.StorageSnapshot) error {
 	query := `
 		INSERT INTO data_retention_storage_history (
@@ -30,15 +31,6 @@ func (r *PostgresStorageHistoryRepository) Create(ctx context.Context, snapshot 
 			one_min_size_bytes, five_min_size_bytes, hourly_size_bytes,
 			per_table_sizes, active_preset, active_config
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		ON CONFLICT (snapshot_date) DO UPDATE SET
-			total_size_bytes = EXCLUDED.total_size_bytes,
-			raw_size_bytes = EXCLUDED.raw_size_bytes,
-			one_min_size_bytes = EXCLUDED.one_min_size_bytes,
-			five_min_size_bytes = EXCLUDED.five_min_size_bytes,
-			hourly_size_bytes = EXCLUDED.hourly_size_bytes,
-			per_table_sizes = EXCLUDED.per_table_sizes,
-			active_preset = EXCLUDED.active_preset,
-			active_config = EXCLUDED.active_config
 		RETURNING id, total_size_mb, created_at
 	`
 

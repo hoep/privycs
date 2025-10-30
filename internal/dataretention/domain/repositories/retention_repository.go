@@ -298,6 +298,48 @@ type StorageHistoryRepository interface {
 	GetLast30Days(ctx context.Context) ([]*StorageSnapshot, error)
 }
 
+// SnapshotConfigRepository defines the interface for snapshot configuration persistence.
+//
+// This repository manages the configuration for automated storage snapshots.
+//
+// COMPLIANCE: CLAUDE.md
+// - Interface segregation principle
+// - Clean separation of concerns
+type SnapshotConfigRepository interface {
+	// GetActive retrieves the currently active snapshot configuration.
+	//
+	// Parameters:
+	//   - ctx: Context for cancellation and timeout
+	//
+	// Returns:
+	//   - *entities.SnapshotConfig: Active configuration
+	//   - error: Database error or ErrNotFound if no active config
+	GetActive(ctx context.Context) (*entities.SnapshotConfig, error)
+
+	// Update updates the snapshot interval.
+	//
+	// This creates a new configuration and disables the old one.
+	//
+	// Parameters:
+	//   - ctx: Context for cancellation and timeout
+	//   - config: The new configuration to apply
+	//
+	// Returns:
+	//   - error: Database error or validation error
+	Update(ctx context.Context, config *entities.SnapshotConfig) error
+
+	// GetHistory retrieves configuration change history.
+	//
+	// Parameters:
+	//   - ctx: Context for cancellation and timeout
+	//   - limit: Maximum number of records to return
+	//
+	// Returns:
+	//   - []*entities.SnapshotConfig: Configuration history
+	//   - error: Database error
+	GetHistory(ctx context.Context, limit int) ([]*entities.SnapshotConfig, error)
+}
+
 // StorageSnapshot represents a daily storage size snapshot.
 //
 // This is a domain entity for storage history tracking.

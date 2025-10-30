@@ -1,7 +1,4 @@
-import axios from 'axios'
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
-const DATA_RETENTION_BASE = `${API_BASE_URL}/api/v1/data-retention`
+import { apiRequest } from '@/config/api'
 
 /**
  * Data Retention API Service
@@ -13,14 +10,17 @@ const DATA_RETENTION_BASE = `${API_BASE_URL}/api/v1/data-retention`
  * - Preset management
  */
 
+const DATA_RETENTION_BASE = '/api/v1/data-retention'
+
 /**
  * Get list of available retention policy presets
  * @returns {Promise<Array>} List of preset configurations
  */
 export async function getPresets() {
   try {
-    const response = await axios.get(`${DATA_RETENTION_BASE}/presets`)
-    return response.data
+    return await apiRequest(`${DATA_RETENTION_BASE}/presets`, {
+      method: 'GET'
+    })
   } catch (error) {
     console.error('Failed to fetch retention presets:', error)
     throw error
@@ -37,8 +37,10 @@ export async function getPresets() {
  */
 export async function applyPreset(request) {
   try {
-    const response = await axios.post(`${DATA_RETENTION_BASE}/presets/apply`, request)
-    return response.data
+    return await apiRequest(`${DATA_RETENTION_BASE}/presets/apply`, {
+      method: 'POST',
+      data: request
+    })
   } catch (error) {
     console.error('Failed to apply retention preset:', error)
     throw error
@@ -51,8 +53,9 @@ export async function applyPreset(request) {
  */
 export async function getActiveConfig() {
   try {
-    const response = await axios.get(`${DATA_RETENTION_BASE}/config`)
-    return response.data
+    return await apiRequest(`${DATA_RETENTION_BASE}/config`, {
+      method: 'GET'
+    })
   } catch (error) {
     console.error('Failed to fetch active retention config:', error)
     throw error
@@ -72,8 +75,10 @@ export async function getActiveConfig() {
  */
 export async function updateConfig(config) {
   try {
-    const response = await axios.put(`${DATA_RETENTION_BASE}/config`, config)
-    return response.data
+    return await apiRequest(`${DATA_RETENTION_BASE}/config`, {
+      method: 'PUT',
+      data: config
+    })
   } catch (error) {
     console.error('Failed to update retention config:', error)
     throw error
@@ -86,10 +91,46 @@ export async function updateConfig(config) {
  */
 export async function getStorageStatus() {
   try {
-    const response = await axios.get(`${DATA_RETENTION_BASE}/storage/status`)
-    return response.data
+    return await apiRequest(`${DATA_RETENTION_BASE}/storage/status`, {
+      method: 'GET'
+    })
   } catch (error) {
     console.error('Failed to fetch storage status:', error)
+    throw error
+  }
+}
+
+/**
+ * Get current snapshot interval configuration
+ * @returns {Promise<Object>} Current snapshot configuration
+ */
+export async function getSnapshotConfig() {
+  try {
+    return await apiRequest(`${DATA_RETENTION_BASE}/storage/snapshot-config`, {
+      method: 'GET'
+    })
+  } catch (error) {
+    console.error('Failed to fetch snapshot config:', error)
+    throw error
+  }
+}
+
+/**
+ * Update snapshot interval configuration
+ * @param {Object} config - Snapshot configuration
+ * @param {number} config.interval_minutes - Snapshot interval in minutes (5-1440)
+ * @param {string} config.updated_by - User updating configuration
+ * @param {string} config.change_reason - Reason for configuration change
+ * @returns {Promise<Object>} Update result with old and new intervals
+ */
+export async function updateSnapshotConfig(config) {
+  try {
+    return await apiRequest(`${DATA_RETENTION_BASE}/storage/snapshot-config`, {
+      method: 'PUT',
+      data: config
+    })
+  } catch (error) {
+    console.error('Failed to update snapshot config:', error)
     throw error
   }
 }
@@ -104,10 +145,42 @@ export async function getStorageStatus() {
  */
 export async function triggerAggregation(request) {
   try {
-    const response = await axios.post(`${DATA_RETENTION_BASE}/aggregate`, request)
-    return response.data
+    return await apiRequest(`${DATA_RETENTION_BASE}/aggregate`, {
+      method: 'POST',
+      data: request
+    })
   } catch (error) {
     console.error('Failed to trigger aggregation:', error)
+    throw error
+  }
+}
+
+/**
+ * Get storage history with trend analysis
+ * @returns {Promise<Object>} Storage history snapshots and trend data
+ */
+export async function getStorageHistory() {
+  try {
+    return await apiRequest(`${DATA_RETENTION_BASE}/storage/history`, {
+      method: 'GET'
+    })
+  } catch (error) {
+    console.error('Failed to fetch storage history:', error)
+    throw error
+  }
+}
+
+/**
+ * Record a new storage snapshot
+ * @returns {Promise<Object>} Created snapshot with current storage metrics
+ */
+export async function recordStorageSnapshot() {
+  try {
+    return await apiRequest(`${DATA_RETENTION_BASE}/storage/snapshot`, {
+      method: 'POST'
+    })
+  } catch (error) {
+    console.error('Failed to record storage snapshot:', error)
     throw error
   }
 }
@@ -119,20 +192,13 @@ export async function triggerAggregation(request) {
  * @param {string} [filters.status] - Filter by status (running, succeeded, failed)
  * @param {number} [filters.limit=50] - Maximum number of jobs to return
  * @returns {Promise<Array>} List of job execution logs
+ *
+ * NOTE: This endpoint will be implemented in Phase 3
  */
 export async function getJobHistory(filters = {}) {
-  try {
-    const params = new URLSearchParams()
-    if (filters.job_type) params.append('job_type', filters.job_type)
-    if (filters.status) params.append('status', filters.status)
-    if (filters.limit) params.append('limit', filters.limit)
-
-    const response = await axios.get(`${DATA_RETENTION_BASE}/aggregate/jobs?${params.toString()}`)
-    return response.data
-  } catch (error) {
-    console.error('Failed to fetch job history:', error)
-    throw error
-  }
+  // TODO: Implement in Phase 3 - Job Management + Monitoring
+  console.warn('Job history endpoint not yet implemented - returning empty array')
+  return []
 }
 
 /**

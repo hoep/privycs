@@ -204,49 +204,130 @@
             </div>
           </div>
 
-          <!-- Per-Table Storage Breakdown -->
+          <!-- Snapshot Interval Configuration Card -->
           <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
             <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
               <h3 class="text-lg font-medium text-gray-900 dark:text-white">
-                Storage Breakdown by Table
+                Storage Snapshot Interval
               </h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Configure how often storage snapshots are recorded for monitoring
+              </p>
             </div>
             <div class="px-6 py-5">
-              <div v-if="storageStatus?.per_table_breakdown?.length" class="space-y-4">
-                <div v-for="table in storageStatus.per_table_breakdown" :key="table.table_name"
-                     class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                  <div class="flex items-center justify-between mb-2">
-                    <h4 class="text-sm font-medium text-gray-900 dark:text-white">
-                      {{ table.table_name }}
-                    </h4>
-                    <span class="text-xs font-medium text-green-600 dark:text-green-400">
-                      {{ table.savings_percent.toFixed(1) }}% saved
-                    </span>
+              <div v-if="snapshotConfig" class="space-y-4">
+                <!-- Auto-Snapshot Toggle -->
+                <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                  <div class="flex-1">
+                    <div class="flex items-center">
+                      <h4 class="text-sm font-medium text-gray-900 dark:text-white">
+                        Automatic Snapshots
+                      </h4>
+                      <span
+                        v-if="snapshotConfig.enabled"
+                        class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                      >
+                        Active
+                      </span>
+                      <span
+                        v-else
+                        class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200"
+                      >
+                        Inactive
+                      </span>
+                    </div>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      {{ snapshotConfig.enabled
+                        ? `Snapshots are recorded every ${snapshotConfig.interval_minutes} minutes`
+                        : 'Automatic snapshot recording is currently disabled'
+                      }}
+                    </p>
+                    <p v-if="snapshotConfig.enabled && snapshotConfig.next_snapshot_at" class="mt-1 text-xs text-blue-600 dark:text-blue-400">
+                      Next snapshot: {{ formatDate(snapshotConfig.next_snapshot_at) }}
+                    </p>
+                    <p v-else-if="snapshotConfig.enabled && snapshotConfig.last_snapshot_at" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Last snapshot: {{ formatDate(snapshotConfig.last_snapshot_at) }}
+                    </p>
                   </div>
-                  <div class="flex items-center justify-between text-sm">
-                    <span class="text-gray-500 dark:text-gray-400">Current:</span>
-                    <span class="font-medium text-gray-900 dark:text-white">
-                      {{ table.current_size_mb }} MB
-                    </span>
+                  <Switch
+                    :modelValue="snapshotConfig.enabled"
+                    @update:modelValue="toggleSnapshotEnabled"
+                    :disabled="updatingSnapshot"
+                    :class="[
+                      snapshotConfig.enabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600',
+                      'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                    ]"
+                  >
+                    <span
+                      :class="[
+                        snapshotConfig.enabled ? 'translate-x-5' : 'translate-x-0',
+                        'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                      ]"
+                    />
+                  </Switch>
+                </div>
+
+                <!-- Current Interval Display -->
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-sm text-gray-500 dark:text-gray-400">Current Interval</div>
+                    <div class="mt-1 text-3xl font-bold text-gray-900 dark:text-white">
+                      {{ snapshotConfig.interval_minutes }} min
+                    </div>
+                    <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {{ formatIntervalDescription(snapshotConfig.interval_minutes) }}
+                    </div>
                   </div>
-                  <div class="flex items-center justify-between text-sm mt-1">
-                    <span class="text-gray-500 dark:text-gray-400">Target:</span>
-                    <span class="font-medium text-gray-900 dark:text-white">
-                      {{ table.estimated_size_mb }} MB
-                    </span>
-                  </div>
-                  <!-- Progress Bar -->
-                  <div class="mt-2 w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                    <div class="bg-green-500 h-2 rounded-full transition-all duration-500"
-                         :style="{ width: `${table.savings_percent}%` }"></div>
+                  <button
+                    @click="showSnapshotModal = true"
+                    class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  >
+                    <ClockIcon class="h-5 w-5 mr-2" />
+                    Change Interval
+                  </button>
+                </div>
+
+                <!-- Quick Presets -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button
+                    v-for="preset in snapshotPresets"
+                    :key="preset.minutes"
+                    @click="applySnapshotPreset(preset.minutes)"
+                    :disabled="snapshotConfig.interval_minutes === preset.minutes || updatingSnapshot"
+                    :class="[
+                      snapshotConfig.interval_minutes === preset.minutes
+                        ? 'bg-blue-100 dark:bg-blue-900 border-blue-500 text-blue-700 dark:text-blue-200'
+                        : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600',
+                      'border-2 rounded-lg p-3 text-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
+                    ]"
+                  >
+                    <div class="text-lg font-semibold">{{ preset.minutes }} min</div>
+                    <div class="text-xs mt-1">{{ preset.label }}</div>
+                  </button>
+                </div>
+
+                <!-- Configuration Metadata -->
+                <div class="text-xs text-gray-500 dark:text-gray-400 space-y-1 pt-3 border-t border-gray-200 dark:border-gray-700">
+                  <div>Last Updated: {{ formatDate(snapshotConfig.updated_at) }}</div>
+                  <div v-if="snapshotConfig.updated_by">By: {{ snapshotConfig.updated_by }}</div>
+                  <div v-if="snapshotConfig.change_reason" class="flex items-start">
+                    <span class="font-medium mr-1">Reason:</span>
+                    <span>{{ snapshotConfig.change_reason }}</span>
                   </div>
                 </div>
               </div>
-              <div v-else class="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
-                No storage data available
+              <div v-else class="text-center py-8">
+                <ClockIcon class="mx-auto h-12 w-12 text-gray-400" />
+                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                  Loading snapshot configuration...
+                </p>
               </div>
             </div>
           </div>
+
+          <!-- Storage History Chart -->
+          <StorageHistoryChart />
+
         </div>
 
         <!-- Right Column: Job History (1/3 width) -->
@@ -309,11 +390,20 @@
       @close="showAggregateModal = false"
       @triggered="handleAggregationTriggered"
     />
+
+    <!-- Snapshot Interval Modal -->
+    <SnapshotIntervalModal
+      v-if="showSnapshotModal"
+      :current-interval="snapshotConfig?.interval_minutes || 60"
+      @close="showSnapshotModal = false"
+      @applied="handleSnapshotApplied"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { Switch } from '@headlessui/vue'
 import {
   CircleStackIcon,
   ChartBarIcon,
@@ -321,20 +411,26 @@ import {
   SparklesIcon,
   ArrowPathIcon,
   PlayIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  ClockIcon
 } from '@heroicons/vue/24/outline'
 import {
   getStorageStatus,
   getActiveConfig,
   getPresets,
-  getJobHistory,
+  getSnapshotConfig,
+  updateSnapshotConfig,
   formatBytes,
   formatDuration,
   getPresetInfo
 } from '../../services/dataRetentionApi'
+import { useToast } from '../../composables/useToast'
 import RetentionConfigModal from '../../components/settings/RetentionConfigModal.vue'
 import AggregationModal from '../../components/settings/AggregationModal.vue'
+import StorageHistoryChart from '../../components/settings/StorageHistoryChart.vue'
+import SnapshotIntervalModal from '../../components/settings/SnapshotIntervalModal.vue'
 
+const { showToast } = useToast()
 const loading = ref(false)
 const storageStatus = ref(null)
 const activeConfig = ref(null)
@@ -342,6 +438,17 @@ const presets = ref([])
 const jobHistory = ref([])
 const showConfigModal = ref(false)
 const showAggregateModal = ref(false)
+const showSnapshotModal = ref(false)
+const snapshotConfig = ref(null)
+const updatingSnapshot = ref(false)
+
+// Snapshot interval presets
+const snapshotPresets = [
+  { minutes: 10, label: 'Every 10 min' },
+  { minutes: 30, label: 'Every 30 min' },
+  { minutes: 60, label: 'Hourly' },
+  { minutes: 360, label: 'Every 6 hours' }
+]
 
 onMounted(() => {
   refreshData()
@@ -350,21 +457,96 @@ onMounted(() => {
 async function refreshData() {
   loading.value = true
   try {
-    const [storage, config, presetsData, jobs] = await Promise.all([
+    const [storage, config, presetsData, snapshot] = await Promise.all([
       getStorageStatus(),
       getActiveConfig(),
       getPresets(),
-      getJobHistory({ limit: 20 })
+      getSnapshotConfig()
     ])
 
     storageStatus.value = storage
     activeConfig.value = config
     presets.value = presetsData
-    jobHistory.value = jobs
+    snapshotConfig.value = snapshot
+    // Job history will be implemented in Phase 3
+    jobHistory.value = []
   } catch (error) {
     console.error('Failed to refresh data retention dashboard:', error)
   } finally {
     loading.value = false
+  }
+}
+
+async function applySnapshotPreset(minutes) {
+  if (updatingSnapshot.value) return
+
+  updatingSnapshot.value = true
+  try {
+    const result = await updateSnapshotConfig({
+      interval_minutes: minutes,
+      updated_by: 'admin',
+      change_reason: `Changed snapshot interval to ${minutes} minutes via quick preset`
+    })
+
+    snapshotConfig.value.interval_minutes = result.new_interval
+    snapshotConfig.value.updated_at = new Date().toISOString()
+    snapshotConfig.value.updated_by = 'admin'
+    snapshotConfig.value.change_reason = `Changed snapshot interval to ${minutes} minutes via quick preset`
+
+    showToast(`Snapshot interval updated to ${minutes} minutes`, 'success')
+  } catch (error) {
+    console.error('Failed to update snapshot interval:', error)
+    showToast('Failed to update snapshot interval', 'error')
+  } finally {
+    updatingSnapshot.value = false
+  }
+}
+
+async function toggleSnapshotEnabled(enabled) {
+  if (updatingSnapshot.value) return
+
+  updatingSnapshot.value = true
+  try {
+    const result = await updateSnapshotConfig({
+      interval_minutes: snapshotConfig.value.interval_minutes,
+      enabled: enabled,
+      updated_by: 'admin',
+      change_reason: enabled ? 'Enabled automatic snapshots' : 'Disabled automatic snapshots'
+    })
+
+    snapshotConfig.value.enabled = enabled
+    snapshotConfig.value.updated_at = new Date().toISOString()
+    snapshotConfig.value.updated_by = 'admin'
+    snapshotConfig.value.change_reason = result.change_reason || snapshotConfig.value.change_reason
+
+    showToast(
+      enabled ? 'Automatic snapshots enabled' : 'Automatic snapshots disabled',
+      'success'
+    )
+  } catch (error) {
+    console.error('Failed to toggle snapshot enabled:', error)
+    showToast('Failed to update snapshot configuration', 'error')
+  } finally {
+    updatingSnapshot.value = false
+  }
+}
+
+function formatIntervalDescription(minutes) {
+  if (minutes < 60) {
+    return `Snapshot recorded every ${minutes} minutes`
+  } else if (minutes === 60) {
+    return 'Snapshot recorded every hour'
+  } else if (minutes < 1440) {
+    const hours = Math.floor(minutes / 60)
+    const remainingMinutes = minutes % 60
+    if (remainingMinutes === 0) {
+      return `Snapshot recorded every ${hours} hours`
+    } else {
+      return `Snapshot recorded every ${hours}h ${remainingMinutes}m`
+    }
+  } else {
+    const days = Math.floor(minutes / 1440)
+    return `Snapshot recorded every ${days} days`
   }
 }
 
@@ -414,5 +596,12 @@ function handleConfigApplied() {
 function handleAggregationTriggered() {
   showAggregateModal.value = false
   setTimeout(() => refreshData(), 1000) // Refresh after 1s to show new job
+}
+
+async function handleSnapshotApplied(result) {
+  snapshotConfig.value.interval_minutes = result.new_interval
+  snapshotConfig.value.updated_at = new Date().toISOString()
+  snapshotConfig.value.updated_by = 'admin'
+  await refreshData()
 }
 </script>

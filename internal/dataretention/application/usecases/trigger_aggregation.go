@@ -123,7 +123,17 @@ func (uc *TriggerAggregationUseCase) createJobLog(ctx context.Context, input *Tr
 // performAggregation executes aggregation or dry-run.
 func (uc *TriggerAggregationUseCase) performAggregation(ctx context.Context, input *TriggerAggregationInput, jobLog *entities.JobLog) (int64, []string, error) {
 	if input.DryRun {
-		return 0, []string{"peer_traffic_metrics (dry-run)"}, nil
+		dryRunTables := []string{
+			"crowdsec_metrics (dry-run)",
+			"server_metrics (dry-run)",
+			"security_metrics_common (dry-run)",
+			"security_metrics_source_specific (dry-run)",
+			"network_metrics (dry-run)",
+			"peer_traffic_metrics (dry-run)",
+			"system_metrics (dry-run)",
+			"wireguard_metrics (dry-run)",
+		}
+		return 0, dryRunTables, nil
 	}
 
 	rowsProcessed, tablesProcessed, err := uc.executeAggregation(ctx, input.Tier)
@@ -186,34 +196,124 @@ func (uc *TriggerAggregationUseCase) executeAggregation(ctx context.Context, tie
 	}
 }
 
-// aggregate1Min executes 1-minute tier aggregation.
+// aggregate1Min executes 1-minute tier aggregation for ALL metrics tables.
 func (uc *TriggerAggregationUseCase) aggregate1Min(ctx context.Context) (int64, []string, error) {
-	var rows int64
-	err := uc.db.QueryRowContext(ctx, "SELECT rows_aggregated FROM aggregate_peer_traffic_to_1min()").Scan(&rows)
-	if err != nil {
-		return 0, nil, fmt.Errorf("1min aggregation failed: %w", err)
+	aggregationFunctions := []struct {
+		name     string
+		function string
+		table    string
+	}{
+		{"CrowdSec Metrics", "aggregate_crowdsec_metrics_to_1min", "crowdsec_metrics"},
+		{"Server Metrics", "aggregate_server_metrics_to_1min", "server_metrics"},
+		{"Security Common", "aggregate_security_metrics_common_to_1min", "security_metrics_common"},
+		{"Security Source", "aggregate_security_metrics_source_to_1min", "security_metrics_source_specific"},
+		{"Network Metrics", "aggregate_network_metrics_1min", "network_metrics"},
+		{"Peer Traffic", "aggregate_peer_traffic_to_1min", "peer_traffic_metrics"},
+		{"System Metrics", "aggregate_system_metrics_1min", "system_metrics"},
+		{"WireGuard", "aggregate_wireguard_metrics_1min", "wireguard_metrics"},
 	}
-	return rows, []string{"peer_traffic_metrics → 1min"}, nil
+
+	var totalRows int64
+	var processedTables []string
+
+	for _, agg := range aggregationFunctions {
+		var rows int64
+		query := fmt.Sprintf("SELECT rows_aggregated FROM %s()", agg.function)
+		err := uc.db.QueryRowContext(ctx, query).Scan(&rows)
+		if err != nil {
+			// Log error but continue with other tables
+			fmt.Printf("Warning: %s aggregation failed: %v\n", agg.name, err)
+			continue
+		}
+		totalRows += rows
+		processedTables = append(processedTables, fmt.Sprintf("%s → 1min (%d rows)", agg.table, rows))
+	}
+
+	if len(processedTables) == 0 {
+		return 0, nil, fmt.Errorf("all 1min aggregations failed")
+	}
+
+	return totalRows, processedTables, nil
 }
 
-// aggregate5Min executes 5-minute tier aggregation.
+// aggregate5Min executes 5-minute tier aggregation for ALL metrics tables.
 func (uc *TriggerAggregationUseCase) aggregate5Min(ctx context.Context) (int64, []string, error) {
-	var rows int64
-	err := uc.db.QueryRowContext(ctx, "SELECT rows_aggregated FROM aggregate_peer_traffic_1min_to_5min()").Scan(&rows)
-	if err != nil {
-		return 0, nil, fmt.Errorf("5min aggregation failed: %w", err)
+	aggregationFunctions := []struct {
+		name     string
+		function string
+		table    string
+	}{
+		{"CrowdSec Metrics", "aggregate_crowdsec_metrics_1min_to_5min", "crowdsec_metrics"},
+		{"Server Metrics", "aggregate_server_metrics_1min_to_5min", "server_metrics"},
+		{"Security Common", "aggregate_security_metrics_common_1min_to_5min", "security_metrics_common"},
+		{"Security Source", "aggregate_security_metrics_source_1min_to_5min", "security_metrics_source_specific"},
+		{"Network Metrics", "aggregate_network_metrics_1min_to_5min", "network_metrics"},
+		{"Peer Traffic", "aggregate_peer_traffic_1min_to_5min", "peer_traffic_metrics"},
+		{"System Metrics", "aggregate_system_metrics_1min_to_5min", "system_metrics"},
+		{"WireGuard", "aggregate_wireguard_metrics_5min", "wireguard_metrics"},
 	}
-	return rows, []string{"peer_traffic_1min → 5min"}, nil
+
+	var totalRows int64
+	var processedTables []string
+
+	for _, agg := range aggregationFunctions {
+		var rows int64
+		query := fmt.Sprintf("SELECT rows_aggregated FROM %s()", agg.function)
+		err := uc.db.QueryRowContext(ctx, query).Scan(&rows)
+		if err != nil {
+			// Log error but continue with other tables
+			fmt.Printf("Warning: %s 5min aggregation failed: %v\n", agg.name, err)
+			continue
+		}
+		totalRows += rows
+		processedTables = append(processedTables, fmt.Sprintf("%s_1min → 5min (%d rows)", agg.table, rows))
+	}
+
+	if len(processedTables) == 0 {
+		return 0, nil, fmt.Errorf("all 5min aggregations failed")
+	}
+
+	return totalRows, processedTables, nil
 }
 
-// aggregateHourly executes hourly tier aggregation.
+// aggregateHourly executes hourly tier aggregation for ALL metrics tables.
 func (uc *TriggerAggregationUseCase) aggregateHourly(ctx context.Context) (int64, []string, error) {
-	var rows int64
-	err := uc.db.QueryRowContext(ctx, "SELECT rows_aggregated FROM aggregate_peer_traffic_5min_to_hourly()").Scan(&rows)
-	if err != nil {
-		return 0, nil, fmt.Errorf("hourly aggregation failed: %w", err)
+	aggregationFunctions := []struct {
+		name     string
+		function string
+		table    string
+	}{
+		{"CrowdSec Metrics", "aggregate_crowdsec_metrics_5min_to_hourly", "crowdsec_metrics"},
+		{"Server Metrics", "aggregate_server_metrics_5min_to_hourly", "server_metrics"},
+		{"Security Common", "aggregate_security_metrics_common_5min_to_hourly", "security_metrics_common"},
+		{"Security Source", "aggregate_security_metrics_source_5min_to_hourly", "security_metrics_source_specific"},
+		{"Network Metrics", "aggregate_network_metrics_5min_to_hourly", "network_metrics"},
+		{"Peer Traffic", "aggregate_peer_traffic_5min_to_hourly", "peer_traffic_metrics"},
+		{"System Metrics", "aggregate_system_metrics_5min_to_hourly", "system_metrics"},
+		{"WireGuard", "aggregate_wireguard_metrics_5min_to_hourly", "wireguard_metrics"},
 	}
-	return rows, []string{"peer_traffic_5min → hourly"}, nil
+
+	var totalRows int64
+	var processedTables []string
+
+	for _, agg := range aggregationFunctions {
+		var rows int64
+		query := fmt.Sprintf("SELECT rows_aggregated FROM %s()", agg.function)
+		err := uc.db.QueryRowContext(ctx, query).Scan(&rows)
+		if err != nil {
+			// Log error but continue with other tables
+			fmt.Printf("Warning: %s hourly aggregation failed: %v\n", agg.name, err)
+			continue
+		}
+		totalRows += rows
+		processedTables = append(processedTables, fmt.Sprintf("%s_5min → hourly (%d rows)", agg.table, rows))
+	}
+
+	if len(processedTables) == 0 {
+		return 0, nil, fmt.Errorf("all hourly aggregations failed")
+	}
+
+	return totalRows, processedTables, nil
 }
 
 // aggregateAll executes all aggregation tiers in sequence.

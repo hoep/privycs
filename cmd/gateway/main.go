@@ -197,8 +197,15 @@ func main() {
 		}
 	}()
 
+	// Start storage snapshot worker (every 1 hour)
+	snapshotWorker := NewStorageSnapshotWorker(gateway, 1*time.Hour)
+	go snapshotWorker.Start()
+
 	// Wait for shutdown signal
 	<-sigChan
+
+	// Stop snapshot worker
+	snapshotWorker.Stop()
 
 	// Log shutdown start
 	startTime := time.Now()
