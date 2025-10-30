@@ -381,6 +381,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-tools',
             component: () => import('@/views/settings/ToolsSettings.vue'),
             meta: { requiresAuth: true, title: 'Tools' }
+          },
+          {
+            path: 'data-retention',
+            name: 'settings-data-retention',
+            component: () => import('@/views/settings/DataRetentionSettings.vue'),
+            meta: { requiresAuth: true, title: 'Data Retention' }
           }
         ]
       }
