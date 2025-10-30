@@ -101,7 +101,8 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 // sendCommandsToAgent sends queued commands to agent
 func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 	for cmd := range agent.commandChannel {
-		if err := agent.Conn.WriteJSON(cmd); err != nil {
+		// Use thread-safe SendMessage instead of direct WriteJSON
+		if err := agent.SendMessage(cmd); err != nil {
 			log.Printf("Failed to send command to agent %s: %v", agent.ID, err)
 			break
 		}
@@ -116,9 +117,8 @@ func (g *Gateway) monitorAgentHeartbeat(agent *AgentConnection) {
 	for range ticker.C {
 		if !agent.IsAlive(g.config.HeartbeatInterval * 3) {
 			log.Printf("Agent %s heartbeat timeout", agent.ID)
-			if err := agent.Conn.Close(); err != nil {
-				// Failed to close connection
-			}
+			// Use thread-safe Close() instead of direct Conn.Close()
+			agent.Close()
 			break
 		}
 	}
