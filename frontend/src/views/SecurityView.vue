@@ -289,24 +289,7 @@
 
         <!-- Bans Tab -->
         <div v-show="activeTab === 'bans'">
-          <!-- Time Range Filter for Bans Tab -->
-          <div class="mb-6 flex items-center justify-end">
-            <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
-              <button
-                v-for="range in timeRanges"
-                :key="range.value"
-                @click="selectedTimeRangeBans = range.value"
-                :class="[
-                  selectedTimeRangeBans === range.value
-                    ? 'bg-blue-600 text-white font-semibold'
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-                  'px-2.5 py-1.5 text-xs rounded-md transition-all'
-                ]"
-              >
-                {{ range.label }}
-              </button>
-            </div>
-          </div>
+          <!-- Note: No time filter for active bans - all active bans are shown regardless of age -->
 
           <!-- Active Decisions (Manual Bans Only) -->
           <div class="mb-8">
@@ -1904,8 +1887,7 @@ const timeRanges = [
   { label: '1Y', value: '1Y' }
 ]
 
-// Time filter states for Bans and Intrusion tabs
-const selectedTimeRangeBans = ref('1d')
+// Time filter state for Intrusion tab (Bans tab shows all active bans without time filter)
 const selectedTimeRangeIntrusion = ref('1h')
 
 // Pagination state for Intrusion tab
@@ -2203,9 +2185,9 @@ const manualBans = computed(() => {
 })
 
 // Filter decisions to show only automatic bans (CrowdSec, Suricata, CAPI, etc.)
+// NOTE: No time filter applied - we want to see ALL active bans regardless of when they were created
 const crowdsecBans = computed(() => {
   const now = new Date()
-  const timeRangeMs = getTimeRangeMs(selectedTimeRangeBans.value)
 
   return decisions.value.filter(d => {
     // Filter out manual bans - only show automatic bans from security systems
@@ -2227,18 +2209,24 @@ const crowdsecBans = computed(() => {
       }
     }
 
-    // Time filter based on created_at
-    if (d.created_at) {
-      const createdAt = new Date(d.created_at)
-      const timeDiff = now - createdAt
-      if (timeDiff > timeRangeMs) {
-        return false
-      }
-    }
-
+    // No time filter for active bans - show all active bans regardless of created_at
+    // Active bans are relevant for security regardless of age
     return true
   })
 })
+
+// Helper function to convert IP address to numeric value for proper sorting
+const ipToNumber = (ip) => {
+  if (!ip) return 0
+  // Remove CIDR notation if present (e.g., "192.168.1.1/24" -> "192.168.1.1")
+  const cleanIp = ip.split('/')[0]
+  const parts = cleanIp.split('.')
+  if (parts.length !== 4) return 0
+  // Convert IPv4 to single number: a.b.c.d -> (a*256³ + b*256² + c*256 + d)
+  return parts.reduce((acc, octet, index) => {
+    return acc + (parseInt(octet) || 0) * Math.pow(256, 3 - index)
+  }, 0)
+}
 
 // Sorted manual bans (3-state sorting: asc → desc → none)
 const sortedManualBans = computed(() => {
@@ -2256,7 +2244,11 @@ const sortedManualBans = computed(() => {
     if (bValue === null || bValue === undefined) bValue = ''
 
     // Special handling for different column types
-    if (column === 'expires_at') {
+    if (column === 'ip_address') {
+      // Numeric IP sorting
+      aValue = ipToNumber(aValue)
+      bValue = ipToNumber(bValue)
+    } else if (column === 'expires_at') {
       // Sort by timestamp (null = Permanent = far future)
       if (!aValue) return manualBansSortOrder.value === 'asc' ? 1 : -1
       if (!bValue) return manualBansSortOrder.value === 'asc' ? -1 : 1
@@ -2303,7 +2295,11 @@ const sortedCrowdsecBans = computed(() => {
     if (bValue === null || bValue === undefined) bValue = ''
 
     // Special handling for different column types
-    if (column === 'expires_at') {
+    if (column === 'ip_address') {
+      // Numeric IP sorting
+      aValue = ipToNumber(aValue)
+      bValue = ipToNumber(bValue)
+    } else if (column === 'expires_at') {
       // Sort by timestamp (null = Permanent = far future)
       if (!aValue) return crowdsecBansSortOrder.value === 'asc' ? 1 : -1
       if (!bValue) return crowdsecBansSortOrder.value === 'asc' ? -1 : 1
