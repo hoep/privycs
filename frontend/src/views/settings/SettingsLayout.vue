@@ -36,7 +36,8 @@ import {
   Cog6ToothIcon,
   ShieldCheckIcon,
   EnvelopeIcon,
-  WrenchScrewdriverIcon
+  WrenchScrewdriverIcon,
+  CircleStackIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -63,6 +64,12 @@ const sections = [
     name: 'Email & SMTP',
     icon: EnvelopeIcon,
     to: '/settings/email'
+  },
+  {
+    id: 'data-retention',
+    name: 'Data Retention',
+    icon: CircleStackIcon,
+    to: '/settings/data-retention'
   },
   {
     id: 'tools',

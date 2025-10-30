@@ -31,40 +31,40 @@ func (h *SSLAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 	}
 }
 
-func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router) {
-	// Configuration endpoints with CORS support
-	router.HandleFunc("/api/v1/ssl/config/{domain}", h.GetConfiguration).Methods("GET", "OPTIONS")
-	router.HandleFunc("/api/v1/ssl/config", h.GetDefaultConfiguration).Methods("GET", "OPTIONS")
-	router.HandleFunc("/api/v1/ssl/config", h.SaveConfiguration).Methods("POST", "OPTIONS")
-	router.HandleFunc("/api/v1/ssl/config/{domain}", h.UpdateConfiguration).Methods("PUT")
-	router.HandleFunc("/api/v1/ssl/config/test", h.TestConfiguration).Methods("POST")
+func (h *SSLAPIHandler) RegisterSSLRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// Configuration endpoints (protected)
+	router.HandleFunc("/api/v1/ssl/config/{domain}", authMiddleware.RequireAuthentication(h.GetConfiguration)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/ssl/config", authMiddleware.RequireAuthentication(h.GetDefaultConfiguration)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/ssl/config", authMiddleware.RequireAuthentication(h.SaveConfiguration)).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/ssl/config/{domain}", authMiddleware.RequireAuthentication(h.UpdateConfiguration)).Methods("PUT")
+	router.HandleFunc("/api/v1/ssl/config/test", authMiddleware.RequireAuthentication(h.TestConfiguration)).Methods("POST")
 
-	// Certificate management endpoints
-	router.HandleFunc("/api/v1/ssl/certificate/{domain}/status", h.GetCertificateStatus).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/certificate/{domain}/generate", h.GenerateCertificate).Methods("POST")
-	router.HandleFunc("/api/v1/ssl/certificate/{domain}/renew", h.RenewCertificate).Methods("POST")
-	router.HandleFunc("/api/v1/ssl/certificate/{domain}/deploy", h.DeployCertificate).Methods("POST")
-	router.HandleFunc("/api/v1/ssl/certificate/{domain}/export", h.ExportCertificate).Methods("GET")
+	// Certificate management endpoints (protected)
+	router.HandleFunc("/api/v1/ssl/certificate/{domain}/status", authMiddleware.RequireAuthentication(h.GetCertificateStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/certificate/{domain}/generate", authMiddleware.RequireAuthentication(h.GenerateCertificate)).Methods("POST")
+	router.HandleFunc("/api/v1/ssl/certificate/{domain}/renew", authMiddleware.RequireAuthentication(h.RenewCertificate)).Methods("POST")
+	router.HandleFunc("/api/v1/ssl/certificate/{domain}/deploy", authMiddleware.RequireAuthentication(h.DeployCertificate)).Methods("POST")
+	router.HandleFunc("/api/v1/ssl/certificate/{domain}/export", authMiddleware.RequireAuthentication(h.ExportCertificate)).Methods("GET")
 
-	// Auto-renewal endpoints
-	router.HandleFunc("/api/v1/ssl/auto-renewal/{domain}/status", h.GetAutoRenewalStatus).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/auto-renewal/configure", h.ConfigureAutoRenewal).Methods("POST")
+	// Auto-renewal endpoints (protected)
+	router.HandleFunc("/api/v1/ssl/auto-renewal/{domain}/status", authMiddleware.RequireAuthentication(h.GetAutoRenewalStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/auto-renewal/configure", authMiddleware.RequireAuthentication(h.ConfigureAutoRenewal)).Methods("POST")
 
-	// Service management endpoints
-	router.HandleFunc("/api/v1/ssl/services/{domain}/status", h.GetServiceStatus).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/services/reload", h.ReloadServices).Methods("POST")
-	router.HandleFunc("/api/v1/ssl/services/available", h.GetAvailableServices).Methods("GET")
+	// Service management endpoints (protected)
+	router.HandleFunc("/api/v1/ssl/services/{domain}/status", authMiddleware.RequireAuthentication(h.GetServiceStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/services/reload", authMiddleware.RequireAuthentication(h.ReloadServices)).Methods("POST")
+	router.HandleFunc("/api/v1/ssl/services/available", authMiddleware.RequireAuthentication(h.GetAvailableServices)).Methods("GET")
 
-	// Deployment logs endpoints
-	router.HandleFunc("/api/v1/ssl/logs/{domain}", h.GetDeploymentLogs).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/logs/{domain}", h.ClearDeploymentLogs).Methods("DELETE")
-	router.HandleFunc("/api/v1/ssl/logs/{domain}/stream", h.StreamDeploymentLogs).Methods("GET")
+	// Deployment logs endpoints (protected)
+	router.HandleFunc("/api/v1/ssl/logs/{domain}", authMiddleware.RequireAuthentication(h.GetDeploymentLogs)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/logs/{domain}", authMiddleware.RequireAuthentication(h.ClearDeploymentLogs)).Methods("DELETE")
+	router.HandleFunc("/api/v1/ssl/logs/{domain}/stream", authMiddleware.RequireAuthentication(h.StreamDeploymentLogs)).Methods("GET")
 
-	// Health and monitoring endpoints
-	router.HandleFunc("/api/v1/ssl/health/dashboard", h.GetHealthDashboard).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/health/{domain}/metrics", h.GetHealthMetrics).Methods("GET")
-	router.HandleFunc("/api/v1/ssl/health/{domain}/check", h.RunHealthCheck).Methods("POST")
-	router.HandleFunc("/api/v1/ssl/events/{domain}", h.GetEvents).Methods("GET")
+	// Health and monitoring endpoints (protected)
+	router.HandleFunc("/api/v1/ssl/health/dashboard", authMiddleware.RequireAuthentication(h.GetHealthDashboard)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/health/{domain}/metrics", authMiddleware.RequireAuthentication(h.GetHealthMetrics)).Methods("GET")
+	router.HandleFunc("/api/v1/ssl/health/{domain}/check", authMiddleware.RequireAuthentication(h.RunHealthCheck)).Methods("POST")
+	router.HandleFunc("/api/v1/ssl/events/{domain}", authMiddleware.RequireAuthentication(h.GetEvents)).Methods("GET")
 }
 
 // TestConfiguration tests DNS configuration

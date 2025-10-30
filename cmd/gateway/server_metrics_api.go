@@ -228,28 +228,28 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsCleanup(w http.ResponseWrit
 }
 
 // RegisterServerMetricsRoutes registers all server metrics API routes
-func (h *ServerMetricsAPIHandler) RegisterServerMetricsRoutes(router *mux.Router) {
-	// Primary /sites routes
-	router.HandleFunc("/api/v1/sites/{serverID}/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
-	router.HandleFunc("/api/v1/sites/{serverID}/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
-	router.HandleFunc("/api/v1/sites/{serverID}/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
-	router.HandleFunc("/api/v1/sites", h.HandleServersList).Methods("GET")
-	router.HandleFunc("/api/v1/sites/metrics/cleanup", h.HandleServerMetricsCleanup).Methods("POST")
+func (h *ServerMetricsAPIHandler) RegisterServerMetricsRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	// Primary /sites routes (protected)
+	router.HandleFunc("/api/v1/sites/{serverID}/metrics/latest", authMiddleware.RequireAuthentication(h.HandleLatestServerMetrics)).Methods("GET")
+	router.HandleFunc("/api/v1/sites/{serverID}/metrics/history", authMiddleware.RequireAuthentication(h.HandleServerMetricsHistory)).Methods("GET")
+	router.HandleFunc("/api/v1/sites/{serverID}/metrics/timeseries/{metricName}", authMiddleware.RequireAuthentication(h.HandleServerMetricsTimeSeries)).Methods("GET")
+	router.HandleFunc("/api/v1/sites", authMiddleware.RequireAuthentication(h.HandleServersList)).Methods("GET")
+	router.HandleFunc("/api/v1/sites/metrics/cleanup", authMiddleware.RequireAuthentication(h.HandleServerMetricsCleanup)).Methods("POST")
 
-	// Legacy /servers routes (backward compatibility)
-	router.HandleFunc("/api/v1/servers/{serverID}/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
-	router.HandleFunc("/api/v1/servers/{serverID}/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
-	router.HandleFunc("/api/v1/servers/{serverID}/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
-	router.HandleFunc("/api/v1/servers", h.HandleServersList).Methods("GET")
-	router.HandleFunc("/api/v1/servers/metrics/cleanup", h.HandleServerMetricsCleanup).Methods("POST")
+	// Legacy /servers routes (backward compatibility, protected)
+	router.HandleFunc("/api/v1/servers/{serverID}/metrics/latest", authMiddleware.RequireAuthentication(h.HandleLatestServerMetrics)).Methods("GET")
+	router.HandleFunc("/api/v1/servers/{serverID}/metrics/history", authMiddleware.RequireAuthentication(h.HandleServerMetricsHistory)).Methods("GET")
+	router.HandleFunc("/api/v1/servers/{serverID}/metrics/timeseries/{metricName}", authMiddleware.RequireAuthentication(h.HandleServerMetricsTimeSeries)).Methods("GET")
+	router.HandleFunc("/api/v1/servers", authMiddleware.RequireAuthentication(h.HandleServersList)).Methods("GET")
+	router.HandleFunc("/api/v1/servers/metrics/cleanup", authMiddleware.RequireAuthentication(h.HandleServerMetricsCleanup)).Methods("POST")
 
-	// Default server endpoints (privycs-server) - backward compatibility
-	router.HandleFunc("/api/v1/server/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
-	router.HandleFunc("/api/v1/server/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
-	router.HandleFunc("/api/v1/server/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
+	// Default server endpoints (privycs-server) - backward compatibility (protected)
+	router.HandleFunc("/api/v1/server/metrics/latest", authMiddleware.RequireAuthentication(h.HandleLatestServerMetrics)).Methods("GET")
+	router.HandleFunc("/api/v1/server/metrics/history", authMiddleware.RequireAuthentication(h.HandleServerMetricsHistory)).Methods("GET")
+	router.HandleFunc("/api/v1/server/metrics/timeseries/{metricName}", authMiddleware.RequireAuthentication(h.HandleServerMetricsTimeSeries)).Methods("GET")
 
-	// Primary /site endpoint
-	router.HandleFunc("/api/v1/site/metrics/latest", h.HandleLatestServerMetrics).Methods("GET")
-	router.HandleFunc("/api/v1/site/metrics/history", h.HandleServerMetricsHistory).Methods("GET")
-	router.HandleFunc("/api/v1/site/metrics/timeseries/{metricName}", h.HandleServerMetricsTimeSeries).Methods("GET")
+	// Primary /site endpoint (protected)
+	router.HandleFunc("/api/v1/site/metrics/latest", authMiddleware.RequireAuthentication(h.HandleLatestServerMetrics)).Methods("GET")
+	router.HandleFunc("/api/v1/site/metrics/history", authMiddleware.RequireAuthentication(h.HandleServerMetricsHistory)).Methods("GET")
+	router.HandleFunc("/api/v1/site/metrics/timeseries/{metricName}", authMiddleware.RequireAuthentication(h.HandleServerMetricsTimeSeries)).Methods("GET")
 }

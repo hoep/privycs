@@ -11,7 +11,7 @@ import (
 func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	// Server metrics API endpoints (protected by auth middleware)
 	serverMetricsAPI := NewServerMetricsAPIHandler(g)
-	serverMetricsAPI.RegisterServerMetricsRoutes(router)
+	serverMetricsAPI.RegisterServerMetricsRoutes(router, authMiddleware)
 
 	// Agent metrics API endpoints (protected by auth middleware)
 	agentMetricsAPI := NewAgentMetricsAPIHandler(g)
@@ -21,17 +21,17 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 	if g.dbManager != nil && g.dbManager.GetDB() != nil {
 
 		alertsHandler := NewAlertsHandler(func() *sql.DB { return g.connectionPool.GetDB() })
-		alertsHandler.RegisterRoutes(router)
+		alertsHandler.RegisterRoutes(router, authMiddleware)
 		log.Println("Alert system endpoints registered")
 
 		// SSL configuration API endpoints
 		sslHandler := NewSSLAPIHandler(g)
-		sslHandler.RegisterSSLRoutes(router)
+		sslHandler.RegisterSSLRoutes(router, authMiddleware)
 		log.Println("SSL configuration endpoints registered")
 
 		// Server settings API endpoints
 		serverSettingsHandler := NewServerSettingsAPIHandler(g)
-		serverSettingsHandler.RegisterServerSettingsRoutes(router)
+		serverSettingsHandler.RegisterServerSettingsRoutes(router, authMiddleware)
 		log.Println("Server settings endpoints registered")
 
 		// User Avatar API endpoints
@@ -67,6 +67,11 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		securityRotationAPI := NewSecurityRotationAPI(g.connectionPool.GetDB(), g, g.connectionPool, g.jwtManager, g.connectionPool.GetDB())
 		securityRotationAPI.RegisterSecurityRotationRoutes(router)
 		log.Println("Security rotation endpoints registered")
+
+		// Data Retention API endpoints (protected)
+		dataRetentionHandler := NewDataRetentionAPIHandler(g)
+		dataRetentionHandler.RegisterDataRetentionRoutes(router, authMiddleware)
+		log.Println("Data retention endpoints registered")
 
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
