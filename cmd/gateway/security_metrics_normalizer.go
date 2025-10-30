@@ -63,8 +63,8 @@ func (n *SecurityMetricsNormalizer) NormalizeCrowdSecMetrics(
 		MemoryUsageMB:   raw.MemoryUsageMB,
 		CPUUsagePercent: raw.CPUUsagePercent,
 
-		ActiveThreats:       raw.Buckets,                 // Active scenario instances
-		BlockDecisionsTotal: raw.LAPIDecisionsOKTotal,   // Successful decision lookups
+		ActiveThreats:       raw.Buckets,                      // Active scenario instances
+		BlockDecisionsTotal: raw.ActiveDecisionsTotal,         // Active ban/block decisions from cscli
 	}
 
 	return common, nil

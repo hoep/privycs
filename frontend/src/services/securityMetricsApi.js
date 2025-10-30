@@ -50,9 +50,21 @@ export async function getAllAgentsMetrics(source = null) {
   return results.filter(r => r !== null)
 }
 
+// Get ban statistics from actual ban tables (crowdsec_decisions + suricata_auto_bans)
+export async function getBanStatistics(agentId, from, to, interval) {
+  const params = {
+    from: from.toISOString(),
+    to: to.toISOString(),
+    interval: interval // "minute", "hour", or "day"
+  }
+
+  return await apiRequest(`/api/v1/security-metrics/ban-statistics/${agentId}`, { params })
+}
+
 export default {
   getLatestMetrics,
   getMetricsHistory,
   getSourceSpecificMetrics,
-  getAllAgentsMetrics
+  getAllAgentsMetrics,
+  getBanStatistics
 }

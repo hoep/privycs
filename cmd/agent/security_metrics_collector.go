@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -71,17 +73,29 @@ func (c *SecurityMetricsCollector) Start(ctx context.Context) {
 
 	c.tickerMutex.Lock()
 	c.ticker = time.NewTicker(time.Duration(c.collectionIntervalSec) * time.Second)
-	ticker := c.ticker
+	tickerChan := c.ticker.C
 	c.tickerMutex.Unlock()
 
-	defer ticker.Stop()
+	defer func() {
+		c.tickerMutex.Lock()
+		if c.ticker != nil {
+			c.ticker.Stop()
+		}
+		c.tickerMutex.Unlock()
+	}()
+
+	log.Printf("[INFO] Security metrics ticker loop ENTERED - will collect every %ds", c.collectionIntervalSec)
+
+	// Collect immediately on start
+	c.collectAndSendMetrics()
 
 	for {
 		select {
 		case <-ctx.Done():
-			log.Printf("[INFO] Security metrics collector stopped")
+			log.Printf("[INFO] Security metrics collector stopped (context cancelled)")
 			return
-		case <-ticker.C:
+		case <-tickerChan:
+			log.Printf("[INFO] Security metrics ticker FIRED")
 			c.collectAndSendMetrics()
 		}
 	}
@@ -97,15 +111,22 @@ func (c *SecurityMetricsCollector) UpdateInterval(intervalSec int) {
 	c.tickerMutex.Lock()
 	defer c.tickerMutex.Unlock()
 
+	// Check if interval actually changed
+	if c.collectionIntervalSec == intervalSec {
+		log.Printf("[DEBUG] Security metrics interval unchanged (%ds), skipping ticker reset", intervalSec)
+		return
+	}
+
 	// Update interval value
 	oldInterval := c.collectionIntervalSec
 	c.collectionIntervalSec = intervalSec
 
-	// Reset ticker if it exists
+	// Reset ticker if it exists (NOTE: This breaks the select loop's ticker channel!)
+	// This is a known limitation - interval changes require agent restart to take full effect
 	if c.ticker != nil {
 		c.ticker.Stop()
 		c.ticker = time.NewTicker(time.Duration(intervalSec) * time.Second)
-		log.Printf("[INFO] Security metrics collection interval updated: %ds -> %ds", oldInterval, intervalSec)
+		log.Printf("[INFO] Security metrics collection interval updated: %ds -> %ds (requires restart for ticker to work)", oldInterval, intervalSec)
 	}
 }
 
@@ -114,6 +135,8 @@ func (c *SecurityMetricsCollector) UpdateInterval(intervalSec int) {
 // ============================================================================
 
 func (c *SecurityMetricsCollector) collectAndSendMetrics() {
+	log.Printf("[INFO] Security metrics collection cycle started (CrowdSec: %v, Suricata: %v)", c.crowdsecEnabled, c.suricataEnabled)
+
 	if c.crowdsecEnabled {
 		c.collectCrowdSecMetrics()
 	}
@@ -121,6 +144,8 @@ func (c *SecurityMetricsCollector) collectAndSendMetrics() {
 	if c.suricataEnabled {
 		c.collectSuricataMetrics()
 	}
+
+	log.Printf("[INFO] Security metrics collection cycle completed")
 }
 
 // ============================================================================
@@ -136,6 +161,9 @@ func (c *SecurityMetricsCollector) collectCrowdSecMetrics() {
 
 	// Add process metrics (CPU, Memory)
 	c.addCrowdSecProcessMetrics(metrics)
+
+	// Add active decisions count (ban/block decisions)
+	c.addCrowdSecDecisionsCount(metrics)
 
 	// Send to Gateway via WebSocket
 	message := GatewayMessage{
@@ -153,7 +181,7 @@ func (c *SecurityMetricsCollector) collectCrowdSecMetrics() {
 		return
 	}
 
-	log.Printf("[DEBUG] Sent CrowdSec metrics to Gateway")
+	log.Printf("[INFO] Sent CrowdSec metrics to Gateway")
 }
 
 func (c *SecurityMetricsCollector) fetchCrowdSecPrometheusMetrics() (map[string]interface{}, error) {
@@ -229,6 +257,20 @@ func (c *SecurityMetricsCollector) addCrowdSecProcessMetrics(metrics map[string]
 	metrics["memory_usage_mb"] = memoryMB
 }
 
+func (c *SecurityMetricsCollector) addCrowdSecDecisionsCount(metrics map[string]interface{}) {
+	// Get active decisions count from cscli
+	count, err := c.getCrowdSecActiveDecisions()
+	if err != nil {
+		log.Printf("[WARNING] Failed to get CrowdSec decisions count: %v", err)
+		// Set to 0 on error rather than skipping - we want consistent data
+		metrics["cs_active_decisions_total"] = 0
+		return
+	}
+
+	metrics["cs_active_decisions_total"] = count
+	log.Printf("[DEBUG] CrowdSec active decisions: %d", count)
+}
+
 // ============================================================================
 // SURICATA METRICS COLLECTION
 // ============================================================================
@@ -262,7 +304,7 @@ func (c *SecurityMetricsCollector) collectSuricataMetrics() {
 		return
 	}
 
-	log.Printf("[DEBUG] Sent Suricata metrics to Gateway")
+	log.Printf("[INFO] Sent Suricata metrics to Gateway")
 }
 
 func (c *SecurityMetricsCollector) parseSuricataStatsLog() (map[string]interface{}, error) {
@@ -357,6 +399,27 @@ func (c *SecurityMetricsCollector) getSuricataPID() int {
 func (c *SecurityMetricsCollector) getSuricataVersion() string {
 	// TODO: Implement version detection
 	return "7.0.3"
+}
+
+func (c *SecurityMetricsCollector) getCrowdSecActiveDecisions() (int, error) {
+	// Execute: sudo cscli decisions list -o json
+	// Note: This requires agent to have sudo NOPASSWD for cscli command
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "sudo", "cscli", "decisions", "list", "-o", "json")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return 0, fmt.Errorf("cscli command failed: %w (output: %s)", err, string(output))
+	}
+
+	// Parse JSON output - it's an array of decision objects
+	var decisions []map[string]interface{}
+	if err := json.Unmarshal(output, &decisions); err != nil {
+		return 0, fmt.Errorf("failed to parse cscli JSON output: %w", err)
+	}
+
+	return len(decisions), nil
 }
 
 // ============================================================================

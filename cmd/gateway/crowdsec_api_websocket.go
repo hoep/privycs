@@ -286,8 +286,8 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 		if decision.Origin == "cscli" {
 			if decision.Scenario != nil {
 				scenario := *decision.Scenario
-				// Suricata IDS/IPS automatic bans
-				if strings.Contains(scenario, "Suricata IDS Alert:") {
+				// Suricata IDS/IPS automatic bans (check for "Suricata IDS Alert" prefix)
+				if strings.HasPrefix(scenario, "Suricata IDS Alert") {
 					decision.Origin = "suricata"
 				} else if strings.Contains(scenario, "crowdsec/") || strings.Contains(scenario, "crowdsecurity/") {
 					// CrowdSec community scenarios

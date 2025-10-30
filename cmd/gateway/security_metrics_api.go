@@ -32,6 +32,7 @@ func (g *Gateway) RegisterSecurityMetricsRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/security-metrics/latest/{agent_id}", g.handleGetLatestMetrics).Methods("GET")
 	router.HandleFunc("/api/v1/security-metrics/history/{agent_id}", g.handleGetMetricsHistory).Methods("GET")
 	router.HandleFunc("/api/v1/security-metrics/source-specific/{agent_id}/{source}", g.handleGetSourceSpecific).Methods("GET")
+	router.HandleFunc("/api/v1/security-metrics/ban-statistics/{agent_id}", g.handleGetBanStatistics).Methods("GET")
 
 	log.Printf("[INFO] Registered security metrics API routes")
 }
@@ -165,5 +166,54 @@ func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request
 		"to":       to,
 		"count":    len(metrics),
 		"metrics":  metrics,
+	})
+}
+
+// handleGetBanStatistics returns ban creation statistics from actual ban tables
+func (g *Gateway) handleGetBanStatistics(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	// Query parameters
+	fromStr := r.URL.Query().Get("from")     // Required: RFC3339 timestamp
+	toStr := r.URL.Query().Get("to")         // Required: RFC3339 timestamp
+	interval := r.URL.Query().Get("interval") // Required: "minute", "hour", "day"
+
+	if fromStr == "" || toStr == "" || interval == "" {
+		http.Error(w, "Missing required parameters: from, to, interval", http.StatusBadRequest)
+		return
+	}
+
+	from, err := time.Parse(time.RFC3339, fromStr)
+	if err != nil {
+		http.Error(w, "Invalid 'from' timestamp format (use RFC3339)", http.StatusBadRequest)
+		return
+	}
+
+	to, err := time.Parse(time.RFC3339, toStr)
+	if err != nil {
+		http.Error(w, "Invalid 'to' timestamp format (use RFC3339)", http.StatusBadRequest)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
+	stats, err := repo.GetBanStatistics(ctx, agentID, from, to, interval)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get ban statistics for %s: %v", agentID, err)
+		http.Error(w, "Failed to retrieve ban statistics", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"agent_id": agentID,
+		"from":     from,
+		"to":       to,
+		"interval": interval,
+		"count":    len(stats),
+		"statistics": stats,
 	})
 }

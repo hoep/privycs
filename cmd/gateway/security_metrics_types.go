@@ -99,6 +99,9 @@ type CrowdSecMetricsRaw struct {
 	LAPIDecisionsOKTotal     int `json:"cs_lapi_decisions_ok_total"`
 	LAPIDecisionsKOTotal     int `json:"cs_lapi_decisions_ko_total"`
 
+	// Active Decisions (from cscli decisions list)
+	ActiveDecisionsTotal int `json:"cs_active_decisions_total"`
+
 	// Process Metrics (from system)
 	MemoryUsageMB   int     `json:"memory_usage_mb"`
 	CPUUsagePercent float64 `json:"cpu_usage_percent"`
