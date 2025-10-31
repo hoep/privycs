@@ -35,7 +35,7 @@
 
     <!-- Current Storage Overview -->
     <div v-else-if="currentSnapshot" class="space-y-6">
-      <div class="grid grid-cols-1 gap-5 sm:grid-cols-4">
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
         <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
           <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Total Storage</dt>
           <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
@@ -58,6 +58,12 @@
           <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">5-Min Aggregates</dt>
           <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
             {{ formatSize(currentSnapshot.five_min_size_mb) }}
+          </dd>
+        </div>
+        <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
+          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Hourly Aggregates</dt>
+          <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+            {{ formatSize(currentSnapshot.hourly_size_mb) }}
           </dd>
         </div>
       </div>
@@ -103,24 +109,24 @@
       <!-- Per-Table Breakdown -->
       <div v-if="currentSnapshot.per_table_sizes" class="mt-6">
         <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-4">Storage Breakdown by Table</h4>
-        <div class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div
             v-for="(tableData, tableName) in currentSnapshot.per_table_sizes"
             :key="tableName"
-            class="bg-gray-50 dark:bg-gray-700 rounded-lg p-4"
+            class="bg-gray-50 dark:bg-gray-700 rounded-lg p-3"
           >
             <!-- Table Header with Name and Savings -->
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ tableName }}</span>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-gray-900 dark:text-white">{{ tableName }}</span>
               <div class="text-right">
-                <div class="text-sm font-semibold" :class="tableData.savings_percent > 0 ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'">
+                <div class="text-xs font-semibold" :class="tableData.savings_percent > 0 ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'">
                   {{ tableData.savings_percent.toFixed(2) }}% saved
                 </div>
               </div>
             </div>
 
             <!-- Size Breakdown -->
-            <div class="grid grid-cols-2 gap-3 mb-3 text-xs">
+            <div class="grid grid-cols-2 gap-2 mb-2 text-xs">
               <div>
                 <div class="text-gray-500 dark:text-gray-400">Current:</div>
                 <div class="font-semibold text-gray-900 dark:text-white">{{ formatSize(tableData.current_size_mb) }}</div>
@@ -132,7 +138,7 @@
             </div>
 
             <!-- Detailed Breakdown -->
-            <div class="space-y-1 text-xs mb-3">
+            <div class="space-y-1 text-xs mb-2">
               <div class="flex justify-between">
                 <span class="text-gray-600 dark:text-gray-400">Raw Data (will be deleted):</span>
                 <span class="font-medium text-red-600 dark:text-red-400">{{ formatSize(tableData.raw_size_mb) }}</span>
@@ -148,7 +154,7 @@
             </div>
 
             <!-- Progress Bar showing Current vs Target -->
-            <div class="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-3 overflow-hidden">
+            <div class="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2 overflow-hidden">
               <div class="h-full flex">
                 <!-- Raw data (red - will be deleted) -->
                 <div
@@ -172,18 +178,18 @@
             </div>
 
             <!-- Legend for Progress Bar -->
-            <div class="flex justify-between mt-2 text-xs">
-              <div class="flex items-center gap-3">
+            <div class="flex justify-between mt-1.5 text-xs">
+              <div class="flex items-center gap-2">
                 <div class="flex items-center gap-1">
-                  <div class="w-3 h-3 rounded bg-red-500"></div>
+                  <div class="w-2 h-2 rounded bg-red-500"></div>
                   <span class="text-gray-600 dark:text-gray-400">Raw</span>
                 </div>
                 <div class="flex items-center gap-1">
-                  <div class="w-3 h-3 rounded bg-green-500"></div>
+                  <div class="w-2 h-2 rounded bg-green-500"></div>
                   <span class="text-gray-600 dark:text-gray-400">1-Min</span>
                 </div>
                 <div class="flex items-center gap-1">
-                  <div class="w-3 h-3 rounded bg-blue-500"></div>
+                  <div class="w-2 h-2 rounded bg-blue-500"></div>
                   <span class="text-gray-600 dark:text-gray-400">5-Min</span>
                 </div>
               </div>

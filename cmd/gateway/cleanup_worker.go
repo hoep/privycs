@@ -55,7 +55,11 @@ func (w *CleanupWorker) Start() {
 			if newEnabled != enabled {
 				enabled = newEnabled
 				if enabled {
-					log.Println("[CleanupWorker] ENABLED via configuration change")
+					log.Println("[CleanupWorker] ENABLED via configuration change - running immediate cleanup")
+					// Run cleanup immediately when enabled
+					w.runCleanup()
+					// Reset ticker to start fresh interval from now
+					ticker.Reset(time.Duration(newIntervalHours) * time.Hour)
 				} else {
 					log.Println("[CleanupWorker] DISABLED via configuration change")
 				}
@@ -111,13 +115,58 @@ func (w *CleanupWorker) loadConfigFromDatabase() (bool, int) {
 	return enabled, intervalHours
 }
 
+// isDryRunEnabled checks if dry run mode is enabled in configuration
+func (w *CleanupWorker) isDryRunEnabled() bool {
+	ctx := context.Background()
+	db := w.gateway.dbManager.GetDB()
+
+	query := `
+		SELECT COALESCE(dry_run, false) as dry_run
+		FROM data_retention_config
+		WHERE enabled = true
+		ORDER BY created_at DESC
+		LIMIT 1
+	`
+
+	var dryRun bool
+	err := db.QueryRowContext(ctx, query).Scan(&dryRun)
+	if err != nil {
+		return false
+	}
+
+	return dryRun
+}
+
 // runCleanup executes all cleanup functions
 func (w *CleanupWorker) runCleanup() {
-	log.Println("[CleanupWorker] Starting cleanup cycle")
+	isDryRun := w.isDryRunEnabled()
+	mode := "PRODUCTION"
+	if isDryRun {
+		mode = "DRY RUN"
+	}
+
+	log.Printf("[CleanupWorker] Starting cleanup cycle (%s mode)\n", mode)
 	startTime := time.Now()
 
 	ctx := context.Background()
 	db := w.gateway.dbManager.GetDB()
+
+	// Create job log entry
+	var jobID int64
+	jobQuery := `
+		INSERT INTO data_retention_job_log (
+			job_name, job_type, tier, start_time, status,
+			triggered_by, is_dry_run
+		) VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id
+	`
+	err := db.QueryRowContext(ctx, jobQuery,
+		"Automatic Cleanup", "cleanup", "all", startTime, "running",
+		"cron", isDryRun,
+	).Scan(&jobID)
+	if err != nil {
+		logger.Error("Failed to create job log entry: %v", err)
+	}
 
 	totalRowsDeleted := 0
 
@@ -151,8 +200,29 @@ func (w *CleanupWorker) runCleanup() {
 	}
 
 	duration := time.Since(startTime)
-	log.Printf("[CleanupWorker] Cleanup cycle completed: %d rows deleted in %v\n",
-		totalRowsDeleted, duration)
+	durationMs := int(duration.Milliseconds())
+
+	// Update job log entry
+	updateQuery := `
+		UPDATE data_retention_job_log
+		SET end_time = $1, duration_ms = $2, status = $3,
+		    rows_deleted = $4
+		WHERE id = $5
+	`
+	_, err = db.ExecContext(ctx, updateQuery,
+		time.Now(), durationMs, "succeeded", totalRowsDeleted, jobID,
+	)
+	if err != nil {
+		logger.Error("Failed to update job log entry: %v", err)
+	}
+
+	if isDryRun {
+		log.Printf("[CleanupWorker] DRY RUN completed: %d rows WOULD BE deleted in %v (no data actually deleted)\n",
+			totalRowsDeleted, duration)
+	} else {
+		log.Printf("[CleanupWorker] Cleanup cycle completed: %d rows deleted in %v\n",
+			totalRowsDeleted, duration)
+	}
 }
 
 // callCleanupFunction calls a specific cleanup function and returns rows deleted

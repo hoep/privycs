@@ -192,13 +192,20 @@ export async function recordStorageSnapshot() {
  * @param {string} [filters.status] - Filter by status (running, succeeded, failed)
  * @param {number} [filters.limit=50] - Maximum number of jobs to return
  * @returns {Promise<Array>} List of job execution logs
- *
- * NOTE: This endpoint will be implemented in Phase 3
  */
 export async function getJobHistory(filters = {}) {
-  // TODO: Implement in Phase 3 - Job Management + Monitoring
-  console.warn('Job history endpoint not yet implemented - returning empty array')
-  return []
+  try {
+    const params = new URLSearchParams()
+    if (filters.job_type) params.append('job_type', filters.job_type)
+    if (filters.status) params.append('status', filters.status)
+    if (filters.limit) params.append('limit', filters.limit)
+
+    const url = `${DATA_RETENTION_BASE}/jobs${params.toString() ? '?' + params.toString() : ''}`
+    return await apiRequest(url, { method: 'GET' })
+  } catch (error) {
+    console.error('Failed to fetch job history:', error)
+    throw error
+  }
 }
 
 /**

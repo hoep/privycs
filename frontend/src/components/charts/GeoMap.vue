@@ -713,6 +713,7 @@ const createChart = async () => {
     geo: {
       map: 'world',
       roam: true,
+      zoom: 1.5, // 2 Zoomstufen größer (1.0 = 100%, 1.5 = 150%)
       itemStyle: {
         areaColor: isDark.value ? '#4B5563' : '#F3F4F6', // Hellgrau im Dark Mode, Standard im Light Mode
         borderColor: isDark.value ? '#6B7280' : '#D1D5DB'
@@ -875,11 +876,21 @@ const waitForContainerDimensions = async (): Promise<void> => {
 }
 
 onMounted(async () => {
-  // Register world map dynamically
+  // Register world map from local GeoJSON
   try {
-    await import('echarts-countries-js/echarts-countries-js/world')
+    const response = await fetch('/world.json')
+    if (!response.ok) {
+      throw new Error(`Failed to fetch world map: ${response.status}`)
+    }
+
+    const worldGeoJSON = await response.json()
+
+    // Register the map with echarts
+    echarts.registerMap('world', worldGeoJSON)
+
+    console.log('[GeoMap] World map successfully registered')
   } catch (error) {
-    console.error('Failed to load world map:', error)
+    console.error('[GeoMap] Failed to load world map:', error)
     hasError.value = true
     return
   }

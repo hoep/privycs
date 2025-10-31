@@ -10,30 +10,30 @@
         </div>
         <div class="flex space-x-3">
           <!-- Aggregation Toggle -->
-          <div v-if="aggregationConfig" class="flex items-center justify-between px-4 py-2.5 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 min-w-64">
-            <span class="flex flex-col mr-4">
-              <span class="text-sm font-medium text-gray-900 dark:text-white">
-                Aggregation
-              </span>
-              <span class="text-xs text-gray-500 dark:text-gray-400">
-                {{ aggregationConfig.enabled ? 'Active' : 'Inactive' }}
-              </span>
+          <div v-if="aggregationConfig" class="flex items-center space-x-3 px-4 py-2 bg-gray-50 dark:bg-gray-700 rounded-md border border-gray-200 dark:border-gray-600">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">
+              Aggregation
             </span>
-            <div
-              class="group relative inline-flex w-11 shrink-0 rounded-full p-0.5 ring-1 ring-inset transition-colors duration-200 ease-in-out"
+            <button
+              @click="toggleAggregation(!aggregationConfig.enabled)"
+              :disabled="togglingAggregation"
               :class="[
                 aggregationConfig.enabled
-                  ? 'bg-green-600 ring-green-600/20'
-                  : 'bg-gray-200 dark:bg-gray-700 ring-gray-900/5 dark:ring-white/10',
-                togglingAggregation ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                  ? 'bg-blue-600 hover:bg-blue-700'
+                  : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500',
+                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
               ]"
-              @click="!togglingAggregation && (aggregationConfig.enabled = !aggregationConfig.enabled, toggleAggregation(aggregationConfig.enabled))"
             >
               <span
-                class="size-5 rounded-full bg-white shadow-sm ring-1 ring-gray-900/5 transition-transform duration-200 ease-in-out"
-                :class="aggregationConfig.enabled ? 'translate-x-5' : 'translate-x-0'"
+                :class="[
+                  aggregationConfig.enabled ? 'translate-x-5' : 'translate-x-0',
+                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                ]"
               />
-            </div>
+            </button>
+            <span class="text-xs text-gray-500 dark:text-gray-400">
+              {{ aggregationConfig.enabled ? 'On' : 'Off' }}
+            </span>
           </div>
 
           <button
@@ -55,9 +55,10 @@
       </div>
     </div>
 
-    <div>
-      <!-- Storage Overview Cards -->
-      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+    <!-- Main Content -->
+    <div class="space-y-8">
+      <!-- Storage Overview Section -->
+      <section class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <!-- Current Size Card -->
         <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
           <div class="p-5">
@@ -141,19 +142,17 @@
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Two Column Layout -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <!-- Left Column: Configuration (2/3 width) -->
-        <div class="lg:col-span-2 space-y-6">
-          <!-- Active Configuration Card -->
-          <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
-            <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
-              <h3 class="text-lg font-medium text-gray-900 dark:text-white">
-                Active Retention Policy
-              </h3>
-            </div>
+      <!-- Configuration Cards in 2 Columns -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Active Configuration Card -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+              Active Retention Policy
+            </h3>
+          </div>
             <div class="px-6 py-5">
               <div v-if="activeConfig" class="space-y-4">
                 <!-- Preset Badge -->
@@ -225,16 +224,66 @@
             </div>
           </div>
 
-          <!-- Snapshot Interval Configuration Card -->
-          <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
-            <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
-              <h3 class="text-lg font-medium text-gray-900 dark:text-white">
-                Storage Snapshot Interval
-              </h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Configure how often storage snapshots are recorded for monitoring
-              </p>
+        <!-- Recent Jobs Card -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+              Recent Jobs
+            </h3>
+          </div>
+          <div class="px-6 py-5">
+            <div v-if="jobHistory?.length" class="space-y-3">
+              <div v-for="job in jobHistory.slice(0, 10)" :key="job.id"
+                   class="border border-gray-200 dark:border-gray-700 rounded-lg p-3"
+                   :class="{ 'border-blue-300 dark:border-blue-700 bg-blue-50/30 dark:bg-blue-900/10': job.is_dry_run }">
+                <div class="flex items-center justify-between mb-2">
+                  <div class="flex items-center space-x-2">
+                    <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
+                      {{ job.job_type }}
+                    </span>
+                    <span v-if="job.is_dry_run"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                      Dry Run
+                    </span>
+                  </div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
+                        :class="getStatusClass(job.status)">
+                    {{ job.status }}
+                  </span>
+                </div>
+                <div class="text-sm text-gray-900 dark:text-white mb-1">
+                  {{ job.job_name }}
+                </div>
+                <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                  <span>{{ formatDate(job.start_time) }}</span>
+                  <span v-if="job.metrics?.duration_ms">
+                    {{ formatDuration(job.metrics.duration_ms) }}
+                  </span>
+                </div>
+                <div v-if="job.metrics?.rows_processed" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  {{ job.is_dry_run ? 'Would delete:' : 'Processed:' }} {{ job.metrics.rows_processed.toLocaleString() }} rows
+                </div>
+              </div>
             </div>
+            <div v-else class="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
+              No job history available
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Snapshot and Cleanup Cards in 2 Columns -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Snapshot Interval Configuration Card -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+              Storage Snapshot Interval
+            </h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Configure how often storage snapshots are recorded for monitoring
+            </p>
+          </div>
             <div class="px-6 py-5">
               <div v-if="snapshotConfig" class="space-y-4">
                 <!-- Auto-Snapshot Toggle -->
@@ -346,18 +395,18 @@
             </div>
           </div>
 
-          <!-- Automatic Cleanup Configuration -->
-          <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
-            <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
-              <div class="flex items-center justify-between">
-                <div>
-                  <h3 class="text-lg font-medium text-gray-900 dark:text-white">
-                    Automatic Cleanup
-                  </h3>
-                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Enable automated cleanup based on retention policy settings
-                  </p>
-                </div>
+        <!-- Automatic Cleanup Configuration -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+                  Automatic Cleanup
+                </h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  Enable automated cleanup based on retention policy settings
+                </p>
+              </div>
                 <button
                   @click="toggleCleanup"
                   :disabled="loading"
@@ -400,6 +449,46 @@
               </div>
 
               <div v-if="activeConfig.cleanup_enabled" class="space-y-4">
+                <!-- Dry Run Mode Toggle -->
+                <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+                  <div class="flex items-center justify-between">
+                    <div class="flex-1">
+                      <div class="flex items-center space-x-2">
+                        <label class="text-sm font-medium text-gray-900 dark:text-white">
+                          Dry Run Mode
+                        </label>
+                        <span
+                          v-if="activeConfig.dry_run"
+                          class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                        >
+                          Test Mode
+                        </span>
+                      </div>
+                      <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                        Simulate cleanup without deleting data. View results in Recent Jobs.
+                      </p>
+                    </div>
+                    <button
+                      @click="toggleDryRun"
+                      :disabled="loading"
+                      :class="[
+                        activeConfig.dry_run
+                          ? 'bg-blue-600 hover:bg-blue-700'
+                          : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500',
+                        'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ml-4'
+                      ]"
+                    >
+                      <span
+                        :class="[
+                          activeConfig.dry_run ? 'translate-x-5' : 'translate-x-0',
+                          'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                        ]"
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Cleanup Interval -->
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     Cleanup Interval
@@ -423,58 +512,46 @@
                     <span>7d (168h)</span>
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
 
-          <!-- Storage History Chart -->
-          <StorageHistoryChart />
-
-        </div>
-
-        <!-- Right Column: Job History (1/3 width) -->
-        <div class="space-y-6">
-          <!-- Recent Jobs Card -->
-          <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
-            <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
-              <h3 class="text-lg font-medium text-gray-900 dark:text-white">
-                Recent Jobs
-              </h3>
-            </div>
-            <div class="px-6 py-5">
-              <div v-if="jobHistory?.length" class="space-y-3">
-                <div v-for="job in jobHistory.slice(0, 10)" :key="job.id"
-                     class="border border-gray-200 dark:border-gray-700 rounded-lg p-3">
-                  <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                      {{ job.job_type }}
-                    </span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
-                          :class="getStatusClass(job.status)">
-                      {{ job.status }}
-                    </span>
-                  </div>
-                  <div class="text-sm text-gray-900 dark:text-white mb-1">
-                    {{ job.job_name }}
-                  </div>
-                  <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                    <span>{{ formatDate(job.start_time) }}</span>
-                    <span v-if="job.metrics?.duration_ms">
-                      {{ formatDuration(job.metrics.duration_ms) }}
-                    </span>
-                  </div>
-                  <div v-if="job.metrics?.rows_processed" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Processed: {{ job.metrics.rows_processed.toLocaleString() }} rows
+                <!-- Next Cleanup Run -->
+                <div class="bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 rounded-lg p-4">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <div class="text-sm font-medium text-gray-900 dark:text-white mb-1">
+                        Next Cleanup Run
+                      </div>
+                      <div class="text-xs text-gray-600 dark:text-gray-400">
+                        {{ nextCleanupTime }}
+                      </div>
+                    </div>
+                    <div class="text-right">
+                      <div class="text-lg font-semibold text-blue-600 dark:text-blue-400">
+                        {{ nextCleanupCountdown }}
+                      </div>
+                      <div v-if="lastCleanupTime" class="text-xs text-gray-500 dark:text-gray-400">
+                        Last run: {{ lastCleanupTime }}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-              <div v-else class="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
-                No job history available
-              </div>
             </div>
           </div>
+      </section>
+
+      <!-- Storage History Chart - Full Width -->
+      <section>
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+              Storage History
+            </h3>
+          </div>
+          <div class="px-6 py-5">
+            <StorageHistoryChart />
+          </div>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- Configuration Modal -->
@@ -504,7 +581,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import {
   CircleStackIcon,
   ChartBarIcon,
@@ -513,7 +590,8 @@ import {
   ArrowPathIcon,
   PlayIcon,
   ExclamationTriangleIcon,
-  ClockIcon
+  ClockIcon,
+  TrashIcon
 } from '@heroicons/vue/24/outline'
 import {
   getStorageStatus,
@@ -524,6 +602,7 @@ import {
   updateConfig,
   getAggregationConfig,
   updateAggregationConfig,
+  getJobHistory,
   formatBytes,
   formatDuration,
   getPresetInfo
@@ -548,6 +627,8 @@ const updatingSnapshot = ref(false)
 const cleanupIntervalHours = ref(6)
 const aggregationConfig = ref(null)
 const togglingAggregation = ref(false)
+const currentTime = ref(new Date())
+let countdownTimer = null
 
 // Snapshot interval presets
 const snapshotPresets = [
@@ -557,8 +638,88 @@ const snapshotPresets = [
   { minutes: 360, label: 'Every 6 hours' }
 ]
 
+// Computed: Find last cleanup job
+const lastCleanupJob = computed(() => {
+  if (!jobHistory.value?.length) return null
+  return jobHistory.value.find(job => job.job_type === 'cleanup')
+})
+
+// Computed: Calculate next cleanup time
+const nextCleanupDate = computed(() => {
+  if (!activeConfig.value?.cleanup_enabled) return null
+
+  const intervalMs = (activeConfig.value.cleanup_interval_hours || 6) * 60 * 60 * 1000
+
+  if (lastCleanupJob.value?.start_time) {
+    return new Date(new Date(lastCleanupJob.value.start_time).getTime() + intervalMs)
+  }
+
+  // If no previous run, estimate next run from now
+  return new Date(Date.now() + intervalMs)
+})
+
+// Computed: Format next cleanup time
+const nextCleanupTime = computed(() => {
+  if (!nextCleanupDate.value) return 'Not scheduled'
+
+  return nextCleanupDate.value.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+})
+
+// Computed: Countdown to next cleanup
+const nextCleanupCountdown = computed(() => {
+  if (!nextCleanupDate.value) return 'N/A'
+
+  const diff = nextCleanupDate.value.getTime() - currentTime.value.getTime()
+
+  if (diff < 0) return 'Running soon...'
+
+  const hours = Math.floor(diff / (1000 * 60 * 60))
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
+
+  if (hours > 24) {
+    const days = Math.floor(hours / 24)
+    const remainingHours = hours % 24
+    return `${days}d ${remainingHours}h`
+  }
+
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`
+  }
+
+  return `${minutes}m`
+})
+
+// Computed: Format last cleanup time
+const lastCleanupTime = computed(() => {
+  if (!lastCleanupJob.value?.start_time) return null
+
+  const date = new Date(lastCleanupJob.value.start_time)
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+})
+
 onMounted(() => {
   refreshData()
+
+  // Update countdown every minute
+  countdownTimer = setInterval(() => {
+    currentTime.value = new Date()
+  }, 60000) // Update every minute
+})
+
+onUnmounted(() => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+  }
 })
 
 async function refreshData() {
@@ -583,8 +744,9 @@ async function refreshData() {
       cleanupIntervalHours.value = config.cleanup_interval_hours
     }
 
-    // Job history will be implemented in Phase 3
-    jobHistory.value = []
+    // Load job history
+    const jobs = await getJobHistory({ limit: 20 })
+    jobHistory.value = jobs || []
   } catch (error) {
     console.error('Failed to refresh data retention dashboard:', error)
   } finally {
@@ -727,10 +889,15 @@ async function toggleCleanup() {
     loading.value = true
     const newValue = !activeConfig.value.cleanup_enabled
 
+    // Only send fields expected by backend DTO
     const payload = {
-      ...activeConfig.value,
+      raw_retention_hours: activeConfig.value.raw_retention_hours,
+      one_min_retention_days: activeConfig.value.one_min_retention_days,
+      five_min_retention_days: activeConfig.value.five_min_retention_days,
+      hourly_retention_days: activeConfig.value.hourly_retention_days,
       cleanup_enabled: newValue,
       cleanup_interval_hours: cleanupIntervalHours.value || 6,
+      dry_run: activeConfig.value.dry_run || false,
       updated_by: 'admin',
       change_reason: newValue
         ? `Automatic cleanup enabled with ${cleanupIntervalHours.value || 6}h interval`
@@ -738,7 +905,7 @@ async function toggleCleanup() {
     }
 
     const response = await updateConfig(payload)
-    activeConfig.value = response
+    activeConfig.value = response.config || response
 
     showToast(
       newValue ? 'Automatic cleanup enabled' : 'Automatic cleanup disabled',
@@ -759,15 +926,21 @@ async function updateCleanupInterval() {
   try {
     loading.value = true
 
+    // Only send fields expected by backend DTO
     const payload = {
-      ...activeConfig.value,
+      raw_retention_hours: activeConfig.value.raw_retention_hours,
+      one_min_retention_days: activeConfig.value.one_min_retention_days,
+      five_min_retention_days: activeConfig.value.five_min_retention_days,
+      hourly_retention_days: activeConfig.value.hourly_retention_days,
+      cleanup_enabled: activeConfig.value.cleanup_enabled,
       cleanup_interval_hours: cleanupIntervalHours.value,
+      dry_run: activeConfig.value.dry_run || false,
       updated_by: 'admin',
       change_reason: `Updated cleanup interval to ${cleanupIntervalHours.value} hours`
     }
 
     const response = await updateConfig(payload)
-    activeConfig.value = response
+    activeConfig.value = response.config || response
 
     showToast(
       `Cleanup interval updated to ${cleanupIntervalHours.value} hours`,
@@ -776,6 +949,47 @@ async function updateCleanupInterval() {
   } catch (error) {
     console.error('Failed to update cleanup interval:', error)
     showToast('Failed to update cleanup interval', 'error')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function toggleDryRun() {
+  if (!activeConfig.value) return
+
+  // Allow toggling dry_run even when cleanup is disabled (prepare the setting)
+  try {
+    loading.value = true
+    const newValue = !activeConfig.value.dry_run
+
+    // Only send fields expected by backend DTO
+    const payload = {
+      raw_retention_hours: activeConfig.value.raw_retention_hours,
+      one_min_retention_days: activeConfig.value.one_min_retention_days,
+      five_min_retention_days: activeConfig.value.five_min_retention_days,
+      hourly_retention_days: activeConfig.value.hourly_retention_days,
+      cleanup_enabled: activeConfig.value.cleanup_enabled || false,
+      cleanup_interval_hours: activeConfig.value.cleanup_interval_hours || 6,
+      dry_run: newValue,
+      updated_by: 'admin',
+      change_reason: newValue
+        ? 'Enabled dry run mode - cleanup will simulate without deleting data'
+        : 'Disabled dry run mode - cleanup will delete data normally'
+    }
+
+    const response = await updateConfig(payload)
+    activeConfig.value = response.config || response
+
+    showToast(
+      newValue
+        ? 'Dry run mode enabled - cleanup will simulate without deleting'
+        : 'Dry run mode disabled - cleanup will delete data normally',
+      newValue ? 'info' : 'success'
+    )
+    await refreshData()
+  } catch (error) {
+    console.error('Failed to toggle dry run:', error)
+    showToast('Failed to toggle dry run mode', 'error')
   } finally {
     loading.value = false
   }

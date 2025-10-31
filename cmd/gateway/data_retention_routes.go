@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -94,6 +96,10 @@ func (h *DataRetentionAPIHandler) RegisterDataRetentionRoutes(router *mux.Router
 	router.HandleFunc("/api/v1/data-retention/aggregation-config/history",
 		authMiddleware.RequireAuthentication(h.handleGetAggregationConfigHistory)).Methods("GET", "OPTIONS")
 
+	// Job history endpoint (protected)
+	router.HandleFunc("/api/v1/data-retention/jobs",
+		authMiddleware.RequireAuthentication(h.handleGetJobHistory)).Methods("GET", "OPTIONS")
+
 }
 
 // HTTP Handler wrapper methods - these delegate to the internal handlers
@@ -148,4 +154,81 @@ func (h *DataRetentionAPIHandler) handleUpdateAggregationConfig(w http.ResponseW
 
 func (h *DataRetentionAPIHandler) handleGetAggregationConfigHistory(w http.ResponseWriter, r *http.Request) {
 	h.gateway.GetAggregationConfigHistory(w, r)
+}
+
+func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *http.Request) {
+	// Get query parameters for filtering
+	jobType := r.URL.Query().Get("job_type")
+	status := r.URL.Query().Get("status")
+	limit := 50 // default limit
+
+	// Build query
+	query := `
+		SELECT id, job_name, job_type, tier, start_time, end_time, duration_ms,
+		       status, rows_deleted, rows_processed, triggered_by, is_dry_run, error_message
+		FROM data_retention_job_log
+		WHERE 1=1
+	`
+	args := []interface{}{}
+	argCount := 1
+
+	if jobType != "" {
+		query += fmt.Sprintf(" AND job_type = $%d", argCount)
+		args = append(args, jobType)
+		argCount++
+	}
+
+	if status != "" {
+		query += fmt.Sprintf(" AND status = $%d", argCount)
+		args = append(args, status)
+		argCount++
+	}
+
+	query += fmt.Sprintf(" ORDER BY start_time DESC LIMIT $%d", argCount)
+	args = append(args, limit)
+
+	// Execute query
+	db := h.gateway.dbManager.GetDB()
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	// Parse results
+	type JobLog struct {
+		ID             int64   `json:"id"`
+		JobName        string  `json:"job_name"`
+		JobType        string  `json:"job_type"`
+		Tier           string  `json:"tier"`
+		StartTime      string  `json:"start_time"`
+		EndTime        *string `json:"end_time"`
+		DurationMs     *int    `json:"duration_ms"`
+		Status         string  `json:"status"`
+		RowsDeleted    *int    `json:"rows_deleted"`
+		RowsProcessed  *int    `json:"rows_processed"`
+		TriggeredBy    string  `json:"triggered_by"`
+		IsDryRun       bool    `json:"is_dry_run"`
+		ErrorMessage   *string `json:"error_message"`
+	}
+
+	var jobs []JobLog
+	for rows.Next() {
+		var job JobLog
+		err := rows.Scan(
+			&job.ID, &job.JobName, &job.JobType, &job.Tier, &job.StartTime,
+			&job.EndTime, &job.DurationMs, &job.Status, &job.RowsDeleted,
+			&job.RowsProcessed, &job.TriggeredBy, &job.IsDryRun, &job.ErrorMessage,
+		)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		jobs = append(jobs, job)
+	}
+
+	// Return JSON response
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(jobs)
 }

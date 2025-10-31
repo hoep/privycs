@@ -42,6 +42,7 @@ type UpdateRetentionConfigInput struct {
 	HourlyRetentionDays    int    `json:"hourly_retention_days"`
 	CleanupEnabled         bool   `json:"cleanup_enabled"`
 	CleanupIntervalHours   int    `json:"cleanup_interval_hours"`
+	DryRun                 bool   `json:"dry_run"`
 	UpdatedBy              string `json:"updated_by"`
 	ChangeReason           string `json:"change_reason"`
 }
@@ -106,6 +107,7 @@ func (uc *UpdateRetentionConfigUseCase) createAndSaveCustomConfig(ctx context.Co
 		HourlyRetentionDays:  input.HourlyRetentionDays,
 		CleanupEnabled:       input.CleanupEnabled,
 		CleanupIntervalHours: input.CleanupIntervalHours,
+		DryRun:               input.DryRun,
 		Enabled:              true,
 		UpdatedBy:            input.UpdatedBy,
 		ChangeReason:         input.ChangeReason,

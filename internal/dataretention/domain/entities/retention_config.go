@@ -45,6 +45,7 @@ type RetentionConfig struct {
 	HourlyRetentionDays     int       `json:"hourly_retention_days"`
 	CleanupEnabled          bool      `json:"cleanup_enabled"`
 	CleanupIntervalHours    int       `json:"cleanup_interval_hours"`
+	DryRun                  bool      `json:"dry_run"`
 	Enabled                 bool      `json:"enabled"`
 	CreatedAt               time.Time `json:"created_at"`
 	UpdatedAt               time.Time `json:"updated_at"`
