@@ -203,14 +203,14 @@ func (uc *TriggerAggregationUseCase) aggregate1Min(ctx context.Context) (int64, 
 		function string
 		table    string
 	}{
-		{"CrowdSec Metrics", "aggregate_crowdsec_metrics_to_1min", "crowdsec_metrics"},
-		{"Server Metrics", "aggregate_server_metrics_to_1min", "server_metrics"},
-		{"Security Common", "aggregate_security_metrics_common_to_1min", "security_metrics_common"},
-		{"Security Source", "aggregate_security_metrics_source_to_1min", "security_metrics_source_specific"},
-		{"Network Metrics", "aggregate_network_metrics_1min", "network_metrics"},
+		{"CrowdSec Metrics", "aggregate_crowdsec_to_1min", "crowdsec_metrics"},
+		// Note: server_metrics has no raw→1min aggregation function
+		{"Security Common", "aggregate_security_common_to_1min", "security_metrics_common"},
+		{"Security Source", "aggregate_security_source_to_1min", "security_metrics_source_specific"},
+		{"Network Metrics", "aggregate_network_to_1min", "network_metrics"},
 		{"Peer Traffic", "aggregate_peer_traffic_to_1min", "peer_traffic_metrics"},
-		{"System Metrics", "aggregate_system_metrics_1min", "system_metrics"},
-		{"WireGuard", "aggregate_wireguard_metrics_1min", "wireguard_metrics"},
+		{"System Metrics", "aggregate_system_to_1min", "system_metrics"},
+		{"WireGuard", "aggregate_wireguard_to_1min", "wireguard_metrics"},
 	}
 
 	var totalRows int64
@@ -246,11 +246,11 @@ func (uc *TriggerAggregationUseCase) aggregate5Min(ctx context.Context) (int64, 
 		{"CrowdSec Metrics", "aggregate_crowdsec_metrics_1min_to_5min", "crowdsec_metrics"},
 		{"Server Metrics", "aggregate_server_metrics_1min_to_5min", "server_metrics"},
 		{"Security Common", "aggregate_security_metrics_common_1min_to_5min", "security_metrics_common"},
-		{"Security Source", "aggregate_security_metrics_source_1min_to_5min", "security_metrics_source_specific"},
-		{"Network Metrics", "aggregate_network_metrics_1min_to_5min", "network_metrics"},
-		{"Peer Traffic", "aggregate_peer_traffic_1min_to_5min", "peer_traffic_metrics"},
-		{"System Metrics", "aggregate_system_metrics_1min_to_5min", "system_metrics"},
-		{"WireGuard", "aggregate_wireguard_metrics_5min", "wireguard_metrics"},
+		{"Security Source", "aggregate_security_metrics_source_specific_1min_to_5min", "security_metrics_source_specific"},
+		{"Network Metrics", "aggregate_network_1min_to_5min", "network_metrics"},
+		{"Peer Traffic", "aggregate_peer_traffic_metrics_1min_to_5min", "peer_traffic_metrics"},
+		{"System Metrics", "aggregate_system_1min_to_5min", "system_metrics"},
+		{"WireGuard", "aggregate_wireguard_1min_to_5min", "wireguard_metrics"},
 	}
 
 	var totalRows int64
@@ -286,11 +286,11 @@ func (uc *TriggerAggregationUseCase) aggregateHourly(ctx context.Context) (int64
 		{"CrowdSec Metrics", "aggregate_crowdsec_metrics_5min_to_hourly", "crowdsec_metrics"},
 		{"Server Metrics", "aggregate_server_metrics_5min_to_hourly", "server_metrics"},
 		{"Security Common", "aggregate_security_metrics_common_5min_to_hourly", "security_metrics_common"},
-		{"Security Source", "aggregate_security_metrics_source_5min_to_hourly", "security_metrics_source_specific"},
-		{"Network Metrics", "aggregate_network_metrics_5min_to_hourly", "network_metrics"},
-		{"Peer Traffic", "aggregate_peer_traffic_5min_to_hourly", "peer_traffic_metrics"},
-		{"System Metrics", "aggregate_system_metrics_5min_to_hourly", "system_metrics"},
-		{"WireGuard", "aggregate_wireguard_metrics_5min_to_hourly", "wireguard_metrics"},
+		{"Security Source", "aggregate_security_metrics_source_specific_5min_to_hourly", "security_metrics_source_specific"},
+		{"Network Metrics", "aggregate_network_5min_to_hourly", "network_metrics"},
+		{"Peer Traffic", "aggregate_peer_traffic_metrics_5min_to_hourly", "peer_traffic_metrics"},
+		{"System Metrics", "aggregate_system_5min_to_hourly", "system_metrics"},
+		{"WireGuard", "aggregate_wireguard_5min_to_hourly", "wireguard_metrics"},
 	}
 
 	var totalRows int64

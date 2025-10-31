@@ -3,6 +3,7 @@ package http
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 
 	"github.com/hoep/privycs/internal/dataretention/application/usecases"
@@ -46,6 +47,9 @@ func (h *RetentionHandler) TriggerAggregation(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// Debug logging
+	log.Printf("[DEBUG] TriggerAggregation - Tier: %s, User: %s, DryRun: %v", string(input.Tier), input.TriggeredByUser, input.DryRun)
+
 	output, err := h.triggerAggregationUC.Execute(r.Context(), &input)
 	if err != nil {
 		statusCode := http.StatusInternalServerError
@@ -54,6 +58,7 @@ func (h *RetentionHandler) TriggerAggregation(w http.ResponseWriter, r *http.Req
 		} else if stringContains(err.Error(), "invalid") {
 			statusCode = http.StatusBadRequest
 		}
+		log.Printf("[ERROR] TriggerAggregation failed: %v", err)
 		http.Error(w, err.Error(), statusCode)
 		return
 	}

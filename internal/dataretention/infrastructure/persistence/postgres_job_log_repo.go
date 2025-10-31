@@ -39,13 +39,15 @@ func (r *PostgresJobLogRepository) Create(ctx context.Context, log *entities.Job
 		tierStr = &t
 	}
 
-	var configJSON []byte
-	var err error
+	var configJSON interface{}
 	if log.ConfigurationSnapshot != nil {
-		configJSON, err = json.Marshal(log.ConfigurationSnapshot)
+		configBytes, err := json.Marshal(log.ConfigurationSnapshot)
 		if err != nil {
 			return err
 		}
+		configJSON = configBytes
+	} else {
+		configJSON = nil
 	}
 
 	return r.db.QueryRowContext(ctx, query,

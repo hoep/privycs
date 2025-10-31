@@ -10,8 +10,8 @@
         </div>
         <div class="flex space-x-3">
           <!-- Aggregation Toggle -->
-          <div v-if="aggregationConfig" class="flex items-center space-x-3 px-4 py-2 bg-gray-50 dark:bg-gray-700 rounded-md border border-gray-200 dark:border-gray-600">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">
+          <div v-if="aggregationConfig" class="flex items-center space-x-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-700 rounded-md border border-gray-200 dark:border-gray-600">
+            <span class="text-xs font-medium text-gray-700 dark:text-gray-200">
               Aggregation
             </span>
             <button
@@ -21,19 +21,16 @@
                 aggregationConfig.enabled
                   ? 'bg-blue-600 hover:bg-blue-700'
                   : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500',
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
               ]"
             >
               <span
                 :class="[
-                  aggregationConfig.enabled ? 'translate-x-5' : 'translate-x-0',
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                  aggregationConfig.enabled ? 'translate-x-4' : 'translate-x-0',
+                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
                 ]"
               />
             </button>
-            <span class="text-xs text-gray-500 dark:text-gray-400">
-              {{ aggregationConfig.enabled ? 'On' : 'Off' }}
-            </span>
           </div>
 
           <button

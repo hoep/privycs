@@ -307,13 +307,14 @@ export function getPresetInfo(presetName) {
       description: '2-year retention for forensics',
       color: 'purple',
       icon: 'ArchiveBoxIcon'
+    },
+    custom: {
+      label: 'Custom',
+      description: 'Custom retention configuration',
+      color: 'gray',
+      icon: 'CogIcon'
     }
   }
 
-  return presets[presetName] || {
-    label: presetName,
-    description: 'Custom configuration',
-    color: 'gray',
-    icon: 'CogIcon'
-  }
+  return presets[presetName] || presets.custom
 }
