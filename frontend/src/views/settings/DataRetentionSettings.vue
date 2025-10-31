@@ -1,40 +1,61 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
-    <!-- Page Header -->
-    <div class="bg-white dark:bg-gray-800 shadow">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div class="md:flex md:items-center md:justify-between">
-          <div class="flex-1 min-w-0">
-            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-              Data Retention Management
-            </h1>
-            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Configure retention policies, monitor storage, and manage data lifecycle
-            </p>
-          </div>
-          <div class="mt-4 flex md:mt-0 md:ml-4 space-x-3">
-            <button
-              @click="refreshData"
-              :disabled="loading"
-              class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <div class="mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Data Retention Management</h2>
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            Configure retention policies, monitor storage, and manage data lifecycle
+          </p>
+        </div>
+        <div class="flex space-x-3">
+          <!-- Aggregation Toggle -->
+          <div v-if="aggregationConfig" class="flex items-center justify-between px-4 py-2.5 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 min-w-64">
+            <span class="flex flex-col mr-4">
+              <span class="text-sm font-medium text-gray-900 dark:text-white">
+                Aggregation
+              </span>
+              <span class="text-xs text-gray-500 dark:text-gray-400">
+                {{ aggregationConfig.enabled ? 'Active' : 'Inactive' }}
+              </span>
+            </span>
+            <div
+              class="group relative inline-flex w-11 shrink-0 rounded-full p-0.5 ring-1 ring-inset transition-colors duration-200 ease-in-out"
+              :class="[
+                aggregationConfig.enabled
+                  ? 'bg-green-600 ring-green-600/20'
+                  : 'bg-gray-200 dark:bg-gray-700 ring-gray-900/5 dark:ring-white/10',
+                togglingAggregation ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+              ]"
+              @click="!togglingAggregation && (aggregationConfig.enabled = !aggregationConfig.enabled, toggleAggregation(aggregationConfig.enabled))"
             >
-              <ArrowPathIcon class="h-5 w-5 mr-2" :class="{ 'animate-spin': loading }" />
-              Refresh
-            </button>
-            <button
-              @click="showAggregateModal = true"
-              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-            >
-              <PlayIcon class="h-5 w-5 mr-2" />
-              Trigger Aggregation
-            </button>
+              <span
+                class="size-5 rounded-full bg-white shadow-sm ring-1 ring-gray-900/5 transition-transform duration-200 ease-in-out"
+                :class="aggregationConfig.enabled ? 'translate-x-5' : 'translate-x-0'"
+              />
+            </div>
           </div>
+
+          <button
+            @click="refreshData"
+            :disabled="loading"
+            class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50"
+          >
+            <ArrowPathIcon class="h-5 w-5 mr-2" :class="{ 'animate-spin': loading }" />
+            Refresh
+          </button>
+          <button
+            @click="showAggregateModal = true"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
+          >
+            <PlayIcon class="h-5 w-5 mr-2" />
+            Trigger Aggregation
+          </button>
         </div>
       </div>
     </div>
 
-    <!-- Main Content -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div>
       <!-- Storage Overview Cards -->
       <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <!-- Current Size Card -->
@@ -484,7 +505,6 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Switch } from '@headlessui/vue'
 import {
   CircleStackIcon,
   ChartBarIcon,
@@ -502,6 +522,8 @@ import {
   getSnapshotConfig,
   updateSnapshotConfig,
   updateConfig,
+  getAggregationConfig,
+  updateAggregationConfig,
   formatBytes,
   formatDuration,
   getPresetInfo
@@ -524,6 +546,8 @@ const showSnapshotModal = ref(false)
 const snapshotConfig = ref(null)
 const updatingSnapshot = ref(false)
 const cleanupIntervalHours = ref(6)
+const aggregationConfig = ref(null)
+const togglingAggregation = ref(false)
 
 // Snapshot interval presets
 const snapshotPresets = [
@@ -540,17 +564,19 @@ onMounted(() => {
 async function refreshData() {
   loading.value = true
   try {
-    const [storage, config, presetsData, snapshot] = await Promise.all([
+    const [storage, config, presetsData, snapshot, aggConfig] = await Promise.all([
       getStorageStatus(),
       getActiveConfig(),
       getPresets(),
-      getSnapshotConfig()
+      getSnapshotConfig(),
+      getAggregationConfig()
     ])
 
     storageStatus.value = storage
     activeConfig.value = config
     presets.value = presetsData
     snapshotConfig.value = snapshot
+    aggregationConfig.value = aggConfig
 
     // Initialize cleanup interval from config
     if (config && config.cleanup_interval_hours) {
@@ -752,6 +778,35 @@ async function updateCleanupInterval() {
     showToast('Failed to update cleanup interval', 'error')
   } finally {
     loading.value = false
+  }
+}
+
+async function toggleAggregation(enabled) {
+  togglingAggregation.value = true
+  try {
+    const config = {
+      enabled: enabled,
+      timeseries_1min_interval_minutes: aggregationConfig.value?.timeseries_1min_interval_minutes || 2,
+      one_min_5min_interval_minutes: aggregationConfig.value?.one_min_5min_interval_minutes || 5,
+      five_min_hourly_interval_minutes: aggregationConfig.value?.five_min_hourly_interval_minutes || 60
+    }
+
+    const response = await updateAggregationConfig(config)
+    aggregationConfig.value = response
+
+    showToast(
+      `Aggregation ${enabled ? 'enabled' : 'disabled'} successfully`,
+      'success'
+    )
+  } catch (error) {
+    console.error('Failed to toggle aggregation:', error)
+    showToast('Failed to update aggregation status', 'error')
+    // Revert the toggle on error
+    if (aggregationConfig.value) {
+      aggregationConfig.value.enabled = !enabled
+    }
+  } finally {
+    togglingAggregation.value = false
   }
 }
 </script>

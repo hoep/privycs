@@ -202,6 +202,42 @@ export async function getJobHistory(filters = {}) {
 }
 
 /**
+ * Get aggregation worker configuration
+ * @returns {Promise<Object>} Aggregation configuration with enabled status and intervals
+ */
+export async function getAggregationConfig() {
+  try {
+    return await apiRequest(`${DATA_RETENTION_BASE}/aggregation-config`, {
+      method: 'GET'
+    })
+  } catch (error) {
+    console.error('Failed to fetch aggregation config:', error)
+    throw error
+  }
+}
+
+/**
+ * Update aggregation worker configuration
+ * @param {Object} config - Aggregation configuration
+ * @param {boolean} config.enabled - Enable or disable aggregation worker
+ * @param {number} [config.timeseries_1min_interval_minutes] - Interval for raw→1min (default: 2)
+ * @param {number} [config.one_min_5min_interval_minutes] - Interval for 1min→5min (default: 5)
+ * @param {number} [config.five_min_hourly_interval_minutes] - Interval for 5min→hourly (default: 60)
+ * @returns {Promise<Object>} Updated configuration
+ */
+export async function updateAggregationConfig(config) {
+  try {
+    return await apiRequest(`${DATA_RETENTION_BASE}/aggregation-config`, {
+      method: 'PUT',
+      data: config
+    })
+  } catch (error) {
+    console.error('Failed to update aggregation config:', error)
+    throw error
+  }
+}
+
+/**
  * Format bytes to human-readable size
  * @param {number} bytes - Size in bytes
  * @param {number} [decimals=2] - Number of decimal places

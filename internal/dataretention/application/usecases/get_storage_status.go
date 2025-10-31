@@ -4,6 +4,7 @@ package usecases
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/hoep/privycs/internal/dataretention/domain/entities"
 	"github.com/hoep/privycs/internal/dataretention/domain/repositories"
@@ -47,6 +48,7 @@ type TableStorageInfo struct {
 	EstimatedSizeMB int                `json:"estimated_size_mb"`
 	SavedMB         int                `json:"saved_mb"`
 	SavingsPercent  float64            `json:"savings_percent"`
+	SizeBytes       int64              `json:"size_bytes"` // For frontend compatibility
 	RawSizeMB       int                `json:"raw_size_mb,omitempty"`
 	OneMinSizeMB    int                `json:"one_min_size_mb,omitempty"`
 	FiveMinSizeMB   int                `json:"five_min_size_mb,omitempty"`
@@ -65,29 +67,63 @@ type StorageStatusOutput struct {
 	ActivePreset      entities.Preset           `json:"active_preset"`
 	ActiveConfig      *entities.RetentionConfig `json:"active_config"`
 	PerTableBreakdown []*TableStorageInfo       `json:"per_table_breakdown"`
+	Tables            []*TableStorageInfo       `json:"tables"` // Alias for frontend compatibility
 }
 
 // Execute retrieves comprehensive storage status.
 func (uc *GetStorageStatusUseCase) Execute(ctx context.Context) (*StorageStatusOutput, error) {
-	config, snapshot, tableConfigs, err := uc.fetchStorageData(ctx)
+	config, snapshot, _, err := uc.fetchStorageData(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	perTableBreakdown, totalCurrentMB, totalEstimatedMB := uc.calculateTableBreakdown(tableConfigs)
-	savedMB, savingsPercent := uc.calculateSavings(totalCurrentMB, totalEstimatedMB)
+	log.Printf("[DEBUG] Using snapshot ID: %d, Total DB Size: %d MB, Snapshot has %d tables\n",
+		snapshot.ID, snapshot.TotalSizeMB, len(snapshot.PerTableSizes))
+
+	// Calculate savings from snapshot per-table data by summing individual table savings
+	perTableBreakdown := uc.calculatePerTableSavings(snapshot)
+
+	// Sum up all individual table current sizes and savings
+	totalCurrentMB := 0
+	totalSavedMB := 0
+	totalTargetMB := 0
+	for _, table := range perTableBreakdown {
+		totalCurrentMB += table.CurrentSizeMB
+		totalSavedMB += table.SavedMB
+		totalTargetMB += table.EstimatedSizeMB
+		log.Printf("[DEBUG] Table: %s, Current: %d MB, Target: %d MB, Saved: %d MB\n",
+			table.TableName, table.CurrentSizeMB, table.EstimatedSizeMB, table.SavedMB)
+	}
+	log.Printf("[DEBUG] Total tables: %d, Current: %d MB, Target: %d MB, Saved: %d MB\n",
+		len(perTableBreakdown), totalCurrentMB, totalTargetMB, totalSavedMB)
+
+	// Use calculated values from per-table breakdown
+	currentSizeMB := totalCurrentMB                    // Sum of all table current sizes
+	savedMB := totalSavedMB                             // Sum of all table savings
+	targetSizeMB := totalTargetMB                       // Sum of all table targets
+
+	if targetSizeMB < 0 {
+		targetSizeMB = 0
+	}
+
+	// Savings % = (Storage Saved / Current Size) × 100
+	var savingsPercent float64
+	if currentSizeMB > 0 {
+		savingsPercent = float64(savedMB) / float64(currentSizeMB) * 100
+	}
 
 	return &StorageStatusOutput{
 		CurrentSizeBytes:  snapshot.TotalSizeBytes,
-		CurrentSizeMB:     snapshot.TotalSizeMB,
-		TargetSizeBytes:   int64(totalEstimatedMB) * 1048576,
-		TargetSizeMB:      totalEstimatedMB,
+		CurrentSizeMB:     currentSizeMB,
+		TargetSizeBytes:   int64(targetSizeMB) * 1048576,
+		TargetSizeMB:      targetSizeMB,
 		SavedBytes:        int64(savedMB) * 1048576,
 		SavedMB:           savedMB,
 		SavingsPercent:    savingsPercent,
 		ActivePreset:      config.Preset,
 		ActiveConfig:      config,
 		PerTableBreakdown: perTableBreakdown,
+		Tables:            perTableBreakdown, // Populate both fields for compatibility
 	}, nil
 }
 
@@ -111,36 +147,116 @@ func (uc *GetStorageStatusUseCase) fetchStorageData(ctx context.Context) (*entit
 	return config, snapshot, tableConfigs, nil
 }
 
-// calculateTableBreakdown computes per-table storage metrics.
-func (uc *GetStorageStatusUseCase) calculateTableBreakdown(tableConfigs []*entities.TableConfig) ([]*TableStorageInfo, int, int) {
-	var perTableBreakdown []*TableStorageInfo
-	totalCurrentMB := 0
-	totalEstimatedMB := 0
+// calculatePerTableSavings calculates savings from snapshot per-table data.
+// This mirrors the logic in storage_handlers.go calculatePerTableBreakdown.
+func (uc *GetStorageStatusUseCase) calculatePerTableSavings(snapshot *repositories.StorageSnapshot) []*TableStorageInfo {
+	var result []*TableStorageInfo
 
-	for _, tc := range tableConfigs {
-		savedMB, savingsPercent := tc.CalculateStorageReduction()
+	if snapshot.PerTableSizes == nil {
+		return result
+	}
+	perTableSizes := snapshot.PerTableSizes
 
-		perTableBreakdown = append(perTableBreakdown, &TableStorageInfo{
-			TableName:       tc.TableName,
-			CurrentSizeMB:   tc.CurrentSizeMB,
-			EstimatedSizeMB: tc.EstimatedSizeMB,
-			SavedMB:         savedMB,
+	// Group tables by base name and calculate savings
+	tableGroups := groupTablesByBaseName(perTableSizes)
+
+	for baseName, tables := range tableGroups {
+		currentSizeMB := 0.0
+		rawSizeMB := 0.0
+		oneMinSizeMB := 0.0
+		fiveMinSizeMB := 0.0
+		hourlySizeMB := 0.0
+
+		// Sum up sizes from all table types
+		if rawTable, ok := tables["raw"].(map[string]interface{}); ok {
+			if sizeMB, ok := rawTable["size_mb"].(float64); ok {
+				rawSizeMB = sizeMB
+				currentSizeMB += sizeMB
+			}
+		}
+		if oneMinTable, ok := tables["1min"].(map[string]interface{}); ok {
+			if sizeMB, ok := oneMinTable["size_mb"].(float64); ok {
+				oneMinSizeMB = sizeMB
+				currentSizeMB += sizeMB
+			}
+		}
+		if fiveMinTable, ok := tables["5min"].(map[string]interface{}); ok {
+			if sizeMB, ok := fiveMinTable["size_mb"].(float64); ok {
+				fiveMinSizeMB = sizeMB
+				currentSizeMB += sizeMB
+			}
+		}
+		if hourlyTable, ok := tables["hourly"].(map[string]interface{}); ok {
+			if sizeMB, ok := hourlyTable["size_mb"].(float64); ok {
+				hourlySizeMB = sizeMB
+				currentSizeMB += sizeMB
+			}
+		}
+
+		log.Printf("[DEBUG] Table group %s: raw=%.2f, 1min=%.2f, 5min=%.2f, hourly=%.2f, total=%.2f\n",
+			baseName, rawSizeMB, oneMinSizeMB, fiveMinSizeMB, hourlySizeMB, currentSizeMB)
+
+		// Skip if total size is negligible (< 1 MB) - these are orphan aggregate tables
+		if currentSizeMB < 1.0 {
+			log.Printf("[DEBUG] Skipping negligible table: %s (current: %.2f MB)\n", baseName, currentSizeMB)
+			continue
+		}
+
+		// Calculate Target: Raw data will be deleted, all aggregates remain
+		targetSizeMB := oneMinSizeMB + fiveMinSizeMB + hourlySizeMB
+		savingsMB := currentSizeMB - targetSizeMB
+		savingsPercent := 0.0
+		if currentSizeMB > 0 {
+			savingsPercent = (savingsMB / currentSizeMB) * 100
+		}
+
+		result = append(result, &TableStorageInfo{
+			TableName:       entities.TableName(baseName),
+			CurrentSizeMB:   int(currentSizeMB),
+			EstimatedSizeMB: int(targetSizeMB),
+			SavedMB:         int(savingsMB),
 			SavingsPercent:  savingsPercent,
+			SizeBytes:       int64(currentSizeMB * 1048576),
+			RawSizeMB:       int(rawSizeMB),
+			OneMinSizeMB:    int(oneMinSizeMB),
+			FiveMinSizeMB:   int(fiveMinSizeMB),
+			HourlySizeMB:    int(hourlySizeMB),
 		})
-
-		totalCurrentMB += tc.CurrentSizeMB
-		totalEstimatedMB += tc.EstimatedSizeMB
 	}
 
-	return perTableBreakdown, totalCurrentMB, totalEstimatedMB
+	return result
 }
 
-// calculateSavings computes overall storage savings.
-func (uc *GetStorageStatusUseCase) calculateSavings(totalCurrentMB, totalEstimatedMB int) (int, float64) {
-	savedMB := totalCurrentMB - totalEstimatedMB
-	var savingsPercent float64
-	if totalCurrentMB > 0 {
-		savingsPercent = float64(savedMB) / float64(totalCurrentMB) * 100
+// groupTablesByBaseName groups raw and aggregate tables by their base name.
+func groupTablesByBaseName(perTableSizes map[string]interface{}) map[string]map[string]interface{} {
+	groups := make(map[string]map[string]interface{})
+
+	for tableName, tableData := range perTableSizes {
+		baseName := tableName
+		tableType := "raw"
+
+		// Detect table type by suffix (check longest suffixes first)
+		if len(tableName) > 11 && tableName[len(tableName)-11:] == "_timeseries" {
+			baseName = tableName[:len(tableName)-11]
+			tableType = "raw"
+		} else if len(tableName) > 7 && tableName[len(tableName)-7:] == "_hourly" {
+			baseName = tableName[:len(tableName)-7]
+			tableType = "hourly"
+		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_5min" {
+			baseName = tableName[:len(tableName)-5]
+			tableType = "5min"
+		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_1min" {
+			baseName = tableName[:len(tableName)-5]
+			tableType = "1min"
+		}
+		// else: remains as raw (tables without suffix like crowdsec_metrics, security_metrics_common, peer_traffic_metrics)
+
+		if groups[baseName] == nil {
+			groups[baseName] = make(map[string]interface{})
+		}
+		groups[baseName][tableType] = tableData
 	}
-	return savedMB, savingsPercent
+
+	return groups
 }
+

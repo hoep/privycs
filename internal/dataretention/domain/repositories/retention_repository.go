@@ -8,6 +8,7 @@ package repositories
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/hoep/privycs/internal/dataretention/domain/entities"
@@ -97,6 +98,13 @@ type RetentionConfigRepository interface {
 	//   - []*entities.RetentionConfig: Configuration history
 	//   - error: Database error
 	GetHistory(ctx context.Context, limit int) ([]*entities.RetentionConfig, error)
+
+	// GetDB returns the underlying database connection.
+	// This is used for operations that need direct SQL access.
+	//
+	// Returns:
+	//   - *sql.DB: Database connection
+	GetDB() *sql.DB
 }
 
 // TableConfigRepository defines the interface for table-specific configuration persistence.

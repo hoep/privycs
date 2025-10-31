@@ -53,7 +53,7 @@ func (r *PostgresStorageHistoryRepository) GetLatest(ctx context.Context) (*repo
 		       per_table_sizes, COALESCE(active_preset, ''),
 		       COALESCE(active_config, '{}'), created_at
 		FROM data_retention_storage_history
-		ORDER BY snapshot_date DESC
+		ORDER BY id DESC
 		LIMIT 1
 	`
 

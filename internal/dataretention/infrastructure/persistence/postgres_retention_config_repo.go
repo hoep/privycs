@@ -216,3 +216,10 @@ func (r *PostgresRetentionConfigRepository) scanConfigs(rows *sql.Rows, err erro
 
 	return configs, rows.Err()
 }
+
+// GetDB returns the underlying database connection.
+// This is used by use cases that need direct database access for operations
+// not covered by the repository interface (e.g., enabling aggregation).
+func (r *PostgresRetentionConfigRepository) GetDB() *sql.DB {
+	return r.db
+}

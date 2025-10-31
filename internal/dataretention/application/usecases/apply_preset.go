@@ -16,6 +16,7 @@ import (
 // - Old active configuration must be disabled before enabling new one
 // - Preset must be valid
 // - User and reason are required for audit trail
+// - Aggregation is automatically enabled when retention policy is applied
 //
 // WORKFLOW:
 // 1. Validate preset exists
@@ -23,7 +24,8 @@ import (
 // 3. Disable current active config
 // 4. Create new config with preset
 // 5. Activate new config
-// 6. Return new active config
+// 6. Enable aggregation automatically
+// 7. Return new active config
 type ApplyPresetUseCase struct {
 	repo repositories.RetentionConfigRepository
 }
@@ -72,6 +74,12 @@ func (uc *ApplyPresetUseCase) Execute(ctx context.Context, input *ApplyPresetInp
 	newConfig, err := uc.createAndSaveNewConfig(ctx, input, previousConfig)
 	if err != nil {
 		return nil, err
+	}
+
+	// Auto-enable aggregation when retention policy is applied
+	if err := uc.enableAggregation(ctx); err != nil {
+		// Log error but don't fail the preset application
+		fmt.Printf("Warning: Failed to auto-enable aggregation: %v\n", err)
 	}
 
 	return &ApplyPresetOutput{
@@ -123,6 +131,29 @@ func (uc *ApplyPresetUseCase) rollbackConfig(ctx context.Context, previousConfig
 		_ = previousConfig.Enable(updatedBy, "Rollback due to preset application failure")
 		_ = uc.repo.Update(ctx, previousConfig)
 	}
+}
+
+// enableAggregation automatically enables aggregation when a retention policy is applied.
+func (uc *ApplyPresetUseCase) enableAggregation(ctx context.Context) error {
+	// Get database connection from repository
+	db := uc.repo.GetDB()
+	if db == nil {
+		return fmt.Errorf("database connection not available")
+	}
+
+	// Enable aggregation with default intervals
+	query := `
+		INSERT INTO data_retention_aggregation_config
+		(enabled, timeseries_1min_interval_minutes, one_min_5min_interval_minutes, five_min_hourly_interval_minutes, created_at)
+		VALUES (true, 2, 5, 60, NOW())
+	`
+
+	_, err := db.ExecContext(ctx, query)
+	if err != nil {
+		return fmt.Errorf("failed to enable aggregation: %w", err)
+	}
+
+	return nil
 }
 
 // validateInput validates the apply preset input.

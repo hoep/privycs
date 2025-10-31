@@ -106,6 +106,8 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 3
 		rc.FiveMinRetentionDays = 7
 		rc.HourlyRetentionDays = 0
+		rc.CleanupEnabled = true
+		rc.CleanupIntervalHours = 6
 		rc.EstimatedSizeMB = 150
 		rc.EstimatedSavingsPercent = 99.0
 
@@ -114,6 +116,8 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 7
 		rc.FiveMinRetentionDays = 30
 		rc.HourlyRetentionDays = 0
+		rc.CleanupEnabled = true
+		rc.CleanupIntervalHours = 12
 		rc.EstimatedSizeMB = 280
 		rc.EstimatedSavingsPercent = 98.3
 
@@ -122,6 +126,8 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 7
 		rc.FiveMinRetentionDays = 30
 		rc.HourlyRetentionDays = 365
+		rc.CleanupEnabled = true
+		rc.CleanupIntervalHours = 24
 		rc.EstimatedSizeMB = 350
 		rc.EstimatedSavingsPercent = 97.8
 
@@ -130,6 +136,8 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 14
 		rc.FiveMinRetentionDays = 90
 		rc.HourlyRetentionDays = 730
+		rc.CleanupEnabled = true
+		rc.CleanupIntervalHours = 24
 		rc.EstimatedSizeMB = 450
 		rc.EstimatedSavingsPercent = 97.2
 

@@ -167,8 +167,56 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 		log.Printf("[AggregationWorker] System: %d rows in %.2fms", sysRows, sysExecTime)
 	}
 
-	log.Printf("[AggregationWorker] Timeseries→1min completed: WG=%d, Net=%d, Sys=%d",
-		wgRows, netRows, sysRows)
+	// Peer Traffic aggregation
+	var ptRows int64
+	var ptStart, ptEnd time.Time
+	var ptExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_peer_traffic_to_1min()").
+		Scan(&ptRows, &ptStart, &ptEnd, &ptExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Peer Traffic aggregation failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Peer Traffic: %d rows in %.2fms", ptRows, ptExecTime)
+	}
+
+	// CrowdSec aggregation
+	var csRows int64
+	var csStart, csEnd time.Time
+	var csExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_crowdsec_to_1min()").
+		Scan(&csRows, &csStart, &csEnd, &csExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: CrowdSec aggregation failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] CrowdSec: %d rows in %.2fms", csRows, csExecTime)
+	}
+
+	// Security Common aggregation
+	var scRows int64
+	var scStart, scEnd time.Time
+	var scExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_security_common_to_1min()").
+		Scan(&scRows, &scStart, &scEnd, &scExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Security Common aggregation failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Security Common: %d rows in %.2fms", scRows, scExecTime)
+	}
+
+	// Security Source Specific aggregation
+	var ssRows int64
+	var ssStart, ssEnd time.Time
+	var ssExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_security_source_to_1min()").
+		Scan(&ssRows, &ssStart, &ssEnd, &ssExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Security Source aggregation failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Security Source: %d rows in %.2fms", ssRows, ssExecTime)
+	}
+
+	log.Printf("[AggregationWorker] Timeseries→1min completed: WG=%d, Net=%d, Sys=%d, PT=%d, CS=%d, SC=%d, SS=%d",
+		wgRows, netRows, sysRows, ptRows, csRows, scRows, ssRows)
 }
 
 // run1Min5MinAggregations runs all 1min → 5min aggregation functions.
@@ -214,8 +262,56 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 		log.Printf("[AggregationWorker] System 1min→5min: %d rows in %.2fms", sysRows, sysExecTime)
 	}
 
-	log.Printf("[AggregationWorker] 1min→5min completed: WG=%d, Net=%d, Sys=%d",
-		wgRows, netRows, sysRows)
+	// Peer Traffic 1min → 5min
+	var ptRows int64
+	var ptStart, ptEnd time.Time
+	var ptExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_peer_traffic_metrics_1min_to_5min()").
+		Scan(&ptRows, &ptStart, &ptEnd, &ptExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Peer Traffic 1min→5min failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Peer Traffic 1min→5min: %d rows in %.2fms", ptRows, ptExecTime)
+	}
+
+	// CrowdSec 1min → 5min
+	var csRows int64
+	var csStart, csEnd time.Time
+	var csExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_crowdsec_metrics_1min_to_5min()").
+		Scan(&csRows, &csStart, &csEnd, &csExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: CrowdSec 1min→5min failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] CrowdSec 1min→5min: %d rows in %.2fms", csRows, csExecTime)
+	}
+
+	// Security Common 1min → 5min
+	var scRows int64
+	var scStart, scEnd time.Time
+	var scExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_security_metrics_common_1min_to_5min()").
+		Scan(&scRows, &scStart, &scEnd, &scExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Security Common 1min→5min failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Security Common 1min→5min: %d rows in %.2fms", scRows, scExecTime)
+	}
+
+	// Security Source Specific 1min → 5min
+	var ssRows int64
+	var ssStart, ssEnd time.Time
+	var ssExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_security_metrics_source_specific_1min_to_5min()").
+		Scan(&ssRows, &ssStart, &ssEnd, &ssExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Security Source 1min→5min failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Security Source 1min→5min: %d rows in %.2fms", ssRows, ssExecTime)
+	}
+
+	log.Printf("[AggregationWorker] 1min→5min completed: WG=%d, Net=%d, Sys=%d, PT=%d, CS=%d, SC=%d, SS=%d",
+		wgRows, netRows, sysRows, ptRows, csRows, scRows, ssRows)
 }
 
 // run5MinHourlyAggregations runs all 5min → hourly aggregation functions.
@@ -261,6 +357,54 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 		log.Printf("[AggregationWorker] System 5min→hourly: %d rows in %.2fms", sysRows, sysExecTime)
 	}
 
-	log.Printf("[AggregationWorker] 5min→hourly completed: WG=%d, Net=%d, Sys=%d",
-		wgRows, netRows, sysRows)
+	// Peer Traffic 5min → hourly
+	var ptRows int64
+	var ptStart, ptEnd time.Time
+	var ptExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_peer_traffic_metrics_5min_to_hourly()").
+		Scan(&ptRows, &ptStart, &ptEnd, &ptExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Peer Traffic 5min→hourly failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Peer Traffic 5min→hourly: %d rows in %.2fms", ptRows, ptExecTime)
+	}
+
+	// CrowdSec 5min → hourly
+	var csRows int64
+	var csStart, csEnd time.Time
+	var csExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_crowdsec_metrics_5min_to_hourly()").
+		Scan(&csRows, &csStart, &csEnd, &csExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: CrowdSec 5min→hourly failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] CrowdSec 5min→hourly: %d rows in %.2fms", csRows, csExecTime)
+	}
+
+	// Security Common 5min → hourly
+	var scRows int64
+	var scStart, scEnd time.Time
+	var scExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_security_metrics_common_5min_to_hourly()").
+		Scan(&scRows, &scStart, &scEnd, &scExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Security Common 5min→hourly failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Security Common 5min→hourly: %d rows in %.2fms", scRows, scExecTime)
+	}
+
+	// Security Source Specific 5min → hourly
+	var ssRows int64
+	var ssStart, ssEnd time.Time
+	var ssExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_security_metrics_source_specific_5min_to_hourly()").
+		Scan(&ssRows, &ssStart, &ssEnd, &ssExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Security Source 5min→hourly failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Security Source 5min→hourly: %d rows in %.2fms", ssRows, ssExecTime)
+	}
+
+	log.Printf("[AggregationWorker] 5min→hourly completed: WG=%d, Net=%d, Sys=%d, PT=%d, CS=%d, SC=%d, SS=%d",
+		wgRows, netRows, sysRows, ptRows, csRows, scRows, ssRows)
 }
