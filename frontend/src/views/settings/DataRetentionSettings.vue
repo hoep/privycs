@@ -325,6 +325,87 @@
             </div>
           </div>
 
+          <!-- Automatic Cleanup Configuration -->
+          <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
+            <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+                    Automatic Cleanup
+                  </h3>
+                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    Enable automated cleanup based on retention policy settings
+                  </p>
+                </div>
+                <button
+                  @click="toggleCleanup"
+                  :disabled="loading"
+                  :class="[
+                    activeConfig?.cleanup_enabled
+                      ? 'bg-blue-600 hover:bg-blue-700'
+                      : 'bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500',
+                    'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed'
+                  ]"
+                >
+                  <span
+                    :class="[
+                      activeConfig?.cleanup_enabled ? 'translate-x-5' : 'translate-x-0',
+                      'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                    ]"
+                  />
+                </button>
+              </div>
+            </div>
+
+            <div class="px-6 py-5" v-if="activeConfig">
+              <div class="flex items-center space-x-2 mb-4">
+                <span
+                  :class="[
+                    activeConfig.cleanup_enabled ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+                    'inline-flex items-center px-3 py-1 rounded-full text-sm font-medium'
+                  ]"
+                >
+                  <span
+                    :class="[
+                      activeConfig.cleanup_enabled ? 'bg-green-500' : 'bg-gray-400',
+                      'w-2 h-2 rounded-full mr-2'
+                    ]"
+                  ></span>
+                  {{ activeConfig.cleanup_enabled ? 'Active' : 'Inactive' }}
+                </span>
+                <span v-if="activeConfig.cleanup_enabled" class="text-xs text-gray-500 dark:text-gray-400">
+                  Running every {{ activeConfig.cleanup_interval_hours }}h
+                </span>
+              </div>
+
+              <div v-if="activeConfig.cleanup_enabled" class="space-y-4">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Cleanup Interval
+                  </label>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm text-gray-600 dark:text-gray-400">Run cleanup every</span>
+                    <span class="text-sm font-semibold text-gray-900 dark:text-white">
+                      {{ cleanupIntervalHours }} hours
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    v-model.number="cleanupIntervalHours"
+                    @change="updateCleanupInterval"
+                    min="1"
+                    max="168"
+                    class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
+                  />
+                  <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    <span>1h</span>
+                    <span>7d (168h)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Storage History Chart -->
           <StorageHistoryChart />
 
@@ -420,6 +501,7 @@ import {
   getPresets,
   getSnapshotConfig,
   updateSnapshotConfig,
+  updateConfig,
   formatBytes,
   formatDuration,
   getPresetInfo
@@ -441,6 +523,7 @@ const showAggregateModal = ref(false)
 const showSnapshotModal = ref(false)
 const snapshotConfig = ref(null)
 const updatingSnapshot = ref(false)
+const cleanupIntervalHours = ref(6)
 
 // Snapshot interval presets
 const snapshotPresets = [
@@ -468,6 +551,12 @@ async function refreshData() {
     activeConfig.value = config
     presets.value = presetsData
     snapshotConfig.value = snapshot
+
+    // Initialize cleanup interval from config
+    if (config && config.cleanup_interval_hours) {
+      cleanupIntervalHours.value = config.cleanup_interval_hours
+    }
+
     // Job history will be implemented in Phase 3
     jobHistory.value = []
   } catch (error) {
@@ -603,5 +692,66 @@ async function handleSnapshotApplied(result) {
   snapshotConfig.value.updated_at = new Date().toISOString()
   snapshotConfig.value.updated_by = 'admin'
   await refreshData()
+}
+
+async function toggleCleanup() {
+  if (!activeConfig.value) return
+
+  try {
+    loading.value = true
+    const newValue = !activeConfig.value.cleanup_enabled
+
+    const payload = {
+      ...activeConfig.value,
+      cleanup_enabled: newValue,
+      cleanup_interval_hours: cleanupIntervalHours.value || 6,
+      updated_by: 'admin',
+      change_reason: newValue
+        ? `Automatic cleanup enabled with ${cleanupIntervalHours.value || 6}h interval`
+        : 'Automatic cleanup disabled'
+    }
+
+    const response = await updateConfig(payload)
+    activeConfig.value = response
+
+    showToast(
+      newValue ? 'Automatic cleanup enabled' : 'Automatic cleanup disabled',
+      'success'
+    )
+    await refreshData()
+  } catch (error) {
+    console.error('Failed to toggle cleanup:', error)
+    showToast('Failed to toggle cleanup', 'error')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function updateCleanupInterval() {
+  if (!activeConfig.value || !activeConfig.value.cleanup_enabled) return
+
+  try {
+    loading.value = true
+
+    const payload = {
+      ...activeConfig.value,
+      cleanup_interval_hours: cleanupIntervalHours.value,
+      updated_by: 'admin',
+      change_reason: `Updated cleanup interval to ${cleanupIntervalHours.value} hours`
+    }
+
+    const response = await updateConfig(payload)
+    activeConfig.value = response
+
+    showToast(
+      `Cleanup interval updated to ${cleanupIntervalHours.value} hours`,
+      'success'
+    )
+  } catch (error) {
+    console.error('Failed to update cleanup interval:', error)
+    showToast('Failed to update cleanup interval', 'error')
+  } finally {
+    loading.value = false
+  }
 }
 </script>

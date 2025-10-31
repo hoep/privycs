@@ -36,12 +36,14 @@ func NewUpdateRetentionConfigUseCase(repo repositories.RetentionConfigRepository
 
 // UpdateRetentionConfigInput represents custom retention configuration.
 type UpdateRetentionConfigInput struct {
-	RawRetentionHours    int    `json:"raw_retention_hours"`
-	OneMinRetentionDays  int    `json:"one_min_retention_days"`
-	FiveMinRetentionDays int    `json:"five_min_retention_days"`
-	HourlyRetentionDays  int    `json:"hourly_retention_days"`
-	UpdatedBy            string `json:"updated_by"`
-	ChangeReason         string `json:"change_reason"`
+	RawRetentionHours      int    `json:"raw_retention_hours"`
+	OneMinRetentionDays    int    `json:"one_min_retention_days"`
+	FiveMinRetentionDays   int    `json:"five_min_retention_days"`
+	HourlyRetentionDays    int    `json:"hourly_retention_days"`
+	CleanupEnabled         bool   `json:"cleanup_enabled"`
+	CleanupIntervalHours   int    `json:"cleanup_interval_hours"`
+	UpdatedBy              string `json:"updated_by"`
+	ChangeReason           string `json:"change_reason"`
 }
 
 // UpdateRetentionConfigOutput represents the update result.
@@ -102,6 +104,8 @@ func (uc *UpdateRetentionConfigUseCase) createAndSaveCustomConfig(ctx context.Co
 		OneMinRetentionDays:  input.OneMinRetentionDays,
 		FiveMinRetentionDays: input.FiveMinRetentionDays,
 		HourlyRetentionDays:  input.HourlyRetentionDays,
+		CleanupEnabled:       input.CleanupEnabled,
+		CleanupIntervalHours: input.CleanupIntervalHours,
 		Enabled:              true,
 		UpdatedBy:            input.UpdatedBy,
 		ChangeReason:         input.ChangeReason,

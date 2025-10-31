@@ -201,11 +201,21 @@ func main() {
 	snapshotWorker := NewStorageSnapshotWorker(gateway, 1*time.Hour)
 	go snapshotWorker.Start()
 
+	// Start aggregation worker (controlled via /settings/data-retention)
+	aggregationWorker := NewAggregationWorker(gateway)
+	go aggregationWorker.Start()
+
+	// Start cleanup worker (controlled via /settings/data-retention)
+	cleanupWorker := NewCleanupWorker(gateway)
+	go cleanupWorker.Start()
+
 	// Wait for shutdown signal
 	<-sigChan
 
-	// Stop snapshot worker
+	// Stop workers
 	snapshotWorker.Stop()
+	aggregationWorker.Stop()
+	cleanupWorker.Stop()
 
 	// Log shutdown start
 	startTime := time.Now()

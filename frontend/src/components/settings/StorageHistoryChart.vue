@@ -288,7 +288,7 @@ function renderChart() {
   const ctx = chartCanvas.value.getContext('2d')
 
   chartInstance = new Chart(ctx, {
-    type: 'bar',
+    type: 'line',
     data: {
       datasets: [
         {
@@ -297,9 +297,13 @@ function renderChart() {
             x: new Date(s.recorded_at),
             y: s.raw_size_mb
           })),
-          backgroundColor: 'rgba(239, 68, 68, 0.8)',
+          backgroundColor: 'rgba(239, 68, 68, 0.6)',
           borderColor: 'rgb(239, 68, 68)',
-          borderWidth: 1
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+          pointHoverRadius: 5
         },
         {
           label: '1-Min Aggregates',
@@ -307,9 +311,13 @@ function renderChart() {
             x: new Date(s.recorded_at),
             y: s.one_min_size_mb
           })),
-          backgroundColor: 'rgba(34, 197, 94, 0.8)',
+          backgroundColor: 'rgba(34, 197, 94, 0.6)',
           borderColor: 'rgb(34, 197, 94)',
-          borderWidth: 1
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+          pointHoverRadius: 5
         },
         {
           label: '5-Min Aggregates',
@@ -317,9 +325,13 @@ function renderChart() {
             x: new Date(s.recorded_at),
             y: s.five_min_size_mb
           })),
-          backgroundColor: 'rgba(59, 130, 246, 0.8)',
+          backgroundColor: 'rgba(59, 130, 246, 0.6)',
           borderColor: 'rgb(59, 130, 246)',
-          borderWidth: 1
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+          pointHoverRadius: 5
         },
         {
           label: 'Hourly Aggregates',
@@ -327,9 +339,13 @@ function renderChart() {
             x: new Date(s.recorded_at),
             y: s.hourly_size_mb
           })),
-          backgroundColor: 'rgba(168, 85, 247, 0.8)',
+          backgroundColor: 'rgba(168, 85, 247, 0.6)',
           borderColor: 'rgb(168, 85, 247)',
-          borderWidth: 1
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+          pointHoverRadius: 5
         }
       ]
     },

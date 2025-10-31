@@ -85,6 +85,15 @@ func (h *DataRetentionAPIHandler) RegisterDataRetentionRoutes(router *mux.Router
 		authMiddleware.RequireAuthentication(h.handleGetSnapshotConfig)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/data-retention/storage/snapshot-config",
 		authMiddleware.RequireAuthentication(h.handleUpdateSnapshotConfig)).Methods("PUT", "OPTIONS")
+
+	// Aggregation worker configuration endpoints (protected)
+	router.HandleFunc("/api/v1/data-retention/aggregation-config",
+		authMiddleware.RequireAuthentication(h.handleGetAggregationConfig)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/data-retention/aggregation-config",
+		authMiddleware.RequireAuthentication(h.handleUpdateAggregationConfig)).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/data-retention/aggregation-config/history",
+		authMiddleware.RequireAuthentication(h.handleGetAggregationConfigHistory)).Methods("GET", "OPTIONS")
+
 }
 
 // HTTP Handler wrapper methods - these delegate to the internal handlers
@@ -127,4 +136,16 @@ func (h *DataRetentionAPIHandler) handleGetSnapshotConfig(w http.ResponseWriter,
 
 func (h *DataRetentionAPIHandler) handleUpdateSnapshotConfig(w http.ResponseWriter, r *http.Request) {
 	h.storageHandler.UpdateSnapshotConfig(w, r)
+}
+
+func (h *DataRetentionAPIHandler) handleGetAggregationConfig(w http.ResponseWriter, r *http.Request) {
+	h.gateway.GetAggregationConfig(w, r)
+}
+
+func (h *DataRetentionAPIHandler) handleUpdateAggregationConfig(w http.ResponseWriter, r *http.Request) {
+	h.gateway.UpdateAggregationConfig(w, r)
+}
+
+func (h *DataRetentionAPIHandler) handleGetAggregationConfigHistory(w http.ResponseWriter, r *http.Request) {
+	h.gateway.GetAggregationConfigHistory(w, r)
 }
