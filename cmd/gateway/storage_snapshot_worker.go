@@ -7,17 +7,17 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/internal/dataretention/application/usecases"
-	"github.com/hoep/privycs/internal/dataretention/infrastructure/persistence"
 	"github.com/hoep/privycs/internal/dataretention/domain/repositories"
+	"github.com/hoep/privycs/internal/dataretention/infrastructure/persistence"
 )
 
 // StorageSnapshotWorker periodically records storage snapshots with dynamic interval reconfiguration.
 type StorageSnapshotWorker struct {
-	gateway         *Gateway
-	interval        time.Duration
-	stopChan        chan struct{}
-	reconfigChan    chan time.Duration
-	mu              sync.RWMutex
+	gateway            *Gateway
+	interval           time.Duration
+	stopChan           chan struct{}
+	reconfigChan       chan time.Duration
+	mu                 sync.RWMutex
 	snapshotConfigRepo repositories.SnapshotConfigRepository
 }
 
@@ -28,10 +28,10 @@ func NewStorageSnapshotWorker(gateway *Gateway, _ time.Duration) *StorageSnapsho
 	snapshotConfigRepo := persistence.NewPostgresSnapshotConfigRepository(db)
 
 	return &StorageSnapshotWorker{
-		gateway:         gateway,
-		interval:        60 * time.Minute, // Default fallback
-		stopChan:        make(chan struct{}),
-		reconfigChan:    make(chan time.Duration, 1),
+		gateway:            gateway,
+		interval:           60 * time.Minute, // Default fallback
+		stopChan:           make(chan struct{}),
+		reconfigChan:       make(chan time.Duration, 1),
 		snapshotConfigRepo: snapshotConfigRepo,
 	}
 }
@@ -43,25 +43,35 @@ func (w *StorageSnapshotWorker) Start() {
 
 	log.Printf("[StorageSnapshotWorker] Starting with interval: %v", w.getInterval())
 
-	// Check if we need an initial snapshot based on last_snapshot_at
-	w.checkAndRecordInitialSnapshot()
+	// Check if we need an initial snapshot and get time until next snapshot
+	timeUntilNext := w.checkAndRecordInitialSnapshot()
 
-	// Start ticker for periodic snapshots
-	ticker := time.NewTicker(w.getInterval())
+	// Start ticker with time until next snapshot (not full interval!)
+	// This ensures first snapshot happens at the correct time
+	ticker := time.NewTicker(timeUntilNext)
 	defer ticker.Stop()
 
 	// Start configuration monitoring goroutine
 	go w.monitorConfiguration()
 
+	firstTick := true
 	for {
 		select {
 		case <-ticker.C:
 			w.recordSnapshot()
 
+			// After first tick, reset to regular interval
+			if firstTick {
+				ticker.Stop()
+				ticker = time.NewTicker(w.getInterval())
+				firstTick = false
+			}
+
 		case newInterval := <-w.reconfigChan:
 			// Reconfigure ticker with new interval
 			ticker.Stop()
 			ticker = time.NewTicker(newInterval)
+			firstTick = false
 			log.Printf("[StorageSnapshotWorker] Reconfigured with new interval: %v", newInterval)
 
 		case <-w.stopChan:
@@ -145,15 +155,16 @@ func (w *StorageSnapshotWorker) monitorConfiguration() {
 }
 
 // checkAndRecordInitialSnapshot checks if a snapshot is needed on startup based on last snapshot in storage_history.
-func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() {
+// Returns the duration until the next snapshot should occur.
+func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() time.Duration {
 	ctx := context.Background()
 	db := w.gateway.dbManager.GetDB()
 
 	// Get the current interval from config
 	config, err := w.snapshotConfigRepo.GetActive(ctx)
 	if err != nil {
-		log.Printf("[StorageSnapshotWorker] WARNING: Failed to get interval config: %v. Skipping initial snapshot.", err)
-		return
+		log.Printf("[StorageSnapshotWorker] WARNING: Failed to get interval config: %v. Using default interval.", err)
+		return w.getInterval()
 	}
 
 	interval := time.Duration(config.IntervalMinutes) * time.Minute
@@ -167,10 +178,11 @@ func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() {
 		if err.Error() == "sql: no rows in result set" {
 			log.Printf("[StorageSnapshotWorker] No previous snapshot found. Recording initial snapshot.")
 			w.recordSnapshot()
-			return
+			// Next snapshot in full interval
+			return interval
 		}
-		log.Printf("[StorageSnapshotWorker] WARNING: Failed to query last snapshot time: %v. Skipping initial snapshot.", err)
-		return
+		log.Printf("[StorageSnapshotWorker] WARNING: Failed to query last snapshot time: %v. Using default interval.", err)
+		return interval
 	}
 
 	// Calculate if we need a snapshot now
@@ -180,10 +192,14 @@ func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() {
 		log.Printf("[StorageSnapshotWorker] Last snapshot was %v ago (interval: %v). Recording snapshot now.",
 			timeSinceLastSnapshot.Round(time.Second), interval)
 		w.recordSnapshot()
+		// Next snapshot in full interval
+		return interval
 	} else {
 		nextSnapshot := interval - timeSinceLastSnapshot
 		log.Printf("[StorageSnapshotWorker] Last snapshot was %v ago. Next snapshot in %v.",
 			timeSinceLastSnapshot.Round(time.Second), nextSnapshot.Round(time.Second))
+		// Return time until next snapshot
+		return nextSnapshot
 	}
 }
 
