@@ -112,6 +112,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.NonAggregatedRetentionDays = 30 // 30 days (1 month) for event logs
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 6
+		rc.DryRun = true // Safe default: simulate before deleting
 		rc.EstimatedSizeMB = 150
 		rc.EstimatedSavingsPercent = 99.0
 
@@ -123,6 +124,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.NonAggregatedRetentionDays = 90 // 90 days (3 months) aligned with 5-min retention
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 12
+		rc.DryRun = true // Safe default: simulate before deleting
 		rc.EstimatedSizeMB = 280
 		rc.EstimatedSavingsPercent = 98.3
 
@@ -134,6 +136,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.NonAggregatedRetentionDays = 365 // 365 days (1 year) for compliance
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 24
+		rc.DryRun = true // Safe default: simulate before deleting
 		rc.EstimatedSizeMB = 350
 		rc.EstimatedSavingsPercent = 97.8
 
@@ -145,6 +148,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.NonAggregatedRetentionDays = 730 // 730 days (2 years) aligned with hourly retention
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 24
+		rc.DryRun = true // Safe default: simulate before deleting
 		rc.EstimatedSizeMB = 450
 		rc.EstimatedSavingsPercent = 97.2
 
