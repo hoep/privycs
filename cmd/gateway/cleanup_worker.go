@@ -33,8 +33,40 @@ func (w *CleanupWorker) Start() {
 		log.Println("[CleanupWorker] DISABLED in configuration - worker will monitor for config changes")
 	}
 
+	// Check if cleanup is overdue based on last job execution
+	var initialTickerDuration time.Duration
+
+	if enabled {
+		lastJobTime := w.getLastCleanupJobTime()
+		if !lastJobTime.IsZero() {
+			nextRunDue := lastJobTime.Add(time.Duration(intervalHours) * time.Hour)
+			now := time.Now()
+
+			if now.After(nextRunDue) {
+				log.Printf("[CleanupWorker] Cleanup is overdue (last run: %s, next due: %s) - running immediately",
+					lastJobTime.Format("2006-01-02 15:04:05"), nextRunDue.Format("2006-01-02 15:04:05"))
+				w.runCleanup()
+				// After immediate cleanup, set ticker to full interval from now
+				initialTickerDuration = time.Duration(intervalHours) * time.Hour
+			} else {
+				// Set ticker to fire at the exact next scheduled time
+				timeUntilNext := nextRunDue.Sub(now)
+				initialTickerDuration = timeUntilNext
+				log.Printf("[CleanupWorker] Next cleanup scheduled for %s (in %v)",
+					nextRunDue.Format("2006-01-02 15:04:05"), timeUntilNext.Round(time.Minute))
+			}
+		} else {
+			// No previous run found, use full interval
+			initialTickerDuration = time.Duration(intervalHours) * time.Hour
+			log.Printf("[CleanupWorker] No previous cleanup job found - first run in %v", initialTickerDuration)
+		}
+	} else {
+		// Cleanup disabled, use default interval for monitoring
+		initialTickerDuration = time.Duration(intervalHours) * time.Hour
+	}
+
 	// Dynamic ticker based on config
-	ticker := time.NewTicker(time.Duration(intervalHours) * time.Hour)
+	ticker := time.NewTicker(initialTickerDuration)
 	defer ticker.Stop()
 
 	// Config check ticker (every 30 seconds)
@@ -47,6 +79,8 @@ func (w *CleanupWorker) Start() {
 			enabled, intervalHours = w.loadConfigFromDatabase()
 			if enabled {
 				w.runCleanup()
+				// Reset ticker after successful cleanup to maintain consistent intervals
+				ticker.Reset(time.Duration(intervalHours) * time.Hour)
 			}
 
 		case <-configCheckTicker.C:
@@ -113,6 +147,32 @@ func (w *CleanupWorker) loadConfigFromDatabase() (bool, int) {
 	}
 
 	return enabled, intervalHours
+}
+
+// getLastCleanupJobTime retrieves the start time of the last cleanup job
+func (w *CleanupWorker) getLastCleanupJobTime() time.Time {
+	ctx := context.Background()
+	db := w.gateway.dbManager.GetDB()
+
+	query := `
+		SELECT start_time
+		FROM data_retention_job_log
+		WHERE job_type = 'cleanup'
+		ORDER BY start_time DESC
+		LIMIT 1
+	`
+
+	var lastJobTime time.Time
+	err := db.QueryRowContext(ctx, query).Scan(&lastJobTime)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return time.Time{} // Zero time if no previous cleanup job
+		}
+		logger.Error("Failed to get last cleanup job time: %v", err)
+		return time.Time{}
+	}
+
+	return lastJobTime
 }
 
 // isDryRunEnabled checks if dry run mode is enabled in configuration
