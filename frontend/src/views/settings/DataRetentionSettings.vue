@@ -687,11 +687,12 @@ const nextCleanupDate = computed(() => {
 const nextCleanupTime = computed(() => {
   if (!nextCleanupDate.value) return 'Not scheduled'
 
-  return nextCleanupDate.value.toLocaleString('en-US', {
+  return nextCleanupDate.value.toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    hour12: false
   })
 })
 
@@ -724,11 +725,12 @@ const lastCleanupTime = computed(() => {
   if (!lastCleanupJob.value?.start_time) return null
 
   const date = new Date(lastCleanupJob.value.start_time)
-  return date.toLocaleString('en-US', {
+  return date.toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    hour12: false
   })
 })
 
@@ -881,12 +883,13 @@ function getStatusClass(status) {
 function formatDate(dateString) {
   if (!dateString) return 'N/A'
   const date = new Date(dateString)
-  return date.toLocaleString('en-US', {
+  return date.toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    hour12: false
   })
 }
 

@@ -96,6 +96,10 @@
                           <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.hourly_days }}d</span>
                         </div>
                       </div>
+                      <div class="mt-2 text-xs border-t border-gray-200 dark:border-gray-700 pt-2">
+                        <span class="text-purple-600 dark:text-purple-400">Event Logs:</span>
+                        <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.non_aggregated_days }}d</span>
+                      </div>
                       <div class="mt-2 flex items-center space-x-4 text-xs">
                         <span class="text-gray-500 dark:text-gray-400">
                           Target: <span class="font-medium text-gray-900 dark:text-white">{{ preset.estimated_size_mb }} MB</span>
@@ -174,6 +178,23 @@
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 0-730 days (0 = disabled)</p>
                 </div>
 
+                <!-- Non-Aggregated Event Logs Retention -->
+                <div class="border-t border-gray-200 dark:border-gray-700 pt-4">
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Event Logs Retention (Non-Aggregated) (days)
+                  </label>
+                  <input
+                    v-model.number="customConfig.non_aggregated_retention_days"
+                    type="number"
+                    min="30"
+                    max="2555"
+                    class="w-full px-3 py-2 border border-purple-300 dark:border-purple-600 rounded-md shadow-sm focus:ring-purple-500 focus:border-purple-500 dark:bg-gray-700 dark:text-white"
+                  />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)
+                  </p>
+                </div>
+
                 <!-- Change Reason -->
                 <div>
                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -249,7 +270,8 @@ const customConfig = ref({
   raw_retention_hours: props.currentConfig?.raw_retention_hours || 12,
   one_min_retention_days: props.currentConfig?.one_min_retention_days || 7,
   five_min_retention_days: props.currentConfig?.five_min_retention_days || 30,
-  hourly_retention_days: props.currentConfig?.hourly_retention_days || 90
+  hourly_retention_days: props.currentConfig?.hourly_retention_days || 90,
+  non_aggregated_retention_days: props.currentConfig?.non_aggregated_retention_days || 730
 })
 const changeReason = ref('')
 const loading = ref(false)
