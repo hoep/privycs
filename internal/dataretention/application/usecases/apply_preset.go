@@ -117,6 +117,12 @@ func (uc *ApplyPresetUseCase) createAndSaveNewConfig(ctx context.Context, input 
 
 	newConfig.ChangeReason = input.ChangeReason
 
+	// Preserve DryRun execution setting from previous config (not part of retention policy)
+	// CleanupEnabled is part of the preset definition (varies by preset)
+	if previousConfig != nil {
+		newConfig.DryRun = previousConfig.DryRun // Preserve dry run mode
+	}
+
 	if err := uc.repo.Create(ctx, newConfig); err != nil {
 		uc.rollbackConfig(ctx, previousConfig, input.UpdatedBy)
 		return nil, fmt.Errorf("failed to save new config: %w", err)
