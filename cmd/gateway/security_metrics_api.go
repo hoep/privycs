@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/dataretention/infrastructure/persistence"
 )
 
 // ============================================================================
@@ -66,6 +67,8 @@ func (g *Gateway) handleGetLatestMetrics(w http.ResponseWriter, r *http.Request)
 }
 
 // handleGetMetricsHistory returns metrics history within a time range
+// Automatically uses adaptive table selection when cleanup is enabled
+// Use ?adaptive=false to force raw tables (for debugging/testing)
 func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -74,6 +77,7 @@ func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request
 	source := r.URL.Query().Get("source")           // Optional: "crowdsec" or "suricata"
 	fromStr := r.URL.Query().Get("from")            // Required: RFC3339 timestamp
 	toStr := r.URL.Query().Get("to")                // Required: RFC3339 timestamp
+	adaptiveParam := r.URL.Query().Get("adaptive")  // Optional: "false" to disable adaptive
 
 	if fromStr == "" || toStr == "" {
 		http.Error(w, "Missing required parameters: from, to", http.StatusBadRequest)
@@ -95,6 +99,18 @@ func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 
+	// Check if adaptive should be used
+	useAdaptive := g.shouldUseAdaptive(ctx, adaptiveParam)
+
+	if useAdaptive {
+		log.Printf("[DEBUG] Using adaptive table selection for agent=%s, from=%s, to=%s",
+			agentID, from.Format(time.RFC3339), to.Format(time.RFC3339))
+		g.handleAdaptiveMetricsHistory(w, r, ctx, agentID, source, from, to)
+		return
+	}
+
+	// Standard behavior - always use raw tables
+	log.Printf("[DEBUG] Using raw tables for agent=%s (adaptive disabled)", agentID)
 	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
 	history, err := repo.GetCommonMetricsHistory(ctx, agentID, source, from, to)
 	if err != nil {
@@ -216,4 +232,87 @@ func (g *Gateway) handleGetBanStatistics(w http.ResponseWriter, r *http.Request)
 		"count":    len(stats),
 		"statistics": stats,
 	})
+}
+
+// ============================================================================
+// ADAPTIVE TABLE SELECTION HANDLERS
+// ============================================================================
+
+// shouldUseAdaptive determines if adaptive table selection should be used
+// Logic:
+// - If adaptive=false explicitly set: return false (force raw tables)
+// - Otherwise: check if cleanup is enabled in retention config
+// - If cleanup enabled: return true (automatic adaptive)
+// - If cleanup disabled: return false (use raw tables)
+func (g *Gateway) shouldUseAdaptive(ctx context.Context, adaptiveParam string) bool {
+	// Explicit opt-out
+	if adaptiveParam == "false" {
+		log.Printf("[DEBUG] Adaptive explicitly disabled via parameter")
+		return false
+	}
+
+	// Check retention config
+	retentionConfigRepo := persistence.NewPostgresRetentionConfigRepository(g.dbManager.GetDB())
+	config, err := retentionConfigRepo.GetActive(ctx)
+	if err != nil {
+		log.Printf("[WARN] Failed to get retention config, defaulting to raw tables: %v", err)
+		return false
+	}
+
+	// If cleanup enabled, use adaptive automatically
+	if config.CleanupEnabled {
+		log.Printf("[DEBUG] Cleanup enabled (dry_run=%v) - using adaptive table selection", config.DryRun)
+		return true
+	}
+
+	log.Printf("[DEBUG] Cleanup disabled - using raw tables")
+	return false
+}
+
+// handleAdaptiveMetricsHistory handles adaptive table selection for metrics history
+func (g *Gateway) handleAdaptiveMetricsHistory(w http.ResponseWriter, r *http.Request, ctx context.Context, agentID, source string, from, to time.Time) {
+	// Create retention config repository
+	retentionConfigRepo := persistence.NewPostgresRetentionConfigRepository(g.dbManager.GetDB())
+
+	// Create adaptive repository
+	adaptiveRepo := NewAdaptiveSecurityMetricsRepository(g.dbManager.GetDB(), retentionConfigRepo)
+
+	// Query with adaptive table selection
+	var agentIDPtr *string
+	if agentID != "" && agentID != "all" {
+		agentIDPtr = &agentID
+	}
+
+	data, selection, err := adaptiveRepo.GetSecurityMetricsCommon(ctx, from, to, agentIDPtr)
+	if err != nil {
+		log.Printf("[ERROR] Adaptive metrics history failed: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Return with metadata
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"agent_id": agentID,
+		"source":   source,
+		"from":     from,
+		"to":       to,
+		"count":    len(data),
+		"metrics":  data,
+		"metadata": map[string]interface{}{
+			"table_name":   selection.TableName,
+			"table_type":   string(selection.TableType),
+			"granularity":  selection.Granularity,
+			"available":    selection.Available,
+			"reason":       selection.Reason,
+		},
+		"time_range": map[string]interface{}{
+			"start":    from,
+			"end":      to,
+			"duration": to.Sub(from).String(),
+		},
+	})
+
+	log.Printf("[INFO] Adaptive metrics history: agent=%s, table=%s, type=%s, rows=%d",
+		agentID, selection.TableName, selection.TableType, len(data))
 }

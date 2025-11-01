@@ -32,27 +32,29 @@ const (
 // - 1-min retention: 3-14 days (for recent analysis)
 // - 5-min retention: 7-90 days (for weekly trends)
 // - Hourly retention: 0-730 days (for long-term analysis)
+// - Non-aggregated retention: 30-2555 days (for event logs and security alerts)
 //
 // COMPLIANCE: GDPR/SOC2/ISO27001
 // - Configurable retention periods meet data minimization requirements
 // - Audit trail maintained via UpdatedBy and UpdatedAt fields
 type RetentionConfig struct {
-	ID                      int64     `json:"id"`
-	Preset                  Preset    `json:"preset"`
-	RawRetentionHours       int       `json:"raw_retention_hours"`
-	OneMinRetentionDays     int       `json:"one_min_retention_days"`
-	FiveMinRetentionDays    int       `json:"five_min_retention_days"`
-	HourlyRetentionDays     int       `json:"hourly_retention_days"`
-	CleanupEnabled          bool      `json:"cleanup_enabled"`
-	CleanupIntervalHours    int       `json:"cleanup_interval_hours"`
-	DryRun                  bool      `json:"dry_run"`
-	Enabled                 bool      `json:"enabled"`
-	CreatedAt               time.Time `json:"created_at"`
-	UpdatedAt               time.Time `json:"updated_at"`
-	UpdatedBy               string    `json:"updated_by"`
-	ChangeReason            string    `json:"change_reason,omitempty"`
-	EstimatedSizeMB         int       `json:"estimated_size_mb,omitempty"`
-	EstimatedSavingsPercent float64   `json:"estimated_savings_percent,omitempty"`
+	ID                          int64     `json:"id"`
+	Preset                      Preset    `json:"preset"`
+	RawRetentionHours           int       `json:"raw_retention_hours"`
+	OneMinRetentionDays         int       `json:"one_min_retention_days"`
+	FiveMinRetentionDays        int       `json:"five_min_retention_days"`
+	HourlyRetentionDays         int       `json:"hourly_retention_days"`
+	NonAggregatedRetentionDays  int       `json:"non_aggregated_retention_days"`
+	CleanupEnabled              bool      `json:"cleanup_enabled"`
+	CleanupIntervalHours        int       `json:"cleanup_interval_hours"`
+	DryRun                      bool      `json:"dry_run"`
+	Enabled                     bool      `json:"enabled"`
+	CreatedAt                   time.Time `json:"created_at"`
+	UpdatedAt                   time.Time `json:"updated_at"`
+	UpdatedBy                   string    `json:"updated_by"`
+	ChangeReason                string    `json:"change_reason,omitempty"`
+	EstimatedSizeMB             int       `json:"estimated_size_mb,omitempty"`
+	EstimatedSavingsPercent     float64   `json:"estimated_savings_percent,omitempty"`
 }
 
 // NewRetentionConfig creates a new retention configuration with validation.
@@ -107,6 +109,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 3
 		rc.FiveMinRetentionDays = 7
 		rc.HourlyRetentionDays = 0
+		rc.NonAggregatedRetentionDays = 30 // 30 days (1 month) for event logs
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 6
 		rc.EstimatedSizeMB = 150
@@ -117,6 +120,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 7
 		rc.FiveMinRetentionDays = 30
 		rc.HourlyRetentionDays = 0
+		rc.NonAggregatedRetentionDays = 90 // 90 days (3 months) aligned with 5-min retention
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 12
 		rc.EstimatedSizeMB = 280
@@ -127,6 +131,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 7
 		rc.FiveMinRetentionDays = 30
 		rc.HourlyRetentionDays = 365
+		rc.NonAggregatedRetentionDays = 365 // 365 days (1 year) for compliance
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 24
 		rc.EstimatedSizeMB = 350
@@ -137,6 +142,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 14
 		rc.FiveMinRetentionDays = 90
 		rc.HourlyRetentionDays = 730
+		rc.NonAggregatedRetentionDays = 730 // 730 days (2 years) aligned with hourly retention
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 24
 		rc.EstimatedSizeMB = 450
@@ -161,6 +167,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 // - 1-min retention: 3-14 days (only for high-frequency tables)
 // - 5-min retention: 7-90 days
 // - Hourly retention: 0-730 days (0 = disabled)
+// - Non-aggregated retention: 30-2555 days (event logs, compliance)
 // - UpdatedBy must be provided
 func (rc *RetentionConfig) Validate() error {
 	// Validate raw retention
@@ -183,6 +190,11 @@ func (rc *RetentionConfig) Validate() error {
 		return errors.New("hourly_retention_days must be between 0 and 730")
 	}
 
+	// Validate non-aggregated retention
+	if rc.NonAggregatedRetentionDays < 30 || rc.NonAggregatedRetentionDays > 2555 {
+		return errors.New("non_aggregated_retention_days must be between 30 and 2555")
+	}
+
 	// Validate audit field
 	if rc.UpdatedBy == "" {
 		return errors.New("updated_by is required")
@@ -199,7 +211,7 @@ func (rc *RetentionConfig) IsPreset(preset Preset) bool {
 // GetRetentionDuration returns the retention duration for a specific tier.
 //
 // Parameters:
-//   - tier: The aggregation tier ("raw", "1min", "5min", "hourly")
+//   - tier: The aggregation tier ("raw", "1min", "5min", "hourly", "non_aggregated")
 //
 // Returns:
 //   - time.Duration: The retention period for the specified tier
@@ -213,6 +225,8 @@ func (rc *RetentionConfig) GetRetentionDuration(tier string) time.Duration {
 		return time.Duration(rc.FiveMinRetentionDays) * 24 * time.Hour
 	case "hourly":
 		return time.Duration(rc.HourlyRetentionDays) * 24 * time.Hour
+	case "non_aggregated":
+		return time.Duration(rc.NonAggregatedRetentionDays) * 24 * time.Hour
 	default:
 		return 0
 	}

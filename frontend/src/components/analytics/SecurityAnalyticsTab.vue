@@ -33,21 +33,25 @@
         </Listbox>
       </div>
 
-      <!-- Time Range Selector -->
-      <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
-        <button
-          v-for="option in timeRangeOptions"
-          :key="option.value"
-          @click="timeRange = option.value; loadMetrics()"
-          :class="[
-            timeRange === option.value
-              ? 'bg-red-600 text-white font-semibold'
-              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-            'px-2.5 py-1.5 text-xs rounded-md transition-all'
-          ]"
-        >
-          {{ option.label }}
-        </button>
+      <!-- Time Range Selector & Adaptive Badge -->
+      <div class="flex items-center gap-4">
+        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+          <button
+            v-for="option in timeRangeOptions"
+            :key="option.value"
+            @click="timeRange = option.value; loadMetrics()"
+            :class="[
+              timeRange === option.value
+                ? 'bg-red-600 text-white font-semibold'
+                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+              'px-2.5 py-1.5 text-xs rounded-md transition-all'
+            ]"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+        <!-- Adaptive Table Badge -->
+        <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
     </div>
 
@@ -226,7 +230,9 @@ import {
   CheckCircleIcon,
   ShieldExclamationIcon
 } from '@heroicons/vue/24/outline'
-import { getLatestMetrics, getMetricsHistory, getBanStatistics } from '@/services/securityMetricsApi'
+import { getLatestMetrics, getBanStatistics } from '@/services/securityMetricsApi'
+import { getAdaptiveSecurityMetricsHistory } from '@/services/adaptiveSecurityMetricsApi'
+import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 
 // Register ECharts components
 use([
@@ -260,6 +266,7 @@ const metricsHistory = ref([])
 const crowdsecHistory = ref([])
 const suricataHistory = ref([])
 const banStatistics = ref([]) // Ban statistics from actual ban tables
+const adaptiveMetadata = ref(null) // Metadata from adaptive table selection
 const isLoading = ref(false)
 
 // Time range options (matching /security analytics style)
@@ -343,6 +350,7 @@ async function loadMetrics() {
     }
 
     // Load metrics for both sources separately + ban statistics
+    // Use adaptive API for history queries to enable intelligent table selection
     const [crowdsecLatest, suricataLatest, crowdsecHistoryData, suricataHistoryData, banStats] = await Promise.all([
       getLatestMetrics(localSelectedAgent.value, 'crowdsec').catch(err => {
         console.error('[loadMetrics] CrowdSec latest error:', err)
@@ -352,19 +360,23 @@ async function loadMetrics() {
         console.error('[loadMetrics] Suricata latest error:', err)
         return null
       }),
-      getMetricsHistory(localSelectedAgent.value, from, to, 'crowdsec').catch(err => {
+      getAdaptiveSecurityMetricsHistory(localSelectedAgent.value, from, to, 'crowdsec').catch(err => {
         console.error('[loadMetrics] CrowdSec history error:', err)
-        return { metrics: [] }
+        return { metrics: [], metadata: null }
       }),
-      getMetricsHistory(localSelectedAgent.value, from, to, 'suricata').catch(err => {
+      getAdaptiveSecurityMetricsHistory(localSelectedAgent.value, from, to, 'suricata').catch(err => {
         console.error('[loadMetrics] Suricata history error:', err)
-        return { metrics: [] }
+        return { metrics: [], metadata: null }
       }),
       getBanStatistics(localSelectedAgent.value, from, to, getBanInterval()).catch(err => {
         console.error('[loadMetrics] Ban statistics error:', err)
         return { statistics: [] }
       })
     ])
+
+    // Store adaptive metadata (use CrowdSec metadata as representative)
+    adaptiveMetadata.value = crowdsecHistoryData.metadata || suricataHistoryData.metadata
+    console.log('[loadMetrics] Adaptive metadata:', adaptiveMetadata.value)
 
     // Store ban statistics
     banStatistics.value = banStats.statistics || []

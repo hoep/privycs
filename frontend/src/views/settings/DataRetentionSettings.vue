@@ -172,29 +172,57 @@
                 </div>
 
                 <!-- Retention Details -->
-                <div class="grid grid-cols-2 gap-4">
-                  <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                    <div class="text-sm text-gray-500 dark:text-gray-400">Raw Data</div>
-                    <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
-                      {{ activeConfig.raw_retention_hours }}h
+                <div class="space-y-4">
+                  <!-- Aggregated Metrics Retention -->
+                  <div>
+                    <div class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Aggregated Metrics Retention
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                      <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                        <div class="text-sm text-gray-500 dark:text-gray-400">Raw Data</div>
+                        <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+                          {{ activeConfig.raw_retention_hours }}h
+                        </div>
+                      </div>
+                      <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                        <div class="text-sm text-gray-500 dark:text-gray-400">1-Minute</div>
+                        <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+                          {{ activeConfig.one_min_retention_days }}d
+                        </div>
+                      </div>
+                      <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                        <div class="text-sm text-gray-500 dark:text-gray-400">5-Minute</div>
+                        <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+                          {{ activeConfig.five_min_retention_days }}d
+                        </div>
+                      </div>
+                      <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                        <div class="text-sm text-gray-500 dark:text-gray-400">Hourly</div>
+                        <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+                          {{ activeConfig.hourly_retention_days }}d
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                    <div class="text-sm text-gray-500 dark:text-gray-400">1-Minute</div>
-                    <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
-                      {{ activeConfig.one_min_retention_days }}d
+
+                  <!-- Non-Aggregated Event Logs Retention -->
+                  <div>
+                    <div class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                      Event Logs Retention (Non-Aggregated)
                     </div>
-                  </div>
-                  <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                    <div class="text-sm text-gray-500 dark:text-gray-400">5-Minute</div>
-                    <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
-                      {{ activeConfig.five_min_retention_days }}d
-                    </div>
-                  </div>
-                  <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                    <div class="text-sm text-gray-500 dark:text-gray-400">Hourly</div>
-                    <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
-                      {{ activeConfig.hourly_retention_days }}d
+                    <div class="border border-purple-200 dark:border-purple-700 rounded-lg p-4 bg-purple-50/30 dark:bg-purple-900/10">
+                      <div class="flex items-center justify-between">
+                        <div>
+                          <div class="text-sm text-gray-500 dark:text-gray-400">Security Alerts & Events</div>
+                          <div class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                            Suricata, CrowdSec, Health Status
+                          </div>
+                        </div>
+                        <div class="text-2xl font-semibold text-purple-900 dark:text-purple-100">
+                          {{ activeConfig.non_aggregated_retention_days || 730 }}d
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>

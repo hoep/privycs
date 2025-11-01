@@ -291,6 +291,31 @@ function renderChart() {
     chartInstance.destroy()
   }
 
+  // Calculate dynamic label thinning based on data points
+  // - Less than 24 points (1 day hourly): show all labels (unit: hour)
+  // - 24-168 points (1-7 days hourly): show day labels, max 10 ticks
+  // - 168-720 points (7-30 days hourly): show day labels, max 15 ticks
+  // - More than 720 points (30+ days): show week labels, max 20 ticks
+  const dataPoints = snapshots.value.length
+  let timeUnit = 'day'
+  let maxTicks = 10
+
+  if (dataPoints < 24) {
+    timeUnit = 'hour'
+    maxTicks = Math.min(dataPoints, 12)
+  } else if (dataPoints < 168) {
+    timeUnit = 'day'
+    maxTicks = 10
+  } else if (dataPoints < 720) {
+    timeUnit = 'day'
+    maxTicks = 15
+  } else {
+    timeUnit = 'week'
+    maxTicks = 20
+  }
+
+  console.log(`Chart config: ${dataPoints} points -> unit=${timeUnit}, maxTicks=${maxTicks}`)
+
   const ctx = chartCanvas.value.getContext('2d')
 
   chartInstance = new Chart(ctx, {
@@ -367,22 +392,27 @@ function renderChart() {
           type: 'time',
           stacked: true,
           time: {
-            unit: 'hour',
+            unit: timeUnit,
             displayFormats: {
               hour: 'dd.MM HH:mm',
-              day: 'dd.MM.yyyy'
+              day: 'dd.MM',
+              week: 'dd.MM'
             },
             tooltipFormat: 'dd.MM.yyyy HH:mm'
           },
           grid: {
-            display: false
+            display: true,
+            color: 'rgba(0, 0, 0, 0.05)'
           },
           ticks: {
             font: {
               size: 11
             },
-            maxRotation: 0,
-            minRotation: 0
+            maxRotation: 45,
+            minRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: maxTicks,
+            source: 'auto'
           }
         },
         y: {

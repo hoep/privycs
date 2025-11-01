@@ -4,6 +4,7 @@ package usecases
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/hoep/privycs/internal/dataretention/domain/entities"
 	"github.com/hoep/privycs/internal/dataretention/domain/repositories"
@@ -36,15 +37,16 @@ func NewUpdateRetentionConfigUseCase(repo repositories.RetentionConfigRepository
 
 // UpdateRetentionConfigInput represents custom retention configuration.
 type UpdateRetentionConfigInput struct {
-	RawRetentionHours      int    `json:"raw_retention_hours"`
-	OneMinRetentionDays    int    `json:"one_min_retention_days"`
-	FiveMinRetentionDays   int    `json:"five_min_retention_days"`
-	HourlyRetentionDays    int    `json:"hourly_retention_days"`
-	CleanupEnabled         bool   `json:"cleanup_enabled"`
-	CleanupIntervalHours   int    `json:"cleanup_interval_hours"`
-	DryRun                 bool   `json:"dry_run"`
-	UpdatedBy              string `json:"updated_by"`
-	ChangeReason           string `json:"change_reason"`
+	RawRetentionHours          int    `json:"raw_retention_hours"`
+	OneMinRetentionDays        int    `json:"one_min_retention_days"`
+	FiveMinRetentionDays       int    `json:"five_min_retention_days"`
+	HourlyRetentionDays        int    `json:"hourly_retention_days"`
+	NonAggregatedRetentionDays int    `json:"non_aggregated_retention_days"`
+	CleanupEnabled             bool   `json:"cleanup_enabled"`
+	CleanupIntervalHours       int    `json:"cleanup_interval_hours"`
+	DryRun                     bool   `json:"dry_run"`
+	UpdatedBy                  string `json:"updated_by"`
+	ChangeReason               string `json:"change_reason"`
 }
 
 // UpdateRetentionConfigOutput represents the update result.
@@ -69,6 +71,12 @@ func (uc *UpdateRetentionConfigUseCase) Execute(ctx context.Context, input *Upda
 	newConfig, err := uc.createAndSaveCustomConfig(ctx, input, previousConfig)
 	if err != nil {
 		return nil, err
+	}
+
+	// Synchronize ALL table configs with the new global policy
+	if err := uc.synchronizeTableConfigs(ctx, input); err != nil {
+		log.Printf("[WARN] Failed to synchronize table configs: %v", err)
+		// Don't fail the whole operation - table configs can be manually fixed
 	}
 
 	return &UpdateRetentionConfigOutput{
@@ -99,18 +107,34 @@ func (uc *UpdateRetentionConfigUseCase) disableCurrentConfig(ctx context.Context
 
 // createAndSaveCustomConfig creates and saves custom configuration with rollback.
 func (uc *UpdateRetentionConfigUseCase) createAndSaveCustomConfig(ctx context.Context, input *UpdateRetentionConfigInput, previousConfig *entities.RetentionConfig) (*entities.RetentionConfig, error) {
+	// Determine if retention periods changed (if not, keep original preset)
+	preset := entities.PresetCustom
+	if previousConfig != nil {
+		retentionChanged := input.RawRetentionHours != previousConfig.RawRetentionHours ||
+			input.OneMinRetentionDays != previousConfig.OneMinRetentionDays ||
+			input.FiveMinRetentionDays != previousConfig.FiveMinRetentionDays ||
+			input.HourlyRetentionDays != previousConfig.HourlyRetentionDays ||
+			input.NonAggregatedRetentionDays != previousConfig.NonAggregatedRetentionDays
+
+		// If only dry_run/cleanup settings changed, keep original preset
+		if !retentionChanged && previousConfig.Preset != entities.PresetCustom {
+			preset = previousConfig.Preset
+		}
+	}
+
 	newConfig := &entities.RetentionConfig{
-		Preset:               entities.PresetCustom,
-		RawRetentionHours:    input.RawRetentionHours,
-		OneMinRetentionDays:  input.OneMinRetentionDays,
-		FiveMinRetentionDays: input.FiveMinRetentionDays,
-		HourlyRetentionDays:  input.HourlyRetentionDays,
-		CleanupEnabled:       input.CleanupEnabled,
-		CleanupIntervalHours: input.CleanupIntervalHours,
-		DryRun:               input.DryRun,
-		Enabled:              true,
-		UpdatedBy:            input.UpdatedBy,
-		ChangeReason:         input.ChangeReason,
+		Preset:                     preset,
+		RawRetentionHours:          input.RawRetentionHours,
+		OneMinRetentionDays:        input.OneMinRetentionDays,
+		FiveMinRetentionDays:       input.FiveMinRetentionDays,
+		HourlyRetentionDays:        input.HourlyRetentionDays,
+		NonAggregatedRetentionDays: input.NonAggregatedRetentionDays,
+		CleanupEnabled:             input.CleanupEnabled,
+		CleanupIntervalHours:       input.CleanupIntervalHours,
+		DryRun:                     input.DryRun,
+		Enabled:                    true,
+		UpdatedBy:                  input.UpdatedBy,
+		ChangeReason:               input.ChangeReason,
 	}
 
 	if err := newConfig.Validate(); err != nil {
@@ -172,6 +196,9 @@ func (uc *UpdateRetentionConfigUseCase) validateRetentionRanges(input *UpdateRet
 	if input.HourlyRetentionDays < 0 || input.HourlyRetentionDays > 730 {
 		return fmt.Errorf("hourly_retention_days must be between 0 and 730")
 	}
+	if input.NonAggregatedRetentionDays < 30 || input.NonAggregatedRetentionDays > 2555 {
+		return fmt.Errorf("non_aggregated_retention_days must be between 30 and 2555")
+	}
 	return nil
 }
 
@@ -189,4 +216,54 @@ func (uc *UpdateRetentionConfigUseCase) estimateStorageSize(input *UpdateRetenti
 	hourlyMB := input.HourlyRetentionDays * 1
 
 	return rawMB + oneMinMB + fiveMinMB + hourlyMB
+}
+
+// synchronizeTableConfigs synchronizes ALL table configs with the global policy.
+//
+// This ensures that when a user updates the global retention policy,
+// ALL tables (peer_traffic_metrics, wireguard_metrics_timeseries, etc.)
+// automatically get the same retention values.
+//
+// CRITICAL: Without this, table configs remain NULL and aggregated data
+// accumulates indefinitely, causing storage bloat.
+//
+// DESIGN RATIONALE:
+// The user wants a SINGLE global retention policy that applies to ALL tables.
+// This method ensures that whenever the global policy is updated, all per-table
+// configs are automatically synchronized to match the global values.
+//
+// This prevents the storage bloat issue where:
+// - dry_run=true prevents raw data deletion
+// - NULL table retention values prevent aggregated data cleanup
+// - Result: continuous accumulation of both raw and aggregated data (6.3 GB overnight!)
+func (uc *UpdateRetentionConfigUseCase) synchronizeTableConfigs(ctx context.Context, input *UpdateRetentionConfigInput) error {
+	query := `
+		UPDATE data_retention_table_config
+		SET
+			raw_retention_hours = $1,
+			one_min_retention_days = $2,
+			five_min_retention_days = $3,
+			hourly_retention_days = $4,
+			updated_at = NOW()
+		WHERE enabled = true
+	`
+
+	db := uc.repo.GetDB()
+	result, err := db.ExecContext(ctx, query,
+		input.RawRetentionHours,
+		input.OneMinRetentionDays,
+		input.FiveMinRetentionDays,
+		input.HourlyRetentionDays,
+	)
+
+	if err != nil {
+		return fmt.Errorf("failed to synchronize table configs: %w", err)
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+
+	log.Printf("[INFO] Synchronized retention config for %d tables: raw=%dh, 1min=%dd, 5min=%dd, hourly=%dd",
+		rowsAffected, input.RawRetentionHours, input.OneMinRetentionDays, input.FiveMinRetentionDays, input.HourlyRetentionDays)
+
+	return nil
 }

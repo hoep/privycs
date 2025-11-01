@@ -167,6 +167,18 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 		log.Printf("[AggregationWorker] System: %d rows in %.2fms", sysRows, sysExecTime)
 	}
 
+	// Server aggregation
+	var srvRows int64
+	var srvStart, srvEnd time.Time
+	var srvExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_server_to_1min()").
+		Scan(&srvRows, &srvStart, &srvEnd, &srvExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Server aggregation failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Server: %d rows in %.2fms", srvRows, srvExecTime)
+	}
+
 	// Peer Traffic aggregation
 	var ptRows int64
 	var ptStart, ptEnd time.Time
@@ -215,8 +227,8 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 		log.Printf("[AggregationWorker] Security Source: %d rows in %.2fms", ssRows, ssExecTime)
 	}
 
-	log.Printf("[AggregationWorker] Timeseries→1min completed: WG=%d, Net=%d, Sys=%d, PT=%d, CS=%d, SC=%d, SS=%d",
-		wgRows, netRows, sysRows, ptRows, csRows, scRows, ssRows)
+	log.Printf("[AggregationWorker] Timeseries→1min completed: WG=%d, Net=%d, Sys=%d, Srv=%d, PT=%d, CS=%d, SC=%d, SS=%d",
+		wgRows, netRows, sysRows, srvRows, ptRows, csRows, scRows, ssRows)
 }
 
 // run1Min5MinAggregations runs all 1min → 5min aggregation functions.
@@ -260,6 +272,18 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 		log.Printf("[AggregationWorker] ERROR: System 1min→5min failed: %v", err)
 	} else {
 		log.Printf("[AggregationWorker] System 1min→5min: %d rows in %.2fms", sysRows, sysExecTime)
+	}
+
+	// Server 1min → 5min
+	var srvRows int64
+	var srvStart, srvEnd time.Time
+	var srvExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_server_1min_to_5min()").
+		Scan(&srvRows, &srvStart, &srvEnd, &srvExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Server 1min→5min failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Server 1min→5min: %d rows in %.2fms", srvRows, srvExecTime)
 	}
 
 	// Peer Traffic 1min → 5min
@@ -310,8 +334,8 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 		log.Printf("[AggregationWorker] Security Source 1min→5min: %d rows in %.2fms", ssRows, ssExecTime)
 	}
 
-	log.Printf("[AggregationWorker] 1min→5min completed: WG=%d, Net=%d, Sys=%d, PT=%d, CS=%d, SC=%d, SS=%d",
-		wgRows, netRows, sysRows, ptRows, csRows, scRows, ssRows)
+	log.Printf("[AggregationWorker] 1min→5min completed: WG=%d, Net=%d, Sys=%d, Srv=%d, PT=%d, CS=%d, SC=%d, SS=%d",
+		wgRows, netRows, sysRows, srvRows, ptRows, csRows, scRows, ssRows)
 }
 
 // run5MinHourlyAggregations runs all 5min → hourly aggregation functions.
@@ -355,6 +379,18 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 		log.Printf("[AggregationWorker] ERROR: System 5min→hourly failed: %v", err)
 	} else {
 		log.Printf("[AggregationWorker] System 5min→hourly: %d rows in %.2fms", sysRows, sysExecTime)
+	}
+
+	// Server 5min → hourly
+	var srvRows int64
+	var srvStart, srvEnd time.Time
+	var srvExecTime float64
+	err = db.QueryRowContext(ctx, "SELECT * FROM aggregate_server_5min_to_hourly()").
+		Scan(&srvRows, &srvStart, &srvEnd, &srvExecTime)
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Server 5min→hourly failed: %v", err)
+	} else {
+		log.Printf("[AggregationWorker] Server 5min→hourly: %d rows in %.2fms", srvRows, srvExecTime)
 	}
 
 	// Peer Traffic 5min → hourly
@@ -405,6 +441,6 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 		log.Printf("[AggregationWorker] Security Source 5min→hourly: %d rows in %.2fms", ssRows, ssExecTime)
 	}
 
-	log.Printf("[AggregationWorker] 5min→hourly completed: WG=%d, Net=%d, Sys=%d, PT=%d, CS=%d, SC=%d, SS=%d",
-		wgRows, netRows, sysRows, ptRows, csRows, scRows, ssRows)
+	log.Printf("[AggregationWorker] 5min→hourly completed: WG=%d, Net=%d, Sys=%d, Srv=%d, PT=%d, CS=%d, SC=%d, SS=%d",
+		wgRows, netRows, sysRows, srvRows, ptRows, csRows, scRows, ssRows)
 }

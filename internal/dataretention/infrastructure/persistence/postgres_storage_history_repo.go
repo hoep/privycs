@@ -85,7 +85,7 @@ func (r *PostgresStorageHistoryRepository) GetTrend(ctx context.Context, startDa
 		       COALESCE(active_config, '{}'), created_at
 		FROM data_retention_storage_history
 		WHERE snapshot_date >= $1 AND snapshot_date <= $2
-		ORDER BY snapshot_date ASC
+		ORDER BY created_at ASC
 	`
 
 	return r.scanSnapshots(r.db.QueryContext(ctx, query, startDate, endDate))
