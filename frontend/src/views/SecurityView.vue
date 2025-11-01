@@ -679,7 +679,7 @@
             <!-- Header with Filters -->
             <div class="mb-4 flex items-center justify-between">
               <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider">
-                Alert Statistics ({{ selectedTimeRangeIntrusion === '1h' ? 'Last 1 Hour' : selectedTimeRangeIntrusion === '1d' ? 'Last 24 Hours' : selectedTimeRangeIntrusion === '1w' ? 'Last 7 Days' : selectedTimeRangeIntrusion === '1m' ? 'Last 30 Days' : 'Last Year' }})
+                Alert Statistics ({{ selectedTimeRangeIntrusion === '1h' ? 'Last 1 Hour' : selectedTimeRangeIntrusion === '1d' ? 'Last 24 Hours' : selectedTimeRangeIntrusion === '1W' ? 'Last 7 Days' : selectedTimeRangeIntrusion === '1M' ? 'Last 30 Days' : 'Last Year' }})
               </h3>
 
               <!-- Filters: Severity + Time Range -->
@@ -1952,21 +1952,11 @@ const selectedCategorySource = ref('consolidated')
 const topCategories = ref([])
 const isLoadingCategories = ref(false)
 
-// Filtered Suricata alerts based on selected severities AND time range
+// Filtered Suricata alerts based on selected severities (time range handled by backend API)
 const filteredSuricataAlerts = computed(() => {
-  const now = new Date()
-  const timeRangeMs = getTimeRangeMs(selectedTimeRangeIntrusion.value)
-
+  // Backend now handles time filtering via API parameter
+  // Only apply severity filter client-side
   return suricataAlerts.value.filter(alert => {
-    // Time filter
-    if (alert.timestamp) {
-      const alertTime = new Date(alert.timestamp)
-      const timeDiff = now - alertTime
-      if (timeDiff > timeRangeMs) {
-        return false
-      }
-    }
-
     // Severity filter
     if (selectedSeverities.value.length > 0) {
       const severity = alert.severity?.toLowerCase() || 'unknown'
@@ -2001,20 +1991,9 @@ const computedSuricataStats = computed(() => {
     total_alerts: 0
   }
 
-  // Count alerts by severity from ALL alerts (time-filtered, before severity filter)
-  const now = new Date()
-  const timeRangeMs = getTimeRangeMs(selectedTimeRangeIntrusion.value)
-
+  // Count alerts by severity from ALL loaded alerts
+  // Backend already filtered by time range, so no client-side time filtering needed
   suricataAlerts.value.forEach(alert => {
-    // Time filter only
-    if (alert.timestamp) {
-      const alertTime = new Date(alert.timestamp)
-      const timeDiff = now - alertTime
-      if (timeDiff > timeRangeMs) {
-        return // Skip alerts outside time range
-      }
-    }
-
     const severity = alert.severity?.toLowerCase() || 'unknown'
     if (severity === 'critical') stats.alerts_critical++
     else if (severity === 'high') stats.alerts_high++
@@ -2167,6 +2146,20 @@ const getTimeRangeMs = (range: string): number => {
     '1y': 365 * 24 * 60 * 60 * 1000
   }
   return ranges[range] || ranges['1d']
+}
+
+// Helper: Map frontend time range values to backend API values
+// Backend API expects: 1h, 24h, 7d, 30d
+// Frontend uses: 1h, 1d, 1W, 1M, 1Y
+const mapTimeRangeToAPI = (range: string): string => {
+  const mapping = {
+    '1h': '1h',
+    '1d': '24h',
+    '1W': '7d',
+    '1M': '30d',
+    '1Y': '30d'  // Backend max is 30d for Suricata alerts
+  }
+  return mapping[range] || '24h'
 }
 
 const manualBans = computed(() => {
@@ -2551,8 +2544,9 @@ const loadSuricataData = async () => {
     const apiUrl = import.meta.env.VITE_API_URL || window.location.origin
 
     // Use Web Worker for background loading (non-blocking)
-    console.log('[SecurityView] Loading Suricata alerts via Web Worker for', agents.value.length, 'agents')
-    await loadSuricataAlertsForAgents(agents.value, token, apiUrl, 0)
+    const apiTimeRange = mapTimeRangeToAPI(selectedTimeRangeIntrusion.value)
+    console.log('[SecurityView] Loading Suricata alerts via Web Worker for', agents.value.length, 'agents', 'with time range:', selectedTimeRangeIntrusion.value, '(API:', apiTimeRange + ')')
+    await loadSuricataAlertsForAgents(agents.value, token, apiUrl, 0, apiTimeRange)
 
     // Web Worker populates workerSuricataAlerts - copy to local suricataAlerts
     // Add agent_name to each alert for display
@@ -2952,6 +2946,12 @@ watch(selectedCategorySource, async () => {
 // Watch selectedTimeRange and recalculate top scenarios
 watch(selectedTimeRange, () => {
   calculateTopScenarios([]) // Recalculate top scenarios when time range changes
+})
+
+// Watch selectedTimeRangeIntrusion and reload Suricata alerts when it changes
+watch(selectedTimeRangeIntrusion, async () => {
+  console.log('[SecurityView] Time range changed to:', selectedTimeRangeIntrusion.value)
+  await loadSuricataData()
 })
 
 // Computed properties for history stats

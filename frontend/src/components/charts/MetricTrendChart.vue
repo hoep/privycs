@@ -76,7 +76,7 @@ const generateTimeLabels = (points: number) => {
   const now = new Date()
   for (let i = points - 1; i >= 0; i--) {
     const time = new Date(now.getTime() - i * 5000) // 5 second intervals
-    labels.push(time.toLocaleTimeString('en-US', {
+    labels.push(time.toLocaleTimeString(undefined, {
       hour12: false,
       hour: '2-digit',
       minute: '2-digit',

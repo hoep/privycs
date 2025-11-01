@@ -96,7 +96,7 @@ export function useAlertLoader() {
   /**
    * Load Suricata alerts for multiple agents in parallel
    */
-  const loadSuricataAlertsForAgents = async (agents, token, apiUrl, limit = 0) => {
+  const loadSuricataAlertsForAgents = async (agents, token, apiUrl, limit = 0, timeRange = '1d') => {
     initWorker()
     isLoading.value = true
     suricataAlerts.value = [] // Reset
@@ -109,7 +109,8 @@ export function useAlertLoader() {
           agentId: agent.id,
           token,
           apiUrl,
-          limit
+          limit,
+          timeRange
         }
       })
     })

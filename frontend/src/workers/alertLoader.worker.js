@@ -43,14 +43,14 @@ self.onmessage = async function(e) {
 /**
  * Load Suricata alerts for an agent
  */
-async function loadSuricataAlerts({ agentId, token, apiUrl, limit = 0 }) {
+async function loadSuricataAlerts({ agentId, token, apiUrl, limit = 0, timeRange = '1d' }) {
   try {
     self.postMessage({
       type: 'LOADING',
       message: `Loading Suricata alerts for ${agentId}...`
     })
 
-    const url = `${apiUrl}/api/v1/admin/suricata/alerts?agent_id=${agentId}&limit=${limit}`
+    const url = `${apiUrl}/api/v1/admin/suricata/alerts?agent_id=${agentId}&limit=${limit}&time_range=${timeRange}`
     const response = await fetch(url, {
       headers: {
         'Authorization': `Bearer ${token}`,

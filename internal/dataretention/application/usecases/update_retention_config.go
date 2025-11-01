@@ -41,6 +41,7 @@ type UpdateRetentionConfigInput struct {
 	OneMinRetentionDays        int    `json:"one_min_retention_days"`
 	FiveMinRetentionDays       int    `json:"five_min_retention_days"`
 	HourlyRetentionDays        int    `json:"hourly_retention_days"`
+	DailyRetentionDays         int    `json:"daily_retention_days"`
 	NonAggregatedRetentionDays int    `json:"non_aggregated_retention_days"`
 	CleanupEnabled             bool   `json:"cleanup_enabled"`
 	CleanupIntervalHours       int    `json:"cleanup_interval_hours"`
@@ -114,6 +115,7 @@ func (uc *UpdateRetentionConfigUseCase) createAndSaveCustomConfig(ctx context.Co
 			input.OneMinRetentionDays != previousConfig.OneMinRetentionDays ||
 			input.FiveMinRetentionDays != previousConfig.FiveMinRetentionDays ||
 			input.HourlyRetentionDays != previousConfig.HourlyRetentionDays ||
+			input.DailyRetentionDays != previousConfig.DailyRetentionDays ||
 			input.NonAggregatedRetentionDays != previousConfig.NonAggregatedRetentionDays
 
 		// If only dry_run/cleanup settings changed, keep original preset
@@ -128,6 +130,7 @@ func (uc *UpdateRetentionConfigUseCase) createAndSaveCustomConfig(ctx context.Co
 		OneMinRetentionDays:        input.OneMinRetentionDays,
 		FiveMinRetentionDays:       input.FiveMinRetentionDays,
 		HourlyRetentionDays:        input.HourlyRetentionDays,
+		DailyRetentionDays:         input.DailyRetentionDays,
 		NonAggregatedRetentionDays: input.NonAggregatedRetentionDays,
 		CleanupEnabled:             input.CleanupEnabled,
 		CleanupIntervalHours:       input.CleanupIntervalHours,

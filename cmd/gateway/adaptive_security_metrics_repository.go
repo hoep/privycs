@@ -45,18 +45,19 @@ type SecurityMetricsCommonResult struct {
 	CollectionDurationMs   int64     `json:"collection_duration_ms"`
 }
 
-// GetSecurityMetricsCommon retrieves common security metrics with HYBRID adaptive table selection.
+// GetSecurityMetricsCommon retrieves common security metrics with adaptive table selection.
 //
-// HYBRID APPROACH:
-// - Ban/Firewall metrics (alerts_generated, active_threats, block_decisions_total) → use adaptive selection (aggregated tables available)
-// - Event processing/resource metrics (events_processed_*, memory, cpu) → always use raw tables (only available in raw)
+// ADAPTIVE APPROACH:
+// - ALL metrics (alerts_generated, active_threats, events_processed_*, memory, cpu) are available in aggregated tables
+// - Automatically selects optimal table (raw, 1min, 5min, hourly) based on time range and retention config
 //
-// This ensures we only use aggregated tables when they actually contain the requested metrics.
+// This ensures optimal query performance by using aggregated data when available.
 func (r *AdaptiveSecurityMetricsRepository) GetSecurityMetricsCommon(
 	ctx context.Context,
 	startTime time.Time,
 	endTime time.Time,
 	agentID *string,
+	source *string,
 ) ([]SecurityMetricsCommonResult, *services.TableSelection, error) {
 	// Select optimal table for ban/firewall metrics (these exist in aggregated tables)
 	selection, err := r.tableSelector.SelectOptimalTable(ctx, "security_metrics_common", startTime, endTime)
@@ -69,21 +70,21 @@ func (r *AdaptiveSecurityMetricsRepository) GetSecurityMetricsCommon(
 		return []SecurityMetricsCommonResult{}, selection, nil
 	}
 
-	log.Printf("[DEBUG] HYBRID APPROACH - Ban metrics from: %s (type: %s), Event metrics from: raw tables", selection.TableName, selection.TableType)
+	log.Printf("[DEBUG] Query from: %s (type: %s)", selection.TableName, selection.TableType)
 
 	var results []SecurityMetricsCommonResult
 
 	if selection.TableType == services.TableTypeRaw {
-		// RAW tables have ALL metrics - single query
-		results, err = r.queryRawMetrics(ctx, startTime, endTime, agentID)
+		// RAW table - query with 'timestamp' column
+		results, err = r.queryRawMetrics(ctx, startTime, endTime, agentID, source)
 		if err != nil {
 			return nil, selection, fmt.Errorf("raw metrics query failed: %w", err)
 		}
 	} else {
-		// AGGREGATED tables - HYBRID approach: combine ban metrics from aggregated + event metrics from raw
-		results, err = r.queryHybridMetrics(ctx, startTime, endTime, agentID, selection)
+		// AGGREGATED table - query with 'time' column
+		results, err = r.queryAggregatedMetrics(ctx, startTime, endTime, agentID, source, selection)
 		if err != nil {
-			return nil, selection, fmt.Errorf("hybrid metrics query failed: %w", err)
+			return nil, selection, fmt.Errorf("aggregated metrics query failed: %w", err)
 		}
 	}
 
@@ -93,21 +94,23 @@ func (r *AdaptiveSecurityMetricsRepository) GetSecurityMetricsCommon(
 }
 
 // queryRawMetrics queries all metrics from raw tables (all metrics available)
+// Returns CUMULATIVE values - frontend will calculate deltas
 func (r *AdaptiveSecurityMetricsRepository) queryRawMetrics(
 	ctx context.Context,
 	startTime time.Time,
 	endTime time.Time,
 	agentID *string,
+	source *string,
 ) ([]SecurityMetricsCommonResult, error) {
 	query := `
 		SELECT
 			date_trunc('minute', timestamp) as timestamp,
-			SUM(alerts_generated) as alerts_generated,
-			SUM(active_threats) as active_threats,
-			SUM(block_decisions_total) as block_decisions_total,
-			SUM(events_processed_total) as events_processed_total,
-			SUM(events_processed_ok) as events_processed_ok,
-			SUM(events_processed_failed) as events_processed_failed,
+			MAX(alerts_generated) - MIN(alerts_generated) as alerts_generated,
+			MAX(active_threats) as active_threats,
+			MAX(block_decisions_total) - MIN(block_decisions_total) as block_decisions_total,
+			MAX(events_processed_total) - MIN(events_processed_total) as events_processed_total,
+			MAX(events_processed_ok) - MIN(events_processed_ok) as events_processed_ok,
+			MAX(events_processed_failed) - MIN(events_processed_failed) as events_processed_failed,
 			AVG(processing_success_rate) as processing_success_rate,
 			AVG(memory_usage_mb) as memory_usage_mb,
 			AVG(cpu_usage_percent) as cpu_usage_percent,
@@ -115,19 +118,23 @@ func (r *AdaptiveSecurityMetricsRepository) queryRawMetrics(
 		FROM security_metrics_common
 		WHERE timestamp >= $1 AND timestamp <= $2`
 
+	params := []interface{}{startTime, endTime}
+	paramIdx := 3
+
 	if agentID != nil {
-		query += " AND agent_id = $3"
+		query += fmt.Sprintf(" AND agent_id = $%d", paramIdx)
+		params = append(params, *agentID)
+		paramIdx++
 	}
 
-	query += " GROUP BY timestamp ORDER BY timestamp ASC"
-
-	var rows *sql.Rows
-	var err error
-	if agentID != nil {
-		rows, err = r.db.QueryContext(ctx, query, startTime, endTime, *agentID)
-	} else {
-		rows, err = r.db.QueryContext(ctx, query, startTime, endTime)
+	if source != nil {
+		query += fmt.Sprintf(" AND source = $%d", paramIdx)
+		params = append(params, *source)
 	}
+
+	query += " GROUP BY date_trunc('minute', timestamp) ORDER BY timestamp ASC"
+
+	rows, err := r.db.QueryContext(ctx, query, params...)
 
 	if err != nil {
 		return nil, fmt.Errorf("query execution failed: %w", err)
@@ -137,160 +144,59 @@ func (r *AdaptiveSecurityMetricsRepository) queryRawMetrics(
 	return r.scanMetricsRows(rows)
 }
 
-// queryHybridMetrics combines ban metrics from aggregated tables + event metrics from raw tables
-func (r *AdaptiveSecurityMetricsRepository) queryHybridMetrics(
+// queryAggregatedMetrics queries all metrics from aggregated tables (all metrics available)
+// Returns CUMULATIVE values - frontend will calculate deltas
+func (r *AdaptiveSecurityMetricsRepository) queryAggregatedMetrics(
 	ctx context.Context,
 	startTime time.Time,
 	endTime time.Time,
 	agentID *string,
+	source *string,
 	selection *services.TableSelection,
 ) ([]SecurityMetricsCommonResult, error) {
-	// Query 1: Ban/firewall metrics from AGGREGATED table
-	banQuery := fmt.Sprintf(`
+	// ALL metrics available in aggregated tables with same field names as raw tables
+	// IMPORTANT: Aggregated tables already contain deltas (MAX-MIN per aggregation period)
+	// For single-row-per-bucket tables, just select the values directly
+	query := fmt.Sprintf(`
 		SELECT
 			time as timestamp,
-			CAST(SUM(total_bans_avg * sample_count) / NULLIF(SUM(sample_count), 0) AS BIGINT) as alerts_generated,
-			CAST(SUM(active_bans_avg * sample_count) / NULLIF(SUM(sample_count), 0) AS BIGINT) as active_threats,
-			SUM(blocked_packets_sum) as block_decisions_total
+			alerts_generated,
+			active_threats,
+			block_decisions_total,
+			events_processed_total,
+			events_processed_ok,
+			events_processed_failed,
+			processing_success_rate,
+			memory_usage_mb,
+			cpu_usage_percent,
+			collection_duration_ms
 		FROM %s
 		WHERE time >= $1 AND time <= $2`, selection.TableName)
 
-	if agentID != nil {
-		banQuery += " AND server_id = $3"
-	}
-
-	banQuery += " GROUP BY time ORDER BY time ASC"
-
-	// Query 2: Event processing/resource metrics from RAW table
-	eventQuery := `
-		SELECT
-			date_trunc('minute', timestamp) as timestamp,
-			SUM(events_processed_total) as events_processed_total,
-			SUM(events_processed_ok) as events_processed_ok,
-			SUM(events_processed_failed) as events_processed_failed,
-			AVG(processing_success_rate) as processing_success_rate,
-			AVG(memory_usage_mb) as memory_usage_mb,
-			AVG(cpu_usage_percent) as cpu_usage_percent,
-			AVG(collection_duration_ms) as collection_duration_ms
-		FROM security_metrics_common
-		WHERE timestamp >= $1 AND timestamp <= $2`
+	params := []interface{}{startTime, endTime}
+	paramIdx := 3
 
 	if agentID != nil {
-		eventQuery += " AND agent_id = $3"
+		query += fmt.Sprintf(" AND agent_id = $%d", paramIdx)
+		params = append(params, *agentID)
+		paramIdx++
 	}
 
-	eventQuery += " GROUP BY timestamp ORDER BY timestamp ASC"
-
-	// Execute both queries
-	var banRows, eventRows *sql.Rows
-	var err error
-
-	if agentID != nil {
-		banRows, err = r.db.QueryContext(ctx, banQuery, startTime, endTime, *agentID)
-	} else {
-		banRows, err = r.db.QueryContext(ctx, banQuery, startTime, endTime)
+	if source != nil {
+		query += fmt.Sprintf(" AND source = $%d", paramIdx)
+		params = append(params, *source)
 	}
+
+	query += " ORDER BY time ASC"
+
+	rows, err := r.db.QueryContext(ctx, query, params...)
+
 	if err != nil {
-		return nil, fmt.Errorf("ban metrics query failed: %w", err)
+		return nil, fmt.Errorf("query execution failed: %w", err)
 	}
-	defer banRows.Close()
+	defer rows.Close()
 
-	if agentID != nil {
-		eventRows, err = r.db.QueryContext(ctx, eventQuery, startTime, endTime, *agentID)
-	} else {
-		eventRows, err = r.db.QueryContext(ctx, eventQuery, startTime, endTime)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("event metrics query failed: %w", err)
-	}
-	defer eventRows.Close()
-
-	// Parse ban metrics
-	banMetrics := make(map[time.Time]*SecurityMetricsCommonResult)
-	for banRows.Next() {
-		var timestamp time.Time
-		var alertsGenerated, activeThreats, blockDecisions sql.NullInt64
-
-		err := banRows.Scan(&timestamp, &alertsGenerated, &activeThreats, &blockDecisions)
-		if err != nil {
-			return nil, fmt.Errorf("ban row scan failed: %w", err)
-		}
-
-		result := &SecurityMetricsCommonResult{Timestamp: timestamp}
-		if alertsGenerated.Valid {
-			result.AlertsGenerated = alertsGenerated.Int64
-		}
-		if activeThreats.Valid {
-			result.ActiveThreats = activeThreats.Int64
-		}
-		if blockDecisions.Valid {
-			result.BlockDecisionsTotal = blockDecisions.Int64
-		}
-
-		banMetrics[timestamp] = result
-	}
-
-	// Parse event metrics and merge with ban metrics
-	for eventRows.Next() {
-		var timestamp time.Time
-		var eventsTotal, eventsOk, eventsFailed sql.NullInt64
-		var successRate, memoryMb, cpuPercent, durationMs sql.NullFloat64
-
-		err := eventRows.Scan(&timestamp, &eventsTotal, &eventsOk, &eventsFailed, &successRate, &memoryMb, &cpuPercent, &durationMs)
-		if err != nil {
-			return nil, fmt.Errorf("event row scan failed: %w", err)
-		}
-
-		// Get or create result for this timestamp
-		result, exists := banMetrics[timestamp]
-		if !exists {
-			result = &SecurityMetricsCommonResult{Timestamp: timestamp}
-			banMetrics[timestamp] = result
-		}
-
-		// Add event metrics
-		if eventsTotal.Valid {
-			result.EventsProcessedTotal = eventsTotal.Int64
-		}
-		if eventsOk.Valid {
-			result.EventsProcessedOk = eventsOk.Int64
-		}
-		if eventsFailed.Valid {
-			result.EventsProcessedFailed = eventsFailed.Int64
-		}
-		if successRate.Valid {
-			result.ProcessingSuccessRate = successRate.Float64
-		}
-		if memoryMb.Valid {
-			result.MemoryUsageMb = int64(memoryMb.Float64)
-		}
-		if cpuPercent.Valid {
-			result.CpuUsagePercent = cpuPercent.Float64
-		}
-		if durationMs.Valid {
-			result.CollectionDurationMs = int64(durationMs.Float64)
-		}
-	}
-
-	// Convert map to sorted slice
-	var results []SecurityMetricsCommonResult
-	for _, result := range banMetrics {
-		results = append(results, *result)
-	}
-
-	// Sort by timestamp
-	// (Simple bubble sort since we expect small datasets)
-	for i := 0; i < len(results)-1; i++ {
-		for j := i + 1; j < len(results); j++ {
-			if results[i].Timestamp.After(results[j].Timestamp) {
-				results[i], results[j] = results[j], results[i]
-			}
-		}
-	}
-
-	log.Printf("[DEBUG] Hybrid query merged %d ban datapoints with event metrics", len(results))
-
-	return results, nil
+	return r.scanMetricsRows(rows)
 }
 
 // scanMetricsRows scans result rows into SecurityMetricsCommonResult structs

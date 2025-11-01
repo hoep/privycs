@@ -44,6 +44,7 @@ type RetentionConfig struct {
 	OneMinRetentionDays         int       `json:"one_min_retention_days"`
 	FiveMinRetentionDays        int       `json:"five_min_retention_days"`
 	HourlyRetentionDays         int       `json:"hourly_retention_days"`
+	DailyRetentionDays          int       `json:"daily_retention_days"`
 	NonAggregatedRetentionDays  int       `json:"non_aggregated_retention_days"`
 	CleanupEnabled              bool      `json:"cleanup_enabled"`
 	CleanupIntervalHours        int       `json:"cleanup_interval_hours"`
@@ -109,6 +110,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 3
 		rc.FiveMinRetentionDays = 7
 		rc.HourlyRetentionDays = 0
+		rc.DailyRetentionDays = 0
 		rc.NonAggregatedRetentionDays = 30 // 30 days (1 month) for event logs
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 6
@@ -121,6 +123,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 7
 		rc.FiveMinRetentionDays = 30
 		rc.HourlyRetentionDays = 0
+		rc.DailyRetentionDays = 0
 		rc.NonAggregatedRetentionDays = 90 // 90 days (3 months) aligned with 5-min retention
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 12
@@ -133,6 +136,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 7
 		rc.FiveMinRetentionDays = 30
 		rc.HourlyRetentionDays = 365
+		rc.DailyRetentionDays = 730
 		rc.NonAggregatedRetentionDays = 365 // 365 days (1 year) for compliance
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 24
@@ -145,6 +149,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 		rc.OneMinRetentionDays = 14
 		rc.FiveMinRetentionDays = 90
 		rc.HourlyRetentionDays = 730
+		rc.DailyRetentionDays = 1825 // 5 years for long-term historical analysis
 		rc.NonAggregatedRetentionDays = 730 // 730 days (2 years) aligned with hourly retention
 		rc.CleanupEnabled = true
 		rc.CleanupIntervalHours = 24
@@ -171,6 +176,7 @@ func (rc *RetentionConfig) ApplyPreset(preset Preset) error {
 // - 1-min retention: 3-14 days (only for high-frequency tables)
 // - 5-min retention: 7-90 days
 // - Hourly retention: 0-730 days (0 = disabled)
+// - Daily retention: 0-1825 days (0 = disabled, 5 years max)
 // - Non-aggregated retention: 30-2555 days (event logs, compliance)
 // - UpdatedBy must be provided
 func (rc *RetentionConfig) Validate() error {
@@ -194,6 +200,11 @@ func (rc *RetentionConfig) Validate() error {
 		return errors.New("hourly_retention_days must be between 0 and 730")
 	}
 
+	// Validate daily retention
+	if rc.DailyRetentionDays < 0 || rc.DailyRetentionDays > 1825 {
+		return errors.New("daily_retention_days must be between 0 and 1825")
+	}
+
 	// Validate non-aggregated retention
 	if rc.NonAggregatedRetentionDays < 30 || rc.NonAggregatedRetentionDays > 2555 {
 		return errors.New("non_aggregated_retention_days must be between 30 and 2555")
@@ -215,7 +226,7 @@ func (rc *RetentionConfig) IsPreset(preset Preset) bool {
 // GetRetentionDuration returns the retention duration for a specific tier.
 //
 // Parameters:
-//   - tier: The aggregation tier ("raw", "1min", "5min", "hourly", "non_aggregated")
+//   - tier: The aggregation tier ("raw", "1min", "5min", "hourly", "daily", "non_aggregated")
 //
 // Returns:
 //   - time.Duration: The retention period for the specified tier
@@ -229,6 +240,8 @@ func (rc *RetentionConfig) GetRetentionDuration(tier string) time.Duration {
 		return time.Duration(rc.FiveMinRetentionDays) * 24 * time.Hour
 	case "hourly":
 		return time.Duration(rc.HourlyRetentionDays) * 24 * time.Hour
+	case "daily":
+		return time.Duration(rc.DailyRetentionDays) * 24 * time.Hour
 	case "non_aggregated":
 		return time.Duration(rc.NonAggregatedRetentionDays) * 24 * time.Hour
 	default:

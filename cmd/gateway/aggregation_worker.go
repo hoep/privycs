@@ -44,6 +44,10 @@ func (w *AggregationWorker) Start() {
 	tickerHourly := time.NewTicker(time.Duration(intervals[2]) * time.Minute)
 	defer tickerHourly.Stop()
 
+	// Ticker for hourly → daily (runs once per day at midnight)
+	tickerDaily := time.NewTicker(24 * time.Hour)
+	defer tickerDaily.Stop()
+
 	// Ticker to check config changes (every 30 seconds)
 	configCheckTicker := time.NewTicker(30 * time.Second)
 	defer configCheckTicker.Stop()
@@ -63,6 +67,11 @@ func (w *AggregationWorker) Start() {
 		case <-tickerHourly.C:
 			if enabled, _ = w.loadConfigFromDatabase(); enabled {
 				w.run5MinHourlyAggregations()
+			}
+
+		case <-tickerDaily.C:
+			if enabled, _ = w.loadConfigFromDatabase(); enabled {
+				w.runHourlyDailyAggregations()
 			}
 
 		case <-configCheckTicker.C:
@@ -443,4 +452,21 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 
 	log.Printf("[AggregationWorker] 5min→hourly completed: WG=%d, Net=%d, Sys=%d, Srv=%d, PT=%d, CS=%d, SC=%d, SS=%d",
 		wgRows, netRows, sysRows, srvRows, ptRows, csRows, scRows, ssRows)
+}
+
+// runHourlyDailyAggregations runs all hourly → daily aggregation functions.
+func (w *AggregationWorker) runHourlyDailyAggregations() {
+	ctx := context.Background()
+	db := w.gateway.dbManager.GetDB()
+
+	log.Println("[AggregationWorker] Running hourly → daily aggregations...")
+
+	// Call the aggregate_all_metrics_to_daily() function which handles all metrics types
+	_, err := db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: Daily aggregation failed: %v", err)
+		return
+	}
+
+	log.Println("[AggregationWorker] Daily aggregation completed successfully for all metrics types")
 }

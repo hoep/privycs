@@ -283,7 +283,12 @@ func (g *Gateway) handleAdaptiveMetricsHistory(w http.ResponseWriter, r *http.Re
 		agentIDPtr = &agentID
 	}
 
-	data, selection, err := adaptiveRepo.GetSecurityMetricsCommon(ctx, from, to, agentIDPtr)
+	var sourcePtr *string
+	if source != "" {
+		sourcePtr = &source
+	}
+
+	data, selection, err := adaptiveRepo.GetSecurityMetricsCommon(ctx, from, to, agentIDPtr, sourcePtr)
 	if err != nil {
 		log.Printf("[ERROR] Adaptive metrics history failed: %v", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)

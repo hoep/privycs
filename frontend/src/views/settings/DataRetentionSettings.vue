@@ -178,7 +178,7 @@
                     <div class="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Aggregated Metrics Retention
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-3 gap-4">
                       <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
                         <div class="text-sm text-gray-500 dark:text-gray-400">Raw Data</div>
                         <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
@@ -201,6 +201,12 @@
                         <div class="text-sm text-gray-500 dark:text-gray-400">Hourly</div>
                         <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
                           {{ activeConfig.hourly_retention_days }}d
+                        </div>
+                      </div>
+                      <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+                        <div class="text-sm text-gray-500 dark:text-gray-400">Daily</div>
+                        <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+                          {{ activeConfig.daily_retention_days || 0 }}d
                         </div>
                       </div>
                     </div>
@@ -923,6 +929,7 @@ async function toggleCleanup() {
       one_min_retention_days: activeConfig.value.one_min_retention_days,
       five_min_retention_days: activeConfig.value.five_min_retention_days,
       hourly_retention_days: activeConfig.value.hourly_retention_days,
+      daily_retention_days: activeConfig.value.daily_retention_days || 730,
       non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days || 730,
       cleanup_enabled: newValue,
       cleanup_interval_hours: cleanupIntervalHours.value || 6,
@@ -961,6 +968,7 @@ async function updateCleanupInterval() {
       one_min_retention_days: activeConfig.value.one_min_retention_days,
       five_min_retention_days: activeConfig.value.five_min_retention_days,
       hourly_retention_days: activeConfig.value.hourly_retention_days,
+      daily_retention_days: activeConfig.value.daily_retention_days || 730,
       non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days || 730,
       cleanup_enabled: activeConfig.value.cleanup_enabled,
       cleanup_interval_hours: cleanupIntervalHours.value,
@@ -998,6 +1006,7 @@ async function toggleDryRun() {
       one_min_retention_days: activeConfig.value.one_min_retention_days,
       five_min_retention_days: activeConfig.value.five_min_retention_days,
       hourly_retention_days: activeConfig.value.hourly_retention_days,
+      daily_retention_days: activeConfig.value.daily_retention_days || 730,
       non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days || 730,
       cleanup_enabled: activeConfig.value.cleanup_enabled || false,
       cleanup_interval_hours: activeConfig.value.cleanup_interval_hours || 6,

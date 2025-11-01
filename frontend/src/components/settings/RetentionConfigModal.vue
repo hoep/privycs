@@ -95,6 +95,10 @@
                           <span class="text-gray-500 dark:text-gray-400">Hourly:</span>
                           <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.hourly_days }}d</span>
                         </div>
+                        <div>
+                          <span class="text-gray-500 dark:text-gray-400">Daily:</span>
+                          <span class="ml-1 font-medium text-gray-900 dark:text-white">{{ preset.daily_days || 0 }}d</span>
+                        </div>
                       </div>
                       <div class="mt-2 text-xs border-t border-gray-200 dark:border-gray-700 pt-2">
                         <span class="text-purple-600 dark:text-purple-400">Event Logs:</span>
@@ -176,6 +180,21 @@
                     class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
                   />
                   <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 0-730 days (0 = disabled)</p>
+                </div>
+
+                <!-- Daily Retention -->
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Daily Aggregation Retention (days)
+                  </label>
+                  <input
+                    v-model.number="customConfig.daily_retention_days"
+                    type="number"
+                    min="0"
+                    max="1825"
+                    class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+                  />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
                 </div>
 
                 <!-- Non-Aggregated Event Logs Retention -->
@@ -271,6 +290,7 @@ const customConfig = ref({
   one_min_retention_days: props.currentConfig?.one_min_retention_days || 7,
   five_min_retention_days: props.currentConfig?.five_min_retention_days || 30,
   hourly_retention_days: props.currentConfig?.hourly_retention_days || 90,
+  daily_retention_days: props.currentConfig?.daily_retention_days || 730,
   non_aggregated_retention_days: props.currentConfig?.non_aggregated_retention_days || 730
 })
 const changeReason = ref('')

@@ -250,7 +250,7 @@ const lookupError = ref('')
 const formatDate = (dateString: string | null) => {
   if (!dateString) return 'Never'
   const date = new Date(dateString)
-  return date.toLocaleString('en-US', {
+  return date.toLocaleString(undefined, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

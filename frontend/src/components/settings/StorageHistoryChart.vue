@@ -35,7 +35,7 @@
 
     <!-- Current Storage Overview -->
     <div v-else-if="currentSnapshot" class="space-y-6">
-      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
           <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Total Storage</dt>
           <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
@@ -64,6 +64,12 @@
           <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Hourly Aggregates</dt>
           <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
             {{ formatSize(currentSnapshot.hourly_size_mb) }}
+          </dd>
+        </div>
+        <div class="bg-gray-50 dark:bg-gray-700 overflow-hidden rounded-lg px-4 py-5">
+          <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Daily Aggregates</dt>
+          <dd class="mt-1 text-2xl font-semibold text-gray-900 dark:text-white">
+            {{ formatSize(currentSnapshot.daily_size_mb || 0) }}
           </dd>
         </div>
       </div>
@@ -372,6 +378,20 @@ function renderChart() {
           })),
           backgroundColor: 'rgba(168, 85, 247, 0.6)',
           borderColor: 'rgb(168, 85, 247)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+          pointHoverRadius: 5
+        },
+        {
+          label: 'Daily Aggregates',
+          data: snapshots.value.map(s => ({
+            x: new Date(s.recorded_at),
+            y: s.daily_size_mb || 0
+          })),
+          backgroundColor: 'rgba(236, 72, 153, 0.6)',
+          borderColor: 'rgb(236, 72, 153)',
           borderWidth: 2,
           fill: true,
           tension: 0.4,

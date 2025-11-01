@@ -17,6 +17,7 @@ const (
 	TableType1Min   TableType = "1min"
 	TableType5Min   TableType = "5min"
 	TableTypeHourly TableType = "hourly"
+	TableTypeDaily  TableType = "daily"
 )
 
 // TableSelection represents the result of table selection logic.
@@ -83,7 +84,7 @@ func (s *MetricsTableSelector) SelectTableForTimeRange(
 	now := time.Now()
 	dataAge := now.Sub(startTime)
 
-	// Try tables in order of resolution: raw → 1min → 5min → hourly
+	// Try tables in order of resolution: raw → 1min → 5min → hourly → daily
 	tables := []struct {
 		suffix      string
 		tableType   TableType
@@ -94,6 +95,7 @@ func (s *MetricsTableSelector) SelectTableForTimeRange(
 		{"_1min", TableType1Min, "1 minute", config.GetRetentionDuration("1min")},
 		{"_5min", TableType5Min, "5 minutes", config.GetRetentionDuration("5min")},
 		{"_hourly", TableTypeHourly, "hourly", config.GetRetentionDuration("hourly")},
+		{"_daily", TableTypeDaily, "daily", config.GetRetentionDuration("daily")},
 	}
 
 	// Find the highest resolution table that still has data
@@ -156,8 +158,29 @@ func (s *MetricsTableSelector) SelectOptimalTable(
 	}
 
 	// For large time ranges, use lower resolution for better performance
-	if timeRange > 7*24*time.Hour {
-		// Try hourly first for week+ queries
+	if timeRange > 30*24*time.Hour {
+		// For month+ queries, try daily first
+		if time.Since(startTime) <= config.GetRetentionDuration("daily") {
+			return &TableSelection{
+				TableName:   baseTableName + "_daily",
+				TableType:   TableTypeDaily,
+				Granularity: "daily",
+				Available:   true,
+				Reason:      fmt.Sprintf("optimized for very large time range (%s)", formatDuration(timeRange)),
+			}, nil
+		}
+		// Fall back to hourly if daily not available
+		if time.Since(startTime) <= config.GetRetentionDuration("hourly") {
+			return &TableSelection{
+				TableName:   baseTableName + "_hourly",
+				TableType:   TableTypeHourly,
+				Granularity: "hourly",
+				Available:   true,
+				Reason:      fmt.Sprintf("optimized for large time range (%s)", formatDuration(timeRange)),
+			}, nil
+		}
+	} else if timeRange > 7*24*time.Hour {
+		// For week+ queries, try hourly first
 		if time.Since(startTime) <= config.GetRetentionDuration("hourly") {
 			return &TableSelection{
 				TableName:   baseTableName + "_hourly",
@@ -216,12 +239,14 @@ func (s *MetricsTableSelector) GetTableAvailability(
 		availability[TableType1Min] = 365 * 24 * time.Hour   // 1 year
 		availability[TableType5Min] = 365 * 24 * time.Hour   // 1 year
 		availability[TableTypeHourly] = 365 * 24 * time.Hour // 1 year
+		availability[TableTypeDaily] = 365 * 24 * time.Hour  // 1 year
 	} else {
 		// Return actual retention periods
 		availability[TableTypeRaw] = config.GetRetentionDuration("raw")
 		availability[TableType1Min] = config.GetRetentionDuration("1min")
 		availability[TableType5Min] = config.GetRetentionDuration("5min")
 		availability[TableTypeHourly] = config.GetRetentionDuration("hourly")
+		availability[TableTypeDaily] = config.GetRetentionDuration("daily")
 	}
 
 	return availability, nil
