@@ -326,7 +326,7 @@
                         />
                       </div>
                       <div class="ml-4">
-                        <div class="font-medium text-gray-900 dark:text-white">{{ user.full_name || 'N/A' }}</div>
+                        <div class="text-sm font-medium text-gray-900 dark:text-white">{{ user.full_name || 'N/A' }}</div>
                         <div class="text-gray-500 dark:text-gray-400 text-xs">{{ user.email }}</div>
                         <div v-if="user.groups && user.groups.length > 0" class="flex flex-wrap gap-1 mt-1">
                           <span v-for="group in user.groups" :key="group.id" class="inline-flex items-center rounded-md bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20 dark:bg-green-500/10 dark:text-green-400 dark:ring-green-500/20">

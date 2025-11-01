@@ -369,7 +369,7 @@
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
                     <div class="flex items-center gap-2">
                       <GlobeAltIcon class="h-5 w-5 text-text-secondary" />
-                      <span class="font-medium">{{ iface.interface_name }}</span>
+                      <span class="text-sm font-medium text-gray-900 dark:text-white">{{ iface.interface_name }}</span>
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">

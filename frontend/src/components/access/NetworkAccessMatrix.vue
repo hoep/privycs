@@ -290,7 +290,7 @@
                         <component :is="grant.grant_source === 'user_group' ? UserGroupIcon : UserIcon" class="h-4 w-4 text-gray-600 dark:text-gray-300" />
                       </div>
                       <div class="ml-3">
-                        <div class="font-medium text-gray-900 dark:text-white">
+                        <div class="text-sm font-medium text-gray-900 dark:text-white">
                           {{ grant.grant_source === 'user_group' ? grant.group_name : (grant.user_email || 'Unknown') }}
                         </div>
                         <div class="text-gray-500 dark:text-gray-400 text-xs">
@@ -303,7 +303,7 @@
                     <div class="flex items-center">
                       <component :is="grant.grant_target === 'network_group' ? Square3Stack3DIcon : GlobeAltIcon" class="h-4 w-4 mr-2" :class="grant.grant_target === 'network_group' ? 'text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-gray-300'" />
                       <div>
-                        <div class="font-medium text-gray-900 dark:text-white">
+                        <div class="text-sm font-medium text-gray-900 dark:text-white">
                           {{ grant.grant_target === 'network_group' ? grant.network_group : (grant.network_name || 'All Networks') }}
                         </div>
                         <div class="text-gray-500 dark:text-gray-400 text-xs">
