@@ -274,7 +274,8 @@ const timeRangeOptions = [
   { value: '1h', label: '1H' },
   { value: '1d', label: '1D' },
   { value: '1w', label: '1W' },
-  { value: '1m', label: '1M' }
+  { value: '1m', label: '1M' },
+  { value: '1y', label: '1Y' }
 ]
 
 // Handle agent change
@@ -325,9 +326,71 @@ function getTimeRange() {
     case '1M':
       from.setMonth(now.getMonth() - 1)
       break
+    case '1y':
+    case '1Y':
+      from.setFullYear(now.getFullYear() - 1)
+      break
   }
 
   return { from, to: now }
+}
+
+// Generate X-axis ticks based on time range
+// Returns array of objects with label and timestamp, matching 1:1 with metricsData
+function generateXAxisTicks(metricsData) {
+  if (!metricsData || metricsData.length === 0) return []
+
+  const labels = []
+  const range = timeRange.value
+
+  metricsData.forEach(metric => {
+    const date = new Date(metric.timestamp)
+    let label = ''
+
+    switch (range) {
+      case '1h':
+        // Show tick every 10 minutes (00, 10, 20, 30, 40, 50) - exact minutes only
+        if (date.getMinutes() % 10 === 0 && date.getSeconds() < 10) {
+          label = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        }
+        break
+
+      case '1d':
+        // Show tick every 4 hours (00:00, 04:00, 08:00, 12:00, 16:00, 20:00) - exact hours only
+        if (date.getHours() % 4 === 0 && date.getMinutes() === 0 && date.getSeconds() < 10) {
+          label = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        }
+        break
+
+      case '1w':
+      case '1W':
+        // Show tick once per day at midnight (00:00)
+        if (date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() < 10) {
+          label = date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric' })
+        }
+        break
+
+      case '1m':
+      case '1M':
+        // Show tick every 7 days at midnight
+        if (date.getDate() % 7 === 1 && date.getHours() === 0 && date.getMinutes() === 0) {
+          label = date.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
+        }
+        break
+
+      case '1y':
+      case '1Y':
+        // Show tick once per month (first day of month at midnight)
+        if (date.getDate() === 1 && date.getHours() === 0 && date.getMinutes() === 0) {
+          label = date.toLocaleDateString('de-DE', { month: 'short', year: '2-digit' })
+        }
+        break
+    }
+
+    labels.push({ label, timestamp: metric.timestamp })
+  })
+
+  return labels
 }
 
 // Load metrics data
@@ -345,6 +408,7 @@ async function loadMetrics() {
         case '1d': return 'hour'
         case '1w': return 'hour'
         case '1m': return 'day'
+        case '1y': return 'month'
         default: return 'hour'
       }
     }
@@ -485,6 +549,7 @@ function calculateSuccessRate(ok, total) {
 }
 
 // Compute aggregated metrics from history for stat cards
+// IMPORTANT: Backend returns DELTAS (MAX-MIN per minute), so we SUM them
 const aggregatedMetrics = computed(() => {
   if (metricsHistory.value.length === 0) {
     return {
@@ -495,18 +560,13 @@ const aggregatedMetrics = computed(() => {
     }
   }
 
-  // Use simple first-to-last delta for stat cards (net change over period)
-  // This gives accurate totals without inflating from micro-changes between datapoints
-  const first = metricsHistory.value[0]
-  const latest = metricsHistory.value[metricsHistory.value.length - 1]
+  // Sum all deltas from backend (backend already calculates MAX-MIN per minute)
+  const totalNewAlerts = metricsHistory.value.reduce((sum, m) => sum + (m.alerts_generated || 0), 0)
+  const totalNewEvents = metricsHistory.value.reduce((sum, m) => sum + (m.events_processed_total || 0), 0)
+  const totalNewEventsOk = metricsHistory.value.reduce((sum, m) => sum + (m.events_processed_ok || 0), 0)
 
-  // Calculate net change from first to last datapoint
-  const totalNewAlerts = Math.max(0, (latest.alerts_generated || 0) - (first.alerts_generated || 0))
-  const totalNewEvents = Math.max(0, (latest.events_processed_total || 0) - (first.events_processed_total || 0))
-  const totalNewEventsOk = Math.max(0, (latest.events_processed_ok || 0) - (first.events_processed_ok || 0))
-
-  // Active threats use latest value (not a counter)
-  const threats = latest.active_threats || 0
+  // Active threats: use MAX value across period (GAUGE metric)
+  const threats = Math.max(...metricsHistory.value.map(m => m.active_threats || 0))
 
   // Calculate success rate for the period
   const successRate = calculateSuccessRate(totalNewEventsOk, totalNewEvents)
@@ -521,7 +581,8 @@ const aggregatedMetrics = computed(() => {
 
 // Alerts Over Time Chart
 const alertsChartOption = computed(() => {
-  const timestamps = metricsHistory.value.map(m => new Date(m.timestamp).toLocaleTimeString())
+  const ticks = generateXAxisTicks(metricsHistory.value)
+  const timestamps = ticks.map(t => t.label)
   const alerts = metricsHistory.value.map(m => m.alerts_generated)
 
   return {
@@ -537,7 +598,12 @@ const alertsChartOption = computed(() => {
       type: 'category',
       data: timestamps,
       axisLabel: {
-        color: '#9ca3af'
+        color: '#9ca3af',
+        interval: (index, value) => value !== '', // Only show labels for non-empty values
+        hideOverlap: false
+      },
+      axisTick: {
+        interval: (index, value) => value !== '' // Only show tick marks for labeled points
       }
     },
     yAxis: {
@@ -554,31 +620,13 @@ const alertsChartOption = computed(() => {
     series: [
       {
         name: 'Alerts',
-        type: 'line',
+        type: 'bar',
         data: alerts,
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 6,
-        lineStyle: {
-          width: 3,
-          color: '#ef4444'
-        },
         itemStyle: {
-          color: '#ef4444'
+          color: '#ef4444',
+          borderRadius: [4, 4, 0, 0]
         },
-        areaStyle: {
-          color: {
-            type: 'linear',
-            x: 0,
-            y: 0,
-            x2: 0,
-            y2: 1,
-            colorStops: [
-              { offset: 0, color: '#ef444440' },
-              { offset: 1, color: '#ef444410' }
-            ]
-          }
-        }
+        barMaxWidth: 40
       }
     ]
   }
@@ -586,7 +634,8 @@ const alertsChartOption = computed(() => {
 
 // Events Processing Chart
 const eventsChartOption = computed(() => {
-  const timestamps = metricsHistory.value.map(m => new Date(m.timestamp).toLocaleTimeString())
+  const ticks = generateXAxisTicks(metricsHistory.value)
+  const timestamps = ticks.map(t => t.label)
   const total = metricsHistory.value.map(m => m.events_processed_total)
   const ok = metricsHistory.value.map(m => m.events_processed_ok)
   const failed = metricsHistory.value.map(m => m.events_processed_failed)
@@ -610,7 +659,12 @@ const eventsChartOption = computed(() => {
       type: 'category',
       data: timestamps,
       axisLabel: {
-        color: '#9ca3af'
+        color: '#9ca3af',
+        interval: (index, value) => value !== '', // Only show labels for non-empty values
+        hideOverlap: false
+      },
+      axisTick: {
+        interval: (index, value) => value !== '' // Only show tick marks for labeled points
       }
     },
     yAxis: {
@@ -670,7 +724,8 @@ const eventsChartOption = computed(() => {
 
 // Resource Usage Chart
 const resourceChartOption = computed(() => {
-  const timestamps = metricsHistory.value.map(m => new Date(m.timestamp).toLocaleTimeString())
+  const ticks = generateXAxisTicks(metricsHistory.value)
+  const timestamps = ticks.map(t => t.label)
   const cpu = metricsHistory.value.map(m => m.cpu_usage_percent)
   const memory = metricsHistory.value.map(m => m.memory_usage_mb)
 
@@ -693,7 +748,12 @@ const resourceChartOption = computed(() => {
       type: 'category',
       data: timestamps,
       axisLabel: {
-        color: '#9ca3af'
+        color: '#9ca3af',
+        interval: (index, value) => value !== '', // Only show labels for non-empty values
+        hideOverlap: false
+      },
+      axisTick: {
+        interval: (index, value) => value !== '' // Only show tick marks for labeled points
       }
     },
     yAxis: [
@@ -761,7 +821,8 @@ const resourceChartOption = computed(() => {
 
 // Active Threats Trend Chart
 const threatsChartOption = computed(() => {
-  const timestamps = metricsHistory.value.map(m => new Date(m.timestamp).toLocaleTimeString())
+  const ticks = generateXAxisTicks(metricsHistory.value)
+  const timestamps = ticks.map(t => t.label)
   const threats = metricsHistory.value.map(m => m.active_threats)
   const blocks = metricsHistory.value.map(m => m.block_decisions_total)
 
@@ -784,7 +845,12 @@ const threatsChartOption = computed(() => {
       type: 'category',
       data: timestamps,
       axisLabel: {
-        color: '#9ca3af'
+        color: '#9ca3af',
+        interval: (index, value) => value !== '', // Only show labels for non-empty values
+        hideOverlap: false
+      },
+      axisTick: {
+        interval: (index, value) => value !== '' // Only show tick marks for labeled points
       }
     },
     yAxis: {
@@ -866,23 +932,11 @@ const sourceComparisonChartOption = computed(() => {
     a.timestamp.getTime() - b.timestamp.getTime()
   )
 
-  // Format timestamps based on time range
-  const formatTimestamp = (date) => {
-    switch (timeRange.value) {
-      case '1h':
-        return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-      case '1d':
-        return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-      case '1w':
-        return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit' })
-      case '1m':
-        return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })
-      default:
-        return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-    }
-  }
+  // Generate filtered timestamps using same logic as other charts
+  const banMetrics = sortedEntries.map(entry => ({ timestamp: entry.timestamp.toISOString() }))
+  const ticks = generateXAxisTicks(banMetrics)
+  const timestamps = ticks.map(t => t.label)
 
-  const formattedTimestamps = sortedEntries.map(entry => formatTimestamp(entry.timestamp))
   const crowdsecBans = sortedEntries.map(entry => entry.crowdsec)
   const suricataBans = sortedEntries.map(entry => entry.suricata)
 
@@ -903,10 +957,14 @@ const sourceComparisonChartOption = computed(() => {
     },
     xAxis: {
       type: 'category',
-      data: formattedTimestamps,
+      data: timestamps,
       axisLabel: {
         color: '#9ca3af',
-        rotate: 0  // Always horizontal
+        interval: (index, value) => value !== '', // Only show labels for non-empty values
+        hideOverlap: false
+      },
+      axisTick: {
+        interval: (index, value) => value !== '' // Only show tick marks for labeled points
       }
     },
     yAxis: {
