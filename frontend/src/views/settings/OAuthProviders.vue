@@ -704,7 +704,6 @@ const providerOptions = [
   { value: 'github', label: 'GitHub', color: '#24292e' },
   { value: 'gitlab', label: 'GitLab', color: '#FC6D26' },
   { value: 'discord', label: 'Discord', color: '#5865F2' },
-  { value: 'apple', label: 'Apple', color: '#000000' },
   { value: 'custom', label: 'Custom OAuth 2.0', color: '#6366f1' }
 ]
 
@@ -751,16 +750,6 @@ const providerDefaults = {
     button_text: 'Sign in with Google',
     button_color: '#4285F4',
     icon_url: 'https://www.google.com/favicon.ico'
-  },
-  apple: {
-    name: 'Apple',
-    auth_url: 'https://appleid.apple.com/auth/authorize',
-    token_url: 'https://appleid.apple.com/auth/token',
-    user_info_url: 'https://appleid.apple.com/.well-known/openid-configuration',
-    scopes: ['openid', 'email', 'name'],
-    button_text: 'Sign in with Apple',
-    button_color: '#000000',
-    icon_url: 'https://appleid.cdn-apple.com/appleid/button'
   },
   github: {
     name: 'GitHub',
