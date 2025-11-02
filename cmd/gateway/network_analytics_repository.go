@@ -58,17 +58,17 @@ func (r *NetworkAnalyticsRepository) selectNetworkMetricsTable(from, to time.Tim
 
 // NetworkMetricsSummary contains aggregated network metrics
 type NetworkMetricsSummary struct {
-	TotalTrafficBytes  int64   `json:"total_traffic_bytes"`
-	TotalRxBytes       int64   `json:"total_rx_bytes"`
-	TotalTxBytes       int64   `json:"total_tx_bytes"`
-	TotalRxPackets     int64   `json:"total_rx_packets"`
-	TotalTxPackets     int64   `json:"total_tx_packets"`
-	AvgBandwidthMbps   float64 `json:"avg_bandwidth_mbps"`
-	ActiveInterfaces   int     `json:"active_interfaces"`
-	NetworkEfficiency  float64 `json:"network_efficiency"`
-	TableUsed          string  `json:"table_used"`
-	RowsReturned       int     `json:"rows_returned"`
-	QueryTimeMs        int64   `json:"query_time_ms"`
+	TotalTrafficBytes int64   `json:"total_traffic_bytes"`
+	TotalRxBytes      int64   `json:"total_rx_bytes"`
+	TotalTxBytes      int64   `json:"total_tx_bytes"`
+	TotalRxPackets    int64   `json:"total_rx_packets"`
+	TotalTxPackets    int64   `json:"total_tx_packets"`
+	AvgBandwidthMbps  float64 `json:"avg_bandwidth_mbps"`
+	ActiveInterfaces  int     `json:"active_interfaces"`
+	NetworkEfficiency float64 `json:"network_efficiency"`
+	TableUsed         string  `json:"table_used"`
+	RowsReturned      int     `json:"rows_returned"`
+	QueryTimeMs       int64   `json:"query_time_ms"`
 }
 
 // NetworkTrafficPoint represents a single traffic measurement point
@@ -82,37 +82,54 @@ type NetworkTrafficPoint struct {
 
 // InterfaceStats contains statistics for a single interface
 type InterfaceStats struct {
-	InterfaceName    string  `json:"interface_name"`
-	TotalRxBytes     int64   `json:"total_rx_bytes"`
-	TotalTxBytes     int64   `json:"total_tx_bytes"`
-	TotalTrafficBytes int64  `json:"total_traffic_bytes"`
-	TotalRxPackets   int64   `json:"total_rx_packets"`
-	TotalTxPackets   int64   `json:"total_tx_packets"`
-	AvgSpeedMbps     float64 `json:"avg_speed_mbps"`
-	Status           string  `json:"status"`
-	UptimePercent    float64 `json:"uptime_percent"`
+	InterfaceName     string  `json:"interface_name"`
+	TotalRxBytes      int64   `json:"total_rx_bytes"`
+	TotalTxBytes      int64   `json:"total_tx_bytes"`
+	TotalTrafficBytes int64   `json:"total_traffic_bytes"`
+	TotalRxPackets    int64   `json:"total_rx_packets"`
+	TotalTxPackets    int64   `json:"total_tx_packets"`
+	AvgSpeedMbps      float64 `json:"avg_speed_mbps"`
+	Status            string  `json:"status"`
+	UptimePercent     float64 `json:"uptime_percent"`
 }
 
 // GetNetworkMetrics returns aggregated network metrics for a time range
+// IMPORTANT: Network metrics are COUNTER values (monotonically increasing).
+// We calculate deltas between first and last measurements per interface to get actual traffic.
 func (r *NetworkAnalyticsRepository) GetNetworkMetrics(ctx context.Context, agentID string, from, to time.Time) (*NetworkMetricsSummary, error) {
 	startTime := time.Now()
 
 	// Select optimal table based on time range
 	tableName := r.selectNetworkMetricsTable(from, to)
 
+	// Calculate deltas per interface (last value - first value)
+	// This correctly handles COUNTER metrics which are monotonically increasing
 	query := fmt.Sprintf(`
+		WITH interface_deltas AS (
+			SELECT
+				interface_name,
+				-- Get first and last values per interface to calculate delta
+				LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
+				LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
+				LAST_VALUE(rx_packets) OVER w - FIRST_VALUE(rx_packets) OVER w as rx_packets_delta,
+				LAST_VALUE(tx_packets) OVER w - FIRST_VALUE(tx_packets) OVER w as tx_packets_delta,
+				ROW_NUMBER() OVER (PARTITION BY interface_name ORDER BY time DESC) as rn
+			FROM %s
+			WHERE agent_id = $1
+			  AND time >= $2
+			  AND time <= $3
+			WINDOW w AS (PARTITION BY interface_name ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+		)
 		SELECT
-			COALESCE(SUM(rx_bytes + tx_bytes), 0) as total_traffic,
-			COALESCE(SUM(rx_bytes), 0) as total_rx,
-			COALESCE(SUM(tx_bytes), 0) as total_tx,
-			COALESCE(SUM(rx_packets), 0) as total_rx_packets,
-			COALESCE(SUM(tx_packets), 0) as total_tx_packets,
+			COALESCE(SUM(rx_bytes_delta + tx_bytes_delta), 0) as total_traffic,
+			COALESCE(SUM(rx_bytes_delta), 0) as total_rx,
+			COALESCE(SUM(tx_bytes_delta), 0) as total_tx,
+			COALESCE(SUM(rx_packets_delta), 0) as total_rx_packets,
+			COALESCE(SUM(tx_packets_delta), 0) as total_tx_packets,
 			COUNT(DISTINCT interface_name) as active_interfaces,
 			COUNT(*) as row_count
-		FROM %s
-		WHERE agent_id = $1
-		  AND time >= $2
-		  AND time <= $3
+		FROM interface_deltas
+		WHERE rn = 1
 	`, tableName)
 
 	var summary NetworkMetricsSummary
@@ -138,7 +155,8 @@ func (r *NetworkAnalyticsRepository) GetNetworkMetrics(ctx context.Context, agen
 		summary.AvgBandwidthMbps = (totalBits / durationSeconds) / 1_000_000
 	}
 
-	// Calculate network efficiency (packets per MB)
+	// Calculate network efficiency (packets per MB) - NOT a percentage
+	// This metric shows packet overhead/efficiency
 	if summary.TotalTrafficBytes > 0 {
 		totalPackets := float64(summary.TotalRxPackets + summary.TotalTxPackets)
 		totalMB := float64(summary.TotalTrafficBytes) / 1_048_576
@@ -152,21 +170,34 @@ func (r *NetworkAnalyticsRepository) GetNetworkMetrics(ctx context.Context, agen
 	return &summary, nil
 }
 
-// GetNetworkTraffic returns time-series traffic data
+// GetNetworkTraffic returns time-series traffic data with deltas per time bucket
+// IMPORTANT: Calculates deltas across all interfaces for each time point
 func (r *NetworkAnalyticsRepository) GetNetworkTraffic(ctx context.Context, agentID string, from, to time.Time) ([]NetworkTrafficPoint, error) {
 	tableName := r.selectNetworkMetricsTable(from, to)
 
+	// Calculate deltas per interface per time bucket, then aggregate
 	query := fmt.Sprintf(`
+		WITH per_interface_deltas AS (
+			SELECT
+				time,
+				interface_name,
+				rx_bytes - LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time) as rx_bytes_delta,
+				tx_bytes - LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time) as tx_bytes_delta,
+				rx_packets - LAG(rx_packets) OVER (PARTITION BY interface_name ORDER BY time) as rx_packets_delta,
+				tx_packets - LAG(tx_packets) OVER (PARTITION BY interface_name ORDER BY time) as tx_packets_delta
+			FROM %s
+			WHERE agent_id = $1
+			  AND time >= $2
+			  AND time <= $3
+		)
 		SELECT
 			time,
-			COALESCE(SUM(rx_bytes), 0) as rx_bytes,
-			COALESCE(SUM(tx_bytes), 0) as tx_bytes,
-			COALESCE(SUM(rx_packets), 0) as rx_packets,
-			COALESCE(SUM(tx_packets), 0) as tx_packets
-		FROM %s
-		WHERE agent_id = $1
-		  AND time >= $2
-		  AND time <= $3
+			COALESCE(SUM(rx_bytes_delta), 0) as rx_bytes,
+			COALESCE(SUM(tx_bytes_delta), 0) as tx_bytes,
+			COALESCE(SUM(rx_packets_delta), 0) as rx_packets,
+			COALESCE(SUM(tx_packets_delta), 0) as tx_packets
+		FROM per_interface_deltas
+		WHERE rx_bytes_delta IS NOT NULL  -- Skip first row per interface (no previous value)
 		GROUP BY time
 		ORDER BY time ASC
 	`, tableName)
@@ -200,27 +231,43 @@ func (r *NetworkAnalyticsRepository) GetNetworkTraffic(ctx context.Context, agen
 	return points, nil
 }
 
-// GetInterfaceStats returns statistics per interface
+// GetInterfaceStats returns statistics per interface using delta calculations
 func (r *NetworkAnalyticsRepository) GetInterfaceStats(ctx context.Context, agentID string, from, to time.Time) ([]InterfaceStats, error) {
 	tableName := r.selectNetworkMetricsTable(from, to)
 
+	// Calculate delta between first and last value for each interface
 	query := fmt.Sprintf(`
+		WITH interface_bounds AS (
+			SELECT
+				interface_name,
+				LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
+				LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
+				LAST_VALUE(rx_packets) OVER w - FIRST_VALUE(rx_packets) OVER w as rx_packets_delta,
+				LAST_VALUE(tx_packets) OVER w - FIRST_VALUE(tx_packets) OVER w as tx_packets_delta,
+				AVG(interface_speed_mbps) OVER w as avg_speed,
+				MAX(interface_status) OVER w as status,
+				COUNT(*) OVER w as data_points,
+				SUM(CASE WHEN interface_status = 'up' THEN 1 ELSE 0 END) OVER w as up_points,
+				ROW_NUMBER() OVER (PARTITION BY interface_name ORDER BY time DESC) as rn
+			FROM %s
+			WHERE agent_id = $1
+			  AND time >= $2
+			  AND time <= $3
+			WINDOW w AS (PARTITION BY interface_name ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+		)
 		SELECT
 			interface_name,
-			COALESCE(SUM(rx_bytes), 0) as total_rx,
-			COALESCE(SUM(tx_bytes), 0) as total_tx,
-			COALESCE(SUM(rx_packets), 0) as total_rx_packets,
-			COALESCE(SUM(tx_packets), 0) as total_tx_packets,
-			COALESCE(AVG(interface_speed_mbps), 0) as avg_speed,
-			MAX(interface_status) as status,
-			COUNT(*) as data_points,
-			COUNT(CASE WHEN interface_status = 'up' THEN 1 END) as up_points
-		FROM %s
-		WHERE agent_id = $1
-		  AND time >= $2
-		  AND time <= $3
-		GROUP BY interface_name
-		ORDER BY (SUM(rx_bytes) + SUM(tx_bytes)) DESC
+			COALESCE(rx_bytes_delta, 0) as total_rx,
+			COALESCE(tx_bytes_delta, 0) as total_tx,
+			COALESCE(rx_packets_delta, 0) as total_rx_packets,
+			COALESCE(tx_packets_delta, 0) as total_tx_packets,
+			COALESCE(avg_speed, 0) as avg_speed,
+			status,
+			data_points,
+			up_points
+		FROM interface_bounds
+		WHERE rn = 1
+		ORDER BY (rx_bytes_delta + tx_bytes_delta) DESC
 	`, tableName)
 
 	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)

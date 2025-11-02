@@ -140,7 +140,7 @@
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Network Efficiency</p>
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ aggregatedMetrics.network_efficiency.toFixed(1) }}%
+                {{ aggregatedMetrics.network_efficiency.toFixed(0) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -149,7 +149,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Optimal performance</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Packets per megabyte</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
       </div>
