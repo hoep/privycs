@@ -298,8 +298,8 @@
                           <div class="bg-white dark:bg-gray-800 rounded border border-blue-300 dark:border-blue-700 p-2">
                             <code class="text-sm text-gray-900 dark:text-gray-100 break-all">
                               {{ isEditMode && providerForm.id
-                                ? `${window.location.origin}/api/v1/oauth/callback/${providerForm.id}`
-                                : `${window.location.origin}/api/v1/oauth/callback/{provider_id}` }}
+                                ? `${locationOrigin}/api/v1/oauth/callback/${providerForm.id}`
+                                : `${locationOrigin}/api/v1/oauth/callback/{provider_id}` }}
                             </code>
                           </div>
                           <p v-if="!isEditMode" class="text-xs text-blue-600 dark:text-blue-400 mt-2">
@@ -610,6 +610,14 @@ import {
 } from '@heroicons/vue/24/outline'
 
 const { addToast } = useToast()
+
+// Get window location origin for redirect URI display
+const locationOrigin = computed(() => {
+  if (typeof window !== 'undefined') {
+    return window.location.origin
+  }
+  return ''
+})
 
 // State
 const providers = ref([])
