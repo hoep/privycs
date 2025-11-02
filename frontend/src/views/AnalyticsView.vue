@@ -70,24 +70,32 @@
           />
         </div>
 
-        <!-- Network Analytics Tab (Placeholder) -->
+        <!-- Network Analytics Tab -->
         <div v-show="activeTab === 'network'">
-          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+          <NetworkAnalyticsTab
+            v-if="selectedAgent"
+            :agent-id="selectedAgent"
+          />
+          <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
             <div class="text-center">
-              <ChartBarIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">Network Analytics</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Coming soon...</p>
+              <GlobeAltIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No Agent Selected</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Please select an agent to view network analytics</p>
             </div>
           </div>
         </div>
 
-        <!-- VPN Analytics Tab (Placeholder) -->
+        <!-- VPN Analytics Tab -->
         <div v-show="activeTab === 'vpn'">
-          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+          <VpnAnalyticsTab
+            v-if="selectedAgent"
+            :agent-id="selectedAgent"
+          />
+          <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
             <div class="text-center">
-              <ChartBarIcon class="mx-auto h-12 w-12 text-gray-400" />
-              <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">VPN Analytics</h3>
-              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Coming soon...</p>
+              <LockClosedIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No Agent Selected</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Please select an agent to view VPN analytics</p>
             </div>
           </div>
         </div>
@@ -100,6 +108,8 @@
 import { ref, onMounted } from 'vue'
 import { ChartBarIcon, ArrowPathIcon, ShieldCheckIcon, GlobeAltIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
 import SecurityAnalyticsTab from '@/components/analytics/SecurityAnalyticsTab.vue'
+import NetworkAnalyticsTab from '@/components/analytics/NetworkAnalyticsTab.vue'
+import VpnAnalyticsTab from '@/components/analytics/VpnAnalyticsTab.vue'
 import { apiRequest } from '@/config/api'
 
 // State
