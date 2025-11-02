@@ -314,9 +314,27 @@
                   <!-- Agent Info -->
                   <div class="flex-1">
                     <div class="flex items-center space-x-3">
+                      <!-- System Agent Icon (ServerIcon) or Remote Agent Icon (GlobeAltIcon) -->
+                      <component
+                        :is="server.is_system_agent ? ServerIcon : GlobeAltIcon"
+                        :class="[
+                          'h-5 w-5',
+                          server.is_system_agent
+                            ? 'text-purple-600 dark:text-purple-400'
+                            : 'text-blue-600 dark:text-blue-400'
+                        ]"
+                      />
                       <h4 class="text-lg font-semibold text-gray-900 dark:text-white">
                         {{ server.name }}
                       </h4>
+                      <!-- System Agent "Local" Badge -->
+                      <span
+                        v-if="server.is_system_agent"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
+                      >
+                        Local
+                      </span>
+                      <!-- Online/Offline Status Badge -->
                       <span
                         :class="[
                           'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
@@ -347,6 +365,17 @@
                       </div>
                       <span class="text-xs text-gray-500 dark:text-gray-400">
                         ({{ Math.round(server.health.health_percentage) }}%)
+                      </span>
+                      <span v-if="server.version || server.build_number" class="text-xs text-gray-500 dark:text-gray-400">
+                        <template v-if="server.version && server.build_number">
+                          v{{ server.version }} (Build #{{ server.build_number }})
+                        </template>
+                        <template v-else-if="server.version">
+                          v{{ server.version }}
+                        </template>
+                        <template v-else>
+                          Build: {{ server.build_number }}
+                        </template>
                       </span>
                     </div>
                   </div>
@@ -494,7 +523,12 @@ const loadServersData = async () => {
       location: server.location,
       status: server.authenticated ? 'online' : 'offline',
       clients: 0, // Will be loaded from VPN metrics
-      health: server.health || null // Add health status from API
+      health: server.health || null, // Add health status from API
+      is_system_agent: server.is_system_agent || false, // System Agent indicator
+      deployment_mode: server.deployment_mode || '', // Deployment mode (local, hybrid, remote)
+      hostname: server.hostname || '', // Server hostname
+      version: server.version || '', // Agent version
+      build_number: server.build_number || '' // Agent build number
     }))
 
 

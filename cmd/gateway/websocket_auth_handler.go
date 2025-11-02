@@ -18,6 +18,8 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 	location, _ := msg.Data["location"].(string)
 	token, _ := msg.Data["token"].(string)
+	version, _ := msg.Data["version"].(string)
+	buildNumber, _ := msg.Data["build_number"].(string)
 
 	// Validate JWT token if not using mTLS
 	if !agent.Authenticated {
@@ -30,6 +32,8 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 
 	agent.ID = agentID
 	agent.Location = location
+	agent.Version = version
+	agent.BuildNumber = buildNumber
 
 	// Register agent
 	g.RegisterAgent(agent)

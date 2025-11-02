@@ -245,7 +245,25 @@ func (g *Gateway) handleTriggerWhitelistSync(w http.ResponseWriter, r *http.Requ
 
 // sendWhitelistSyncCommand sends whitelist sync command to agent
 // Uses EXACT same pattern as sendBlockCommandToAgent in manual ban
+// NEW: Supports System Agent Detection - local file operations for system agents
 func sendWhitelistSyncCommand(g *Gateway, agentID string) {
+	// NEW: System Agent Detection - handle local vs remote agents differently
+	if g.systemAgentManager != nil && g.systemAgentManager.IsLocalAgent(agentID) {
+		// LOCAL SYSTEM AGENT: Direct file operation (no WebSocket)
+		log.Printf("[WHITELIST] System agent detected (%s) - performing local file operation", agentID)
+
+		if err := g.systemAgentManager.HandleLocalConfig(agentID, "crowdsec_whitelist", nil); err != nil {
+			log.Printf("[ERROR] Failed to update local whitelist for system agent %s: %v", agentID, err)
+			return
+		}
+
+		log.Printf("[WHITELIST] Local whitelist updated successfully for system agent %s", agentID)
+		return
+	}
+
+	// REMOTE AGENT: WebSocket command (existing pattern)
+	log.Printf("[WHITELIST] Remote agent detected (%s) - sending WebSocket command", agentID)
+
 	// Get all active entries for this agent
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
 	entries, err := repo.GetAllEntries(agentID)
@@ -266,7 +284,7 @@ func sendWhitelistSyncCommand(g *Gateway, agentID string) {
 		return
 	}
 
-	log.Printf("[WHITELIST] Sync command sent to agent %s (%d entries)", agentID, len(entries))
+	log.Printf("[WHITELIST] Sync command sent to remote agent %s (%d entries)", agentID, len(entries))
 }
 
 // ============================================================================

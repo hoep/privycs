@@ -16,12 +16,14 @@ build-all: agent gateway ## Build all binaries (WebSocket-only architecture)
 agent: $(BIN_DIR)/agent ## Build agent binary (WebSocket client only - no HTTP ports)
 $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 	@mkdir -p $(BIN_DIR)
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
 	$(eval BUILD_NUMBER := $(shell ./scripts/increment-build-number.sh agent))
 	$(eval GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo "unknown"))
 	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
-	@echo "Building agent (WebSocket-only) - Build #$(BUILD_NUMBER)..."
+	@echo "Building agent v$(VERSION) (WebSocket-only) - Build #$(BUILD_NUMBER)..."
 	@go build \
-		-ldflags "-X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
+		-ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) \
+		          -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
 		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
 		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
 		-o $(BIN_DIR)/agent cmd/agent/*.go
@@ -29,12 +31,14 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 gateway: $(BIN_DIR)/gateway ## Build gateway binary (HTTP + WebSocket hub)
 $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
 	@mkdir -p $(BIN_DIR)
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
 	$(eval BUILD_NUMBER := $(shell ./scripts/increment-build-number.sh gateway))
 	$(eval GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo "unknown"))
 	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
-	@echo "Building gateway (HTTP + WebSocket hub) - Build #$(BUILD_NUMBER)..."
+	@echo "Building gateway v$(VERSION) (HTTP + WebSocket hub) - Build #$(BUILD_NUMBER)..."
 	@go build \
-		-ldflags "-X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
+		-ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) \
+		          -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
 		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
 		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
 		-o $(BIN_DIR)/gateway cmd/gateway/*.go

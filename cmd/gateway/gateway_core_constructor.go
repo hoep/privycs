@@ -106,6 +106,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		firewallGenerator:      firewallGenerator,
 	}
 
+	// Initialize system agent manager for local/hybrid deployment support
+	gateway.systemAgentManager = NewSystemAgentManager(gateway)
+
 	gateway.apiHandlers = NewAPIHandlers(gateway)
 
 	// Initialize SystemMetricsChecker for local Privycs server metrics

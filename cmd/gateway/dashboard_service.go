@@ -146,6 +146,11 @@ func (g *Gateway) enrichWithConnectionStatus(agent map[string]interface{}) {
 		agent["last_heartbeat"] = connectedAgent.LastHeartbeat
 		agent["remote_addr"] = connectedAgent.RemoteAddr
 		agent["authenticated"] = connectedAgent.Authenticated
+		agent["is_system_agent"] = connectedAgent.IsSystemAgent
+		agent["deployment_mode"] = connectedAgent.DeploymentMode
+		agent["hostname"] = connectedAgent.Hostname
+		agent["version"] = connectedAgent.Version
+		agent["build_number"] = connectedAgent.BuildNumber
 	}
 }
 

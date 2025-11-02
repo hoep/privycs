@@ -25,6 +25,13 @@ type AgentConnection struct {
 	mutex          sync.RWMutex
 	commandChannel chan GatewayMessage
 	closeOnce      sync.Once
+	// System Agent fields
+	IsSystemAgent  bool   // true if this agent runs on gateway server (local or virtual)
+	DeploymentMode string // "local" (standalone gateway), "hybrid" (gateway+agent), "remote" (separate server)
+	Hostname       string // hostname of the agent server
+	// Version information
+	Version     string // semantic version (e.g., "0.6.3.75")
+	BuildNumber string // build number (e.g., "dev" or "163")
 }
 
 // NewAgentConnection creates a new agent connection

@@ -54,6 +54,11 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 
 	// Broadcast and send configs AFTER mutex is unlocked to avoid deadlock
 	if isNewAgent {
+		// Check for system agent (smart merge: virtual → real agent)
+		if g.systemAgentManager != nil {
+			g.systemAgentManager.OnAgentConnected(agent)
+		}
+
 		// Broadcast server count update to frontend clients
 		g.broadcastServerCount()
 
@@ -228,12 +233,17 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 	agents := make([]map[string]interface{}, 0, len(g.agents))
 	for _, agent := range g.agents {
 		agents = append(agents, map[string]interface{}{
-			"id":             agent.ID,
-			"location":       agent.Location,
-			"connected_at":   agent.ConnectedAt,
-			"last_heartbeat": agent.LastHeartbeat,
-			"authenticated":  agent.Authenticated,
-			"remote_addr":    agent.RemoteAddr,
+			"id":              agent.ID,
+			"location":        agent.Location,
+			"connected_at":    agent.ConnectedAt,
+			"last_heartbeat":  agent.LastHeartbeat,
+			"authenticated":   agent.Authenticated,
+			"remote_addr":     agent.RemoteAddr,
+			"is_system_agent": agent.IsSystemAgent,
+			"deployment_mode": agent.DeploymentMode,
+			"hostname":        agent.Hostname,
+			"version":         agent.Version,
+			"build_number":    agent.BuildNumber,
 		})
 	}
 	// Returning connected agents

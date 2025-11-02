@@ -79,6 +79,8 @@ type Gateway struct {
 	firewallService   *FirewallService
 	firewallCacheRepo *FirewallRulesCacheRepository
 	firewallGenerator *FirewallRuleGenerator
+	// System agent management (local/hybrid deployment support)
+	systemAgentManager *SystemAgentManager
 }
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response

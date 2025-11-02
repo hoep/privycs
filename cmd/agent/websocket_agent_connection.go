@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/hoep/privycs/internal/version"
 )
 
 // connect establishes WebSocket connection to gateway
@@ -84,9 +85,11 @@ func (w *WebSocketAgent) authenticate() error {
 		Type:      "auth",
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"agent_id": w.config.AgentID,
-			"location": w.config.Location,
-			"token":    w.config.Token,
+			"agent_id":     w.config.AgentID,
+			"location":     w.config.Location,
+			"token":        w.config.Token,
+			"version":      version.Version,
+			"build_number": version.BuildNumber,
 		},
 	}
 

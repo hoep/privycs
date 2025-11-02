@@ -1439,11 +1439,6 @@
           </div>
         </div>
 
-        <!-- Whitelist Tab -->
-        <div v-show="activeTab === 'whitelist'">
-          <WhitelistManagement :agents="agents" />
-        </div>
-
         <!-- Geo Tab -->
         <div v-show="activeTab === 'geo'">
           <GeoMap />
@@ -1825,7 +1820,6 @@ import {
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import { formatIP } from '@/utils/ipFormat.js'
-import WhitelistManagement from '@/components/WhitelistManagement.vue'
 import CrowdSecHistoryChart from '@/components/charts/CrowdSecHistoryChart.vue'
 import CategoryMiniChart from '@/components/charts/CategoryMiniChart.vue'
 import GeoMap from '@/components/charts/GeoMap.vue'
@@ -2123,8 +2117,7 @@ const securityTabs = computed(() => {
     { id: 'metrics', name: 'Metrics', icon: ChartBarIcon },
     { id: 'bans', name: 'Bans', icon: ShieldExclamationIcon },
     { id: 'intrusion', name: 'Intrusion', icon: ExclamationTriangleIcon },
-    { id: 'analytics', name: 'Analytics', icon: ChartPieIcon },
-    { id: 'whitelist', name: 'Whitelist', icon: CheckCircleIcon }
+    { id: 'analytics', name: 'Analytics', icon: ChartPieIcon }
   ]
 
   // Only show Geo tab if geolocation database is installed

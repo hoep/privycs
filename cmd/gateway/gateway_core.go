@@ -16,6 +16,17 @@ func (g *Gateway) Start() error {
 		g.alertsGenerator.StartMonitoring()
 	}
 
+	// Initialize system agent detection (hybrid/standalone mode support)
+	if g.systemAgentManager != nil {
+		go func() {
+			if err := g.systemAgentManager.InitializeSystemAgent(); err != nil {
+				log.Printf("[Gateway] Warning: System agent initialization failed: %v", err)
+			} else {
+				log.Printf("[Gateway] System agent initialization completed")
+			}
+		}()
+	}
+
 	// Start CrowdSec decisions expiration background task
 	go g.ExpireDecisionsPeriodically()
 

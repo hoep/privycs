@@ -7,7 +7,7 @@ import (
 
 // NewWebSocketAgent creates a new WebSocket agent
 func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
-	return &WebSocketAgent{
+	agent := &WebSocketAgent{
 		config:      config,
 		reconnectCh: make(chan bool),
 		stopCh:      make(chan bool),
@@ -21,6 +21,11 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 			FirewallDriftCheckInterval: 30 * time.Second,
 		},
 	}
+
+	// Initialize whitelist file watcher for bidirectional sync
+	agent.whitelistFileWatcher = NewWhitelistFileWatcher(agent)
+
+	return agent
 }
 
 // GetMetricsCollectionInterval returns the configured metrics collection interval
@@ -112,6 +117,16 @@ func (w *WebSocketAgent) Start() error {
 	// Start firewall drift detection with runtime config interval
 	go w.startFirewallMonitoring(w.GetFirewallDriftCheckInterval())
 
+	// Start whitelist file watcher for bidirectional sync
+	if w.whitelistFileWatcher != nil {
+		if err := w.whitelistFileWatcher.Start(); err != nil {
+			log.Printf("[AGENT] Failed to start whitelist file watcher: %v", err)
+			// Don't fail agent startup - file watcher is optional
+		} else {
+			log.Printf("[AGENT] Whitelist file watcher started successfully")
+		}
+	}
+
 	// Try initial connection, but don't fail if it doesn't work - let reconnect handle it
 	if err := w.connect(); err != nil {
 		// log.Printf("Initial connection failed: %v - will retry via reconnect mechanism", err)
@@ -128,6 +143,11 @@ func (w *WebSocketAgent) Stop() error {
 	// log.Println("Stopping WebSocket agent...")
 
 	close(w.stopCh)
+
+	// Stop whitelist file watcher
+	if w.whitelistFileWatcher != nil {
+		w.whitelistFileWatcher.Stop()
+	}
 
 	w.mutex.Lock()
 	if w.conn != nil {

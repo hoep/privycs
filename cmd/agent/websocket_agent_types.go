@@ -26,6 +26,7 @@ type WebSocketAgent struct {
 	runtimeConfigMutex         sync.RWMutex               // Protects runtimeConfig
 	crowdsecReporter           *CrowdSecReporter          // CrowdSec metrics reporter (set after initialization)
 	securityMetricsCollector   *SecurityMetricsCollector  // Security metrics collector (set after initialization)
+	whitelistFileWatcher       *WhitelistFileWatcher      // Whitelist file watcher for bidirectional sync
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime

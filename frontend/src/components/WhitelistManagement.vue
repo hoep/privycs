@@ -33,7 +33,7 @@
         <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
           <thead class="bg-gray-50 dark:bg-gray-900/50">
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <th v-if="showAgentColumn" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 <button @click="sortBy('agent_id')" class="group inline-flex">
                   Agent
                   <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
@@ -107,7 +107,7 @@
               </td>
             </tr>
             <tr v-for="entry in sortedEntries" :key="entry.id + '-' + entry.agent_id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-              <td class="px-6 py-4 whitespace-nowrap">
+              <td v-if="showAgentColumn" class="px-6 py-4 whitespace-nowrap">
                 <div class="flex items-center">
                   <div class="flex-shrink-0 h-8 w-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
                     <ServerIcon class="h-5 w-5 text-blue-600 dark:text-blue-400" />
@@ -455,6 +455,14 @@ const props = defineProps({
   agents: {
     type: Array,
     required: true
+  },
+  agentFilter: {
+    type: String,
+    default: null
+  },
+  showAgentColumn: {
+    type: Boolean,
+    default: true
   }
 })
 
@@ -531,15 +539,28 @@ async function loadAllEntries() {
   allEntries.value = []
 
   try {
-    // Load entries for all agents
-    for (const agent of props.agents) {
+    // If agentFilter is set, only load for that specific agent
+    if (props.agentFilter) {
       try {
-        const response = await getWhitelistEntries(agent.id)
+        const response = await getWhitelistEntries(props.agentFilter)
         if (response.entries && Array.isArray(response.entries)) {
-          allEntries.value.push(...response.entries)
+          allEntries.value = response.entries
         }
       } catch (error) {
-        console.error(`Failed to load whitelist for agent ${agent.id}:`, error)
+        console.error(`Failed to load whitelist for agent ${props.agentFilter}:`, error)
+        addToast('Error', 'Failed to load whitelist data', 'error')
+      }
+    } else {
+      // Load entries for all agents
+      for (const agent of props.agents) {
+        try {
+          const response = await getWhitelistEntries(agent.id)
+          if (response.entries && Array.isArray(response.entries)) {
+            allEntries.value.push(...response.entries)
+          }
+        } catch (error) {
+          console.error(`Failed to load whitelist for agent ${agent.id}:`, error)
+        }
       }
     }
   } catch (error) {
@@ -558,7 +579,7 @@ async function refreshData() {
 function openAddModal() {
   isEditMode.value = false
   formData.value = {
-    agent_id: '',
+    agent_id: props.agentFilter || '',
     cidr_notation: '',
     reason: '',
     whitelist_type: 'cidr'

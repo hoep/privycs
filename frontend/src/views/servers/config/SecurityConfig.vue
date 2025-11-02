@@ -59,6 +59,11 @@
         <div v-else-if="activeTab === 'suricata'">
           <SuricataConfig :server-id="serverId" />
         </div>
+
+        <!-- Whitelist Tab -->
+        <div v-else-if="activeTab === 'whitelist'">
+          <WhitelistConfig :server-id="serverId" />
+        </div>
       </div>
     </div>
   </div>
@@ -68,10 +73,12 @@
 import { ref } from 'vue'
 import {
   ShieldCheckIcon,
-  EyeIcon
+  EyeIcon,
+  CheckCircleIcon
 } from '@heroicons/vue/24/outline'
 import CrowdSecConfig from './security/CrowdSecConfig.vue'
 import SuricataConfig from './security/SuricataConfig.vue'
+import WhitelistConfig from './security/WhitelistConfig.vue'
 
 const props = defineProps<{
   serverId: string
@@ -90,6 +97,12 @@ const securityTabs = [
     id: 'suricata',
     name: 'Suricata IDS',
     icon: EyeIcon,
+    badge: null
+  },
+  {
+    id: 'whitelist',
+    name: 'Manage Whitelist',
+    icon: CheckCircleIcon,
     badge: null
   }
 ]

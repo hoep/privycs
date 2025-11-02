@@ -93,6 +93,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		} else {
 			logger.Debug("Successfully processed security metrics from agent %s", agent.ID)
 		}
+	case "whitelist_file_update":
+		// Agent detected manual whitelist file changes and sends update to Gateway
+		logger.Debug("Received whitelist_file_update from agent %s", agent.ID)
+		g.handleWhitelistFileUpdate(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}

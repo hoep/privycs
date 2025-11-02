@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -81,9 +83,26 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 	}
 
 	// Reload CrowdSec service
+	crowdsecReloaded := true
 	if err := w.reloadCrowdSecService(); err != nil {
 		log.Printf("[WHITELIST_SYNC_WARN] CrowdSec reload failed: %v", err)
+		crowdsecReloaded = false
 		// Continue anyway - parser file is written
+	}
+
+	// Also sync to Suricata HOME_NET if Suricata is installed
+	suricataUpdated := false
+	if w.isSuricataInstalled() {
+		log.Printf("[WHITELIST_SYNC] Suricata detected - syncing to HOME_NET")
+		if err := w.syncWhitelistToSuricata(syncCmd.Entries); err != nil {
+			log.Printf("[WHITELIST_SYNC_WARN] Suricata HOME_NET sync failed: %v", err)
+			// Continue anyway - not critical
+		} else {
+			suricataUpdated = true
+			log.Printf("[WHITELIST_SYNC] Suricata HOME_NET updated successfully")
+		}
+	} else {
+		log.Printf("[WHITELIST_SYNC] Suricata not installed - skipping HOME_NET sync")
 	}
 
 	// Send success response
@@ -96,8 +115,14 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 		parserName:     parserName,
 	})
 
-	log.Printf("[WHITELIST_SYNC] Sync completed: syncID=%s, entries=%d, parser=%s",
-		syncCmd.SyncID, entriesWritten, parserName)
+	log.Printf("[WHITELIST_SYNC] Sync completed: syncID=%s, entries=%d, parser=%s, crowdsec=%t, suricata=%t",
+		syncCmd.SyncID, entriesWritten, parserName, crowdsecReloaded, suricataUpdated)
+
+	// Update file watcher debounce window to prevent sync loop
+	// This prevents file watcher from detecting the file change we just made
+	if w.whitelistFileWatcher != nil {
+		w.whitelistFileWatcher.UpdateDebounceWindow()
+	}
 
 	return nil
 }
@@ -219,3 +244,70 @@ func (w *WebSocketAgent) verifyWhitelistParser(parserName string) (bool, error) 
 // SERVICE MANAGEMENT
 // ============================================================================
 // Note: reloadCrowdSecService is already defined in crowdsec_settings_handler.go
+
+// ============================================================================
+// SURICATA WHITELIST SYNCHRONIZATION
+// ============================================================================
+
+// isSuricataInstalled checks if Suricata is installed on the system
+func (w *WebSocketAgent) isSuricataInstalled() bool {
+	// Check if suricata binary exists
+	cmd := exec.Command("which", "suricata") // #nosec G204
+	if err := cmd.Run(); err != nil {
+		return false
+	}
+
+	// Check if suricata service exists
+	cmd = exec.Command("systemctl", "list-unit-files", "suricata.service") // #nosec G204
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return false
+	}
+
+	return strings.Contains(string(output), "suricata.service")
+}
+
+// syncWhitelistToSuricata syncs whitelist entries to Suricata HOME_NET
+//
+// Process:
+// 1. Extract CIDR notations from whitelist entries
+// 2. Format as comma-separated list
+// 3. Call updateSuricataHomeNet() to update configuration
+// 4. Return success/error
+//
+// Parameters:
+//   - entries: Whitelist entries from Gateway
+//
+// Returns:
+//   - error if sync fails, nil on success
+func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) error {
+	if len(entries) == 0 {
+		log.Printf("[SURICATA_SYNC] No whitelist entries to sync")
+		return nil
+	}
+
+	// Extract CIDR notations from entries
+	var cidrs []string
+	for _, entry := range entries {
+		if entry.CIDRNotation != "" {
+			cidrs = append(cidrs, entry.CIDRNotation)
+		}
+	}
+
+	if len(cidrs) == 0 {
+		return fmt.Errorf("no valid CIDR notations found in whitelist entries")
+	}
+
+	// Format as comma-separated list for Suricata HOME_NET
+	homeNet := strings.Join(cidrs, ",")
+
+	log.Printf("[SURICATA_SYNC] Updating HOME_NET with %d entries: %s", len(cidrs), homeNet)
+
+	// Update Suricata HOME_NET configuration
+	if err := updateSuricataHomeNet(homeNet); err != nil {
+		return fmt.Errorf("failed to update Suricata HOME_NET: %w", err)
+	}
+
+	log.Printf("[SURICATA_SYNC] Successfully synchronized %d entries to Suricata HOME_NET", len(cidrs))
+	return nil
+}

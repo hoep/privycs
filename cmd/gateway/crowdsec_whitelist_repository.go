@@ -24,6 +24,8 @@ type WhitelistEntry struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
 	IsActive      bool       `json:"is_active"`
+	Source        *string    `json:"source,omitempty"`     // "gateway", "manual", "agent"
+	SyncStatus    *string    `json:"sync_status,omitempty"` // "synced", "pending", "conflict"
 }
 
 // WhitelistSyncStatus tracks synchronization state per agent
@@ -64,15 +66,27 @@ func (r *WhitelistRepository) CreateEntry(entry *WhitelistEntry) error {
 	query := `
 		INSERT INTO crowdsec_whitelist (
 			agent_id, ip_address, cidr_notation, whitelist_type,
-			reason, created_by, is_active
-		) VALUES ($1, $2, $3, $4, $5, $6, $7)
+			reason, created_by, is_active, source, sync_status
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		ON CONFLICT (agent_id, ip_address, is_active)
 		DO UPDATE SET
 			updated_at = NOW(),
 			cidr_notation = EXCLUDED.cidr_notation,
 			whitelist_type = EXCLUDED.whitelist_type,
-			reason = EXCLUDED.reason
+			reason = EXCLUDED.reason,
+			source = EXCLUDED.source,
+			sync_status = EXCLUDED.sync_status
 		RETURNING id, created_at, updated_at`
+
+	// Set defaults for source and sync_status if not provided
+	if entry.Source == nil {
+		defaultSource := "gateway"
+		entry.Source = &defaultSource
+	}
+	if entry.SyncStatus == nil {
+		defaultStatus := "pending"
+		entry.SyncStatus = &defaultStatus
+	}
 
 	err := r.getDB().QueryRow(
 		query,
@@ -83,6 +97,8 @@ func (r *WhitelistRepository) CreateEntry(entry *WhitelistEntry) error {
 		entry.Reason,
 		entry.CreatedBy,
 		entry.IsActive,
+		entry.Source,
+		entry.SyncStatus,
 	).Scan(&entry.ID, &entry.CreatedAt, &entry.UpdatedAt)
 
 	if err != nil {
@@ -97,7 +113,8 @@ func (r *WhitelistRepository) CreateEntry(entry *WhitelistEntry) error {
 func (r *WhitelistRepository) GetActiveEntries(agentID string) ([]WhitelistEntry, error) {
 	query := `
 		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
-		       reason, created_by, created_at, updated_at, is_active
+		       reason, created_by, created_at, updated_at, is_active,
+		       source, sync_status
 		FROM crowdsec_whitelist
 		WHERE agent_id = $1 AND is_active = true
 		ORDER BY created_at DESC`
@@ -115,13 +132,14 @@ func (r *WhitelistRepository) GetActiveEntries(agentID string) ([]WhitelistEntry
 	return r.scanWhitelistEntries(rows)
 }
 
-// GetAllEntries retrieves all whitelist entries (including inactive)
+// GetAllEntries retrieves all active whitelist entries for display
 func (r *WhitelistRepository) GetAllEntries(agentID string) ([]WhitelistEntry, error) {
 	query := `
 		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
-		       reason, created_by, created_at, updated_at, is_active
+		       reason, created_by, created_at, updated_at, is_active,
+		       source, sync_status
 		FROM crowdsec_whitelist
-		WHERE agent_id = $1
+		WHERE agent_id = $1 AND is_active = true
 		ORDER BY created_at DESC`
 
 	rows, err := r.getDB().Query(query, agentID)
@@ -141,7 +159,8 @@ func (r *WhitelistRepository) GetAllEntries(agentID string) ([]WhitelistEntry, e
 func (r *WhitelistRepository) GetEntryByID(id int64) (*WhitelistEntry, error) {
 	query := `
 		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
-		       reason, created_by, created_at, updated_at, is_active
+		       reason, created_by, created_at, updated_at, is_active,
+		       source, sync_status
 		FROM crowdsec_whitelist
 		WHERE id = $1`
 
@@ -157,6 +176,8 @@ func (r *WhitelistRepository) GetEntryByID(id int64) (*WhitelistEntry, error) {
 		&entry.CreatedAt,
 		&entry.UpdatedAt,
 		&entry.IsActive,
+		&entry.Source,
+		&entry.SyncStatus,
 	)
 
 	if err == sql.ErrNoRows {
@@ -200,13 +221,34 @@ func (r *WhitelistRepository) UpdateEntry(entry *WhitelistEntry) error {
 	return nil
 }
 
-// DeleteEntry performs soft delete on a whitelist entry
-func (r *WhitelistRepository) DeleteEntry(agentID string, ipAddress string) error {
+// UpdateEntrySource updates the source field for an entry (for bidirectional sync)
+func (r *WhitelistRepository) UpdateEntrySource(id int64, source string) error {
 	query := `
 		UPDATE crowdsec_whitelist
-		SET is_active = false,
+		SET source = $1,
 		    updated_at = NOW()
-		WHERE agent_id = $1 AND ip_address = $2 AND is_active = true`
+		WHERE id = $2
+		RETURNING updated_at`
+
+	var updatedAt *time.Time
+	err := r.getDB().QueryRow(query, source, id).Scan(&updatedAt)
+
+	if err == sql.ErrNoRows {
+		return fmt.Errorf("entry %d not found", id)
+	}
+	if err != nil {
+		return fmt.Errorf("failed to update entry source: %w", err)
+	}
+
+	log.Printf("[WHITELIST] Updated entry %d source to '%s'", id, source)
+	return nil
+}
+
+// DeleteEntry performs physical delete on a whitelist entry
+func (r *WhitelistRepository) DeleteEntry(agentID string, ipAddress string) error {
+	query := `
+		DELETE FROM crowdsec_whitelist
+		WHERE agent_id = $1 AND ip_address = $2`
 
 	result, err := r.getDB().Exec(query, agentID, ipAddress)
 	if err != nil {
@@ -219,20 +261,18 @@ func (r *WhitelistRepository) DeleteEntry(agentID string, ipAddress string) erro
 	}
 
 	if affected == 0 {
-		return fmt.Errorf("no active entry found for %s", ipAddress)
+		return fmt.Errorf("no entry found for %s", ipAddress)
 	}
 
-	log.Printf("[WHITELIST] Deleted entry for agent %s: %s", agentID, ipAddress)
+	log.Printf("[WHITELIST] Physically deleted entry for agent %s: %s", agentID, ipAddress)
 	return nil
 }
 
-// DeleteEntryByID performs soft delete by entry ID
+// DeleteEntryByID performs physical delete by entry ID
 func (r *WhitelistRepository) DeleteEntryByID(id int64, agentID string) error {
 	query := `
-		UPDATE crowdsec_whitelist
-		SET is_active = false,
-		    updated_at = NOW()
-		WHERE id = $1 AND agent_id = $2 AND is_active = true`
+		DELETE FROM crowdsec_whitelist
+		WHERE id = $1 AND agent_id = $2`
 
 	result, err := r.getDB().Exec(query, id, agentID)
 	if err != nil {
@@ -245,10 +285,10 @@ func (r *WhitelistRepository) DeleteEntryByID(id int64, agentID string) error {
 	}
 
 	if affected == 0 {
-		return fmt.Errorf("entry %d not found or already deleted", id)
+		return fmt.Errorf("entry %d not found", id)
 	}
 
-	log.Printf("[WHITELIST] Deleted entry %d for agent %s", id, agentID)
+	log.Printf("[WHITELIST] Physically deleted entry %d for agent %s", id, agentID)
 	return nil
 }
 
@@ -367,6 +407,8 @@ func (r *WhitelistRepository) scanWhitelistEntries(rows *sql.Rows) ([]WhitelistE
 			&entry.CreatedAt,
 			&entry.UpdatedAt,
 			&entry.IsActive,
+			&entry.Source,
+			&entry.SyncStatus,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan row: %w", err)
