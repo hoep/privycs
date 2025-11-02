@@ -196,10 +196,10 @@
     <!-- Source Comparison -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
-        Bans created per time period
+        Bans created and released per time period
       </h3>
       <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
-        CrowdSec: Ban decisions created | Suricata: Auto-bans triggered
+        Created (positive): CrowdSec ban decisions + Suricata auto-bans | Released (negative): Expired bans
       </p>
       <v-chart
         :option="sourceComparisonChartOption"
@@ -230,7 +230,7 @@ import {
   CheckCircleIcon,
   ShieldExclamationIcon
 } from '@heroicons/vue/24/outline'
-import { getLatestMetrics, getBanStatistics } from '@/services/securityMetricsApi'
+import { getLatestMetrics, getBanStatistics, getBanReleaseStatistics } from '@/services/securityMetricsApi'
 import { getAdaptiveSecurityMetricsHistory } from '@/services/adaptiveSecurityMetricsApi'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 
@@ -266,6 +266,7 @@ const metricsHistory = ref([])
 const crowdsecHistory = ref([])
 const suricataHistory = ref([])
 const banStatistics = ref([]) // Ban statistics from actual ban tables
+const banReleaseStatistics = ref([]) // Ban release statistics from actual ban tables
 const adaptiveMetadata = ref(null) // Metadata from adaptive table selection
 const isLoading = ref(false)
 
@@ -415,7 +416,7 @@ async function loadMetrics() {
 
     // Load metrics for both sources separately + ban statistics
     // Use adaptive API for history queries to enable intelligent table selection
-    const [crowdsecLatest, suricataLatest, crowdsecHistoryData, suricataHistoryData, banStats] = await Promise.all([
+    const [crowdsecLatest, suricataLatest, crowdsecHistoryData, suricataHistoryData, banStats, banReleaseStats] = await Promise.all([
       getLatestMetrics(localSelectedAgent.value, 'crowdsec').catch(err => {
         console.error('[loadMetrics] CrowdSec latest error:', err)
         return null
@@ -435,6 +436,10 @@ async function loadMetrics() {
       getBanStatistics(localSelectedAgent.value, from, to, getBanInterval()).catch(err => {
         console.error('[loadMetrics] Ban statistics error:', err)
         return { statistics: [] }
+      }),
+      getBanReleaseStatistics(localSelectedAgent.value, from, to, getBanInterval()).catch(err => {
+        console.error('[loadMetrics] Ban release statistics error:', err)
+        return { statistics: [] }
       })
     ])
 
@@ -444,6 +449,7 @@ async function loadMetrics() {
 
     // Store ban statistics
     banStatistics.value = banStats.statistics || []
+    banReleaseStatistics.value = banReleaseStats.statistics || []
 
     // Aggregate latest metrics (sum values from both sources)
     latestMetrics.value = {
@@ -493,7 +499,8 @@ async function loadMetrics() {
           events_processed_failed: 0,
           cpu_usage_percent: 0,
           memory_usage_mb: 0,
-          active_threats: 0
+          active_threats: 0,
+          block_decisions_total: 0
         })
       }
       const entry = timeMap.get(key)
@@ -504,6 +511,7 @@ async function loadMetrics() {
       entry.memory_usage_mb += m.memory_usage_mb || 0
       entry.cpu_usage_percent = Math.max(entry.cpu_usage_percent, m.cpu_usage_percent || 0)
       entry.active_threats += m.active_threats || 0
+      entry.block_decisions_total += m.block_decisions_total || 0
     })
 
     // Add Suricata metrics
@@ -518,7 +526,8 @@ async function loadMetrics() {
           events_processed_failed: 0,
           cpu_usage_percent: 0,
           memory_usage_mb: 0,
-          active_threats: 0
+          active_threats: 0,
+          block_decisions_total: 0
         })
       }
       const entry = timeMap.get(key)
@@ -529,6 +538,7 @@ async function loadMetrics() {
       entry.memory_usage_mb += m.memory_usage_mb || 0
       entry.cpu_usage_percent = Math.max(entry.cpu_usage_percent, m.cpu_usage_percent || 0)
       entry.active_threats += m.active_threats || 0
+      entry.block_decisions_total += m.block_decisions_total || 0
     })
 
     // Convert map to sorted array
@@ -592,6 +602,27 @@ const alertsChartOption = computed(() => {
       borderColor: '#374151',
       textStyle: {
         color: '#f3f4f6'
+      },
+      formatter: function (params) {
+        if (!params || params.length === 0) return ''
+        const dataIndex = params[0].dataIndex
+        const timestamp = metricsHistory.value[dataIndex]?.timestamp
+        let result = ''
+        if (timestamp) {
+          const date = new Date(timestamp)
+          result = date.toLocaleString('de-DE', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          }) + '<br/>'
+        }
+        params.forEach(param => {
+          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value) + '<br/>'
+        })
+        return result
       }
     },
     xAxis: {
@@ -647,6 +678,27 @@ const eventsChartOption = computed(() => {
       borderColor: '#374151',
       textStyle: {
         color: '#f3f4f6'
+      },
+      formatter: function (params) {
+        if (!params || params.length === 0) return ''
+        const dataIndex = params[0].dataIndex
+        const timestamp = metricsHistory.value[dataIndex]?.timestamp
+        let result = ''
+        if (timestamp) {
+          const date = new Date(timestamp)
+          result = date.toLocaleString('de-DE', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          }) + '<br/>'
+        }
+        params.forEach(param => {
+          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value) + '<br/>'
+        })
+        return result
       }
     },
     legend: {
@@ -736,6 +788,34 @@ const resourceChartOption = computed(() => {
       borderColor: '#374151',
       textStyle: {
         color: '#f3f4f6'
+      },
+      formatter: function (params) {
+        if (!params || params.length === 0) return ''
+        const dataIndex = params[0].dataIndex
+        const timestamp = metricsHistory.value[dataIndex]?.timestamp
+        let result = ''
+        if (timestamp) {
+          const date = new Date(timestamp)
+          result = date.toLocaleString('de-DE', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          }) + '<br/>'
+        }
+        params.forEach(param => {
+          let formattedValue
+          if (param.seriesName === 'CPU (%)') {
+            // CPU: max 1 decimal place
+            formattedValue = param.value.toFixed(1) + '%'
+          } else {
+            formattedValue = formatYAxis(param.value)
+          }
+          result += param.marker + ' ' + param.seriesName + ': ' + formattedValue + '<br/>'
+        })
+        return result
       }
     },
     legend: {
@@ -824,7 +904,29 @@ const threatsChartOption = computed(() => {
   const ticks = generateXAxisTicks(metricsHistory.value)
   const timestamps = ticks.map(t => t.label)
   const threats = metricsHistory.value.map(m => m.active_threats)
-  const blocks = metricsHistory.value.map(m => m.block_decisions_total)
+
+  // Calculate Block Decisions from ban statistics (CrowdSec + Suricata summed per timestamp)
+  // Create a map of timestamp -> total bans created
+  const banMap = new Map()
+
+  banStatistics.value.forEach(stat => {
+    const timestamp = new Date(stat.timestamp)
+    const key = timestamp.getTime()
+
+    if (!banMap.has(key)) {
+      banMap.set(key, 0)
+    }
+
+    banMap.set(key, banMap.get(key) + stat.ban_count)
+  })
+
+  // Map metricsHistory timestamps to ban counts (non-cumulative)
+  const blocks = metricsHistory.value.map(m => {
+    const timestamp = new Date(m.timestamp)
+    const key = timestamp.getTime()
+    const newBlocks = banMap.get(key) || 0
+    return newBlocks
+  })
 
   return {
     tooltip: {
@@ -833,10 +935,31 @@ const threatsChartOption = computed(() => {
       borderColor: '#374151',
       textStyle: {
         color: '#f3f4f6'
+      },
+      formatter: function (params) {
+        if (!params || params.length === 0) return ''
+        const dataIndex = params[0].dataIndex
+        const timestamp = metricsHistory.value[dataIndex]?.timestamp
+        let result = ''
+        if (timestamp) {
+          const date = new Date(timestamp)
+          result = date.toLocaleString('de-DE', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          }) + '<br/>'
+        }
+        params.forEach(param => {
+          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value) + '<br/>'
+        })
+        return result
       }
     },
     legend: {
-      data: ['Active Threats', 'Block Decisions'],
+      data: ['Active Threats', 'Block Decisions (Created)'],
       textStyle: {
         color: '#d1d5db'
       }
@@ -853,26 +976,47 @@ const threatsChartOption = computed(() => {
         interval: (index, value) => value !== '' // Only show tick marks for labeled points
       }
     },
-    yAxis: {
-      type: 'value',
-      nameTextStyle: {
-        color: '#9ca3af'
+    yAxis: [
+      {
+        type: 'value',
+        name: 'Active Threats',
+        position: 'left',
+        nameTextStyle: {
+          color: '#9ca3af'
+        },
+        axisLabel: {
+          color: '#9ca3af',
+          formatter: formatYAxis
+        }
       },
-      axisLabel: {
-        color: '#9ca3af',
-        formatter: formatYAxis
+      {
+        type: 'value',
+        name: 'Block Decisions',
+        position: 'right',
+        nameTextStyle: {
+          color: '#9ca3af'
+        },
+        axisLabel: {
+          color: '#9ca3af',
+          formatter: formatYAxis
+        },
+        splitLine: {
+          show: false
+        }
       }
-    },
+    ],
     series: [
       {
         name: 'Active Threats',
         type: 'bar',
+        yAxisIndex: 0,
         data: threats,
         itemStyle: { color: '#a855f7' }
       },
       {
-        name: 'Block Decisions',
-        type: 'line',
+        name: 'Block Decisions (Created)',
+        type: 'bar',
+        yAxisIndex: 1,
         data: blocks,
         itemStyle: { color: '#f59e0b' }
       }
@@ -880,7 +1024,7 @@ const threatsChartOption = computed(() => {
   }
 })
 
-// Source Comparison Chart (CrowdSec vs Suricata BAN statistics)
+// Source Comparison Chart (CrowdSec vs Suricata BAN statistics with Releases)
 const sourceComparisonChartOption = computed(() => {
   if (banStatistics.value.length === 0) {
     return {
@@ -897,7 +1041,7 @@ const sourceComparisonChartOption = computed(() => {
       },
       yAxis: {
         type: 'value',
-        name: 'Bans Created',
+        name: 'Bans Created / Released',
         nameTextStyle: { color: '#9ca3af' },
         axisLabel: { color: '#9ca3af' }
       },
@@ -916,7 +1060,9 @@ const sourceComparisonChartOption = computed(() => {
       timestampMap.set(key, {
         timestamp: timestamp,
         crowdsec: 0,
-        suricata: 0
+        suricata: 0,
+        crowdsecReleased: 0,
+        suricataReleased: 0
       })
     }
 
@@ -924,6 +1070,28 @@ const sourceComparisonChartOption = computed(() => {
       timestampMap.get(key).crowdsec = stat.ban_count
     } else if (stat.source === 'suricata') {
       timestampMap.get(key).suricata = stat.ban_count
+    }
+  })
+
+  // Group ban release statistics by timestamp (as negative values)
+  banReleaseStatistics.value.forEach(stat => {
+    const timestamp = new Date(stat.timestamp)
+    const key = timestamp.getTime()
+
+    if (!timestampMap.has(key)) {
+      timestampMap.set(key, {
+        timestamp: timestamp,
+        crowdsec: 0,
+        suricata: 0,
+        crowdsecReleased: 0,
+        suricataReleased: 0
+      })
+    }
+
+    if (stat.source === 'crowdsec') {
+      timestampMap.get(key).crowdsecReleased = -stat.ban_count // Negative for releases
+    } else if (stat.source === 'suricata') {
+      timestampMap.get(key).suricataReleased = -stat.ban_count // Negative for releases
     }
   })
 
@@ -939,6 +1107,8 @@ const sourceComparisonChartOption = computed(() => {
 
   const crowdsecBans = sortedEntries.map(entry => entry.crowdsec)
   const suricataBans = sortedEntries.map(entry => entry.suricata)
+  const crowdsecReleased = sortedEntries.map(entry => entry.crowdsecReleased)
+  const suricataReleased = sortedEntries.map(entry => entry.suricataReleased)
 
   return {
     tooltip: {
@@ -947,10 +1117,40 @@ const sourceComparisonChartOption = computed(() => {
       borderColor: '#374151',
       textStyle: {
         color: '#f3f4f6'
+      },
+      formatter: function (params) {
+        if (!params || params.length === 0) return ''
+        const dataIndex = params[0].dataIndex
+        const timestamp = sortedEntries[dataIndex]?.timestamp
+        let result = ''
+        if (timestamp) {
+          result = timestamp.toLocaleString('de-DE', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          }) + '<br/>'
+        }
+        let created = 0
+        let released = 0
+        params.forEach(param => {
+          const value = Math.abs(param.value)
+          if (param.value >= 0) {
+            created += value
+            result += param.marker + ' ' + param.seriesName + ': +' + value + '<br/>'
+          } else {
+            released += value
+            result += param.marker + ' ' + param.seriesName + ': -' + value + '<br/>'
+          }
+        })
+        result += '<br/><strong>Net: ' + (created - released) + '</strong>'
+        return result
       }
     },
     legend: {
-      data: ['CrowdSec Bans', 'Suricata Bans'],
+      data: ['CrowdSec Bans', 'Suricata Bans', 'CrowdSec Released', 'Suricata Released'],
       textStyle: {
         color: '#d1d5db'
       }
@@ -969,34 +1169,56 @@ const sourceComparisonChartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      name: 'Bans Created',
+      name: 'Bans Created / Released',
       nameTextStyle: {
         color: '#9ca3af'
       },
       axisLabel: {
         color: '#9ca3af',
-        formatter: formatYAxis
+        formatter: function (value) {
+          return value >= 0 ? '+' + formatYAxis(value) : formatYAxis(value)
+        }
       }
     },
     series: [
       {
         name: 'CrowdSec Bans',
         type: 'bar',
-        stack: 'total', // Stack bars together
+        stack: 'total', // All series in same stack for vertical alignment
         data: crowdsecBans,
         itemStyle: {
-          color: '#3b82f6',
-          opacity: 0.85
+          color: '#3b82f6', // Blue for CrowdSec created
+          opacity: 0.9
         }
       },
       {
         name: 'Suricata Bans',
         type: 'bar',
-        stack: 'total', // Stack on top of CrowdSec
+        stack: 'total', // Same stack - stacks on top of CrowdSec
         data: suricataBans,
         itemStyle: {
-          color: '#f97316',
-          opacity: 0.85
+          color: '#f97316', // Orange for Suricata created
+          opacity: 0.9
+        }
+      },
+      {
+        name: 'CrowdSec Released',
+        type: 'bar',
+        stack: 'total', // Same stack - negative values go below
+        data: crowdsecReleased,
+        itemStyle: {
+          color: '#10b981', // Green for CrowdSec released (distinct contrast)
+          opacity: 0.8
+        }
+      },
+      {
+        name: 'Suricata Released',
+        type: 'bar',
+        stack: 'total', // Same stack - stacks below CrowdSec releases
+        data: suricataReleased,
+        itemStyle: {
+          color: '#8b5cf6', // Purple for Suricata released (distinct contrast)
+          opacity: 0.8
         }
       }
     ]

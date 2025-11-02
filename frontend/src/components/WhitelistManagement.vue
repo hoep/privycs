@@ -30,7 +30,7 @@
 
       <!-- Table -->
       <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
           <thead class="bg-gray-50 dark:bg-gray-900/50">
             <tr>
               <th v-if="showAgentColumn" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -73,26 +73,6 @@
                   </span>
                 </button>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                <button @click="sortBy('created_by')" class="group inline-flex">
-                  Created By
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                    <ChevronDownIcon v-if="sortColumn === 'created_by' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'created_by' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                <button @click="sortBy('created_at')" class="group inline-flex">
-                  Created
-                  <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                    <ChevronDownIcon v-if="sortColumn === 'created_at' && sortOrder === 'desc'" class="h-5 w-5" />
-                    <ChevronUpIcon v-else-if="sortColumn === 'created_at' && sortOrder === 'asc'" class="h-5 w-5" />
-                    <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                  </span>
-                </button>
-              </th>
               <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 Actions
               </th>
@@ -100,7 +80,7 @@
           </thead>
           <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
             <tr v-if="sortedEntries.length === 0">
-              <td colspan="7" class="px-6 py-12 text-center">
+              <td :colspan="showAgentColumn ? 5 : 4" class="px-6 py-12 text-center">
                 <ShieldCheckIcon class="mx-auto h-12 w-12 text-gray-400" />
                 <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">No whitelist entries</p>
                 <p class="text-xs text-gray-400">All whitelist entries will appear here</p>
@@ -128,28 +108,20 @@
               <td class="px-6 py-4">
                 <div class="text-sm text-gray-900 dark:text-white">{{ entry.reason || '—' }}</div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="text-sm text-gray-900 dark:text-white">{{ entry.created_by || '—' }}</div>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                {{ formatTimestamp(entry.created_at) }}
-              </td>
               <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                 <button
                   @click="openEditModal(entry)"
-                  class="inline-flex items-center px-3 py-1.5 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors mr-2"
+                  class="inline-flex items-center p-2 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors mr-2"
                   title="Edit entry"
                 >
-                  <PencilIcon class="h-4 w-4 mr-1.5" />
-                  Edit
+                  <PencilIcon class="h-4 w-4" />
                 </button>
                 <button
                   @click="openDeleteModal(entry)"
-                  class="inline-flex items-center px-3 py-1.5 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                  class="inline-flex items-center p-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                   title="Delete entry"
                 >
-                  <TrashIcon class="h-4 w-4 mr-1.5" />
-                  Delete
+                  <TrashIcon class="h-4 w-4" />
                 </button>
               </td>
             </tr>

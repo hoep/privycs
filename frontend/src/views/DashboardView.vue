@@ -52,7 +52,11 @@
         <div
           v-for="(stat, index) in stats"
           :key="stat.name"
-          class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+          @click="handleStatCardClick(stat, index)"
+          :class="[
+            'group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-6 hover:shadow-2xl hover:scale-105 transition-all duration-300',
+            (index === 0 || stat.name === 'VPN Status') ? 'cursor-pointer' : ''
+          ]"
         >
           <!-- Header with icon, title and trend badge -->
           <div class="flex items-start justify-between mb-4">
@@ -283,7 +287,10 @@
       <!-- Enhanced Main Content Grid -->
       <div class="grid grid-cols-1 gap-8 mb-8">
         <!-- Active Sites - Full width -->
-        <div class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden">
+        <div
+          @click="$router.push('/sites')"
+          class="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 overflow-hidden cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition-all duration-300"
+        >
           <div class="p-6 border-b border-gray-100 dark:border-gray-700/50">
             <div class="flex items-center justify-between">
               <h3 class="text-xl font-semibold text-gray-900 dark:text-white flex items-center space-x-2">
@@ -455,6 +462,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import {
   ServerIcon,
@@ -496,8 +504,23 @@ const {
   agentMetrics    // Direct access to agent metrics
 } = useHybridMetrics()
 
+// Router
+const router = useRouter()
+
 // Refresh functionality
 const isRefreshing = ref(false)
+
+// Handle stat card clicks
+const handleStatCardClick = (stat: any, index: number) => {
+  // Active Sites card (index 0) -> navigate to /sites
+  if (index === 0) {
+    router.push('/sites')
+  }
+  // VPN Status card -> navigate to /interfaces
+  else if (stat.name === 'VPN Status') {
+    router.push('/interfaces')
+  }
+}
 
 // Legacy fallback data - now using hybrid metrics for accurate VPN data
 const staticVpnData = ref({ connected_peers: 0, total_peers: 0 })

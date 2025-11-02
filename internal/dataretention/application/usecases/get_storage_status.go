@@ -166,6 +166,7 @@ func (uc *GetStorageStatusUseCase) calculatePerTableSavings(snapshot *repositori
 		oneMinSizeMB := 0.0
 		fiveMinSizeMB := 0.0
 		hourlySizeMB := 0.0
+		dailySizeMB := 0.0
 
 		// Sum up sizes from all table types
 		if rawTable, ok := tables["raw"].(map[string]interface{}); ok {
@@ -192,9 +193,15 @@ func (uc *GetStorageStatusUseCase) calculatePerTableSavings(snapshot *repositori
 				currentSizeMB += sizeMB
 			}
 		}
+		if dailyTable, ok := tables["daily"].(map[string]interface{}); ok {
+			if sizeMB, ok := dailyTable["size_mb"].(float64); ok {
+				dailySizeMB = sizeMB
+				currentSizeMB += sizeMB
+			}
+		}
 
-		log.Printf("[DEBUG] Table group %s: raw=%.2f, 1min=%.2f, 5min=%.2f, hourly=%.2f, total=%.2f\n",
-			baseName, rawSizeMB, oneMinSizeMB, fiveMinSizeMB, hourlySizeMB, currentSizeMB)
+		log.Printf("[DEBUG] Table group %s: raw=%.2f, 1min=%.2f, 5min=%.2f, hourly=%.2f, daily=%.2f, total=%.2f\n",
+			baseName, rawSizeMB, oneMinSizeMB, fiveMinSizeMB, hourlySizeMB, dailySizeMB, currentSizeMB)
 
 		// Skip if total size is negligible (< 1 MB) - these are orphan aggregate tables
 		if currentSizeMB < 1.0 {
@@ -203,7 +210,7 @@ func (uc *GetStorageStatusUseCase) calculatePerTableSavings(snapshot *repositori
 		}
 
 		// Calculate Target: Raw data will be deleted, all aggregates remain
-		targetSizeMB := oneMinSizeMB + fiveMinSizeMB + hourlySizeMB
+		targetSizeMB := oneMinSizeMB + fiveMinSizeMB + hourlySizeMB + dailySizeMB
 		savingsMB := currentSizeMB - targetSizeMB
 		savingsPercent := 0.0
 		if currentSizeMB > 0 {
@@ -242,6 +249,9 @@ func groupTablesByBaseName(perTableSizes map[string]interface{}) map[string]map[
 		} else if len(tableName) > 7 && tableName[len(tableName)-7:] == "_hourly" {
 			baseName = tableName[:len(tableName)-7]
 			tableType = "hourly"
+		} else if len(tableName) > 6 && tableName[len(tableName)-6:] == "_daily" {
+			baseName = tableName[:len(tableName)-6]
+			tableType = "daily"
 		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_5min" {
 			baseName = tableName[:len(tableName)-5]
 			tableType = "5min"

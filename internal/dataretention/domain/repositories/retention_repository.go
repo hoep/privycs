@@ -360,6 +360,7 @@ type StorageSnapshot struct {
 	OneMinSizeBytes  int64                  `json:"one_min_size_bytes"`
 	FiveMinSizeBytes int64                  `json:"five_min_size_bytes"`
 	HourlySizeBytes  int64                  `json:"hourly_size_bytes"`
+	DailySizeBytes   int64                  `json:"daily_size_bytes"`
 	PerTableSizes    map[string]interface{} `json:"per_table_sizes"`
 	ActivePreset     string                 `json:"active_preset"`
 	ActiveConfig     map[string]interface{} `json:"active_config"`
@@ -377,6 +378,8 @@ func (ss *StorageSnapshot) GetTierSize(tier string) int {
 		return int(ss.FiveMinSizeBytes / 1048576)
 	case "hourly":
 		return int(ss.HourlySizeBytes / 1048576)
+	case "daily":
+		return int(ss.DailySizeBytes / 1048576)
 	default:
 		return 0
 	}

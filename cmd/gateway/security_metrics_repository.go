@@ -424,3 +424,95 @@ func (r *SecurityMetricsRepository) GetBanStatistics(
 
 	return stats, nil
 }
+
+// GetBanReleaseStatistics returns ban expiration/release statistics from actual ban tables
+func (r *SecurityMetricsRepository) GetBanReleaseStatistics(
+	ctx context.Context,
+	agentID string,
+	from time.Time,
+	to time.Time,
+	bucketInterval string, // e.g., "5 minutes", "1 hour", "12 hours", "1 day"
+) ([]BanStatistic, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	var stats []BanStatistic
+
+	// Query CrowdSec ban releases (exclude Suricata-triggered bans to avoid double-counting)
+	// Filter by expires_at field
+	crowdsecQuery := `
+		SELECT
+			date_trunc($1, expires_at) as time_bucket,
+			COUNT(*) as ban_count
+		FROM crowdsec_decisions
+		WHERE agent_id = $2
+			AND expires_at >= $3
+			AND expires_at <= $4
+			AND origin != 'suricata'
+			AND expires_at IS NOT NULL
+		GROUP BY time_bucket
+		ORDER BY time_bucket ASC
+	`
+
+	rows, err := r.getDB().QueryContext(ctx, crowdsecQuery, bucketInterval, agentID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query CrowdSec ban release statistics: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var timestamp time.Time
+		var count int
+		if err := rows.Scan(&timestamp, &count); err != nil {
+			return nil, fmt.Errorf("failed to scan CrowdSec ban release row: %w", err)
+		}
+		stats = append(stats, BanStatistic{
+			Timestamp: timestamp,
+			Source:    "crowdsec",
+			BanCount:  count,
+		})
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating CrowdSec ban release rows: %w", err)
+	}
+
+	// Query Suricata ban releases
+	// Calculate expiry time as ban_timestamp + ban_duration interval
+	suricataQuery := `
+		SELECT
+			date_trunc($1, ban_timestamp + ban_duration::interval) as time_bucket,
+			COUNT(*) as ban_count
+		FROM suricata_auto_bans
+		WHERE agent_id = $2
+			AND ban_timestamp + ban_duration::interval >= $3
+			AND ban_timestamp + ban_duration::interval <= $4
+		GROUP BY time_bucket
+		ORDER BY time_bucket ASC
+	`
+
+	rows2, err := r.getDB().QueryContext(ctx, suricataQuery, bucketInterval, agentID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query Suricata ban release statistics: %w", err)
+	}
+	defer rows2.Close()
+
+	for rows2.Next() {
+		var timestamp time.Time
+		var count int
+		if err := rows2.Scan(&timestamp, &count); err != nil {
+			return nil, fmt.Errorf("failed to scan Suricata ban release row: %w", err)
+		}
+		stats = append(stats, BanStatistic{
+			Timestamp: timestamp,
+			Source:    "suricata",
+			BanCount:  count,
+		})
+	}
+
+	if err := rows2.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating Suricata ban release rows: %w", err)
+	}
+
+	return stats, nil
+}

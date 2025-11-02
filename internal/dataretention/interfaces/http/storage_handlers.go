@@ -165,6 +165,7 @@ func (h *StorageHandler) GetStorageHistory(w http.ResponseWriter, r *http.Reques
 			"one_min_size_mb":   float64(snapshot.OneMinSizeBytes) / 1024 / 1024,
 			"five_min_size_mb":  float64(snapshot.FiveMinSizeBytes) / 1024 / 1024,
 			"hourly_size_mb":    float64(snapshot.HourlySizeBytes) / 1024 / 1024,
+			"daily_size_mb":     float64(snapshot.DailySizeBytes) / 1024 / 1024,
 			"active_preset":     snapshot.ActivePreset,
 			"recorded_at":       snapshot.CreatedAt,
 			"per_table_sizes":   perTableBreakdown,
@@ -204,6 +205,7 @@ func (h *StorageHandler) calculatePerTableBreakdown(snapshot *repositories.Stora
 		oneMinSizeMB := 0.0
 		fiveMinSizeMB := 0.0
 		hourlySizeMB := 0.0
+		dailySizeMB := 0.0
 
 		// Sum up sizes from all table types
 		if rawTable, ok := tables["raw"].(map[string]interface{}); ok {
@@ -230,9 +232,15 @@ func (h *StorageHandler) calculatePerTableBreakdown(snapshot *repositories.Stora
 				currentSizeMB += sizeMB
 			}
 		}
+		if dailyTable, ok := tables["daily"].(map[string]interface{}); ok {
+			if sizeMB, ok := dailyTable["size_mb"].(float64); ok {
+				dailySizeMB = sizeMB
+				currentSizeMB += sizeMB
+			}
+		}
 
 		// Calculate Target: Raw data will be deleted, all aggregates remain
-		targetSizeMB := oneMinSizeMB + fiveMinSizeMB + hourlySizeMB
+		targetSizeMB := oneMinSizeMB + fiveMinSizeMB + hourlySizeMB + dailySizeMB
 		savingsMB := currentSizeMB - targetSizeMB
 		savingsPercent := 0.0
 		if currentSizeMB > 0 {
@@ -245,6 +253,7 @@ func (h *StorageHandler) calculatePerTableBreakdown(snapshot *repositories.Stora
 			"one_min_size_mb":  oneMinSizeMB,
 			"five_min_size_mb": fiveMinSizeMB,
 			"hourly_size_mb":   hourlySizeMB,
+			"daily_size_mb":    dailySizeMB,
 			"target_size_mb":   targetSizeMB,
 			"savings_mb":       savingsMB,
 			"savings_percent":  savingsPercent,
@@ -269,6 +278,9 @@ func (h *StorageHandler) groupTablesByBaseName(perTableSizes map[string]interfac
 		} else if len(tableName) > 7 && tableName[len(tableName)-7:] == "_hourly" {
 			baseName = tableName[:len(tableName)-7]
 			tableType = "hourly"
+		} else if len(tableName) > 6 && tableName[len(tableName)-6:] == "_daily" {
+			baseName = tableName[:len(tableName)-6]
+			tableType = "daily"
 		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_5min" {
 			baseName = tableName[:len(tableName)-5]
 			tableType = "5min"

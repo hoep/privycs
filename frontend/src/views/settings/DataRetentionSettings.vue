@@ -962,17 +962,19 @@ async function updateCleanupInterval() {
   try {
     loading.value = true
 
-    // Only send fields expected by backend DTO
+    // Send current retention values WITHOUT defaults - preserve preset!
+    // CRITICAL: Using defaults (|| 730) causes preset to change to "custom"
+    // because backend detects retention value changes
     const payload = {
       raw_retention_hours: activeConfig.value.raw_retention_hours,
       one_min_retention_days: activeConfig.value.one_min_retention_days,
       five_min_retention_days: activeConfig.value.five_min_retention_days,
       hourly_retention_days: activeConfig.value.hourly_retention_days,
-      daily_retention_days: activeConfig.value.daily_retention_days || 730,
-      non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days || 730,
+      daily_retention_days: activeConfig.value.daily_retention_days,
+      non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days,
       cleanup_enabled: activeConfig.value.cleanup_enabled,
       cleanup_interval_hours: cleanupIntervalHours.value,
-      dry_run: activeConfig.value.dry_run || false,
+      dry_run: activeConfig.value.dry_run,
       updated_by: 'admin',
       change_reason: `Updated cleanup interval to ${cleanupIntervalHours.value} hours`
     }
@@ -1000,16 +1002,18 @@ async function toggleDryRun() {
     loading.value = true
     const newValue = !activeConfig.value.dry_run
 
-    // Only send fields expected by backend DTO
+    // Send current retention values WITHOUT defaults - preserve preset!
+    // CRITICAL: Using defaults (|| 730, || false, || 6) causes preset to change to "custom"
+    // because backend detects retention value changes
     const payload = {
       raw_retention_hours: activeConfig.value.raw_retention_hours,
       one_min_retention_days: activeConfig.value.one_min_retention_days,
       five_min_retention_days: activeConfig.value.five_min_retention_days,
       hourly_retention_days: activeConfig.value.hourly_retention_days,
-      daily_retention_days: activeConfig.value.daily_retention_days || 730,
-      non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days || 730,
-      cleanup_enabled: activeConfig.value.cleanup_enabled || false,
-      cleanup_interval_hours: activeConfig.value.cleanup_interval_hours || 6,
+      daily_retention_days: activeConfig.value.daily_retention_days,
+      non_aggregated_retention_days: activeConfig.value.non_aggregated_retention_days,
+      cleanup_enabled: activeConfig.value.cleanup_enabled,
+      cleanup_interval_hours: activeConfig.value.cleanup_interval_hours,
       dry_run: newValue,
       updated_by: 'admin',
       change_reason: newValue

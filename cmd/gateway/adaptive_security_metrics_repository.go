@@ -107,7 +107,7 @@ func (r *AdaptiveSecurityMetricsRepository) queryRawMetrics(
 			date_trunc('minute', timestamp) as timestamp,
 			MAX(alerts_generated) - MIN(alerts_generated) as alerts_generated,
 			MAX(active_threats) as active_threats,
-			MAX(block_decisions_total) - MIN(block_decisions_total) as block_decisions_total,
+			MAX(block_decisions_total) as block_decisions_total,
 			MAX(events_processed_total) - MIN(events_processed_total) as events_processed_total,
 			MAX(events_processed_ok) - MIN(events_processed_ok) as events_processed_ok,
 			MAX(events_processed_failed) - MIN(events_processed_failed) as events_processed_failed,

@@ -61,10 +61,22 @@ export async function getBanStatistics(agentId, from, to, interval) {
   return await apiRequest(`/api/v1/security-metrics/ban-statistics/${agentId}`, { params })
 }
 
+// Get ban release statistics from actual ban tables (based on expires_at)
+export async function getBanReleaseStatistics(agentId, from, to, interval) {
+  const params = {
+    from: from.toISOString(),
+    to: to.toISOString(),
+    interval: interval // "minute", "hour", or "day"
+  }
+
+  return await apiRequest(`/api/v1/security-metrics/ban-release-statistics/${agentId}`, { params })
+}
+
 export default {
   getLatestMetrics,
   getMetricsHistory,
   getSourceSpecificMetrics,
   getAllAgentsMetrics,
-  getBanStatistics
+  getBanStatistics,
+  getBanReleaseStatistics
 }
