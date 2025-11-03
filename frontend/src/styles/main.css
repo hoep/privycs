@@ -131,6 +131,14 @@
     @apply bg-warning-900 text-warning-200;
   }
 
+  .badge-success {
+    @apply bg-green-100 text-green-800;
+  }
+
+  .dark .badge-success {
+    @apply bg-green-900 text-green-200;
+  }
+
   .badge-danger {
     @apply bg-danger-100 text-danger-800;
   }

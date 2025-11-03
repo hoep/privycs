@@ -90,7 +90,7 @@ const getTimeFormat = (date) => {
 // Process history data for chart
 const processedData = computed(() => {
   if (!props.historyData || props.historyData.length === 0) {
-    return { times: [], values: [], newBans: [], aggregatedNewBans: [] }
+    return { times: [], values: [], newBans: [], expiredBans: [] }
   }
 
   const sorted = [...props.historyData].sort((a, b) => {
@@ -118,12 +118,19 @@ const processedData = computed(() => {
     ? 'new_bans'
     : `new_${props.metricField}`
 
+  const expiredBansField = props.metricField === 'active_bans'
+    ? 'expired_bans'
+    : `expired_${props.metricField}`
+
   const newBans = sorted.map(d => d[newBansField] || 0)
+  // Expired bans as negative values for stacked bar chart
+  const expiredBans = sorted.map(d => -(d[expiredBansField] || 0))
 
   return {
     times,
     values,
-    newBans
+    newBans,
+    expiredBans
   }
 })
 
@@ -303,7 +310,10 @@ const chartOption = computed(() => ({
       axisLabel: {
         color: props.isDark ? '#9ca3af' : '#6b7280',
         fontSize: 10,
-        formatter: (value) => Math.floor(value)
+        formatter: (value) => {
+          const absValue = Math.abs(Math.floor(value))
+          return value >= 0 ? absValue : `-${absValue}`
+        }
       },
       splitLine: {
         show: false
@@ -322,7 +332,8 @@ const chartOption = computed(() => ({
     formatter: (params) => {
       if (!params || params.length === 0) return ''
       const lineParam = params.find(p => p.seriesName === props.title)
-      const barParam = params.find(p => p.seriesName === 'New Bans')
+      const newBansParam = params.find(p => p.seriesName === 'New Bans')
+      const expiredBansParam = params.find(p => p.seriesName === 'Expired Bans')
 
       // Get the actual timestamp from the data
       const dataIndex = params[0].dataIndex
@@ -352,11 +363,31 @@ const chartOption = computed(() => ({
         `
       }
 
-      if (barParam) {
+      if (newBansParam) {
         html += `
           <div style="display: flex; align-items: center; gap: 6px;">
             <span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: ${props.color};"></span>
-            <span>New Bans: <strong>${barParam.value}</strong></span>
+            <span>New Bans: <strong>+${newBansParam.value}</strong></span>
+          </div>
+        `
+      }
+
+      if (expiredBansParam && expiredBansParam.value !== 0) {
+        const absValue = Math.abs(expiredBansParam.value)
+        html += `
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #10b981;"></span>
+            <span>Expired Bans: <strong>-${absValue}</strong></span>
+          </div>
+        `
+      }
+
+      // Show net change
+      if (newBansParam || expiredBansParam) {
+        const net = (newBansParam?.value || 0) + (expiredBansParam?.value || 0)
+        html += `
+          <div style="margin-top: 4px; padding-top: 4px; border-top: 1px solid ${props.isDark ? '#475569' : '#e5e7eb'};">
+            <span>Net Change: <strong>${net >= 0 ? '+' : ''}${net}</strong></span>
           </div>
         `
       }
@@ -393,10 +424,24 @@ const chartOption = computed(() => ({
       type: 'bar',
       xAxisIndex: 1,
       yAxisIndex: 1,
+      stack: 'bans',
       data: processedData.value.newBans,
       itemStyle: {
         color: props.color,
         opacity: 0.8
+      },
+      barWidth: '60%'
+    },
+    {
+      name: 'Expired Bans',
+      type: 'bar',
+      xAxisIndex: 1,
+      yAxisIndex: 1,
+      stack: 'bans',
+      data: processedData.value.expiredBans,
+      itemStyle: {
+        color: '#10b981', // Green for expired bans
+        opacity: 0.7
       },
       barWidth: '60%'
     }

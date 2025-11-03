@@ -139,12 +139,12 @@ func (r *CrowdSecReporter) collectMetrics() map[string]interface{} {
 	}
 
 	// Get collections and scenarios counts
-	metrics["collections_count"] = r.getCollectionsCount()
-	metrics["scenarios_count"] = r.getScenariosCount()
+	metrics["collections_count"] = getCollectionsCount()
+	metrics["scenarios_count"] = getScenariosCount()
 
 	// Get collections and scenarios full lists
-	metrics["collections_list"] = r.getCollectionsList()
-	metrics["scenarios_list"] = r.getScenariosList()
+	metrics["collections_list"] = getCollectionsList()
+	metrics["scenarios_list"] = getScenariosList()
 
 	return metrics
 }
@@ -356,8 +356,74 @@ func (r *CrowdSecReporter) reportRecentAlerts() {
 }
 
 // syncDecisions synchronizes CrowdSec decisions with gateway using Full Sync approach
+// getIPsFromIPSet reads all IPs from ipset (both IPv4 and IPv6)
+// Returns map of IP -> timeout (seconds remaining)
+func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
+	ipsFromIPSet := make(map[string]int)
+
+	// Read IPv4 ipset
+	cmd := exec.Command("sudo", "ipset", "list", "crowdsec-blacklists")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[WARNING] CrowdSec Reporter: Failed to read ipset crowdsec-blacklists: %v", err)
+	} else {
+		// Parse ipset output: "IP timeout SECONDS"
+		lines := strings.Split(string(output), "\n")
+		inMembers := false
+		for _, line := range lines {
+			if strings.HasPrefix(line, "Members:") {
+				inMembers = true
+				continue
+			}
+			if !inMembers || line == "" {
+				continue
+			}
+			// Parse line: "1.2.3.4 timeout 12345"
+			parts := strings.Fields(line)
+			if len(parts) >= 3 && parts[1] == "timeout" {
+				ip := parts[0]
+				timeout, _ := strconv.Atoi(parts[2])
+				ipsFromIPSet[ip] = timeout
+			}
+		}
+	}
+
+	// Read IPv6 ipset
+	cmd = exec.Command("sudo", "ipset", "list", "crowdsec6-blacklists")
+	output, err = cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[WARNING] CrowdSec Reporter: Failed to read ipset crowdsec6-blacklists: %v", err)
+	} else {
+		// Parse ipset output
+		lines := strings.Split(string(output), "\n")
+		inMembers := false
+		for _, line := range lines {
+			if strings.HasPrefix(line, "Members:") {
+				inMembers = true
+				continue
+			}
+			if !inMembers || line == "" {
+				continue
+			}
+			// Parse line: "2001:db8::1 timeout 12345"
+			parts := strings.Fields(line)
+			if len(parts) >= 3 && parts[1] == "timeout" {
+				ip := parts[0]
+				timeout, _ := strconv.Atoi(parts[2])
+				ipsFromIPSet[ip] = timeout
+			}
+		}
+	}
+
+	log.Printf("[DEBUG] CrowdSec Reporter: Read %d IPs from ipset", len(ipsFromIPSet))
+	return ipsFromIPSet
+}
+
 func (r *CrowdSecReporter) syncDecisions() {
 	log.Printf("[DEBUG] CrowdSec Reporter: Starting full sync of decisions with gateway")
+
+	// Get all IPs from ipset (community blocklists + decisions)
+	ipsetIPs := r.getIPsFromIPSet()
 
 	// Get all active decisions from CrowdSec (--limit 0 removes the 100 decision default limit)
 	cmd := exec.Command("sudo", "cscli", "decisions", "list", "-o", "json", "--limit", "0")
@@ -464,6 +530,49 @@ func (r *CrowdSecReporter) syncDecisions() {
 		}
 	}
 
+	// Count decisions from CrowdSec API
+	apiDecisionCount := len(allDecisions)
+
+	// Now add IPs that are ONLY in ipset (community blocklists that bypass the decisions API)
+	ipsetOnlyCount := 0
+	for ip, timeout := range ipsetIPs {
+		// Skip if already processed from CrowdSec API
+		if currentDecisionIPs[ip] {
+			continue
+		}
+
+		// Calculate expires_at from timeout
+		var expiresAt *time.Time
+		if timeout > 0 {
+			expiry := time.Now().Add(time.Duration(timeout) * time.Second)
+			expiresAt = &expiry
+		}
+
+		// Create decision payload for community blocklist IP
+		// These IPs are from CrowdSec community blocklists, not from local detections
+		payload := map[string]interface{}{
+			"decision_id":   "", // No decision_id for community blocklists
+			"ip_address":    ip,
+			"decision_type": "ban",
+			"origin":        "crowdsec",                     // Community blocklist = crowdsec origin
+			"scenario":      "crowdsec/community-blocklist", // Generic scenario for community IPs
+			"scope":         "Ip",
+			"value":         ip,
+			"duration":      fmt.Sprintf("%ds", timeout),
+			"is_active":     true,
+		}
+
+		if expiresAt != nil {
+			payload["expires_at"] = expiresAt.Format(time.RFC3339)
+		}
+
+		allDecisions = append(allDecisions, payload)
+		ipsetOnlyCount++
+	}
+
+	log.Printf("[DEBUG] CrowdSec Reporter: Total decisions for sync: %d (API: %d, ipset-only: %d)",
+		len(allDecisions), apiDecisionCount, ipsetOnlyCount)
+
 	// Send full sync message to gateway (gateway will do reconciliation)
 	fullSyncMsg := GatewayMessage{
 		Type:      "crowdsec_decisions_full_sync",
@@ -480,137 +589,9 @@ func (r *CrowdSecReporter) syncDecisions() {
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec Reporter: Full sync sent to gateway (%d active decisions)", len(allDecisions))
+	log.Printf("[SUCCESS] CrowdSec Reporter: Full sync sent to gateway (%d total decisions: %d from API + %d community blocklist)",
+		len(allDecisions), apiDecisionCount, ipsetOnlyCount)
 	r.lastDecisionSync = time.Now()
 }
 
-// getCollectionsCount counts installed CrowdSec collections
-func (r *CrowdSecReporter) getCollectionsCount() int {
-	cmd := exec.Command("sudo", "cscli", "collections", "list", "-o", "raw")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get collections: %v", err)
-		return 0
-	}
-
-	lines := strings.Split(string(output), "\n")
-	count := 0
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		// Skip empty lines and header
-		if line == "" || strings.HasPrefix(line, "name,") {
-			continue
-		}
-		count++
-	}
-	return count
-}
-
-// getCollectionsList returns full list of installed CrowdSec collections
-func (r *CrowdSecReporter) getCollectionsList() []map[string]interface{} {
-	cmd := exec.Command("sudo", "cscli", "collections", "list", "-o", "raw")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get collections list: %v", err)
-		return []map[string]interface{}{}
-	}
-
-	lines := strings.Split(string(output), "\n")
-	var collections []map[string]interface{}
-
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		// Skip empty lines and header
-		if line == "" || strings.HasPrefix(line, "name,") {
-			continue
-		}
-
-		// Parse CSV format: name,status,version,description
-		fields := strings.SplitN(line, ",", 4)
-		if len(fields) >= 4 {
-			collection := map[string]interface{}{
-				"name":        fields[0],
-				"status":      fields[1],
-				"version":     fields[2],
-				"description": fields[3],
-			}
-			collections = append(collections, collection)
-		}
-	}
-
-	return collections
-}
-
-// getScenariosCount counts installed CrowdSec scenarios
-func (r *CrowdSecReporter) getScenariosCount() int {
-	cmd := exec.Command("sudo", "cscli", "scenarios", "list", "-o", "raw")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get scenarios: %v", err)
-		return 0
-	}
-
-	lines := strings.Split(string(output), "\n")
-	count := 0
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		// Skip empty lines and header
-		if line == "" || strings.HasPrefix(line, "name,") {
-			continue
-		}
-		count++
-	}
-	return count
-}
-
-// getScenariosList returns full list of installed CrowdSec scenarios
-func (r *CrowdSecReporter) getScenariosList() []map[string]interface{} {
-	cmd := exec.Command("sudo", "cscli", "scenarios", "list", "-o", "raw")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get scenarios list: %v", err)
-		return []map[string]interface{}{}
-	}
-
-	lines := strings.Split(string(output), "\n")
-	var scenarios []map[string]interface{}
-
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		// Skip empty lines and header
-		if line == "" || strings.HasPrefix(line, "name,") {
-			continue
-		}
-
-		// Parse CSV format: name,status,version,description
-		fields := strings.SplitN(line, ",", 4)
-		if len(fields) >= 4 {
-			scenario := map[string]interface{}{
-				"name":        fields[0],
-				"status":      fields[1],
-				"version":     fields[2],
-				"description": fields[3],
-			}
-			scenarios = append(scenarios, scenario)
-		}
-	}
-
-	return scenarios
-}
-
-// parseInt safely parses an integer from interface{}
-func parseInt(val interface{}) int {
-	switch v := val.(type) {
-	case int:
-		return v
-	case int64:
-		return int(v)
-	case float64:
-		return int(v)
-	case string:
-		i, _ := strconv.Atoi(v)
-		return i
-	default:
-		return 0
-	}
-}
+// Helper functions in crowdsec_helpers.go

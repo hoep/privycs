@@ -67,7 +67,7 @@
           <Transition name="fade">
             <span
               v-if="!collapsed && item.badge"
-              class="ml-auto badge badge-primary"
+              :class="['ml-auto', 'badge', item.badgeClass || 'badge-primary']"
             >
               {{ item.badge }}
             </span>
@@ -204,6 +204,7 @@ const interfaceCount = ref(0)
 const peerCount = ref(0)
 const securityAlertsCount = ref(0)
 const activeBansCount = ref(0)
+const securityNetChange = ref(0) // Net change in last hour (new - expired)
 const accessControlMatrixCount = ref(0)
 const networksCount = ref(0)
 
@@ -306,6 +307,51 @@ const loadActiveBansCount = async () => {
   } catch (error) {
     console.error('Failed to load active bans count:', error)
     activeBansCount.value = 0
+  }
+}
+
+// Load security net change (new bans - expired bans) from last hour
+const loadSecurityNetChange = async () => {
+  if (!authStore.isAuthenticated) {
+    console.log('[Sidebar] Not authenticated, skipping security net change')
+    return
+  }
+
+  try {
+    // Get last hour of history data with hourly interval
+    const now = new Date()
+    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000)
+
+    const url = `/api/v1/admin/crowdsec/decisions/history?from=${oneHourAgo.toISOString()}&to=${now.toISOString()}&interval=1h`
+    console.log(`[Sidebar] Fetching decisions history:`, url)
+
+    const response = await apiRequest(url)
+    console.log(`[Sidebar] History response:`, response)
+
+    if (response && response.history && response.history.length > 0) {
+      // Sum ALL data points in the last hour (not just the last one)
+      let totalNewBans = 0
+      let totalExpiredBans = 0
+
+      for (const dataPoint of response.history) {
+        totalNewBans += dataPoint.new_bans || 0
+        totalExpiredBans += dataPoint.expired_bans || 0
+      }
+
+      console.log(`[Sidebar] Last hour (${response.history.length} data points) - total new_bans: ${totalNewBans}, total expired_bans: ${totalExpiredBans}`)
+
+      // Calculate net change (positive = more bans added, negative = more bans expired)
+      const netChange = totalNewBans - totalExpiredBans
+      console.log(`[Sidebar] Net change: ${netChange}`)
+
+      securityNetChange.value = netChange
+    } else {
+      console.log(`[Sidebar] No valid history data`)
+      securityNetChange.value = 0
+    }
+  } catch (error) {
+    console.error('[Sidebar] Failed to load security net change:', error)
+    securityNetChange.value = 0
   }
 }
 
@@ -443,7 +489,8 @@ const navigationItems = computed(() => [
     name: 'Security',
     to: '/security',
     icon: ShieldCheckIcon,
-    badge: activeBansCount.value > 0 ? activeBansCount.value.toString() : null,
+    badge: securityNetChange.value !== 0 ? formatNetChange(securityNetChange.value) : null,
+    badgeClass: securityNetChange.value > 0 ? 'badge-danger' : (securityNetChange.value < 0 ? 'badge-success' : ''),
   },
   {
     name: 'Alerts',
@@ -498,6 +545,20 @@ const handleUserProfileClick = () => {
   router.push('/user-settings')
 }
 
+// Format net change with compact notation for large numbers
+const formatNetChange = (value: number): string => {
+  const absValue = Math.abs(value)
+  const sign = value > 0 ? '+' : ''
+
+  if (absValue >= 1000) {
+    // Format as K for thousands
+    const formatted = (value / 1000).toFixed(1)
+    return `${sign}${formatted}k`
+  }
+
+  return value > 0 ? `+${value}` : value.toString()
+}
+
 // Handle navigation click
 const handleNavClick = (to: string) => {
   router.push(to)
@@ -511,6 +572,7 @@ onMounted(() => {
   loadPeerCount()
   loadSecurityAlertsCount()
   loadActiveBansCount()
+  loadSecurityNetChange()
   loadAccessControlMatrixCount()
   loadNetworksCount()
 
@@ -569,6 +631,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadPeerCount()
     loadSecurityAlertsCount()
     loadActiveBansCount()
+    loadSecurityNetChange()
     loadAccessControlMatrixCount()
     loadNetworksCount()
   } else {
@@ -578,6 +641,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     peerCount.value = 0
     securityAlertsCount.value = 0
     activeBansCount.value = 0
+    securityNetChange.value = 0
     accessControlMatrixCount.value = 0
     networksCount.value = 0
   }

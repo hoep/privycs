@@ -27,7 +27,12 @@ npm run build
 
 echo ""
 echo "Deploying to nginx web root..."
+echo "Removing old files from /var/www/html/..."
+sudo rm -rf /var/www/html/*
+echo "Copying new build to /var/www/html/..."
 sudo cp -r dist/* /var/www/html/
+echo "Setting correct permissions..."
+sudo chown -R www-data:www-data /var/www/html
 
 echo ""
 echo "================================================"

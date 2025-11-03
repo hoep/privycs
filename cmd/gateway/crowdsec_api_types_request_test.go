@@ -407,6 +407,4 @@ func TestCrowdSecDecisionRequest_UnmarshalJSON(t *testing.T) {
 // HELPER FUNCTIONS
 // ============================================================================
 
-func stringPtr(s string) *string {
-	return &s
-}
+// stringPtr is defined in crowdsec_whitelist_websocket.go

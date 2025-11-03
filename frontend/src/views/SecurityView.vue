@@ -2708,6 +2708,7 @@ const loadCrowdSecHistory = async () => {
         timestamp: timestamp,
         active_bans: dataPoint.active_bans || dataPoint.total_decisions || 0,
         new_bans: dataPoint.new_bans || 0,
+        expired_bans: dataPoint.expired_bans || 0,
         total_decisions: dataPoint.total_decisions || 0,
         ssh_bruteforce: 0, // Not available from decisions table
         http_exploit: 0, // Not available from decisions table
@@ -2724,7 +2725,14 @@ const loadCrowdSecHistory = async () => {
         new_execution_exploitation: dataPoint.new_execution_exploitation || 0,
         new_command_control: dataPoint.new_command_control || 0,
         new_exfiltration_impact: dataPoint.new_exfiltration_impact || 0,
-        new_policy_reputation: dataPoint.new_policy_reputation || 0
+        new_policy_reputation: dataPoint.new_policy_reputation || 0,
+        // Domain-specific expired bans for taxonomy chart bars
+        expired_reconnaissance: dataPoint.expired_reconnaissance || 0,
+        expired_unauthorized_access: dataPoint.expired_unauthorized_access || 0,
+        expired_execution_exploitation: dataPoint.expired_execution_exploitation || 0,
+        expired_command_control: dataPoint.expired_command_control || 0,
+        expired_exfiltration_impact: dataPoint.expired_exfiltration_impact || 0,
+        expired_policy_reputation: dataPoint.expired_policy_reputation || 0
       }
     }).sort((a, b) => a.timestamp - b.timestamp)
 
