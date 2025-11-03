@@ -1,87 +1,70 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div class="min-h-screen bg-gray-50 dark:bg-gray-900">
     <!-- Header -->
-    <div class="border-b border-border bg-surface">
-      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div class="py-6">
-          <div class="md:flex md:items-center md:justify-between">
-            <div class="min-w-0 flex-1">
-              <h1 class="text-2xl font-bold leading-7 text-text sm:truncate sm:text-3xl">
-                User Settings
-              </h1>
-              <p class="mt-1 text-sm text-text-secondary">
-                Manage your personal account preferences and settings
-              </p>
+    <div class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+      <div class="max-w-7xl mx-auto px-6 py-6">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center">
+                <UserCircleIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">
+                  User Settings
+                </h1>
+                <p class="text-sm text-gray-600 dark:text-gray-400">
+                  Manage your personal account preferences and settings
+                </p>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Mobile Tab Selector -->
-    <div class="border-b border-border bg-surface md:hidden">
-      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div class="py-4">
-          <select
-            v-model="activeTab"
-            class="block w-full rounded-md bg-background px-3 py-2 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-          >
-            <option v-for="tab in userTabs" :key="tab.id" :value="tab.id">
-              {{ tab.name }}
-            </option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <!-- Desktop Horizontal Tabs -->
-    <div class="border-b border-border bg-surface hidden md:block">
-      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
-          <button
-            v-for="tab in userTabs"
-            :key="tab.id"
-            @click="activeTab = tab.id"
-            :class="[
-              'group inline-flex items-center border-b-2 py-4 px-1 text-sm font-medium whitespace-nowrap',
-              activeTab === tab.id
-                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                : 'border-transparent text-text-secondary hover:text-text hover:border-border-secondary'
-            ]"
-          >
-            <component
-              :is="tab.icon"
-              :class="[
-                'mr-2 h-5 w-5',
-                activeTab === tab.id
-                  ? 'text-primary-500 dark:text-primary-400'
-                  : 'text-text-tertiary group-hover:text-text-secondary'
-              ]"
-            />
-            {{ tab.name }}
-          </button>
-        </nav>
-      </div>
-    </div>
-
-    <!-- Content -->
-    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-      <div class="divide-y divide-border">
-
-        <!-- Profile Settings -->
-        <div v-if="activeTab === 'profile'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
-          <div class="px-4 sm:px-0">
-            <h2 class="text-base/7 font-semibold text-text">Profile Information</h2>
-            <p class="mt-1 text-sm/6 text-text-secondary">This information will be displayed publicly so be careful what you share.</p>
+    <!-- Content with Side Navigation -->
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <div class="flex space-x-6">
+        <!-- Side Navigation -->
+        <div class="w-64 flex-shrink-0">
+          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 sticky top-6">
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4 px-2">User Settings</h3>
+            <nav class="space-y-1">
+              <button
+                v-for="tab in userTabs"
+                :key="tab.id"
+                @click="activeTab = tab.id"
+                class="w-full flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors text-left"
+                :class="[
+                  activeTab === tab.id
+                    ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                ]"
+              >
+                <component :is="tab.icon" class="h-5 w-5" />
+                <span class="text-sm font-medium">{{ tab.name }}</span>
+              </button>
+            </nav>
           </div>
+        </div>
 
-          <form @submit.prevent="saveProfile" class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
-            <div class="px-4 py-6 sm:p-8">
-              <div class="grid max-w-2xl grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-6">
+        <!-- Content Area -->
+        <div class="flex-1 min-w-0">
+
+            <!-- Profile Settings -->
+            <div v-if="activeTab === 'profile'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+              <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Profile Information</h2>
+                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Update your personal information and profile photo.</p>
+              </div>
+
+          <form @submit.prevent="saveProfile" class="px-6 py-6">
+              <div class="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-6">
 
                 <!-- Avatar Section -->
                 <div class="col-span-full">
-                  <label class="block text-sm/6 font-medium text-text">Photo</label>
+                  <label class="block text-sm/6 font-medium text-gray-900 dark:text-white">Photo</label>
                   <div class="mt-2 flex items-center gap-x-3">
                     <UserAvatar
                       :first-name="user?.firstName"
@@ -110,18 +93,18 @@
                         v-if="avatarUrl"
                         type="button"
                         @click="handleRemoveAvatar"
-                        class="rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-tertiary"
+                        class="rounded-md bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600"
                       >
                         Remove
                       </button>
                     </div>
                   </div>
-                  <p class="mt-1 text-xs text-text-secondary">JPG, PNG, GIF or WebP. Max size 5MB.</p>
+                  <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">JPG, PNG, GIF or WebP. Max size 5MB.</p>
                 </div>
 
                 <!-- First Name -->
                 <div class="sm:col-span-3">
-                  <label for="first-name" class="block text-sm/6 font-medium text-text">First name</label>
+                  <label for="first-name" class="block text-sm/6 font-medium text-gray-900 dark:text-white">First name</label>
                   <div class="mt-2">
                     <input
                       type="text"
@@ -129,14 +112,14 @@
                       id="first-name"
                       autocomplete="given-name"
                       v-model="profileForm.firstName"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                      class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-1.5 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 dark:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
 
                 <!-- Last Name -->
                 <div class="sm:col-span-3">
-                  <label for="last-name" class="block text-sm/6 font-medium text-text">Last name</label>
+                  <label for="last-name" class="block text-sm/6 font-medium text-gray-900 dark:text-white">Last name</label>
                   <div class="mt-2">
                     <input
                       type="text"
@@ -144,14 +127,14 @@
                       id="last-name"
                       autocomplete="family-name"
                       v-model="profileForm.lastName"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                      class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-1.5 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 dark:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
 
                 <!-- Email -->
                 <div class="sm:col-span-4">
-                  <label for="email" class="block text-sm/6 font-medium text-text">Email address</label>
+                  <label for="email" class="block text-sm/6 font-medium text-gray-900 dark:text-white">Email address</label>
                   <div class="mt-2">
                     <input
                       id="email"
@@ -159,7 +142,7 @@
                       type="email"
                       autocomplete="email"
                       v-model="profileForm.email"
-                      class="block w-full rounded-md bg-background px-3 py-1.5 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                      class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-1.5 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 dark:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                     />
                   </div>
                 </div>
@@ -167,10 +150,9 @@
                 <!-- Note: Username and Job Title not available in current database schema -->
 
               </div>
-            </div>
-            <div class="flex items-center justify-end gap-x-6 border-t border-border bg-surface-secondary px-4 py-4 sm:px-8">
-              <button type="button" class="text-sm/6 font-semibold text-text hover:text-text-secondary">Cancel</button>
-              <button type="submit" :disabled="isSaving" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-text hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:opacity-50">
+            <div class="flex items-center justify-end gap-x-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 px-6 py-4">
+              <button type="button" class="text-sm/6 font-semibold text-gray-900 dark:text-white hover:text-gray-600 dark:text-gray-400">Cancel</button>
+              <button type="submit" :disabled="isSaving" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:opacity-50">
                 {{ isSaving ? 'Saving...' : 'Save Changes' }}
               </button>
             </div>
@@ -178,15 +160,14 @@
         </div>
 
         <!-- Security Settings -->
-        <div v-if="activeTab === 'security'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
-          <div class="px-4 sm:px-0">
-            <h2 class="text-base/7 font-semibold text-text">Security & Privacy</h2>
-            <p class="mt-1 text-sm/6 text-text-secondary">Configure security settings and privacy preferences for your account.</p>
+        <div v-if="activeTab === 'security'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mt-6">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Security & Privacy</h2>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Configure security settings and privacy preferences for your account.</p>
           </div>
 
-          <form @submit.prevent class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
-            <div class="px-4 py-6 sm:p-8">
-              <div class="max-w-2xl space-y-8">
+          <form @submit.prevent class="px-6 py-6">
+              <div class="space-y-8">
 
                 <!-- OAuth Notice -->
                 <div v-if="(user as any)?.oauth_enabled" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
@@ -206,18 +187,18 @@
 
                 <!-- Change Password (hidden for OAuth users) -->
                 <div v-if="!(user as any)?.oauth_enabled">
-                  <h3 class="text-sm/6 font-semibold text-text">Change Password</h3>
+                  <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Change Password</h3>
                   <div class="mt-4 space-y-4">
                     <!-- Current Password -->
                     <div>
-                      <label for="current-password" class="block text-sm/6 font-medium text-text">Current password</label>
+                      <label for="current-password" class="block text-sm/6 font-medium text-gray-900 dark:text-white">Current password</label>
                       <div class="mt-2 relative">
                         <input
                           :type="showCurrentPassword ? 'text' : 'password'"
                           name="current-password"
                           id="current-password"
                           v-model="currentPassword"
-                          class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
+                          class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-1.5 pr-10 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 dark:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6"
                           placeholder="Enter current password to enable changes"
                         />
                         <button
@@ -225,16 +206,16 @@
                           @click="showCurrentPassword = !showCurrentPassword"
                           class="absolute inset-y-0 right-0 pr-3 flex items-center"
                         >
-                          <EyeIcon v-if="!showCurrentPassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
-                          <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                          <EyeIcon v-if="!showCurrentPassword" class="h-5 w-5 text-gray-500 dark:text-gray-500 hover:text-gray-600 dark:text-gray-400" />
+                          <EyeSlashIcon v-else class="h-5 w-5 text-gray-500 dark:text-gray-500 hover:text-gray-600 dark:text-gray-400" />
                         </button>
                       </div>
-                      <p class="mt-1 text-xs text-text-secondary">Required to authorize password changes</p>
+                      <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">Required to authorize password changes</p>
                     </div>
 
                     <!-- New Password -->
                     <div>
-                      <label for="new-password" class="block text-sm/6 font-medium text-text">New password</label>
+                      <label for="new-password" class="block text-sm/6 font-medium text-gray-900 dark:text-white">New password</label>
                       <div class="mt-2 flex gap-2">
                         <div class="relative flex-1">
                           <input
@@ -243,7 +224,7 @@
                             id="new-password"
                             v-model="newPassword"
                             :disabled="!currentPassword"
-                            class="block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-1.5 pr-10 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 dark:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed"
                             placeholder="Enter new password"
                           />
                           <button
@@ -251,8 +232,8 @@
                             @click="showNewPassword = !showNewPassword"
                             class="absolute inset-y-0 right-0 pr-3 flex items-center"
                           >
-                            <EyeIcon v-if="!showNewPassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
-                            <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                            <EyeIcon v-if="!showNewPassword" class="h-5 w-5 text-gray-500 dark:text-gray-500 hover:text-gray-600 dark:text-gray-400" />
+                            <EyeSlashIcon v-else class="h-5 w-5 text-gray-500 dark:text-gray-500 hover:text-gray-600 dark:text-gray-400" />
                           </button>
                         </div>
                         <button
@@ -264,12 +245,12 @@
                           Check
                         </button>
                       </div>
-                      <p class="mt-1 text-xs text-text-secondary">Click "Check" to verify security against known breaches</p>
+                      <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">Click "Check" to verify security against known breaches</p>
                     </div>
 
                     <!-- Confirm New Password -->
                     <div>
-                      <label for="confirm-password" class="block text-sm/6 font-medium text-text">Confirm new password</label>
+                      <label for="confirm-password" class="block text-sm/6 font-medium text-gray-900 dark:text-white">Confirm new password</label>
                       <div class="mt-2 flex gap-2">
                         <div class="relative flex-1">
                           <input
@@ -279,10 +260,10 @@
                             v-model="confirmPassword"
                             :disabled="!currentPassword"
                             :class="[
-                              'block w-full rounded-md bg-background px-3 py-1.5 pr-10 text-base text-text border placeholder:text-text-tertiary focus:outline-none focus:ring-2 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed',
+                              'block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-1.5 pr-10 text-base text-gray-900 dark:text-white border placeholder:text-gray-500 dark:text-gray-500 focus:outline-none focus:ring-2 sm:text-sm/6 disabled:opacity-50 disabled:cursor-not-allowed',
                               passwordsMatch ? 'border-green-500 focus:ring-green-500 focus:border-green-500' :
                               (confirmPassword && newPassword && !passwordsMatch) ? 'border-red-500 focus:ring-red-500 focus:border-red-500' :
-                              'border-border focus:ring-primary-500 focus:border-primary-500'
+                              'border-gray-200 dark:border-gray-700 focus:ring-primary-500 focus:border-primary-500'
                             ]"
                             placeholder="Confirm new password"
                           />
@@ -291,8 +272,8 @@
                             @click="showConfirmPassword = !showConfirmPassword"
                             class="absolute inset-y-0 right-0 pr-3 flex items-center"
                           >
-                            <EyeIcon v-if="!showConfirmPassword" class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
-                            <EyeSlashIcon v-else class="h-5 w-5 text-text-tertiary hover:text-text-secondary" />
+                            <EyeIcon v-if="!showConfirmPassword" class="h-5 w-5 text-gray-500 dark:text-gray-500 hover:text-gray-600 dark:text-gray-400" />
+                            <EyeSlashIcon v-else class="h-5 w-5 text-gray-500 dark:text-gray-500 hover:text-gray-600 dark:text-gray-400" />
                           </button>
                         </div>
                         <div class="w-20 flex items-center justify-center">
@@ -323,8 +304,8 @@
 
                 <!-- Two-Factor Authentication (hidden for OAuth users) -->
                 <div v-if="!(user as any)?.oauth_enabled">
-                  <h3 class="text-sm/6 font-semibold text-text">Two-Factor Authentication (TOTP)</h3>
-                  <p class="mt-1 text-sm/6 text-text-secondary">Add an extra layer of security using Google Authenticator or similar TOTP apps</p>
+                  <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Two-Factor Authentication (TOTP)</h3>
+                  <p class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">Add an extra layer of security using Google Authenticator or similar TOTP apps</p>
 
                   <!-- TOTP Status -->
                   <div v-if="!showTOTPSetup" class="mt-4 p-4 rounded-lg border" :class="totpStatus.enabled ? 'bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-800' : 'bg-yellow-50 border-yellow-200 dark:bg-yellow-900/20 dark:border-yellow-800'">
@@ -377,29 +358,29 @@
                   </div>
 
                   <!-- TOTP Setup Wizard -->
-                  <div v-if="showTOTPSetup" class="mt-4 p-6 bg-surface-secondary rounded-lg border border-border">
+                  <div v-if="showTOTPSetup" class="mt-4 p-6 bg-gray-50 dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-700">
                     <div class="mb-6">
-                      <h4 class="text-base font-semibold text-text">Setup TOTP Authentication</h4>
-                      <p class="mt-1 text-sm text-text-secondary">Follow these steps to enable two-factor authentication</p>
+                      <h4 class="text-base font-semibold text-gray-900 dark:text-white">Setup TOTP Authentication</h4>
+                      <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Follow these steps to enable two-factor authentication</p>
                     </div>
 
                     <!-- Step 1: Generate QR Code -->
                     <div v-if="totpSetupStep === 1" class="space-y-4">
-                      <div class="flex items-center space-x-2 text-sm text-text-secondary">
+                      <div class="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400">
                         <span class="flex items-center justify-center w-6 h-6 rounded-full bg-primary-600 text-white text-xs font-medium">1</span>
                         <span>Scan QR Code with your authenticator app</span>
                       </div>
 
                       <div v-if="totpSetupData" class="text-center">
                         <div class="mb-4 flex justify-center">
-                          <img :src="totpSetupData.qr_code_url" alt="TOTP QR Code" class="w-48 h-48 border border-border rounded-lg" />
+                          <img :src="totpSetupData.qr_code_url" alt="TOTP QR Code" class="w-48 h-48 border border-gray-200 dark:border-gray-700 rounded-lg" />
                         </div>
-                        <p class="text-sm text-text-secondary mb-2">Can't scan? Enter this secret key manually in your authenticator app:</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">Can't scan? Enter this secret key manually in your authenticator app:</p>
                         <div class="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg border">
-                          <p class="text-xs text-text-tertiary mb-1">Secret Key (Base32):</p>
-                          <code class="text-sm font-mono text-text break-all select-all">{{ totpSetupData.manual_entry_key }}</code>
+                          <p class="text-xs text-gray-500 dark:text-gray-500 mb-1">Secret Key (Base32):</p>
+                          <code class="text-sm font-mono text-gray-900 dark:text-white break-all select-all">{{ totpSetupData.manual_entry_key }}</code>
                         </div>
-                        <p class="text-xs text-text-tertiary mt-2">
+                        <p class="text-xs text-gray-500 dark:text-gray-500 mt-2">
                           Copy this secret key and paste it into your authenticator app (Google Authenticator, Authy, etc.)
                         </p>
                       </div>
@@ -422,7 +403,7 @@
                         <button
                           @click="cancelTOTPSetup"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border-secondary rounded-md"
+                          class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:border-gray-600 rounded-md"
                         >
                           Cancel
                         </button>
@@ -438,13 +419,13 @@
 
                     <!-- Step 2: Verify TOTP Code -->
                     <div v-if="totpSetupStep === 2" class="space-y-4">
-                      <div class="flex items-center space-x-2 text-sm text-text-secondary">
+                      <div class="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400">
                         <span class="flex items-center justify-center w-6 h-6 rounded-full bg-primary-600 text-white text-xs font-medium">2</span>
                         <span>Verify your authenticator app</span>
                       </div>
 
                       <div>
-                        <label for="totp-verify-code" class="block text-sm font-medium text-text">
+                        <label for="totp-verify-code" class="block text-sm font-medium text-gray-900 dark:text-white">
                           Enter the 6-digit code from your authenticator app
                         </label>
                         <div class="mt-2">
@@ -454,7 +435,7 @@
                             v-model="totpVerificationCode"
                             maxlength="6"
                             placeholder="123456"
-                            class="block w-full rounded-md bg-background px-3 py-2 text-base text-text border border-border placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
+                            class="block w-full rounded-md bg-white dark:bg-gray-900 px-3 py-2 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 placeholder:text-gray-500 dark:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
                           />
                         </div>
                       </div>
@@ -463,7 +444,7 @@
                         <button
                           @click="totpSetupStep = 1"
                           type="button"
-                          class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border-secondary rounded-md"
+                          class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:border-gray-600 rounded-md"
                         >
                           Back
                         </button>
@@ -471,7 +452,7 @@
                           <button
                             @click="cancelTOTPSetup"
                             type="button"
-                            class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border hover:border-border-secondary rounded-md"
+                            class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:border-gray-600 rounded-md"
                           >
                             Cancel
                           </button>
@@ -507,7 +488,7 @@
                           Store these backup codes in a safe place. Each can only be used once if you lose access to your authenticator app.
                         </p>
                         <div class="grid grid-cols-2 gap-2 font-mono text-sm bg-white dark:bg-gray-800 p-3 rounded border">
-                          <div v-for="code in totpSetupData.backup_codes" :key="code" class="text-text">
+                          <div v-for="code in totpSetupData.backup_codes" :key="code" class="text-gray-900 dark:text-white">
                             {{ code }}
                           </div>
                         </div>
@@ -541,11 +522,11 @@
                 <!-- Session Settings -->
                 <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Session Timeout</h3>
-                    <p class="text-sm/6 text-text-secondary">Automatically log out after inactivity</p>
+                    <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Session Timeout</h3>
+                    <p class="text-sm/6 text-gray-600 dark:text-gray-400">Automatically log out after inactivity</p>
                   </div>
                   <div class="grid grid-cols-1">
-                    <select v-model="sessionTimeout" class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
+                    <select v-model="sessionTimeout" class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-white dark:bg-gray-900 py-1.5 pr-8 pl-3 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
                       <option value="5" selected>5 minutes</option>
                       <option value="15">15 minutes</option>
                       <option value="30">30 minutes</option>
@@ -554,35 +535,29 @@
                       <option value="480">8 hours</option>
                       <option value="never">Never</option>
                     </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-text-secondary sm:size-4" aria-hidden="true" />
+                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-gray-600 dark:text-gray-400 sm:size-4" aria-hidden="true" />
                   </div>
                 </div>
 
               </div>
-            </div>
-            <div class="flex items-center justify-end gap-x-6 border-t border-border bg-surface-secondary px-4 py-4 sm:px-8">
-              <button type="button" class="text-sm/6 font-semibold text-text hover:text-text-secondary">Cancel</button>
-              <button type="submit" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-text hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">Update Security Settings</button>
-            </div>
           </form>
         </div>
 
         <!-- Preferences -->
-        <div v-if="activeTab === 'preferences'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
-          <div class="px-4 sm:px-0">
-            <h2 class="text-base/7 font-semibold text-text">Display & Preferences</h2>
-            <p class="mt-1 text-sm/6 text-text-secondary">Configure display settings and user preferences for optimal experience.</p>
+        <div v-if="activeTab === 'preferences'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mt-6">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Display & Preferences</h2>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Configure display settings and user preferences for optimal experience.</p>
           </div>
 
-          <form class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
-            <div class="px-4 py-6 sm:p-8">
-              <div class="max-w-2xl space-y-8">
+          <form class="px-6 py-6">
+              <div class="space-y-8">
 
                 <!-- Theme -->
                 <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Theme</h3>
-                    <p class="text-sm/6 text-text-secondary">Choose your preferred color scheme</p>
+                    <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Theme</h3>
+                    <p class="text-sm/6 text-gray-600 dark:text-gray-400">Choose your preferred color scheme</p>
                   </div>
                   <button
                     @click="toggleTheme"
@@ -591,7 +566,7 @@
                       'flex items-center space-x-2 rounded-md border px-3 py-2 text-sm font-semibold transition-colors',
                       isDark
                         ? 'border-primary-500 bg-primary-500/10 text-primary-400'
-                        : 'border-border bg-background text-text hover:bg-white/10'
+                        : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white hover:bg-white/10'
                     ]"
                   >
                     <MoonIcon v-if="!isDark" class="h-4 w-4" />
@@ -603,133 +578,127 @@
                 <!-- Language -->
                 <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Language</h3>
-                    <p class="text-sm/6 text-text-secondary">Select your preferred language</p>
+                    <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Language</h3>
+                    <p class="text-sm/6 text-gray-600 dark:text-gray-400">Select your preferred language</p>
                   </div>
                   <div class="grid grid-cols-1">
-                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
+                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-white dark:bg-gray-900 py-1.5 pr-8 pl-3 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
                       <option value="en">English</option>
                       <option value="de">Deutsch</option>
                       <option value="fr">Français</option>
                       <option value="es">Español</option>
                     </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-text-secondary sm:size-4" aria-hidden="true" />
+                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-gray-600 dark:text-gray-400 sm:size-4" aria-hidden="true" />
                   </div>
                 </div>
 
                 <!-- Timezone -->
                 <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Timezone</h3>
-                    <p class="text-sm/6 text-text-secondary">Set your local timezone</p>
+                    <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Timezone</h3>
+                    <p class="text-sm/6 text-gray-600 dark:text-gray-400">Set your local timezone</p>
                   </div>
                   <button
                     @click="showTimezoneModal = true"
                     type="button"
-                    class="inline-flex items-center rounded-md bg-background px-3 py-2 text-sm font-semibold text-text border border-border hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+                    class="inline-flex items-center rounded-md bg-white dark:bg-gray-900 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:bg-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
                   >
                     <span class="truncate max-w-48">{{ settings.timezone || 'UTC' }}</span>
-                    <ChevronDownIcon class="ml-2 h-4 w-4 text-text-secondary" />
+                    <ChevronDownIcon class="ml-2 h-4 w-4 text-gray-600 dark:text-gray-400" />
                   </button>
                 </div>
 
                 <!-- Date Format -->
                 <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Date Format</h3>
-                    <p class="text-sm/6 text-text-secondary">Choose date display format</p>
+                    <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Date Format</h3>
+                    <p class="text-sm/6 text-gray-600 dark:text-gray-400">Choose date display format</p>
                   </div>
                   <div class="grid grid-cols-1">
-                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
+                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-white dark:bg-gray-900 py-1.5 pr-8 pl-3 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
                       <option value="MM/DD/YYYY">MM/DD/YYYY (US)</option>
                       <option value="DD/MM/YYYY">DD/MM/YYYY (EU)</option>
                       <option value="YYYY-MM-DD">YYYY-MM-DD (ISO)</option>
                     </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-text-secondary sm:size-4" aria-hidden="true" />
+                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-gray-600 dark:text-gray-400 sm:size-4" aria-hidden="true" />
                   </div>
                 </div>
 
               </div>
-            </div>
-            <div class="flex items-center justify-end gap-x-6 border-t border-border bg-surface-secondary px-4 py-4 sm:px-8">
-              <button type="button" class="text-sm/6 font-semibold text-text hover:text-text-secondary">Cancel</button>
-              <button type="submit" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-text hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">Save Preferences</button>
-            </div>
           </form>
         </div>
 
         <!-- Notifications -->
-        <div v-if="activeTab === 'notifications'" class="grid grid-cols-1 gap-x-8 gap-y-8 py-10 md:grid-cols-3">
-          <div class="px-4 sm:px-0">
-            <h2 class="text-base/7 font-semibold text-text">Notification Preferences</h2>
-            <p class="mt-1 text-sm/6 text-text-secondary">We'll always let you know about important changes, but you pick what else you want to hear about.</p>
+        <div v-if="activeTab === 'notifications'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 mt-6">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Notification Preferences</h2>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">We'll always let you know about important changes, but you pick what else you want to hear about.</p>
           </div>
 
-          <form class="bg-surface rounded-lg shadow border border-border sm:rounded-xl md:col-span-2">
-            <div class="px-4 py-6 sm:p-8">
-              <div class="max-w-2xl space-y-10">
+          <form class="px-6 py-6">
+              <div class="space-y-10">
 
                 <!-- Email Notifications -->
                 <fieldset>
-                  <legend class="text-sm/6 font-semibold text-text">By Email</legend>
+                  <legend class="text-sm/6 font-semibold text-gray-900 dark:text-white">By Email</legend>
                   <div class="mt-6 space-y-6">
                     <div class="flex gap-3">
                       <div class="flex h-6 shrink-0 items-center">
                         <div class="group grid size-4 grid-cols-1">
-                          <input id="security-alerts" name="security-alerts" type="checkbox" checked class="col-start-1 row-start-1 appearance-none rounded-sm border border-border bg-background checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-border disabled:bg-surface-secondary disabled:checked:bg-surface-secondary forced-colors:appearance-auto" />
-                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-text-tertiary" viewBox="0 0 14 14" fill="none">
+                          <input id="security-alerts" name="security-alerts" type="checkbox" checked class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-gray-200 dark:border-gray-700 disabled:bg-gray-50 dark:bg-gray-700 disabled:checked:bg-gray-50 dark:bg-gray-700 forced-colors:appearance-auto" />
+                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-gray-500" viewBox="0 0 14 14" fill="none">
                             <path class="opacity-0 group-has-checked:opacity-100" d="M3 8L6 11L11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                           </svg>
                         </div>
                       </div>
                       <div class="text-sm/6">
-                        <label for="security-alerts" class="font-medium text-text">Security Alerts</label>
-                        <p class="text-text-secondary">Important security events and login attempts</p>
+                        <label for="security-alerts" class="font-medium text-gray-900 dark:text-white">Security Alerts</label>
+                        <p class="text-gray-600 dark:text-gray-400">Important security events and login attempts</p>
                       </div>
                     </div>
 
                     <div class="flex gap-3">
                       <div class="flex h-6 shrink-0 items-center">
                         <div class="group grid size-4 grid-cols-1">
-                          <input id="server-status" name="server-status" type="checkbox" class="col-start-1 row-start-1 appearance-none rounded-sm border border-border bg-background checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-border disabled:bg-surface-secondary disabled:checked:bg-surface-secondary forced-colors:appearance-auto" />
-                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-text-tertiary" viewBox="0 0 14 14" fill="none">
+                          <input id="server-status" name="server-status" type="checkbox" class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-gray-200 dark:border-gray-700 disabled:bg-gray-50 dark:bg-gray-700 disabled:checked:bg-gray-50 dark:bg-gray-700 forced-colors:appearance-auto" />
+                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-gray-500" viewBox="0 0 14 14" fill="none">
                             <path class="opacity-0 group-has-checked:opacity-100" d="M3 8L6 11L11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                           </svg>
                         </div>
                       </div>
                       <div class="text-sm/6">
-                        <label for="server-status" class="font-medium text-text">Server Status Updates</label>
-                        <p class="text-text-secondary">Notifications when servers go online/offline</p>
+                        <label for="server-status" class="font-medium text-gray-900 dark:text-white">Server Status Updates</label>
+                        <p class="text-gray-600 dark:text-gray-400">Notifications when servers go online/offline</p>
                       </div>
                     </div>
 
                     <div class="flex gap-3">
                       <div class="flex h-6 shrink-0 items-center">
                         <div class="group grid size-4 grid-cols-1">
-                          <input id="vpn-changes" name="vpn-changes" type="checkbox" class="col-start-1 row-start-1 appearance-none rounded-sm border border-border bg-background checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-border disabled:bg-surface-secondary disabled:checked:bg-surface-secondary forced-colors:appearance-auto" />
-                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-text-tertiary" viewBox="0 0 14 14" fill="none">
+                          <input id="vpn-changes" name="vpn-changes" type="checkbox" class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-gray-200 dark:border-gray-700 disabled:bg-gray-50 dark:bg-gray-700 disabled:checked:bg-gray-50 dark:bg-gray-700 forced-colors:appearance-auto" />
+                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-gray-500" viewBox="0 0 14 14" fill="none">
                             <path class="opacity-0 group-has-checked:opacity-100" d="M3 8L6 11L11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                           </svg>
                         </div>
                       </div>
                       <div class="text-sm/6">
-                        <label for="vpn-changes" class="font-medium text-text">VPN Connection Changes</label>
-                        <p class="text-text-secondary">Get notified about VPN peer connections/disconnections</p>
+                        <label for="vpn-changes" class="font-medium text-gray-900 dark:text-white">VPN Connection Changes</label>
+                        <p class="text-gray-600 dark:text-gray-400">Get notified about VPN peer connections/disconnections</p>
                       </div>
                     </div>
 
                     <div class="flex gap-3">
                       <div class="flex h-6 shrink-0 items-center">
                         <div class="group grid size-4 grid-cols-1">
-                          <input id="maintenance" name="maintenance" type="checkbox" checked class="col-start-1 row-start-1 appearance-none rounded-sm border border-border bg-background checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-border disabled:bg-surface-secondary disabled:checked:bg-surface-secondary forced-colors:appearance-auto" />
-                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-text-tertiary" viewBox="0 0 14 14" fill="none">
+                          <input id="maintenance" name="maintenance" type="checkbox" checked class="col-start-1 row-start-1 appearance-none rounded-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 checked:border-primary-500 checked:bg-primary-600 indeterminate:border-primary-500 indeterminate:bg-primary-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:border-gray-200 dark:border-gray-700 disabled:bg-gray-50 dark:bg-gray-700 disabled:checked:bg-gray-50 dark:bg-gray-700 forced-colors:appearance-auto" />
+                          <svg class="pointer-events-none col-start-1 row-start-1 size-3.5 self-center justify-self-center stroke-white group-has-disabled:stroke-gray-500" viewBox="0 0 14 14" fill="none">
                             <path class="opacity-0 group-has-checked:opacity-100" d="M3 8L6 11L11 3.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                           </svg>
                         </div>
                       </div>
                       <div class="text-sm/6">
-                        <label for="maintenance" class="font-medium text-text">System Maintenance</label>
-                        <p class="text-text-secondary">Scheduled maintenance and system updates</p>
+                        <label for="maintenance" class="font-medium text-gray-900 dark:text-white">System Maintenance</label>
+                        <p class="text-gray-600 dark:text-gray-400">Scheduled maintenance and system updates</p>
                       </div>
                     </div>
                   </div>
@@ -738,29 +707,25 @@
                 <!-- Email Frequency -->
                 <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-sm/6 font-semibold text-text">Email Frequency</h3>
-                    <p class="text-sm/6 text-text-secondary">How often you receive email notifications</p>
+                    <h3 class="text-sm/6 font-semibold text-gray-900 dark:text-white">Email Frequency</h3>
+                    <p class="text-sm/6 text-gray-600 dark:text-gray-400">How often you receive email notifications</p>
                   </div>
                   <div class="grid grid-cols-1">
-                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-background py-1.5 pr-8 pl-3 text-base text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
+                    <select class="col-start-1 row-start-1 w-full appearance-none rounded-md bg-white dark:bg-gray-900 py-1.5 pr-8 pl-3 text-base text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 sm:text-sm/6">
                       <option value="immediate">Immediate</option>
                       <option value="hourly">Hourly Digest</option>
                       <option value="daily">Daily Digest</option>
                       <option value="weekly">Weekly Digest</option>
                     </select>
-                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-text-secondary sm:size-4" aria-hidden="true" />
+                    <ChevronDownIcon class="pointer-events-none col-start-1 row-start-1 mr-2 size-5 self-center justify-self-end text-gray-600 dark:text-gray-400 sm:size-4" aria-hidden="true" />
                   </div>
                 </div>
 
               </div>
-            </div>
-            <div class="flex items-center justify-end gap-x-6 border-t border-border bg-surface-secondary px-4 py-4 sm:px-8">
-              <button type="button" class="text-sm/6 font-semibold text-text hover:text-text-secondary">Cancel</button>
-              <button type="submit" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-text hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500">Save Notification Settings</button>
-            </div>
           </form>
         </div>
 
+        </div>
       </div>
     </div>
 
@@ -797,18 +762,18 @@
               leave-from=" translate-y-0 sm:scale-100"
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
-              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-border transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pt-5 pb-4 text-left shadow-xl ring-1 ring-gray-200 dark:ring-gray-700 transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
                   <div class="mx-auto flex size-12 items-center justify-center rounded-full" :class="passwordCheckResult?.secure ? 'bg-green-500/10' : 'bg-red-500/10'">
                     <CheckIcon v-if="passwordCheckResult?.secure" class="size-6 text-green-400" aria-hidden="true" />
                     <ExclamationTriangleIcon v-else class="size-6 text-red-400" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
-                    <DialogTitle as="h3" class="text-base font-semibold text-text">
+                    <DialogTitle as="h3" class="text-base font-semibold text-gray-900 dark:text-white">
                       {{ passwordCheckResult?.secure ? 'Password Secure' : 'Password Compromised' }}
                     </DialogTitle>
                     <div class="mt-2">
-                      <p class="text-sm text-text-secondary">
+                      <p class="text-sm text-gray-600 dark:text-gray-400">
                         {{ passwordCheckResult?.message || 'Checking password security...' }}
                       </p>
                       <div v-if="!passwordCheckResult?.secure && passwordCheckResult?.breachCount" class="mt-3 p-3 bg-red-50 dark:bg-red-900/20 rounded-md">
@@ -829,7 +794,7 @@
                   </button>
                   <button
                     type="button"
-                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface-secondary px-3 py-2 text-sm font-semibold text-text ring-1 ring-border hover:bg-surface-tertiary sm:col-start-1 sm:mt-0"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-gray-200 dark:ring-gray-700 hover:bg-gray-100 dark:bg-gray-600 sm:col-start-1 sm:mt-0"
                     @click="showPasswordModal = false"
                   >
                     Close
