@@ -1,8 +1,10 @@
-# WireGuard Features Implementation Roadmap v0.7.1.1
+# WireGuard Features Implementation Roadmap v0.7.1.2+
 
-**Target Release:** v0.7.1.1
-**Start Date:** TBD
-**Estimated Completion:** 12-14 Wochen (1 Developer) | 6-7 Wochen (2 Developers)
+**Target Release:** v0.7.1.3 (next iteration)
+**Current Version:** v0.7.1.2 (Phase 1 partially complete)
+**Start Date:** 3. November 2025
+**Estimated Completion:** 10-12 Wochen (1 Developer) | 5-6 Wochen (2 Developers)
+**Status:** Phase 1 foundation complete, Role+Mode model implemented
 
 ---
 
@@ -29,49 +31,60 @@ NICE-TO-HAVE (Can be deferred):
 
 ## PHASE BREAKDOWN
 
-### PHASE 1: INTERFACE TYPES FOUNDATION 🔴 CRITICAL
+### PHASE 1: INTERFACE TYPES FOUNDATION 🟢 PARTIALLY COMPLETE
 
-**Duration:** 13 Tage | **Dependencies:** None | **Blocker Level:** CRITICAL
+**Duration:** 13 Tage (3 complete, 10 remaining) | **Dependencies:** None | **Status:** Foundation done
 
 ```
 Timeline:
-Day 1-3:   [Domain Model Enhancement]
-           ├── InterfaceType enum (server/routing/overlay)
-           ├── NATConfig entity
-           └── VPNInterface integration
+Day 1-3:   [Domain Model Enhancement] ✅ COMPLETE (v0.7.1.2)
+           ├── ✅ InterfaceRole enum (server/routing/overlay)
+           ├── ✅ InterfaceMode enum (server/client/hybrid)
+           ├── ✅ NATConfig entity with automatic configuration
+           └── ✅ VPNInterface with Role+Mode fields
 
-Day 4-6:   [Config Generation]
-           ├── ConfigGenerator class
-           ├── Type-specific PostUp/PostDown
-           └── External interface detection
+Day 4-6:   [Config Generation] ⏳ IN PROGRESS
+           ├── ❌ ConfigGenerator class (Role+Mode aware)
+           ├── ❌ Role/Mode-specific PostUp/PostDown
+           ├── ❌ All 9 combinations validation
+           └── ❌ External interface detection
 
-Day 7-9:   [API & Frontend]
-           ├── API validation
-           ├── Database migration
-           ├── InterfaceTypeSelector component
-           └── Interface form integration
+Day 7-9:   [API & Frontend] ⏳ PENDING
+           ├── ❌ API validation for all 9 combinations
+           ├── ❌ Database migration (add role+mode columns)
+           ├── ❌ InterfaceRoleModeSelector component
+           └── ❌ Interface form with hierarchical selection
 
-Day 10-11: [Integration Testing]
-           ├── Server type tests
-           ├── Routing type tests
-           └── Type migration tests
+Day 10-11: [Integration Testing] ⏳ PENDING
+           ├── ❌ All 9 combination tests
+           ├── ❌ Mode detection tests
+           └── ❌ Migration tests
 
-Day 12-13: [Documentation]
-           ├── User guide
-           └── API documentation
+Day 12-13: [Documentation] ⏳ PENDING
+           ├── ✅ Concept documentation updated
+           ├── ❌ User guide with all 9 combinations
+           └── ❌ API documentation
 ```
 
-**Deliverables:**
-- ✅ Domain model mit interface types
-- ✅ Type-specific config generation
-- ✅ Frontend type selector
-- ✅ 90%+ test coverage
-- ✅ Migration guide
+**Deliverables Completed (v0.7.1.2):**
+- ✅ InterfaceRole + InterfaceMode enums
+- ✅ NATConfig domain entity
+- ✅ VPNInterface with dual-field model
+- ✅ 100% test coverage for interface_type.go
+- ✅ Comprehensive documentation
+
+**Remaining Work:**
+- ❌ Role+Mode validation for all 9 combinations
+- ❌ ConfigGenerator implementation
+- ❌ Frontend hierarchical selector
+- ❌ Database migration
+- ❌ Integration tests
 
 **Success Metrics:**
-- Alle 3 interface types funktional
-- Config generation unterscheidet sich per type
-- Existing interfaces können migriert werden
+- Alle 9 Kombinationen (Role × Mode) funktional
+- Router1 Mesh Node scenario unterstützt (Routing+Hybrid)
+- Config generation unterscheidet sich per Role+Mode
+- Mode-Detection für Migration existierender Interfaces
 
 ---
 

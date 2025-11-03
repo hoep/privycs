@@ -35,8 +35,9 @@ const (
 type VPNInterface struct {
 	ID            string           `json:"id"`
 	Name          string           `json:"name"`
-	Type          VPNInterfaceType `json:"type"`           // Protocol type (wireguard/openvpn)
-	InterfaceType InterfaceType    `json:"interface_type"` // Networking role (server/routing/overlay)
+	Type          VPNInterfaceType `json:"type"`           // Protocol type (wireguard/openvpn/ipsec)
+	Role          InterfaceRole    `json:"role"`           // Business purpose (server/routing/overlay)
+	Mode          InterfaceMode    `json:"mode"`           // Connectivity mode (server/client/hybrid)
 	Status        InterfaceStatus  `json:"status"`
 	Config        InterfaceConfig  `json:"config"`
 	NATConfig     *NATConfig       `json:"nat_config,omitempty"` // NAT configuration (nil if NAT disabled)
@@ -45,6 +46,9 @@ type VPNInterface struct {
 	UpdatedAt     time.Time        `json:"updated_at"`
 	LastStarted   time.Time        `json:"last_started,omitempty"`
 	ErrorMsg      string           `json:"error_msg,omitempty"`
+
+	// DEPRECATED: Use Role instead
+	InterfaceType InterfaceType `json:"interface_type,omitempty"` // Kept for backward compatibility
 }
 
 // InterfaceConfig contains configuration for a VPN interface
@@ -112,8 +116,8 @@ type InterfaceError struct {
 	Severity  string    `json:"severity"`
 }
 
-// NewVPNInterface creates a new VPN interface with automatic NAT configuration
-func NewVPNInterface(name string, vpnType VPNInterfaceType, interfaceType InterfaceType, config InterfaceConfig, externalInterface string) (*VPNInterface, error) {
+// NewVPNInterface creates a new VPN interface with automatic NAT configuration based on Role+Mode
+func NewVPNInterface(name string, vpnType VPNInterfaceType, role InterfaceRole, mode InterfaceMode, config InterfaceConfig, externalInterface string) (*VPNInterface, error) {
 	if name == "" {
 		return nil, fmt.Errorf("interface name cannot be empty")
 	}
@@ -122,7 +126,11 @@ func NewVPNInterface(name string, vpnType VPNInterfaceType, interfaceType Interf
 		return nil, err
 	}
 
-	if err := ValidateInterfaceType(interfaceType); err != nil {
+	if err := ValidateInterfaceRole(role); err != nil {
+		return nil, err
+	}
+
+	if err := ValidateInterfaceMode(mode); err != nil {
 		return nil, err
 	}
 
@@ -130,14 +138,30 @@ func NewVPNInterface(name string, vpnType VPNInterfaceType, interfaceType Interf
 		return nil, fmt.Errorf("invalid interface config: %w", err)
 	}
 
+	// Validate Role×Mode combination with configuration
+	// Note: We can't fully validate hasEndpoints here without peers, so we skip that check
+	// The validation will be done when peers are added
+	if err := ValidateRoleModeCombination(role, mode, config.ListenPort, false); err != nil {
+		// Only check ListenPort requirement for now
+		if mode == InterfaceModeServer && config.ListenPort == 0 {
+			return nil, fmt.Errorf("server mode requires ListenPort to be set")
+		}
+		if mode == InterfaceModeClient && config.ListenPort != 0 {
+			return nil, fmt.Errorf("client mode should not have ListenPort set")
+		}
+		if mode == InterfaceModeHybrid && config.ListenPort == 0 {
+			return nil, fmt.Errorf("hybrid mode requires ListenPort to be set")
+		}
+	}
+
 	now := time.Now().UTC()
 	interfaceID := generateInterfaceID(name, vpnType)
 
-	// Create NAT configuration based on interface type
+	// Create NAT configuration based on Role+Mode
 	var natConfig *NATConfig
 	var err error
-	if RequiresNAT(interfaceType) {
-		natConfig, err = NewNATConfig(interfaceID, interfaceType, externalInterface)
+	if RequiresNATForRoleMode(role, mode) {
+		natConfig, err = NewNATConfig(interfaceID, role, externalInterface)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create NAT config: %w", err)
 		}
@@ -147,14 +171,26 @@ func NewVPNInterface(name string, vpnType VPNInterfaceType, interfaceType Interf
 		ID:            interfaceID,
 		Name:          name,
 		Type:          vpnType,
-		InterfaceType: interfaceType,
+		Role:          role,
+		Mode:          mode,
 		Status:        InterfaceStatusDown,
 		Config:        config,
 		NATConfig:     natConfig,
 		Statistics:    InterfaceStats{},
 		CreatedAt:     now,
 		UpdatedAt:     now,
+		InterfaceType: role, // For backward compatibility
 	}, nil
+}
+
+// NewVPNInterfaceWithAutoDetection creates a VPN interface and automatically detects Mode from config
+// This is useful for migrating existing interfaces
+func NewVPNInterfaceWithAutoDetection(name string, vpnType VPNInterfaceType, role InterfaceRole, config InterfaceConfig, externalInterface string) (*VPNInterface, error) {
+	// Detect mode from configuration
+	// Note: hasEndpoints is approximated as false here, will be updated when peers are loaded
+	mode := DetectInterfaceMode(config.ListenPort, false)
+
+	return NewVPNInterface(name, vpnType, role, mode, config, externalInterface)
 }
 
 // Start marks the interface as starting

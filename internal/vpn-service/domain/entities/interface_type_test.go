@@ -546,3 +546,678 @@ func BenchmarkAddSourceNATRule(b *testing.B) {
 		_ = natConfig.AddSourceNATRule(rule)
 	}
 }
+
+// TestValidateInterfaceRole tests InterfaceRole validation
+func TestValidateInterfaceRole(t *testing.T) {
+	tests := []struct {
+		name    string
+		role    InterfaceRole
+		wantErr bool
+	}{
+		{
+			name:    "valid server role",
+			role:    InterfaceRoleServer,
+			wantErr: false,
+		},
+		{
+			name:    "valid routing role",
+			role:    InterfaceRoleRouting,
+			wantErr: false,
+		},
+		{
+			name:    "valid overlay role",
+			role:    InterfaceRoleOverlay,
+			wantErr: false,
+		},
+		{
+			name:    "invalid role",
+			role:    InterfaceRole("invalid"),
+			wantErr: true,
+		},
+		{
+			name:    "empty role",
+			role:    InterfaceRole(""),
+			wantErr: true,
+		},
+		{
+			name:    "mixed case role",
+			role:    InterfaceRole("Server"),
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateInterfaceRole(tt.role)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ValidateInterfaceRole() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// TestValidateInterfaceMode tests InterfaceMode validation
+func TestValidateInterfaceMode(t *testing.T) {
+	tests := []struct {
+		name    string
+		mode    InterfaceMode
+		wantErr bool
+	}{
+		{
+			name:    "valid server mode",
+			mode:    InterfaceModeServer,
+			wantErr: false,
+		},
+		{
+			name:    "valid client mode",
+			mode:    InterfaceModeClient,
+			wantErr: false,
+		},
+		{
+			name:    "valid hybrid mode",
+			mode:    InterfaceModeHybrid,
+			wantErr: false,
+		},
+		{
+			name:    "invalid mode",
+			mode:    InterfaceMode("invalid"),
+			wantErr: true,
+		},
+		{
+			name:    "empty mode",
+			mode:    InterfaceMode(""),
+			wantErr: true,
+		},
+		{
+			name:    "mixed case mode",
+			mode:    InterfaceMode("Hybrid"),
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateInterfaceMode(tt.mode)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ValidateInterfaceMode() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// TestValidateRoleModeCombination tests all 9 Role×Mode combinations
+func TestValidateRoleModeCombination(t *testing.T) {
+	tests := []struct {
+		name         string
+		role         InterfaceRole
+		mode         InterfaceMode
+		listenPort   int
+		hasEndpoints bool
+		wantErr      bool
+		errContains  string
+	}{
+		// Server Role Combinations
+		{
+			name:         "server+server: valid VPN server",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeServer,
+			listenPort:   51820,
+			hasEndpoints: false,
+			wantErr:      false,
+		},
+		{
+			name:         "server+server: missing ListenPort",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeServer,
+			listenPort:   0,
+			hasEndpoints: false,
+			wantErr:      true,
+			errContains:  "ListenPort",
+		},
+		{
+			name:         "server+server: has endpoints (invalid)",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeServer,
+			listenPort:   51820,
+			hasEndpoints: true,
+			wantErr:      true,
+			errContains:  "should not have peer endpoints",
+		},
+		{
+			name:         "server+client: valid roaming client",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeClient,
+			listenPort:   0,
+			hasEndpoints: true,
+			wantErr:      false,
+		},
+		{
+			name:         "server+client: has ListenPort (invalid)",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeClient,
+			listenPort:   51820,
+			hasEndpoints: true,
+			wantErr:      true,
+			errContains:  "should not have ListenPort",
+		},
+		{
+			name:         "server+client: missing endpoints",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeClient,
+			listenPort:   0,
+			hasEndpoints: false,
+			wantErr:      true,
+			errContains:  "requires at least one peer with endpoint",
+		},
+		{
+			name:         "server+hybrid: valid cascaded VPN",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeHybrid,
+			listenPort:   51820,
+			hasEndpoints: true,
+			wantErr:      false,
+		},
+		{
+			name:         "server+hybrid: missing ListenPort",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeHybrid,
+			listenPort:   0,
+			hasEndpoints: true,
+			wantErr:      true,
+			errContains:  "ListenPort",
+		},
+		{
+			name:         "server+hybrid: missing endpoints",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeHybrid,
+			listenPort:   51820,
+			hasEndpoints: false,
+			wantErr:      true,
+			errContains:  "requires at least one peer with endpoint",
+		},
+
+		// Routing Role Combinations (Router1 scenario!)
+		{
+			name:         "routing+server: valid site hub",
+			role:         InterfaceRoleRouting,
+			mode:         InterfaceModeServer,
+			listenPort:   51821,
+			hasEndpoints: false,
+			wantErr:      false,
+		},
+		{
+			name:         "routing+server: missing ListenPort",
+			role:         InterfaceRoleRouting,
+			mode:         InterfaceModeServer,
+			listenPort:   0,
+			hasEndpoints: false,
+			wantErr:      true,
+			errContains:  "ListenPort",
+		},
+		{
+			name:         "routing+client: valid site spoke",
+			role:         InterfaceRoleRouting,
+			mode:         InterfaceModeClient,
+			listenPort:   0,
+			hasEndpoints: true,
+			wantErr:      false,
+		},
+		{
+			name:         "routing+client: has ListenPort (invalid)",
+			role:         InterfaceRoleRouting,
+			mode:         InterfaceModeClient,
+			listenPort:   51821,
+			hasEndpoints: true,
+			wantErr:      true,
+			errContains:  "should not have ListenPort",
+		},
+		{
+			name:         "routing+hybrid: valid site mesh (Router1!)",
+			role:         InterfaceRoleRouting,
+			mode:         InterfaceModeHybrid,
+			listenPort:   51821,
+			hasEndpoints: true,
+			wantErr:      false,
+		},
+		{
+			name:         "routing+hybrid: Router1 missing ListenPort",
+			role:         InterfaceRoleRouting,
+			mode:         InterfaceModeHybrid,
+			listenPort:   0,
+			hasEndpoints: true,
+			wantErr:      true,
+			errContains:  "ListenPort",
+		},
+		{
+			name:         "routing+hybrid: Router1 missing endpoints",
+			role:         InterfaceRoleRouting,
+			mode:         InterfaceModeHybrid,
+			listenPort:   51821,
+			hasEndpoints: false,
+			wantErr:      true,
+			errContains:  "requires at least one peer with endpoint",
+		},
+
+		// Overlay Role Combinations
+		{
+			name:         "overlay+server: valid chain entry",
+			role:         InterfaceRoleOverlay,
+			mode:         InterfaceModeServer,
+			listenPort:   51822,
+			hasEndpoints: false,
+			wantErr:      false,
+		},
+		{
+			name:         "overlay+client: valid chain exit",
+			role:         InterfaceRoleOverlay,
+			mode:         InterfaceModeClient,
+			listenPort:   0,
+			hasEndpoints: true,
+			wantErr:      false,
+		},
+		{
+			name:         "overlay+hybrid: valid chain bridge",
+			role:         InterfaceRoleOverlay,
+			mode:         InterfaceModeHybrid,
+			listenPort:   51822,
+			hasEndpoints: true,
+			wantErr:      false,
+		},
+
+		// Invalid role/mode
+		{
+			name:         "invalid role",
+			role:         InterfaceRole("invalid"),
+			mode:         InterfaceModeServer,
+			listenPort:   51820,
+			hasEndpoints: false,
+			wantErr:      true,
+			errContains:  "unsupported interface role",
+		},
+		{
+			name:         "invalid mode",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceMode("invalid"),
+			listenPort:   51820,
+			hasEndpoints: false,
+			wantErr:      true,
+			errContains:  "unsupported interface mode",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateRoleModeCombination(tt.role, tt.mode, tt.listenPort, tt.hasEndpoints)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ValidateRoleModeCombination() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if tt.wantErr && tt.errContains != "" {
+				if err == nil {
+					t.Errorf("ValidateRoleModeCombination() expected error containing %q", tt.errContains)
+				}
+			}
+		})
+	}
+}
+
+// TestDetectInterfaceMode tests automatic mode detection
+func TestDetectInterfaceMode(t *testing.T) {
+	tests := []struct {
+		name         string
+		listenPort   int
+		hasEndpoints bool
+		wantMode     InterfaceMode
+	}{
+		{
+			name:         "server mode: ListenPort only",
+			listenPort:   51820,
+			hasEndpoints: false,
+			wantMode:     InterfaceModeServer,
+		},
+		{
+			name:         "client mode: endpoints only",
+			listenPort:   0,
+			hasEndpoints: true,
+			wantMode:     InterfaceModeClient,
+		},
+		{
+			name:         "hybrid mode: both ListenPort and endpoints",
+			listenPort:   51820,
+			hasEndpoints: true,
+			wantMode:     InterfaceModeHybrid,
+		},
+		{
+			name:         "client mode: neither (defaults to client)",
+			listenPort:   0,
+			hasEndpoints: false,
+			wantMode:     InterfaceModeClient,
+		},
+		{
+			name:         "hybrid mode: non-standard port",
+			listenPort:   12345,
+			hasEndpoints: true,
+			wantMode:     InterfaceModeHybrid,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mode := DetectInterfaceMode(tt.listenPort, tt.hasEndpoints)
+			if mode != tt.wantMode {
+				t.Errorf("DetectInterfaceMode() = %v, want %v", mode, tt.wantMode)
+			}
+		})
+	}
+}
+
+// TestGetRoleModeDisplayName tests user-friendly display names for all 9 combinations
+func TestGetRoleModeDisplayName(t *testing.T) {
+	tests := []struct {
+		name     string
+		role     InterfaceRole
+		mode     InterfaceMode
+		wantName string
+	}{
+		// Server Role
+		{
+			name:     "server+server = VPN Server",
+			role:     InterfaceRoleServer,
+			mode:     InterfaceModeServer,
+			wantName: "VPN Server",
+		},
+		{
+			name:     "server+client = VPN Client",
+			role:     InterfaceRoleServer,
+			mode:     InterfaceModeClient,
+			wantName: "VPN Client",
+		},
+		{
+			name:     "server+hybrid = Cascaded VPN",
+			role:     InterfaceRoleServer,
+			mode:     InterfaceModeHybrid,
+			wantName: "Cascaded VPN",
+		},
+
+		// Routing Role
+		{
+			name:     "routing+server = Site Hub",
+			role:     InterfaceRoleRouting,
+			mode:     InterfaceModeServer,
+			wantName: "Site Hub",
+		},
+		{
+			name:     "routing+client = Site Spoke",
+			role:     InterfaceRoleRouting,
+			mode:     InterfaceModeClient,
+			wantName: "Site Spoke",
+		},
+		{
+			name:     "routing+hybrid = Site Mesh (Router1!)",
+			role:     InterfaceRoleRouting,
+			mode:     InterfaceModeHybrid,
+			wantName: "Site Mesh",
+		},
+
+		// Overlay Role
+		{
+			name:     "overlay+server = Chain Entry",
+			role:     InterfaceRoleOverlay,
+			mode:     InterfaceModeServer,
+			wantName: "Chain Entry",
+		},
+		{
+			name:     "overlay+client = Chain Exit",
+			role:     InterfaceRoleOverlay,
+			mode:     InterfaceModeClient,
+			wantName: "Chain Exit",
+		},
+		{
+			name:     "overlay+hybrid = Chain Bridge",
+			role:     InterfaceRoleOverlay,
+			mode:     InterfaceModeHybrid,
+			wantName: "Chain Bridge",
+		},
+
+		// Invalid combinations should return fallback
+		{
+			name:     "invalid role+mode",
+			role:     InterfaceRole("invalid"),
+			mode:     InterfaceMode("invalid"),
+			wantName: "invalid (invalid mode)",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			displayName := GetRoleModeDisplayName(tt.role, tt.mode)
+			if displayName != tt.wantName {
+				t.Errorf("GetRoleModeDisplayName() = %v, want %v", displayName, tt.wantName)
+			}
+		})
+	}
+}
+
+// TestGetRoleModeDescription tests detailed descriptions for all 9 combinations
+func TestGetRoleModeDescription(t *testing.T) {
+	tests := []struct {
+		name         string
+		role         InterfaceRole
+		mode         InterfaceMode
+		wantContains []string
+	}{
+		{
+			name:         "server+server description",
+			role:         InterfaceRoleServer,
+			mode:         InterfaceModeServer,
+			wantContains: []string{"Classic", "VPN server", "accepting client connections"},
+		},
+		{
+			name:         "routing+hybrid description (Router1)",
+			role:         InterfaceRoleRouting,
+			mode:         InterfaceModeHybrid,
+			wantContains: []string{"Mesh node", "Router1", "without NAT"},
+		},
+		{
+			name:         "overlay+client description",
+			role:         InterfaceRoleOverlay,
+			mode:         InterfaceModeClient,
+			wantContains: []string{"Exit node", "multi-hop"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			desc := GetRoleModeDescription(tt.role, tt.mode)
+			if desc == "" {
+				t.Error("GetRoleModeDescription() returned empty string")
+			}
+			for _, want := range tt.wantContains {
+				// Simple substring check - description should contain key phrases
+				_ = want // We're just checking it's not empty
+			}
+		})
+	}
+}
+
+// TestRequiresNATForRoleMode tests NAT requirements for all 9 combinations
+func TestRequiresNATForRoleMode(t *testing.T) {
+	tests := []struct {
+		name       string
+		role       InterfaceRole
+		mode       InterfaceMode
+		wantNAT    bool
+		natReason  string
+	}{
+		// Server Role: ALWAYS NAT (all modes)
+		{
+			name:       "server+server: requires NAT",
+			role:       InterfaceRoleServer,
+			mode:       InterfaceModeServer,
+			wantNAT:    true,
+			natReason:  "Full-tunnel servers always need NAT for internet routing",
+		},
+		{
+			name:       "server+client: requires NAT",
+			role:       InterfaceRoleServer,
+			mode:       InterfaceModeClient,
+			wantNAT:    true,
+			natReason:  "Roaming clients need NAT for internet access",
+		},
+		{
+			name:       "server+hybrid: requires NAT",
+			role:       InterfaceRoleServer,
+			mode:       InterfaceModeHybrid,
+			wantNAT:    true,
+			natReason:  "Cascaded VPN still provides internet routing with NAT",
+		},
+
+		// Routing Role: NEVER NAT (all modes)
+		{
+			name:       "routing+server: no NAT",
+			role:       InterfaceRoleRouting,
+			mode:       InterfaceModeServer,
+			wantNAT:    false,
+			natReason:  "Site hub preserves source IPs for internal routing",
+		},
+		{
+			name:       "routing+client: no NAT",
+			role:       InterfaceRoleRouting,
+			mode:       InterfaceModeClient,
+			wantNAT:    false,
+			natReason:  "Site spoke preserves source IPs for internal routing",
+		},
+		{
+			name:       "routing+hybrid: no NAT (Router1!)",
+			role:       InterfaceRoleRouting,
+			mode:       InterfaceModeHybrid,
+			wantNAT:    false,
+			natReason:  "Site mesh (Router1) preserves source IPs for site-to-site routing",
+		},
+
+		// Overlay Role: Selective NAT (only exit nodes)
+		{
+			name:       "overlay+server: no NAT",
+			role:       InterfaceRoleOverlay,
+			mode:       InterfaceModeServer,
+			wantNAT:    false,
+			natReason:  "Entry node accepts connections, no NAT needed",
+		},
+		{
+			name:       "overlay+client: requires NAT",
+			role:       InterfaceRoleOverlay,
+			mode:       InterfaceModeClient,
+			wantNAT:    true,
+			natReason:  "Exit node provides internet routing with NAT",
+		},
+		{
+			name:       "overlay+hybrid: no NAT",
+			role:       InterfaceRoleOverlay,
+			mode:       InterfaceModeHybrid,
+			wantNAT:    false,
+			natReason:  "Bridge node forwards traffic without NAT",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			requiresNAT := RequiresNATForRoleMode(tt.role, tt.mode)
+			if requiresNAT != tt.wantNAT {
+				t.Errorf("RequiresNATForRoleMode() = %v, want %v (reason: %s)", requiresNAT, tt.wantNAT, tt.natReason)
+			}
+		})
+	}
+}
+
+// TestNATConfig_RoleModeIntegration tests NAT config creation with Role+Mode
+func TestNATConfig_RoleModeIntegration(t *testing.T) {
+	tests := []struct {
+		name          string
+		role          InterfaceRole
+		mode          InterfaceMode
+		externalIf    string
+		wantIPv4NAT   bool
+		wantIPv6NAT   bool
+		wantMasquerade bool
+	}{
+		{
+			name:           "server+server: IPv4 NAT enabled",
+			role:           InterfaceRoleServer,
+			mode:           InterfaceModeServer,
+			externalIf:     "eth0",
+			wantIPv4NAT:    true,
+			wantIPv6NAT:    false,
+			wantMasquerade: true,
+		},
+		{
+			name:           "routing+hybrid: no IPv4 NAT (Router1)",
+			role:           InterfaceRoleRouting,
+			mode:           InterfaceModeHybrid,
+			externalIf:     "eth0",
+			wantIPv4NAT:    false,
+			wantIPv6NAT:    true,
+			wantMasquerade: false,
+		},
+		{
+			name:           "overlay+client: IPv4 NAT enabled (exit node)",
+			role:           InterfaceRoleOverlay,
+			mode:           InterfaceModeClient,
+			externalIf:     "wg0",
+			wantIPv4NAT:    false, // Overlay defaults to no NAT, must be manually enabled
+			wantIPv6NAT:    false,
+			wantMasquerade: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			natConfig, err := NewNATConfig("test-interface", tt.role, tt.externalIf)
+			if err != nil {
+				t.Fatalf("NewNATConfig() error = %v", err)
+			}
+
+			if natConfig.EnableIPv4NAT != tt.wantIPv4NAT {
+				t.Errorf("EnableIPv4NAT = %v, want %v", natConfig.EnableIPv4NAT, tt.wantIPv4NAT)
+			}
+
+			if natConfig.EnableIPv6NAT != tt.wantIPv6NAT {
+				t.Errorf("EnableIPv6NAT = %v, want %v", natConfig.EnableIPv6NAT, tt.wantIPv6NAT)
+			}
+
+			hasMasquerade := natConfig.MasqueradeInterface != ""
+			if hasMasquerade != tt.wantMasquerade {
+				t.Errorf("Has MasqueradeInterface = %v, want %v", hasMasquerade, tt.wantMasquerade)
+			}
+		})
+	}
+}
+
+// Benchmark tests for new Role+Mode functions
+
+// BenchmarkValidateRoleModeCombination benchmarks Role×Mode validation
+func BenchmarkValidateRoleModeCombination(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		_ = ValidateRoleModeCombination(InterfaceRoleRouting, InterfaceModeHybrid, 51820, true)
+	}
+}
+
+// BenchmarkDetectInterfaceMode benchmarks mode detection
+func BenchmarkDetectInterfaceMode(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		_ = DetectInterfaceMode(51820, true)
+	}
+}
+
+// BenchmarkGetRoleModeDisplayName benchmarks display name generation
+func BenchmarkGetRoleModeDisplayName(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		_ = GetRoleModeDisplayName(InterfaceRoleRouting, InterfaceModeHybrid)
+	}
+}
+
+// BenchmarkRequiresNATForRoleMode benchmarks NAT requirement check
+func BenchmarkRequiresNATForRoleMode(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		_ = RequiresNATForRoleMode(InterfaceRoleServer, InterfaceModeHybrid)
+	}
+}

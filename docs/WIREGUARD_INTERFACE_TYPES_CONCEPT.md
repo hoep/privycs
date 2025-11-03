@@ -1,37 +1,55 @@
 # WireGuard Interface Types - Implementierungskonzept
 
-**Dokument-Version:** 1.0.0
-**Datum:** 22. Oktober 2025
-**Status:** Konzept & Design
+**Dokument-Version:** 2.0.0
+**Datum:** 3. November 2025
+**Letzte Aktualisierung:** Zwei-dimensionales Modell (Role + Mode)
+**Status:** Implementiert (Phase 1 Complete)
 **Compliance:** CLAUDE.md Enterprise Development Standards
 
 ---
 
 ## Executive Summary
 
-Dieses Dokument definiert das Design und die Implementierung von drei WireGuard Interface-Typen für Privycs, um verschiedene VPN-Szenarien professionell abzudecken.
+Dieses Dokument definiert das **zwei-dimensionale Interface-Modell** für Privycs WireGuard:
+- **Interface Role** (Was ist der Zweck?)
+- **Interface Mode** (Wie werden Verbindungen hergestellt?)
 
-### Vision
+### Zwei-Dimensionales Modell
 
-**Drei Interface-Typen mit spezifischen Eigenschaften:**
+#### Dimension 1: Interface Role (Business Purpose)
 
-1. **Full-Tunnel Server Interface** (klassisches Road-Warrior VPN)
-   - Mobile Clients mit 0.0.0.0/0, ::/0 AllowedIPs
-   - IPv4 NAT (MASQUERADE) für alle Client-Traffic
-   - Server: x.x.x.x/32 pro Peer, Client: 0.0.0.0/0
+1. **Server Role** - Full-tunnel Internet VPN mit NAT
+   - Mobile/Remote Clients mit 0.0.0.0/0 AllowedIPs
+   - IPv4 NAT (MASQUERADE) für allen Traffic
+   - Klassisches Road-Warrior VPN
 
-2. **Site-to-Site Routing Interface** (Netzwerk-Routing ohne NAT)
-   - Routing zwischen Standorten ohne IPv4 NAT
-   - AllowedIPs = spezifische Netzwerke (10.10.10.0/24, etc.)
+2. **Routing Role** - Site-to-Site ohne NAT
+   - Routing zwischen Standorten
+   - KEIN IPv4 NAT (IP Preservation für Site-to-Site)
    - IPv6 NAT für private → öffentliche IPv6-Adressen
-   - Ingress/Egress Routes für Netze hinter Peers
+   - Spezifische Netzwerk-Routen
 
-3. **Overlay Network Interface** (zukünftig)
-   - Linked Interface Pairs für komplexe Topologien
-   - Später: Mesh-Fähigkeit mit NAT hole punching
-   - Später: DERP Relay Server Support
-   - Später: Custom Go Client für Single-NIC Devices
+3. **Overlay Role** - Multi-Hop Privacy Chains
+   - Linked Interface Pairs für Multi-Hop
+   - Selektives NAT je nach Position (Entry/Bridge/Exit)
    - Optional: wg-amnezia Obfuscation
+
+#### Dimension 2: Interface Mode (Technical Connectivity)
+
+1. **Server Mode** - Akzeptiert nur eingehende Verbindungen
+   - ListenPort MUSS gesetzt sein
+   - Peers dürfen KEINE Endpoints haben
+   - Use Case: Hub, klassischer VPN Server
+
+2. **Client Mode** - Initiiert nur ausgehende Verbindungen
+   - ListenPort DARF NICHT gesetzt sein
+   - Peers MÜSSEN Endpoints haben
+   - Use Case: Spoke, roaming client
+
+3. **Hybrid Mode** - Bidirektional (beides gleichzeitig)
+   - ListenPort MUSS gesetzt sein
+   - Mindestens ein Peer MUSS Endpoint haben
+   - Use Case: Mesh Node, Router1, Cascaded Server
 
 ### Aktuelle Implementierung - Status Quo
 
@@ -44,16 +62,23 @@ Dieses Dokument definiert das Design und die Implementierung von drei WireGuard 
 - ✅ Frontend UI mit Real-Time Updates
 - ✅ Database Schema mit interface_type Field
 
-**Was fehlt (25 Tage Implementierung):**
+**Was bereits implementiert (v0.7.1.2):**
+- ✅ InterfaceRole enum (server/routing/overlay)
+- ✅ InterfaceMode enum (server/client/hybrid)
+- ✅ NATConfig entity mit automatischer Konfiguration
+- ✅ VPNInterface mit Role + Mode Feldern
+- ✅ Comprehensive Test Suite (100% coverage)
 
-**Core Features (13 Tage):**
-- ❌ Interface Type Validation und Enforcement (Phases 1-5)
-- ❌ Automatische NAT-Regel-Generierung basierend auf Typ
+**Was fehlt (verbleibend ~20 Tage):**
+
+**Core Features (11 Tage):**
+- ❌ Role/Mode-spezifische Validation (alle 9 Kombinationen)
+- ❌ Automatische PostUp/PostDown Generation nach Role+Mode
 - ❌ IPv6 NAT Rules für Routing Interfaces
-- ❌ Type-spezifische Configuration Templates
-- ❌ Automatische PostUp/PostDown Generation nach Typ
+- ❌ Mode-Detection für Migration existierender Interfaces
+- ❌ ConfigGenerator mit Role/Mode-awareness
 - ❌ Configuration Preview Capability
-- ❌ Type-spezifische Frontend Forms mit Validierung
+- ❌ Frontend Forms mit Role+Mode Selection
 
 **Enterprise C&C Enhancements (12 Tage - KRITISCH):**
 - ❌ Command Acknowledgment Protocol (Phase 6.1)
@@ -63,6 +88,85 @@ Dieses Dokument definiert das Design und die Implementierung von drei WireGuard 
 - ❌ Command Rate Limiting (Phase 6.5)
 - ❌ Dead Letter Queue (Phase 6.6)
 - ❌ Command Replay Protection (Phase 6.7)
+
+---
+
+## Alle 9 Interface-Kombinationen
+
+### Matrix: Role × Mode = 9 Interface-Typen
+
+| Role | Mode | User-Facing Name | ListenPort | Endpoints | NAT | Use Case |
+|------|------|------------------|------------|-----------|-----|----------|
+| **Server** | Server | VPN Server | Required | Forbidden | IPv4 ✅ | Klassischer VPN Server für Clients |
+| **Server** | Client | VPN Client | Forbidden | Required | ❌ | Roaming VPN Client |
+| **Server** | Hybrid | Cascaded VPN | Required | Required | IPv4 ✅ | VPN Server mit Upstream Connection |
+| **Routing** | Server | Site Hub | Required | Forbidden | ❌ | Hub in Hub-and-Spoke Topologie |
+| **Routing** | Client | Site Spoke | Forbidden | Required | ❌ | Spoke in Hub-and-Spoke Topologie |
+| **Routing** | Hybrid | **Site Mesh** | Required | Required | ❌ | **Mesh Node (Router1!)** |
+| **Overlay** | Server | Chain Entry | Required | Forbidden | selektiv | Multi-Hop Entry Node |
+| **Overlay** | Client | Chain Exit | Forbidden | Required | selektiv | Multi-Hop Exit Node |
+| **Overlay** | Hybrid | Chain Bridge | Required | Required | selektiv | Multi-Hop Middle Node |
+
+### Beispiel-Szenarien
+
+#### Routing Hybrid (Site Mesh) - Router1 Fall
+
+```ini
+[Interface]
+Address = 10.100.0.1/24
+ListenPort = 51820                    # Server Mode: Akzeptiert Verbindungen
+PrivateKey = <private-key>
+
+PostUp = sysctl -w net.ipv4.ip_forward=1
+PostUp = ip route add 192.168.1.0/24 via 10.100.0.2
+PostDown = sysctl -w net.ipv4.ip_forward=0
+# Kein NAT! Kein MASQUERADE!
+
+[Peer]  # Spoke Site - connectet zu uns
+PublicKey = <spoke-pubkey>
+AllowedIPs = 192.168.1.0/24
+# Kein Endpoint - dieser Peer connectet ZU UNS
+
+[Peer]  # Peer Hub - wir connecten zu ihm
+PublicKey = <peer-hub-pubkey>
+Endpoint = remote.hub.com:51821      # Client Mode: Wir connecten zu ihm
+AllowedIPs = 192.168.2.0/24, 192.168.3.0/24
+PersistentKeepalive = 25
+```
+
+**Charakteristik:**
+- Role: `Routing` (kein NAT, IP Preservation)
+- Mode: `Hybrid` (ListenPort + Endpoints)
+- ListenPort 51820 für eingehende Spoke-Verbindungen
+- Endpoint zu remote.hub.com für ausgehende Mesh-Verbindung
+- KEIN NAT - alle Source-IPs bleiben erhalten
+
+#### Server Hybrid (Cascaded VPN)
+
+```ini
+[Interface]
+Address = 10.8.0.1/24
+ListenPort = 51820                    # Akzeptiert Client-Verbindungen
+PrivateKey = <private-key>
+
+PostUp = iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+PostDown = iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+
+[Peer]  # Client A - connectet zu uns
+PublicKey = <client-a-pubkey>
+AllowedIPs = 10.8.0.2/32
+
+[Peer]  # Upstream VPN - wir connecten upstream
+PublicKey = <upstream-pubkey>
+Endpoint = upstream.vpn.com:51821     # Cascading zu Upstream
+AllowedIPs = 0.0.0.0/0
+```
+
+**Charakteristik:**
+- Role: `Server` (IPv4 NAT aktiv)
+- Mode: `Hybrid` (ListenPort + Endpoints)
+- Akzeptiert lokale Clients UND routet zu Upstream
+- NAT für beiden Richtungen
 
 ---
 

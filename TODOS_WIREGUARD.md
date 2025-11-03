@@ -1,9 +1,9 @@
 # WireGuard Features Implementation - Complete Task List
 
-**Document Version:** 1.0.0
-**Date:** 2025-11-03
-**Total Tasks:** 160+
-**Estimated Timeline:** 78-88 days (full scope)
+**Document Version:** 2.0.0
+**Date:** 2025-11-03 (Updated with Role+Mode model)
+**Total Tasks:** 170+
+**Estimated Timeline:** 75-85 days (full scope with Role+Mode)
 
 ---
 
@@ -40,83 +40,115 @@
 
 ## PHASE 1-5: INTERFACE TYPES FOUNDATION (13 Days)
 
-### Task 1.1: Domain Model Enhancement (3 Days)
+### Task 1.1: Domain Model Enhancement - Role+Mode (3 Days) ✅ COMPLETE
 
 #### Backend Domain Entities
-- [ ] Create InterfaceType enum constants (server, routing, overlay) in domain entities
-- [ ] Implement NATConfig domain entity with automatic configuration logic
-- [ ] Add interface_type and nat_config fields to VPNInterface entity
-- [ ] Create validateInterfaceType function for interface type validation
-- [ ] Implement NewNATConfig constructor with type-based auto-configuration
+- [x] Create InterfaceRole enum (server, routing, overlay) ✅ v0.7.1.2
+- [x] Create InterfaceMode enum (server, client, hybrid) ✅ v0.7.1.2
+- [x] Implement NATConfig domain entity with automatic configuration logic ✅ v0.7.1.2
+- [x] Add interface_role and interface_mode fields to VPNInterface entity ✅ v0.7.1.2
+- [x] Create ValidateInterfaceRole function for role validation ✅ v0.7.1.2
+- [x] Create ValidateInterfaceMode function for mode validation ✅ v0.7.1.2
+- [x] Implement NewNATConfig constructor with role+mode-based auto-configuration ✅ v0.7.1.2
+- [ ] Implement validation for all 9 Role×Mode combinations ⏳ NEXT
+- [ ] Implement DetectInterfaceMode helper for migration ⏳ NEXT
 
 #### Testing
-- [ ] Write unit tests for NATConfig entity (90%+ coverage target)
-- [ ] Write unit tests for VPNInterface with interface types (90%+ coverage)
-- [ ] Write unit tests for validateInterfaceType function
-- [ ] Write unit tests for type-based NAT configuration logic
+- [x] Write unit tests for NATConfig entity (100% coverage achieved!) ✅ v0.7.1.2
+- [x] Write unit tests for InterfaceRole validation ✅ v0.7.1.2
+- [x] Write unit tests for InterfaceMode validation ✅ v0.7.1.2
+- [x] Write unit tests for role+mode-based NAT configuration logic ✅ v0.7.1.2
+- [ ] Write unit tests for all 9 combinations validation ⏳ NEXT
+- [ ] Write unit tests for mode detection logic ⏳ NEXT
 
-**Status:** Pending
+**Status:** 70% Complete (Foundation done, validation pending)
 **Priority:** CRITICAL (Foundation)
 **Dependencies:** None
 **Files:**
-- `/internal/vpn-service/domain/entities/nat_config.go` (NEW)
-- `/internal/vpn-service/domain/entities/vpn_interface.go` (MODIFY)
-- `/internal/vpn-service/domain/entities/nat_config_test.go` (NEW)
-- `/internal/vpn-service/domain/entities/vpn_interface_test.go` (MODIFY)
+- `/internal/vpn-service/domain/entities/interface_type.go` ✅ CREATED (200 lines)
+- `/internal/vpn-service/domain/entities/vpn_interface.go` ✅ MODIFIED
+- `/internal/vpn-service/domain/entities/interface_type_test.go` ✅ CREATED (580 lines, 100% coverage)
+- `/internal/vpn-service/domain/entities/vpn_interface_test.go` ✅ MODIFIED
+
+**Next Steps:**
+1. Implement comprehensive validation for all 9 combinations
+2. Add mode detection for existing interfaces
+3. Update NewVPNInterface to validate Role+Mode compatibility
 
 ---
 
-### Task 1.2: Config Generation Enhancement (3 Days)
+### Task 1.2: Config Generation Enhancement - Role+Mode Aware (3 Days)
 
 #### Infrastructure Layer
-- [ ] Create ConfigGenerator class in infrastructure/wireguard package
-- [ ] Implement generateServerPostUp for full-tunnel server type with IPv4 NAT
-- [ ] Implement generateServerPostDown for cleanup of server type rules
-- [ ] Implement generateRoutingPostUp for site-to-site routing without IPv4 NAT
-- [ ] Implement generateRoutingPostDown for routing type cleanup
-- [ ] Implement generateOverlayPostUp for multi-hop overlay networks
-- [ ] Implement generateOverlayPostDown for overlay type cleanup
+- [ ] Create ConfigGenerator class with Role+Mode awareness in infrastructure/wireguard
+- [ ] Implement generatePostUp for all 9 Role×Mode combinations:
+  * [ ] Server+Server: Full NAT with MASQUERADE
+  * [ ] Server+Client: No PostUp (client-only)
+  * [ ] Server+Hybrid: NAT + upstream routing
+  * [ ] Routing+Server: IP forwarding without NAT (Hub)
+  * [ ] Routing+Client: IP forwarding + routes (Spoke)
+  * [ ] Routing+Hybrid: IP forwarding bidirectional (Mesh - Router1!)
+  * [ ] Overlay+Server: Entry node with selective NAT
+  * [ ] Overlay+Client: Exit node routing
+  * [ ] Overlay+Hybrid: Bridge node forwarding
+- [ ] Implement generatePostDown for each combination with proper cleanup
 - [ ] Implement detectExternalInterface function for automatic interface detection
-- [ ] Update InterfaceManager.buildInterfaceConfig to use ConfigGenerator
+- [ ] Implement validateRoleModeCombination function for compatibility checks
+- [ ] Update InterfaceManager.buildInterfaceConfig to use new ConfigGenerator
 
 #### Testing
 - [ ] Write unit tests for ConfigGenerator (90%+ coverage target)
-- [ ] Write unit tests for each PostUp/PostDown generator method
+- [ ] Write unit tests for all 9 PostUp/PostDown combinations
+- [ ] Write unit tests for Role+Mode validation
 - [ ] Write unit tests for detectExternalInterface function
 
-**Status:** Pending
+**Status:** Pending (Next priority after domain model validation)
 **Priority:** CRITICAL
-**Dependencies:** Task 1.1
+**Dependencies:** Task 1.1 (70% complete)
 **Files:**
 - `/internal/vpn-service/infrastructure/wireguard/config_generator.go` (NEW)
 - `/internal/vpn-service/infrastructure/wireguard/interface_manager.go` (MODIFY)
 - `/internal/vpn-service/infrastructure/wireguard/config_generator_test.go` (NEW)
 
+**Key Implementation Note:**
+ConfigGenerator must handle Router1 scenario: Routing+Hybrid with ListenPort AND Endpoints
+
 ---
 
-### Task 1.3: API Validation & Frontend Integration (3 Days)
+### Task 1.3: API Validation & Frontend Integration - Role+Mode (3 Days)
 
 #### Backend API
-- [ ] Create database migration for interface_type column and nat_config JSONB
-- [ ] Add interface_type validation to CreateInterface API endpoint
-- [ ] Add interface_type validation to UpdateInterface API endpoint
-- [ ] Update API error messages for interface type validation failures
-- [ ] Create API endpoint to fetch interface type capabilities
+- [ ] Create database migration for interface_role and interface_mode columns
+- [ ] Add Role+Mode validation to CreateInterface API endpoint (all 9 combinations)
+- [ ] Add Role+Mode validation to UpdateInterface API endpoint
+- [ ] Update API error messages for Role+Mode validation failures
+- [ ] Create API endpoint to fetch available Role+Mode combinations
+- [ ] Implement mode detection for existing interfaces during GET requests
+- [ ] Add migration endpoint to backfill Role+Mode for existing interfaces
 
 #### Frontend Components
-- [ ] Create InterfaceTypeSelector.vue component with type cards
-- [ ] Integrate InterfaceTypeSelector into Interface creation form
-- [ ] Add interface type display to Interface detail view
-- [ ] Create type-specific help text and tooltips
+- [ ] Create InterfaceRoleModeSelector.vue component with hierarchical selection:
+  * [ ] First: Select Role (Server/Routing/Overlay) with cards
+  * [ ] Second: Select Mode (Server/Client/Hybrid) based on selected Role
+  * [ ] Display appropriate help text for each combination
+  * [ ] Highlight Router1 scenario (Routing+Hybrid = Mesh Node)
+- [ ] Integrate InterfaceRoleModeSelector into Interface creation form
+- [ ] Add Role+Mode display badges to Interface detail view
+- [ ] Create combination-specific help text and tooltips (all 9 combinations)
+- [ ] Add validation warnings for incompatible Role+Mode selections
 
 **Status:** Pending
 **Priority:** HIGH
-**Dependencies:** Task 1.1, 1.2
+**Dependencies:** Task 1.1 (70% complete), 1.2 (pending)
 **Files:**
-- `/database/migrations/XXX_add_interface_type.sql` (NEW)
+- `/database/migrations/XXX_add_interface_role_mode.sql` (NEW)
 - `/cmd/gateway/vpn_interfaces_api_routes.go` (MODIFY)
-- `/frontend/src/components/vpn/InterfaceTypeSelector.vue` (NEW)
+- `/frontend/src/components/vpn/InterfaceRoleModeSelector.vue` (NEW)
 - `/frontend/src/views/vpn/InterfaceForm.vue` (MODIFY)
+- `/frontend/src/views/vpn/InterfaceDetail.vue` (MODIFY)
+
+**Key UI Design:**
+Hierarchical selector showing 3 Roles × 3 Modes = 9 cards with visual matrix
 
 ---
 

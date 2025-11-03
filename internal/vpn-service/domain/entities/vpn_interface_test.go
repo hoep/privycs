@@ -74,7 +74,7 @@ func TestNewVPNInterface(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			iface, err := NewVPNInterface(tt.ifaceName, tt.vpnType, InterfaceTypeServer, tt.config, "eth0")
+			iface, err := NewVPNInterface(tt.ifaceName, tt.vpnType, InterfaceRoleServer, InterfaceModeServer, tt.config, "eth0")
 
 			if tt.wantErr {
 				if err == nil {
@@ -114,7 +114,7 @@ func TestVPNInterface_Start(t *testing.T) {
 		ListenPort: 51820,
 	}
 
-	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceTypeServer, config, "eth0")
+	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceRoleServer, InterfaceModeServer, config, "eth0")
 	if err != nil {
 		t.Fatalf("NewVPNInterface() unexpected error: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestVPNInterface_MarkUp(t *testing.T) {
 		ListenPort: 51820,
 	}
 
-	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceTypeServer, config, "eth0")
+	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceRoleServer, InterfaceModeServer, config, "eth0")
 	if err != nil {
 		t.Fatalf("NewVPNInterface() unexpected error: %v", err)
 	}
@@ -171,7 +171,7 @@ func TestVPNInterface_MarkDown(t *testing.T) {
 		ListenPort: 51820,
 	}
 
-	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceTypeServer, config, "eth0")
+	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceRoleServer, InterfaceModeServer, config, "eth0")
 	if err != nil {
 		t.Fatalf("NewVPNInterface() unexpected error: %v", err)
 	}
@@ -194,7 +194,7 @@ func TestVPNInterface_MarkError(t *testing.T) {
 		ListenPort: 51820,
 	}
 
-	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceTypeServer, config, "eth0")
+	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceRoleServer, InterfaceModeServer, config, "eth0")
 	if err != nil {
 		t.Fatalf("NewVPNInterface() unexpected error: %v", err)
 	}
@@ -223,7 +223,7 @@ func TestVPNInterface_UpdateStatistics(t *testing.T) {
 		ListenPort: 51820,
 	}
 
-	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceTypeServer, config, "eth0")
+	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceRoleServer, InterfaceModeServer, config, "eth0")
 	if err != nil {
 		t.Fatalf("NewVPNInterface() unexpected error: %v", err)
 	}
@@ -263,7 +263,7 @@ func TestVPNInterface_IsUp(t *testing.T) {
 		ListenPort: 51820,
 	}
 
-	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceTypeServer, config, "eth0")
+	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceRoleServer, InterfaceModeServer, config, "eth0")
 	if err != nil {
 		t.Fatalf("NewVPNInterface() unexpected error: %v", err)
 	}
@@ -298,7 +298,7 @@ func TestVPNInterface_GetUptime(t *testing.T) {
 		ListenPort: 51820,
 	}
 
-	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceTypeServer, config, "eth0")
+	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceRoleServer, InterfaceModeServer, config, "eth0")
 	if err != nil {
 		t.Fatalf("NewVPNInterface() unexpected error: %v", err)
 	}
@@ -330,7 +330,7 @@ func TestVPNInterface_UpdateConfig(t *testing.T) {
 		ListenPort: 51820,
 	}
 
-	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceTypeServer, config, "eth0")
+	iface, err := NewVPNInterface("wg0", VPNTypeWireGuard, InterfaceRoleServer, InterfaceModeServer, config, "eth0")
 	if err != nil {
 		t.Fatalf("NewVPNInterface() unexpected error: %v", err)
 	}

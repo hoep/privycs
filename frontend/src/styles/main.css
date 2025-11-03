@@ -132,11 +132,13 @@
   }
 
   .badge-success {
-    @apply bg-green-100 text-green-800;
+    background-color: rgb(0 205 171 / 0.1);
+    color: rgb(0 150 120);
   }
 
   .dark .badge-success {
-    @apply bg-green-900 text-green-200;
+    background-color: rgb(0 205 171 / 0.15);
+    color: rgb(0 205 171);
   }
 
   .badge-danger {
