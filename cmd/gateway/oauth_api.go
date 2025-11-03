@@ -30,14 +30,18 @@ func (g *Gateway) GetOAuthProvidersHandler(w http.ResponseWriter, r *http.Reques
 	publicProviders := make([]map[string]interface{}, len(providers))
 	for i, provider := range providers {
 		publicProviders[i] = map[string]interface{}{
-			"id":            provider.ID,
-			"name":          provider.Name,
-			"provider_type": provider.ProviderType,
-			"button_text":   provider.ButtonText,
-			"button_color":  provider.ButtonColor,
-			"icon_url":      provider.IconURL,
-			"display_order": provider.DisplayOrder,
-			"enabled":       provider.Enabled,
+			"id":                     provider.ID,
+			"name":                   provider.Name,
+			"provider_type":          provider.ProviderType,
+			"button_text":            provider.ButtonText,
+			"button_color":           provider.ButtonColor,
+			"button_opacity":         provider.ButtonOpacity,
+			"button_text_color":      provider.ButtonTextColor,
+			"button_text_color_dark": provider.ButtonTextColorDark,
+			"icon_url":               provider.IconURL,
+			"icon_dark_url":          provider.IconDarkURL,
+			"display_order":          provider.DisplayOrder,
+			"enabled":                provider.Enabled,
 		}
 	}
 
@@ -158,6 +162,9 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	}
 	if provider.ButtonColor == "" {
 		provider.ButtonColor = "#000000"
+	}
+	if provider.ButtonOpacity == 0 {
+		provider.ButtonOpacity = 100
 	}
 
 	err := g.oauthService.CreateProvider(&provider, claims.UserID)

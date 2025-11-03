@@ -15,19 +15,34 @@ import (
 func parseProviderRow(rows *sql.Rows) (*OAuthProvider, error) {
 	var provider OAuthProvider
 	var scopesJSON string
-	var additionalParamsJSON, iconURL, createdBy sql.NullString
+	var additionalParamsJSON, iconURL, iconDarkURL, createdBy sql.NullString
+	var buttonTextColor, buttonTextColorDark sql.NullString
 
 	err := rows.Scan(
 		&provider.ID, &provider.Name, &provider.ProviderType, &provider.ClientID,
 		&provider.AuthURL, &provider.TokenURL, &provider.UserInfoURL,
 		&scopesJSON, &additionalParamsJSON, &provider.ButtonText, &provider.ButtonColor,
-		&iconURL, &provider.DisplayOrder, &provider.Enabled,
+		&provider.ButtonOpacity, &buttonTextColor, &buttonTextColorDark,
+		&iconURL, &iconDarkURL, &provider.DisplayOrder, &provider.Enabled,
 		&provider.AllowRegistration, &provider.AutoLinkAccounts,
 		&provider.RequireEmailVerification, &provider.PKCEEnabled, &provider.StateVerification,
 		&provider.CreatedAt, &provider.UpdatedAt, &createdBy,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan OAuth provider: %w", err)
+	}
+
+	// Handle NULL text colors with defaults
+	if buttonTextColor.Valid {
+		provider.ButtonTextColor = buttonTextColor.String
+	} else {
+		provider.ButtonTextColor = "#000000"
+	}
+
+	if buttonTextColorDark.Valid {
+		provider.ButtonTextColorDark = buttonTextColorDark.String
+	} else {
+		provider.ButtonTextColorDark = "#FFFFFF"
 	}
 
 	if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
@@ -45,6 +60,10 @@ func parseProviderRow(rows *sql.Rows) (*OAuthProvider, error) {
 		provider.IconURL = iconURL.String
 	}
 
+	if iconDarkURL.Valid {
+		provider.IconDarkURL = iconDarkURL.String
+	}
+
 	if createdBy.Valid {
 		provider.CreatedBy = createdBy.String
 	}
@@ -58,10 +77,11 @@ func (s *OAuthProviderService) GetProviders(enabledOnly bool) ([]*OAuthProvider,
 
 	query := `
 		SELECT id, name, provider_type, client_id, auth_url, token_url, user_info_url,
-		       scopes, additional_params, button_text, button_color, icon_url,
-		       display_order, enabled, allow_registration, auto_link_accounts,
-		       require_email_verification, pkce_enabled, state_verification,
-		       created_at, updated_at, created_by
+		       scopes, additional_params, button_text, button_color, button_opacity,
+		       button_text_color, button_text_color_dark,
+		       icon_url, icon_dark_url, display_order, enabled, allow_registration,
+		       auto_link_accounts, require_email_verification, pkce_enabled,
+		       state_verification, created_at, updated_at, created_by
 		FROM oauth_providers
 	`
 
@@ -100,27 +120,43 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 	query := `
 		SELECT id, name, provider_type, client_id, client_secret_encrypted, encryption_key_id,
 		       auth_url, token_url, user_info_url, scopes, additional_params,
-		       button_text, button_color, icon_url, display_order, enabled,
-		       allow_registration, auto_link_accounts, require_email_verification,
-		       pkce_enabled, state_verification, created_at, updated_at, created_by
+		       button_text, button_color, button_opacity, button_text_color, button_text_color_dark,
+		       icon_url, icon_dark_url, display_order, enabled, allow_registration, auto_link_accounts,
+		       require_email_verification, pkce_enabled, state_verification,
+		       created_at, updated_at, created_by
 		FROM oauth_providers
 		WHERE id = $1
 	`
 
 	var provider OAuthProvider
 	var clientSecretEncrypted, encryptionKeyID, scopesJSON, additionalParamsJSON string
-	var createdBy sql.NullString
+	var iconURL, iconDarkURL, createdBy sql.NullString
+	var buttonTextColor, buttonTextColorDark sql.NullString
 
 	err := db.QueryRow(query, providerID).Scan(
 		&provider.ID, &provider.Name, &provider.ProviderType, &provider.ClientID,
 		&clientSecretEncrypted, &encryptionKeyID, &provider.AuthURL, &provider.TokenURL,
 		&provider.UserInfoURL, &scopesJSON, &additionalParamsJSON,
-		&provider.ButtonText, &provider.ButtonColor, &provider.IconURL,
-		&provider.DisplayOrder, &provider.Enabled, &provider.AllowRegistration,
-		&provider.AutoLinkAccounts, &provider.RequireEmailVerification,
-		&provider.PKCEEnabled, &provider.StateVerification,
+		&provider.ButtonText, &provider.ButtonColor, &provider.ButtonOpacity,
+		&buttonTextColor, &buttonTextColorDark,
+		&iconURL, &iconDarkURL, &provider.DisplayOrder, &provider.Enabled,
+		&provider.AllowRegistration, &provider.AutoLinkAccounts,
+		&provider.RequireEmailVerification, &provider.PKCEEnabled, &provider.StateVerification,
 		&provider.CreatedAt, &provider.UpdatedAt, &createdBy,
 	)
+
+	// Handle NULL text colors with defaults
+	if buttonTextColor.Valid {
+		provider.ButtonTextColor = buttonTextColor.String
+	} else {
+		provider.ButtonTextColor = "#000000"
+	}
+
+	if buttonTextColorDark.Valid {
+		provider.ButtonTextColorDark = buttonTextColorDark.String
+	} else {
+		provider.ButtonTextColorDark = "#FFFFFF"
+	}
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("OAuth provider not found")
@@ -144,6 +180,14 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 		if err := json.Unmarshal([]byte(additionalParamsJSON), &provider.AdditionalParams); err != nil {
 			log.Printf("Warning: failed to parse additional params for provider %s: %v", provider.ID, err)
 		}
+	}
+
+	if iconURL.Valid {
+		provider.IconURL = iconURL.String
+	}
+
+	if iconDarkURL.Valid {
+		provider.IconDarkURL = iconDarkURL.String
 	}
 
 	if createdBy.Valid {
@@ -174,6 +218,9 @@ func setProviderDefaults(provider *OAuthProvider) {
 	}
 	if provider.ButtonColor == "" {
 		provider.ButtonColor = "#000000"
+	}
+	if provider.ButtonOpacity == 0 {
+		provider.ButtonOpacity = 100
 	}
 }
 
@@ -220,11 +267,12 @@ func (s *OAuthProviderService) CreateProvider(provider *OAuthProvider, createdBy
 		INSERT INTO oauth_providers (
 			id, name, provider_type, client_id, client_secret_encrypted, encryption_key_id,
 			auth_url, token_url, user_info_url, scopes, additional_params,
-			button_text, button_color, icon_url, display_order, enabled,
-			allow_registration, auto_link_accounts, require_email_verification,
-			pkce_enabled, state_verification, created_at, updated_at, created_by
+			button_text, button_color, button_opacity, button_text_color, button_text_color_dark,
+			icon_url, icon_dark_url, display_order, enabled, allow_registration, auto_link_accounts,
+			require_email_verification, pkce_enabled, state_verification,
+			created_at, updated_at, created_by
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28
 		)
 	`
 
@@ -232,7 +280,9 @@ func (s *OAuthProviderService) CreateProvider(provider *OAuthProvider, createdBy
 		provider.ID, provider.Name, provider.ProviderType, provider.ClientID,
 		encryptedSecret, keyID, provider.AuthURL, provider.TokenURL, provider.UserInfoURL,
 		string(scopesJSON), string(additionalParamsJSON),
-		provider.ButtonText, provider.ButtonColor, provider.IconURL, provider.DisplayOrder,
+		provider.ButtonText, provider.ButtonColor, provider.ButtonOpacity,
+		provider.ButtonTextColor, provider.ButtonTextColorDark,
+		provider.IconURL, provider.IconDarkURL, provider.DisplayOrder,
 		provider.Enabled, provider.AllowRegistration, provider.AutoLinkAccounts,
 		provider.RequireEmailVerification, provider.PKCEEnabled, provider.StateVerification,
 		provider.CreatedAt, provider.UpdatedAt, provider.CreatedBy,
@@ -256,18 +306,22 @@ func buildUpdateQuery(providerID string, updates *OAuthProvider, encryptedSecret
 				name = $2, provider_type = $3, client_id = $4, client_secret_encrypted = $5,
 				encryption_key_id = $6, auth_url = $7, token_url = $8, user_info_url = $9,
 				scopes = $10, additional_params = $11, button_text = $12, button_color = $13,
-				icon_url = $14, display_order = $15, enabled = $16, allow_registration = $17,
-				auto_link_accounts = $18, require_email_verification = $19, pkce_enabled = $20,
-				state_verification = $21, updated_at = $22, updated_by = $23
+				button_opacity = $14, button_text_color = $15, button_text_color_dark = $16,
+				icon_url = $17, icon_dark_url = $18, display_order = $19,
+				enabled = $20, allow_registration = $21, auto_link_accounts = $22,
+				require_email_verification = $23, pkce_enabled = $24, state_verification = $25,
+				updated_at = $26, updated_by = $27
 			WHERE id = $1
 		`
 		args := []interface{}{
 			providerID, updates.Name, updates.ProviderType, updates.ClientID,
 			encryptedSecret, keyID, updates.AuthURL, updates.TokenURL, updates.UserInfoURL,
 			string(scopesJSON), string(additionalParamsJSON), updates.ButtonText, updates.ButtonColor,
-			updates.IconURL, updates.DisplayOrder, updates.Enabled, updates.AllowRegistration,
-			updates.AutoLinkAccounts, updates.RequireEmailVerification, updates.PKCEEnabled,
-			updates.StateVerification, time.Now(), updatedByUserID,
+			updates.ButtonOpacity, updates.ButtonTextColor, updates.ButtonTextColorDark,
+			updates.IconURL, updates.IconDarkURL, updates.DisplayOrder,
+			updates.Enabled, updates.AllowRegistration, updates.AutoLinkAccounts,
+			updates.RequireEmailVerification, updates.PKCEEnabled, updates.StateVerification,
+			time.Now(), updatedByUserID,
 		}
 		return query, args
 	}
@@ -276,18 +330,22 @@ func buildUpdateQuery(providerID string, updates *OAuthProvider, encryptedSecret
 		UPDATE oauth_providers SET
 			name = $2, provider_type = $3, client_id = $4, auth_url = $5, token_url = $6,
 			user_info_url = $7, scopes = $8, additional_params = $9, button_text = $10,
-			button_color = $11, icon_url = $12, display_order = $13, enabled = $14,
-			allow_registration = $15, auto_link_accounts = $16, require_email_verification = $17,
-			pkce_enabled = $18, state_verification = $19, updated_at = $20, updated_by = $21
+			button_color = $11, button_opacity = $12, button_text_color = $13, button_text_color_dark = $14,
+			icon_url = $15, icon_dark_url = $16, display_order = $17, enabled = $18,
+			allow_registration = $19, auto_link_accounts = $20,
+			require_email_verification = $21, pkce_enabled = $22, state_verification = $23,
+			updated_at = $24, updated_by = $25
 		WHERE id = $1
 	`
 	args := []interface{}{
 		providerID, updates.Name, updates.ProviderType, updates.ClientID,
 		updates.AuthURL, updates.TokenURL, updates.UserInfoURL,
 		string(scopesJSON), string(additionalParamsJSON), updates.ButtonText, updates.ButtonColor,
-		updates.IconURL, updates.DisplayOrder, updates.Enabled, updates.AllowRegistration,
-		updates.AutoLinkAccounts, updates.RequireEmailVerification, updates.PKCEEnabled,
-		updates.StateVerification, time.Now(), updatedByUserID,
+		updates.ButtonOpacity, updates.ButtonTextColor, updates.ButtonTextColorDark,
+		updates.IconURL, updates.IconDarkURL, updates.DisplayOrder,
+		updates.Enabled, updates.AllowRegistration, updates.AutoLinkAccounts,
+		updates.RequireEmailVerification, updates.PKCEEnabled, updates.StateVerification,
+		time.Now(), updatedByUserID,
 	}
 	return query, args
 }

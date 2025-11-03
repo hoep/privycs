@@ -27,7 +27,11 @@ type OAuthProvider struct {
 	AdditionalParams         map[string]interface{} `json:"additional_params,omitempty"`
 	ButtonText               string                 `json:"button_text"`
 	ButtonColor              string                 `json:"button_color"`
+	ButtonOpacity            int                    `json:"button_opacity"`
+	ButtonTextColor          string                 `json:"button_text_color"`
+	ButtonTextColorDark      string                 `json:"button_text_color_dark"`
 	IconURL                  string                 `json:"icon_url,omitempty"`
+	IconDarkURL              string                 `json:"icon_dark_url,omitempty"`
 	DisplayOrder             int                    `json:"display_order"`
 	Enabled                  bool                   `json:"enabled"`
 	AllowRegistration        bool                   `json:"allow_registration"`

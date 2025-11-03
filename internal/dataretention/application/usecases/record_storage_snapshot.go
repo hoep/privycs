@@ -49,6 +49,7 @@ type RecordStorageSnapshotOutput struct {
 	OneMinSizeMB     float64                `json:"one_min_size_mb"`
 	FiveMinSizeMB    float64                `json:"five_min_size_mb"`
 	HourlySizeMB     float64                `json:"hourly_size_mb"`
+	DailySizeMB      float64                `json:"daily_size_mb"`
 	PerTableSizes    map[string]interface{} `json:"per_table_sizes"`
 	ActivePreset     string                 `json:"active_preset"`
 	RecordedAt       time.Time              `json:"recorded_at"`
@@ -72,7 +73,7 @@ func (uc *RecordStorageSnapshotUseCase) Execute(ctx context.Context) (*RecordSto
 
 	// Calculate totals across all tracked tables - DYNAMIC
 	var totalBytes int64
-	var rawBytes, oneMinBytes, fiveMinBytes, hourlyBytes int64
+	var rawBytes, oneMinBytes, fiveMinBytes, hourlyBytes, dailyBytes int64
 
 	tablesQueried := make([]string, 0, len(tableSizes))
 
@@ -81,9 +82,11 @@ func (uc *RecordStorageSnapshotUseCase) Execute(ctx context.Context) (*RecordSto
 		tablesQueried = append(tablesQueried, tableName)
 		totalBytes += sizeBytes
 
-		// Classify by suffix
+		// Classify by suffix (check longer suffixes first)
 		if len(tableName) > 7 && tableName[len(tableName)-7:] == "_hourly" {
 			hourlyBytes += sizeBytes
+		} else if len(tableName) > 6 && tableName[len(tableName)-6:] == "_daily" {
+			dailyBytes += sizeBytes
 		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_5min" {
 			fiveMinBytes += sizeBytes
 		} else if len(tableName) > 5 && tableName[len(tableName)-5:] == "_1min" {
@@ -103,6 +106,7 @@ func (uc *RecordStorageSnapshotUseCase) Execute(ctx context.Context) (*RecordSto
 		OneMinSizeBytes:   oneMinBytes,
 		FiveMinSizeBytes:  fiveMinBytes,
 		HourlySizeBytes:   hourlyBytes,
+		DailySizeBytes:    dailyBytes,
 		PerTableSizes:     uc.formatPerTableSizes(tableSizes),
 		ActivePreset:      uc.getActivePreset(activeConfig),
 		ActiveConfig:      uc.formatActiveConfig(activeConfig),
@@ -122,6 +126,7 @@ func (uc *RecordStorageSnapshotUseCase) Execute(ctx context.Context) (*RecordSto
 		OneMinSizeMB:     float64(oneMinBytes) / 1024 / 1024,
 		FiveMinSizeMB:    float64(fiveMinBytes) / 1024 / 1024,
 		HourlySizeMB:     float64(hourlyBytes) / 1024 / 1024,
+		DailySizeMB:      float64(dailyBytes) / 1024 / 1024,
 		PerTableSizes:    snapshot.PerTableSizes,
 		ActivePreset:     snapshot.ActivePreset,
 		RecordedAt:       snapshot.CreatedAt,

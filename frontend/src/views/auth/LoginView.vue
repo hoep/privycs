@@ -87,6 +87,7 @@
               :disabled="oauthLoading"
               class="relative inline-flex items-center justify-center px-4 py-3 border rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 transition-all duration-200 shadow-sm min-h-[44px]"
               :class="getProviderButtonClass(provider)"
+              :style="getProviderButtonStyle(provider)"
             >
               <!-- Provider Icon -->
               <div class="h-5 w-5 mr-2.5 flex-shrink-0 flex items-center justify-center">
@@ -553,12 +554,50 @@ const handleOAuthLogin = (providerId) => {
 }
 
 
+// Get provider button style with custom colors
+const getProviderButtonStyle = (provider) => {
+  // If custom button_color is provided, use it
+  if (provider.button_color && provider.button_color !== '#000000') {
+    const opacity = (provider.button_opacity ?? 100) / 100
+
+    // Convert hex to RGB for opacity support
+    const hex = provider.button_color.replace('#', '')
+    const r = parseInt(hex.substring(0, 2), 16)
+    const g = parseInt(hex.substring(2, 4), 16)
+    const b = parseInt(hex.substring(4, 6), 16)
+
+    // Detect dark mode
+    const isDarkMode = document.documentElement.classList.contains('dark') ||
+                       window.matchMedia('(prefers-color-scheme: dark)').matches
+
+    // Use configured text colors based on theme
+    const textColor = isDarkMode
+      ? (provider.button_text_color_dark || '#FFFFFF')
+      : (provider.button_text_color || '#000000')
+
+    return {
+      backgroundColor: `rgba(${r}, ${g}, ${b}, ${opacity})`,
+      borderColor: `rgba(${r}, ${g}, ${b}, ${Math.min(opacity + 0.2, 1)})`,
+      color: textColor
+    }
+  }
+
+  // Otherwise return empty object - let CSS classes handle styling
+  return {}
+}
+
 // Get provider button classes based on official brand guidelines
 const getProviderButtonClass = (provider) => {
   if (oauthLoading.value) {
     return 'opacity-50 cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
   }
 
+  // If custom color is set, use neutral classes (styling is handled by getProviderButtonStyle)
+  if (provider.button_color && provider.button_color !== '#000000') {
+    return 'hover:opacity-90 focus:ring-2 focus:ring-offset-2'
+  }
+
+  // Default brand colors for known providers
   switch (provider.provider_type) {
     case 'google':
       // Google Identity Platform brand guidelines - white button with subtle border

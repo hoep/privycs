@@ -28,9 +28,9 @@ func (r *PostgresStorageHistoryRepository) Create(ctx context.Context, snapshot 
 	query := `
 		INSERT INTO data_retention_storage_history (
 			snapshot_date, total_size_bytes, raw_size_bytes,
-			one_min_size_bytes, five_min_size_bytes, hourly_size_bytes,
+			one_min_size_bytes, five_min_size_bytes, hourly_size_bytes, daily_size_bytes,
 			per_table_sizes, active_preset, active_config
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		RETURNING id, total_size_mb, created_at
 	`
 
@@ -39,7 +39,7 @@ func (r *PostgresStorageHistoryRepository) Create(ctx context.Context, snapshot 
 
 	return r.db.QueryRowContext(ctx, query,
 		snapshot.SnapshotDate, snapshot.TotalSizeBytes, snapshot.RawSizeBytes,
-		snapshot.OneMinSizeBytes, snapshot.FiveMinSizeBytes, snapshot.HourlySizeBytes,
+		snapshot.OneMinSizeBytes, snapshot.FiveMinSizeBytes, snapshot.HourlySizeBytes, snapshot.DailySizeBytes,
 		perTableJSON, snapshot.ActivePreset, activeConfigJSON,
 	).Scan(&snapshot.ID, &snapshot.TotalSizeMB, &snapshot.CreatedAt)
 }
@@ -50,6 +50,7 @@ func (r *PostgresStorageHistoryRepository) GetLatest(ctx context.Context) (*repo
 		SELECT id, snapshot_date, total_size_bytes, total_size_mb,
 		       raw_size_bytes, COALESCE(one_min_size_bytes, 0),
 		       COALESCE(five_min_size_bytes, 0), COALESCE(hourly_size_bytes, 0),
+		       COALESCE(daily_size_bytes, 0),
 		       per_table_sizes, COALESCE(active_preset, ''),
 		       COALESCE(active_config, '{}'), created_at
 		FROM data_retention_storage_history
@@ -66,6 +67,7 @@ func (r *PostgresStorageHistoryRepository) GetByDate(ctx context.Context, date t
 		SELECT id, snapshot_date, total_size_bytes, total_size_mb,
 		       raw_size_bytes, COALESCE(one_min_size_bytes, 0),
 		       COALESCE(five_min_size_bytes, 0), COALESCE(hourly_size_bytes, 0),
+		       COALESCE(daily_size_bytes, 0),
 		       per_table_sizes, COALESCE(active_preset, ''),
 		       COALESCE(active_config, '{}'), created_at
 		FROM data_retention_storage_history
@@ -81,6 +83,7 @@ func (r *PostgresStorageHistoryRepository) GetTrend(ctx context.Context, startDa
 		SELECT id, snapshot_date, total_size_bytes, total_size_mb,
 		       raw_size_bytes, COALESCE(one_min_size_bytes, 0),
 		       COALESCE(five_min_size_bytes, 0), COALESCE(hourly_size_bytes, 0),
+		       COALESCE(daily_size_bytes, 0),
 		       per_table_sizes, COALESCE(active_preset, ''),
 		       COALESCE(active_config, '{}'), created_at
 		FROM data_retention_storage_history
@@ -104,7 +107,7 @@ func (r *PostgresStorageHistoryRepository) scanSnapshot(row *sql.Row) (*reposito
 	err := row.Scan(
 		&snapshot.ID, &snapshot.SnapshotDate, &snapshot.TotalSizeBytes,
 		&snapshot.TotalSizeMB, &snapshot.RawSizeBytes, &snapshot.OneMinSizeBytes,
-		&snapshot.FiveMinSizeBytes, &snapshot.HourlySizeBytes,
+		&snapshot.FiveMinSizeBytes, &snapshot.HourlySizeBytes, &snapshot.DailySizeBytes,
 		&perTableJSON, &snapshot.ActivePreset, &activeConfigJSON, &snapshot.CreatedAt,
 	)
 
@@ -143,7 +146,7 @@ func (r *PostgresStorageHistoryRepository) scanSnapshots(rows *sql.Rows, err err
 		err := rows.Scan(
 			&snapshot.ID, &snapshot.SnapshotDate, &snapshot.TotalSizeBytes,
 			&snapshot.TotalSizeMB, &snapshot.RawSizeBytes, &snapshot.OneMinSizeBytes,
-			&snapshot.FiveMinSizeBytes, &snapshot.HourlySizeBytes,
+			&snapshot.FiveMinSizeBytes, &snapshot.HourlySizeBytes, &snapshot.DailySizeBytes,
 			&perTableJSON, &snapshot.ActivePreset, &activeConfigJSON, &snapshot.CreatedAt,
 		)
 

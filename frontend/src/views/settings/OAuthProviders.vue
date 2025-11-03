@@ -417,19 +417,82 @@
                             />
                           </div>
 
-                          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                            <div>
-                              <label for="button-color" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
-                                Button Color
-                              </label>
-                              <input
-                                id="button-color"
-                                v-model="providerForm.button_color"
-                                type="color"
-                                class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
-                              />
+                          <div class="space-y-4">
+                            <div class="flex items-center justify-between">
+                              <h4 class="text-sm font-medium text-gray-900 dark:text-white">Button Appearance</h4>
+                              <button
+                                v-if="providerForm.provider_type && providerForm.provider_type !== 'custom'"
+                                @click="applyDefaultColors"
+                                type="button"
+                                class="inline-flex items-center px-3 py-1.5 border border-gray-300 dark:border-gray-600 shadow-sm text-xs font-medium rounded-md text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                              >
+                                <svg class="h-4 w-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                Use Default Brand Colors
+                              </button>
                             </div>
 
+                            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                              <div>
+                                <label for="button-color" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                  Button Color
+                                </label>
+                                <input
+                                  id="button-color"
+                                  v-model="providerForm.button_color"
+                                  type="color"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                />
+                              </div>
+
+                              <div>
+                                <label for="button-opacity" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                  Button Opacity ({{ providerForm.button_opacity }}%)
+                                </label>
+                                <input
+                                  id="button-opacity"
+                                  v-model.number="providerForm.button_opacity"
+                                  type="range"
+                                  min="0"
+                                  max="100"
+                                  step="5"
+                                  class="mt-2 block w-full h-10 rounded-md"
+                                />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Transparency: 0% = transparent, 100% = opaque</p>
+                              </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 mt-4">
+                              <div>
+                                <label for="button-text-color" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                  Text Color (Light Mode)
+                                </label>
+                                <input
+                                  id="button-text-color"
+                                  v-model="providerForm.button_text_color"
+                                  type="color"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Text color for light theme</p>
+                              </div>
+
+                              <div>
+                                <label for="button-text-color-dark" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                                  Text Color (Dark Mode)
+                                </label>
+                                <input
+                                  id="button-text-color-dark"
+                                  v-model="providerForm.button_text_color_dark"
+                                  type="color"
+                                  class="mt-2 block w-full h-10 rounded-md border-0 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                                />
+                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Text color for dark theme</p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                             <div>
                               <label for="icon-url" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
                                 Icon URL (Light Mode)
@@ -457,19 +520,19 @@
                               />
                               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional: Different icon for dark mode</p>
                             </div>
+                          </div>
 
-                            <div>
-                              <label for="display-order" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
-                                Display Order
-                              </label>
-                              <input
-                                id="display-order"
-                                v-model.number="providerForm.display_order"
-                                type="number"
-                                min="0"
-                                class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
-                              />
-                            </div>
+                          <div>
+                            <label for="display-order" class="block text-sm font-medium leading-6 text-gray-900 dark:text-white">
+                              Display Order
+                            </label>
+                            <input
+                              id="display-order"
+                              v-model.number="providerForm.display_order"
+                              type="number"
+                              min="0"
+                              class="mt-2 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6 dark:bg-gray-700 dark:text-white dark:ring-gray-600"
+                            />
                           </div>
                         </div>
 
@@ -680,6 +743,9 @@ const providerForm = reactive({
   scopes: [],
   button_text: '',
   button_color: '#000000',
+  button_opacity: 100,
+  button_text_color: '#000000',
+  button_text_color_dark: '#FFFFFF',
   icon_url: '',
   icon_dark_url: '',
   display_order: 0,
@@ -749,6 +815,8 @@ const providerDefaults = {
     scopes: ['openid', 'email', 'profile'],
     button_text: 'Sign in with Google',
     button_color: '#4285F4',
+    button_text_color: '#FFFFFF',
+    button_text_color_dark: '#FFFFFF',
     icon_url: 'https://www.google.com/favicon.ico'
   },
   github: {
@@ -759,6 +827,8 @@ const providerDefaults = {
     scopes: ['user:email', 'read:user'],
     button_text: 'Sign in with GitHub',
     button_color: '#24292e',
+    button_text_color: '#FFFFFF',
+    button_text_color_dark: '#FFFFFF',
     icon_url: 'https://github.githubassets.com/favicons/favicon.png'
   },
   gitlab: {
@@ -769,6 +839,8 @@ const providerDefaults = {
     scopes: ['read_user', 'email'],
     button_text: 'Sign in with GitLab',
     button_color: '#FC6D26',
+    button_text_color: '#FFFFFF',
+    button_text_color_dark: '#FFFFFF',
     icon_url: 'https://about.gitlab.com/ico/favicon-32x32.png'
   },
   discord: {
@@ -779,6 +851,8 @@ const providerDefaults = {
     scopes: ['identify', 'email'],
     button_text: 'Sign in with Discord',
     button_color: '#5865F2',
+    button_text_color: '#FFFFFF',
+    button_text_color_dark: '#FFFFFF',
     icon_url: 'https://discord.com/assets/2c21aeda16de354ba5334551a883b481.png'
   }
 }
@@ -790,6 +864,29 @@ watch(() => providerForm.provider_type, (newType) => {
     Object.assign(providerForm, defaults)
   }
 })
+
+// Apply default brand colors for known providers
+const applyDefaultColors = () => {
+  if (!providerForm.provider_type || providerForm.provider_type === 'custom') {
+    return
+  }
+
+  const defaults = providerDefaults[providerForm.provider_type]
+  if (defaults) {
+    providerForm.button_color = defaults.button_color
+    providerForm.button_opacity = 100
+    providerForm.button_text = defaults.button_text
+    providerForm.button_text_color = defaults.button_text_color
+    providerForm.button_text_color_dark = defaults.button_text_color_dark
+
+    addToast({
+      type: 'success',
+      title: 'Applied',
+      message: `Applied default ${defaults.name} brand colors`,
+      duration: 3000
+    })
+  }
+}
 
 // Load providers
 const loadProviders = async () => {
@@ -1007,6 +1104,7 @@ const closeModal = () => {
     scopes: [],
     button_text: '',
     button_color: '#000000',
+    button_opacity: 100,
     display_order: 0,
     enabled: true,
     allow_registration: true,
