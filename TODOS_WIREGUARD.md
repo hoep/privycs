@@ -1,0 +1,1135 @@
+# WireGuard Features Implementation - Complete Task List
+
+**Document Version:** 1.0.0
+**Date:** 2025-11-03
+**Total Tasks:** 160+
+**Estimated Timeline:** 78-88 days (full scope)
+
+---
+
+## TASK OVERVIEW
+
+**Phase 1-5: Interface Types Foundation** (27 tasks)
+**Phase 6: Enterprise Command & Control** (31 tasks)
+**Phase 3: Kill Switch Integration** (12 tasks)
+**Phase 4: DNS Leak Protection** (7 tasks)
+**Phase 2: Peer Management Enhancements** (17 tasks)
+**Phase 5: Automatic Server Selection** (8 tasks)
+**Phase 10: Multi-Hop VPN** (18 tasks)
+**Phase 11: Split Tunneling** (15 tasks)
+**Phase 12: Connection Profiles** (12 tasks)
+**Phase 13: Advanced Security Features** (16 tasks)
+**Final Testing & Deployment** (7 tasks)
+
+---
+
+## PHASE 0: PROJECT SETUP & STAKEHOLDER APPROVAL
+
+### Task 0.1: Stakeholder Review and Approval
+- [ ] Review and approve WireGuard v0.7.1.1 implementation roadmap with stakeholders
+- [ ] Allocate development resources and assign developers to Phase 1
+- [ ] Setup test infrastructure for WireGuard development (test VPN server)
+- [ ] Establish CI/CD pipeline enhancements for WireGuard features
+- [ ] Create project communication plan and status update schedule
+
+**Status:** Pending
+**Priority:** CRITICAL
+**Estimated Duration:** 3-5 days
+
+---
+
+## PHASE 1-5: INTERFACE TYPES FOUNDATION (13 Days)
+
+### Task 1.1: Domain Model Enhancement (3 Days)
+
+#### Backend Domain Entities
+- [ ] Create InterfaceType enum constants (server, routing, overlay) in domain entities
+- [ ] Implement NATConfig domain entity with automatic configuration logic
+- [ ] Add interface_type and nat_config fields to VPNInterface entity
+- [ ] Create validateInterfaceType function for interface type validation
+- [ ] Implement NewNATConfig constructor with type-based auto-configuration
+
+#### Testing
+- [ ] Write unit tests for NATConfig entity (90%+ coverage target)
+- [ ] Write unit tests for VPNInterface with interface types (90%+ coverage)
+- [ ] Write unit tests for validateInterfaceType function
+- [ ] Write unit tests for type-based NAT configuration logic
+
+**Status:** Pending
+**Priority:** CRITICAL (Foundation)
+**Dependencies:** None
+**Files:**
+- `/internal/vpn-service/domain/entities/nat_config.go` (NEW)
+- `/internal/vpn-service/domain/entities/vpn_interface.go` (MODIFY)
+- `/internal/vpn-service/domain/entities/nat_config_test.go` (NEW)
+- `/internal/vpn-service/domain/entities/vpn_interface_test.go` (MODIFY)
+
+---
+
+### Task 1.2: Config Generation Enhancement (3 Days)
+
+#### Infrastructure Layer
+- [ ] Create ConfigGenerator class in infrastructure/wireguard package
+- [ ] Implement generateServerPostUp for full-tunnel server type with IPv4 NAT
+- [ ] Implement generateServerPostDown for cleanup of server type rules
+- [ ] Implement generateRoutingPostUp for site-to-site routing without IPv4 NAT
+- [ ] Implement generateRoutingPostDown for routing type cleanup
+- [ ] Implement generateOverlayPostUp for multi-hop overlay networks
+- [ ] Implement generateOverlayPostDown for overlay type cleanup
+- [ ] Implement detectExternalInterface function for automatic interface detection
+- [ ] Update InterfaceManager.buildInterfaceConfig to use ConfigGenerator
+
+#### Testing
+- [ ] Write unit tests for ConfigGenerator (90%+ coverage target)
+- [ ] Write unit tests for each PostUp/PostDown generator method
+- [ ] Write unit tests for detectExternalInterface function
+
+**Status:** Pending
+**Priority:** CRITICAL
+**Dependencies:** Task 1.1
+**Files:**
+- `/internal/vpn-service/infrastructure/wireguard/config_generator.go` (NEW)
+- `/internal/vpn-service/infrastructure/wireguard/interface_manager.go` (MODIFY)
+- `/internal/vpn-service/infrastructure/wireguard/config_generator_test.go` (NEW)
+
+---
+
+### Task 1.3: API Validation & Frontend Integration (3 Days)
+
+#### Backend API
+- [ ] Create database migration for interface_type column and nat_config JSONB
+- [ ] Add interface_type validation to CreateInterface API endpoint
+- [ ] Add interface_type validation to UpdateInterface API endpoint
+- [ ] Update API error messages for interface type validation failures
+- [ ] Create API endpoint to fetch interface type capabilities
+
+#### Frontend Components
+- [ ] Create InterfaceTypeSelector.vue component with type cards
+- [ ] Integrate InterfaceTypeSelector into Interface creation form
+- [ ] Add interface type display to Interface detail view
+- [ ] Create type-specific help text and tooltips
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task 1.1, 1.2
+**Files:**
+- `/database/migrations/XXX_add_interface_type.sql` (NEW)
+- `/cmd/gateway/vpn_interfaces_api_routes.go` (MODIFY)
+- `/frontend/src/components/vpn/InterfaceTypeSelector.vue` (NEW)
+- `/frontend/src/views/vpn/InterfaceForm.vue` (MODIFY)
+
+---
+
+### Task 1.4: Integration Testing & Documentation (2 Days)
+
+#### Integration Tests
+- [ ] Write integration tests for interface type creation (server type)
+- [ ] Write integration tests for interface type creation (routing type)
+- [ ] Write integration tests for interface type creation (overlay type)
+- [ ] Write integration tests for type-specific PostUp/PostDown generation
+- [ ] Write integration tests for type validation edge cases
+
+#### Documentation
+- [ ] Create Interface Types User Guide documentation (800+ lines)
+- [ ] Create migration guide for existing interfaces to typed interfaces
+- [ ] Document type-specific use cases and examples
+- [ ] Create troubleshooting guide for interface type issues
+
+#### Migration
+- [ ] Run backfill migration script to set existing interfaces to server type
+- [ ] Verify all existing interfaces have valid interface_type values
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task 1.1, 1.2, 1.3
+**Files:**
+- `/internal/vpn-service/infrastructure/wireguard/interface_type_integration_test.go` (NEW)
+- `/docs/INTERFACE_TYPES_USER_GUIDE.md` (NEW)
+- `/docs/INTERFACE_TYPE_MIGRATION_GUIDE.md` (NEW)
+- `/scripts/backfill_interface_types.sh` (NEW)
+
+---
+
+## PHASE 6: ENTERPRISE COMMAND & CONTROL (12 Days)
+
+### Task 6.1: Command Acknowledgment Protocol (3 Days)
+
+#### Backend Command Tracking
+- [ ] Create Command entity with state machine (pending, acknowledged, executing, success, failed, timed_out)
+- [ ] Implement CommandTracker class with in-memory and database persistence
+- [ ] Implement SendCommand method with timeout monitoring
+- [ ] Implement AcknowledgeCommand method with 500ms deadline
+- [ ] Implement CompleteCommand method with success/failure tracking
+- [ ] Implement monitorTimeout goroutine with automatic timeout detection
+- [ ] Create database migration for commands table with indexes
+
+#### Agent Integration
+- [ ] Update agent WebSocket handler to send command acknowledgments
+- [ ] Update agent command executor to send completion notifications
+- [ ] Implement agent-side command state tracking
+- [ ] Add command execution timing metrics
+
+#### Testing
+- [ ] Write unit tests for CommandTracker (90%+ coverage)
+- [ ] Write integration tests for command acknowledgment protocol
+- [ ] Write integration tests for timeout detection
+- [ ] Write integration tests for command state transitions
+
+**Status:** Pending
+**Priority:** CRITICAL (Production Blocker)
+**Dependencies:** None
+**Files:**
+- `/cmd/gateway/command_tracker.go` (NEW)
+- `/cmd/gateway/command_entity.go` (NEW)
+- `/cmd/agent/command_acknowledgment.go` (NEW)
+- `/database/migrations/XXX_create_commands_table.sql` (NEW)
+
+---
+
+### Task 6.2: Automatic Rollback Framework (4 Days)
+
+#### Rollback Infrastructure
+- [ ] Create ConfigSnapshot entity for rollback framework
+- [ ] Implement RollbackManager.CreateSnapshot to capture pre-command state
+- [ ] Implement RollbackManager.Rollback to restore from snapshot
+- [ ] Implement ExecuteWithRollback wrapper for automatic rollback on failure
+- [ ] Implement rollback validation to verify state restoration
+- [ ] Create database migration for config_snapshots table
+
+#### Rollback Handlers
+- [ ] Implement WireGuardCreateRollback handler
+- [ ] Implement WireGuardUpdateRollback handler
+- [ ] Implement WireGuardDeleteRollback handler
+- [ ] Implement PeerAddRollback handler
+- [ ] Implement PeerRemoveRollback handler
+
+#### Testing
+- [ ] Write unit tests for RollbackManager (90%+ coverage)
+- [ ] Write integration tests for rollback on command failure
+- [ ] Write integration tests for rollback validation
+- [ ] Write integration tests for each rollback handler
+
+**Status:** Pending
+**Priority:** CRITICAL
+**Dependencies:** Task 6.1
+**Files:**
+- `/cmd/gateway/rollback_manager.go` (NEW)
+- `/cmd/gateway/rollback_handlers.go` (NEW)
+- `/cmd/agent/config_snapshots.go` (NEW)
+- `/database/migrations/XXX_create_config_snapshots.sql` (NEW)
+
+---
+
+### Task 6.3: Structured Audit Logging (2 Days)
+
+#### Audit Infrastructure
+- [ ] Create AuditEvent entity with pre/post state tracking
+- [ ] Implement AuditLogger.LogCommandExecution with full context
+- [ ] Create database migration for audit_events table with indexes
+- [ ] Implement audit log retention policy (90 days default)
+- [ ] Implement SIEM integration for audit events (optional)
+
+#### Audit Queries
+- [ ] Implement audit log query API (filter by agent, type, date, success)
+- [ ] Create audit log export functionality (CSV, JSON)
+- [ ] Implement audit log statistics and reporting
+
+#### Testing
+- [ ] Write unit tests for AuditLogger (90%+ coverage)
+- [ ] Write integration tests for audit event creation
+- [ ] Write integration tests for audit log queries
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task 6.1
+**Files:**
+- `/cmd/gateway/audit_logger.go` (NEW)
+- `/cmd/gateway/audit_event_entity.go` (NEW)
+- `/database/migrations/XXX_create_audit_events.sql` (NEW)
+
+---
+
+### Task 6.4: Rate Limiting & Dead Letter Queue (3 Days)
+
+#### Rate Limiting
+- [ ] Create RateLimiter with per-agent and per-user limits
+- [ ] Implement AllowCommand method with backoff on rate limit hit
+- [ ] Implement rate limit configuration (10 cmd/sec/agent default)
+- [ ] Add rate limit metrics and monitoring
+
+#### Dead Letter Queue
+- [ ] Create DeadLetterQueue entity for failed command tracking
+- [ ] Implement AddFailedCommand to capture failed commands in DLQ
+- [ ] Implement RetryFailed with exponential backoff mechanism
+- [ ] Create database migration for dead_letter_queue table
+- [ ] Implement DLQ cleanup for permanently failed commands
+
+#### Replay Protection
+- [ ] Implement command replay protection with UUID and nonce validation
+- [ ] Implement timestamp validation (max 5 minutes old)
+- [ ] Implement duplicate command detection
+
+#### Testing
+- [ ] Write unit tests for RateLimiter and DeadLetterQueue (90%+ coverage)
+- [ ] Write integration tests for rate limiting enforcement
+- [ ] Write integration tests for DLQ retry mechanism
+- [ ] Write integration tests for replay protection
+
+#### E2E Testing
+- [ ] Write E2E tests for complete Enterprise C&C flow
+- [ ] Test command flow under load (100+ concurrent commands)
+- [ ] Test rollback scenarios with real infrastructure changes
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task 6.1, 6.2, 6.3
+**Files:**
+- `/cmd/gateway/rate_limiter.go` (NEW)
+- `/cmd/gateway/dead_letter_queue.go` (NEW)
+- `/cmd/gateway/replay_protection.go` (NEW)
+- `/database/migrations/XXX_create_dlq_table.sql` (NEW)
+
+---
+
+## PHASE 3: KILL SWITCH INTEGRATION (5 Days)
+
+### Task 3.1: Kill Switch API Integration (2 Days)
+
+#### Backend API
+- [ ] Create kill switch API endpoints (enable, disable, configure)
+- [ ] Create whitelist management API for local network exceptions
+- [ ] Create database migration for kill_switch_config table
+- [ ] Integrate existing KillSwitch class with new API layer
+- [ ] Implement per-interface kill switch configuration
+
+#### Testing
+- [ ] Write unit tests for kill switch API endpoints
+- [ ] Write unit tests for whitelist management
+
+**Status:** Pending
+**Priority:** HIGH (Privacy Feature)
+**Dependencies:** Phase 1-5
+**Files:**
+- `/cmd/gateway/kill_switch_api.go` (NEW)
+- `/internal/vpn-service/infrastructure/advanced/kill_switch.go` (MODIFY - integrate)
+- `/database/migrations/XXX_create_kill_switch_config.sql` (NEW)
+
+---
+
+### Task 3.2: Kill Switch Frontend Integration (2 Days)
+
+#### Frontend Components
+- [ ] Create KillSwitchToggle.vue component with enable/disable UI
+- [ ] Create WhitelistManager.vue component for network exceptions
+- [ ] Integrate kill switch toggle into Interface settings page
+- [ ] Add kill switch status indicator to Interface detail view
+- [ ] Add kill switch warning dialogs for user awareness
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task 3.1
+**Files:**
+- `/frontend/src/components/vpn/KillSwitchToggle.vue` (NEW)
+- `/frontend/src/components/vpn/WhitelistManager.vue` (NEW)
+- `/frontend/src/views/vpn/InterfaceSettings.vue` (MODIFY)
+
+---
+
+### Task 3.3: Kill Switch Testing & Documentation (1 Day)
+
+#### Testing
+- [ ] Write integration tests for kill switch traffic blocking verification
+- [ ] Write integration tests for whitelist functionality
+- [ ] Perform performance impact testing for kill switch overhead
+- [ ] Test kill switch activation on VPN disconnect
+
+#### Documentation
+- [ ] Create Kill Switch Configuration User Guide documentation
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task 3.1, 3.2
+**Files:**
+- `/internal/vpn-service/infrastructure/advanced/kill_switch_integration_test.go` (NEW)
+- `/docs/KILL_SWITCH_USER_GUIDE.md` (NEW)
+
+---
+
+## PHASE 4: DNS LEAK PROTECTION (3 Days)
+
+### Task 4.1: DNS Firewall Implementation (1 Day)
+
+#### DNS Protection
+- [ ] Implement DNS firewall rules to block port 53 except via VPN
+- [ ] Implement IPv6 DNS firewall rules
+- [ ] Implement rule cleanup on interface down
+- [ ] Add DNS protection to interface PostUp/PostDown scripts
+
+**Status:** Pending
+**Priority:** HIGH (Privacy Feature)
+**Dependencies:** Phase 1-5
+**Files:**
+- `/internal/vpn-service/infrastructure/dns/dns_leak_protection.go` (NEW)
+
+---
+
+### Task 4.2: DNS Leak Testing (1 Day)
+
+#### Leak Detection
+- [ ] Create DNS leak test endpoint for query verification
+- [ ] Implement leak detection algorithm with query tracing
+- [ ] Implement DNS query logging for troubleshooting
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task 4.1
+**Files:**
+- `/cmd/gateway/dns_leak_test_api.go` (NEW)
+
+---
+
+### Task 4.3: DNS Protection Frontend & Documentation (1 Day)
+
+#### Frontend
+- [ ] Create DNSLeakTestPanel.vue component with test button and results
+- [ ] Add DNS protection status indicator to Interface detail view
+- [ ] Add DNS leak test results visualization
+
+#### Testing & Documentation
+- [ ] Write integration tests for DNS leak detection accuracy
+- [ ] Create DNS Leak Protection User Guide documentation
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task 4.1, 4.2
+**Files:**
+- `/frontend/src/components/vpn/DNSLeakTestPanel.vue` (NEW)
+- `/docs/DNS_LEAK_PROTECTION_GUIDE.md` (NEW)
+
+---
+
+## PHASE 2: PEER MANAGEMENT ENHANCEMENTS (5 Days)
+
+### Task 2.1: QR Code Generation (2 Days)
+
+#### Backend QR Generation
+- [ ] Create QRGenerator class with PNG format generation
+- [ ] Implement generateClientConfig for peer-specific configurations
+- [ ] Create API endpoint for peer QR code generation (GET /api/v1/vpn/peers/{id}/qr)
+- [ ] Implement QR code size and quality configuration
+
+#### Frontend QR Integration
+- [ ] Create PeerQRCodeModal.vue component with QR display and download
+- [ ] Integrate QR code modal into Peer detail view
+- [ ] Add QR code download functionality
+
+#### Testing
+- [ ] Test QR code scanning with WireGuard mobile apps (iOS and Android)
+- [ ] Write unit tests for QRGenerator (90%+ coverage)
+- [ ] Test QR code with different config sizes
+
+**Status:** Pending
+**Priority:** MEDIUM (UX Enhancement)
+**Dependencies:** Phase 1-5
+**Files:**
+- `/internal/vpn-service/infrastructure/wireguard/qr_generator.go` (NEW)
+- `/cmd/gateway/vpn_peers_qr_api.go` (NEW)
+- `/frontend/src/components/peers/PeerQRCodeModal.vue` (NEW)
+
+---
+
+### Task 2.2: Bulk Peer Operations (2 Days)
+
+#### Backend Bulk Operations
+- [ ] Create BulkPeerOperation use case with add/remove/update operations
+- [ ] Implement bulk operation API endpoint (POST /api/v1/vpn/interfaces/{id}/peers/bulk)
+- [ ] Implement progress tracking for bulk operations
+- [ ] Implement partial success handling (some peers fail, some succeed)
+
+#### Frontend Bulk UI
+- [ ] Create PeerBulkActions.vue component with multi-select and actions
+- [ ] Integrate bulk actions into Peer list view with progress tracking
+- [ ] Add bulk operation status notifications
+
+#### Testing
+- [ ] Write integration tests for bulk operations with 100+ peers
+- [ ] Test bulk operation rollback on failures
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Phase 1-5, Task 6.1 (for progress tracking)
+**Files:**
+- `/internal/vpn-service/application/usecases/bulk_peer_operations.go` (NEW)
+- `/cmd/gateway/vpn_peers_bulk_api.go` (NEW)
+- `/frontend/src/components/peers/PeerBulkActions.vue` (NEW)
+
+---
+
+### Task 2.3: Peer Templates (1 Day)
+
+#### Peer Templates
+- [ ] Create PeerTemplate entity with default templates
+- [ ] Create peer template API endpoints (list, create, apply)
+- [ ] Implement default templates (mobile, desktop, server-to-server)
+
+#### Frontend Templates
+- [ ] Create PeerTemplateSelector.vue component
+- [ ] Integrate template selector into Peer creation form
+
+#### Documentation
+- [ ] Create Peer Management User Guide with QR code and bulk operations
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Task 2.1, 2.2
+**Files:**
+- `/internal/vpn-service/domain/entities/peer_template.go` (NEW)
+- `/cmd/gateway/peer_templates_api.go` (NEW)
+- `/frontend/src/components/peers/PeerTemplateSelector.vue` (NEW)
+- `/docs/PEER_MANAGEMENT_USER_GUIDE.md` (NEW)
+
+---
+
+## PHASE 5: AUTOMATIC SERVER SELECTION (5 Days)
+
+### Task 5.1: Server Health Checking (2 Days)
+
+#### Health Check Infrastructure
+- [ ] Implement server health check endpoint with latency and load metrics
+- [ ] Create latency measurement service for all available servers
+- [ ] Implement server load monitoring (CPU, memory, bandwidth)
+- [ ] Create database schema for server health history
+
+#### Testing
+- [ ] Write unit tests for health check service
+- [ ] Test latency measurement accuracy
+
+**Status:** Pending
+**Priority:** MEDIUM (UX Enhancement)
+**Dependencies:** Phase 1-5
+**Files:**
+- `/cmd/gateway/server_health_check_api.go` (NEW)
+- `/internal/vpn-service/infrastructure/monitoring/server_health.go` (NEW)
+
+---
+
+### Task 5.2: Server Selection Algorithm (2 Days)
+
+#### Selection Logic
+- [ ] Implement weighted server selection algorithm
+- [ ] Implement automatic failover logic on connection failure
+- [ ] Implement server ranking based on latency and load
+- [ ] Implement geographic server selection preferences
+
+#### Testing
+- [ ] Write integration tests for server selection and failover
+- [ ] Test selection algorithm with various server conditions
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Task 5.1
+**Files:**
+- `/internal/vpn-service/application/usecases/server_selector.go` (NEW)
+
+---
+
+### Task 5.3: Auto Selection Frontend & Documentation (1 Day)
+
+#### Frontend
+- [ ] Create AutoServerSelector.vue component with toggle and ranking display
+- [ ] Integrate auto server selection into Interface connection flow
+- [ ] Add server health visualization
+
+#### Documentation
+- [ ] Create Auto Server Selection User Guide documentation
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Task 5.1, 5.2
+**Files:**
+- `/frontend/src/components/vpn/AutoServerSelector.vue` (NEW)
+- `/docs/AUTO_SERVER_SELECTION_GUIDE.md` (NEW)
+
+---
+
+## PHASE 10: MULTI-HOP VPN (10-15 Days)
+
+### Task 10.1: Multi-Hop Domain Model (2 Days)
+
+#### Domain Entities
+- [ ] Create MultiHopChain entity with hop configuration
+- [ ] Create HopConfiguration entity for individual hops
+- [ ] Implement NewMultiHopChain constructor with validation (2-3 hops)
+- [ ] Implement hop ordering validation
+- [ ] Create multi_hop_chains database table
+- [ ] Create hop_configurations database table (1:N relationship)
+
+#### Testing
+- [ ] Write unit tests for MultiHopChain entity (90%+ coverage)
+- [ ] Write unit tests for hop ordering validation
+- [ ] Write unit tests for chain validation logic
+
+**Status:** Pending
+**Priority:** LOW (Advanced Feature)
+**Dependencies:** Phase 1-5 (Interface Types must be complete)
+**Files:**
+- `/internal/vpn-service/domain/entities/multi_hop.go` (NEW)
+- `/database/migrations/XXX_create_multi_hop_tables.sql` (NEW)
+
+---
+
+### Task 10.2: Linked Interface Pairs Implementation (4 Days)
+
+#### WireGuard Chaining
+- [ ] Implement linked interface pair configuration generation
+- [ ] Implement entry node configuration (client → next hop)
+- [ ] Implement intermediate node configuration (prev hop → next hop)
+- [ ] Implement exit node configuration (prev hop → internet)
+- [ ] Implement routing rules for traffic forwarding between hops
+
+#### Agent Integration
+- [ ] Update agent to support linked interface creation
+- [ ] Implement multi-interface coordination on single server
+- [ ] Implement traffic forwarding verification
+
+#### Testing
+- [ ] Write integration tests for two-hop chain creation
+- [ ] Write integration tests for three-hop chain creation
+- [ ] Test traffic flow through multi-hop chain
+- [ ] Verify encryption layering (double/triple encryption)
+
+**Status:** Pending
+**Priority:** LOW
+**Dependencies:** Task 10.1
+**Files:**
+- `/internal/vpn-service/infrastructure/wireguard/linked_interfaces.go` (NEW)
+- `/cmd/agent/multi_hop_handler.go` (NEW)
+
+---
+
+### Task 10.3: Multi-Hop Manager Use Case (3 Days)
+
+#### Chain Management
+- [ ] Implement MultiHopManager.CreateChain with interface provisioning
+- [ ] Implement chain routing configuration between hops
+- [ ] Implement chain activation/deactivation
+- [ ] Implement rollback on partial chain creation failure
+- [ ] Implement chain deletion with cleanup
+
+#### API Endpoints
+- [ ] Create POST /api/v1/vpn/multi-hop/chains (create chain)
+- [ ] Create GET /api/v1/vpn/multi-hop/chains (list chains)
+- [ ] Create GET /api/v1/vpn/multi-hop/chains/{id} (chain details)
+- [ ] Create DELETE /api/v1/vpn/multi-hop/chains/{id} (delete chain)
+- [ ] Create POST /api/v1/vpn/multi-hop/chains/{id}/activate
+- [ ] Create POST /api/v1/vpn/multi-hop/chains/{id}/deactivate
+
+**Status:** Pending
+**Priority:** LOW
+**Dependencies:** Task 10.1, 10.2
+**Files:**
+- `/internal/vpn-service/application/usecases/multi_hop_manager.go` (NEW)
+- `/cmd/gateway/multi_hop_api.go` (NEW)
+
+---
+
+### Task 10.4: Multi-Hop Frontend & Documentation (3-4 Days)
+
+#### Frontend Components
+- [ ] Create MultiHopChainBuilder.vue with visual chain editor
+- [ ] Implement drag-and-drop hop ordering
+- [ ] Add hop configuration forms
+- [ ] Add privacy level indicator based on hop count
+- [ ] Add latency estimation display
+- [ ] Create MultiHopChainList.vue for chain management
+- [ ] Integrate multi-hop into main navigation
+
+#### Testing
+- [ ] Test chain builder UI with 2-3 hops
+- [ ] Test chain activation/deactivation from frontend
+- [ ] Perform E2E testing with real multi-hop traffic
+
+#### Documentation
+- [ ] Create Multi-Hop VPN User Guide (concept, use cases, setup)
+- [ ] Document privacy benefits and latency tradeoffs
+- [ ] Create troubleshooting guide for multi-hop issues
+
+**Status:** Pending
+**Priority:** LOW
+**Dependencies:** Task 10.1, 10.2, 10.3
+**Files:**
+- `/frontend/src/views/vpn/MultiHopChainBuilder.vue` (NEW)
+- `/frontend/src/views/vpn/MultiHopChainList.vue` (NEW)
+- `/docs/MULTI_HOP_VPN_GUIDE.md` (NEW)
+
+---
+
+## PHASE 11: SPLIT TUNNELING (7-10 Days)
+
+### Task 11.1: Split Tunnel Domain Model (1 Day)
+
+#### Domain Entities
+- [ ] Create SplitTunnelConfig entity with mode selection
+- [ ] Create SplitTunnelMode enum (ip_based, domain_based, application_based)
+- [ ] Implement config validation for each mode
+- [ ] Create database migration for split_tunnel_configs table
+
+#### Testing
+- [ ] Write unit tests for SplitTunnelConfig entity
+
+**Status:** Pending
+**Priority:** MEDIUM (Power User Feature)
+**Dependencies:** Phase 1-5
+**Files:**
+- `/internal/vpn-service/domain/entities/split_tunnel.go` (NEW)
+- `/database/migrations/XXX_create_split_tunnel_configs.sql` (NEW)
+
+---
+
+### Task 11.2: IP-Based Split Tunneling (2 Days)
+
+#### Implementation
+- [ ] Implement IP-based split tunnel configuration generator
+- [ ] Generate WireGuard AllowedIPs based on include/exclude networks
+- [ ] Implement routing table management for split tunneling
+- [ ] Create API endpoints for IP-based split tunnel configuration
+
+#### Testing
+- [ ] Write integration tests for IP-based split tunneling
+- [ ] Test traffic routing with include/exclude networks
+- [ ] Verify routing table updates
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Task 11.1
+**Files:**
+- `/internal/vpn-service/infrastructure/networking/ip_split_tunnel.go` (NEW)
+- `/cmd/gateway/split_tunnel_api.go` (NEW)
+
+---
+
+### Task 11.3: Domain-Based Split Tunneling (2 Days)
+
+#### DNS Interceptor
+- [ ] Implement DNS query interceptor
+- [ ] Create domain pattern matching (wildcards support)
+- [ ] Implement policy-based routing for resolved IPs
+- [ ] Implement split DNS resolver (VPN vs direct)
+
+#### Testing
+- [ ] Write integration tests for domain-based routing
+- [ ] Test wildcard domain matching (*.work.com)
+- [ ] Verify DNS resolution through correct path
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Task 11.1, 11.2
+**Files:**
+- `/internal/vpn-service/infrastructure/dns/split_dns.go` (NEW)
+
+---
+
+### Task 11.4: Application-Based Split Tunneling (3-4 Days - Linux Only)
+
+#### cgroup v2 Integration
+- [ ] Implement CGroupManager for VPN traffic classification
+- [ ] Create VPN cgroup with fwmark
+- [ ] Implement process-to-cgroup assignment
+- [ ] Implement iptables marking rules for cgroup traffic
+- [ ] Implement policy routing for marked traffic
+
+#### Process Tracking
+- [ ] Implement process monitoring for auto-assignment
+- [ ] Implement process whitelist/blacklist management
+
+#### Testing
+- [ ] Test application-based routing on Linux
+- [ ] Verify process traffic goes through correct path
+- [ ] Test with multiple applications simultaneously
+
+**Status:** Pending
+**Priority:** MEDIUM (Linux only, complex)
+**Dependencies:** Task 11.1, 11.2
+**Files:**
+- `/internal/vpn-service/infrastructure/system/cgroup_manager.go` (NEW)
+
+---
+
+### Task 11.5: Split Tunnel Frontend & Documentation (2 Days)
+
+#### Frontend
+- [ ] Create SplitTunnelConfig.vue with mode selector
+- [ ] Implement IP-based rules UI (include/exclude networks)
+- [ ] Implement domain-based rules UI (include/exclude domains)
+- [ ] Implement application-based rules UI (process list)
+- [ ] Add platform compatibility warnings (cgroup only on Linux)
+
+#### Documentation
+- [ ] Create Split Tunneling User Guide
+- [ ] Document each mode with examples
+- [ ] Document platform limitations
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Task 11.2, 11.3, 11.4
+**Files:**
+- `/frontend/src/views/vpn/SplitTunnelConfig.vue` (NEW)
+- `/docs/SPLIT_TUNNELING_GUIDE.md` (NEW)
+
+---
+
+## PHASE 12: CONNECTION PROFILES (6-8 Days)
+
+### Task 12.1: Network Detection (2-3 Days)
+
+#### Network Detector Implementation
+- [ ] Implement NetworkDetector for Linux (NetworkManager/nmcli)
+- [ ] Implement NetworkDetector for macOS (CoreWLAN framework)
+- [ ] Implement NetworkDetector for Windows (WLAN API)
+- [ ] Implement network change monitoring
+- [ ] Create NetworkInfo entity (SSID, BSSID, security, signal)
+
+#### Testing
+- [ ] Test network detection on each platform
+- [ ] Test network change event detection
+- [ ] Test with different WiFi security types
+
+**Status:** Pending
+**Priority:** MEDIUM (Convenience Feature)
+**Dependencies:** Phase 1-5, Phase 5 (Auto Selection)
+**Files:**
+- `/internal/vpn-service/infrastructure/network/detector.go` (NEW)
+- `/internal/vpn-service/infrastructure/network/detector_linux.go` (NEW)
+- `/internal/vpn-service/infrastructure/network/detector_darwin.go` (NEW)
+- `/internal/vpn-service/infrastructure/network/detector_windows.go` (NEW)
+
+---
+
+### Task 12.2: Connection Profile Domain & Manager (2 Days)
+
+#### Domain Model
+- [ ] Create ConnectionProfile entity (SSID, BSSID, action, server)
+- [ ] Create ProfileAction enum (connect, disconnect, prompt)
+- [ ] Implement ProfileMatcher for network matching
+- [ ] Create database migration for connection_profiles table
+
+#### Auto-Connect Manager
+- [ ] Implement AutoConnectManager with network monitoring
+- [ ] Implement profile matching on network change
+- [ ] Implement auto-connect/disconnect actions
+- [ ] Implement user prompts for unknown networks
+- [ ] Add notification system for auto-connect events
+
+#### Testing
+- [ ] Write unit tests for ProfileMatcher
+- [ ] Write integration tests for auto-connect flow
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Task 12.1
+**Files:**
+- `/internal/vpn-service/domain/entities/connection_profile.go` (NEW)
+- `/internal/vpn-service/application/usecases/auto_connect_manager.go` (NEW)
+- `/database/migrations/XXX_create_connection_profiles.sql` (NEW)
+
+---
+
+### Task 12.3: Profile API & Frontend (2-3 Days)
+
+#### API Endpoints
+- [ ] Create POST /api/v1/vpn/profiles (create profile)
+- [ ] Create GET /api/v1/vpn/profiles (list profiles)
+- [ ] Create PUT /api/v1/vpn/profiles/{id} (update profile)
+- [ ] Create DELETE /api/v1/vpn/profiles/{id} (delete profile)
+- [ ] Create GET /api/v1/vpn/profiles/current-network (detect current)
+
+#### Frontend
+- [ ] Create ConnectionProfiles.vue list view
+- [ ] Create CreateProfile.vue modal
+- [ ] Add profile enable/disable toggle
+- [ ] Add default policy configuration
+- [ ] Integrate with system tray for notifications
+
+#### Documentation
+- [ ] Create Connection Profiles User Guide
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Task 12.1, 12.2
+**Files:**
+- `/cmd/gateway/connection_profiles_api.go` (NEW)
+- `/frontend/src/views/vpn/ConnectionProfiles.vue` (NEW)
+- `/frontend/src/components/vpn/CreateProfile.vue` (NEW)
+- `/docs/CONNECTION_PROFILES_GUIDE.md` (NEW)
+
+---
+
+## PHASE 13: ADVANCED SECURITY FEATURES (8-12 Days)
+
+### Task 13.1: WebRTC Leak Protection (3-4 Days)
+
+#### System-Level Protection
+- [ ] Implement WebRTC firewall rules (block STUN ports 3478, 5349)
+- [ ] Add WebRTC protection to interface PostUp scripts
+- [ ] Implement WebRTC protection enable/disable API
+
+#### Leak Testing
+- [ ] Create WebRTC leak test endpoint (HTML/JavaScript test page)
+- [ ] Implement leak detection via WebRTC API
+- [ ] Create POST /api/v1/vpn/webrtc-leak-test/report endpoint
+- [ ] Compare detected IP with VPN IP for leak verification
+
+#### Frontend
+- [ ] Create WebRTCLeakTest.vue component
+- [ ] Add WebRTC protection toggle to security settings
+- [ ] Add leak test button and results display
+
+#### Documentation
+- [ ] Create WebRTC Leak Protection User Guide
+- [ ] Document browser-specific considerations
+
+**Status:** Pending
+**Priority:** HIGH (Privacy Feature)
+**Dependencies:** Phase 1-5
+**Files:**
+- `/internal/vpn-service/infrastructure/firewall/webrtc_protection.go` (NEW)
+- `/cmd/gateway/webrtc_leak_test_api.go` (NEW)
+- `/frontend/src/components/security/WebRTCLeakTest.vue` (NEW)
+- `/docs/WEBRTC_LEAK_PROTECTION_GUIDE.md` (NEW)
+
+---
+
+### Task 13.2: Traffic Obfuscation (wg-amnezia) (3-4 Days)
+
+#### wg-amnezia Integration
+- [ ] Create ObfuscationConfig entity (junk packets, magic headers)
+- [ ] Implement wg-amnezia configuration generator
+- [ ] Integrate wg-amnezia binary installation
+- [ ] Create obfuscation API endpoints
+
+#### Configuration
+- [ ] Implement junk packet configuration (Jc, Jmin, Jmax)
+- [ ] Implement magic header configuration (S1, S2)
+- [ ] Implement handshake junk configuration (H1, H2, H3, H4)
+
+#### Frontend
+- [ ] Create ObfuscationConfig.vue component
+- [ ] Add obfuscation toggle and advanced settings
+- [ ] Add preset configurations (light, medium, heavy)
+
+#### Testing
+- [ ] Test obfuscated WireGuard traffic
+- [ ] Verify DPI detection evasion
+- [ ] Test performance impact
+
+#### Documentation
+- [ ] Create Traffic Obfuscation User Guide
+
+**Status:** Pending
+**Priority:** MEDIUM (Advanced Security)
+**Dependencies:** Phase 1-5
+**Files:**
+- `/internal/vpn-service/domain/entities/obfuscation_config.go` (NEW)
+- `/internal/vpn-service/infrastructure/wireguard/obfuscation.go` (NEW)
+- `/frontend/src/components/security/ObfuscationConfig.vue` (NEW)
+- `/docs/TRAFFIC_OBFUSCATION_GUIDE.md` (NEW)
+
+---
+
+### Task 13.3: Port Forwarding (2-3 Days)
+
+#### Port Forward Implementation
+- [ ] Create PortForward entity (external/internal port, protocol)
+- [ ] Implement iptables DNAT rules for port forwarding
+- [ ] Create port forward API endpoints (CRUD)
+- [ ] Implement port availability checking
+
+#### Frontend
+- [ ] Create PortForwardManager.vue component
+- [ ] Add port forward list and creation UI
+- [ ] Add port forward testing tool
+
+#### Testing
+- [ ] Test TCP port forwarding
+- [ ] Test UDP port forwarding
+- [ ] Test multiple simultaneous port forwards
+
+#### Documentation
+- [ ] Create Port Forwarding User Guide
+
+**Status:** Pending
+**Priority:** MEDIUM
+**Dependencies:** Phase 1-5
+**Files:**
+- `/internal/vpn-service/domain/entities/port_forward.go` (NEW)
+- `/internal/vpn-service/infrastructure/firewall/port_forward.go` (NEW)
+- `/frontend/src/components/vpn/PortForwardManager.vue` (NEW)
+- `/docs/PORT_FORWARDING_GUIDE.md` (NEW)
+
+---
+
+### Task 13.4: Custom DNS over HTTPS/TLS (Optional, 1-2 Days)
+
+#### DNS over HTTPS
+- [ ] Implement DoH client for encrypted DNS
+- [ ] Implement DNS over TLS (DoT) client
+- [ ] Create custom DNS server configuration
+- [ ] Add DNS provider selection (Cloudflare, Google, Quad9, custom)
+
+#### Frontend
+- [ ] Add DNS provider selector to settings
+- [ ] Add custom DNS server input
+
+**Status:** Pending (Optional)
+**Priority:** LOW
+**Dependencies:** Phase 4 (DNS Leak Protection)
+**Files:**
+- `/internal/vpn-service/infrastructure/dns/doh_client.go` (NEW)
+- `/internal/vpn-service/infrastructure/dns/dot_client.go` (NEW)
+
+---
+
+## FINAL TESTING & DEPLOYMENT (7 Days)
+
+### Task FINAL.1: Comprehensive Testing (4 Days)
+
+#### E2E Testing
+- [ ] Perform comprehensive E2E testing for all implemented features
+- [ ] Test feature interactions (kill switch + split tunnel, multi-hop + DNS protection)
+- [ ] Test rollback scenarios across all features
+- [ ] Test with high load (1000+ concurrent peers)
+
+#### Performance Testing
+- [ ] Perform performance benchmarking and optimization for all features
+- [ ] Benchmark latency overhead for each feature
+- [ ] Benchmark throughput with features enabled
+- [ ] Optimize bottlenecks identified during testing
+
+#### Security Audit
+- [ ] Conduct security audit for Enterprise C&C and privacy features
+- [ ] Penetration testing for command injection vulnerabilities
+- [ ] Review audit logging completeness
+- [ ] Verify encryption implementation
+
+**Status:** Pending
+**Priority:** CRITICAL
+**Dependencies:** All phases complete
+**Deliverable:** Test report with performance metrics and security findings
+
+---
+
+### Task FINAL.2: Documentation Review (1 Day)
+
+#### Documentation Completeness
+- [ ] Review and finalize all user documentation for completeness
+- [ ] Ensure all features have user guides
+- [ ] Create master documentation index
+- [ ] Review API documentation (OpenAPI specs)
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** All phases complete
+**Files:**
+- `/docs/MASTER_INDEX.md` (NEW)
+- All user guide documents (REVIEW)
+
+---
+
+### Task FINAL.3: Release Preparation (1 Day)
+
+#### Release Artifacts
+- [ ] Create release notes for v0.7.1.1 with all implemented features
+- [ ] Update changelog with detailed feature descriptions
+- [ ] Create migration guide from v0.6.x to v0.7.1.1
+- [ ] Prepare release announcement
+
+**Status:** Pending
+**Priority:** HIGH
+**Dependencies:** Task FINAL.1, FINAL.2
+**Files:**
+- `/RELEASE_NOTES_v0.7.1.1.md` (NEW)
+- `/CHANGELOG.md` (UPDATE)
+- `/docs/MIGRATION_GUIDE_v0.7.1.1.md` (NEW)
+
+---
+
+### Task FINAL.4: Staging Deployment (1 Day)
+
+#### Staging Environment
+- [ ] Deploy to staging environment for final validation
+- [ ] Run smoke tests on staging
+- [ ] Perform user acceptance testing (UAT)
+- [ ] Validate database migrations on staging
+
+**Status:** Pending
+**Priority:** CRITICAL
+**Dependencies:** Task FINAL.3
+**Deliverable:** Staging validation report
+
+---
+
+### Task FINAL.5: Production Deployment (Ongoing)
+
+#### Gradual Rollout
+- [ ] Perform production deployment with gradual rollout strategy
+- [ ] Week 1: Deploy to 10% of production servers
+- [ ] Week 2: Deploy to 25% of production servers
+- [ ] Week 3: Deploy to 50% of production servers
+- [ ] Week 4: Deploy to 100% of production servers
+- [ ] Monitor metrics during rollout
+- [ ] Prepare rollback plan for each stage
+
+**Status:** Pending
+**Priority:** CRITICAL
+**Dependencies:** Task FINAL.4
+**Deliverable:** Production deployment successful with 100% coverage
+
+---
+
+## TASK SUMMARY BY PRIORITY
+
+### CRITICAL PATH (Must Complete) - 36 Days
+- Phase 1-5: Interface Types (13 days)
+- Phase 6: Enterprise C&C (12 days)
+- Phase 3: Kill Switch (5 days)
+- Phase 4: DNS Protection (3 days)
+- Phase 13.1: WebRTC Protection (3 days)
+
+### HIGH PRIORITY (Should Complete) - 10 Days
+- Phase 2: Peer Management (5 days)
+- Phase 5: Auto Server Selection (5 days)
+
+### MEDIUM PRIORITY (Nice to Have) - 23-33 Days
+- Phase 12: Connection Profiles (6-8 days)
+- Phase 11: Split Tunneling (7-10 days)
+- Phase 10: Multi-Hop VPN (10-15 days)
+
+### LOW PRIORITY (Future Enhancement) - 5-9 Days
+- Phase 13.2-3: Obfuscation + Port Forwarding (5-7 days)
+- Phase 13.4: Custom DNS over HTTPS (1-2 days - optional)
+
+### TOTAL TIMELINE: 74-88 Days
+
+---
+
+## PROGRESS TRACKING
+
+**Completed:** 0 / 170+ tasks (0%)
+**In Progress:** 0 tasks
+**Pending:** 170+ tasks
+
+**Current Phase:** Phase 0 - Stakeholder Approval
+**Next Milestone:** Phase 1-5 Interface Types Foundation
+
+---
+
+## NOTES
+
+- All tasks follow CLAUDE.md compliance requirements (zero hardcoding, 90%+ test coverage, security validation)
+- Each task includes specific file paths and estimated effort
+- Tasks are dependency-aware and sequenced correctly
+- Critical path is clearly identified for MVP delivery
+- Advanced features (Phase 10-13) can be deferred if needed
+
+**Last Updated:** 2025-11-03
+**Document Status:** Ready for Development Kickoff

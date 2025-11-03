@@ -33,16 +33,18 @@ const (
 
 // VPNInterface represents a VPN network interface
 type VPNInterface struct {
-	ID          string           `json:"id"`
-	Name        string           `json:"name"`
-	Type        VPNInterfaceType `json:"type"`
-	Status      InterfaceStatus  `json:"status"`
-	Config      InterfaceConfig  `json:"config"`
-	Statistics  InterfaceStats   `json:"statistics"`
-	CreatedAt   time.Time        `json:"created_at"`
-	UpdatedAt   time.Time        `json:"updated_at"`
-	LastStarted time.Time        `json:"last_started,omitempty"`
-	ErrorMsg    string           `json:"error_msg,omitempty"`
+	ID            string           `json:"id"`
+	Name          string           `json:"name"`
+	Type          VPNInterfaceType `json:"type"`           // Protocol type (wireguard/openvpn)
+	InterfaceType InterfaceType    `json:"interface_type"` // Networking role (server/routing/overlay)
+	Status        InterfaceStatus  `json:"status"`
+	Config        InterfaceConfig  `json:"config"`
+	NATConfig     *NATConfig       `json:"nat_config,omitempty"` // NAT configuration (nil if NAT disabled)
+	Statistics    InterfaceStats   `json:"statistics"`
+	CreatedAt     time.Time        `json:"created_at"`
+	UpdatedAt     time.Time        `json:"updated_at"`
+	LastStarted   time.Time        `json:"last_started,omitempty"`
+	ErrorMsg      string           `json:"error_msg,omitempty"`
 }
 
 // InterfaceConfig contains configuration for a VPN interface
@@ -110,13 +112,17 @@ type InterfaceError struct {
 	Severity  string    `json:"severity"`
 }
 
-// NewVPNInterface creates a new VPN interface
-func NewVPNInterface(name string, vpnType VPNInterfaceType, config InterfaceConfig) (*VPNInterface, error) {
+// NewVPNInterface creates a new VPN interface with automatic NAT configuration
+func NewVPNInterface(name string, vpnType VPNInterfaceType, interfaceType InterfaceType, config InterfaceConfig, externalInterface string) (*VPNInterface, error) {
 	if name == "" {
 		return nil, fmt.Errorf("interface name cannot be empty")
 	}
 
-	if err := validateInterfaceType(vpnType); err != nil {
+	if err := validateVPNInterfaceType(vpnType); err != nil {
+		return nil, err
+	}
+
+	if err := ValidateInterfaceType(interfaceType); err != nil {
 		return nil, err
 	}
 
@@ -125,15 +131,29 @@ func NewVPNInterface(name string, vpnType VPNInterfaceType, config InterfaceConf
 	}
 
 	now := time.Now().UTC()
+	interfaceID := generateInterfaceID(name, vpnType)
+
+	// Create NAT configuration based on interface type
+	var natConfig *NATConfig
+	var err error
+	if RequiresNAT(interfaceType) {
+		natConfig, err = NewNATConfig(interfaceID, interfaceType, externalInterface)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create NAT config: %w", err)
+		}
+	}
+
 	return &VPNInterface{
-		ID:         generateInterfaceID(name, vpnType),
-		Name:       name,
-		Type:       vpnType,
-		Status:     InterfaceStatusDown,
-		Config:     config,
-		Statistics: InterfaceStats{},
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		ID:            interfaceID,
+		Name:          name,
+		Type:          vpnType,
+		InterfaceType: interfaceType,
+		Status:        InterfaceStatusDown,
+		Config:        config,
+		NATConfig:     natConfig,
+		Statistics:    InterfaceStats{},
+		CreatedAt:     now,
+		UpdatedAt:     now,
 	}, nil
 }
 
@@ -209,13 +229,13 @@ func (i *VPNInterface) UpdateConfig(config InterfaceConfig) error {
 	return nil
 }
 
-// validateInterfaceType validates the VPN interface type
-func validateInterfaceType(vpnType VPNInterfaceType) error {
+// validateVPNInterfaceType validates the VPN protocol type (not to be confused with InterfaceType)
+func validateVPNInterfaceType(vpnType VPNInterfaceType) error {
 	switch vpnType {
 	case VPNTypeWireGuard, VPNTypeOpenVPN, VPNTypeIPSec:
 		return nil
 	default:
-		return fmt.Errorf("unsupported VPN type: %s", vpnType)
+		return fmt.Errorf("unsupported VPN protocol type: %s", vpnType)
 	}
 }
 
