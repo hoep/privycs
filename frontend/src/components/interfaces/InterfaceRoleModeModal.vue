@@ -133,21 +133,39 @@
                       <label for="listen-port-col1" class="block text-sm font-medium text-gray-900 dark:text-white">
                         Listen Port
                       </label>
-                      <input
-                        id="listen-port-col1"
-                        v-model.number="formData.listenPort"
-                        type="number"
-                        min="0"
-                        max="65535"
-                        :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
-                          errors.listenPort
-                            ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 focus:border-red-500'
-                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
-                        ]"
-                        placeholder="51820"
-                        @blur="errors.listenPort = validateListenPort(formData.listenPort)"
-                      />
+                      <div class="relative mt-1">
+                        <input
+                          id="listen-port-col1"
+                          v-model.number="formData.listenPort"
+                          type="number"
+                          min="0"
+                          max="65535"
+                          :class="[
+                            'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                            errors.listenPort
+                              ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 focus:border-red-500'
+                              : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          ]"
+                          placeholder="51820"
+                          @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort)"
+                        />
+                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                          <button
+                            type="button"
+                            @click="formData.listenPort = Math.min(65535, (formData.listenPort || 0) + 1)"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-md flex items-center justify-center flex-1"
+                          >
+                            <ChevronUpIcon class="h-3 w-3 text-gray-400" />
+                          </button>
+                          <button
+                            type="button"
+                            @click="formData.listenPort = Math.max(0, (formData.listenPort || 0) - 1)"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-gray-300 dark:border-gray-600"
+                          >
+                            <ChevronDownIcon class="h-3 w-3 text-gray-400" />
+                          </button>
+                        </div>
+                      </div>
                       <p v-if="errors.listenPort" class="mt-1 text-sm text-red-600 dark:text-red-400">
                         {{ errors.listenPort }}
                       </p>
@@ -161,17 +179,35 @@
                       <label for="mtu-col1" class="block text-sm font-medium text-gray-900 dark:text-white">
                         MTU
                       </label>
-                      <input
-                        id="mtu-col1"
-                        v-model.number="formData.mtu"
-                        type="number"
-                        min="1280"
-                        max="9000"
-                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                        placeholder="1420"
-                      />
+                      <div class="relative mt-1">
+                        <input
+                          id="mtu-col1"
+                          v-model.number="formData.mtu"
+                          type="number"
+                          min="1280"
+                          max="9000"
+                          class="block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          placeholder="1420"
+                        />
+                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                          <button
+                            type="button"
+                            @click="formData.mtu = Math.min(9000, (formData.mtu || 1420) + 10)"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-md flex items-center justify-center flex-1"
+                          >
+                            <ChevronUpIcon class="h-3 w-3 text-gray-400" />
+                          </button>
+                          <button
+                            type="button"
+                            @click="formData.mtu = Math.max(1280, (formData.mtu || 1420) - 10)"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-gray-300 dark:border-gray-600"
+                          >
+                            <ChevronDownIcon class="h-3 w-3 text-gray-400" />
+                          </button>
+                        </div>
+                      </div>
                       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Default: 1420
+                        Default: 1420 (range: 1280-9000)
                       </p>
                     </div>
                   </div>
@@ -475,6 +511,7 @@ import {
   XCircleIcon,
   AdjustmentsHorizontalIcon,
   ChevronDownIcon,
+  ChevronUpIcon,
   CheckIcon
 } from '@heroicons/vue/24/outline'
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'

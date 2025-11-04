@@ -315,22 +315,40 @@
                       <label for="listen-port" class="block text-sm font-medium text-gray-900 dark:text-white">
                         Listen Port
                       </label>
-                      <input
-                        id="listen-port"
-                        v-model.number="wizardData.listenPort"
-                        type="number"
-                        placeholder="51820"
-                        :disabled="wizardData.mode === 'client'"
-                        :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
-                          wizardData.mode === 'client'
-                            ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-300 dark:border-gray-600'
-                            : wizardErrors.listenPort
-                              ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
-                              : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
-                        ]"
-                        @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
-                      />
+                      <div class="relative mt-1">
+                        <input
+                          id="listen-port"
+                          v-model.number="wizardData.listenPort"
+                          type="number"
+                          placeholder="51820"
+                          :disabled="wizardData.mode === 'client'"
+                          :class="[
+                            'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                            wizardData.mode === 'client'
+                              ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-300 dark:border-gray-600'
+                              : wizardErrors.listenPort
+                                ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                                : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          ]"
+                          @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
+                        />
+                        <div v-if="wizardData.mode !== 'client'" class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                          <button
+                            type="button"
+                            @click="wizardData.listenPort = Math.min(65535, (wizardData.listenPort || 0) + 1)"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-md flex items-center justify-center flex-1"
+                          >
+                            <ChevronUpIcon class="h-3 w-3 text-gray-400" />
+                          </button>
+                          <button
+                            type="button"
+                            @click="wizardData.listenPort = Math.max(0, (wizardData.listenPort || 0) - 1)"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-gray-300 dark:border-gray-600"
+                          >
+                            <ChevronDownIcon class="h-3 w-3 text-gray-400" />
+                          </button>
+                        </div>
+                      </div>
                       <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ wizardData.mode === 'client' ? 'Not required for client mode' : `Suggested: ${suggestedPort}` }}
                       </p>
@@ -393,17 +411,35 @@
                       <label for="mtu" class="block text-sm font-medium text-gray-900 dark:text-white">
                         MTU (Maximum Transmission Unit)
                       </label>
-                      <input
-                        id="mtu"
-                        v-model.number="wizardData.mtu"
-                        type="number"
-                        min="1280"
-                        max="9000"
-                        placeholder="1420"
-                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                      />
+                      <div class="relative mt-1">
+                        <input
+                          id="mtu"
+                          v-model.number="wizardData.mtu"
+                          type="number"
+                          min="1280"
+                          max="9000"
+                          placeholder="1420"
+                          class="block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                        <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
+                          <button
+                            type="button"
+                            @click="wizardData.mtu = Math.min(9000, (wizardData.mtu || 1420) + 10)"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-tr-md flex items-center justify-center flex-1"
+                          >
+                            <ChevronUpIcon class="h-3 w-3 text-gray-400" />
+                          </button>
+                          <button
+                            type="button"
+                            @click="wizardData.mtu = Math.max(1280, (wizardData.mtu || 1420) - 10)"
+                            class="px-2 hover:bg-gray-100 dark:hover:bg-gray-600 rounded-br-md flex items-center justify-center flex-1 border-t border-gray-300 dark:border-gray-600"
+                          >
+                            <ChevronDownIcon class="h-3 w-3 text-gray-400" />
+                          </button>
+                        </div>
+                      </div>
                       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Recommended: 1420 bytes (default for WireGuard)
+                        Recommended: 1420 bytes (range: 1280-9000)
                       </p>
                     </div>
                   </div>
@@ -566,7 +602,8 @@ import {
   ServerIcon,
   ShareIcon,
   ArrowsRightLeftIcon,
-  ChevronDownIcon
+  ChevronDownIcon,
+  ChevronUpIcon
 } from '@heroicons/vue/24/outline'
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 

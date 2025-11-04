@@ -1069,6 +1069,9 @@ const openSetupWizard = () => {
 
 // Open Expert Mode
 const openExpertMode = () => {
+  // Reset to empty initial data for creating new interface
+  expertModalInitialData.value = {}
+  editingInterface.value = null
   expertModeOpen.value = true
 }
 
