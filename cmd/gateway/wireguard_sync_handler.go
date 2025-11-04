@@ -49,7 +49,9 @@ func wireGuardSyncHandler(w http.ResponseWriter, r *http.Request) {
 type InterfaceSyncPayload struct {
 	AgentID             string            `json:"agent_id"`
 	InterfaceName       string            `json:"interface_name"`
-	InterfaceType       string            `json:"interface_type"`
+	InterfaceType       string            `json:"interface_type"`           // Legacy: kept for backward compatibility
+	InterfaceRole       string            `json:"interface_role,omitempty"` // NEW: server, routing, overlay
+	InterfaceMode       string            `json:"interface_mode,omitempty"` // NEW: server, client, hybrid
 	ListenPort          *int              `json:"listen_port"`
 	PrivateKeyEncrypted string            `json:"private_key_encrypted"`
 	PublicKey           string            `json:"public_key"`

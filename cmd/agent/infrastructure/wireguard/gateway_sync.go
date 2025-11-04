@@ -12,7 +12,9 @@ import (
 type InterfaceSyncPayload struct {
 	AgentID             string            `json:"agent_id"`
 	InterfaceName       string            `json:"interface_name"`
-	InterfaceType       string            `json:"interface_type"`
+	InterfaceType       string            `json:"interface_type"`           // Legacy: kept for backward compatibility
+	InterfaceRole       string            `json:"interface_role,omitempty"` // NEW: server, routing, overlay
+	InterfaceMode       string            `json:"interface_mode,omitempty"` // NEW: server, client, hybrid
 	ListenPort          *int              `json:"listen_port"`
 	PrivateKeyEncrypted string            `json:"private_key_encrypted"`
 	PublicKey           string            `json:"public_key"`
@@ -69,11 +71,27 @@ func (m *WireGuardMonitor) sendInterfaceToGateway(iface *Interface) error {
 		})
 	}
 
+	// Auto-detect role and mode from config file
+	var interfaceRole, interfaceMode string
+	if iface.ConfigFilePath != "" {
+		if role, mode, err := DetectRoleAndMode(iface.ConfigFilePath); err == nil {
+			interfaceRole = role
+			interfaceMode = mode
+			fmt.Printf("[DEBUG] Detected %s: role=%s, mode=%s\n", iface.Name, role, mode)
+		} else {
+			fmt.Printf("[ERROR] Failed to detect role/mode for %s: %v\n", iface.Name, err)
+		}
+	} else {
+		fmt.Printf("[WARN] No config file path for interface %s\n", iface.Name)
+	}
+
 	// Create payload with encrypted keys
 	payload := InterfaceSyncPayload{
 		AgentID:             m.agentID,
 		InterfaceName:       iface.Name,
 		InterfaceType:       iface.Type,
+		InterfaceRole:       interfaceRole,
+		InterfaceMode:       interfaceMode,
 		ListenPort:          iface.ListenPort,
 		PrivateKeyEncrypted: iface.PrivateKeyEncrypted,
 		PublicKey:           iface.PublicKey,

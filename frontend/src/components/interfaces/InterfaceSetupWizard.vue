@@ -262,10 +262,19 @@
                         v-model="wizardData.interfaceName"
                         type="text"
                         placeholder="wg0"
-                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        :class="[
+                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                          wizardErrors.interfaceName
+                            ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                        ]"
+                        @blur="wizardErrors.interfaceName = validateInterfaceName(wizardData.interfaceName)"
                       />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Example: wg0, wg1, vpn0
+                      <p v-if="!wizardErrors.interfaceName" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {{ suggestAvailableInterfaceName() ? `Suggested: ${suggestAvailableInterfaceName()}` : 'Example: wg0, wg1, vpn0' }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
+                        {{ wizardErrors.interfaceName }}
                       </p>
                     </div>
 
@@ -279,26 +288,71 @@
                         type="number"
                         placeholder="51820"
                         :disabled="wizardData.mode === 'client'"
-                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-500"
+                        :class="[
+                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                          wizardData.mode === 'client'
+                            ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-300 dark:border-gray-600'
+                            : wizardErrors.listenPort
+                              ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                              : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                        ]"
+                        @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
                       />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {{ wizardData.mode === 'client' ? 'Not required for client mode' : 'Typically 51820 or higher' }}
+                      <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {{ wizardData.mode === 'client' ? 'Not required for client mode' : (suggestAvailablePort() ? `Suggested: ${suggestAvailablePort()}` : 'Typically 51820 or higher') }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
+                        {{ wizardErrors.listenPort }}
                       </p>
                     </div>
 
                     <div>
-                      <label for="address" class="block text-sm font-medium text-gray-900 dark:text-white">
-                        Interface Address (CIDR)
+                      <label for="ipv4-address" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        IPv4 Interface Address (CIDR)
                       </label>
                       <input
-                        id="address"
-                        v-model="wizardData.address"
+                        id="ipv4-address"
+                        v-model="wizardData.ipv4Address"
                         type="text"
                         placeholder="10.8.0.1/24"
-                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                        :class="[
+                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                          wizardErrors.ipv4Address
+                            ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                        ]"
+                        @blur="wizardErrors.ipv4Address = validateIPv4Address(wizardData.ipv4Address)"
                       />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Private IP address range for the VPN network
+                      <p v-if="!wizardErrors.ipv4Address" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Private IPv4 address range for the VPN network
+                      </p>
+                      <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
+                        {{ wizardErrors.ipv4Address }}
+                      </p>
+                    </div>
+
+                    <div>
+                      <label for="ipv6-address" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        IPv6 Interface Address (CIDR) <span class="text-gray-500 text-xs">(Optional)</span>
+                      </label>
+                      <input
+                        id="ipv6-address"
+                        v-model="wizardData.ipv6Address"
+                        type="text"
+                        placeholder="fd00:cafe::/64"
+                        :class="[
+                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                          wizardErrors.ipv6Address
+                            ? 'border-red-300 dark:border-red-700 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-red-500 dark:focus:border-red-600'
+                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                        ]"
+                        @blur="wizardErrors.ipv6Address = wizardData.ipv6Address ? validateIPv6Address(wizardData.ipv6Address) : ''"
+                      />
+                      <p v-if="!wizardErrors.ipv6Address" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Private IPv6 address range for dual-stack VPN (e.g., fd00::/64)
+                      </p>
+                      <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
+                        {{ wizardErrors.ipv6Address }}
                       </p>
                     </div>
                   </div>
@@ -446,6 +500,7 @@ import {
   ShareIcon,
   ArrowsRightLeftIcon
 } from '@heroicons/vue/24/outline'
+import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 
 const props = defineProps({
   open: {
@@ -453,6 +508,10 @@ const props = defineProps({
     required: true
   },
   agents: {
+    type: Array,
+    default: () => []
+  },
+  existingInterfaces: {
     type: Array,
     default: () => []
   }
@@ -475,11 +534,32 @@ const wizardData = ref({
   mode: 'server',
   interfaceName: 'wg0',
   listenPort: 51820,
-  address: '10.8.0.1/24',
+  ipv4Address: '10.8.0.1/24',
+  ipv6Address: '',
   natConfig: {
     enableIPv4NAT: true,
     enableIPv6NAT: false
   }
+})
+
+// Initialize validation composable
+const existingInterfacesRef = computed(() => props.existingInterfaces)
+const {
+  errors,
+  suggestAvailablePort,
+  suggestAvailableInterfaceName,
+  validateInterfaceName,
+  validateListenPort,
+  validateIPv4Address,
+  validateIPv6Address
+} = useInterfaceValidation(existingInterfacesRef)
+
+// Track validation errors for wizard fields
+const wizardErrors = ref({
+  interfaceName: '',
+  listenPort: '',
+  ipv4Address: '',
+  ipv6Address: ''
 })
 
 const roles = [
@@ -658,7 +738,13 @@ const canProceed = computed(() => {
     return wizardData.value.useCase !== null
   }
   if (currentStep.value === 2) {
-    return wizardData.value.agentId && wizardData.value.interfaceName && wizardData.value.address
+    // Check that all required fields are filled AND no validation errors exist
+    const hasRequiredFields = wizardData.value.agentId && wizardData.value.interfaceName && wizardData.value.ipv4Address
+    const hasNoErrors = !wizardErrors.value.interfaceName &&
+                        !wizardErrors.value.listenPort &&
+                        !wizardErrors.value.ipv4Address &&
+                        !wizardErrors.value.ipv6Address
+    return hasRequiredFields && hasNoErrors
   }
   return true
 })
@@ -711,7 +797,8 @@ const closeWizard = () => {
     mode: 'server',
     interfaceName: 'wg0',
     listenPort: 51820,
-    address: '10.8.0.1/24',
+    ipv4Address: '10.8.0.1/24',
+    ipv6Address: '',
     natConfig: {
       enableIPv4NAT: true,
       enableIPv6NAT: false
@@ -721,13 +808,19 @@ const closeWizard = () => {
 }
 
 const completeWizard = () => {
+  // Build address array with IPv4 and optionally IPv6
+  const addresses = [wizardData.value.ipv4Address]
+  if (wizardData.value.ipv6Address) {
+    addresses.push(wizardData.value.ipv6Address)
+  }
+
   emit('complete', {
     agent_id: wizardData.value.agentId,
     interface_name: wizardData.value.interfaceName,
     interface_role: wizardData.value.role,
     interface_mode: wizardData.value.mode,
     listen_port: wizardData.value.listenPort,
-    address: [wizardData.value.address],
+    address: addresses,
     dns: [],
     mtu: 1420,
     nat_config: recommendedConfig.value.natEnabled ? {

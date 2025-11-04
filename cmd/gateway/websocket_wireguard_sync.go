@@ -72,12 +72,15 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	var interfaceID int
 	err = tx.QueryRow(`
 		INSERT INTO wireguard_interfaces (
-			agent_id, interface_name, interface_type, listen_port, private_key_encrypted,
-			public_key, address, dns, mtu, pre_up, post_up, pre_down, post_down,
-			config_file_path, config_file_mtime, status, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+			agent_id, interface_name, interface_type, interface_role, interface_mode,
+			listen_port, private_key_encrypted, public_key, address, dns, mtu,
+			pre_up, post_up, pre_down, post_down, config_file_path,
+			config_file_mtime, status, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
 			interface_type = EXCLUDED.interface_type,
+			interface_role = EXCLUDED.interface_role,
+			interface_mode = EXCLUDED.interface_mode,
 			listen_port = EXCLUDED.listen_port,
 			private_key_encrypted = EXCLUDED.private_key_encrypted,
 			public_key = EXCLUDED.public_key,
@@ -94,6 +97,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			updated_at = EXCLUDED.updated_at
 		RETURNING id`,
 		payload.AgentID, payload.InterfaceName, payload.InterfaceType,
+		payload.InterfaceRole, payload.InterfaceMode,
 		payload.ListenPort, payload.PrivateKeyEncrypted, payload.PublicKey,
 		strings.Join(payload.Address, ","), strings.Join(payload.DNS, ","),
 		payload.MTU, payload.PreUp, payload.PostUp, payload.PreDown, payload.PostDown,

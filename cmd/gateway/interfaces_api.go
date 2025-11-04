@@ -24,7 +24,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 
 	query := `
 		SELECT
-			i.id, i.agent_id, i.interface_name, i.interface_type, i.listen_port,
+			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port,
 			i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,
 			i.pre_down, i.post_down, i.config_file_path, i.status,
 			i.created_at, i.updated_at,
@@ -69,7 +69,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at"
+	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at"
 	query += " ORDER BY i.agent_id, i.interface_name"
 
 	rows, err := g.dbManager.GetDB().Query(query, args...)
@@ -88,9 +88,10 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var iface InterfaceResponse
 		var addressStr, dnsStr sql.NullString
+		var interfaceRole, interfaceMode sql.NullString
 
 		err := rows.Scan(
-			&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType,
+			&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &interfaceRole, &interfaceMode,
 			&iface.ListenPort, &iface.PublicKey, &addressStr, &dnsStr, &iface.MTU,
 			&iface.PreUp, &iface.PostUp, &iface.PreDown, &iface.PostDown,
 			&iface.ConfigFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
@@ -113,6 +114,10 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		} else {
 			iface.DNS = []string{}
 		}
+
+		// Use role and mode from database (populated by Agent via WebSocket)
+		iface.InterfaceRole = interfaceRole.String
+		iface.InterfaceMode = interfaceMode.String
 
 		interfaces = append(interfaces, iface)
 	}

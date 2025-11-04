@@ -264,13 +264,13 @@
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.role = 'routing'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <ArrowPathIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <MapIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       Routing
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.role = 'overlay'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      <ShareIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
                       Overlay
                     </button>
                   </MenuItem>
@@ -424,18 +424,21 @@
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
                     <div class="flex items-center gap-2">
-                      <GlobeAltIcon class="h-5 w-5 text-text-secondary" />
+                      <component :is="getRoleIcon(iface)" class="h-5 w-5" :class="getRoleIconColor(iface)" />
                       <span class="text-sm font-medium text-gray-900 dark:text-white">{{ iface.interface_name }}</span>
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-900/20 dark:text-blue-400 dark:ring-blue-400/30">
-                      {{ iface.interface_role || iface.interface_type || 'server' }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                      <component :is="getRoleIcon(iface)" class="h-4 w-4" :class="getRoleIconColor(iface)" />
+                      <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getRoleBadgeClass(iface)">
+                        {{ getRoleDisplay(iface) }}
+                      </span>
+                    </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/20 dark:text-purple-400 dark:ring-purple-400/30">
-                      {{ iface.interface_mode || 'server' }}
+                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getModeBadgeClass(iface)">
+                      {{ getModeDisplay(iface) }}
                     </span>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
@@ -963,6 +966,7 @@
   <InterfaceSetupWizard
     :open="wizardOpen"
     :agents="availableAgents"
+    :existing-interfaces="interfaces"
     @close="wizardOpen = false"
     @complete="handleWizardComplete"
   />
@@ -1002,7 +1006,12 @@ import {
   PencilIcon,
   EyeIcon,
   TableCellsIcon,
-  Squares2X2Icon
+  Squares2X2Icon,
+  ArrowsRightLeftIcon,
+  ShareIcon,
+  MapIcon,
+  CircleStackIcon,
+  CubeTransparentIcon
 } from '@heroicons/vue/24/outline'
 import InterfaceSetupWizard from '@/components/interfaces/InterfaceSetupWizard.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
@@ -1580,6 +1589,73 @@ const getRoleModeExplanation = (role: string, mode: string): string => {
   }
 
   return combinations[role]?.[mode] || 'Select role and mode combination for description'
+}
+
+// Helper functions for table display
+const getRoleIcon = (iface: WireGuardInterface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return ServerIcon
+    case 'routing':
+      return MapIcon  // Map icon - perfect for network routing
+    case 'overlay':
+      return ShareIcon  // Network sharing/mesh icon
+    default:
+      return GlobeAltIcon
+  }
+}
+
+const getRoleIconColor = (iface: WireGuardInterface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return 'text-blue-600 dark:text-blue-400'
+    case 'routing':
+      return 'text-purple-600 dark:text-purple-400'
+    case 'overlay':
+      return 'text-green-600 dark:text-green-400'
+    default:
+      return 'text-gray-600 dark:text-gray-400'
+  }
+}
+
+const getRoleBadgeClass = (iface: WireGuardInterface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  switch (role.toLowerCase()) {
+    case 'server':
+      return 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-900/20 dark:text-blue-400 dark:ring-blue-400/30'
+    case 'routing':
+      return 'bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/20 dark:text-purple-400 dark:ring-purple-400/30'
+    case 'overlay':
+      return 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-900/20 dark:text-green-400 dark:ring-green-400/30'
+    default:
+      return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
+  }
+}
+
+const getRoleDisplay = (iface: WireGuardInterface) => {
+  const role = iface.interface_role || iface.interface_type || 'server'
+  return role.charAt(0).toUpperCase() + role.slice(1)
+}
+
+const getModeBadgeClass = (iface: WireGuardInterface) => {
+  const mode = iface.interface_mode || 'server'
+  switch (mode.toLowerCase()) {
+    case 'server':
+      return 'bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-900/20 dark:text-indigo-400 dark:ring-indigo-400/30'
+    case 'client':
+      return 'bg-cyan-50 text-cyan-700 ring-cyan-600/20 dark:bg-cyan-900/20 dark:text-cyan-400 dark:ring-cyan-400/30'
+    case 'hybrid':
+      return 'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-900/20 dark:text-orange-400 dark:ring-orange-400/30'
+    default:
+      return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
+  }
+}
+
+const getModeDisplay = (iface: WireGuardInterface) => {
+  const mode = iface.interface_mode || 'server'
+  return mode.charAt(0).toUpperCase() + mode.slice(1)
 }
 
 onMounted(() => {
