@@ -129,6 +129,45 @@ const timeRanges = [
   { label: 'All', value: 'all' }
 ]
 
+// Message Queue System to prevent race conditions
+// When multiple WebSocket events arrive simultaneously, they could overwrite each other
+// This queue ensures events are processed sequentially
+const messageQueue = ref([])
+const isProcessingQueue = ref(false)
+
+// Add message to queue and trigger processing
+const enqueueMessage = (activity) => {
+  messageQueue.value.push(activity)
+  processMessageQueue()
+}
+
+// Process message queue sequentially
+const processMessageQueue = async () => {
+  // Prevent concurrent queue processing
+  if (isProcessingQueue.value) return
+  if (messageQueue.value.length === 0) return
+
+  isProcessingQueue.value = true
+
+  try {
+    // Process all queued messages
+    while (messageQueue.value.length > 0) {
+      const activity = messageQueue.value.shift()
+
+      // Only add if within time range
+      if (isWithinTimeRange(activity.timestamp)) {
+        // Add to beginning of list (atomic operation)
+        activities.value = [activity, ...activities.value]
+      }
+
+      // Small delay to prevent UI blocking (optional, can be removed for faster processing)
+      await new Promise(resolve => setTimeout(resolve, 0))
+    }
+  } finally {
+    isProcessingQueue.value = false
+  }
+}
+
 // WebSocket setup for real-time updates
 const { connected, connect, disconnect, on } = useWebSocket()
 
@@ -204,11 +243,8 @@ const handleInterfaceStatusUpdate = (data) => {
     success: true
   }
 
-  // Only add to list if within selected time range
-  if (isWithinTimeRange(newActivity.timestamp)) {
-    // Add to beginning of list
-    activities.value.unshift(newActivity)
-  }
+  // Add to queue for sequential processing
+  enqueueMessage(newActivity)
 }
 
 const handlePeerActivityUpdate = (data) => {
@@ -228,11 +264,8 @@ const handlePeerActivityUpdate = (data) => {
     timestamp: new Date(data.timestamp * 1000),
   }
 
-  // Only add to list if within selected time range
-  if (isWithinTimeRange(newActivity.timestamp)) {
-    // Add to beginning of list
-    activities.value.unshift(newActivity)
-  }
+  // Add to queue for sequential processing
+  enqueueMessage(newActivity)
 }
 
 // Handle system activity updates via WebSocket
@@ -254,11 +287,8 @@ const handleSystemActivityUpdate = (data) => {
     success: data.success
   }
 
-  // Only add to list if within selected time range
-  if (isWithinTimeRange(newActivity.timestamp)) {
-    // Add to beginning of list
-    activities.value.unshift(newActivity)
-  }
+  // Add to queue for sequential processing
+  enqueueMessage(newActivity)
 }
 
 // Handle security ban created via WebSocket
@@ -289,11 +319,8 @@ const handleSecurityBanCreated = (data) => {
     severity: 'warning'
   }
 
-  // Only add to list if within selected time range
-  if (isWithinTimeRange(newActivity.timestamp)) {
-    // Add to beginning of list
-    activities.value.unshift(newActivity)
-  }
+  // Add to queue for sequential processing
+  enqueueMessage(newActivity)
 }
 
 // Handle security ban expired via WebSocket
@@ -312,11 +339,8 @@ const handleSecurityBanExpired = (data) => {
     severity: 'info'
   }
 
-  // Only add to list if within selected time range
-  if (isWithinTimeRange(newActivity.timestamp)) {
-    // Add to beginning of list
-    activities.value.unshift(newActivity)
-  }
+  // Add to queue for sequential processing
+  enqueueMessage(newActivity)
 }
 
 // Handle Suricata activity updates via WebSocket
@@ -351,11 +375,8 @@ const handleSuricataActivityUpdate = (data) => {
     auto_ban: data.auto_ban
   }
 
-  // Only add to list if within selected time range
-  if (isWithinTimeRange(newActivity.timestamp)) {
-    // Add to beginning of list
-    activities.value.unshift(newActivity)
-  }
+  // Add to queue for sequential processing
+  enqueueMessage(newActivity)
 }
 
 // Activity helpers
