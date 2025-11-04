@@ -186,8 +186,14 @@
                           type="number"
                           min="1280"
                           max="9000"
-                          class="block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          :class="[
+                            'block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                            errors.mtu
+                              ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 focus:border-red-500'
+                              : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                          ]"
                           placeholder="1420"
+                          @blur="errors.mtu = validateMTU(formData.mtu)"
                         />
                         <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
                           <button
@@ -206,7 +212,10 @@
                           </button>
                         </div>
                       </div>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      <p v-if="errors.mtu" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                        {{ errors.mtu }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         Default: 1420 (range: 1280-9000)
                       </p>
                     </div>
@@ -560,6 +569,7 @@ const {
   validateIPv4Address,
   validateIPv6Address,
   validateDNS,
+  validateMTU,
   validateAll,
   clearErrors
 } = useInterfaceValidation(existingInterfacesRef)
@@ -708,6 +718,40 @@ watch([() => formData.value.role, () => formData.value.mode], ([newRole, newMode
       formData.value.listenPort = 51820
     }
   }
+})
+
+// Reactive validation watchers - validate fields as user types
+// This ensures validation happens consistently regardless of blur events
+watch(() => formData.value.interfaceName, (newValue) => {
+  if (newValue !== '') {
+    errors.value.interfaceName = validateInterfaceName(newValue, props.initialData.interfaceName)
+  }
+})
+
+watch(() => formData.value.listenPort, (newValue) => {
+  errors.value.listenPort = validateListenPort(newValue, props.initialData.listenPort, props.initialData.interfaceName)
+})
+
+watch(() => formData.value.address, (newValue) => {
+  if (newValue !== '') {
+    errors.value.address = validateIPv4Address(newValue, props.initialData.address)
+  }
+})
+
+watch(() => formData.value.ipv6Address, (newValue) => {
+  if (newValue !== '') {
+    errors.value.ipv6Address = validateIPv6Address(newValue)
+  } else {
+    errors.value.ipv6Address = ''
+  }
+})
+
+watch(() => formData.value.dns, (newValue) => {
+  errors.value.dns = validateDNS(newValue)
+})
+
+watch(() => formData.value.mtu, (newValue) => {
+  errors.value.mtu = validateMTU(newValue)
 })
 
 const closeModal = () => {

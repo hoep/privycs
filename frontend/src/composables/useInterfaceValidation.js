@@ -10,7 +10,8 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
     interfaceName: '',
     listenPort: '',
     address: '',
-    dns: ''
+    dns: '',
+    mtu: ''
   })
 
   /**
@@ -282,7 +283,8 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
       interfaceName: '',
       listenPort: '',
       address: '',
-      dns: ''
+      dns: '',
+      mtu: ''
     }
   }
 
