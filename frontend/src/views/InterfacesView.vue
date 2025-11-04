@@ -971,6 +971,7 @@
   <InterfaceRoleModeModal
     :open="expertModeOpen"
     :agents="availableAgents"
+    :existing-interfaces="interfaces"
     @close="expertModeOpen = false"
     @submit="handleExpertModeSubmit"
   />

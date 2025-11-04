@@ -85,11 +85,20 @@
                     v-model="formData.interfaceName"
                     type="text"
                     required
-                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    :class="[
+                      'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                      errors.interfaceName
+                        ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
+                        : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                    ]"
                     placeholder="wg0"
+                    @blur="errors.interfaceName = validateInterfaceName(formData.interfaceName)"
                   />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    WireGuard interface name (e.g., wg0, wg1)
+                  <p v-if="errors.interfaceName" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                    {{ errors.interfaceName }}
+                  </p>
+                  <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    WireGuard interface name (e.g., wg0, wg1). Suggested: {{ suggestedName }}
                   </p>
                 </div>
 
@@ -285,11 +294,20 @@
                       type="number"
                       min="0"
                       max="65535"
-                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      :class="[
+                        'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                        errors.listenPort
+                          ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 focus:border-red-500'
+                          : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                      ]"
                       placeholder="51820"
+                      @blur="errors.listenPort = validateListenPort(formData.listenPort)"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Port for incoming connections (0 for client mode)
+                    <p v-if="errors.listenPort" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                      {{ errors.listenPort }}
+                    </p>
+                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Port for incoming connections (0 for client mode). Suggested: {{ suggestedPort }}
                     </p>
                   </div>
 
@@ -303,10 +321,19 @@
                       v-model="formData.address"
                       type="text"
                       required
-                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      :class="[
+                        'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                        errors.address
+                          ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
+                          : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                      ]"
                       placeholder="10.8.0.1/24"
+                      @blur="errors.address = validateIPv4Address(formData.address)"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p v-if="errors.address" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                      {{ errors.address }}
+                    </p>
+                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       VPN IPv4 address with CIDR notation
                     </p>
                   </div>
@@ -320,10 +347,19 @@
                       id="dns-servers"
                       v-model="formData.dns"
                       type="text"
-                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      :class="[
+                        'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                        errors.dns
+                          ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
+                          : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                      ]"
                       placeholder="1.1.1.1, 8.8.8.8"
+                      @blur="errors.dns = validateDNS(formData.dns)"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <p v-if="errors.dns" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                      {{ errors.dns }}
+                    </p>
+                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       Comma-separated DNS server IPs
                     </p>
                   </div>
@@ -383,6 +419,7 @@ import {
   XCircleIcon,
   AdjustmentsHorizontalIcon
 } from '@heroicons/vue/24/outline'
+import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 
 const props = defineProps({
   open: {
@@ -392,6 +429,10 @@ const props = defineProps({
   agents: {
     type: Array,
     required: true
+  },
+  existingInterfaces: {
+    type: Array,
+    default: () => []
   },
   initialData: {
     type: Object,
@@ -412,14 +453,31 @@ const props = defineProps({
   }
 })
 
+// Initialize validation composable
+const existingInterfacesRef = computed(() => props.existingInterfaces)
+const {
+  errors,
+  suggestAvailablePort,
+  suggestAvailableInterfaceName,
+  validateInterfaceName,
+  validateListenPort,
+  validateIPv4Address,
+  validateDNS,
+  validateAll
+} = useInterfaceValidation(existingInterfacesRef)
+
 const emit = defineEmits(['close', 'submit'])
+
+// Suggest available values on mount
+const suggestedPort = computed(() => suggestAvailablePort())
+const suggestedName = computed(() => suggestAvailableInterfaceName())
 
 const formData = ref({
   agentId: props.initialData.agentId || '',
-  interfaceName: props.initialData.interfaceName || 'wg0',
+  interfaceName: props.initialData.interfaceName || suggestedName.value || 'wg0',
   role: props.initialData.role || 'server',
   mode: props.initialData.mode || 'server',
-  listenPort: props.initialData.listenPort ?? 51820,
+  listenPort: props.initialData.listenPort ?? suggestedPort.value ?? 51820,
   address: props.initialData.address || '10.8.0.1/24',
   dns: props.initialData.dns || '',
   mtu: props.initialData.mtu || 1420,
@@ -531,6 +589,19 @@ const closeModal = () => {
 }
 
 const handleSubmit = () => {
+  // Validate all fields before submission
+  const isValid = validateAll({
+    interfaceName: formData.value.interfaceName,
+    listenPort: formData.value.listenPort,
+    address: formData.value.address,
+    dns: formData.value.dns
+  })
+
+  if (!isValid) {
+    console.log('Validation failed:', errors.value)
+    return
+  }
+
   // Parse DNS servers from comma-separated string
   const dnsServers = formData.value.dns
     ? formData.value.dns.split(',').map(s => s.trim()).filter(s => s)
