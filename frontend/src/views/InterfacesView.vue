@@ -766,37 +766,49 @@
                 </div>
 
                 <div>
-                  <label class="block text-sm font-medium text-text">Interface Type</label>
+                  <label class="block text-sm font-medium text-text">Interface Role</label>
                   <div class="mt-1">
-                    <Menu as="div" class="relative">
-                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                        <span class="flex items-center">
-                          <component :is="interfaceTypes.find(t => t.value === editForm.interface_type)?.icon || GlobeAltIcon" class="h-5 w-5 flex-shrink-0 text-text-secondary" />
-                          <span class="ml-3 block truncate">{{ interfaceTypes.find(t => t.value === editForm.interface_type)?.label || editForm.interface_type }}</span>
-                        </span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                          <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
-                        </span>
-                      </MenuButton>
-                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
-                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                          <MenuItem v-for="type in interfaceTypes" :key="type.value" v-slot="{ active }">
-                            <button
-                              @click="editForm.interface_type = type.value"
-                              :class="[
-                                active ? 'bg-primary-600 text-white' : 'text-text',
-                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                              ]"
-                            >
-                              <div class="flex items-center">
-                                <component :is="type.icon" :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
-                                <span class="ml-3 block truncate">{{ type.label }}</span>
-                              </div>
-                            </button>
-                          </MenuItem>
-                        </MenuItems>
-                      </transition>
-                    </Menu>
+                    <select
+                      v-model="editForm.interface_role"
+                      class="block w-full rounded-md border-border bg-background px-3 py-2 text-text shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm"
+                    >
+                      <option value="server">Server (Always NAT)</option>
+                      <option value="routing">Routing (Never NAT)</option>
+                      <option value="overlay">Overlay (Selective NAT)</option>
+                    </select>
+                    <p class="mt-1 text-xs text-text-tertiary">Primary purpose of this interface</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Interface Mode -->
+              <div>
+                <label class="block text-sm font-medium text-text">Interface Mode</label>
+                <div class="mt-1">
+                  <select
+                    v-model="editForm.interface_mode"
+                    class="block w-full rounded-md border-border bg-background px-3 py-2 text-text shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm"
+                  >
+                    <option value="server">Server (Listen only)</option>
+                    <option value="client">Client (Connect only)</option>
+                    <option value="hybrid">Hybrid (Both)</option>
+                  </select>
+                  <p class="mt-1 text-xs text-text-tertiary">Connection mode</p>
+                </div>
+              </div>
+
+              <!-- Role+Mode Explanation -->
+              <div class="rounded-md bg-blue-50 dark:bg-blue-900/20 p-3">
+                <div class="flex">
+                  <div class="flex-shrink-0">
+                    <svg class="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                    </svg>
+                  </div>
+                  <div class="ml-3 flex-1">
+                    <p class="text-sm text-blue-700 dark:text-blue-300">
+                      {{ getRoleModeExplanation(editForm.interface_role, editForm.interface_mode) }}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -1001,7 +1013,9 @@ interface WireGuardInterface {
   id: number
   agent_id: string
   interface_name: string
-  interface_type: string
+  interface_type?: string  // DEPRECATED: Use interface_role instead
+  interface_role?: string
+  interface_mode?: string
   listen_port: number | null
   public_key: string
   address: string[]
@@ -1148,7 +1162,8 @@ const expertModeOpen = ref(false)
 const editForm = ref({
   agent_id: '',
   interface_name: '',
-  interface_type: '',
+  interface_role: 'server',
+  interface_mode: 'server',
   listen_port: null as number | null,
   ipv4Address: '',
   ipv6Address: '',
@@ -1241,7 +1256,8 @@ const openAddModal = () => {
   editForm.value = {
     agent_id: availableAgents.value[0] || '',
     interface_name: '',
-    interface_type: 'server',
+    interface_role: 'server',
+    interface_mode: 'server',
     listen_port: 51820,
     ipv4Address: '',
     ipv6Address: '',
@@ -1272,7 +1288,8 @@ const openEditModal = (iface: WireGuardInterface) => {
   editForm.value = {
     agent_id: iface.agent_id,
     interface_name: iface.interface_name,
-    interface_type: iface.interface_type,
+    interface_role: iface.interface_role || iface.interface_type || 'server',
+    interface_mode: iface.interface_mode || 'server',
     listen_port: iface.listen_port,
     ipv4Address: ipv4,
     ipv6Address: ipv6,
@@ -1298,7 +1315,8 @@ const closeModal = () => {
   editForm.value = {
     agent_id: '',
     interface_name: '',
-    interface_type: '',
+    interface_role: 'server',
+    interface_mode: 'server',
     listen_port: null,
     ipv4Address: '',
     ipv6Address: '',
@@ -1391,7 +1409,8 @@ const saveInterface = async () => {
     const payload = {
       agent_id: editForm.value.agent_id,
       interface_name: editForm.value.interface_name,
-      interface_type: editForm.value.interface_type,
+      interface_role: editForm.value.interface_role,
+      interface_mode: editForm.value.interface_mode,
       listen_port: editForm.value.listen_port,
       address: addresses,
       dns: editForm.value.dnsInput.split(',').map(s => s.trim()).filter(s => s),
@@ -1537,6 +1556,29 @@ const getInterfaceTypeBadge = (type: string) => {
     default:
       return 'bg-gray-500/10 text-gray-600 dark:text-gray-400 ring-gray-500/20'
   }
+}
+
+// Get Role+Mode explanation for edit modal
+const getRoleModeExplanation = (role: string, mode: string): string => {
+  const combinations: Record<string, Record<string, string>> = {
+    server: {
+      server: 'VPN Server listening for client connections. NAT enabled for internet routing.',
+      client: 'VPN Client connecting to remote server. NAT enabled for internet access.',
+      hybrid: 'VPN Server accepting connections and connecting to peers. NAT enabled for internet routing.'
+    },
+    routing: {
+      server: 'Site-to-site router listening for connections. No NAT - preserves source IPs.',
+      client: 'Site-to-site router connecting to remote site. No NAT - transparent routing.',
+      hybrid: 'Site-to-site router with bidirectional connectivity. No NAT - network bridging.'
+    },
+    overlay: {
+      server: 'Mesh node listening for peer connections. No NAT - pure peer forwarding.',
+      client: 'Mesh exit node connecting to peers. NAT enabled as internet gateway.',
+      hybrid: 'Mesh node with full connectivity. No NAT - equal peer in network.'
+    }
+  }
+
+  return combinations[role]?.[mode] || 'Select role and mode combination for description'
 }
 
 onMounted(() => {

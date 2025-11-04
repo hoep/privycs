@@ -55,6 +55,44 @@
 
               <!-- Form Content -->
               <form @submit.prevent="handleSubmit" class="mt-6 space-y-6">
+                <!-- Agent Selection -->
+                <div>
+                  <label for="agent-select" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    Target Agent
+                  </label>
+                  <select
+                    id="agent-select"
+                    v-model="formData.agentId"
+                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                  >
+                    <option value="" disabled>Select an agent</option>
+                    <option v-for="agent in agents" :key="agent" :value="agent">
+                      {{ agent }}
+                    </option>
+                  </select>
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Select the agent where this interface will be created
+                  </p>
+                </div>
+
+                <!-- Interface Name -->
+                <div>
+                  <label for="interface-name" class="block text-sm font-medium text-gray-900 dark:text-white">
+                    Interface Name
+                  </label>
+                  <input
+                    id="interface-name"
+                    v-model="formData.interfaceName"
+                    type="text"
+                    required
+                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    placeholder="wg0"
+                  />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    WireGuard interface name (e.g., wg0, wg1)
+                  </p>
+                </div>
+
                 <!-- Interface Role Selection -->
                 <div>
                   <label class="text-base font-semibold text-gray-900 dark:text-white">Interface Role</label>
@@ -232,6 +270,84 @@
                   </div>
                 </div>
 
+                <!-- Additional Configuration Fields -->
+                <div class="space-y-4 border-t border-gray-300 dark:border-gray-600 pt-4">
+                  <h4 class="text-sm font-medium text-gray-900 dark:text-white">Network Configuration</h4>
+
+                  <!-- Listen Port -->
+                  <div>
+                    <label for="listen-port" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      Listen Port
+                    </label>
+                    <input
+                      id="listen-port"
+                      v-model.number="formData.listenPort"
+                      type="number"
+                      min="0"
+                      max="65535"
+                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      placeholder="51820"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Port for incoming connections (0 for client mode)
+                    </p>
+                  </div>
+
+                  <!-- IPv4 Address -->
+                  <div>
+                    <label for="ipv4-address" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      IPv4 Address
+                    </label>
+                    <input
+                      id="ipv4-address"
+                      v-model="formData.address"
+                      type="text"
+                      required
+                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      placeholder="10.8.0.1/24"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      VPN IPv4 address with CIDR notation
+                    </p>
+                  </div>
+
+                  <!-- DNS Servers -->
+                  <div>
+                    <label for="dns-servers" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      DNS Servers (Optional)
+                    </label>
+                    <input
+                      id="dns-servers"
+                      v-model="formData.dns"
+                      type="text"
+                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      placeholder="1.1.1.1, 8.8.8.8"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Comma-separated DNS server IPs
+                    </p>
+                  </div>
+
+                  <!-- MTU -->
+                  <div>
+                    <label for="mtu" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      MTU
+                    </label>
+                    <input
+                      id="mtu"
+                      v-model.number="formData.mtu"
+                      type="number"
+                      min="1280"
+                      max="9000"
+                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      placeholder="1420"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Maximum Transmission Unit (default: 1420)
+                    </p>
+                  </div>
+                </div>
+
                 <!-- Action Buttons -->
                 <div class="mt-6 flex gap-3 justify-end">
                   <button
@@ -273,11 +389,21 @@ const props = defineProps({
     type: Boolean,
     required: true
   },
+  agents: {
+    type: Array,
+    required: true
+  },
   initialData: {
     type: Object,
     default: () => ({
+      agentId: '',
+      interfaceName: 'wg0',
       role: 'server',
       mode: 'server',
+      listenPort: 51820,
+      address: '10.8.0.1/24',
+      dns: '',
+      mtu: 1420,
       natConfig: {
         enableIPv4NAT: true,
         enableIPv6NAT: false
@@ -289,8 +415,14 @@ const props = defineProps({
 const emit = defineEmits(['close', 'submit'])
 
 const formData = ref({
+  agentId: props.initialData.agentId || '',
+  interfaceName: props.initialData.interfaceName || 'wg0',
   role: props.initialData.role || 'server',
   mode: props.initialData.mode || 'server',
+  listenPort: props.initialData.listenPort ?? 51820,
+  address: props.initialData.address || '10.8.0.1/24',
+  dns: props.initialData.dns || '',
+  mtu: props.initialData.mtu || 1420,
   natConfig: {
     enableIPv4NAT: props.initialData.natConfig?.enableIPv4NAT ?? true,
     enableIPv6NAT: props.initialData.natConfig?.enableIPv6NAT ?? false
@@ -374,13 +506,23 @@ const natConfigDescription = computed(() => {
   return 'NAT configuration based on Role and Mode combination'
 })
 
-// Auto-adjust NAT config when role/mode changes
-watch([() => formData.value.role, () => formData.value.mode], () => {
+// Auto-adjust NAT config and listen port when role/mode changes
+watch([() => formData.value.role, () => formData.value.mode], ([newRole, newMode], [oldRole, oldMode]) => {
+  // Adjust NAT config
   if (natEnabled.value) {
     formData.value.natConfig.enableIPv4NAT = true
   } else {
     formData.value.natConfig.enableIPv4NAT = false
     formData.value.natConfig.enableIPv6NAT = false
+  }
+
+  // Adjust listen port for mode changes
+  if (newMode !== oldMode) {
+    if (newMode === 'client') {
+      formData.value.listenPort = 0
+    } else if (formData.value.listenPort === 0) {
+      formData.value.listenPort = 51820
+    }
   }
 })
 
@@ -389,12 +531,26 @@ const closeModal = () => {
 }
 
 const handleSubmit = () => {
+  // Parse DNS servers from comma-separated string
+  const dnsServers = formData.value.dns
+    ? formData.value.dns.split(',').map(s => s.trim()).filter(s => s)
+    : []
+
   emit('submit', {
-    role: formData.value.role,
-    mode: formData.value.mode,
-    natConfig: natEnabled.value ? formData.value.natConfig : {
-      enableIPv4NAT: false,
-      enableIPv6NAT: false
+    agent_id: formData.value.agentId,
+    interface_name: formData.value.interfaceName,
+    interface_role: formData.value.role,
+    interface_mode: formData.value.mode,
+    listen_port: formData.value.listenPort,
+    address: [formData.value.address],
+    dns: dnsServers,
+    mtu: formData.value.mtu,
+    nat_config: natEnabled.value ? {
+      enable_ipv4_nat: formData.value.natConfig.enableIPv4NAT,
+      enable_ipv6_nat: formData.value.natConfig.enableIPv6NAT
+    } : {
+      enable_ipv4_nat: false,
+      enable_ipv6_nat: false
     }
   })
   closeModal()
