@@ -147,7 +147,7 @@
                               : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
                           ]"
                           placeholder="51820"
-                          @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort)"
+                          @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort, props.initialData.interfaceName)"
                         />
                         <div class="absolute inset-y-0 right-0 flex flex-col border-l border-gray-300 dark:border-gray-600">
                           <button

@@ -94,9 +94,10 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
    * Validate listen port
    * @param {number} port - Port number to validate
    * @param {number} originalPort - Original port when editing (to allow unchanged port)
+   * @param {string} editingInterfaceName - Name of interface being edited (to exclude from conflict check)
    * @returns {string} Error message or empty string if valid
    */
-  const validateListenPort = (port, originalPort = null) => {
+  const validateListenPort = (port, originalPort = null, editingInterfaceName = null) => {
     // Port 0 is valid for client mode
     if (port === 0) {
       return ''
@@ -116,12 +117,18 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
       return 'Ports below 1024 require root privileges and may conflict with system services'
     }
 
-    // Check if port is already used (unless it's the original port when editing)
-    if (port !== originalPort && usedPorts.value.includes(port)) {
+    // Check if port is already used by OTHER interfaces
+    // Exclude the interface being edited from the conflict check
+    const conflictingInterface = existingInterfaces.value.find(iface =>
+      iface.listen_port === port &&
+      iface.interface_name !== editingInterfaceName
+    )
+
+    if (conflictingInterface) {
       const suggestedPort = suggestAvailablePort()
       return suggestedPort
-        ? `Port ${port} is already in use. Suggested available port: ${suggestedPort}`
-        : `Port ${port} is already in use`
+        ? `Port ${port} is already in use by ${conflictingInterface.interface_name}. Suggested: ${suggestedPort}`
+        : `Port ${port} is already in use by ${conflictingInterface.interface_name}`
     }
 
     return ''
