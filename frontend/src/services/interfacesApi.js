@@ -1,0 +1,101 @@
+import { apiRequest } from '../config/api'
+
+/**
+ * Get all interfaces with optional filtering
+ * @param {Object} params - Query parameters (agent_id, type, status)
+ * @returns {Promise} Interface list
+ */
+export const getInterfaces = async (params = {}) => {
+  return await apiRequest('/api/v1/interfaces', { method: 'GET', params })
+}
+
+/**
+ * Get single interface by ID with peers
+ * @param {string} id - Interface ID
+ * @returns {Promise} Interface details
+ */
+export const getInterface = async (id) => {
+  return await apiRequest(`/api/v1/interfaces/${id}`, { method: 'GET' })
+}
+
+/**
+ * Create new interface with Role+Mode configuration
+ * @param {Object} data - Interface configuration
+ * @param {string} data.agent_id - Agent ID
+ * @param {string} data.interface_name - Interface name (e.g., wg0)
+ * @param {string} data.interface_role - Role: server, routing, overlay
+ * @param {string} data.interface_mode - Mode: server, client, hybrid
+ * @param {number} data.listen_port - Listen port (0 for client mode)
+ * @param {string[]} data.address - IP addresses with CIDR
+ * @param {string[]} data.dns - DNS servers (optional)
+ * @param {number} data.mtu - MTU (optional, default 1420)
+ * @param {Object} data.nat_config - NAT configuration
+ * @param {Array} data.peers - Peer configurations (optional)
+ * @returns {Promise} Creation result
+ */
+export const createInterface = async (data) => {
+  return await apiRequest('/api/v1/interfaces', {
+    method: 'POST',
+    data
+  })
+}
+
+/**
+ * Update existing interface
+ * @param {string} id - Interface ID
+ * @param {Object} data - Updated interface configuration
+ * @returns {Promise} Update result
+ */
+export const updateInterface = async (id, data) => {
+  return await apiRequest(`/api/v1/interfaces/${id}`, {
+    method: 'PUT',
+    data
+  })
+}
+
+/**
+ * Delete interface
+ * @param {string} id - Interface ID
+ * @returns {Promise} Deletion result
+ */
+export const deleteInterface = async (id) => {
+  return await apiRequest(`/api/v1/interfaces/${id}`, { method: 'DELETE' })
+}
+
+/**
+ * Start interface
+ * @param {string} id - Interface ID
+ * @returns {Promise} Start result
+ */
+export const startInterface = async (id) => {
+  return await apiRequest(`/api/v1/interfaces/${id}/start`, { method: 'POST' })
+}
+
+/**
+ * Stop interface
+ * @param {string} id - Interface ID
+ * @returns {Promise} Stop result
+ */
+export const stopInterface = async (id) => {
+  return await apiRequest(`/api/v1/interfaces/${id}/stop`, { method: 'POST' })
+}
+
+/**
+ * Restart interface
+ * @param {string} id - Interface ID
+ * @returns {Promise} Restart result
+ */
+export const restartInterface = async (id) => {
+  return await apiRequest(`/api/v1/interfaces/${id}/restart`, { method: 'POST' })
+}
+
+export default {
+  getInterfaces,
+  getInterface,
+  createInterface,
+  updateInterface,
+  deleteInterface,
+  startInterface,
+  stopInterface,
+  restartInterface
+}

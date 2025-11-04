@@ -1,0 +1,580 @@
+<template>
+  <TransitionRoot as="template" :show="open">
+    <Dialog as="div" class="relative z-50" @close="closeWizard">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl">
+              <!-- Progress Bar -->
+              <div class="bg-white dark:bg-gray-800 px-4 py-5 border-b border-gray-200 dark:border-gray-700 sm:px-6">
+                <nav aria-label="Progress">
+                  <ol role="list" class="flex items-center">
+                    <li v-for="(step, stepIdx) in steps" :key="step.id" :class="[stepIdx !== steps.length - 1 ? 'pr-8 sm:pr-20' : '', 'relative']">
+                      <template v-if="stepIdx < currentStep">
+                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
+                          <div class="h-0.5 w-full bg-primary-600" />
+                        </div>
+                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full bg-primary-600 hover:bg-primary-900">
+                          <CheckIcon class="h-5 w-5 text-white" aria-hidden="true" />
+                          <span class="sr-only">{{ step.name }}</span>
+                        </div>
+                      </template>
+                      <template v-else-if="stepIdx === currentStep">
+                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
+                          <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700" />
+                        </div>
+                        <div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-primary-600 bg-white dark:bg-gray-800" aria-current="step">
+                          <span class="h-2.5 w-2.5 rounded-full bg-primary-600" aria-hidden="true" />
+                          <span class="sr-only">{{ step.name }}</span>
+                        </div>
+                      </template>
+                      <template v-else>
+                        <div class="absolute inset-0 flex items-center" aria-hidden="true">
+                          <div class="h-0.5 w-full bg-gray-200 dark:bg-gray-700" />
+                        </div>
+                        <div class="group relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:border-gray-400">
+                          <span class="h-2.5 w-2.5 rounded-full bg-transparent group-hover:bg-gray-300" aria-hidden="true" />
+                          <span class="sr-only">{{ step.name }}</span>
+                        </div>
+                      </template>
+                      <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-xs font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                        {{ step.name }}
+                      </span>
+                    </li>
+                  </ol>
+                </nav>
+              </div>
+
+              <!-- Step Content -->
+              <div class="px-4 py-6 sm:px-6">
+                <!-- Step 1: Use Case Selection -->
+                <div v-if="currentStep === 0" class="space-y-6">
+                  <div>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                      What do you want to achieve?
+                    </h3>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      Select your primary use case to help us configure the interface correctly.
+                    </p>
+                  </div>
+
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div
+                      v-for="useCase in useCases"
+                      :key="useCase.id"
+                      class="relative flex cursor-pointer rounded-lg border p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                      :class="[
+                        wizardData.useCase === useCase.id
+                          ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                          : 'border-gray-300 dark:border-gray-600'
+                      ]"
+                      @click="selectUseCase(useCase.id)"
+                    >
+                      <div class="flex flex-1 flex-col">
+                        <div class="flex items-center">
+                          <component :is="useCase.icon" class="h-6 w-6 text-primary-600 dark:text-primary-400 mr-3" />
+                          <span class="block text-sm font-medium text-gray-900 dark:text-white">
+                            {{ useCase.title }}
+                          </span>
+                        </div>
+                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                          {{ useCase.description }}
+                        </p>
+                        <div class="mt-3">
+                          <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
+                            :class="useCase.badgeClass"
+                          >
+                            {{ useCase.badge }}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Step 2: Configuration Explanation -->
+                <div v-if="currentStep === 1" class="space-y-6">
+                  <div>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                      Recommended Configuration
+                    </h3>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      Based on your use case, we recommend the following configuration:
+                    </p>
+                  </div>
+
+                  <div class="rounded-lg border-2 border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 p-6">
+                    <div class="space-y-4">
+                      <div>
+                        <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                          Interface Role: {{ recommendedConfig.roleName }}
+                        </h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-300">
+                          {{ recommendedConfig.roleExplanation }}
+                        </p>
+                      </div>
+
+                      <div class="border-t border-primary-200 dark:border-primary-800 pt-4">
+                        <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                          Interface Mode: {{ recommendedConfig.modeName }}
+                        </h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-300">
+                          {{ recommendedConfig.modeExplanation }}
+                        </p>
+                      </div>
+
+                      <div class="border-t border-primary-200 dark:border-primary-800 pt-4">
+                        <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">
+                          NAT Configuration: {{ recommendedConfig.natStatus }}
+                        </h4>
+                        <p class="text-sm text-gray-600 dark:text-gray-300">
+                          {{ recommendedConfig.natExplanation }}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-4">
+                    <div class="flex">
+                      <InformationCircleIcon class="h-5 w-5 text-blue-600 dark:text-blue-400 mr-3 flex-shrink-0 mt-0.5" />
+                      <div>
+                        <h5 class="text-sm font-medium text-blue-900 dark:text-blue-300 mb-1">
+                          What this means:
+                        </h5>
+                        <ul class="text-sm text-blue-700 dark:text-blue-400 space-y-1 list-disc list-inside">
+                          <li v-for="point in recommendedConfig.keyPoints" :key="point">
+                            {{ point }}
+                          </li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Step 3: Network Configuration -->
+                <div v-if="currentStep === 2" class="space-y-6">
+                  <div>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                      Network Configuration
+                    </h3>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      Configure the network settings for your interface.
+                    </p>
+                  </div>
+
+                  <div class="space-y-4">
+                    <div>
+                      <label for="interface-name" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Interface Name
+                      </label>
+                      <input
+                        id="interface-name"
+                        v-model="wizardData.interfaceName"
+                        type="text"
+                        placeholder="wg0"
+                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Example: wg0, wg1, vpn0
+                      </p>
+                    </div>
+
+                    <div>
+                      <label for="listen-port" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Listen Port
+                      </label>
+                      <input
+                        id="listen-port"
+                        v-model.number="wizardData.listenPort"
+                        type="number"
+                        placeholder="51820"
+                        :disabled="wizardData.mode === 'client'"
+                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm disabled:bg-gray-100 dark:disabled:bg-gray-800 disabled:text-gray-500"
+                      />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {{ wizardData.mode === 'client' ? 'Not required for client mode' : 'Typically 51820 or higher' }}
+                      </p>
+                    </div>
+
+                    <div>
+                      <label for="address" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Interface Address (CIDR)
+                      </label>
+                      <input
+                        id="address"
+                        v-model="wizardData.address"
+                        type="text"
+                        placeholder="10.8.0.1/24"
+                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Private IP address range for the VPN network
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Step 4: Summary & Confirmation -->
+                <div v-if="currentStep === 3" class="space-y-6">
+                  <div>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                      Review Configuration
+                    </h3>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      Please review your configuration before creating the interface.
+                    </p>
+                  </div>
+
+                  <div class="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                    <dl class="divide-y divide-gray-200 dark:divide-gray-700">
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          Use Case
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ useCases.find(uc => uc.id === wizardData.useCase)?.title }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          Interface Role
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ recommendedConfig.roleName }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          Interface Mode
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ recommendedConfig.modeName }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          Interface Name
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ wizardData.interfaceName }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          Listen Port
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ wizardData.listenPort || 'Not set (client mode)' }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          Address
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ wizardData.address }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          NAT Status
+                        </dt>
+                        <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
+                          <span
+                            class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
+                            :class="recommendedConfig.natEnabled ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 ring-green-600/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20'"
+                          >
+                            {{ recommendedConfig.natStatus }}
+                          </span>
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="bg-gray-50 dark:bg-gray-700/50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-3">
+                <button
+                  v-if="currentStep < steps.length - 1"
+                  type="button"
+                  :disabled="!canProceed"
+                  class="inline-flex w-full justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  :class="canProceed ? 'bg-primary-600 hover:bg-primary-500' : 'bg-gray-400'"
+                  @click="nextStep"
+                >
+                  Continue
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:w-auto"
+                  @click="completeWizard"
+                >
+                  Create Interface
+                </button>
+                <button
+                  v-if="currentStep > 0"
+                  type="button"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                  @click="prevStep"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                  @click="closeWizard"
+                >
+                  Cancel
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import {
+  CheckIcon,
+  InformationCircleIcon,
+  GlobeAltIcon,
+  ServerIcon,
+  ShareIcon,
+  ArrowsRightLeftIcon
+} from '@heroicons/vue/24/outline'
+
+const props = defineProps({
+  open: {
+    type: Boolean,
+    required: true
+  }
+})
+
+const emit = defineEmits(['close', 'complete'])
+
+const currentStep = ref(0)
+const steps = [
+  { id: 'use-case', name: 'Use Case' },
+  { id: 'config', name: 'Configuration' },
+  { id: 'network', name: 'Network' },
+  { id: 'review', name: 'Review' }
+]
+
+const wizardData = ref({
+  useCase: null,
+  role: 'server',
+  mode: 'server',
+  interfaceName: 'wg0',
+  listenPort: 51820,
+  address: '10.8.0.1/24',
+  natConfig: {
+    enableIPv4NAT: true,
+    enableIPv6NAT: false
+  }
+})
+
+const useCases = [
+  {
+    id: 'vpn-server',
+    title: 'VPN Server',
+    description: 'Provide VPN access to remote clients for secure internet browsing',
+    icon: GlobeAltIcon,
+    badge: 'Most Common',
+    badgeClass: 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 ring-blue-600/20',
+    role: 'server',
+    mode: 'server'
+  },
+  {
+    id: 'site-to-site',
+    title: 'Site-to-Site VPN',
+    description: 'Connect two office networks transparently without NAT',
+    icon: ArrowsRightLeftIcon,
+    badge: 'Enterprise',
+    badgeClass: 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 ring-purple-600/20',
+    role: 'routing',
+    mode: 'hybrid'
+  },
+  {
+    id: 'mesh-network',
+    title: 'Mesh Network Node',
+    description: 'Join a mesh VPN as a peer node for distributed networking',
+    icon: ShareIcon,
+    badge: 'Advanced',
+    badgeClass: 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 ring-green-600/20',
+    role: 'overlay',
+    mode: 'hybrid'
+  },
+  {
+    id: 'exit-node',
+    title: 'Exit Node',
+    description: 'Route traffic from mesh network to internet as exit point',
+    icon: ServerIcon,
+    badge: 'Specialized',
+    badgeClass: 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 ring-orange-600/20',
+    role: 'overlay',
+    mode: 'client'
+  }
+]
+
+const recommendedConfig = computed(() => {
+  const useCase = useCases.find(uc => uc.id === wizardData.value.useCase)
+  if (!useCase) return {}
+
+  const configs = {
+    'vpn-server': {
+      roleName: 'Server',
+      roleExplanation: 'Acts as a VPN server, accepting connections from clients and providing internet access.',
+      modeName: 'Server Mode',
+      modeExplanation: 'Listens on a port for incoming client connections. Clients will connect to this interface.',
+      natStatus: 'Enabled',
+      natEnabled: true,
+      natExplanation: 'NAT is enabled to route client traffic to the internet. All client traffic appears to come from the server.',
+      keyPoints: [
+        'Clients can browse the internet through this server',
+        'Server IP masquerades client traffic',
+        'Ideal for remote work and secure browsing'
+      ]
+    },
+    'site-to-site': {
+      roleName: 'Routing',
+      roleExplanation: 'Functions as a network router, forwarding traffic between sites without modification.',
+      modeName: 'Hybrid Mode',
+      modeExplanation: 'Both listens for connections and connects to remote sites. Enables bidirectional site communication.',
+      natStatus: 'Disabled',
+      natEnabled: false,
+      natExplanation: 'NAT is disabled to preserve source IPs. Networks can communicate transparently as if on same LAN.',
+      keyPoints: [
+        'Connects office networks directly',
+        'Preserves original source IP addresses',
+        'Networks appear as one unified network'
+      ]
+    },
+    'mesh-network': {
+      roleName: 'Overlay',
+      roleExplanation: 'Participates in a mesh network, forwarding traffic between peers.',
+      modeName: 'Hybrid Mode',
+      modeExplanation: 'Can accept and initiate connections with other mesh peers for full mesh connectivity.',
+      natStatus: 'Disabled',
+      natEnabled: false,
+      natExplanation: 'No NAT for peer-to-peer mesh communication. Peers communicate directly using their VPN addresses.',
+      keyPoints: [
+        'Equal peer in mesh network',
+        'Can forward traffic between peers',
+        'No central authority or server'
+      ]
+    },
+    'exit-node': {
+      roleName: 'Overlay',
+      roleExplanation: 'Special mesh node that routes traffic from the mesh to the internet.',
+      modeName: 'Client Mode',
+      modeExplanation: 'Connects to mesh peers but acts as internet gateway for the network.',
+      natStatus: 'Enabled',
+      natEnabled: true,
+      natExplanation: 'NAT is enabled for internet routing. Mesh traffic destined for internet is masqueraded through this node.',
+      keyPoints: [
+        'Provides internet access to mesh',
+        'Acts as gateway node',
+        'Selective NAT only for internet traffic'
+      ]
+    }
+  }
+
+  return configs[useCase.id] || {}
+})
+
+const canProceed = computed(() => {
+  if (currentStep.value === 0) {
+    return wizardData.value.useCase !== null
+  }
+  if (currentStep.value === 2) {
+    return wizardData.value.interfaceName && wizardData.value.address
+  }
+  return true
+})
+
+const selectUseCase = (useCaseId) => {
+  wizardData.value.useCase = useCaseId
+  const useCase = useCases.find(uc => uc.id === useCaseId)
+  if (useCase) {
+    wizardData.value.role = useCase.role
+    wizardData.value.mode = useCase.mode
+
+    // Update listen port based on mode
+    if (useCase.mode === 'client') {
+      wizardData.value.listenPort = 0
+    } else if (!wizardData.value.listenPort) {
+      wizardData.value.listenPort = 51820
+    }
+  }
+}
+
+const nextStep = () => {
+  if (canProceed.value && currentStep.value < steps.length - 1) {
+    currentStep.value++
+  }
+}
+
+const prevStep = () => {
+  if (currentStep.value > 0) {
+    currentStep.value--
+  }
+}
+
+const closeWizard = () => {
+  currentStep.value = 0
+  wizardData.value = {
+    useCase: null,
+    role: 'server',
+    mode: 'server',
+    interfaceName: 'wg0',
+    listenPort: 51820,
+    address: '10.8.0.1/24',
+    natConfig: {
+      enableIPv4NAT: true,
+      enableIPv6NAT: false
+    }
+  }
+  emit('close')
+}
+
+const completeWizard = () => {
+  emit('complete', {
+    role: wizardData.value.role,
+    mode: wizardData.value.mode,
+    interfaceName: wizardData.value.interfaceName,
+    listenPort: wizardData.value.listenPort,
+    address: wizardData.value.address,
+    natConfig: recommendedConfig.value.natEnabled ? wizardData.value.natConfig : {
+      enableIPv4NAT: false,
+      enableIPv6NAT: false
+    }
+  })
+  closeWizard()
+}
+</script>
