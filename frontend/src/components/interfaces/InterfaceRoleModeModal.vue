@@ -560,7 +560,8 @@ const {
   validateIPv4Address,
   validateIPv6Address,
   validateDNS,
-  validateAll
+  validateAll,
+  clearErrors
 } = useInterfaceValidation(existingInterfacesRef)
 
 const emit = defineEmits(['close', 'submit'])
@@ -582,6 +583,33 @@ const formData = ref({
   natConfig: {
     enableIPv4NAT: props.initialData.natConfig?.enableIPv4NAT ?? true,
     enableIPv6NAT: props.initialData.natConfig?.enableIPv6NAT ?? false
+  }
+})
+
+// Watch for modal opening to update formData with current initialData
+// This ensures edit mode properly populates fields with existing interface values
+// Also clears validation errors to prevent showing stale errors from previous edits
+watch(() => props.open, (isOpen) => {
+  if (isOpen) {
+    // Clear all validation errors from previous edits
+    clearErrors()
+
+    // Reset formData with current initialData values
+    formData.value = {
+      agentId: props.initialData.agentId || '',
+      interfaceName: props.initialData.interfaceName || suggestedName.value || 'wg0',
+      role: props.initialData.role || 'server',
+      mode: props.initialData.mode || 'server',
+      listenPort: props.initialData.listenPort ?? suggestedPort.value ?? 51820,
+      address: props.initialData.address || '10.8.0.1/24',
+      ipv6Address: props.initialData.ipv6Address || '',
+      dns: props.initialData.dns || '',
+      mtu: props.initialData.mtu || 1420,
+      natConfig: {
+        enableIPv4NAT: props.initialData.natConfig?.enableIPv4NAT ?? true,
+        enableIPv6NAT: props.initialData.natConfig?.enableIPv6NAT ?? false
+      }
+    }
   }
 })
 
