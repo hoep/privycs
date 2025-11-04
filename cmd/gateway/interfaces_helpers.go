@@ -2,13 +2,63 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/internal/vpn-service/infrastructure/config"
 )
 
-// buildWireGuardConfig builds WireGuard .conf file content
-// NOTE: This will be replaced with InterfaceConfigGenerator integration in Phase 3
+// buildWireGuardConfig builds WireGuard .conf file content using InterfaceConfigGenerator
+// with Role+Mode awareness for all 9 combinations
 func (g *Gateway) buildWireGuardConfig(req InterfaceCreateRequest) string {
+	// Convert API request to domain entity using bridge adapter
+	vpnInterface, peers, err := convertToVPNInterface(req)
+	if err != nil {
+		log.Printf("ERROR: Failed to convert API request to domain entity: %v", err)
+		// Fall back to legacy config generation on error
+		return g.buildLegacyWireGuardConfig(req)
+	}
+
+	// Create InterfaceConfigGenerator with default external interface detector
+	generator := config.NewInterfaceConfigGenerator(nil)
+
+	// Generate Role+Mode aware configuration
+	wgConfig, err := generator.GenerateInterfaceConfig(vpnInterface)
+	if err != nil {
+		log.Printf("ERROR: Failed to generate WireGuard config: %v", err)
+		// Fall back to legacy config generation on error
+		return g.buildLegacyWireGuardConfig(req)
+	}
+
+	// Convert peers from domain to WireGuard config format
+	for _, peer := range peers {
+		wgPeer := config.WireGuardPeer{
+			PublicKey:           peer.PublicKey,
+			PresharedKey:        peer.PresharedKey,
+			AllowedIPs:          config.ConvertIPNetsToStrings(peer.AllowedIPs),
+			PersistentKeepalive: config.FormatKeepalive(peer.PersistentKeepalive),
+		}
+
+		if peer.Endpoint != nil {
+			wgPeer.Endpoint = peer.Endpoint.String()
+		}
+
+		wgConfig.Peers = append(wgConfig.Peers, wgPeer)
+	}
+
+	// Generate final config string
+	configContent := generator.GenerateWireGuardConfig(wgConfig)
+
+	log.Printf("SUCCESS: Generated Role+Mode aware WireGuard config for interface %s (Role: %s, Mode: %s)",
+		req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
+
+	return configContent
+}
+
+// buildLegacyWireGuardConfig builds WireGuard .conf file content using legacy string-based generation
+// This is used as a fallback when Role+Mode aware generation fails
+func (g *Gateway) buildLegacyWireGuardConfig(req InterfaceCreateRequest) string {
 	var config strings.Builder
 
 	config.WriteString("[Interface]\n")
@@ -58,6 +108,7 @@ func (g *Gateway) buildWireGuardConfig(req InterfaceCreateRequest) string {
 		}
 	}
 
+	log.Printf("WARNING: Using legacy config generation as fallback for interface %s", req.InterfaceName)
 	return config.String()
 }
 
