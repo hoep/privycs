@@ -233,6 +233,26 @@
                   </div>
 
                   <div class="space-y-4">
+                    <!-- Agent Selection -->
+                    <div>
+                      <label for="agent-select" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Target Agent
+                      </label>
+                      <select
+                        id="agent-select"
+                        v-model="wizardData.agentId"
+                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      >
+                        <option value="" disabled>Select an agent</option>
+                        <option v-for="agent in agents" :key="agent" :value="agent">
+                          {{ agent }}
+                        </option>
+                      </select>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Select the agent where this interface will be created
+                      </p>
+                    </div>
+
                     <div>
                       <label for="interface-name" class="block text-sm font-medium text-gray-900 dark:text-white">
                         Interface Name
@@ -306,6 +326,14 @@
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          Target Agent
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ wizardData.agentId }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
                           Interface Role
                         </dt>
@@ -423,6 +451,10 @@ const props = defineProps({
   open: {
     type: Boolean,
     required: true
+  },
+  agents: {
+    type: Array,
+    default: () => []
   }
 })
 
@@ -438,6 +470,7 @@ const steps = [
 
 const wizardData = ref({
   useCase: null,
+  agentId: '',
   role: 'server',
   mode: 'server',
   interfaceName: 'wg0',
@@ -625,7 +658,7 @@ const canProceed = computed(() => {
     return wizardData.value.useCase !== null
   }
   if (currentStep.value === 2) {
-    return wizardData.value.interfaceName && wizardData.value.address
+    return wizardData.value.agentId && wizardData.value.interfaceName && wizardData.value.address
   }
   return true
 })
@@ -673,6 +706,7 @@ const closeWizard = () => {
   currentStep.value = 0
   wizardData.value = {
     useCase: null,
+    agentId: '',
     role: 'server',
     mode: 'server',
     interfaceName: 'wg0',
@@ -688,14 +722,20 @@ const closeWizard = () => {
 
 const completeWizard = () => {
   emit('complete', {
-    role: wizardData.value.role,
-    mode: wizardData.value.mode,
-    interfaceName: wizardData.value.interfaceName,
-    listenPort: wizardData.value.listenPort,
-    address: wizardData.value.address,
-    natConfig: recommendedConfig.value.natEnabled ? wizardData.value.natConfig : {
-      enableIPv4NAT: false,
-      enableIPv6NAT: false
+    agent_id: wizardData.value.agentId,
+    interface_name: wizardData.value.interfaceName,
+    interface_role: wizardData.value.role,
+    interface_mode: wizardData.value.mode,
+    listen_port: wizardData.value.listenPort,
+    address: [wizardData.value.address],
+    dns: [],
+    mtu: 1420,
+    nat_config: recommendedConfig.value.natEnabled ? {
+      enable_ipv4_nat: wizardData.value.natConfig.enableIPv4NAT,
+      enable_ipv6_nat: wizardData.value.natConfig.enableIPv6NAT
+    } : {
+      enable_ipv4_nat: false,
+      enable_ipv6_nat: false
     }
   })
   closeWizard()
