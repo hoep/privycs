@@ -285,8 +285,8 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Validate required fields
-	if req.AgentID == "" || req.InterfaceName == "" || req.InterfaceType == "" {
-		http.Error(w, "agent_id, interface_name, and interface_type are required", http.StatusBadRequest)
+	if req.AgentID == "" || req.InterfaceName == "" {
+		http.Error(w, "agent_id and interface_name are required", http.StatusBadRequest)
 		return
 	}
 
@@ -295,13 +295,25 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Validate Role+Mode combination (NEW: v0.7.1.2 compliance)
+	if statusCode, errMsg := validateRoleModeCombination(req); statusCode != 0 {
+		log.Printf("ERROR: Role+Mode validation failed: %s", errMsg)
+		http.Error(w, errMsg, statusCode)
+		return
+	}
+
 	// Set defaults
 	if req.MTU == 0 {
 		req.MTU = 1420
 	}
 
-	// Build WireGuard config content
-	configContent := g.buildWireGuardConfig(req)
+	// Build WireGuard config content with Role+Mode awareness
+	configContent, err := g.buildWireGuardConfigWithRoleMode(req)
+	if err != nil {
+		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
+		http.Error(w, fmt.Sprintf("Failed to generate interface configuration: %v", err), http.StatusInternalServerError)
+		return
+	}
 
 	// Send command to agent
 	agent := g.GetAgentByID(req.AgentID)

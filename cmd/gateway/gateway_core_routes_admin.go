@@ -178,6 +178,31 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleRestartInterface))))).Methods("POST", "OPTIONS")
 
+	// Interface Role+Mode API endpoints (NEW: v0.7.1.2)
+	router.HandleFunc("/api/v1/interfaces/role-mode-combinations",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetRoleModeCombinations))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/detect-mode",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleDetectInterfaceMode))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/{id}/detect-mode",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleDetectInterfaceModeByID))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/backfill-role-mode",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleBackfillRoleMode))))).Methods("POST", "OPTIONS")
+
 	// Peers API endpoints (authenticated)
 	router.HandleFunc("/api/v1/peers",
 		authMiddleware.CORSMiddleware(

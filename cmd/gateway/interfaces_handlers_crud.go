@@ -48,8 +48,20 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		req.InterfaceName = interfaceName
 	}
 
-	// Build updated config
-	configContent := g.buildWireGuardConfig(req)
+	// Validate Role+Mode combination (NEW: v0.7.1.2 compliance)
+	if statusCode, errMsg := validateRoleModeCombination(req); statusCode != 0 {
+		log.Printf("ERROR: Role+Mode validation failed: %s", errMsg)
+		http.Error(w, errMsg, statusCode)
+		return
+	}
+
+	// Build updated config with Role+Mode awareness
+	configContent, err := g.buildWireGuardConfigWithRoleMode(req)
+	if err != nil {
+		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
+		http.Error(w, fmt.Sprintf("Failed to generate interface configuration: %v", err), http.StatusInternalServerError)
+		return
+	}
 
 	// Send command to agent
 	agent := g.GetAgentByID(req.AgentID)
