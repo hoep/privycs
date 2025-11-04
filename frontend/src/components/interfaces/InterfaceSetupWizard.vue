@@ -322,7 +322,7 @@
                         placeholder="51820"
                         :disabled="wizardData.mode === 'client'"
                         :class="[
-                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                           wizardData.mode === 'client'
                             ? 'bg-gray-100 dark:bg-gray-800 text-gray-500 border-gray-300 dark:border-gray-600'
                             : wizardErrors.listenPort
@@ -332,7 +332,7 @@
                         @blur="wizardErrors.listenPort = validateListenPort(wizardData.listenPort)"
                       />
                       <p v-if="!wizardErrors.listenPort" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {{ wizardData.mode === 'client' ? 'Not required for client mode' : (suggestAvailablePort() ? `Suggested: ${suggestAvailablePort()}` : 'Typically 51820 or higher') }}
+                        {{ wizardData.mode === 'client' ? 'Not required for client mode' : `Suggested: ${suggestedPort}` }}
                       </p>
                       <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
                         {{ wizardErrors.listenPort }}
@@ -386,6 +386,24 @@
                       </p>
                       <p v-else class="mt-1 text-xs text-red-600 dark:text-red-400">
                         {{ wizardErrors.ipv6Address }}
+                      </p>
+                    </div>
+
+                    <div>
+                      <label for="mtu" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        MTU (Maximum Transmission Unit)
+                      </label>
+                      <input
+                        id="mtu"
+                        v-model.number="wizardData.mtu"
+                        type="number"
+                        min="1280"
+                        max="9000"
+                        placeholder="1420"
+                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Recommended: 1420 bytes (default for WireGuard)
                       </p>
                     </div>
                   </div>
@@ -454,10 +472,26 @@
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt class="text-sm font-medium text-gray-900 dark:text-white">
-                          Address
+                          IPv4 Address
                         </dt>
                         <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
-                          {{ wizardData.address }}
+                          {{ wizardData.ipv4Address }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50" v-if="wizardData.ipv6Address">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          IPv6 Address
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ wizardData.ipv6Address }}
+                        </dd>
+                      </div>
+                      <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6" :class="wizardData.ipv6Address ? '' : 'bg-gray-50 dark:bg-gray-700/50'">
+                        <dt class="text-sm font-medium text-gray-900 dark:text-white">
+                          MTU
+                        </dt>
+                        <dd class="mt-1 text-sm text-gray-700 dark:text-gray-300 sm:col-span-2 sm:mt-0">
+                          {{ wizardData.mtu }} bytes
                         </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-gray-50 dark:bg-gray-700/50">
@@ -561,22 +595,7 @@ const steps = [
   { id: 'review', name: 'Review' }
 ]
 
-const wizardData = ref({
-  useCase: null,
-  agentId: '',
-  role: 'server',
-  mode: 'server',
-  interfaceName: 'wg0',
-  listenPort: 51820,
-  ipv4Address: '10.8.0.1/24',
-  ipv6Address: '',
-  natConfig: {
-    enableIPv4NAT: true,
-    enableIPv6NAT: false
-  }
-})
-
-// Initialize validation composable
+// Initialize validation composable FIRST
 const existingInterfacesRef = computed(() => props.existingInterfaces)
 const {
   errors,
@@ -587,6 +606,26 @@ const {
   validateIPv4Address,
   validateIPv6Address
 } = useInterfaceValidation(existingInterfacesRef)
+
+// Computed: Suggested port (reactive to interface changes)
+const suggestedPort = computed(() => suggestAvailablePort() || 51820)
+
+// Now we can use suggestAvailablePort
+const wizardData = ref({
+  useCase: null,
+  agentId: '',
+  role: 'server',
+  mode: 'server',
+  interfaceName: 'wg0',
+  listenPort: suggestedPort.value,
+  ipv4Address: '10.8.0.1/24',
+  ipv6Address: '',
+  mtu: 1420,
+  natConfig: {
+    enableIPv4NAT: true,
+    enableIPv6NAT: false
+  }
+})
 
 // Track validation errors for wizard fields
 const wizardErrors = ref({
@@ -794,7 +833,7 @@ const selectUseCase = (useCaseId) => {
     if (useCase.mode === 'client') {
       wizardData.value.listenPort = 0
     } else if (!wizardData.value.listenPort) {
-      wizardData.value.listenPort = 51820
+      wizardData.value.listenPort = suggestedPort.value
     }
   }
 }
@@ -806,7 +845,7 @@ const selectMode = (modeId) => {
   if (modeId === 'client') {
     wizardData.value.listenPort = 0
   } else if (!wizardData.value.listenPort || wizardData.value.listenPort === 0) {
-    wizardData.value.listenPort = 51820
+    wizardData.value.listenPort = suggestedPort.value
   }
 }
 
@@ -830,9 +869,10 @@ const closeWizard = () => {
     role: 'server',
     mode: 'server',
     interfaceName: 'wg0',
-    listenPort: 51820,
+    listenPort: suggestedPort.value,
     ipv4Address: '10.8.0.1/24',
     ipv6Address: '',
+    mtu: 1420,
     natConfig: {
       enableIPv4NAT: true,
       enableIPv6NAT: false
@@ -856,7 +896,7 @@ const completeWizard = () => {
     listen_port: wizardData.value.listenPort,
     address: addresses,
     dns: [],
-    mtu: 1420,
+    mtu: wizardData.value.mtu,
     nat_config: recommendedConfig.value.natEnabled ? {
       enable_ipv4_nat: wizardData.value.natConfig.enableIPv4NAT,
       enable_ipv6_nat: wizardData.value.natConfig.enableIPv6NAT

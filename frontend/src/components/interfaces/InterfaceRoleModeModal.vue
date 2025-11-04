@@ -24,20 +24,9 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-5xl sm:p-6">
               <!-- Header -->
-              <div class="absolute right-0 top-0 pr-4 pt-4">
-                <button
-                  type="button"
-                  class="rounded-md bg-white dark:bg-gray-800 text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
-                  @click="closeModal"
-                >
-                  <span class="sr-only">Close</span>
-                  <XMarkIcon class="h-6 w-6" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div class="sm:flex sm:items-start">
+              <div class="sm:flex sm:items-start mb-6">
                 <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/20 sm:mx-0 sm:h-10 sm:w-10">
                   <Cog6ToothIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                 </div>
@@ -54,89 +43,141 @@
               </div>
 
               <!-- Form Content -->
-              <form @submit.prevent="handleSubmit" class="mt-6 space-y-6">
-                <!-- Agent Selection -->
-                <div>
-                  <label for="agent-select" class="block text-sm font-medium text-gray-900 dark:text-white">
-                    Target Agent
-                  </label>
-                  <Menu as="div" class="relative mt-1">
-                    <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-gray-300 dark:border-gray-600 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
-                      <span class="block truncate text-gray-900 dark:text-white">
-                        {{ formData.agentId || 'Select an agent' }}
-                      </span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                        <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
-                      </span>
-                    </MenuButton>
-                    <transition
-                      enter-active-class="transition ease-out duration-100"
-                      enter-from-class="transform opacity-0 scale-95"
-                      enter-to-class="transform opacity-100 scale-100"
-                      leave-active-class="transition ease-in duration-75"
-                      leave-from-class="transform opacity-100 scale-100"
-                      leave-to-class="transform opacity-0 scale-95"
-                    >
-                      <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                        <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
-                          <button
-                            @click="formData.agentId = agent"
-                            :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
-                              'relative cursor-pointer select-none py-2 pl-3 pr-9 w-full text-left'
-                            ]"
-                          >
-                            <span :class="[formData.agentId === agent ? 'font-semibold' : 'font-normal', 'block truncate']">
-                              {{ agent }}
-                            </span>
-                            <span
-                              v-if="formData.agentId === agent"
-                              :class="[
-                                active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
-                                'absolute inset-y-0 right-0 flex items-center pr-4'
-                              ]"
-                            >
-                              <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                            </span>
-                          </button>
-                        </MenuItem>
-                      </MenuItems>
-                    </transition>
-                  </Menu>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Select the agent where this interface will be created
-                  </p>
-                </div>
+              <form @submit.prevent="handleSubmit" class="mt-0">
+                <!-- Top Section: 3 Column Layout -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                  <!-- Column 1: Basic Settings -->
+                  <div class="space-y-4">
+                    <!-- Agent Selection -->
+                    <div>
+                      <label for="agent-select" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Target Agent
+                      </label>
+                      <Menu as="div" class="relative mt-1">
+                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-gray-300 dark:border-gray-600 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                          <span class="block truncate text-gray-900 dark:text-white">
+                            {{ formData.agentId || 'Select an agent' }}
+                          </span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          </span>
+                        </MenuButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
+                              <button
+                                @click="formData.agentId = agent"
+                                :class="[
+                                  active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                                  'relative cursor-pointer select-none py-2 pl-3 pr-9 w-full text-left'
+                                ]"
+                              >
+                                <span :class="[formData.agentId === agent ? 'font-semibold' : 'font-normal', 'block truncate']">
+                                  {{ agent }}
+                                </span>
+                                <span
+                                  v-if="formData.agentId === agent"
+                                  :class="[
+                                    active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
+                                    'absolute inset-y-0 right-0 flex items-center pr-4'
+                                  ]"
+                                >
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Select the agent where this interface will be created
+                      </p>
+                    </div>
 
-                <!-- Interface Name -->
-                <div>
-                  <label for="interface-name" class="block text-sm font-medium text-gray-900 dark:text-white">
-                    Interface Name
-                  </label>
-                  <input
-                    id="interface-name"
-                    v-model="formData.interfaceName"
-                    type="text"
-                    required
-                    :class="[
-                      'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
-                      errors.interfaceName
-                        ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
-                        : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
-                    ]"
-                    placeholder="wg0"
-                    @blur="errors.interfaceName = validateInterfaceName(formData.interfaceName)"
-                  />
-                  <p v-if="errors.interfaceName" class="mt-1 text-sm text-red-600 dark:text-red-400">
-                    {{ errors.interfaceName }}
-                  </p>
-                  <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    WireGuard interface name (e.g., wg0, wg1). Suggested: {{ suggestedName }}
-                  </p>
-                </div>
+                    <!-- Interface Name -->
+                    <div>
+                      <label for="interface-name" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Interface Name
+                      </label>
+                      <input
+                        id="interface-name"
+                        v-model="formData.interfaceName"
+                        type="text"
+                        required
+                        :class="[
+                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
+                          errors.interfaceName
+                            ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 placeholder-red-300 dark:placeholder-red-500 focus:border-red-500'
+                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                        ]"
+                        placeholder="wg0"
+                        @blur="errors.interfaceName = validateInterfaceName(formData.interfaceName)"
+                      />
+                      <p v-if="errors.interfaceName" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                        {{ errors.interfaceName }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        WireGuard interface name (e.g., wg0, wg1). Suggested: {{ suggestedName }}
+                      </p>
+                    </div>
 
-                <!-- Interface Role Selection -->
-                <div>
+                    <!-- Listen Port -->
+                    <div>
+                      <label for="listen-port-col1" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Listen Port
+                      </label>
+                      <input
+                        id="listen-port-col1"
+                        v-model.number="formData.listenPort"
+                        type="number"
+                        min="0"
+                        max="65535"
+                        :class="[
+                          'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                          errors.listenPort
+                            ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 focus:border-red-500'
+                            : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
+                        ]"
+                        placeholder="51820"
+                        @blur="errors.listenPort = validateListenPort(formData.listenPort)"
+                      />
+                      <p v-if="errors.listenPort" class="mt-1 text-sm text-red-600 dark:text-red-400">
+                        {{ errors.listenPort }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Suggested: {{ suggestedPort }}
+                      </p>
+                    </div>
+
+                    <!-- MTU -->
+                    <div>
+                      <label for="mtu-col1" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        MTU
+                      </label>
+                      <input
+                        id="mtu-col1"
+                        v-model.number="formData.mtu"
+                        type="number"
+                        min="1280"
+                        max="9000"
+                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        placeholder="1420"
+                      />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Default: 1420
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Column 2: Interface Role Selection -->
+                  <div>
                   <label class="text-base font-semibold text-gray-900 dark:text-white">Interface Role</label>
                   <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">
                     Select the primary purpose of this interface
@@ -199,10 +240,10 @@
                       </div>
                     </div>
                   </fieldset>
-                </div>
+                  </div>
 
-                <!-- Interface Mode Selection -->
-                <div>
+                  <!-- Column 3: Interface Mode Selection & NAT -->
+                  <div class="space-y-4">
                   <label class="text-base font-semibold text-gray-900 dark:text-white">Interface Mode</label>
                   <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">
                     Select how this interface connects to the network
@@ -242,107 +283,82 @@
                       </div>
                     </div>
                   </fieldset>
-                </div>
 
-                <!-- NAT Configuration -->
-                <div class="rounded-lg border border-gray-300 dark:border-gray-600 p-4 bg-gray-50 dark:bg-gray-700/50">
-                  <div class="flex items-center justify-between mb-3">
-                    <div>
-                      <h4 class="text-sm font-medium text-gray-900 dark:text-white">NAT Configuration</h4>
-                      <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {{ natConfigDescription }}
-                      </p>
-                    </div>
-                    <span
-                      class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                      :class="natEnabled ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20 dark:ring-gray-500/20'"
-                    >
-                      {{ natEnabled ? 'Enabled' : 'Disabled' }}
-                    </span>
-                  </div>
-
-                  <div v-if="natEnabled" class="space-y-3">
-                    <div class="flex items-center justify-between">
-                      <label for="ipv4-nat" class="text-sm font-medium text-gray-900 dark:text-white">
-                        IPv4 NAT
-                      </label>
-                      <button
-                        type="button"
-                        :class="[
-                          formData.natConfig.enableIPv4NAT ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
-                        ]"
-                        role="switch"
-                        :aria-checked="formData.natConfig.enableIPv4NAT"
-                        @click="formData.natConfig.enableIPv4NAT = !formData.natConfig.enableIPv4NAT"
-                      >
+                    <!-- NAT Configuration -->
+                    <div class="rounded-lg border border-gray-300 dark:border-gray-600 p-4 bg-gray-50 dark:bg-gray-700/50">
+                      <div class="flex items-center justify-between mb-3">
+                        <div>
+                          <h4 class="text-sm font-medium text-gray-900 dark:text-white">NAT Configuration</h4>
+                          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            {{ natConfigDescription }}
+                          </p>
+                        </div>
                         <span
-                          aria-hidden="true"
-                          :class="[
-                            formData.natConfig.enableIPv4NAT ? 'translate-x-5' : 'translate-x-0',
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                          ]"
-                        />
-                      </button>
-                    </div>
+                          class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
+                          :class="natEnabled ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 ring-gray-600/20 dark:ring-gray-500/20'"
+                        >
+                          {{ natEnabled ? 'Enabled' : 'Disabled' }}
+                        </span>
+                      </div>
 
-                    <div class="flex items-center justify-between">
-                      <label for="ipv6-nat" class="text-sm font-medium text-gray-900 dark:text-white">
-                        IPv6 NAT
-                      </label>
-                      <button
-                        type="button"
-                        :class="[
-                          formData.natConfig.enableIPv6NAT ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
-                        ]"
-                        role="switch"
-                        :aria-checked="formData.natConfig.enableIPv6NAT"
-                        @click="formData.natConfig.enableIPv6NAT = !formData.natConfig.enableIPv6NAT"
-                      >
-                        <span
-                          aria-hidden="true"
-                          :class="[
-                            formData.natConfig.enableIPv6NAT ? 'translate-x-5' : 'translate-x-0',
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
-                          ]"
-                        />
-                      </button>
+                      <div v-if="natEnabled" class="space-y-3">
+                        <div class="flex items-center justify-between">
+                          <label for="ipv4-nat" class="text-sm font-medium text-gray-900 dark:text-white">
+                            IPv4 NAT
+                          </label>
+                          <button
+                            type="button"
+                            :class="[
+                              formData.natConfig.enableIPv4NAT ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
+                              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                            ]"
+                            role="switch"
+                            :aria-checked="formData.natConfig.enableIPv4NAT"
+                            @click="formData.natConfig.enableIPv4NAT = !formData.natConfig.enableIPv4NAT"
+                          >
+                            <span
+                              aria-hidden="true"
+                              :class="[
+                                formData.natConfig.enableIPv4NAT ? 'translate-x-5' : 'translate-x-0',
+                                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                              ]"
+                            />
+                          </button>
+                        </div>
+
+                        <div class="flex items-center justify-between">
+                          <label for="ipv6-nat" class="text-sm font-medium text-gray-900 dark:text-white">
+                            IPv6 NAT
+                          </label>
+                          <button
+                            type="button"
+                            :class="[
+                              formData.natConfig.enableIPv6NAT ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
+                              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                            ]"
+                            role="switch"
+                            :aria-checked="formData.natConfig.enableIPv6NAT"
+                            @click="formData.natConfig.enableIPv6NAT = !formData.natConfig.enableIPv6NAT"
+                          >
+                            <span
+                              aria-hidden="true"
+                              :class="[
+                                formData.natConfig.enableIPv6NAT ? 'translate-x-5' : 'translate-x-0',
+                                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                              ]"
+                            />
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
+                <!-- End Column 3 -->
 
-                <!-- Additional Configuration Fields -->
-                <div class="space-y-4 border-t border-gray-300 dark:border-gray-600 pt-4">
-                  <h4 class="text-sm font-medium text-gray-900 dark:text-white">Network Configuration</h4>
-
-                  <!-- Listen Port -->
-                  <div>
-                    <label for="listen-port" class="block text-sm font-medium text-gray-900 dark:text-white">
-                      Listen Port
-                    </label>
-                    <input
-                      id="listen-port"
-                      v-model.number="formData.listenPort"
-                      type="number"
-                      min="0"
-                      max="65535"
-                      :class="[
-                        'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
-                        errors.listenPort
-                          ? 'border-red-300 dark:border-red-600 text-red-900 dark:text-red-300 focus:border-red-500'
-                          : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-primary-500'
-                      ]"
-                      placeholder="51820"
-                      @blur="errors.listenPort = validateListenPort(formData.listenPort)"
-                    />
-                    <p v-if="errors.listenPort" class="mt-1 text-sm text-red-600 dark:text-red-400">
-                      {{ errors.listenPort }}
-                    </p>
-                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Port for incoming connections (0 for client mode). Suggested: {{ suggestedPort }}
-                    </p>
-                  </div>
+                <!-- Bottom Section: Network Configuration (Full Width) -->
+                <div class="space-y-4 border-t border-gray-300 dark:border-gray-600 pt-6">
+                  <h4 class="text-base font-semibold text-gray-900 dark:text-white mb-4">Network Addresses</h4>
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
                   <!-- IPv4 Address -->
                   <div>
@@ -422,29 +438,11 @@
                       Comma-separated DNS server IPs
                     </p>
                   </div>
-
-                  <!-- MTU -->
-                  <div>
-                    <label for="mtu" class="block text-sm font-medium text-gray-900 dark:text-white">
-                      MTU
-                    </label>
-                    <input
-                      id="mtu"
-                      v-model.number="formData.mtu"
-                      type="number"
-                      min="1280"
-                      max="9000"
-                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                      placeholder="1420"
-                    />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Maximum Transmission Unit (default: 1420)
-                    </p>
                   </div>
                 </div>
 
                 <!-- Action Buttons -->
-                <div class="mt-6 flex gap-3 justify-end">
+                <div class="mt-6 flex gap-3 justify-end border-t border-gray-300 dark:border-gray-600 pt-6">
                   <button
                     type="button"
                     class="rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600"
@@ -472,7 +470,6 @@
 import { ref, computed, watch } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
-  XMarkIcon,
   Cog6ToothIcon,
   CheckCircleIcon,
   XCircleIcon,

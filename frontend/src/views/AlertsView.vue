@@ -483,8 +483,9 @@ const loadAlerts = async () => {
     // Load alerts from all agents (both CrowdSec and Suricata)
     for (const agent of agents.value) {
       try {
-        // Load CrowdSec alerts
-        const crowdsecResponse = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=5000`)
+        // Load CrowdSec alerts with reduced limit to avoid HTTP/2 protocol errors
+        // Use limit=500 instead of 5000 to prevent frame size issues
+        const crowdsecResponse = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=500`)
         if (crowdsecResponse.success && crowdsecResponse.alerts) {
           const crowdsecAlerts = crowdsecResponse.alerts.map(alert => ({
             ...alert,
@@ -494,7 +495,11 @@ const loadAlerts = async () => {
           allAlerts.push(...crowdsecAlerts)
         }
       } catch (error) {
-        console.error(`Failed to load CrowdSec alerts for agent ${agent.id}:`, error)
+        // Silently fail for CrowdSec alerts if endpoint not available
+        // This prevents endless retry loops in console
+        if (error.message !== 'Failed to fetch') {
+          console.error(`Failed to load CrowdSec alerts for agent ${agent.id}:`, error)
+        }
       }
 
       try {

@@ -44,12 +44,6 @@
                       </p>
                     </div>
                   </div>
-                  <button
-                    @click="$emit('close')"
-                    class="rounded-md text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none transition-colors"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
                 </div>
               </div>
 
@@ -278,7 +272,6 @@ import {
   TransitionRoot
 } from '@headlessui/vue'
 import {
-  XMarkIcon,
   ClipboardDocumentIcon,
   ShieldExclamationIcon,
   ExclamationCircleIcon,
@@ -297,7 +290,6 @@ export default {
     DialogTitle,
     TransitionChild,
     TransitionRoot,
-    XMarkIcon,
     ClipboardDocumentIcon,
     ShieldExclamationIcon,
     ExclamationCircleIcon,

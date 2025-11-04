@@ -93,7 +93,10 @@ async function loadCrowdSecAlerts({ agentId, token, apiUrl, limit = 0 }) {
       message: `Loading CrowdSec alerts for ${agentId}...`
     })
 
-    const url = `${apiUrl}/api/v1/admin/agent/${agentId}/crowdsec/alerts${limit > 0 ? `?limit=${limit}` : '?limit=0'}`
+    // Reduce limit to 500 to avoid HTTP/2 frame size errors
+    const effectiveLimit = limit > 500 ? 500 : limit
+    const url = `${apiUrl}/api/v1/admin/agent/${agentId}/crowdsec/alerts${effectiveLimit > 0 ? `?limit=${effectiveLimit}` : '?limit=500'}`
+
     const response = await fetch(url, {
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -118,6 +121,18 @@ async function loadCrowdSecAlerts({ agentId, token, apiUrl, limit = 0 }) {
       throw new Error('Invalid response format')
     }
   } catch (error) {
+    // Silently fail for "Failed to fetch" errors (HTTP/2 protocol errors, CORS, network issues)
+    // to prevent console spam and infinite retry loops
+    if (error.message === 'Failed to fetch' || error.message.includes('HTTP2')) {
+      self.postMessage({
+        type: 'CROWDSEC_ALERTS_ERROR',
+        agentId,
+        error: 'CrowdSec endpoint temporarily unavailable',
+        silent: true
+      })
+      return
+    }
+
     self.postMessage({
       type: 'CROWDSEC_ALERTS_ERROR',
       agentId,

@@ -37,13 +37,6 @@
                       <p class="text-sm text-purple-100">Install and configure Suricata on agent</p>
                     </div>
                   </div>
-                  <button
-                    v-if="!isInstalling"
-                    @click="handleClose"
-                    class="text-white hover:text-gray-200 transition-colors"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
                 </div>
               </div>
 
@@ -289,7 +282,6 @@ import {
   MenuItem
 } from '@headlessui/vue'
 import {
-  XMarkIcon,
   ShieldExclamationIcon,
   ExclamationTriangleIcon,
   ExclamationCircleIcon,
@@ -316,7 +308,6 @@ export default {
     MenuButton,
     MenuItems,
     MenuItem,
-    XMarkIcon,
     ShieldExclamationIcon,
     ExclamationTriangleIcon,
     ExclamationCircleIcon,

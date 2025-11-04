@@ -40,12 +40,6 @@
                       </p>
                     </div>
                   </div>
-                  <button
-                    @click="closeModal"
-                    class="rounded-md text-gray-400 hover:text-gray-500 focus:outline-none"
-                  >
-                    <XMarkIcon class="h-6 w-6" />
-                  </button>
                 </div>
 
                 <!-- Drift Detection Alert -->
