@@ -119,27 +119,77 @@
                       Recommended Configuration
                     </h3>
                     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                      Based on your use case, we recommend the following configuration:
+                      Based on your use case, we recommend the following configuration. You can adjust these settings if needed.
                     </p>
                   </div>
 
+                  <!-- Manual Role Selection -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+                      Interface Role
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div
+                        v-for="role in roles"
+                        :key="role.id"
+                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                        :class="[
+                          wizardData.role === role.id
+                            ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                            : 'border-gray-300 dark:border-gray-600'
+                        ]"
+                        @click="wizardData.role = role.id"
+                      >
+                        <div class="flex flex-1 flex-col">
+                          <span class="block text-sm font-medium text-gray-900 dark:text-white">
+                            {{ role.name }}
+                          </span>
+                          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            {{ role.description }}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Manual Mode Selection -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+                      Interface Mode
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div
+                        v-for="mode in modes"
+                        :key="mode.id"
+                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                        :class="[
+                          wizardData.mode === mode.id
+                            ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                            : 'border-gray-300 dark:border-gray-600'
+                        ]"
+                        @click="selectMode(mode.id)"
+                      >
+                        <div class="flex flex-1 flex-col">
+                          <span class="block text-sm font-medium text-gray-900 dark:text-white">
+                            {{ mode.name }}
+                          </span>
+                          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                            {{ mode.description }}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Configuration Summary -->
                   <div class="rounded-lg border-2 border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-900/20 p-6">
                     <div class="space-y-4">
                       <div>
                         <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                          Interface Role: {{ recommendedConfig.roleName }}
+                          Selected Configuration
                         </h4>
                         <p class="text-sm text-gray-600 dark:text-gray-300">
-                          {{ recommendedConfig.roleExplanation }}
-                        </p>
-                      </div>
-
-                      <div class="border-t border-primary-200 dark:border-primary-800 pt-4">
-                        <h4 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">
-                          Interface Mode: {{ recommendedConfig.modeName }}
-                        </h4>
-                        <p class="text-sm text-gray-600 dark:text-gray-300">
-                          {{ recommendedConfig.modeExplanation }}
+                          Role: {{ recommendedConfig.roleName }} | Mode: {{ recommendedConfig.modeName }}
                         </p>
                       </div>
 
@@ -399,6 +449,42 @@ const wizardData = ref({
   }
 })
 
+const roles = [
+  {
+    id: 'server',
+    name: 'Server',
+    description: 'VPN server accepting client connections'
+  },
+  {
+    id: 'routing',
+    name: 'Routing',
+    description: 'Network router forwarding traffic'
+  },
+  {
+    id: 'overlay',
+    name: 'Overlay',
+    description: 'Mesh network participant'
+  }
+]
+
+const modes = [
+  {
+    id: 'server',
+    name: 'Server',
+    description: 'Accepts incoming connections only'
+  },
+  {
+    id: 'client',
+    name: 'Client',
+    description: 'Initiates outgoing connections only'
+  },
+  {
+    id: 'hybrid',
+    name: 'Hybrid',
+    description: 'Both accepts and initiates connections'
+  }
+]
+
 const useCases = [
   {
     id: 'vpn-server',
@@ -443,69 +529,95 @@ const useCases = [
 ]
 
 const recommendedConfig = computed(() => {
-  const useCase = useCases.find(uc => uc.id === wizardData.value.useCase)
-  if (!useCase) return {}
+  const role = wizardData.value.role
+  const mode = wizardData.value.mode
 
-  const configs = {
-    'vpn-server': {
-      roleName: 'Server',
-      roleExplanation: 'Acts as a VPN server, accepting connections from clients and providing internet access.',
-      modeName: 'Server Mode',
-      modeExplanation: 'Listens on a port for incoming client connections. Clients will connect to this interface.',
-      natStatus: 'Enabled',
-      natEnabled: true,
-      natExplanation: 'NAT is enabled to route client traffic to the internet. All client traffic appears to come from the server.',
-      keyPoints: [
-        'Clients can browse the internet through this server',
-        'Server IP masquerades client traffic',
-        'Ideal for remote work and secure browsing'
-      ]
+  // Role names and explanations
+  const roleInfo = {
+    server: {
+      name: 'Server',
+      explanation: 'Acts as a VPN server, accepting connections from clients and providing internet access.'
     },
-    'site-to-site': {
-      roleName: 'Routing',
-      roleExplanation: 'Functions as a network router, forwarding traffic between sites without modification.',
-      modeName: 'Hybrid Mode',
-      modeExplanation: 'Both listens for connections and connects to remote sites. Enables bidirectional site communication.',
-      natStatus: 'Disabled',
-      natEnabled: false,
-      natExplanation: 'NAT is disabled to preserve source IPs. Networks can communicate transparently as if on same LAN.',
-      keyPoints: [
-        'Connects office networks directly',
-        'Preserves original source IP addresses',
-        'Networks appear as one unified network'
-      ]
+    routing: {
+      name: 'Routing',
+      explanation: 'Functions as a network router, forwarding traffic between sites without modification.'
     },
-    'mesh-network': {
-      roleName: 'Overlay',
-      roleExplanation: 'Participates in a mesh network, forwarding traffic between peers.',
-      modeName: 'Hybrid Mode',
-      modeExplanation: 'Can accept and initiate connections with other mesh peers for full mesh connectivity.',
-      natStatus: 'Disabled',
-      natEnabled: false,
-      natExplanation: 'No NAT for peer-to-peer mesh communication. Peers communicate directly using their VPN addresses.',
-      keyPoints: [
-        'Equal peer in mesh network',
-        'Can forward traffic between peers',
-        'No central authority or server'
-      ]
+    overlay: {
+      name: 'Overlay',
+      explanation: 'Participates in a mesh network, forwarding traffic between peers.'
+    }
+  }
+
+  // Mode names and explanations
+  const modeInfo = {
+    server: {
+      name: 'Server Mode',
+      explanation: 'Listens on a port for incoming client connections. Clients will connect to this interface.'
     },
-    'exit-node': {
-      roleName: 'Overlay',
-      roleExplanation: 'Special mesh node that routes traffic from the mesh to the internet.',
-      modeName: 'Client Mode',
-      modeExplanation: 'Connects to mesh peers but acts as internet gateway for the network.',
-      natStatus: 'Enabled',
-      natEnabled: true,
-      natExplanation: 'NAT is enabled for internet routing. Mesh traffic destined for internet is masqueraded through this node.',
-      keyPoints: [
+    client: {
+      name: 'Client Mode',
+      explanation: 'Initiates outgoing connections only. Does not accept incoming connections.'
+    },
+    hybrid: {
+      name: 'Hybrid Mode',
+      explanation: 'Both listens for connections and connects to remote peers. Enables bidirectional communication.'
+    }
+  }
+
+  // NAT configuration based on Role+Mode
+  let natEnabled = false
+  let natExplanation = ''
+  let keyPoints = []
+
+  if (role === 'server') {
+    // Server role: Always NAT (all modes)
+    natEnabled = true
+    natExplanation = 'NAT is enabled to route client traffic to the internet. All client traffic appears to come from the server.'
+    keyPoints = [
+      'Clients can browse the internet through this server',
+      'Server IP masquerades client traffic',
+      'Ideal for remote work and secure browsing'
+    ]
+  } else if (role === 'routing') {
+    // Routing role: Never NAT (all modes)
+    natEnabled = false
+    natExplanation = 'NAT is disabled to preserve source IPs. Networks can communicate transparently as if on same LAN.'
+    keyPoints = [
+      'Connects networks directly',
+      'Preserves original source IP addresses',
+      'Networks appear as one unified network'
+    ]
+  } else if (role === 'overlay') {
+    // Overlay role: Selective NAT (only client mode)
+    if (mode === 'client') {
+      natEnabled = true
+      natExplanation = 'NAT is enabled for internet routing. Mesh traffic destined for internet is masqueraded through this node.'
+      keyPoints = [
         'Provides internet access to mesh',
         'Acts as gateway node',
         'Selective NAT only for internet traffic'
       ]
+    } else {
+      natEnabled = false
+      natExplanation = 'No NAT for peer-to-peer mesh communication. Peers communicate directly using their VPN addresses.'
+      keyPoints = [
+        'Equal peer in mesh network',
+        'Can forward traffic between peers',
+        'No central authority or server'
+      ]
     }
   }
 
-  return configs[useCase.id] || {}
+  return {
+    roleName: roleInfo[role]?.name || role,
+    roleExplanation: roleInfo[role]?.explanation || '',
+    modeName: modeInfo[mode]?.name || mode,
+    modeExplanation: modeInfo[mode]?.explanation || '',
+    natStatus: natEnabled ? 'Enabled' : 'Disabled',
+    natEnabled,
+    natExplanation,
+    keyPoints
+  }
 })
 
 const canProceed = computed(() => {
@@ -531,6 +643,17 @@ const selectUseCase = (useCaseId) => {
     } else if (!wizardData.value.listenPort) {
       wizardData.value.listenPort = 51820
     }
+  }
+}
+
+const selectMode = (modeId) => {
+  wizardData.value.mode = modeId
+
+  // Update listen port based on mode
+  if (modeId === 'client') {
+    wizardData.value.listenPort = 0
+  } else if (!wizardData.value.listenPort || wizardData.value.listenPort === 0) {
+    wizardData.value.listenPort = 51820
   }
 }
 
