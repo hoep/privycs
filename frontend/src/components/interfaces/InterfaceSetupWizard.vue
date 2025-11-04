@@ -238,16 +238,49 @@
                       <label for="agent-select" class="block text-sm font-medium text-gray-900 dark:text-white">
                         Target Agent
                       </label>
-                      <select
-                        id="agent-select"
-                        v-model="wizardData.agentId"
-                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
-                      >
-                        <option value="" disabled>Select an agent</option>
-                        <option v-for="agent in agents" :key="agent" :value="agent">
-                          {{ agent }}
-                        </option>
-                      </select>
+                      <Menu as="div" class="relative mt-1">
+                        <MenuButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-gray-300 dark:border-gray-600 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm">
+                          <span class="block truncate text-gray-900 dark:text-white">
+                            {{ wizardData.agentId || 'Select an agent' }}
+                          </span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+                          </span>
+                        </MenuButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
+                              <button
+                                @click="wizardData.agentId = agent"
+                                :class="[
+                                  active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
+                                  'relative cursor-pointer select-none py-2 pl-3 pr-9 w-full text-left'
+                                ]"
+                              >
+                                <span :class="[wizardData.agentId === agent ? 'font-semibold' : 'font-normal', 'block truncate']">
+                                  {{ agent }}
+                                </span>
+                                <span
+                                  v-if="wizardData.agentId === agent"
+                                  :class="[
+                                    active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
+                                    'absolute inset-y-0 right-0 flex items-center pr-4'
+                                  ]"
+                                >
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
                       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         Select the agent where this interface will be created
                       </p>
@@ -491,14 +524,15 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { Dialog, DialogPanel, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   CheckIcon,
   InformationCircleIcon,
   GlobeAltIcon,
   ServerIcon,
   ShareIcon,
-  ArrowsRightLeftIcon
+  ArrowsRightLeftIcon,
+  ChevronDownIcon
 } from '@heroicons/vue/24/outline'
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 
