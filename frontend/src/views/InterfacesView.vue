@@ -241,25 +241,37 @@
             </transition>
           </Menu>
 
-          <!-- Type Filter -->
+          <!-- Role Filter -->
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
-              {{ filters.type !== 'all' ? interfaceTypes.find(t => t.value === filters.type)?.label || filters.type : 'All Types' }}
+              {{ filters.role !== 'all' ? (filters.role.charAt(0).toUpperCase() + filters.role.slice(1)) : 'All Roles' }}
               <ChevronDownIcon class="-mr-1 size-5 text-gray-500" aria-hidden="true" />
             </MenuButton>
             <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
               <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-gray-200 dark:divide-gray-700 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <div class="py-1">
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.type = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <button @click="filters.role = 'all'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                       <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
-                      All Types
+                      All Roles
                     </button>
                   </MenuItem>
-                  <MenuItem v-for="type in interfaceTypes" :key="type.value" v-slot="{ active }">
-                    <button @click="filters.type = type.value" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <component :is="type.icon" :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
-                      {{ type.label }}
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.role = 'server'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ServerIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      Server
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.role = 'routing'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ArrowPathIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      Routing
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.role = 'overlay'" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400', 'mr-3 size-5']" aria-hidden="true" />
+                      Overlay
                     </button>
                   </MenuItem>
                 </div>
@@ -355,11 +367,21 @@
                   </button>
                 </th>
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  <button @click="sortBy('interface_type')" class="group inline-flex">
-                    Type
+                  <button @click="sortBy('interface_role')" class="group inline-flex">
+                    Role
                     <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
-                      <ChevronDownIcon v-if="sortColumn === 'interface_type' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'interface_type' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronDownIcon v-if="sortColumn === 'interface_role' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_role' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  <button @click="sortBy('interface_mode')" class="group inline-flex">
+                    Mode
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_mode' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_mode' && sortOrder === 'asc'" class="h-5 w-5" />
                       <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
                     </span>
                   </button>
@@ -407,19 +429,13 @@
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <span
-                      :class="[
-                        'inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
-                        interfaceTypes.find(t => t.value === iface.interface_type)?.color === 'blue'
-                          ? 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-900/20 dark:text-blue-400 dark:ring-blue-400/30'
-                          : interfaceTypes.find(t => t.value === iface.interface_type)?.color === 'green'
-                          ? 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-900/20 dark:text-green-400 dark:ring-green-400/30'
-                          : interfaceTypes.find(t => t.value === iface.interface_type)?.color === 'purple'
-                          ? 'bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/20 dark:text-purple-400 dark:ring-purple-400/30'
-                          : 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
-                      ]"
-                    >
-                      {{ interfaceTypes.find(t => t.value === iface.interface_type)?.label || iface.interface_type }}
+                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-900/20 dark:text-blue-400 dark:ring-blue-400/30">
+                      {{ iface.interface_role || iface.interface_type || 'server' }}
+                    </span>
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
+                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/20 dark:text-purple-400 dark:ring-purple-400/30">
+                      {{ iface.interface_mode || 'server' }}
                     </span>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
@@ -652,7 +668,7 @@
             <GlobeAltIcon class="mx-auto h-12 w-12 text-text-secondary" />
             <h3 class="mt-2 text-sm font-semibold text-text">No interfaces found</h3>
             <p class="mt-1 text-sm text-text-secondary">
-              {{ filters.agent !== 'all' || filters.type !== 'all' || filters.status !== 'all' || filters.search
+              {{ filters.agent !== 'all' || filters.role !== 'all' || filters.status !== 'all' || filters.search
                 ? 'Try adjusting your filters'
                 : 'Get started by creating a new interface' }}
             </p>
@@ -1019,7 +1035,7 @@ const sortOrder = ref<'asc' | 'desc' | null>(null)
 // Filters
 const filters = ref({
   agent: 'all',
-  type: 'all',
+  role: 'all',
   status: 'all',
   search: ''
 })
@@ -1038,8 +1054,8 @@ const filteredInterfaces = computed(() => {
       return false
     }
 
-    // Type filter
-    if (filters.value.type !== 'all' && iface.interface_type !== filters.value.type) {
+    // Role filter
+    if (filters.value.role !== 'all' && (iface.interface_role || iface.interface_type) !== filters.value.role) {
       return false
     }
 
