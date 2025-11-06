@@ -658,3 +658,202 @@ func (r *AccessControlRepository) ListNetworks(ctx context.Context) ([]map[strin
 
 	return networks, nil
 }
+
+// ============================================================================
+// FIREWALL INTEGRATION QUERIES (Task 5.5.3)
+// ============================================================================
+
+// NetworkDenied represents a network that a user is denied access to
+type NetworkDenied struct {
+	ID          string
+	NetworkCIDR string
+	NetworkName string
+}
+
+// AccessRestrictionDB represents protocol/port restrictions from database
+type AccessRestrictionDB struct {
+	NetworkID        string
+	NetworkCIDR      string
+	AccessType       string
+	AllowedProtocols pq.StringArray
+	AllowedPorts     pq.Int64Array
+	DeniedPorts      pq.Int64Array
+}
+
+// GetUserDeniedNetworksForFirewall retrieves detailed network information for denied networks
+// This supports Defense-in-Depth security by enabling iptables REJECT rules
+// Unlike GetUserDeniedNetworks, this returns full network details (ID, CIDR, Name)
+//
+// Returns denied networks from:
+// 1. Direct user DENY grants
+// 2. User group DENY grants (where user is active member)
+// 3. Network group DENY grants
+//
+// Parameters:
+//   - ctx: Context for cancellation and timeout
+//   - userID: User ID to check
+//
+// Returns:
+//   - []NetworkDenied: List of networks the user is denied access to with full details
+//   - error: Database error if query fails
+func (r *AccessControlRepository) GetUserDeniedNetworksForFirewall(ctx context.Context, userID string) ([]NetworkDenied, error) {
+	query := `
+		-- Direct user DENY grants
+		SELECT DISTINCT
+			n.id,
+			n.network_cidr,
+			n.network_name
+		FROM networks n
+		INNER JOIN access_control_matrix acm ON acm.network_id = n.id
+		WHERE acm.user_id = $1
+		  AND acm.access_type = 'deny'
+		  AND acm.is_active = true
+		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
+		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
+
+		UNION
+
+		-- User group DENY grants
+		SELECT DISTINCT
+			n.id,
+			n.network_cidr,
+			n.network_name
+		FROM networks n
+		INNER JOIN access_control_matrix acm ON acm.network_id = n.id
+		INNER JOIN user_group_members ugm ON ugm.user_group_id = acm.user_group_id
+		WHERE ugm.user_id = $1
+		  AND acm.access_type = 'deny'
+		  AND acm.is_active = true
+		  AND ugm.is_active = true
+		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
+		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
+
+		UNION
+
+		-- Network Group DENY grants (networks within denied network groups)
+		SELECT DISTINCT
+			n.id,
+			n.network_cidr,
+			n.network_name
+		FROM networks n
+		INNER JOIN network_group_members ngm ON ngm.network_id = n.id
+		INNER JOIN access_control_matrix acm ON acm.network_group_id = ngm.network_group_id
+		WHERE acm.user_id = $1
+		  AND acm.access_type = 'deny'
+		  AND acm.is_active = true
+		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
+		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
+
+		ORDER BY network_name
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query denied networks: %w", err)
+	}
+	defer rows.Close()
+
+	var deniedNetworks []NetworkDenied
+	for rows.Next() {
+		var network NetworkDenied
+		err := rows.Scan(&network.ID, &network.NetworkCIDR, &network.NetworkName)
+		if err != nil {
+			log.Printf("WARNING: Failed to scan denied network: %v", err)
+			continue
+		}
+		deniedNetworks = append(deniedNetworks, network)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating denied networks: %w", err)
+	}
+
+	return deniedNetworks, nil
+}
+
+// GetUserAccessRestrictions retrieves protocol/port restrictions for a user
+// This supports granular access control like "SSH only", "Web only", or custom combinations
+//
+// Returns restrictions from active grants where:
+// - access_type is 'ssh_only', 'web_only', 'rdp_only', or 'custom'
+// - Grant is currently active (time-based checks)
+// - User has access either directly or through group membership
+//
+// Parameters:
+//   - ctx: Context for cancellation and timeout
+//   - userID: User ID to check
+//
+// Returns:
+//   - []AccessRestrictionDB: List of protocol/port restrictions
+//   - error: Database error if query fails
+func (r *AccessControlRepository) GetUserAccessRestrictions(ctx context.Context, userID string) ([]AccessRestrictionDB, error) {
+	query := `
+		-- Direct user grants with protocol/port restrictions
+		SELECT DISTINCT
+			n.id AS network_id,
+			n.network_cidr,
+			acm.access_type,
+			COALESCE(acm.allowed_protocols, ARRAY[]::text[]) AS allowed_protocols,
+			COALESCE(acm.allowed_ports, ARRAY[]::integer[]) AS allowed_ports,
+			COALESCE(acm.denied_ports, ARRAY[]::integer[]) AS denied_ports
+		FROM access_control_matrix acm
+		INNER JOIN networks n ON n.id = acm.network_id
+		WHERE acm.user_id = $1
+		  AND acm.access_type IN ('ssh_only', 'web_only', 'rdp_only', 'custom')
+		  AND acm.is_active = true
+		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
+		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
+
+		UNION
+
+		-- User group grants with protocol/port restrictions
+		SELECT DISTINCT
+			n.id AS network_id,
+			n.network_cidr,
+			acm.access_type,
+			COALESCE(acm.allowed_protocols, ARRAY[]::text[]) AS allowed_protocols,
+			COALESCE(acm.allowed_ports, ARRAY[]::integer[]) AS allowed_ports,
+			COALESCE(acm.denied_ports, ARRAY[]::integer[]) AS denied_ports
+		FROM access_control_matrix acm
+		INNER JOIN networks n ON n.id = acm.network_id
+		INNER JOIN user_group_members ugm ON ugm.user_group_id = acm.user_group_id
+		WHERE ugm.user_id = $1
+		  AND acm.access_type IN ('ssh_only', 'web_only', 'rdp_only', 'custom')
+		  AND acm.is_active = true
+		  AND ugm.is_active = true
+		  AND (acm.starts_at IS NULL OR acm.starts_at <= NOW())
+		  AND (acm.expires_at IS NULL OR acm.expires_at > NOW())
+
+		ORDER BY network_id, access_type
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query access restrictions: %w", err)
+	}
+	defer rows.Close()
+
+	var restrictions []AccessRestrictionDB
+	for rows.Next() {
+		var restriction AccessRestrictionDB
+		err := rows.Scan(
+			&restriction.NetworkID,
+			&restriction.NetworkCIDR,
+			&restriction.AccessType,
+			&restriction.AllowedProtocols,
+			&restriction.AllowedPorts,
+			&restriction.DeniedPorts,
+		)
+		if err != nil {
+			log.Printf("WARNING: Failed to scan access restriction: %v", err)
+			continue
+		}
+		restrictions = append(restrictions, restriction)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating access restrictions: %w", err)
+	}
+
+	return restrictions, nil
+}
