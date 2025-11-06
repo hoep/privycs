@@ -92,6 +92,11 @@ const (
 	// System commands
 	CommandTypeSystemRestart CommandType = "system.restart"
 	CommandTypeSystemStatus  CommandType = "system.status"
+
+	// Kill switch commands
+	CommandTypeKillSwitchEnable  CommandType = "killswitch.enable"
+	CommandTypeKillSwitchDisable CommandType = "killswitch.disable"
+	CommandTypeKillSwitchUpdate  CommandType = "killswitch.update"
 )
 
 // Command represents a command sent to an agent with state tracking

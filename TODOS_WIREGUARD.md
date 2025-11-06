@@ -442,12 +442,16 @@
 
 ## PHASE 3: KILL SWITCH INTEGRATION (5 Days)
 
-### Task 3.1: Kill Switch API Integration (2 Days)
+### Task 3.1: Kill Switch API Integration (2 Days) - IN PROGRESS (v0.7.1.47)
 
 #### Backend API
-- [ ] Create kill switch API endpoints (enable, disable, configure)
-- [ ] Create whitelist management API for local network exceptions
-- [ ] Create database migration for kill_switch_config table
+- [x] Create kill switch API endpoints (enable, disable, configure) - COMPLETED (v0.7.1.47)
+- [x] Create whitelist management API for local network exceptions - COMPLETED (v0.7.1.47)
+- [x] Create database migration for kill_switch_config table - COMPLETED (v0.7.1.47)
+- [x] Create KillSwitchConfig entity with validation - COMPLETED (v0.7.1.47)
+- [x] Create KillSwitchRepository for database operations - COMPLETED (v0.7.1.47)
+- [x] Add kill switch CommandTypes (enable, disable, update) - COMPLETED (v0.7.1.47)
+- [x] Register kill switch routes in main gateway - COMPLETED (v0.7.1.47)
 - [ ] Integrate existing KillSwitch class with new API layer
 - [ ] Implement per-interface kill switch configuration
 
@@ -455,13 +459,17 @@
 - [ ] Write unit tests for kill switch API endpoints
 - [ ] Write unit tests for whitelist management
 
-**Status:** Pending
+**Status:** In Progress (Backend API completed, integration and testing pending)
 **Priority:** HIGH (Privacy Feature)
 **Dependencies:** Phase 1-5
-**Files:**
-- `/cmd/gateway/kill_switch_api.go` (NEW)
-- `/internal/vpn-service/infrastructure/advanced/kill_switch.go` (MODIFY - integrate)
-- `/database/migrations/XXX_create_kill_switch_config.sql` (NEW)
+**Files Created:**
+- `/cmd/gateway/kill_switch_entity.go` (NEW - 311 lines) - Domain entity with validation
+- `/cmd/gateway/kill_switch_repository.go` (NEW - 312 lines) - Database operations
+- `/cmd/gateway/kill_switch_api.go` (NEW - 721 lines) - 11 REST API endpoints
+- `/cmd/gateway/command_entity.go` (MODIFIED) - Added 3 kill switch command types
+- `/cmd/gateway/gateway_core.go` (MODIFIED) - Registered kill switch routes
+- `/database/migrations/043_create_kill_switch_config_table.sql` (NEW - 317 lines)
+- `/database/migrations/043_create_kill_switch_config_table_down.sql` (NEW - 29 lines)
 
 ---
 
