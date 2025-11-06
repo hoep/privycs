@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -17,26 +18,54 @@ import (
 //
 // This file implements HTTP REST API endpoints for querying security metrics.
 //
-// ENDPOINTS:
+// ENDPOINTS (ALL REQUIRE AUTHENTICATION):
 // GET /api/v1/security-metrics/latest/{agent_id}
 // GET /api/v1/security-metrics/history/{agent_id}
 // GET /api/v1/security-metrics/source-specific/{agent_id}/{source}
+// GET /api/v1/security-metrics/ban-statistics/{agent_id}
+// GET /api/v1/security-metrics/ban-release-statistics/{agent_id}
 //
 // COMPLIANCE: CLAUDE.md
+// - ALL endpoints require authentication (RequireAuthentication middleware)
+// - Full middleware chain: CORS + SecurityHeaders + Logging + Authentication
 // - Parameterized queries
 // - Comprehensive error handling
 // - Proper HTTP status codes
 // - Max function complexity: <50 lines
 
-// RegisterSecurityMetricsRoutes registers security metrics API routes
-func (g *Gateway) RegisterSecurityMetricsRoutes(router *mux.Router) {
-	router.HandleFunc("/api/v1/security-metrics/latest/{agent_id}", g.handleGetLatestMetrics).Methods("GET")
-	router.HandleFunc("/api/v1/security-metrics/history/{agent_id}", g.handleGetMetricsHistory).Methods("GET")
-	router.HandleFunc("/api/v1/security-metrics/source-specific/{agent_id}/{source}", g.handleGetSourceSpecific).Methods("GET")
-	router.HandleFunc("/api/v1/security-metrics/ban-statistics/{agent_id}", g.handleGetBanStatistics).Methods("GET")
-	router.HandleFunc("/api/v1/security-metrics/ban-release-statistics/{agent_id}", g.handleGetBanReleaseStatistics).Methods("GET")
+// RegisterSecurityMetricsRoutes registers security metrics API routes with authentication
+func (g *Gateway) RegisterSecurityMetricsRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	router.HandleFunc("/api/v1/security-metrics/latest/{agent_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleGetLatestMetrics))))).Methods("GET", "OPTIONS")
 
-	log.Printf("[INFO] Registered security metrics API routes")
+	router.HandleFunc("/api/v1/security-metrics/history/{agent_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleGetMetricsHistory))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/security-metrics/source-specific/{agent_id}/{source}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleGetSourceSpecific))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/security-metrics/ban-statistics/{agent_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleGetBanStatistics))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/security-metrics/ban-release-statistics/{agent_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleGetBanReleaseStatistics))))).Methods("GET", "OPTIONS")
+
+	log.Printf("[INFO] Registered security metrics API routes with authentication (5 endpoints)")
 }
 
 // handleGetLatestMetrics returns the most recent metrics for an agent
@@ -70,30 +99,16 @@ func (g *Gateway) handleGetLatestMetrics(w http.ResponseWriter, r *http.Request)
 // handleGetMetricsHistory returns metrics history within a time range
 // Automatically uses adaptive table selection when cleanup is enabled
 // Use ?adaptive=false to force raw tables (for debugging/testing)
+// handleGetMetricsHistory returns metrics history within a time range
+// Refactored for reduced function length (<50 lines) via helper functions
 func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	// Query parameters
-	source := r.URL.Query().Get("source")           // Optional: "crowdsec" or "suricata"
-	fromStr := r.URL.Query().Get("from")            // Required: RFC3339 timestamp
-	toStr := r.URL.Query().Get("to")                // Required: RFC3339 timestamp
-	adaptiveParam := r.URL.Query().Get("adaptive")  // Optional: "false" to disable adaptive
-
-	if fromStr == "" || toStr == "" {
-		http.Error(w, "Missing required parameters: from, to", http.StatusBadRequest)
-		return
-	}
-
-	from, err := time.Parse(time.RFC3339, fromStr)
+	// Parse time range parameters
+	timeParams, err := parseTimeRangeParams(r)
 	if err != nil {
-		http.Error(w, "Invalid 'from' timestamp format (use RFC3339)", http.StatusBadRequest)
-		return
-	}
-
-	to, err := time.Parse(time.RFC3339, toStr)
-	if err != nil {
-		http.Error(w, "Invalid 'to' timestamp format (use RFC3339)", http.StatusBadRequest)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -101,19 +116,26 @@ func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request
 	defer cancel()
 
 	// Check if adaptive should be used
-	useAdaptive := g.shouldUseAdaptive(ctx, adaptiveParam)
-
-	if useAdaptive {
-		log.Printf("[DEBUG] Using adaptive table selection for agent=%s, from=%s, to=%s",
-			agentID, from.Format(time.RFC3339), to.Format(time.RFC3339))
-		g.handleAdaptiveMetricsHistory(w, r, ctx, agentID, source, from, to)
+	adaptiveParam := r.URL.Query().Get("adaptive")
+	if g.shouldUseAdaptive(ctx, adaptiveParam) {
+		log.Printf("[DEBUG] Using adaptive table selection for agent=%s", agentID)
+		req := AdaptiveMetricsRequest{
+			Ctx:      ctx,
+			AgentID:  agentID,
+			Source:   timeParams.Source,
+			From:     timeParams.From,
+			To:       timeParams.To,
+			Response: w,
+			Request:  r,
+		}
+		g.handleAdaptiveMetricsHistory(req)
 		return
 	}
 
-	// Standard behavior - always use raw tables
+	// Standard behavior - use raw tables
 	log.Printf("[DEBUG] Using raw tables for agent=%s (adaptive disabled)", agentID)
 	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
-	history, err := repo.GetCommonMetricsHistory(ctx, agentID, source, from, to)
+	history, err := repo.GetCommonMetricsHistory(ctx, agentID, timeParams.Source, timeParams.From, timeParams.To)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get metrics history for %s: %v", agentID, err)
 		http.Error(w, "Failed to retrieve metrics history", http.StatusInternalServerError)
@@ -123,15 +145,16 @@ func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"agent_id": agentID,
-		"source":   source,
-		"from":     from,
-		"to":       to,
+		"source":   timeParams.Source,
+		"from":     timeParams.From,
+		"to":       timeParams.To,
 		"count":    len(history),
 		"metrics":  history,
 	})
 }
 
 // handleGetSourceSpecific returns source-specific metrics (full JSONB data)
+// Refactored for reduced function length (<50 lines) via helper functions
 func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
@@ -143,24 +166,10 @@ func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Query parameters
-	fromStr := r.URL.Query().Get("from") // Required
-	toStr := r.URL.Query().Get("to")     // Required
-
-	if fromStr == "" || toStr == "" {
-		http.Error(w, "Missing required parameters: from, to", http.StatusBadRequest)
-		return
-	}
-
-	from, err := time.Parse(time.RFC3339, fromStr)
+	// Parse time range parameters
+	timeParams, err := parseTimeRangeParams(r)
 	if err != nil {
-		http.Error(w, "Invalid 'from' timestamp format (use RFC3339)", http.StatusBadRequest)
-		return
-	}
-
-	to, err := time.Parse(time.RFC3339, toStr)
-	if err != nil {
-		http.Error(w, "Invalid 'to' timestamp format (use RFC3339)", http.StatusBadRequest)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -168,7 +177,7 @@ func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request
 	defer cancel()
 
 	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
-	metrics, err := repo.GetSourceSpecificMetrics(ctx, agentID, source, from, to)
+	metrics, err := repo.GetSourceSpecificMetrics(ctx, agentID, source, timeParams.From, timeParams.To)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get source-specific metrics for %s/%s: %v", agentID, source, err)
 		http.Error(w, "Failed to retrieve source-specific metrics", http.StatusInternalServerError)
@@ -179,8 +188,8 @@ func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"agent_id": agentID,
 		"source":   source,
-		"from":     from,
-		"to":       to,
+		"from":     timeParams.From,
+		"to":       timeParams.To,
 		"count":    len(metrics),
 		"metrics":  metrics,
 	})
@@ -192,8 +201,8 @@ func (g *Gateway) handleGetBanStatistics(w http.ResponseWriter, r *http.Request)
 	agentID := vars["agent_id"]
 
 	// Query parameters
-	fromStr := r.URL.Query().Get("from")     // Required: RFC3339 timestamp
-	toStr := r.URL.Query().Get("to")         // Required: RFC3339 timestamp
+	fromStr := r.URL.Query().Get("from")      // Required: RFC3339 timestamp
+	toStr := r.URL.Query().Get("to")          // Required: RFC3339 timestamp
 	interval := r.URL.Query().Get("interval") // Required: "minute", "hour", "day"
 
 	if fromStr == "" || toStr == "" || interval == "" {
@@ -226,11 +235,11 @@ func (g *Gateway) handleGetBanStatistics(w http.ResponseWriter, r *http.Request)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"agent_id": agentID,
-		"from":     from,
-		"to":       to,
-		"interval": interval,
-		"count":    len(stats),
+		"agent_id":   agentID,
+		"from":       from,
+		"to":         to,
+		"interval":   interval,
+		"count":      len(stats),
 		"statistics": stats,
 	})
 }
@@ -241,8 +250,8 @@ func (g *Gateway) handleGetBanReleaseStatistics(w http.ResponseWriter, r *http.R
 	agentID := vars["agent_id"]
 
 	// Query parameters
-	fromStr := r.URL.Query().Get("from")     // Required: RFC3339 timestamp
-	toStr := r.URL.Query().Get("to")         // Required: RFC3339 timestamp
+	fromStr := r.URL.Query().Get("from")      // Required: RFC3339 timestamp
+	toStr := r.URL.Query().Get("to")          // Required: RFC3339 timestamp
 	interval := r.URL.Query().Get("interval") // Required: "minute", "hour", "day"
 
 	if fromStr == "" || toStr == "" || interval == "" {
@@ -275,11 +284,11 @@ func (g *Gateway) handleGetBanReleaseStatistics(w http.ResponseWriter, r *http.R
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"agent_id": agentID,
-		"from":     from,
-		"to":       to,
-		"interval": interval,
-		"count":    len(stats),
+		"agent_id":   agentID,
+		"from":       from,
+		"to":         to,
+		"interval":   interval,
+		"count":      len(stats),
 		"statistics": stats,
 	})
 }
@@ -320,54 +329,104 @@ func (g *Gateway) shouldUseAdaptive(ctx context.Context, adaptiveParam string) b
 }
 
 // handleAdaptiveMetricsHistory handles adaptive table selection for metrics history
-func (g *Gateway) handleAdaptiveMetricsHistory(w http.ResponseWriter, r *http.Request, ctx context.Context, agentID, source string, from, to time.Time) {
-	// Create retention config repository
+// Refactored to use struct pattern (7 parameters → 1 struct) for CLAUDE.md compliance
+func (g *Gateway) handleAdaptiveMetricsHistory(req AdaptiveMetricsRequest) {
+	// Create repositories
 	retentionConfigRepo := persistence.NewPostgresRetentionConfigRepository(g.dbManager.GetDB())
-
-	// Create adaptive repository
 	adaptiveRepo := NewAdaptiveSecurityMetricsRepository(g.dbManager.GetDB(), retentionConfigRepo)
 
-	// Query with adaptive table selection
+	// Convert parameters to pointers for repository
 	var agentIDPtr *string
-	if agentID != "" && agentID != "all" {
-		agentIDPtr = &agentID
+	if req.AgentID != "" && req.AgentID != "all" {
+		agentIDPtr = &req.AgentID
 	}
 
 	var sourcePtr *string
-	if source != "" {
-		sourcePtr = &source
+	if req.Source != "" {
+		sourcePtr = &req.Source
 	}
 
-	data, selection, err := adaptiveRepo.GetSecurityMetricsCommon(ctx, from, to, agentIDPtr, sourcePtr)
+	// Query with adaptive table selection
+	data, selection, err := adaptiveRepo.GetSecurityMetricsCommon(req.Ctx, req.From, req.To, agentIDPtr, sourcePtr)
 	if err != nil {
 		log.Printf("[ERROR] Adaptive metrics history failed: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(req.Response, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
 	// Return with metadata
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"agent_id": agentID,
-		"source":   source,
-		"from":     from,
-		"to":       to,
+	req.Response.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(req.Response).Encode(map[string]interface{}{
+		"agent_id": req.AgentID,
+		"source":   req.Source,
+		"from":     req.From,
+		"to":       req.To,
 		"count":    len(data),
 		"metrics":  data,
 		"metadata": map[string]interface{}{
-			"table_name":   selection.TableName,
-			"table_type":   string(selection.TableType),
-			"granularity":  selection.Granularity,
-			"available":    selection.Available,
-			"reason":       selection.Reason,
+			"table_name":  selection.TableName,
+			"table_type":  string(selection.TableType),
+			"granularity": selection.Granularity,
+			"available":   selection.Available,
+			"reason":      selection.Reason,
 		},
 		"time_range": map[string]interface{}{
-			"start":    from,
-			"end":      to,
-			"duration": to.Sub(from).String(),
+			"start":    req.From,
+			"end":      req.To,
+			"duration": req.To.Sub(req.From).String(),
 		},
 	})
 
 	log.Printf("[INFO] Adaptive metrics history: agent=%s, table=%s, type=%s, rows=%d",
-		agentID, selection.TableName, selection.TableType, len(data))
+		req.AgentID, selection.TableName, selection.TableType, len(data))
+}
+
+// ============================================================================
+// HELPER FUNCTIONS AND TYPES (Complexity Reduction)
+// ============================================================================
+
+// TimeRangeParams holds parsed time range parameters
+type TimeRangeParams struct {
+	From   time.Time
+	To     time.Time
+	Source string
+}
+
+// AdaptiveMetricsRequest encapsulates parameters for adaptive metrics query
+// Reduces function parameter count from 7 to 2 (struct pattern)
+type AdaptiveMetricsRequest struct {
+	Ctx      context.Context
+	AgentID  string
+	Source   string
+	From     time.Time
+	To       time.Time
+	Response http.ResponseWriter
+	Request  *http.Request
+}
+
+// parseTimeRangeParams extracts and validates time range parameters from request
+// Reduces function length and code duplication
+func parseTimeRangeParams(r *http.Request) (*TimeRangeParams, error) {
+	fromStr := r.URL.Query().Get("from")
+	toStr := r.URL.Query().Get("to")
+
+	if fromStr == "" || toStr == "" {
+		return nil, fmt.Errorf("missing required parameters: from, to")
+	}
+
+	from, err := time.Parse(time.RFC3339, fromStr)
+	if err != nil {
+		return nil, fmt.Errorf("invalid 'from' timestamp format (use RFC3339)")
+	}
+
+	to, err := time.Parse(time.RFC3339, toStr)
+	if err != nil {
+		return nil, fmt.Errorf("invalid 'to' timestamp format (use RFC3339)")
+	}
+
+	return &TimeRangeParams{
+		From:   from,
+		To:     to,
+		Source: r.URL.Query().Get("source"),
+	}, nil
 }

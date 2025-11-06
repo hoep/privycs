@@ -7,10 +7,30 @@ import (
 )
 
 // Start starts the gateway server
+// Refactored for reduced function length (<50 lines) - CLAUDE.md compliance
 func (g *Gateway) Start() error {
 	// Log gateway startup event
 	g.LogGatewayStarted()
 
+	// Start background services
+	g.startBackgroundServices()
+
+	// Setup HTTP router
+	router := mux.NewRouter()
+	authMiddleware := NewAuthMiddleware(g)
+
+	// Register all API routes
+	g.registerAllRoutes(router, authMiddleware)
+
+	// Log registered endpoints
+	logRegisteredEndpoints()
+
+	// Start HTTP/HTTPS server
+	return g.startHTTPServer(router)
+}
+
+// startBackgroundServices initializes all background services and tasks
+func (g *Gateway) startBackgroundServices() {
 	// Start system alerts monitoring
 	if g.alertsGenerator != nil {
 		g.alertsGenerator.StartMonitoring()
@@ -38,13 +58,10 @@ func (g *Gateway) Start() error {
 			log.Printf("[Gateway] Successfully applied local routes on startup")
 		}
 	}()
+}
 
-	router := mux.NewRouter()
-
-	// Create authentication middleware
-	authMiddleware := NewAuthMiddleware(g)
-
-	// Register all route groups
+// registerAllRoutes registers all API route groups with authentication middleware
+func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	g.registerPublicRoutes(router, authMiddleware)
 	g.registerAuthRoutes(router, authMiddleware)
 	g.registerAdminRoutes(router, authMiddleware)
@@ -54,12 +71,15 @@ func (g *Gateway) Start() error {
 	g.registerWhitelistRoutes(router, authMiddleware)
 	registerGeolocationRoutes(router, g, authMiddleware)
 	g.registerSuricataRoutes(router, authMiddleware)
-	RegisterTaxonomyRoutes(router, g.dbManager.GetDB)
+	RegisterTaxonomyRoutes(router, g.dbManager.GetDB, authMiddleware)
 	g.registerRoutingAPIRoutes(router, authMiddleware)
 	g.registerNetworkAccessRoutes(router, authMiddleware)
-	g.RegisterSecurityMetricsRoutes(router)
+	g.RegisterSecurityMetricsRoutes(router, authMiddleware)
 	g.RegisterAnalyticsRoutes(router)
+}
 
+// logRegisteredEndpoints logs all registered API endpoint groups
+func logRegisteredEndpoints() {
 	log.Println("Configuration API endpoints registered")
 	log.Println("CrowdSec API endpoints registered")
 	log.Println("Whitelist API endpoints registered")
@@ -70,11 +90,4 @@ func (g *Gateway) Start() error {
 	log.Println("Network Access Control API endpoints registered")
 	log.Println("Security Metrics API endpoints registered")
 	log.Println("Analytics API endpoints registered (Network & VPN)")
-
-	// CORS is handled by nginx reverse proxy
-	// No need for CORS middleware in the gateway
-	handler := router
-
-	// Start HTTP/HTTPS server
-	return g.startHTTPServer(handler)
 }

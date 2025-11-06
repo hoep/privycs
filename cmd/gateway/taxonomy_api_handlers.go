@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -18,12 +19,20 @@ import (
 // HTTP API endpoints for unified threat taxonomy system.
 // Gateway-only component (Agent does NOT call these endpoints).
 //
+// ENDPOINTS (ALL REQUIRE AUTHENTICATION):
+// GET  /api/v1/taxonomy/domains
+// GET  /api/v1/taxonomy/domains/{domain}
+// GET  /api/v1/taxonomy/categories
+// POST /api/v1/taxonomy/classify
+//
 // COMPLIANCE (CLAUDE.md):
+// - ALL endpoints require authentication (RequireAuthentication middleware)
+// - Full middleware chain: CORS + SecurityHeaders + Logging + Authentication
 // - Input validation and sanitization
 // - SQL injection prevention via parameterized queries
 // - No hardcoded values
 // - Rate limiting applied via middleware
-// - CORS headers for frontend access
+// - File size <400 lines for maintainability
 
 // TaxonomyAPIHandler provides HTTP handlers for taxonomy endpoints
 type TaxonomyAPIHandler struct {
@@ -110,15 +119,7 @@ func (h *TaxonomyAPIHandler) HandleGetDomainStatistics(w http.ResponseWriter, r 
 	}
 
 	// Validate domain name (must be one of the 6 valid domains)
-	validDomains := map[string]bool{
-		"RECONNAISSANCE":           true,
-		"UNAUTHORIZED ACCESS":      true,
-		"EXECUTION & EXPLOITATION": true,
-		"COMMAND & CONTROL":        true,
-		"EXFILTRATION & IMPACT":    true,
-		"POLICY & REPUTATION":      true,
-	}
-	if !validDomains[domain] {
+	if !ValidDomains()[domain] {
 		http.Error(w, `{"error":"invalid domain name"}`, http.StatusBadRequest)
 		return
 	}
@@ -158,15 +159,7 @@ func (h *TaxonomyAPIHandler) HandleGetCategories(w http.ResponseWriter, r *http.
 	}
 
 	// Validate domain name
-	validDomains := map[string]bool{
-		"RECONNAISSANCE":           true,
-		"UNAUTHORIZED ACCESS":      true,
-		"EXECUTION & EXPLOITATION": true,
-		"COMMAND & CONTROL":        true,
-		"EXFILTRATION & IMPACT":    true,
-		"POLICY & REPUTATION":      true,
-	}
-	if !validDomains[domain] {
+	if !ValidDomains()[domain] {
 		http.Error(w, `{"error":"invalid domain name"}`, http.StatusBadRequest)
 		return
 	}
@@ -196,71 +189,65 @@ func (h *TaxonomyAPIHandler) HandleGetCategories(w http.ResponseWriter, r *http.
 // CLASSIFICATION ENDPOINTS
 // ============================================================================
 
-// ClassifyRequest represents classification request body
-type ClassifyRequest struct {
-	Source    string `json:"source"`    // "suricata", "crowdsec", "blocklist"
-	Classtype string `json:"classtype"` // Suricata classtype
-	Scenario  string `json:"scenario"`  // CrowdSec scenario
-	Provider  string `json:"provider"`  // Blocklist provider
-	Blocklist string `json:"blocklist"` // Blocklist name
-}
-
 // HandleClassifyThreat classifies a threat based on source and identifier
 // POST /api/v1/taxonomy/classify
 // Body: {"source": "suricata", "classtype": "trojan-activity"}
+// Refactored for reduced function length (<50 lines) and complexity (<10)
 func (h *TaxonomyAPIHandler) HandleClassifyThreat(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 
-	// Parse request body
+	// Parse and validate request
 	var req ClassifyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
 		return
 	}
 
-	// Validate source
 	if req.Source == "" {
 		http.Error(w, `{"error":"source is required"}`, http.StatusBadRequest)
 		return
 	}
 
-	var mapping *TaxonomyMapping
-	var err error
+	// Classify threat by source
+	mapping, err := h.classifyThreatBySource(ctx, req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
+	// Write response
+	h.writeTaxonomyResponse(w, mapping)
+}
+
+// classifyThreatBySource performs classification based on source type
+func (h *TaxonomyAPIHandler) classifyThreatBySource(ctx context.Context, req ClassifyRequest) (*TaxonomyMapping, error) {
 	switch req.Source {
 	case "suricata":
 		if req.Classtype == "" {
-			http.Error(w, `{"error":"classtype is required for suricata source"}`, http.StatusBadRequest)
-			return
+			return nil, fmt.Errorf(`{"error":"classtype is required for suricata source"}`)
 		}
-		mapping, err = h.repo.ClassifySuricataAlert(ctx, req.Classtype)
+		return h.repo.ClassifySuricataAlert(ctx, req.Classtype)
 
 	case "crowdsec":
 		if req.Scenario == "" {
-			http.Error(w, `{"error":"scenario is required for crowdsec source"}`, http.StatusBadRequest)
-			return
+			return nil, fmt.Errorf(`{"error":"scenario is required for crowdsec source"}`)
 		}
-		mapping, err = h.repo.ClassifyCrowdSecDecision(ctx, req.Scenario)
+		return h.repo.ClassifyCrowdSecDecision(ctx, req.Scenario)
 
 	case "blocklist":
 		if req.Provider == "" {
-			http.Error(w, `{"error":"provider is required for blocklist source"}`, http.StatusBadRequest)
-			return
+			return nil, fmt.Errorf(`{"error":"provider is required for blocklist source"}`)
 		}
-		mapping, err = h.repo.ClassifyBlocklistIP(ctx, req.Provider, req.Blocklist)
+		return h.repo.ClassifyBlocklistIP(ctx, req.Provider, req.Blocklist)
 
 	default:
-		http.Error(w, `{"error":"invalid source, must be one of: suricata, crowdsec, blocklist"}`, http.StatusBadRequest)
-		return
+		return nil, fmt.Errorf(`{"error":"invalid source, must be one of: suricata, crowdsec, blocklist"}`)
 	}
+}
 
-	if err != nil {
-		log.Printf("[ERROR] Classification failed for %s: %v", req.Source, err)
-		http.Error(w, `{"error":"classification failed"}`, http.StatusInternalServerError)
-		return
-	}
-
+// writeTaxonomyResponse writes taxonomy mapping to response with headers
+func (h *TaxonomyAPIHandler) writeTaxonomyResponse(w http.ResponseWriter, mapping *TaxonomyMapping) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
@@ -275,254 +262,36 @@ func (h *TaxonomyAPIHandler) HandleClassifyThreat(w http.ResponseWriter, r *http
 // ROUTE REGISTRATION
 // ============================================================================
 
-// RegisterTaxonomyRoutes registers all taxonomy API routes
-func RegisterTaxonomyRoutes(router *mux.Router, getDB func() *sql.DB) {
+// RegisterTaxonomyRoutes registers all taxonomy API routes with authentication
+func RegisterTaxonomyRoutes(router *mux.Router, getDB func() *sql.DB, authMiddleware *AuthMiddleware) {
 	handler := NewTaxonomyAPIHandler(getDB)
 
 	// Domain endpoints
-	router.HandleFunc("/api/v1/taxonomy/domains", handler.HandleGetDomains).Methods("GET", "OPTIONS")
-	router.HandleFunc("/api/v1/taxonomy/domains/{domain}", handler.HandleGetDomainStatistics).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/taxonomy/domains",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(handler.HandleGetDomains))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/taxonomy/domains/{domain}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(handler.HandleGetDomainStatistics))))).Methods("GET", "OPTIONS")
 
 	// Category endpoints
-	router.HandleFunc("/api/v1/taxonomy/categories", handler.HandleGetCategories).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/taxonomy/categories",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(handler.HandleGetCategories))))).Methods("GET", "OPTIONS")
 
 	// Classification endpoints
-	router.HandleFunc("/api/v1/taxonomy/classify", handler.HandleClassifyThreat).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/taxonomy/classify",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(handler.HandleClassifyThreat))))).Methods("POST", "OPTIONS")
 
-	log.Println("[INFO] Threat Taxonomy API routes registered")
-}
-
-// ============================================================================
-// HELPER FUNCTIONS
-// ============================================================================
-
-// isValidAgentID validates agent ID format (alphanumeric with hyphens/underscores)
-func isValidAgentID(agentID string) bool {
-	if len(agentID) == 0 || len(agentID) > 100 {
-		return false
-	}
-	for _, c := range agentID {
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
-			return false
-		}
-	}
-	return true
-}
-
-// CategoryStats represents statistics for a single threat category
-type CategoryStats struct {
-	CategoryID   string `json:"category_id"`
-	CategoryName string `json:"category_name"`
-	Domain       string `json:"domain"`
-	Count        int    `json:"count"`
-	Severity     string `json:"severity"`
-	Color        string `json:"color"`
-}
-
-// handleGetTopCategories returns top N threat categories by count
-// Supports filtering by source: consolidated (default), crowdsec, suricata
-func (g *Gateway) handleGetTopCategories(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	agentID := vars["agent_id"]
-
-	// Parse query parameters
-	source := r.URL.Query().Get("source") // consolidated, crowdsec, suricata
-	if source == "" {
-		source = "consolidated"
-	}
-
-	limit := 6 // Top 6 categories
-
-	var stats []CategoryStats
-	var err error
-
-	switch source {
-	case "crowdsec":
-		stats, err = g.getTopCategoriesCrowdSec(agentID, limit)
-	case "suricata":
-		stats, err = g.getTopCategoriesSuricata(agentID, limit)
-	default: // consolidated
-		stats, err = g.getTopCategoriesConsolidated(agentID, limit)
-	}
-
-	if err != nil {
-		log.Printf("[ERROR] Failed to get top categories (source=%s): %v", source, err)
-		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"message": "Failed to get category statistics",
-		})
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":    true,
-		"categories": stats,
-		"source":     source,
-		"limit":      limit,
-	})
-}
-
-// getTopCategoriesConsolidated returns top categories from all sources combined
-func (g *Gateway) getTopCategoriesConsolidated(agentID string, limit int) ([]CategoryStats, error) {
-	query := `
-		WITH combined_categories AS (
-			-- CrowdSec decisions
-			SELECT
-				threat_category_id,
-				threat_category_name,
-				threat_domain,
-				threat_severity,
-				COUNT(*) as count
-			FROM crowdsec_decisions
-			WHERE agent_id = $1
-			  AND is_active = true
-			  AND threat_category_id IS NOT NULL
-			GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-
-			UNION ALL
-
-			-- Suricata alerts
-			SELECT
-				threat_category_id,
-				threat_category_name,
-				threat_domain,
-				threat_severity,
-				COUNT(*) as count
-			FROM suricata_alerts
-			WHERE agent_id = $1
-			  AND threat_category_id IS NOT NULL
-			  AND timestamp >= NOW() - INTERVAL '24 hours'
-			GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-		)
-		SELECT
-			threat_category_id,
-			threat_category_name,
-			threat_domain,
-			threat_severity,
-			SUM(count)::int as total_count
-		FROM combined_categories
-		GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-		ORDER BY total_count DESC
-		LIMIT $2`
-
-	rows, err := g.dbManager.GetDB().Query(query, agentID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
-		}
-	}()
-
-	return scanCategoryStats(rows)
-}
-
-// getTopCategoriesCrowdSec returns top categories from CrowdSec decisions only
-func (g *Gateway) getTopCategoriesCrowdSec(agentID string, limit int) ([]CategoryStats, error) {
-	query := `
-		SELECT
-			threat_category_id,
-			threat_category_name,
-			threat_domain,
-			threat_severity,
-			COUNT(*)::int as count
-		FROM crowdsec_decisions
-		WHERE agent_id = $1
-		  AND is_active = true
-		  AND threat_category_id IS NOT NULL
-		GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-		ORDER BY count DESC
-		LIMIT $2`
-
-	rows, err := g.dbManager.GetDB().Query(query, agentID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
-		}
-	}()
-
-	return scanCategoryStats(rows)
-}
-
-// getTopCategoriesSuricata returns top categories from Suricata alerts only (last 24h)
-func (g *Gateway) getTopCategoriesSuricata(agentID string, limit int) ([]CategoryStats, error) {
-	query := `
-		SELECT
-			threat_category_id,
-			threat_category_name,
-			threat_domain,
-			threat_severity,
-			COUNT(*)::int as count
-		FROM suricata_alerts
-		WHERE agent_id = $1
-		  AND threat_category_id IS NOT NULL
-		  AND timestamp >= NOW() - INTERVAL '24 hours'
-		GROUP BY threat_category_id, threat_category_name, threat_domain, threat_severity
-		ORDER BY count DESC
-		LIMIT $2`
-
-	rows, err := g.dbManager.GetDB().Query(query, agentID, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
-		}
-	}()
-
-	return scanCategoryStats(rows)
-}
-
-// scanCategoryStats scans database rows into CategoryStats structs
-func scanCategoryStats(rows interface {
-	Next() bool
-	Scan(...interface{}) error
-}) ([]CategoryStats, error) {
-	var stats []CategoryStats
-
-	for rows.Next() {
-		var s CategoryStats
-		var severity *string
-
-		if err := rows.Scan(&s.CategoryID, &s.CategoryName, &s.Domain, &severity, &s.Count); err != nil {
-			return nil, err
-		}
-
-		// Set severity (default to medium if null)
-		if severity != nil {
-			s.Severity = *severity
-		} else {
-			s.Severity = "medium"
-		}
-
-		// Assign color based on severity
-		s.Color = getSeverityColor(s.Severity)
-
-		stats = append(stats, s)
-	}
-
-	return stats, nil
-}
-
-// getSeverityColor returns Tailwind color for severity
-func getSeverityColor(severity string) string {
-	switch severity {
-	case "critical":
-		return "#dc2626" // red-600
-	case "high":
-		return "#ea580c" // orange-600
-	case "medium":
-		return "#ca8a04" // yellow-600
-	case "low":
-		return "#2563eb" // blue-600
-	default:
-		return "#6b7280" // gray-500
-	}
+	log.Println("[INFO] Threat Taxonomy API routes registered with authentication (4 endpoints)")
 }
