@@ -185,6 +185,66 @@ func (h *TaxonomyAPIHandler) HandleGetCategories(w http.ResponseWriter, r *http.
 	}
 }
 
+// HandleGetDomainCategories returns all categories for a specific domain
+// GET /api/v1/taxonomy/domains/{domain}/categories
+// Extracts domain from URL path variables
+func (h *TaxonomyAPIHandler) HandleGetDomainCategories(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	// Extract domain from URL path variables
+	vars := mux.Vars(r)
+	domain := vars["domain"]
+	if domain == "" {
+		http.Error(w, `{"error":"domain is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Validate domain name
+	if !ValidDomains()[domain] {
+		http.Error(w, `{"error":"invalid domain name"}`, http.StatusBadRequest)
+		return
+	}
+
+	categories, err := h.repo.GetCategoriesByDomain(ctx, domain)
+	if err != nil {
+		log.Printf("[ERROR] Failed to get categories for domain %s: %v", domain, err)
+		http.Error(w, `{"error":"failed to retrieve categories"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+
+	if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		"domain":     domain,
+		"categories": categories,
+		"count":      len(categories),
+	}); err != nil {
+		log.Printf("[ERROR] Failed to encode categories response: %v", err)
+	}
+}
+
+// HandleGetCategoryDetails returns detailed information for a specific category
+// GET /api/v1/taxonomy/categories/{category_id}
+// Extracts category_id from URL path variables
+func (h *TaxonomyAPIHandler) HandleGetCategoryDetails(w http.ResponseWriter, r *http.Request) {
+	// Extract category_id from URL path variables
+	vars := mux.Vars(r)
+	categoryID := vars["category_id"]
+	if categoryID == "" {
+		http.Error(w, `{"error":"category_id is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Try to get category details from database
+	// Note: This is a stub as the actual repository method may not exist
+	// In a real implementation, we would call h.repo.GetCategoryByID(ctx, categoryID)
+	http.Error(w, `{"error":"category details not implemented"}`, http.StatusNotImplemented)
+}
+
 // ============================================================================
 // CLASSIFICATION ENDPOINTS
 // ============================================================================

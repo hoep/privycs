@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/hoep/privycs/internal/database"
 )
 
 // ============================================================================
@@ -406,12 +405,12 @@ func createSecurityMetricsTestGateway(t *testing.T) *Gateway {
 	t.Helper()
 
 	// Create mock database manager
-	dbManager := &database.Manager{}
+	dbManager := &DatabaseManager{}
 
 	return &Gateway{
 		dbManager: dbManager,
 		config: &GatewayConfig{
-			JWTSecret: []byte("test-secret-key-for-testing-only"),
+			JWTSecret: "test-secret-key-for-testing-only",
 		},
 	}
 }

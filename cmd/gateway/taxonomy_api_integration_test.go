@@ -28,6 +28,17 @@ import (
 // - Validates authentication middleware chain
 // - Ensures OWASP A01:2021 compliance
 
+// createTestGateway creates a Gateway instance for taxonomy API testing
+func createTestGateway(t *testing.T) *Gateway {
+	t.Helper()
+	return &Gateway{
+		dbManager: &DatabaseManager{},
+		config: &GatewayConfig{
+			JWTSecret: "test-secret-key-for-testing",
+		},
+	}
+}
+
 // TestTaxonomyAPIAuthenticationRequired verifies all endpoints require authentication
 func TestTaxonomyAPIAuthenticationRequired(t *testing.T) {
 	tests := []struct {
@@ -659,7 +670,7 @@ func TestWriteTaxonomyResponseHelper(t *testing.T) {
 	mapping := &TaxonomyMapping{
 		CategoryID:   "T1001",
 		CategoryName: "Data Obfuscation",
-		Domain:       "COMMAND & CONTROL",
+		ThreatDomain: "COMMAND & CONTROL",
 		Severity:     "HIGH",
 	}
 
@@ -721,9 +732,9 @@ func TestEmptyRequestBodyHandling(t *testing.T) {
 // TestLargeAgentIDRejection tests rejection of oversized agent IDs
 func TestLargeAgentIDRejection(t *testing.T) {
 	// Create agent ID longer than 100 characters
-	longID := string(make([]byte, 150))
-	for i := range longID {
-		longID = "a"
+	longID := ""
+	for i := 0; i < 150; i++ {
+		longID += "a"
 	}
 
 	if isValidAgentID(longID) {
