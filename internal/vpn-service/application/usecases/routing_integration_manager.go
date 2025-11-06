@@ -27,25 +27,25 @@ type RoutingRepository interface {
 
 // RouteAssignment represents a route assignment to an agent or agent group
 type RouteAssignment struct {
-	ID               string
-	RouteTemplateID  string
-	TargetType       string // "agent" or "agent_group"
-	AgentID          string
-	AgentGroupID     string
-	Enabled          bool
-	OverrideGateway  string
+	ID                string
+	RouteTemplateID   string
+	TargetType        string // "agent" or "agent_group"
+	AgentID           string
+	AgentGroupID      string
+	Enabled           bool
+	OverrideGateway   string
 	OverrideInterface string
 }
 
 // RouteTemplate represents a reusable route template
 type RouteTemplate struct {
-	ID                  string
-	TemplateName        string
+	ID                   string
+	TemplateName         string
 	DestinationNetworkID string
-	DestinationCIDR     string
-	Gateway             string
-	InterfaceName       string
-	Metric              int
+	DestinationCIDR      string
+	Gateway              string
+	InterfaceName        string
+	Metric               int
 }
 
 // Network represents a network entity
@@ -57,31 +57,31 @@ type Network struct {
 
 // WireGuardInterface represents a WireGuard interface
 type WireGuardInterface struct {
-	ID        string
-	Name      string
-	AgentID   string
+	ID            string
+	Name          string
+	AgentID       string
 	InterfaceType string // "client", "server", "router"
 }
 
 // WireGuardPeer represents a WireGuard peer
 type WireGuardPeer struct {
-	ID         string
+	ID          string
 	InterfaceID string
-	PublicKey  string
-	Endpoint   string
-	AllowedIPs []string
-	VPNIPv4    string // Peer's VPN IP address for routing
-	VPNIPv6    string
+	PublicKey   string
+	Endpoint    string
+	AllowedIPs  []string
+	VPNIPv4     string // Peer's VPN IP address for routing
+	VPNIPv6     string
 }
 
 // ResolvedRoute combines route assignment with template and network details
 type ResolvedRoute struct {
-	AssignmentID  string
-	TemplateName  string
+	AssignmentID    string
+	TemplateName    string
 	DestinationCIDR string
-	Gateway       string
-	InterfaceName string
-	Metric        int
+	Gateway         string
+	InterfaceName   string
+	Metric          int
 }
 
 // NewRoutingIntegrationManager creates a new routing integration manager

@@ -135,9 +135,7 @@ func (c *AllowedIPsCalculator) CalculateAllowedIPsForPeer(ctx context.Context, u
 //   - calculatedIPs: List of allowed CIDRs
 //   - wasRestricted: True if requested IPs were restricted
 //   - reason: Human-readable explanation of restriction
-func (c *AllowedIPsCalculator) intersectCIDRLists(requested, permitted, denied []string) ([]string, bool, string) {
-	var calculatedIPs []string
-	wasRestricted := false
+func (c *AllowedIPsCalculator) intersectCIDRLists(requested, permitted, denied []string) (calculatedIPs []string, wasRestricted bool, reason string) {
 	var restrictionReasons []string
 
 	// Check if user requested full access (0.0.0.0/0 or ::/0)
@@ -201,7 +199,6 @@ func (c *AllowedIPsCalculator) intersectCIDRLists(requested, permitted, denied [
 		}
 	}
 
-	reason := ""
 	if wasRestricted && len(restrictionReasons) > 0 {
 		reason = strings.Join(restrictionReasons, "; ")
 	}
