@@ -456,16 +456,18 @@
 - [ ] Implement per-interface kill switch configuration
 
 #### Testing
-- [ ] Write unit tests for kill switch API endpoints
-- [ ] Write unit tests for whitelist management
+- [x] Write unit tests for kill switch API endpoints - COMPLETED (v0.7.1.48)
+- [x] Write unit tests for whitelist management - COMPLETED (v0.7.1.48)
 
-**Status:** In Progress (Backend API completed, integration and testing pending)
+**Status:** In Progress (Backend API + Unit Tests completed, agent integration pending)
 **Priority:** HIGH (Privacy Feature)
 **Dependencies:** Phase 1-5
 **Files Created:**
 - `/cmd/gateway/kill_switch_entity.go` (NEW - 311 lines) - Domain entity with validation
 - `/cmd/gateway/kill_switch_repository.go` (NEW - 312 lines) - Database operations
 - `/cmd/gateway/kill_switch_api.go` (NEW - 721 lines) - 11 REST API endpoints
+- `/cmd/gateway/kill_switch_api_test.go` (NEW - 447 lines) - 10 comprehensive unit tests
+- `/cmd/gateway/kill_switch_whitelist_test.go` (NEW - 395 lines) - 8 whitelist/blacklist tests
 - `/cmd/gateway/command_entity.go` (MODIFIED) - Added 3 kill switch command types
 - `/cmd/gateway/gateway_core.go` (MODIFIED) - Registered kill switch routes
 - `/database/migrations/043_create_kill_switch_config_table.sql` (NEW - 317 lines)
