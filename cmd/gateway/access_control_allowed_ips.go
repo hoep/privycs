@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"time"
 
+	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
 	"github.com/lib/pq"
 )
 
@@ -15,21 +15,6 @@ import (
 // ============================================================================
 // This file contains methods for calculating permitted and denied networks
 // for WireGuard AllowedIPs enforcement via AllowedIPsCalculator
-
-// NetworkPermission represents a network access permission for a user
-// Used by AllowedIPsCalculator to determine permitted WireGuard AllowedIPs
-type NetworkPermission struct {
-	NetworkID        string
-	NetworkName      string
-	NetworkCIDR      string
-	AccessType       string
-	AllowedProtocols []string
-	AllowedPorts     []int
-	DeniedPorts      []int
-	Priority         int
-	StartsAt         *time.Time
-	ExpiresAt        *time.Time
-}
 
 // GetUserPermittedNetworks returns all networks a user has access to
 // This is used by AllowedIPsCalculator to enforce Access Control at WireGuard level
@@ -41,7 +26,7 @@ type NetworkPermission struct {
 //  4. Get unified matrix grants (access_control_matrix) - ALLOW only
 //  5. Get unified matrix network group grants - ALLOW only
 //  6. Return unique list of networks with access metadata
-func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, userID string) ([]NetworkPermission, error) {
+func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, userID string) ([]usecases.NetworkPermission, error) {
 	query := `
 		WITH user_groups AS (
 			-- Get all groups user is member of
@@ -179,9 +164,9 @@ func (r *AccessControlRepository) GetUserPermittedNetworks(ctx context.Context, 
 		}
 	}()
 
-	var permissions []NetworkPermission
+	var permissions []usecases.NetworkPermission
 	for rows.Next() {
-		var perm NetworkPermission
+		var perm usecases.NetworkPermission
 		var allowedProtocols, allowedPorts, deniedPorts interface{}
 		var startsAt, expiresAt sql.NullTime
 

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
 
+	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
 	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
 	"github.com/hoep/privycs/internal/vpn-service/infrastructure/config"
 )
@@ -89,13 +91,54 @@ func (g *Gateway) generateConfigWithGenerator(req InterfaceCreateRequest) (strin
 		return "", fmt.Errorf("failed to generate interface config: %w", err)
 	}
 
-	// Add peers to config
+	// Add peers to config with Access Control enforcement
 	if len(req.Peers) > 0 {
+		// Initialize AllowedIPs calculator with access control repository
+		accessRepo := NewAccessControlRepository(g.dbManager.connectionPool.GetDB())
+		calculator := usecases.NewAllowedIPsCalculator(accessRepo)
+
 		for _, peer := range req.Peers {
+			// Determine peer owner for access control
+			// If OwnerUserID not provided, use creator's user ID (from request context)
+			ownerUserID := peer.OwnerUserID
+			if ownerUserID == "" {
+				// TODO: Get from request context when available
+				// For now, allow admins to create peers without ownership restriction
+				log.Printf("WARNING: Peer %s has no OwnerUserID, skipping access control enforcement", peer.PeerName)
+			}
+
+			// Enforce Access Control if we have an owner
+			enforcedAllowedIPs := peer.AllowedIPs
+			if ownerUserID != "" {
+				// Calculate enforced AllowedIPs based on user's permissions
+				ctx := context.Background() // TODO: Pass actual request context when available
+				result, err := calculator.CalculateAllowedIPsForPeer(
+					ctx,
+					ownerUserID,
+					peer.AllowedIPs,
+				)
+				if err != nil {
+					log.Printf("ERROR: Access control enforcement failed for peer %s (owner: %s): %v",
+						peer.PeerName, ownerUserID, err)
+					return "", fmt.Errorf("access control check failed for peer %s: %w", peer.PeerName, err)
+				}
+
+				enforcedAllowedIPs = result.CalculatedIPs
+
+				// Log restriction if AllowedIPs were modified
+				if result.WasRestricted {
+					log.Printf("INFO: Peer %s AllowedIPs restricted by access control: %s -> %s (Reason: %s)",
+						peer.PeerName,
+						strings.Join(peer.AllowedIPs, ", "),
+						strings.Join(enforcedAllowedIPs, ", "),
+						result.RestrictionReason)
+				}
+			}
+
 			wgPeer := config.WireGuardPeer{
 				PublicKey:           peer.PublicKey,
 				PresharedKey:        peer.PresharedKey,
-				AllowedIPs:          peer.AllowedIPs,
+				AllowedIPs:          enforcedAllowedIPs, // Use enforced IPs instead of requested
 				Endpoint:            peer.Endpoint,
 				PersistentKeepalive: "",
 			}

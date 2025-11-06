@@ -97,4 +97,5 @@ type PeerCreateRequest struct {
 	AllowedIPs          []string `json:"allowed_ips"`
 	PersistentKeepalive *int     `json:"persistent_keepalive,omitempty"`
 	PeerType            string   `json:"peer_type,omitempty"`
+	OwnerUserID         string   `json:"owner_user_id,omitempty"` // NEW: Owner of this peer for access control
 }
