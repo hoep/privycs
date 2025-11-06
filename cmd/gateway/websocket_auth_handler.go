@@ -71,6 +71,15 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 			// Trigger routing sync after successful authentication
 			time.Sleep(50 * time.Millisecond)
 			g.sendRoutingSyncToAgent(agent)
+
+			// NEW: Sync WireGuard AllowedIPs with route assignments (Task 5.5.2)
+			// This ensures WireGuard peers have the correct AllowedIPs for all assigned routes
+			time.Sleep(50 * time.Millisecond)
+			if err := g.syncWireGuardAllowedIPsForAgent(agent.ID); err != nil {
+				logger.Warning("Failed to sync WireGuard AllowedIPs for agent %s: %v", agent.ID, err)
+			} else {
+				logger.Info("Successfully synced WireGuard AllowedIPs for agent %s", agent.ID)
+			}
 		}()
 	}
 }
