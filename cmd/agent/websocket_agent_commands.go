@@ -91,6 +91,12 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.suricataCheckRulesetUpdate(args)
 	case "suricata_update_rules":
 		return w.suricataUpdateRules(args)
+	case "killswitch.enable":
+		return w.handleKillSwitchEnable(args)
+	case "killswitch.disable":
+		return w.handleKillSwitchDisable(args)
+	case "killswitch.update":
+		return w.handleKillSwitchUpdate(args)
 	default:
 		return &CommandResult{
 			Success: false,
