@@ -31,10 +31,10 @@ type Network struct {
 
 // PeerInfo contains peer information needed for firewall rules
 type PeerInfo struct {
-	ID       string
-	VPNIPv4  string
-	VPNIPv6  string
-	UserID   string
+	ID        string
+	VPNIPv4   string
+	VPNIPv6   string
+	UserID    string
 	PublicKey string
 }
 

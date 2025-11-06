@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"strings"
@@ -12,6 +13,15 @@ import (
 // with Role+Mode awareness for all 9 combinations
 type InterfaceConfigGenerator struct {
 	externalInterfaceDetector ExternalInterfaceDetector
+	firewallGenerator         *FirewallRuleGenerator
+}
+
+// PeerAccessInfo contains peer and access control information for firewall rules
+type PeerAccessInfo struct {
+	Peer               *PeerInfo
+	DeniedNetworks     []Network
+	AccessRestrictions []AccessRestriction
+	NetworkMap         map[string]Network
 }
 
 // ExternalInterfaceDetector defines interface for detecting external network interface
@@ -27,28 +37,33 @@ func NewInterfaceConfigGenerator(detector ExternalInterfaceDetector) *InterfaceC
 	}
 	return &InterfaceConfigGenerator{
 		externalInterfaceDetector: detector,
+		firewallGenerator:         NewFirewallRuleGenerator(),
 	}
 }
 
 // GenerateInterfaceConfig generates complete WireGuard interface configuration
 // with Role+Mode aware PostUp/PostDown commands
-func (g *InterfaceConfigGenerator) GenerateInterfaceConfig(iface *entities.VPNInterface) (*WireGuardConfig, error) {
+// validateInterfaceBasics performs basic validation on interface parameters
+func (g *InterfaceConfigGenerator) validateInterfaceBasics(iface *entities.VPNInterface) error {
 	if iface == nil {
-		return nil, fmt.Errorf("interface cannot be nil")
+		return fmt.Errorf("interface cannot be nil")
 	}
-
 	if err := entities.ValidateInterfaceRole(iface.Role); err != nil {
-		return nil, fmt.Errorf("invalid interface role: %w", err)
+		return fmt.Errorf("invalid interface role: %w", err)
 	}
-
 	if err := entities.ValidateInterfaceMode(iface.Mode); err != nil {
-		return nil, fmt.Errorf("invalid interface mode: %w", err)
+		return fmt.Errorf("invalid interface mode: %w", err)
 	}
-
-	// Validate Role×Mode combination
 	hasEndpoints := false // Will be determined by peers
 	if err := entities.ValidateRoleModeCombination(iface.Role, iface.Mode, iface.Config.ListenPort, hasEndpoints); err != nil {
-		return nil, fmt.Errorf("invalid Role×Mode combination: %w", err)
+		return fmt.Errorf("invalid Role×Mode combination: %w", err)
+	}
+	return nil
+}
+
+func (g *InterfaceConfigGenerator) GenerateInterfaceConfig(iface *entities.VPNInterface) (*WireGuardConfig, error) {
+	if err := g.validateInterfaceBasics(iface); err != nil {
+		return nil, err
 	}
 
 	config := &WireGuardConfig{
@@ -327,76 +342,175 @@ func (g *InterfaceConfigGenerator) formatMTU(mtu int) string {
 }
 
 // GenerateWireGuardConfig generates the complete WireGuard configuration file content
-func (g *InterfaceConfigGenerator) GenerateWireGuardConfig(config *WireGuardConfig) string {
-	var result strings.Builder
-
-	// Write [Interface] section
+// writeInterfaceSection writes the [Interface] section of WireGuard config
+func (g *InterfaceConfigGenerator) writeInterfaceSection(result *strings.Builder, iface WireGuardInterface) {
 	result.WriteString("[Interface]\n")
-	if config.Interface.PrivateKey != "" {
-		result.WriteString(fmt.Sprintf("PrivateKey = %s\n", config.Interface.PrivateKey))
+	if iface.PrivateKey != "" {
+		result.WriteString(fmt.Sprintf("PrivateKey = %s\n", iface.PrivateKey))
 	}
-
-	for _, addr := range config.Interface.Address {
+	for _, addr := range iface.Address {
 		result.WriteString(fmt.Sprintf("Address = %s\n", addr))
 	}
-
-	if config.Interface.ListenPort != "" {
-		result.WriteString(fmt.Sprintf("ListenPort = %s\n", config.Interface.ListenPort))
+	if iface.ListenPort != "" {
+		result.WriteString(fmt.Sprintf("ListenPort = %s\n", iface.ListenPort))
 	}
-
-	for _, dns := range config.Interface.DNS {
+	for _, dns := range iface.DNS {
 		result.WriteString(fmt.Sprintf("DNS = %s\n", dns))
 	}
-
-	if config.Interface.MTU != "" {
-		result.WriteString(fmt.Sprintf("MTU = %s\n", config.Interface.MTU))
+	if iface.MTU != "" {
+		result.WriteString(fmt.Sprintf("MTU = %s\n", iface.MTU))
 	}
-
-	if config.Interface.Table != "" {
-		result.WriteString(fmt.Sprintf("Table = %s\n", config.Interface.Table))
+	if iface.Table != "" {
+		result.WriteString(fmt.Sprintf("Table = %s\n", iface.Table))
 	}
-
-	// Write PreUp commands
-	for _, cmd := range config.Interface.PreUp {
+	for _, cmd := range iface.PreUp {
 		result.WriteString(fmt.Sprintf("PreUp = %s\n", cmd))
 	}
-
-	// Write PostUp commands
-	for _, cmd := range config.Interface.PostUp {
+	for _, cmd := range iface.PostUp {
 		result.WriteString(fmt.Sprintf("PostUp = %s\n", cmd))
 	}
-
-	// Write PreDown commands
-	for _, cmd := range config.Interface.PreDown {
+	for _, cmd := range iface.PreDown {
 		result.WriteString(fmt.Sprintf("PreDown = %s\n", cmd))
 	}
-
-	// Write PostDown commands
-	for _, cmd := range config.Interface.PostDown {
+	for _, cmd := range iface.PostDown {
 		result.WriteString(fmt.Sprintf("PostDown = %s\n", cmd))
 	}
+}
 
-	// Write [Peer] sections
+// writePeerSection writes a single [Peer] section of WireGuard config
+func (g *InterfaceConfigGenerator) writePeerSection(result *strings.Builder, peer WireGuardPeer) {
+	result.WriteString("\n[Peer]\n")
+	result.WriteString(fmt.Sprintf("PublicKey = %s\n", peer.PublicKey))
+	if peer.PresharedKey != "" {
+		result.WriteString(fmt.Sprintf("PresharedKey = %s\n", peer.PresharedKey))
+	}
+	if len(peer.AllowedIPs) > 0 {
+		result.WriteString(fmt.Sprintf("AllowedIPs = %s\n", strings.Join(peer.AllowedIPs, ", ")))
+	}
+	if peer.Endpoint != "" {
+		result.WriteString(fmt.Sprintf("Endpoint = %s\n", peer.Endpoint))
+	}
+	if peer.PersistentKeepalive != "" && peer.PersistentKeepalive != "0" {
+		result.WriteString(fmt.Sprintf("PersistentKeepalive = %s\n", peer.PersistentKeepalive))
+	}
+}
+
+func (g *InterfaceConfigGenerator) GenerateWireGuardConfig(config *WireGuardConfig) string {
+	var result strings.Builder
+	g.writeInterfaceSection(&result, config.Interface)
 	for _, peer := range config.Peers {
-		result.WriteString("\n[Peer]\n")
-		result.WriteString(fmt.Sprintf("PublicKey = %s\n", peer.PublicKey))
+		g.writePeerSection(&result, peer)
+	}
+	return result.String()
+}
 
-		if peer.PresharedKey != "" {
-			result.WriteString(fmt.Sprintf("PresharedKey = %s\n", peer.PresharedKey))
-		}
+// ============================================================================
+// FIREWALL INTEGRATION (Task 5.5.3 Day 2)
+// ============================================================================
 
-		if len(peer.AllowedIPs) > 0 {
-			result.WriteString(fmt.Sprintf("AllowedIPs = %s\n", strings.Join(peer.AllowedIPs, ", ")))
-		}
-
-		if peer.Endpoint != "" {
-			result.WriteString(fmt.Sprintf("Endpoint = %s\n", peer.Endpoint))
-		}
-
-		if peer.PersistentKeepalive != "" && peer.PersistentKeepalive != "0" {
-			result.WriteString(fmt.Sprintf("PersistentKeepalive = %s\n", peer.PersistentKeepalive))
-		}
+// GeneratePostUpWithFirewall generates PostUp commands with integrated firewall rules
+// This provides Defense-in-Depth security by adding iptables DENY/REJECT rules
+//
+// Parameters:
+//   - ctx: Context for cancellation
+//   - iface: VPN interface configuration
+//   - peerAccessInfo: List of peer access information for firewall rules
+//
+// Returns:
+//   - []string: Complete PostUp commands with firewall rules properly ordered
+//   - error: If generation fails
+//
+// Rule ordering:
+//  1. sysctl (IP forwarding enablement)
+//  2. DENY rules (highest priority, inserted at position 1)
+//  3. Protocol restriction rules (ACCEPT + conditional REJECT)
+//  4. General FORWARD rules (broader ACCEPT)
+//  5. NAT rules (POSTROUTING, MASQUERADE)
+func (g *InterfaceConfigGenerator) GeneratePostUpWithFirewall(ctx context.Context, iface *entities.VPNInterface, peerAccessInfo []PeerAccessInfo) ([]string, error) {
+	// Generate base PostUp commands (without firewall rules)
+	basePostUp, err := g.GeneratePostUp(iface)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate base PostUp: %w", err)
 	}
 
-	return result.String()
+	// Generate firewall rules for all peers
+	var allDenyRules []string
+	var allProtocolRules []string
+
+	for _, peerInfo := range peerAccessInfo {
+		if peerInfo.Peer == nil {
+			continue
+		}
+
+		// Generate DENY rules for this peer
+		denyRules := g.firewallGenerator.GenerateDenyRules(peerInfo.Peer, peerInfo.DeniedNetworks)
+		allDenyRules = append(allDenyRules, denyRules...)
+
+		// Generate protocol restriction rules for this peer
+		protocolRules := g.firewallGenerator.GenerateProtocolRestrictionRules(
+			peerInfo.Peer,
+			peerInfo.AccessRestrictions,
+			peerInfo.NetworkMap,
+		)
+		allProtocolRules = append(allProtocolRules, protocolRules...)
+	}
+
+	// Integrate firewall rules with base PostUp commands
+	integratedCommands := g.firewallGenerator.IntegrateWithPostUp(basePostUp, allDenyRules, allProtocolRules)
+
+	return integratedCommands, nil
+}
+
+// GeneratePostDownWithFirewall generates PostDown commands with firewall cleanup
+// This ensures all firewall rules are removed when the interface goes down
+//
+// Parameters:
+//   - ctx: Context for cancellation
+//   - iface: VPN interface configuration
+//   - peerAccessInfo: List of peer access information for firewall cleanup
+//
+// Returns:
+//   - []string: Complete PostDown commands with firewall cleanup
+//   - error: If generation fails
+func (g *InterfaceConfigGenerator) GeneratePostDownWithFirewall(ctx context.Context, iface *entities.VPNInterface, peerAccessInfo []PeerAccessInfo) ([]string, error) {
+	// Generate base PostDown commands
+	basePostDown, err := g.GeneratePostDown(iface)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate base PostDown: %w", err)
+	}
+
+	// Generate firewall cleanup rules for all peers
+	var cleanupCommands []string
+
+	for _, peerInfo := range peerAccessInfo {
+		if peerInfo.Peer == nil {
+			continue
+		}
+
+		// Generate cleanup rules for this peer
+		cleanup := g.firewallGenerator.GeneratePostDownCleanup(
+			peerInfo.Peer,
+			peerInfo.DeniedNetworks,
+			peerInfo.AccessRestrictions,
+			peerInfo.NetworkMap,
+		)
+		cleanupCommands = append(cleanupCommands, cleanup...)
+	}
+
+	// Combine base PostDown with firewall cleanup
+	allCommands := append(cleanupCommands, basePostDown...)
+
+	return allCommands, nil
+}
+
+// ValidateFirewallIntegration validates that firewall rules are correctly integrated
+// This performs safety checks before deploying configuration
+//
+// Parameters:
+//   - postUpCommands: PostUp commands to validate
+//
+// Returns:
+//   - []error: List of validation errors (empty if valid)
+func (g *InterfaceConfigGenerator) ValidateFirewallIntegration(postUpCommands []string) []error {
+	return g.firewallGenerator.ValidateFirewallRules(postUpCommands)
 }
