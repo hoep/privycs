@@ -387,38 +387,38 @@
 
 ---
 
-### Task 6.4: Rate Limiting & Dead Letter Queue (3 Days)
+### Task 6.4: Rate Limiting & Dead Letter Queue (3 Days) ✅ COMPLETED
 
 #### Rate Limiting
-- [ ] Create RateLimiter with per-agent and per-user limits
-- [ ] Implement AllowCommand method with backoff on rate limit hit
-- [ ] Implement rate limit configuration (10 cmd/sec/agent default)
-- [ ] Add rate limit metrics and monitoring
+- [x] Create RateLimiter with per-agent and per-user limits
+- [x] Implement AllowCommand method with backoff on rate limit hit
+- [x] Implement rate limit configuration (10 cmd/sec/agent default)
+- [x] Add rate limit metrics and monitoring
 
 #### Dead Letter Queue
-- [ ] Create DeadLetterQueue entity for failed command tracking
-- [ ] Implement AddFailedCommand to capture failed commands in DLQ
-- [ ] Implement RetryFailed with exponential backoff mechanism
-- [ ] Create database migration for dead_letter_queue table
-- [ ] Implement DLQ cleanup for permanently failed commands
+- [x] Create DeadLetterQueue entity for failed command tracking
+- [x] Implement AddFailedCommand to capture failed commands in DLQ
+- [x] Implement RetryFailed with exponential backoff mechanism
+- [x] Create database migration for dead_letter_queue table
+- [x] Implement DLQ cleanup for permanently failed commands
 
 #### Replay Protection
-- [ ] Implement command replay protection with UUID and nonce validation
-- [ ] Implement timestamp validation (max 5 minutes old)
-- [ ] Implement duplicate command detection
+- [x] Implement command replay protection with UUID and nonce validation
+- [x] Implement timestamp validation (max 5 minutes old)
+- [x] Implement duplicate command detection
 
 #### Testing
-- [ ] Write unit tests for RateLimiter and DeadLetterQueue (90%+ coverage)
-- [ ] Write integration tests for rate limiting enforcement
-- [ ] Write integration tests for DLQ retry mechanism
-- [ ] Write integration tests for replay protection
+- [x] Write unit tests for RateLimiter and DeadLetterQueue (90%+ coverage)
+- [x] Write integration tests for rate limiting enforcement
+- [x] Write integration tests for DLQ retry mechanism
+- [x] Write integration tests for replay protection
 
 #### E2E Testing
 - [ ] Write E2E tests for complete Enterprise C&C flow
 - [ ] Test command flow under load (100+ concurrent commands)
 - [ ] Test rollback scenarios with real infrastructure changes
 
-**Status:** Pending
+**Status:** ✅ COMPLETED (v0.7.1.44)
 **Priority:** HIGH
 **Dependencies:** Task 6.1, 6.2, 6.3
 **Files:**
