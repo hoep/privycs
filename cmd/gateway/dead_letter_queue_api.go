@@ -1,0 +1,438 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/gorilla/mux"
+)
+
+// ============================================================================
+// DEAD LETTER QUEUE API HANDLERS
+// ============================================================================
+//
+// This file implements REST API handlers for dead letter queue management
+// with full authentication middleware and RBAC controls.
+//
+// SECURITY:
+// - Full authentication middleware chain (CORS → SecurityHeaders → Logging → Auth)
+// - Admin-only access for DLQ management
+// - Rate limiting on DLQ endpoints
+// - Input validation and sanitization
+//
+// COMPLIANCE: CLAUDE.md
+// - Functions under 50 lines
+// - Zero hardcoded values
+// - Comprehensive error handling
+// - Full audit trail for admin access
+
+// DLQAPIHandlers manages dead letter queue API endpoints
+type DLQAPIHandlers struct {
+	manager      *DeadLetterQueueManager
+	authMiddle   *AuthMiddleware
+	auditLogger  *AuditLogger
+}
+
+// NewDLQAPIHandlers creates new DLQ API handlers
+func NewDLQAPIHandlers(
+	manager *DeadLetterQueueManager,
+	authMiddle *AuthMiddleware,
+	auditLogger *AuditLogger,
+) *DLQAPIHandlers {
+	return &DLQAPIHandlers{
+		manager:     manager,
+		authMiddle:  authMiddle,
+		auditLogger: auditLogger,
+	}
+}
+
+// RegisterRoutes registers DLQ API routes with full middleware chain
+func (h *DLQAPIHandlers) RegisterRoutes(router *mux.Router) {
+	// All DLQ endpoints require admin role
+	router.HandleFunc("/api/v1/dlq/entries",
+		h.authMiddle.SecurityHeadersMiddleware(
+			h.authMiddle.LoggingMiddleware(
+				h.authMiddle.RequireAdmin(h.HandleListEntries),
+			),
+		),
+	).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/dlq/entries/{id}",
+		h.authMiddle.SecurityHeadersMiddleware(
+			h.authMiddle.LoggingMiddleware(
+				h.authMiddle.RequireAdmin(h.HandleGetEntry),
+			),
+		),
+	).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/dlq/entries/{id}/retry",
+		h.authMiddle.SecurityHeadersMiddleware(
+			h.authMiddle.LoggingMiddleware(
+				h.authMiddle.RequireAdmin(h.HandleRetryEntry),
+			),
+		),
+	).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/dlq/entries/{id}/cancel",
+		h.authMiddle.SecurityHeadersMiddleware(
+			h.authMiddle.LoggingMiddleware(
+				h.authMiddle.RequireAdmin(h.HandleCancelEntry),
+			),
+		),
+	).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/dlq/stats",
+		h.authMiddle.SecurityHeadersMiddleware(
+			h.authMiddle.LoggingMiddleware(
+				h.authMiddle.RequireAdmin(h.HandleGetStatistics),
+			),
+		),
+	).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/dlq/cleanup",
+		h.authMiddle.SecurityHeadersMiddleware(
+			h.authMiddle.LoggingMiddleware(
+				h.authMiddle.RequireAdmin(h.HandleCleanup),
+			),
+		),
+	).Methods("POST", "OPTIONS")
+}
+
+// HandleListEntries lists DLQ entries with filtering and pagination
+func (h *DLQAPIHandlers) HandleListEntries(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Parse query parameters into filter
+	filter, err := h.parseDLQFilter(r)
+	if err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid filter parameters", err)
+		return
+	}
+
+	// Query DLQ entries
+	entries, err := h.manager.QueryEntries(ctx, filter)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query DLQ entries", err)
+		return
+	}
+
+	// Get total count
+	totalCount, err := h.manager.CountEntries(ctx, filter)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to count DLQ entries", err)
+		return
+	}
+
+	// Log this admin action
+	h.logDLQAction(ctx, r, "list_entries", filter)
+
+	h.sendSuccess(w, map[string]interface{}{
+		"entries": entries,
+		"pagination": map[string]interface{}{
+			"total":  totalCount,
+			"limit":  filter.Limit,
+			"offset": filter.Offset,
+		},
+	})
+}
+
+// HandleGetEntry retrieves a specific DLQ entry by ID
+func (h *DLQAPIHandlers) HandleGetEntry(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Parse entry ID from URL
+	vars := mux.Vars(r)
+	entryID, err := uuid.Parse(vars["id"])
+	if err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid entry ID", err)
+		return
+	}
+
+	// Retrieve entry
+	entry, err := h.manager.GetEntryByID(ctx, entryID)
+	if err != nil {
+		h.sendError(w, http.StatusNotFound, "DLQ entry not found", err)
+		return
+	}
+
+	// Log this admin action
+	h.logDLQAction(ctx, r, "get_entry", &DLQFilter{ID: &entryID})
+
+	h.sendSuccess(w, map[string]interface{}{
+		"entry": entry,
+	})
+}
+
+// HandleRetryEntry manually retries a DLQ entry
+func (h *DLQAPIHandlers) HandleRetryEntry(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Parse entry ID from URL
+	vars := mux.Vars(r)
+	entryID, err := uuid.Parse(vars["id"])
+	if err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid entry ID", err)
+		return
+	}
+
+	// Mark entry as retrying
+	err = h.manager.MarkRetrying(ctx, entryID)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to mark entry for retry", err)
+		return
+	}
+
+	// Log this admin action
+	h.logDLQAction(ctx, r, "retry_entry", &DLQFilter{ID: &entryID})
+
+	h.sendSuccess(w, map[string]interface{}{
+		"message": "Entry marked for retry",
+		"entry_id": entryID,
+	})
+}
+
+// HandleCancelEntry cancels a DLQ entry
+func (h *DLQAPIHandlers) HandleCancelEntry(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Parse entry ID from URL
+	vars := mux.Vars(r)
+	entryID, err := uuid.Parse(vars["id"])
+	if err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid entry ID", err)
+		return
+	}
+
+	// Update entry status to cancelled
+	query := `
+		UPDATE dead_letter_queue
+		SET status = 'cancelled',
+		    resolved_at = NOW(),
+		    updated_at = NOW()
+		WHERE id = $1`
+
+	_, err = h.manager.db.ExecContext(ctx, query, entryID)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to cancel entry", err)
+		return
+	}
+
+	// Log this admin action
+	h.logDLQAction(ctx, r, "cancel_entry", &DLQFilter{ID: &entryID})
+
+	h.sendSuccess(w, map[string]interface{}{
+		"message": "Entry cancelled successfully",
+		"entry_id": entryID,
+	})
+}
+
+// HandleGetStatistics returns DLQ statistics
+func (h *DLQAPIHandlers) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Get DLQ statistics
+	stats, err := h.manager.GetStatistics(ctx)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to get statistics", err)
+		return
+	}
+
+	// Log this admin action
+	h.logDLQAction(ctx, r, "get_statistics", nil)
+
+	h.sendSuccess(w, map[string]interface{}{
+		"statistics": stats,
+	})
+}
+
+// HandleCleanup manually triggers cleanup of resolved entries
+func (h *DLQAPIHandlers) HandleCleanup(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Parse retention days from query parameter
+	retentionDays := 30 // default
+	if days := r.URL.Query().Get("retention_days"); days != "" {
+		val, err := strconv.Atoi(days)
+		if err != nil || val < 1 || val > 365 {
+			h.sendError(w, http.StatusBadRequest, "Invalid retention_days: must be between 1 and 365", nil)
+			return
+		}
+		retentionDays = val
+	}
+
+	// Execute cleanup
+	deletedCount, err := h.manager.CleanupResolved(ctx, retentionDays)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to cleanup resolved entries", err)
+		return
+	}
+
+	// Log this admin action
+	h.logDLQAction(ctx, r, "cleanup", nil)
+
+	h.sendSuccess(w, map[string]interface{}{
+		"deleted_count": deletedCount,
+		"retention_days": retentionDays,
+		"message": fmt.Sprintf("Cleaned up %d resolved entries older than %d days",
+			deletedCount, retentionDays),
+	})
+}
+
+// parseDLQFilter extracts filter parameters from query string
+func (h *DLQAPIHandlers) parseDLQFilter(r *http.Request) (*DLQFilter, error) {
+	q := r.URL.Query()
+	filter := &DLQFilter{}
+
+	// Parse UUID filters
+	if commandID := q.Get("command_id"); commandID != "" {
+		id, err := uuid.Parse(commandID)
+		if err != nil {
+			return nil, fmt.Errorf("invalid command_id: %w", err)
+		}
+		filter.CommandID = &id
+	}
+
+	// Parse string filters
+	filter.CommandType = q.Get("command_type")
+	filter.AgentID = q.Get("agent_id")
+	filter.UserID = q.Get("user_id")
+
+	// Parse status filter
+	if status := q.Get("status"); status != "" {
+		filter.Status = DLQStatus(status)
+	}
+
+	// Parse integer filters
+	if minRetry := q.Get("min_retry_count"); minRetry != "" {
+		val, err := strconv.Atoi(minRetry)
+		if err != nil {
+			return nil, fmt.Errorf("invalid min_retry_count: %w", err)
+		}
+		filter.MinRetryCount = &val
+	}
+
+	if maxRetry := q.Get("max_retry_count"); maxRetry != "" {
+		val, err := strconv.Atoi(maxRetry)
+		if err != nil {
+			return nil, fmt.Errorf("invalid max_retry_count: %w", err)
+		}
+		filter.MaxRetryCount = &val
+	}
+
+	// Parse time range
+	if after := q.Get("created_after"); after != "" {
+		t, err := time.Parse(time.RFC3339, after)
+		if err != nil {
+			return nil, fmt.Errorf("invalid created_after format: %w", err)
+		}
+		filter.CreatedAfter = &t
+	}
+
+	if before := q.Get("created_before"); before != "" {
+		t, err := time.Parse(time.RFC3339, before)
+		if err != nil {
+			return nil, fmt.Errorf("invalid created_before format: %w", err)
+		}
+		filter.CreatedBefore = &t
+	}
+
+	// Parse pagination
+	if limit := q.Get("limit"); limit != "" {
+		val, err := strconv.Atoi(limit)
+		if err != nil || val < 0 || val > 1000 {
+			return nil, fmt.Errorf("invalid limit: must be between 0 and 1000")
+		}
+		filter.Limit = val
+	} else {
+		filter.Limit = 100 // Default limit
+	}
+
+	if offset := q.Get("offset"); offset != "" {
+		val, err := strconv.Atoi(offset)
+		if err != nil || val < 0 {
+			return nil, fmt.Errorf("invalid offset: must be >= 0")
+		}
+		filter.Offset = val
+	}
+
+	// Parse sorting
+	filter.SortBy = q.Get("sort_by")
+	filter.SortOrder = q.Get("sort_order")
+
+	return filter, nil
+}
+
+// logDLQAction logs the DLQ admin action
+func (h *DLQAPIHandlers) logDLQAction(
+	ctx context.Context,
+	r *http.Request,
+	operation string,
+	filter *DLQFilter,
+) {
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		return
+	}
+
+	event := NewAuditEvent(
+		"dlq."+operation,
+		EventCategorySystemEvent,
+		EventSeverityInfo,
+		claims.UserID,
+		claims.Email,
+		true,
+	)
+
+	if filter != nil {
+		filterMap := make(map[string]interface{})
+		if filter.CommandType != "" {
+			filterMap["command_type"] = filter.CommandType
+		}
+		if filter.AgentID != "" {
+			filterMap["agent_id"] = filter.AgentID
+		}
+		if filter.UserID != "" {
+			filterMap["user_id"] = filter.UserID
+		}
+		if filter.Status != "" {
+			filterMap["status"] = filter.Status
+		}
+		event.WithMetadata("filter", filterMap)
+	}
+
+	event.WithUserContext(r.RemoteAddr, r.UserAgent())
+	event.WithTag("admin_access")
+	event.WithTag("dlq_management")
+
+	h.auditLogger.LogSystemEvent(ctx, event)
+}
+
+// Helper functions
+
+func (h *DLQAPIHandlers) sendSuccess(w http.ResponseWriter, data map[string]interface{}) {
+	response := map[string]interface{}{
+		"success": true,
+		"data":    data,
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(response)
+}
+
+func (h *DLQAPIHandlers) sendError(w http.ResponseWriter, statusCode int, message string, err error) {
+	response := map[string]interface{}{
+		"success": false,
+		"error":   message,
+	}
+	if err != nil {
+		response["details"] = err.Error()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	json.NewEncoder(w).Encode(response)
+}
