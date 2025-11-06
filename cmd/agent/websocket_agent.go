@@ -25,6 +25,11 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	// Initialize whitelist file watcher for bidirectional sync
 	agent.whitelistFileWatcher = NewWhitelistFileWatcher(agent)
 
+	// Initialize Enterprise Command & Control handler (Task 6.1)
+	agent.commandHandler = NewCommandHandler(agent)
+	agent.startTime = time.Now()
+	log.Printf("[Agent] Command handler initialized for Enterprise C&C")
+
 	return agent
 }
 

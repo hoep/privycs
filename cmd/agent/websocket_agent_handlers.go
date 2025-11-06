@@ -22,8 +22,20 @@ func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
 
 // handleCommand handles command from gateway
 func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
-	// log.Printf("Received command from gateway: %v", msg.Data)
+	// Check if this is an Enterprise C&C command (has command_id)
+	if commandID, ok := msg.Data["command_id"].(string); ok && commandID != "" {
+		// Enterprise C&C command - use new CommandHandler
+		if w.commandHandler != nil {
+			if err := w.commandHandler.HandleCommandMessage(msg.Data); err != nil {
+				log.Printf("[ERROR] Failed to handle Enterprise C&C command: %v", err)
+			}
+		} else {
+			log.Printf("[ERROR] CommandHandler not initialized for Enterprise C&C")
+		}
+		return
+	}
 
+	// Legacy command handling (backward compatibility)
 	command, _ := msg.Data["command"].(string)
 
 	// Check if args are nested under "arguments" key or directly in Data

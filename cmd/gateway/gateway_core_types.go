@@ -81,6 +81,8 @@ type Gateway struct {
 	firewallGenerator *FirewallRuleGenerator
 	// System agent management (local/hybrid deployment support)
 	systemAgentManager *SystemAgentManager
+	// Enterprise Command & Control (Task 6.1)
+	commandTracker *CommandTracker
 }
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response

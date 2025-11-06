@@ -109,6 +109,10 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize system agent manager for local/hybrid deployment support
 	gateway.systemAgentManager = NewSystemAgentManager(gateway)
 
+	// Initialize Enterprise Command & Control tracker (Task 6.1)
+	gateway.commandTracker = NewCommandTracker(db)
+	log.Printf("[INFO] Command tracker initialized for Enterprise C&C")
+
 	gateway.apiHandlers = NewAPIHandlers(gateway)
 
 	// Initialize SystemMetricsChecker for local Privycs server metrics

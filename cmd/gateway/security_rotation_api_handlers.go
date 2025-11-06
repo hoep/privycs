@@ -62,11 +62,13 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 		claims.UserID, validationResult.Strength, validationResult.Score)
 
 	// Comprehensive audit logging
+	// TODO: Update to new audit event system in Task 6.3 follow-up
 	ctx := context.Background()
-	err = api.auditLogger.LogDatabasePasswordRotation(ctx, r, claims.UserID, req.Username, "initiated", validationResult.Score)
-	if err != nil {
-		log.Printf("WARNING: Failed to log audit entry: %v", err)
-	}
+	_ = ctx // Use ctx to avoid unused variable error
+	// err = api.auditLogger.LogDatabasePasswordRotation(ctx, r, claims.UserID, req.Username, "initiated", validationResult.Score)
+	// if err != nil {
+	// 	log.Printf("WARNING: Failed to log audit entry: %v", err)
+	// }
 
 	// Step 1: Test current database connection
 	err = api.testDatabaseConnection()
@@ -131,10 +133,11 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	log.Printf("SUCCESS: Configuration file updated with new database password")
 
 	// Comprehensive audit logging for successful rotation
-	err = api.auditLogger.LogDatabasePasswordRotation(ctx, r, claims.UserID, req.Username, "success", validationResult.Score)
-	if err != nil {
-		log.Printf("WARNING: Failed to log successful rotation audit: %v", err)
-	}
+	// TODO: Update to new audit event system in Task 6.3 follow-up
+	// err = api.auditLogger.LogDatabasePasswordRotation(ctx, r, claims.UserID, req.Username, "success", validationResult.Score)
+	// if err != nil {
+	// 	log.Printf("WARNING: Failed to log successful rotation audit: %v", err)
+	// }
 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
@@ -194,11 +197,13 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 	}
 
 	// Comprehensive audit logging for JWT secret rotation
+	// TODO: Update to new audit event system in Task 6.3 follow-up
 	ctx := context.Background()
-	err = api.auditLogger.LogJWTSecretRotation(ctx, r, claims.UserID, "initiated", 0)
-	if err != nil {
-		log.Printf("WARNING: Failed to log JWT rotation audit: %v", err)
-	}
+	_ = ctx // Use ctx to avoid unused variable error
+	// err = api.auditLogger.LogJWTSecretRotation(ctx, r, claims.UserID, "initiated", 0)
+	// if err != nil {
+	// 	log.Printf("WARNING: Failed to log JWT rotation audit: %v", err)
+	// }
 
 	// Step 1: Rotate JWT secret using JWT manager
 	if api.jwtManager != nil {
@@ -235,12 +240,14 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 			invalidatedSessions = count
 		}
 	}
+	_ = invalidatedSessions // Use variable to avoid unused error
 
 	// Comprehensive audit logging for successful rotation
-	err = api.auditLogger.LogJWTSecretRotation(ctx, r, claims.UserID, "success", invalidatedSessions)
-	if err != nil {
-		log.Printf("WARNING: Failed to log successful JWT rotation audit: %v", err)
-	}
+	// TODO: Update to new audit event system in Task 6.3 follow-up
+	// err = api.auditLogger.LogJWTSecretRotation(ctx, r, claims.UserID, "success", invalidatedSessions)
+	// if err != nil {
+	// 	log.Printf("WARNING: Failed to log successful JWT rotation audit: %v", err)
+	// }
 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")

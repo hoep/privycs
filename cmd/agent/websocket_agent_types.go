@@ -27,6 +27,8 @@ type WebSocketAgent struct {
 	crowdsecReporter           *CrowdSecReporter          // CrowdSec metrics reporter (set after initialization)
 	securityMetricsCollector   *SecurityMetricsCollector  // Security metrics collector (set after initialization)
 	whitelistFileWatcher       *WhitelistFileWatcher      // Whitelist file watcher for bidirectional sync
+	commandHandler             *CommandHandler            // Enterprise Command & Control handler (Task 6.1)
+	startTime                  time.Time                  // Agent start time for uptime tracking
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime

@@ -14,6 +14,6 @@ func NewSecurityRotationAPI(db *sql.DB, gateway *Gateway, connectionPool *Connec
 		jwtManager:        jwtManager,
 		rateLimiter:       NewRateLimiter(100, time.Hour),
 		securityValidator: NewSecurityValidator(),
-		auditLogger:       NewAuditLogger(func() *sql.DB { return connectionPool.GetDB() }, complianceDB),
+		auditLogger:       NewAuditLogger(db),
 	}
 }

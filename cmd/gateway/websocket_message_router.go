@@ -97,6 +97,18 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent detected manual whitelist file changes and sends update to Gateway
 		logger.Debug("Received whitelist_file_update from agent %s", agent.ID)
 		g.handleWhitelistFileUpdate(agent, msg)
+	case "command_ack":
+		// Agent acknowledged command receipt (Enterprise C&C)
+		logger.Debug("Received command_ack from agent %s", agent.ID)
+		g.handleCommandAcknowledgment(agent, msg)
+	case "command_start":
+		// Agent started command execution (Enterprise C&C)
+		logger.Debug("Received command_start from agent %s", agent.ID)
+		g.handleCommandStart(agent, msg)
+	case "command_complete":
+		// Agent completed command execution (Enterprise C&C)
+		logger.Debug("Received command_complete from agent %s", agent.ID)
+		g.handleCommandComplete(agent, msg)
 	default:
 		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}
