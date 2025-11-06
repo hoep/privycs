@@ -339,9 +339,17 @@ func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
 	// and JWTManager only for OAuth tokens
 
 	// DEBUG: Log token validation attempt
+	prefixLen := 10
+	if len(tokenString) < prefixLen {
+		prefixLen = len(tokenString)
+	}
+	suffixStart := len(tokenString) - 10
+	if suffixStart < 0 {
+		suffixStart = 0
+	}
 	log.Printf("DEBUG: ValidateAuthToken called with token: %s...%s (length: %d)",
-		tokenString[:min(10, len(tokenString))],
-		tokenString[max(0, len(tokenString)-10):],
+		tokenString[:prefixLen],
+		tokenString[suffixStart:],
 		len(tokenString))
 
 	// Check if this is an agent token (simple string-based validation)

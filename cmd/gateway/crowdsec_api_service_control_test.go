@@ -48,8 +48,8 @@ func (t *testAgentConnection) getMessages() []GatewayMessage {
 // HELPER FUNCTIONS
 // ============================================================================
 
-// createTestGateway creates a Gateway instance for testing
-func createTestGateway() *Gateway {
+// createCrowdSecTestGateway creates a Gateway instance for testing
+func createCrowdSecTestGateway() *Gateway {
 	return &Gateway{
 		agents:      make(map[string]*AgentConnection),
 		agentsMutex: sync.RWMutex{},
@@ -128,7 +128,7 @@ func clearTestAgentRegistry() {
 // ============================================================================
 
 func TestHandleCrowdSecServiceStart_AgentNotFound(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, err := createHTTPRequest("POST", "/api/v1/agents/nonexistent/crowdsec/service/start", "nonexistent", nil)
 	if err != nil {
@@ -157,7 +157,7 @@ func TestHandleCrowdSecServiceStart_AgentNotFound(t *testing.T) {
 }
 
 func TestHandleCrowdSecServiceStart_ResponseFormat(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, err := createHTTPRequest("POST", "/api/v1/agents/test/crowdsec/service/start", "test", nil)
 	if err != nil {
@@ -193,7 +193,7 @@ func TestHandleCrowdSecServiceStart_ResponseFormat(t *testing.T) {
 // ============================================================================
 
 func TestHandleCrowdSecServiceStop_AgentNotFound(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, err := createHTTPRequest("POST", "/api/v1/agents/nonexistent/crowdsec/service/stop", "nonexistent", nil)
 	if err != nil {
@@ -212,7 +212,7 @@ func TestHandleCrowdSecServiceStop_AgentNotFound(t *testing.T) {
 }
 
 func TestHandleCrowdSecServiceStop_ResponseFormat(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, _ := createHTTPRequest("POST", "/api/v1/agents/test/crowdsec/service/stop", "test", nil)
 	rr := httptest.NewRecorder()
@@ -229,7 +229,7 @@ func TestHandleCrowdSecServiceStop_ResponseFormat(t *testing.T) {
 // ============================================================================
 
 func TestHandleCrowdSecServiceRestart_AgentNotFound(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, err := createHTTPRequest("POST", "/api/v1/agents/missing/crowdsec/service/restart", "missing", nil)
 	if err != nil {
@@ -252,7 +252,7 @@ func TestHandleCrowdSecServiceRestart_AgentNotFound(t *testing.T) {
 }
 
 func TestHandleCrowdSecServiceRestart_ResponseFormat(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, _ := createHTTPRequest("POST", "/api/v1/agents/test/crowdsec/service/restart", "test", nil)
 	rr := httptest.NewRecorder()
@@ -274,7 +274,7 @@ func TestHandleCrowdSecServiceRestart_ResponseFormat(t *testing.T) {
 // ============================================================================
 
 func TestHandleCrowdSecServiceEnable_AgentNotFound(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, _ := createHTTPRequest("POST", "/api/v1/agents/none/crowdsec/service/enable", "none", nil)
 	rr := httptest.NewRecorder()
@@ -290,7 +290,7 @@ func TestHandleCrowdSecServiceEnable_AgentNotFound(t *testing.T) {
 }
 
 func TestHandleCrowdSecServiceEnable_ResponseFormat(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, _ := createHTTPRequest("POST", "/api/v1/agents/test/crowdsec/service/enable", "test", nil)
 	rr := httptest.NewRecorder()
@@ -307,7 +307,7 @@ func TestHandleCrowdSecServiceEnable_ResponseFormat(t *testing.T) {
 // ============================================================================
 
 func TestHandleCrowdSecServiceDisable_AgentNotFound(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, _ := createHTTPRequest("POST", "/api/v1/agents/none/crowdsec/service/disable", "none", nil)
 	rr := httptest.NewRecorder()
@@ -323,7 +323,7 @@ func TestHandleCrowdSecServiceDisable_AgentNotFound(t *testing.T) {
 }
 
 func TestHandleCrowdSecServiceDisable_ResponseFormat(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, _ := createHTTPRequest("POST", "/api/v1/agents/test/crowdsec/service/disable", "test", nil)
 	rr := httptest.NewRecorder()
@@ -340,7 +340,7 @@ func TestHandleCrowdSecServiceDisable_ResponseFormat(t *testing.T) {
 // ============================================================================
 
 func TestHandleCrowdSecDeploy_ValidRequest(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	requestBody := map[string]interface{}{
 		"configure_ipset": true,
@@ -368,7 +368,7 @@ func TestHandleCrowdSecDeploy_ValidRequest(t *testing.T) {
 }
 
 func TestHandleCrowdSecDeploy_InvalidJSON(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	invalidJSON := []byte("invalid{json")
 	req, _ := createHTTPRequest("POST", "/api/v1/agents/test/crowdsec/deploy", "test", invalidJSON)
@@ -383,7 +383,7 @@ func TestHandleCrowdSecDeploy_InvalidJSON(t *testing.T) {
 }
 
 func TestHandleCrowdSecDeploy_EmptyBody(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	emptyBody := map[string]interface{}{}
 	body, _ := json.Marshal(emptyBody)
@@ -401,7 +401,7 @@ func TestHandleCrowdSecDeploy_EmptyBody(t *testing.T) {
 }
 
 func TestHandleCrowdSecDeploy_ConfigureIPSetFalse(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	requestBody := map[string]interface{}{
 		"configure_ipset": false,
@@ -422,7 +422,7 @@ func TestHandleCrowdSecDeploy_ConfigureIPSetFalse(t *testing.T) {
 }
 
 func TestHandleCrowdSecDeploy_ResponseContentType(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	body, _ := json.Marshal(map[string]interface{}{})
 	req, _ := createHTTPRequest("POST", "/api/v1/agents/test/crowdsec/deploy", "test", body)
@@ -441,7 +441,7 @@ func TestHandleCrowdSecDeploy_ResponseContentType(t *testing.T) {
 // ============================================================================
 
 func TestSendCrowdSecServiceCommand_AgentNotFound(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	success, message := gateway.sendCrowdSecServiceCommand("nonexistent-agent", "start")
 
@@ -459,7 +459,7 @@ func TestSendCrowdSecServiceCommand_AllActions(t *testing.T) {
 
 	for _, action := range actions {
 		t.Run("action_"+action, func(t *testing.T) {
-			gateway := createTestGateway()
+			gateway := createCrowdSecTestGateway()
 
 			success, message := gateway.sendCrowdSecServiceCommand("test-agent", action)
 
@@ -480,7 +480,7 @@ func TestSendCrowdSecServiceCommand_AllActions(t *testing.T) {
 }
 
 func TestSendCrowdSecServiceCommand_EmptyAction(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	success, message := gateway.sendCrowdSecServiceCommand("test-agent", "")
 
@@ -511,7 +511,7 @@ func TestAllHandlers_MuxVariables(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name+"_handler", func(t *testing.T) {
-			gateway := createTestGateway()
+			gateway := createCrowdSecTestGateway()
 
 			req, _ := createHTTPRequest("POST", "/test", "test-agent-123", nil)
 			rr := httptest.NewRecorder()
@@ -544,7 +544,7 @@ func TestAllHandlers_MuxVariables(t *testing.T) {
 // ============================================================================
 
 func TestConcurrentServiceCommands(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	var wg sync.WaitGroup
 	concurrentRequests := 50
@@ -579,7 +579,7 @@ func TestConcurrentServiceCommands(t *testing.T) {
 // ============================================================================
 
 func TestEdgeCases_EmptyAgentID(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, _ := createHTTPRequest("POST", "/test", "", nil)
 	rr := httptest.NewRecorder()
@@ -595,7 +595,7 @@ func TestEdgeCases_EmptyAgentID(t *testing.T) {
 }
 
 func TestEdgeCases_SpecialCharactersInAgentID(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	specialIDs := []string{"agent@123", "agent#456", "agent$789", "agent%abc"}
 
@@ -612,7 +612,7 @@ func TestEdgeCases_SpecialCharactersInAgentID(t *testing.T) {
 }
 
 func TestEdgeCases_VeryLongAgentID(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	longID := string(make([]byte, 1000))
 	for i := range longID {
@@ -635,7 +635,7 @@ func TestEdgeCases_VeryLongAgentID(t *testing.T) {
 // ============================================================================
 
 func TestResponseMessages_Consistency(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	actions := []string{"start", "stop", "restart", "enable", "disable"}
 
@@ -661,7 +661,7 @@ func TestResponseMessages_Consistency(t *testing.T) {
 // ============================================================================
 
 func TestGatewayInitialization(t *testing.T) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	if gateway.agents == nil {
 		t.Error("Expected agents map to be initialized")
@@ -677,7 +677,7 @@ func TestGatewayInitialization(t *testing.T) {
 // ============================================================================
 
 func BenchmarkSendCrowdSecServiceCommand(b *testing.B) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
@@ -686,7 +686,7 @@ func BenchmarkSendCrowdSecServiceCommand(b *testing.B) {
 }
 
 func BenchmarkHandleCrowdSecServiceStart(b *testing.B) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	req, _ := createHTTPRequest("POST", "/test", "bench-agent", nil)
 
@@ -698,7 +698,7 @@ func BenchmarkHandleCrowdSecServiceStart(b *testing.B) {
 }
 
 func BenchmarkConcurrentCommands(b *testing.B) {
-	gateway := createTestGateway()
+	gateway := createCrowdSecTestGateway()
 
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {

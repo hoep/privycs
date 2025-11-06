@@ -193,8 +193,8 @@ func TestMarkRollbackFailed(t *testing.T) {
 // TestCanRollback tests rollback capability check
 func TestCanRollback(t *testing.T) {
 	tests := []struct {
-		name       string
-		status     RollbackStatus
+		name        string
+		status      RollbackStatus
 		canRollback bool
 	}{
 		{"pending can rollback", RollbackStatusPending, true},
@@ -223,8 +223,8 @@ func TestCanRollback(t *testing.T) {
 	}
 }
 
-// TestIsTerminal tests terminal status detection
-func TestIsTerminal(t *testing.T) {
+// TestRollbackStatusIsTerminal tests rollback status terminal detection
+func TestRollbackStatusIsTerminal(t *testing.T) {
 	tests := []struct {
 		name       string
 		status     RollbackStatus
@@ -280,9 +280,9 @@ func TestGetAge(t *testing.T) {
 // TestSnapshotValidate tests validation logic
 func TestSnapshotValidate(t *testing.T) {
 	tests := []struct {
-		name    string
+		name     string
 		snapshot *ConfigSnapshot
-		wantErr bool
+		wantErr  bool
 	}{
 		{
 			name: "Valid snapshot",

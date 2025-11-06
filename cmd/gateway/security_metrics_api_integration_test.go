@@ -1,9 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -73,7 +71,7 @@ func TestSecurityMetricsAPIAuthenticationRequired(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Create test gateway with mock database
-			gateway := createTestGateway(t)
+			gateway := createSecurityMetricsTestGateway(t)
 			router := mux.NewRouter()
 			authMiddleware := NewAuthMiddleware(gateway)
 
@@ -97,7 +95,7 @@ func TestSecurityMetricsAPIAuthenticationRequired(t *testing.T) {
 
 // TestSecurityMetricsAPICORSHeaders verifies CORS headers are set correctly
 func TestSecurityMetricsAPICORSHeaders(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 	router := mux.NewRouter()
 	authMiddleware := NewAuthMiddleware(gateway)
 
@@ -251,7 +249,7 @@ func TestAdaptiveMetricsRequestStruct(t *testing.T) {
 
 // TestHandleGetLatestMetricsValidation tests input validation
 func TestHandleGetLatestMetricsValidation(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 
 	tests := []struct {
 		name       string
@@ -302,7 +300,7 @@ func TestHandleGetLatestMetricsValidation(t *testing.T) {
 
 // TestMiddlewareChainIntegration verifies complete middleware chain
 func TestMiddlewareChainIntegration(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 	router := mux.NewRouter()
 	authMiddleware := NewAuthMiddleware(gateway)
 
@@ -335,7 +333,7 @@ func TestMiddlewareChainIntegration(t *testing.T) {
 
 // TestBanStatisticsIntervalValidation tests interval parameter validation
 func TestBanStatisticsIntervalValidation(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 
 	tests := []struct {
 		name       string
@@ -403,8 +401,8 @@ func TestBanStatisticsIntervalValidation(t *testing.T) {
 	}
 }
 
-// createTestGateway creates a test Gateway instance with mock dependencies
-func createTestGateway(t *testing.T) *Gateway {
+// createSecurityMetricsTestGateway creates a test Gateway instance with mock dependencies
+func createSecurityMetricsTestGateway(t *testing.T) *Gateway {
 	t.Helper()
 
 	// Create mock database manager
@@ -420,7 +418,7 @@ func createTestGateway(t *testing.T) *Gateway {
 
 // TestShouldUseAdaptiveLogic tests adaptive table selection decision logic
 func TestShouldUseAdaptiveLogic(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 	ctx := context.Background()
 
 	tests := []struct {
@@ -497,7 +495,7 @@ func TestTimeRangeParamsStruct(t *testing.T) {
 
 // TestEndpointRegistrationCount verifies all endpoints are registered
 func TestEndpointRegistrationCount(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 	router := mux.NewRouter()
 	authMiddleware := NewAuthMiddleware(gateway)
 
@@ -526,7 +524,7 @@ func TestEndpointRegistrationCount(t *testing.T) {
 
 // TestConcurrentRequestHandling verifies thread safety
 func TestConcurrentRequestHandling(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 	router := mux.NewRouter()
 	authMiddleware := NewAuthMiddleware(gateway)
 
@@ -551,7 +549,7 @@ func TestConcurrentRequestHandling(t *testing.T) {
 
 // TestBanReleaseStatisticsParameterParsing tests release statistics parameters
 func TestBanReleaseStatisticsParameterParsing(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 
 	req := httptest.NewRequest("GET", "/api/v1/security-metrics/ban-release-statistics/test-agent?from=2024-01-01T00:00:00Z&to=2024-01-02T00:00:00Z&interval=day", nil)
 	w := httptest.NewRecorder()
@@ -568,7 +566,7 @@ func TestBanReleaseStatisticsParameterParsing(t *testing.T) {
 
 // TestSourceSpecificMetricsValidation tests source parameter validation
 func TestSourceSpecificMetricsValidation(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 
 	tests := []struct {
 		name       string
@@ -612,7 +610,7 @@ func TestSourceSpecificMetricsValidation(t *testing.T) {
 
 // TestMetricsHistoryAdaptiveParameter tests adaptive query parameter handling
 func TestMetricsHistoryAdaptiveParameter(t *testing.T) {
-	gateway := createTestGateway(t)
+	gateway := createSecurityMetricsTestGateway(t)
 
 	tests := []struct {
 		name          string

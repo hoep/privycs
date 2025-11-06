@@ -119,7 +119,7 @@ func TestValidateTimestampTooOld(t *testing.T) {
 
 	ctx := context.Background()
 	commandID := uuid.New()
-	timestamp := time.Now().Add(-10 * time.Minute)  // 10 minutes old
+	timestamp := time.Now().Add(-10 * time.Minute) // 10 minutes old
 
 	err := rp.ValidateCommand(ctx, commandID, "", timestamp)
 	assert.Error(t, err)
@@ -181,8 +181,8 @@ func TestCleanup(t *testing.T) {
 	assert.Equal(t, 0, metrics["tracked_commands"])
 }
 
-// TestGetMetrics tests metrics retrieval
-func TestGetMetrics(t *testing.T) {
+// TestReplayProtectionGetMetrics tests replay protection metrics retrieval
+func TestReplayProtectionGetMetrics(t *testing.T) {
 	rp := NewDefaultReplayProtection()
 	defer rp.Stop()
 
@@ -198,7 +198,7 @@ func TestGetMetrics(t *testing.T) {
 	metrics := rp.GetMetrics()
 	assert.Equal(t, 3, metrics["tracked_commands"])
 	assert.Equal(t, 3, metrics["tracked_nonces"])
-	assert.Equal(t, 600.0, metrics["max_age_seconds"]) // 10 minutes
+	assert.Equal(t, 600.0, metrics["max_age_seconds"])     // 10 minutes
 	assert.Equal(t, 300.0, metrics["timestamp_tolerance"]) // 5 minutes
 }
 

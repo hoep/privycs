@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -9,9 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestNewTokenBucket tests token bucket creation
-func TestNewTokenBucket(t *testing.T) {
-	bucket := NewTokenBucket(10.0, 5.0)
+// TestNewCommandTokenBucket tests token bucket creation
+func TestNewCommandTokenBucket(t *testing.T) {
+	bucket := NewCommandTokenBucket(10.0, 5.0)
 	assert.NotNil(t, bucket)
 	assert.Equal(t, 10.0, bucket.maxTokens)
 	assert.Equal(t, 5.0, bucket.refillRate)
@@ -19,8 +20,8 @@ func TestNewTokenBucket(t *testing.T) {
 }
 
 // TestTokenBucketTryConsume tests token consumption
-func TestTokenBucketTryConsume(t *testing.T) {
-	bucket := NewTokenBucket(10.0, 5.0)
+func TestCommandTokenBucketTryConsume(t *testing.T) {
+	bucket := NewCommandTokenBucket(10.0, 5.0)
 
 	// Should succeed with enough tokens
 	assert.True(t, bucket.TryConsume(5.0))
@@ -36,8 +37,8 @@ func TestTokenBucketTryConsume(t *testing.T) {
 }
 
 // TestTokenBucketRefill tests token refill mechanism
-func TestTokenBucketRefill(t *testing.T) {
-	bucket := NewTokenBucket(10.0, 10.0) // 10 tokens/second
+func TestCommandTokenBucketRefill(t *testing.T) {
+	bucket := NewCommandTokenBucket(10.0, 10.0) // 10 tokens/second
 
 	// Consume all tokens
 	assert.True(t, bucket.TryConsume(10.0))
@@ -53,8 +54,8 @@ func TestTokenBucketRefill(t *testing.T) {
 }
 
 // TestTokenBucketMaxTokens tests maximum token cap
-func TestTokenBucketMaxTokens(t *testing.T) {
-	bucket := NewTokenBucket(5.0, 100.0) // Fast refill
+func TestCommandTokenBucketMaxTokens(t *testing.T) {
+	bucket := NewCommandTokenBucket(5.0, 100.0) // Fast refill
 
 	// Consume some tokens
 	assert.True(t, bucket.TryConsume(3.0))
@@ -197,8 +198,8 @@ func TestGetUserTokens(t *testing.T) {
 	assert.Equal(t, 49.0, tokens)
 }
 
-// TestGetMetrics tests metrics retrieval
-func TestGetMetrics(t *testing.T) {
+// TestRateLimiterGetMetrics tests rate limiter metrics retrieval
+func TestRateLimiterGetMetrics(t *testing.T) {
 	rl := NewDefaultCommandRateLimiter()
 	ctx := context.Background()
 

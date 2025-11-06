@@ -414,18 +414,23 @@
 - [x] Write integration tests for replay protection
 
 #### E2E Testing
-- [ ] Write E2E tests for complete Enterprise C&C flow
-- [ ] Test command flow under load (100+ concurrent commands)
-- [ ] Test rollback scenarios with real infrastructure changes
+- [x] Write E2E tests for complete Enterprise C&C flow ✅ v0.7.1.45
+- [x] Test command flow under load (150 concurrent commands, 5 agents, 3 users) ✅ v0.7.1.45
+- [x] Test rollback scenarios with real infrastructure changes ✅ v0.7.1.45
 
-**Status:** ✅ COMPLETED (v0.7.1.44)
+**Status:** ✅ COMPLETED (v0.7.1.45)
 **Priority:** HIGH
 **Dependencies:** Task 6.1, 6.2, 6.3
 **Files:**
-- `/cmd/gateway/rate_limiter.go` (NEW)
-- `/cmd/gateway/dead_letter_queue.go` (NEW)
-- `/cmd/gateway/replay_protection.go` (NEW)
-- `/database/migrations/XXX_create_dlq_table.sql` (NEW)
+- `/cmd/gateway/command_rate_limiter.go` (NEW - 255 lines)
+- `/cmd/gateway/command_rate_limiter_test.go` (NEW - 386 lines, 26 tests)
+- `/cmd/gateway/dead_letter_queue_manager.go` (NEW - 430 lines)
+- `/cmd/gateway/dead_letter_queue_entity.go` (NEW - 391 lines)
+- `/cmd/gateway/dead_letter_queue_entity_test.go` (NEW - 437 lines, 28 tests)
+- `/cmd/gateway/command_replay_protection.go` (NEW - 279 lines)
+- `/cmd/gateway/command_replay_protection_test.go` (NEW - 380 lines, 22 tests)
+- `/cmd/gateway/enterprise_c2c_e2e_test.go` (NEW - 455 lines, 5 E2E tests)
+- `/database/migrations/042_create_dead_letter_queue_table.sql` (NEW - 308 lines)
 
 ---
 

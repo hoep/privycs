@@ -60,10 +60,10 @@ func TestNewCommand(t *testing.T) {
 // TestCommandStateTransitions tests valid state transitions
 func TestCommandStateTransitions(t *testing.T) {
 	tests := []struct {
-		name      string
-		from      CommandState
-		to        CommandState
-		shouldOK  bool
+		name     string
+		from     CommandState
+		to       CommandState
+		shouldOK bool
 	}{
 		{"pending to acknowledged", CommandStatePending, CommandStateAcknowledged, true},
 		{"pending to timed_out", CommandStatePending, CommandStateTimedOut, true},
@@ -220,8 +220,8 @@ func TestCanRetry(t *testing.T) {
 	}
 }
 
-// TestIsTerminal tests terminal state detection
-func TestIsTerminal(t *testing.T) {
+// TestCommandStateIsTerminal tests command state terminal detection
+func TestCommandStateIsTerminal(t *testing.T) {
 	tests := []struct {
 		state      CommandState
 		isTerminal bool

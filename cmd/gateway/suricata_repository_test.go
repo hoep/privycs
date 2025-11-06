@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// setupTestDB creates a test database connection for integration tests
+// setupSuricataTestDB creates a test database connection for integration tests
 // In production, use a dedicated test database or mock
-func setupTestDB(t *testing.T) *sql.DB {
+func setupSuricataTestDB(t *testing.T) *sql.DB {
 	// Connect to test database
 	// NOTE: Requires PostgreSQL with TimescaleDB extension installed
 	db, err := sql.Open("postgres", "postgres://postgres:postgres@localhost:5432/privycs_test?sslmode=disable")
@@ -31,7 +31,7 @@ func setupTestDB(t *testing.T) *sql.DB {
 
 // TestSuricataRepository_RecordStatus tests persisting status snapshots
 func TestSuricataRepository_RecordStatus(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db
@@ -76,7 +76,7 @@ func TestSuricataRepository_RecordStatus(t *testing.T) {
 
 // TestSuricataRepository_GetLatestStatus tests retrieving the latest status
 func TestSuricataRepository_GetLatestStatus(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db
@@ -121,7 +121,7 @@ func TestSuricataRepository_GetLatestStatus(t *testing.T) {
 
 // TestSuricataRepository_RecordAlert tests persisting alert events
 func TestSuricataRepository_RecordAlert(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db
@@ -172,7 +172,7 @@ func TestSuricataRepository_RecordAlert(t *testing.T) {
 
 // TestSuricataRepository_GetAlerts tests querying alerts with filters
 func TestSuricataRepository_GetAlerts(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db
@@ -247,7 +247,7 @@ func TestSuricataRepository_GetAlerts(t *testing.T) {
 
 // TestSuricataRepository_UpdateAlertAutoBan tests marking alerts as auto-banned
 func TestSuricataRepository_UpdateAlertAutoBan(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db
@@ -299,7 +299,7 @@ func TestSuricataRepository_UpdateAlertAutoBan(t *testing.T) {
 
 // TestSuricataRepository_RecordAutoBan tests persisting auto-ban audit records
 func TestSuricataRepository_RecordAutoBan(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db
@@ -343,7 +343,7 @@ func TestSuricataRepository_RecordAutoBan(t *testing.T) {
 
 // TestSuricataRepository_GetAutoBans tests retrieving auto-ban history
 func TestSuricataRepository_GetAutoBans(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db
@@ -385,7 +385,7 @@ func TestSuricataRepository_GetAutoBans(t *testing.T) {
 
 // TestSuricataRepository_UpsertConfig tests configuration upsert
 func TestSuricataRepository_UpsertConfig(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db
@@ -433,7 +433,7 @@ func TestSuricataRepository_UpsertConfig(t *testing.T) {
 
 // TestSuricataRepository_GetStatistics tests statistics aggregation
 func TestSuricataRepository_GetStatistics(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupSuricataTestDB(t)
 	defer func() {
 		if err := db.Close(); err != nil {
 			// Failed to close db

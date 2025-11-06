@@ -25,8 +25,8 @@ import (
 // - Agent indexing
 // - Error handling
 
-// setupTestDB creates a test database connection
-func setupTestDB(t *testing.T) *sql.DB {
+// setupCommandTrackerTestDB creates a test database connection
+func setupCommandTrackerTestDB(t *testing.T) *sql.DB {
 	// Use existing database credentials
 	dsn := "host=localhost port=5432 user=privycs_user password=privycs_password dbname=privycs sslmode=disable"
 	db, err := sql.Open("postgres", dsn)
@@ -51,7 +51,7 @@ func cleanupCommands(t *testing.T, db *sql.DB) {
 
 // TestNewCommandTracker tests tracker initialization
 func TestNewCommandTracker(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 
 	tracker := NewCommandTracker(db)
@@ -75,7 +75,7 @@ func TestNewCommandTracker(t *testing.T) {
 
 // TestCommandTrackerSendCommand tests command creation and persistence
 func TestCommandTrackerSendCommand(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -118,7 +118,7 @@ func TestCommandTrackerSendCommand(t *testing.T) {
 
 // TestCommandTrackerAcknowledgeCommand tests command acknowledgment
 func TestCommandTrackerAcknowledgeCommand(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -169,7 +169,7 @@ func TestCommandTrackerAcknowledgeCommand(t *testing.T) {
 
 // TestCommandTrackerStartExecution tests command execution start
 func TestCommandTrackerStartExecution(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -213,7 +213,7 @@ func TestCommandTrackerStartExecution(t *testing.T) {
 
 // TestCommandTrackerCompleteCommandSuccess tests successful completion
 func TestCommandTrackerCompleteCommandSuccess(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -267,7 +267,7 @@ func TestCommandTrackerCompleteCommandSuccess(t *testing.T) {
 
 // TestCommandTrackerCompleteCommandFailure tests failed completion
 func TestCommandTrackerCompleteCommandFailure(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -318,7 +318,7 @@ func TestCommandTrackerCompleteCommandFailure(t *testing.T) {
 
 // TestCommandTrackerGetAgentCommands tests agent command retrieval
 func TestCommandTrackerGetAgentCommands(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -358,7 +358,7 @@ func TestCommandTrackerGetAgentCommands(t *testing.T) {
 
 // TestCommandTrackerGetActiveCommands tests active command filtering
 func TestCommandTrackerGetActiveCommands(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -398,7 +398,7 @@ func TestCommandTrackerGetActiveCommands(t *testing.T) {
 
 // TestCommandTrackerTimeoutDetection tests timeout monitoring
 func TestCommandTrackerTimeoutDetection(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -435,7 +435,7 @@ func TestCommandTrackerTimeoutDetection(t *testing.T) {
 
 // TestCommandTrackerInvalidTransition tests error handling for invalid transitions
 func TestCommandTrackerInvalidTransition(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -464,7 +464,7 @@ func TestCommandTrackerInvalidTransition(t *testing.T) {
 
 // TestCommandTrackerNonExistentCommand tests error handling for missing commands
 func TestCommandTrackerNonExistentCommand(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 
 	tracker := NewCommandTracker(db)
@@ -488,7 +488,7 @@ func TestCommandTrackerNonExistentCommand(t *testing.T) {
 
 // TestCommandTrackerConcurrentAccess tests thread safety
 func TestCommandTrackerConcurrentAccess(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 	defer cleanupCommands(t, db)
 
@@ -528,7 +528,7 @@ func TestCommandTrackerConcurrentAccess(t *testing.T) {
 
 // TestCommandTrackerStop tests graceful shutdown
 func TestCommandTrackerStop(t *testing.T) {
-	db := setupTestDB(t)
+	db := setupCommandTrackerTestDB(t)
 	defer db.Close()
 
 	tracker := NewCommandTracker(db)

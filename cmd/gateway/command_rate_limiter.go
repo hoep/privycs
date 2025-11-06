@@ -27,8 +27,8 @@ import (
 // - Thread-safe operations
 // - Comprehensive metrics
 
-// TokenBucket represents a token bucket for rate limiting
-type TokenBucket struct {
+// CommandTokenBucket represents a token bucket for command rate limiting
+type CommandTokenBucket struct {
 	tokens         float64
 	maxTokens      float64
 	refillRate     float64 // tokens per second
@@ -36,9 +36,9 @@ type TokenBucket struct {
 	mu             sync.Mutex
 }
 
-// NewTokenBucket creates a new token bucket
-func NewTokenBucket(maxTokens float64, refillRate float64) *TokenBucket {
-	return &TokenBucket{
+// NewCommandTokenBucket creates a new command token bucket
+func NewCommandTokenBucket(maxTokens float64, refillRate float64) *CommandTokenBucket {
+	return &CommandTokenBucket{
 		tokens:         maxTokens,
 		maxTokens:      maxTokens,
 		refillRate:     refillRate,
@@ -47,7 +47,7 @@ func NewTokenBucket(maxTokens float64, refillRate float64) *TokenBucket {
 }
 
 // TryConsume attempts to consume tokens from the bucket
-func (tb *TokenBucket) TryConsume(tokens float64) bool {
+func (tb *CommandTokenBucket) TryConsume(tokens float64) bool {
 	tb.mu.Lock()
 	defer tb.mu.Unlock()
 
@@ -62,7 +62,7 @@ func (tb *TokenBucket) TryConsume(tokens float64) bool {
 }
 
 // refill refills the bucket based on time elapsed
-func (tb *TokenBucket) refill() {
+func (tb *CommandTokenBucket) refill() {
 	now := time.Now()
 	elapsed := now.Sub(tb.lastRefillTime).Seconds()
 
@@ -72,7 +72,7 @@ func (tb *TokenBucket) refill() {
 }
 
 // GetTokens returns the current number of tokens
-func (tb *TokenBucket) GetTokens() float64 {
+func (tb *CommandTokenBucket) GetTokens() float64 {
 	tb.mu.Lock()
 	defer tb.mu.Unlock()
 
@@ -83,11 +83,11 @@ func (tb *TokenBucket) GetTokens() float64 {
 // CommandRateLimiter manages rate limiting for commands
 type CommandRateLimiter struct {
 	// Per-agent buckets
-	agentBuckets map[string]*TokenBucket
+	agentBuckets map[string]*CommandTokenBucket
 	agentMu      sync.RWMutex
 
 	// Per-user buckets
-	userBuckets map[string]*TokenBucket
+	userBuckets map[string]*CommandTokenBucket
 	userMu      sync.RWMutex
 
 	// Configuration
@@ -97,9 +97,9 @@ type CommandRateLimiter struct {
 	userRefillRate  float64
 
 	// Metrics
-	totalAllowed  int64
-	totalDenied   int64
-	metricsMu     sync.Mutex
+	totalAllowed int64
+	totalDenied  int64
+	metricsMu    sync.Mutex
 }
 
 // NewCommandRateLimiter creates a new command rate limiter
@@ -110,8 +110,8 @@ func NewCommandRateLimiter(
 	userRefillRate float64,
 ) *CommandRateLimiter {
 	return &CommandRateLimiter{
-		agentBuckets:    make(map[string]*TokenBucket),
-		userBuckets:     make(map[string]*TokenBucket),
+		agentBuckets:    make(map[string]*CommandTokenBucket),
+		userBuckets:     make(map[string]*CommandTokenBucket),
 		agentMaxTokens:  agentMaxTokens,
 		agentRefillRate: agentRefillRate,
 		userMaxTokens:   userMaxTokens,
@@ -176,7 +176,7 @@ func (rl *CommandRateLimiter) checkUserLimit(userID string) bool {
 // getOrCreateAgentBucket gets or creates an agent token bucket
 func (rl *CommandRateLimiter) getOrCreateAgentBucket(
 	agentID string,
-) *TokenBucket {
+) *CommandTokenBucket {
 	rl.agentMu.RLock()
 	bucket, exists := rl.agentBuckets[agentID]
 	rl.agentMu.RUnlock()
@@ -194,13 +194,13 @@ func (rl *CommandRateLimiter) getOrCreateAgentBucket(
 		return bucket
 	}
 
-	bucket = NewTokenBucket(rl.agentMaxTokens, rl.agentRefillRate)
+	bucket = NewCommandTokenBucket(rl.agentMaxTokens, rl.agentRefillRate)
 	rl.agentBuckets[agentID] = bucket
 	return bucket
 }
 
 // getOrCreateUserBucket gets or creates a user token bucket
-func (rl *CommandRateLimiter) getOrCreateUserBucket(userID string) *TokenBucket {
+func (rl *CommandRateLimiter) getOrCreateUserBucket(userID string) *CommandTokenBucket {
 	rl.userMu.RLock()
 	bucket, exists := rl.userBuckets[userID]
 	rl.userMu.RUnlock()
@@ -218,7 +218,7 @@ func (rl *CommandRateLimiter) getOrCreateUserBucket(userID string) *TokenBucket 
 		return bucket
 	}
 
-	bucket = NewTokenBucket(rl.userMaxTokens, rl.userRefillRate)
+	bucket = NewCommandTokenBucket(rl.userMaxTokens, rl.userRefillRate)
 	rl.userBuckets[userID] = bucket
 	return bucket
 }
