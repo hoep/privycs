@@ -259,6 +259,75 @@
       </div>
     </Dialog>
   </TransitionRoot>
+
+  <!-- Delete Confirmation Dialog -->
+  <TransitionRoot appear :show="showDeleteConfirmDialog" as="template">
+    <Dialog as="div" @close="showDeleteConfirmDialog = false" class="relative z-[60]">
+      <TransitionChild
+        as="template"
+        enter="duration-300 ease-out"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="duration-200 ease-in"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-black/25 dark:bg-black/50" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 overflow-y-auto">
+        <div class="flex min-h-full items-center justify-center p-4 text-center">
+          <TransitionChild
+            as="template"
+            enter="duration-300 ease-out"
+            enter-from="opacity-0 scale-95"
+            enter-to="opacity-100 scale-100"
+            leave="duration-200 ease-in"
+            leave-from="opacity-100 scale-100"
+            leave-to="opacity-0 scale-95"
+          >
+            <DialogPanel class="w-full max-w-md transform overflow-hidden rounded-2xl bg-white dark:bg-gray-800 p-6 text-left align-middle shadow-xl transition-all">
+              <div class="flex items-center gap-4">
+                <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
+                  <ExclamationTriangleIcon class="h-6 w-6 text-red-600 dark:text-red-400" />
+                </div>
+                <div class="flex-1">
+                  <DialogTitle as="h3" class="text-lg font-medium leading-6 text-gray-900 dark:text-white">
+                    Delete Imported Keys
+                  </DialogTitle>
+                  <div class="mt-2">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      Are you sure you want to delete the imported private and preshared keys? This action cannot be undone.
+                    </p>
+                    <p class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                      You will need to re-import the keys or create a new peer to download configurations again.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-6 flex gap-3 justify-end">
+                <button
+                  type="button"
+                  class="inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  @click="showDeleteConfirmDialog = false"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex justify-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
+                  @click="confirmDeleteKeys"
+                >
+                  Delete Keys
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
 </template>
 
 <script setup>
@@ -271,7 +340,8 @@ import {
   ComputerDesktopIcon,
   DevicePhoneMobileIcon,
   TrashIcon,
-  DeviceTabletIcon
+  DeviceTabletIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 import QRCode from 'qrcode'
 import { useToast } from '@/composables/useToast'
@@ -296,6 +366,7 @@ const error = ref(null)
 const configData = ref(null)
 const selectedPlatform = ref('linux')
 const qrCanvas = ref(null)
+const showDeleteConfirmDialog = ref(false)
 const showImportKeyForm = ref(false)
 const importPrivateKey = ref('')
 const importPresharedKey = ref('')
@@ -557,10 +628,12 @@ async function importKey() {
   }
 }
 
-async function deleteKeys() {
-  if (!confirm('Are you sure you want to delete the imported private and preshared keys? This action cannot be undone.')) {
-    return
-  }
+function deleteKeys() {
+  showDeleteConfirmDialog.value = true
+}
+
+async function confirmDeleteKeys() {
+  showDeleteConfirmDialog.value = false
 
   try {
     await apiRequest(`/api/v1/wireguard/peers/${props.peer.id}/delete-keys`, {
