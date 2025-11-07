@@ -26,10 +26,16 @@ type ClientConfigData struct {
 	// Peer configuration
 	PeerID         string  `json:"peer_id"`
 	PeerName       string  `json:"peer_name"`
+	PeerType       string  `json:"peer_type"`        // client or router
 	PeerPrivateKey string  `json:"peer_private_key"` // Decrypted for client use
 	PeerPublicKey  string  `json:"peer_public_key"`
-	PeerAddress    string  `json:"peer_address"` // allowed_ips
+	PeerAddress    string  `json:"peer_address"`            // WireGuard interface IP (wg_interface_ip or derived from allowed_ips)
 	PresharedKey   *string `json:"preshared_key,omitempty"` // Decrypted if present
+
+	// Network configuration
+	AllowedIPs     string `json:"allowed_ips"`               // For backwards compatibility (client peers)
+	PeerNetworks   string `json:"peer_networks,omitempty"`   // Networks behind peer (for server config)
+	ServerNetworks string `json:"server_networks,omitempty"` // Networks behind server (for peer config AllowedIPs)
 
 	// Server configuration
 	ServerPublicKey string `json:"server_public_key"`
@@ -60,13 +66,18 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		SELECT
 			p.id,
 			p.peer_name,
+			p.peer_type,
 			p.private_key_encrypted,
 			p.public_key,
 			p.allowed_ips,
+			p.wg_interface_ip,
+			p.peer_networks,
+			p.server_networks,
 			p.preshared_key_encrypted,
 			p.persistent_keepalive,
 			i.id as interface_id,
 			i.interface_name,
+			i.address as interface_address,
 			i.public_key as server_public_key,
 			i.listen_port,
 			i.dns,
@@ -88,6 +99,10 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	var config ClientConfigData
 	var privateKeyEncrypted *string
 	var presharedKeyEncrypted *string
+	var wgInterfaceIP *string
+	var peerNetworks *string
+	var serverNetworks *string
+	var interfaceAddress *string
 	var dns *string
 	var agentID string
 	var publicFQDN *string
@@ -102,13 +117,18 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	err := db.QueryRowContext(ctx, query, peerIDStr).Scan(
 		&config.PeerID,
 		&config.PeerName,
+		&config.PeerType,
 		&privateKeyEncrypted,
 		&config.PeerPublicKey,
-		&config.PeerAddress,
+		&config.AllowedIPs,
+		&wgInterfaceIP,
+		&peerNetworks,
+		&serverNetworks,
 		&presharedKeyEncrypted,
 		&config.PersistentKeepalive,
 		&config.InterfaceID,
 		&config.InterfaceName,
+		&interfaceAddress,
 		&config.ServerPublicKey,
 		&config.ServerPort,
 		&dns,
@@ -127,6 +147,46 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		log.Printf("[ERROR] Failed to fetch peer config: %v", err)
 		http.Error(w, `{"error":"peer not found"}`, http.StatusNotFound)
 		return
+	}
+
+	// Set PeerAddress based on peer type
+	if wgInterfaceIP != nil && *wgInterfaceIP != "" {
+		// Use explicit WireGuard interface IP if set (PREFERRED - always populate this field)
+		config.PeerAddress = *wgInterfaceIP
+	} else if config.PeerType == "client" && config.AllowedIPs != "" {
+		// Fallback for legacy client peers: use first allowed_ip
+		// NOTE: This only works if first allowed_ip is a host IP (e.g., 10.100.10.5/32)
+		// For split tunnel clients, wg_interface_ip MUST be set explicitly
+		parts := strings.Split(config.AllowedIPs, ",")
+		if len(parts) > 0 {
+			config.PeerAddress = strings.TrimSpace(parts[0])
+		}
+	}
+	// For router peers without wg_interface_ip, PeerAddress remains empty (will need manual config)
+
+	// Set network fields
+	if peerNetworks != nil {
+		config.PeerNetworks = *peerNetworks
+	}
+	if serverNetworks != nil {
+		config.ServerNetworks = *serverNetworks
+	}
+
+	// For router peers: Use server_networks as AllowedIPs in peer config
+	// For client peers: Use allowed_ips as-is (supports both full tunnel 0.0.0.0/0 and split tunnel)
+	if config.PeerType == "router" {
+		if serverNetworks != nil && *serverNetworks != "" {
+			config.AllowedIPs = *serverNetworks
+		} else if interfaceAddress != nil && *interfaceAddress != "" {
+			// Fallback: Use interface address network as server_networks
+			// Extract network from interface address (e.g., 10.100.111.254/24 → 10.100.111.0/24)
+			parts := strings.Split(*interfaceAddress, ",")
+			if len(parts) > 0 {
+				interfaceNet := strings.TrimSpace(parts[0])
+				config.AllowedIPs = interfaceNet
+				config.ServerNetworks = interfaceNet
+			}
+		}
 	}
 
 	// Determine server endpoint based on agent configuration

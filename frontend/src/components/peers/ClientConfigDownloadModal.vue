@@ -396,7 +396,7 @@ const configContent = computed(() => {
     content += `PresharedKey = ${config.preshared_key}\n`
   }
 
-  content += `AllowedIPs = 0.0.0.0/0, ::/0\n`
+  content += `AllowedIPs = ${config.allowed_ips}\n`
   content += `Endpoint = ${config.server_endpoint}:${config.server_port}\n`
 
   if (config.persistent_keepalive > 0) {
