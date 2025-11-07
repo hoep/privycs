@@ -242,6 +242,15 @@
                     <ArrowDownTrayIcon class="-ml-1 mr-2 h-5 w-5" />
                     Download .conf
                   </button>
+                  <button
+                    @click="deleteKeys"
+                    type="button"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-white dark:bg-gray-700 border border-red-300 dark:border-red-600 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20"
+                    title="Delete imported private and preshared keys"
+                  >
+                    <TrashIcon class="-ml-1 mr-2 h-5 w-5" />
+                    Delete Keys
+                  </button>
                 </div>
               </template>
             </DialogPanel>
@@ -261,6 +270,7 @@ import {
   ClipboardDocumentIcon,
   ComputerDesktopIcon,
   DevicePhoneMobileIcon,
+  TrashIcon,
   DeviceTabletIcon
 } from '@heroicons/vue/24/outline'
 import QRCode from 'qrcode'
@@ -544,6 +554,27 @@ async function importKey() {
   } catch (err) {
     console.error('Failed to import key:', err)
     showToast(err.message || 'Failed to import private key', 'error')
+  }
+}
+
+async function deleteKeys() {
+  if (!confirm('Are you sure you want to delete the imported private and preshared keys? This action cannot be undone.')) {
+    return
+  }
+
+  try {
+    await apiRequest(`/api/v1/wireguard/peers/${props.peer.id}/delete-keys`, {
+      method: 'DELETE'
+    })
+
+    showToast('Keys deleted successfully', 'success')
+
+    // Clear config data and reload to show import options again
+    configData.value = null
+    await fetchConfigData()
+  } catch (err) {
+    console.error('Failed to delete keys:', err)
+    showToast(err.message || 'Failed to delete keys', 'error')
   }
 }
 </script>

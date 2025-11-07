@@ -108,6 +108,50 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 	log.Printf("[INFO] Private key imported for peer %s", peerID)
 }
 
+// handleDeletePeerKeys deletes imported private and preshared keys for a peer
+func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID := vars["peer_id"]
+
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+
+	// Check if peer exists
+	var exists bool
+	err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM wireguard_peers WHERE id = $1)", peerID).Scan(&exists)
+	if err != nil || !exists {
+		http.Error(w, `{"error":"peer not found"}`, http.StatusNotFound)
+		return
+	}
+
+	// Delete encrypted keys by setting them to NULL
+	updateQuery := `
+		UPDATE wireguard_peers
+		SET
+			private_key_encrypted = NULL,
+			preshared_key_encrypted = NULL,
+			updated_at = NOW()
+		WHERE id = $1
+	`
+
+	_, err = db.ExecContext(ctx, updateQuery, peerID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to delete keys for peer %s: %v", peerID, err)
+		http.Error(w, `{"error":"failed to delete keys"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Private and preshared keys deleted successfully",
+	})
+
+	log.Printf("[INFO] Keys deleted for peer %s", peerID)
+}
+
 // RegisterPeerKeyImportRoutes registers the key import API routes
 func (g *Gateway) RegisterPeerKeyImportRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	router.HandleFunc("/api/v1/wireguard/peers/{peer_id}/import-key",
@@ -116,5 +160,11 @@ func (g *Gateway) RegisterPeerKeyImportRoutes(router *mux.Router, authMiddleware
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleImportPeerPrivateKey))))).Methods("POST", "OPTIONS")
 
-	log.Printf("[INFO] Registered peer key import API routes")
+	router.HandleFunc("/api/v1/wireguard/peers/{peer_id}/delete-keys",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleDeletePeerKeys))))).Methods("DELETE", "OPTIONS")
+
+	log.Printf("[INFO] Registered peer key import and delete API routes")
 }
