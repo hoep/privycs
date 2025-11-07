@@ -652,22 +652,38 @@
                 <p class="mt-1 text-xs text-text-tertiary">Peer's WireGuard public key</p>
               </div>
 
+              <!-- WireGuard Interface IP -->
+              <div>
+                <label class="block text-sm font-medium text-text">
+                  WireGuard Interface IP <span class="text-red-500">*</span>
+                </label>
+                <div class="mt-1">
+                  <input
+                    v-model="formData.wg_interface_ip"
+                    type="text"
+                    required
+                    class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    placeholder="10.100.10.50/32"
+                  />
+                </div>
+                <p class="mt-1 text-xs text-text-tertiary">Peer's VPN IP address (used in [Interface] Address)</p>
+              </div>
+
               <!-- Allowed IPs & Endpoint -->
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label class="block text-sm font-medium text-text">
-                    Allowed IPs <span class="text-red-500">*</span>
+                    Allowed IPs <span class="text-xs text-text-tertiary">(For client peers)</span>
                   </label>
                   <div class="mt-1">
                     <input
                       v-model="formData.allowed_ips_string"
                       type="text"
-                      required
                       class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="10.8.0.2/32"
+                      placeholder="0.0.0.0/0, ::/0"
                     />
                   </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Comma-separated CIDR notation</p>
+                  <p class="mt-1 text-xs text-text-tertiary">Client: 0.0.0.0/0 (full) or 10.0.0.0/8 (split)</p>
                 </div>
 
                 <div>
@@ -683,6 +699,39 @@
                     />
                   </div>
                   <p class="mt-1 text-xs text-text-tertiary">IP:Port for peer endpoint</p>
+                </div>
+              </div>
+
+              <!-- Site-to-Site Networks (Router Peers) -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Networks Behind Peer <span class="text-xs text-text-tertiary">(Router peers)</span>
+                  </label>
+                  <div class="mt-1">
+                    <input
+                      v-model="formData.peer_networks"
+                      type="text"
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="192.168.9.0/24,10.10.10.0/24"
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Networks reachable through this peer</p>
+                </div>
+
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Networks Behind Server <span class="text-xs text-text-tertiary">(Router peers)</span>
+                  </label>
+                  <div class="mt-1">
+                    <input
+                      v-model="formData.server_networks"
+                      type="text"
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="10.100.111.0/24"
+                    />
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Server networks (used in peer AllowedIPs)</p>
                 </div>
               </div>
 
@@ -807,10 +856,15 @@ interface Peer {
   public_key: string
   interface_name: string
   interface_id: number
+  wg_interface_ip?: string
   allowed_ips: string[]
+  peer_networks?: string
+  server_networks?: string
   endpoint: string | null
+  persistent_keepalive?: number
   is_connected: boolean
   last_handshake_time: string | null
+  user_id?: string
 }
 
 // Interface data interface
@@ -860,7 +914,10 @@ const formData = ref({
   peer_type: 'other',
   interface_id: '',
   public_key: '',
+  wg_interface_ip: '',
   allowed_ips_string: '',
+  peer_networks: '',
+  server_networks: '',
   endpoint: '',
   persistent_keepalive: 0,
   preshared_key: '',
@@ -1066,7 +1123,10 @@ const openAddModal = () => {
     peer_type: 'other',
     interface_id: '',
     public_key: '',
+    wg_interface_ip: '',
     allowed_ips_string: '',
+    peer_networks: '',
+    server_networks: '',
     endpoint: '',
     persistent_keepalive: 0,
     preshared_key: '',
@@ -1087,10 +1147,13 @@ const openEditModal = (peer: Peer) => {
     peer_type: peer.peer_type || 'other',
     interface_id: peer.interface_id.toString(),
     public_key: peer.public_key,
+    wg_interface_ip: peer.wg_interface_ip || '',
     allowed_ips_string: peer.allowed_ips ? peer.allowed_ips.join(', ') : '',
+    peer_networks: peer.peer_networks || '',
+    server_networks: peer.server_networks || '',
     endpoint: peer.endpoint || '',
-    persistent_keepalive: 0, // This would come from peer data if available
-    preshared_key: '', // This would come from peer data if available
+    persistent_keepalive: peer.persistent_keepalive || 0,
+    preshared_key: '', // Not editable through UI for security
     user_id: peer.user_id || ''
   }
 
@@ -1121,14 +1184,22 @@ const savePeer = async () => {
   formError.value = ''
 
   try {
+    // Validate wg_interface_ip
+    if (!formData.value.wg_interface_ip || formData.value.wg_interface_ip.trim() === '') {
+      formError.value = 'WireGuard Interface IP is required'
+      saving.value = false
+      return
+    }
+
     // Parse allowed IPs from comma-separated string
     const allowedIps = formData.value.allowed_ips_string
       .split(',')
       .map(ip => ip.trim())
       .filter(ip => ip.length > 0)
 
-    if (allowedIps.length === 0) {
-      formError.value = 'At least one allowed IP is required'
+    // For client peers, allowed_ips is required. For router peers, server_networks is used instead
+    if (allowedIps.length === 0 && formData.value.peer_type !== 'router' && !formData.value.server_networks) {
+      formError.value = 'Allowed IPs or Server Networks required'
       saving.value = false
       return
     }
@@ -1138,7 +1209,10 @@ const savePeer = async () => {
       peer_name: formData.value.peer_name,
       peer_type: formData.value.peer_type || 'other',
       public_key: formData.value.public_key.trim(),
+      wg_interface_ip: formData.value.wg_interface_ip.trim() || null,
       allowed_ips: allowedIps,
+      peer_networks: formData.value.peer_networks.trim() || null,
+      server_networks: formData.value.server_networks.trim() || null,
       endpoint: formData.value.endpoint.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       preshared_key: formData.value.preshared_key.trim() || null,
