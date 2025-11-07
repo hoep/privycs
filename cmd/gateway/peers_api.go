@@ -41,6 +41,9 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			p.updated_at,
 			COALESCE(p.peer_type, 'other') as peer_type,
 			p.user_id,
+			p.wg_interface_ip,
+			p.peer_networks,
+			p.server_networks,
 			i.id as interface_id,
 			i.interface_name,
 			i.agent_id,
@@ -87,6 +90,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			peerType                                                               string
 			userID                                                                 *string
 			allowedIPsRaw                                                          string
+			wgInterfaceIP, peerNetworks, serverNetworks                            sql.NullString
 			persistentKeepalive                                                    int
 			presharedKeyEncrypted                                                  string
 			createdAt, updatedAt, lastHandshakeTime                                interface{}
@@ -106,6 +110,9 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&updatedAt,
 			&peerType,
 			&userID,
+			&wgInterfaceIP,
+			&peerNetworks,
+			&serverNetworks,
 			&interfaceID,
 			&interfaceName,
 			&agentID,
@@ -143,6 +150,9 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			"peer_type":            peerType,
 			"public_key":           publicKey,
 			"allowed_ips":          allowedIPsList,
+			"wg_interface_ip":      wgInterfaceIP.String,
+			"peer_networks":        peerNetworks.String,
+			"server_networks":      serverNetworks.String,
 			"endpoint":             endpoint,
 			"persistent_keepalive": persistentKeepalive,
 			"user_id":              userID,
@@ -197,6 +207,9 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		PeerType            string   `json:"peer_type"`
 		PublicKey           string   `json:"public_key"`
 		AllowedIPs          []string `json:"allowed_ips"`
+		WgInterfaceIP       *string  `json:"wg_interface_ip"`
+		PeerNetworks        *string  `json:"peer_networks"`
+		ServerNetworks      *string  `json:"server_networks"`
 		Endpoint            string   `json:"endpoint"`
 		PersistentKeepalive int      `json:"persistent_keepalive"`
 		PresharedKey        string   `json:"preshared_key"`
@@ -232,12 +245,15 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		    peer_type = $2,
 		    public_key = $3,
 		    allowed_ips = $4,
-		    endpoint = $5,
-		    persistent_keepalive = $6,
-		    preshared_key_encrypted = $7,
-		    user_id = $8,
-		    updated_at = $9
-		WHERE id = $10
+		    wg_interface_ip = $5,
+		    peer_networks = $6,
+		    server_networks = $7,
+		    endpoint = $8,
+		    persistent_keepalive = $9,
+		    preshared_key_encrypted = $10,
+		    user_id = $11,
+		    updated_at = $12
+		WHERE id = $13
 	`
 
 	result, err := db.Exec(query,
@@ -245,6 +261,9 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		updateData.PeerType,
 		updateData.PublicKey,
 		allowedIPsStr,
+		updateData.WgInterfaceIP,
+		updateData.PeerNetworks,
+		updateData.ServerNetworks,
 		updateData.Endpoint,
 		updateData.PersistentKeepalive,
 		updateData.PresharedKey,
