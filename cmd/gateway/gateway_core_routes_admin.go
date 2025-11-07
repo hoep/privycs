@@ -222,6 +222,12 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleDeletePeer))))).Methods("DELETE", "OPTIONS")
 
+	// Peer Creation API endpoint (authenticated - creates peer on interface)
+	g.RegisterPeerCreationRoutes(router, authMiddleware)
+
+	// WireGuard Key Generation API endpoints (authenticated)
+	g.RegisterWireGuardKeyGenRoutes(router, authMiddleware)
+
 	router.HandleFunc("/api/v1/config/privycs/network",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(

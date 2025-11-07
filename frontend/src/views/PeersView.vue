@@ -635,21 +635,144 @@
                 </div>
               </div>
 
-              <!-- Public Key -->
+              <!-- Tunnel Type Selector -->
               <div>
-                <label class="block text-sm font-medium text-text">
-                  Public Key <span class="text-red-500">*</span>
+                <label class="block text-sm font-medium text-text mb-2">
+                  Tunnel Type <span class="text-red-500">*</span>
                 </label>
-                <div class="mt-1">
-                  <textarea
-                    v-model="formData.public_key"
-                    rows="2"
-                    required
-                    class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                    placeholder="7fW3dQXBwXQdL..."
-                  ></textarea>
+                <div class="grid grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    @click="formData.tunnel_type = 'full'"
+                    :class="[
+                      formData.tunnel_type === 'full'
+                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
+                        : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
+                      'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
+                    ]"
+                  >
+                    <div class="flex items-center justify-between">
+                      <h3 class="text-sm font-semibold">Full Tunnel</h3>
+                      <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
+                        <CheckIcon class="h-3 w-3 text-white" />
+                      </div>
+                    </div>
+                    <p class="mt-1 text-xs text-left">Route all traffic through VPN</p>
+                    <p class="mt-1 text-xs text-left font-mono text-text-tertiary">AllowedIPs: 0.0.0.0/0, ::/0</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    @click="formData.tunnel_type = 'split'"
+                    :class="[
+                      formData.tunnel_type === 'split'
+                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300'
+                        : 'border-border hover:border-primary-300 dark:hover:border-primary-600 text-text-secondary',
+                      'relative p-4 border-2 rounded-lg transition-all cursor-pointer'
+                    ]"
+                  >
+                    <div class="flex items-center justify-between">
+                      <h3 class="text-sm font-semibold">Split Tunnel</h3>
+                      <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
+                        <CheckIcon class="h-3 w-3 text-white" />
+                      </div>
+                    </div>
+                    <p class="mt-1 text-xs text-left">Route specific networks only</p>
+                    <p class="mt-1 text-xs text-left font-mono text-text-tertiary">AllowedIPs: Select below</p>
+                  </button>
                 </div>
-                <p class="mt-1 text-xs text-text-tertiary">Peer's WireGuard public key</p>
+                <p class="mt-2 text-xs text-text-tertiary">
+                  {{ formData.tunnel_type === 'full' ? 'All peer traffic will be routed through the VPN.' : 'Only traffic to selected networks will use the VPN.' }}
+                </p>
+              </div>
+
+              <!-- Key Generation Section -->
+              <div class="space-y-4 rounded-lg bg-surface-secondary p-4 dark:bg-surface-secondary/50">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-sm font-semibold text-text">WireGuard Keys</h4>
+                  <button
+                    type="button"
+                    @click="generateKeyPair"
+                    class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+                  >
+                    <KeyIcon class="h-4 w-4" />
+                    Generate Key Pair
+                  </button>
+                </div>
+
+                <!-- Public Key -->
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Public Key <span class="text-red-500">*</span>
+                  </label>
+                  <div class="mt-1">
+                    <textarea
+                      v-model="formData.public_key"
+                      rows="2"
+                      required
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="7fW3dQXBwXQdL..."
+                    ></textarea>
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Peer's WireGuard public key</p>
+                </div>
+
+                <!-- Private Key (shown only when generated) -->
+                <div v-if="generatedPrivateKey" class="rounded-md bg-yellow-50 dark:bg-yellow-900/20 p-3 border border-yellow-200 dark:border-yellow-800">
+                  <div class="flex items-start justify-between">
+                    <div class="flex-1">
+                      <label class="block text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                        Private Key (Client-Side Only)
+                      </label>
+                      <div class="mt-1 relative">
+                        <textarea
+                          :value="generatedPrivateKey"
+                          readonly
+                          rows="2"
+                          class="block w-full rounded-md px-3 py-2 text-yellow-900 dark:text-yellow-100 shadow-sm sm:text-sm font-mono bg-yellow-100 dark:bg-yellow-900/40 border-yellow-300 dark:border-yellow-700"
+                        ></textarea>
+                      </div>
+                      <p class="mt-1 text-xs text-yellow-700 dark:text-yellow-300 flex items-center gap-1">
+                        <ExclamationCircleIcon class="h-4 w-4" />
+                        Copy this now! It won't be shown again and is not stored on the server.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      @click="copyPrivateKey"
+                      class="ml-2 inline-flex items-center gap-1 rounded-md bg-yellow-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-yellow-500 transition-colors"
+                    >
+                      <ClipboardDocumentIcon class="h-4 w-4" />
+                      Copy
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Preshared Key -->
+                <div>
+                  <div class="flex items-center justify-between">
+                    <label class="block text-sm font-medium text-text">
+                      Preshared Key <span class="text-xs text-text-tertiary">(Optional - Extra Security)</span>
+                    </label>
+                    <button
+                      type="button"
+                      @click="generatePresharedKey"
+                      class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-text hover:bg-surface-secondary transition-colors"
+                    >
+                      <KeyIcon class="h-3 w-3" />
+                      Generate
+                    </button>
+                  </div>
+                  <div class="mt-1">
+                    <textarea
+                      v-model="formData.preshared_key"
+                      rows="2"
+                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      placeholder="Optional preshared key for post-quantum security"
+                    ></textarea>
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Adds an additional layer of symmetric encryption (recommended for high-security environments)</p>
+                </div>
               </div>
 
               <!-- WireGuard Interface IP & Endpoint -->
@@ -686,15 +809,34 @@
                 </div>
               </div>
 
-              <!-- Network Selector for Both Client and Router Peers -->
-              <NetworkSelector
-                v-model:serverNetworks="formData.server_networks"
-                v-model:peerNetworks="formData.peer_networks"
-                serverLabel="Networks Behind Server"
-                peerLabel="Networks Behind Peer"
-                serverHelpText="Networks this peer can reach through the server (goes into peer AllowedIPs)"
-                peerHelpText="Networks reachable through this peer (goes into server AllowedIPs)"
-              />
+              <!-- Network Selector - Only shown for Split Tunnel -->
+              <div v-if="formData.tunnel_type === 'split'">
+                <NetworkSelector
+                  v-model:serverNetworks="formData.server_networks"
+                  v-model:peerNetworks="formData.peer_networks"
+                  serverLabel="Networks Behind Server"
+                  peerLabel="Networks Behind Peer"
+                  serverHelpText="Networks this peer can reach through the server (goes into peer AllowedIPs)"
+                  peerHelpText="Networks reachable through this peer (goes into server AllowedIPs)"
+                />
+              </div>
+
+              <!-- Full Tunnel Info -->
+              <div v-else class="rounded-md bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
+                <div class="flex items-start gap-3">
+                  <div class="flex-shrink-0">
+                    <svg class="h-5 w-5 text-blue-600 dark:text-blue-400" fill="currentColor" viewBox="0 0 20 20">
+                      <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-medium text-blue-800 dark:text-blue-200">Full Tunnel Mode</h3>
+                    <p class="mt-1 text-sm text-blue-700 dark:text-blue-300">
+                      All traffic from this peer will be routed through the VPN. No network selection needed.
+                    </p>
+                  </div>
+                </div>
+              </div>
 
               <!-- Keepalive & Preshared Key -->
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -819,8 +961,12 @@ import {
   ArrowDownTrayIcon,
   DocumentIcon,
   TableCellsIcon,
-  Squares2X2Icon
+  Squares2X2Icon,
+  KeyIcon,
+  ExclamationCircleIcon,
+  ClipboardDocumentIcon
 } from '@heroicons/vue/24/outline'
+import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
@@ -893,6 +1039,7 @@ const formData = ref({
   interface_id: '',
   public_key: '',
   wg_interface_ip: '',
+  tunnel_type: 'full',
   peer_networks: '',
   server_networks: '',
   endpoint: '',
@@ -900,6 +1047,9 @@ const formData = ref({
   preshared_key: '',
   user_id: ''
 })
+
+// Generated private key (shown only once)
+const generatedPrivateKey = ref('')
 
 // Computed: Stats
 const stats = computed(() => {
@@ -1045,6 +1195,61 @@ const getStatusBadge = (isConnected: boolean) => {
     : 'bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20'
 }
 
+// Key generation functions
+const generateKeyPair = async () => {
+  try {
+    // Call backend API to generate WireGuard keypair
+    const response = await apiRequest('/api/v1/wireguard/generate-keypair', {
+      method: 'POST'
+    })
+
+    if (response.private_key && response.public_key) {
+      generatedPrivateKey.value = response.private_key
+      formData.value.public_key = response.public_key
+      console.log('Key pair generated successfully')
+    } else {
+      console.error('Invalid response from key generation API')
+      alert('Failed to generate key pair: Invalid response')
+    }
+  } catch (err: any) {
+    console.error('Failed to generate key pair:', err)
+    alert('Failed to generate key pair: ' + (err.message || 'Unknown error'))
+  }
+}
+
+const copyPrivateKey = async () => {
+  if (!generatedPrivateKey.value) return
+
+  try {
+    await navigator.clipboard.writeText(generatedPrivateKey.value)
+    console.log('Private key copied to clipboard')
+    // Could add a toast notification here
+  } catch (err) {
+    console.error('Failed to copy private key:', err)
+    alert('Failed to copy to clipboard')
+  }
+}
+
+const generatePresharedKey = async () => {
+  try {
+    // Call backend API to generate WireGuard preshared key
+    const response = await apiRequest('/api/v1/wireguard/generate-psk', {
+      method: 'POST'
+    })
+
+    if (response.preshared_key) {
+      formData.value.preshared_key = response.preshared_key
+      console.log('Preshared key generated successfully')
+    } else {
+      console.error('Invalid response from preshared key generation API')
+      alert('Failed to generate preshared key: Invalid response')
+    }
+  } catch (err: any) {
+    console.error('Failed to generate preshared key:', err)
+    alert('Failed to generate preshared key: ' + (err.message || 'Unknown error'))
+  }
+}
+
 // Load peers from dedicated API
 const loadPeers = async () => {
   loading.value = true
@@ -1097,6 +1302,7 @@ const openAddModal = () => {
   modalMode.value = 'add'
   selectedPeer.value = null
   formError.value = ''
+  generatedPrivateKey.value = ''
 
   // Reset form
   formData.value = {
@@ -1105,6 +1311,7 @@ const openAddModal = () => {
     interface_id: '',
     public_key: '',
     wg_interface_ip: '',
+    tunnel_type: 'full',
     peer_networks: '',
     server_networks: '',
     endpoint: '',
@@ -1120,6 +1327,11 @@ const openEditModal = (peer: Peer) => {
   modalMode.value = 'edit'
   selectedPeer.value = peer
   formError.value = ''
+  generatedPrivateKey.value = ''
+
+  // Determine tunnel type from allowed_ips
+  // If allowed_ips contains 0.0.0.0/0 or ::/0, it's a full tunnel
+  const isFullTunnel = peer.allowed_ips?.some(ip => ip === '0.0.0.0/0' || ip === '::/0')
 
   // Populate form with peer data
   formData.value = {
@@ -1128,6 +1340,7 @@ const openEditModal = (peer: Peer) => {
     interface_id: peer.interface_id.toString(),
     public_key: peer.public_key,
     wg_interface_ip: peer.wg_interface_ip || '',
+    tunnel_type: isFullTunnel ? 'full' : 'split',
     peer_networks: peer.peer_networks || '',
     server_networks: peer.server_networks || '',
     endpoint: peer.endpoint || '',
@@ -1189,18 +1402,21 @@ const savePeer = async () => {
       return
     }
 
+    // Validate tunnel type specific requirements
+    if (formData.value.tunnel_type === 'split') {
+      // For split tunnel, at least one network must be configured
+      if (!formData.value.peer_networks && !formData.value.server_networks) {
+        formError.value = 'For Split Tunnel, at least one network must be configured'
+        saving.value = false
+        return
+      }
+    }
+
     // Parse allowed_ips from peer_networks for backward compatibility
-    // The backend will use server_networks/peer_networks based on peer_type
+    // The backend will use server_networks/peer_networks based on tunnel_type
     const allowedIps = formData.value.peer_networks
       ? formData.value.peer_networks.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
       : []
-
-    // Validate that at least one network is configured
-    if (!formData.value.peer_networks && !formData.value.server_networks) {
-      formError.value = 'At least one network must be configured (Networks Behind Server or Networks Behind Peer)'
-      saving.value = false
-      return
-    }
 
     // Prepare peer data
     const peerData = {
@@ -1208,6 +1424,7 @@ const savePeer = async () => {
       peer_type: formData.value.peer_type || 'other',
       public_key: formData.value.public_key.trim(),
       wg_interface_ip: formData.value.wg_interface_ip.trim() || null,
+      tunnel_type: formData.value.tunnel_type,
       allowed_ips: allowedIps,
       peer_networks: formData.value.peer_networks.trim() || null,
       server_networks: formData.value.server_networks.trim() || null,

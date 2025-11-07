@@ -37,6 +37,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.updateWireguardConfig(args)
 	case "add_wireguard_peer":
 		return w.addWireguardPeer(args)
+	case "peer.add":
+		return w.addPeerToInterface(args)
 	case "remove_wireguard_peer":
 		return w.removeWireguardPeer(args)
 	case "start_wireguard_interface":
