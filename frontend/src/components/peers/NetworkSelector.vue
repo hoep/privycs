@@ -1,0 +1,281 @@
+<template>
+  <div class="space-y-4">
+    <!-- Server Networks Selector -->
+    <div>
+      <label class="block text-sm font-medium text-text mb-2">
+        {{ serverLabel }} <span v-if="required" class="text-red-500">*</span>
+      </label>
+      <div class="border border-border rounded-lg bg-background">
+        <!-- Selected Networks Display -->
+        <div class="p-3 min-h-[60px]">
+          <div v-if="selectedServerNetworks.length === 0" class="text-sm text-text-tertiary">
+            No networks selected
+          </div>
+          <div v-else class="flex flex-wrap gap-2">
+            <span
+              v-for="network in selectedServerNetworks"
+              :key="network.id"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded-md"
+            >
+              <span>{{ network.network_name }}</span>
+              <span class="text-blue-600 dark:text-blue-400 font-mono">{{ network.network_cidr }}</span>
+              <button
+                @click="removeServerNetwork(network)"
+                class="ml-1 hover:text-red-600 dark:hover:text-red-400"
+                type="button"
+              >
+                <XMarkIcon class="h-3 w-3" />
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <!-- Add Button -->
+        <div class="border-t border-border p-2">
+          <button
+            @click="showServerSelector = !showServerSelector"
+            type="button"
+            class="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 flex items-center gap-1"
+          >
+            <PlusIcon class="h-4 w-4" />
+            <span>{{ showServerSelector ? 'Hide' : 'Add' }} Networks</span>
+          </button>
+        </div>
+
+        <!-- Network Picker -->
+        <div v-if="showServerSelector" class="border-t border-border p-3 bg-surface-secondary max-h-64 overflow-y-auto">
+          <div v-if="loading" class="text-center py-4">
+            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600 mx-auto"></div>
+          </div>
+          <div v-else-if="availableServerNetworks.length === 0" class="text-sm text-text-tertiary text-center py-4">
+            All networks selected
+          </div>
+          <div v-else class="space-y-1">
+            <button
+              v-for="network in availableServerNetworks"
+              :key="network.id"
+              @click="addServerNetwork(network)"
+              type="button"
+              class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-tertiary text-left"
+            >
+              <div class="flex items-center gap-2">
+                <GlobeAltIcon class="h-4 w-4 text-text-tertiary" />
+                <div>
+                  <p class="text-sm font-medium text-text">{{ network.network_name }}</p>
+                  <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
+                </div>
+              </div>
+              <PlusCircleIcon class="h-5 w-5 text-green-600 dark:text-green-400" />
+            </button>
+          </div>
+        </div>
+      </div>
+      <p class="mt-1 text-xs text-text-tertiary">{{ serverHelpText }}</p>
+    </div>
+
+    <!-- Peer Networks Selector -->
+    <div>
+      <label class="block text-sm font-medium text-text mb-2">
+        {{ peerLabel }} <span v-if="required" class="text-red-500">*</span>
+      </label>
+      <div class="border border-border rounded-lg bg-background">
+        <!-- Selected Networks Display -->
+        <div class="p-3 min-h-[60px]">
+          <div v-if="selectedPeerNetworks.length === 0" class="text-sm text-text-tertiary">
+            No networks selected
+          </div>
+          <div v-else class="flex flex-wrap gap-2">
+            <span
+              v-for="network in selectedPeerNetworks"
+              :key="network.id"
+              class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 rounded-md"
+            >
+              <span>{{ network.network_name }}</span>
+              <span class="text-purple-600 dark:text-purple-400 font-mono">{{ network.network_cidr }}</span>
+              <button
+                @click="removePeerNetwork(network)"
+                class="ml-1 hover:text-red-600 dark:hover:text-red-400"
+                type="button"
+              >
+                <XMarkIcon class="h-3 w-3" />
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <!-- Add Button -->
+        <div class="border-t border-border p-2">
+          <button
+            @click="showPeerSelector = !showPeerSelector"
+            type="button"
+            class="text-sm text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 flex items-center gap-1"
+          >
+            <PlusIcon class="h-4 w-4" />
+            <span>{{ showPeerSelector ? 'Hide' : 'Add' }} Networks</span>
+          </button>
+        </div>
+
+        <!-- Network Picker -->
+        <div v-if="showPeerSelector" class="border-t border-border p-3 bg-surface-secondary max-h-64 overflow-y-auto">
+          <div v-if="loading" class="text-center py-4">
+            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600 mx-auto"></div>
+          </div>
+          <div v-else-if="availablePeerNetworks.length === 0" class="text-sm text-text-tertiary text-center py-4">
+            All networks selected
+          </div>
+          <div v-else class="space-y-1">
+            <button
+              v-for="network in availablePeerNetworks"
+              :key="network.id"
+              @click="addPeerNetwork(network)"
+              type="button"
+              class="w-full flex items-center justify-between p-2 rounded hover:bg-surface-tertiary text-left"
+            >
+              <div class="flex items-center gap-2">
+                <GlobeAltIcon class="h-4 w-4 text-text-tertiary" />
+                <div>
+                  <p class="text-sm font-medium text-text">{{ network.network_name }}</p>
+                  <p class="text-xs text-text-tertiary font-mono">{{ network.network_cidr }}</p>
+                </div>
+              </div>
+              <PlusCircleIcon class="h-5 w-5 text-green-600 dark:text-green-400" />
+            </button>
+          </div>
+        </div>
+      </div>
+      <p class="mt-1 text-xs text-text-tertiary">{{ peerHelpText }}</p>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch, onMounted } from 'vue'
+import { GlobeAltIcon, PlusIcon, PlusCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { apiRequest } from '@/config/api.js'
+
+const props = defineProps({
+  serverNetworks: {
+    type: [String, Array],
+    default: ''
+  },
+  peerNetworks: {
+    type: [String, Array],
+    default: ''
+  },
+  serverLabel: {
+    type: String,
+    default: 'Networks Behind Server'
+  },
+  peerLabel: {
+    type: String,
+    default: 'Networks Behind Peer'
+  },
+  serverHelpText: {
+    type: String,
+    default: 'Server networks (used in peer AllowedIPs)'
+  },
+  peerHelpText: {
+    type: String,
+    default: 'Networks reachable through this peer'
+  },
+  required: {
+    type: Boolean,
+    default: false
+  }
+})
+
+const emit = defineEmits(['update:serverNetworks', 'update:peerNetworks'])
+
+// Helper function to parse CIDR strings to network objects
+function parseNetworksInput(input) {
+  if (!input) return []
+
+  // If already array of objects, return as-is
+  if (Array.isArray(input) && input.length > 0 && typeof input[0] === 'object') {
+    return input
+  }
+
+  // If string, split by comma and find matching networks
+  const cidrs = typeof input === 'string'
+    ? input.split(',').map(c => c.trim()).filter(c => c)
+    : []
+
+  return allNetworks.value.filter(n => cidrs.includes(n.network_cidr))
+}
+
+// Helper function to convert network objects to CIDR string
+function networksToString(networks) {
+  if (!networks || networks.length === 0) return ''
+  return networks.map(n => n.network_cidr).join(',')
+}
+
+const loading = ref(false)
+const allNetworks = ref([])
+const selectedServerNetworks = ref([])
+const selectedPeerNetworks = ref([])
+const showServerSelector = ref(false)
+const showPeerSelector = ref(false)
+
+// Available networks (not yet selected)
+const availableServerNetworks = computed(() => {
+  const selectedIds = selectedServerNetworks.value.map(n => n.id)
+  return allNetworks.value.filter(n => !selectedIds.includes(n.id))
+})
+
+const availablePeerNetworks = computed(() => {
+  const selectedIds = selectedPeerNetworks.value.map(n => n.id)
+  return allNetworks.value.filter(n => !selectedIds.includes(n.id))
+})
+
+// Load available networks first
+onMounted(async () => {
+  await loadNetworks()
+  // Initialize selected networks after loading all networks
+  selectedServerNetworks.value = parseNetworksInput(props.serverNetworks)
+  selectedPeerNetworks.value = parseNetworksInput(props.peerNetworks)
+})
+
+// Watch for external changes
+watch(() => props.serverNetworks, (newVal) => {
+  selectedServerNetworks.value = parseNetworksInput(newVal)
+})
+
+watch(() => props.peerNetworks, (newVal) => {
+  selectedPeerNetworks.value = parseNetworksInput(newVal)
+})
+
+async function loadNetworks() {
+  loading.value = true
+  try {
+    const data = await apiRequest('/api/v1/networks', {
+      method: 'GET'
+    })
+    allNetworks.value = data.networks || []
+  } catch (err) {
+    console.error('Failed to load networks:', err)
+    allNetworks.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+function addServerNetwork(network) {
+  selectedServerNetworks.value.push(network)
+  emit('update:serverNetworks', networksToString(selectedServerNetworks.value))
+}
+
+function removeServerNetwork(network) {
+  selectedServerNetworks.value = selectedServerNetworks.value.filter(n => n.id !== network.id)
+  emit('update:serverNetworks', networksToString(selectedServerNetworks.value))
+}
+
+function addPeerNetwork(network) {
+  selectedPeerNetworks.value.push(network)
+  emit('update:peerNetworks', networksToString(selectedPeerNetworks.value))
+}
+
+function removePeerNetwork(network) {
+  selectedPeerNetworks.value = selectedPeerNetworks.value.filter(n => n.id !== network.id)
+  emit('update:peerNetworks', networksToString(selectedPeerNetworks.value))
+}
+</script>

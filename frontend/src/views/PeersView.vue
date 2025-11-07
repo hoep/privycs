@@ -703,37 +703,14 @@
               </div>
 
               <!-- Site-to-Site Networks (Router Peers) -->
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label class="block text-sm font-medium text-text">
-                    Networks Behind Peer <span class="text-xs text-text-tertiary">(Router peers)</span>
-                  </label>
-                  <div class="mt-1">
-                    <input
-                      v-model="formData.peer_networks"
-                      type="text"
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="192.168.9.0/24,10.10.10.0/24"
-                    />
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Networks reachable through this peer</p>
-                </div>
-
-                <div>
-                  <label class="block text-sm font-medium text-text">
-                    Networks Behind Server <span class="text-xs text-text-tertiary">(Router peers)</span>
-                  </label>
-                  <div class="mt-1">
-                    <input
-                      v-model="formData.server_networks"
-                      type="text"
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="10.100.111.0/24"
-                    />
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Server networks (used in peer AllowedIPs)</p>
-                </div>
-              </div>
+              <NetworkSelector
+                v-model:serverNetworks="formData.server_networks"
+                v-model:peerNetworks="formData.peer_networks"
+                serverLabel="Networks Behind Server (Router peers)"
+                peerLabel="Networks Behind Peer (Router peers)"
+                serverHelpText="Server networks - will be added to peer AllowedIPs configuration"
+                peerHelpText="Peer networks - will be added to server AllowedIPs for this peer"
+              />
 
               <!-- Keepalive & Preshared Key -->
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -847,6 +824,7 @@ import {
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
+import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 
 // Peer data interface
 interface Peer {
@@ -1097,8 +1075,12 @@ const loadPeers = async () => {
       public_key: peer.public_key,
       interface_name: peer.interface_name,
       interface_id: peer.interface_id,
+      wg_interface_ip: peer.wg_interface_ip || '',
       allowed_ips: peer.allowed_ips || [],
+      peer_networks: peer.peer_networks || '',
+      server_networks: peer.server_networks || '',
       endpoint: peer.endpoint || null,
+      persistent_keepalive: peer.persistent_keepalive || 0,
       user_id: peer.user_id || null,
       is_connected: peer.is_connected || false,
       last_handshake_time: peer.last_handshake_time || null
