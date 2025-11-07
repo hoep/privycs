@@ -1,6 +1,6 @@
 {
   "name": "privycs-frontend",
-  "version": "0.7.1.49",
+  "version": "0.7.1.75",
   "description": "Privycs Enterprise VPN Management Platform - Frontend",
   "private": true,
   "type": "module",
@@ -29,6 +29,7 @@
     "leaflet": "^1.9.4",
     "marked": "^16.4.1",
     "pinia": "^2.1.7",
+    "qrcode": "^1.5.4",
     "vue": "^3.4.0",
     "vue-echarts": "^7.0.3",
     "vue-leaflet": "^0.1.0",

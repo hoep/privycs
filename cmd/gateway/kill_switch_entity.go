@@ -46,7 +46,7 @@ func IsValidKillSwitchMode(mode string) bool {
 type KillSwitchConfig struct {
 	// Identity
 	ID          uuid.UUID `json:"id"`
-	InterfaceID uuid.UUID `json:"interface_id"`
+	InterfaceID int       `json:"interface_id"`
 
 	// Core settings
 	Enabled bool           `json:"enabled"`
@@ -61,24 +61,24 @@ type KillSwitchConfig struct {
 	BlockedPorts   []int    `json:"blocked_ports"`
 
 	// DNS configuration
-	DNSServers         []string `json:"dns_servers"`
-	DNSLeakProtection  bool     `json:"dns_leak_protection"`
+	DNSServers        []string `json:"dns_servers"`
+	DNSLeakProtection bool     `json:"dns_leak_protection"`
 
 	// Advanced protection
-	LeakProtection    bool `json:"leak_protection"`
-	IPv6Protection    bool `json:"ipv6_protection"`
-	WebRTCProtection  bool `json:"webrtc_protection"`
+	LeakProtection   bool `json:"leak_protection"`
+	IPv6Protection   bool `json:"ipv6_protection"`
+	WebRTCProtection bool `json:"webrtc_protection"`
 
 	// Auto-reconnect settings
 	AutoReconnect        bool `json:"auto_reconnect"`
-	ReconnectInterval    int  `json:"reconnect_interval"`     // seconds
+	ReconnectInterval    int  `json:"reconnect_interval"` // seconds
 	ReconnectMaxAttempts int  `json:"reconnect_max_attempts"`
 
 	// Status tracking
-	Active           bool       `json:"active"`
-	LastEnabledAt    *time.Time `json:"last_enabled_at,omitempty"`
-	LastDisabledAt   *time.Time `json:"last_disabled_at,omitempty"`
-	RulesCount       int        `json:"rules_count"`
+	Active         bool       `json:"active"`
+	LastEnabledAt  *time.Time `json:"last_enabled_at,omitempty"`
+	LastDisabledAt *time.Time `json:"last_disabled_at,omitempty"`
+	RulesCount     int        `json:"rules_count"`
 
 	// Audit trail
 	CreatedAt time.Time  `json:"created_at"`
@@ -93,7 +93,7 @@ type KillSwitchConfig struct {
 
 // NewKillSwitchConfig creates a new kill switch configuration
 func NewKillSwitchConfig(
-	interfaceID uuid.UUID,
+	interfaceID int,
 	mode KillSwitchMode,
 	createdBy string,
 ) *KillSwitchConfig {
@@ -130,7 +130,7 @@ func NewKillSwitchConfig(
 // Validate performs comprehensive validation of the configuration
 func (ksc *KillSwitchConfig) Validate() error {
 	// Validate interface ID
-	if ksc.InterfaceID == uuid.Nil {
+	if ksc.InterfaceID == 0 {
 		return fmt.Errorf("interface_id is required")
 	}
 

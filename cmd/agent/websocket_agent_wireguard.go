@@ -175,20 +175,29 @@ func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandR
 	}
 
 	// Validate command and arguments
+	if err := security.ValidateCommand("sudo"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("sudo validation failed: %v", err),
+		}
+	}
 	if err := security.ValidateCommand("wg"); err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("command validation failed: %v", err),
+			Error:   fmt.Sprintf("wg validation failed: %v", err),
 		}
 	}
-	if err := security.ValidateArguments(cmdArgs); err != nil {
+
+	// Prepend "wg" to args for sudo execution
+	fullArgs := append([]string{"wg"}, cmdArgs...)
+	if err := security.ValidateArguments(fullArgs); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
 
-	cmd := exec.Command("wg", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := exec.Command("sudo", fullArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
 		return &CommandResult{
 			Success: false,

@@ -371,6 +371,13 @@
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
                     <button
+                      @click="openConfigDownloadModal(peer)"
+                      class="inline-flex items-center text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                      title="Download client config with kill switch"
+                    >
+                      <ArrowDownTrayIcon class="h-4 w-4" />
+                    </button>
+                    <button
                       @click="openEditModal(peer)"
                       class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
                       title="Edit peer"
@@ -754,6 +761,14 @@
       </div>
     </div>
   </div>
+
+  <!-- Client Config Download Modal -->
+  <ClientConfigDownloadModal
+    v-if="selectedPeerForConfig"
+    :is-open="configDownloadModalOpen"
+    :peer="selectedPeerForConfig"
+    @close="closeConfigDownloadModal"
+  />
 </template>
 
 <script setup lang="ts">
@@ -775,12 +790,14 @@ import {
   ChevronRightIcon,
   PencilIcon,
   TrashIcon,
+  ArrowDownTrayIcon,
   DocumentIcon,
   TableCellsIcon,
   Squares2X2Icon
 } from '@heroicons/vue/24/outline'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
+import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 
 // Peer data interface
 interface Peer {
@@ -832,6 +849,10 @@ const modalMode = ref<'add' | 'edit'>('add')
 const selectedPeer = ref<Peer | null>(null)
 const saving = ref(false)
 const formError = ref('')
+
+// Config download modal state
+const configDownloadModalOpen = ref(false)
+const selectedPeerForConfig = ref<Peer | null>(null)
 
 // Form data
 const formData = ref({
@@ -1080,6 +1101,19 @@ const closeModal = () => {
   modalOpen.value = false
   selectedPeer.value = null
   formError.value = ''
+}
+
+// Config download modal functions
+const openConfigDownloadModal = (peer: Peer) => {
+  // Simply pass the peer to the modal
+  // The modal component will fetch the configuration data itself via the new API
+  selectedPeerForConfig.value = peer
+  configDownloadModalOpen.value = true
+}
+
+const closeConfigDownloadModal = () => {
+  configDownloadModalOpen.value = false
+  selectedPeerForConfig.value = null
 }
 
 const savePeer = async () => {

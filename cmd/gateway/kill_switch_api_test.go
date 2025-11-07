@@ -108,22 +108,22 @@ func TestHandleCreateKillSwitch(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
 	requestBody := map[string]interface{}{
-		"interface_id":            interfaceID.String(),
-		"mode":                    "strict",
-		"allow_lan":               true,
-		"allow_loopback":          true,
-		"allowed_subnets":         []string{},
-		"blocked_subnets":         []string{},
-		"allowed_ports":           []int{},
-		"blocked_ports":           []int{},
-		"dns_servers":             []string{},
-		"dns_leak_protection":     true,
-		"leak_protection":         true,
-		"ipv6_protection":         true,
-		"webrtc_protection":       false,
-		"auto_reconnect":          false,
-		"reconnect_interval":      30,
-		"reconnect_max_attempts":  5,
+		"interface_id":           interfaceID.String(),
+		"mode":                   "strict",
+		"allow_lan":              true,
+		"allow_loopback":         true,
+		"allowed_subnets":        []string{},
+		"blocked_subnets":        []string{},
+		"allowed_ports":          []int{},
+		"blocked_ports":          []int{},
+		"dns_servers":            []string{},
+		"dns_leak_protection":    true,
+		"leak_protection":        true,
+		"ipv6_protection":        true,
+		"webrtc_protection":      false,
+		"auto_reconnect":         false,
+		"reconnect_interval":     30,
+		"reconnect_max_attempts": 5,
 	}
 
 	body, err := json.Marshal(requestBody)
@@ -185,12 +185,12 @@ func TestHandleCreateKillSwitch_InvalidMode(t *testing.T) {
 	interfaceID := uuid.New()
 
 	requestBody := map[string]interface{}{
-		"interface_id":            interfaceID.String(),
-		"mode":                    "invalid-mode",
-		"allow_lan":               true,
-		"allow_loopback":          true,
-		"reconnect_interval":      30,
-		"reconnect_max_attempts":  5,
+		"interface_id":           interfaceID.String(),
+		"mode":                   "invalid-mode",
+		"allow_lan":              true,
+		"allow_loopback":         true,
+		"reconnect_interval":     30,
+		"reconnect_max_attempts": 5,
 	}
 
 	body, err := json.Marshal(requestBody)
@@ -213,7 +213,7 @@ func TestHandleGetKillSwitch(t *testing.T) {
 
 	gateway := createTestKillSwitchGateway(t, db)
 
-	interfaceID := uuid.New()
+	interfaceID := 1 // INTEGER, not UUID
 	configID := uuid.New()
 	now := time.Now()
 
@@ -240,11 +240,11 @@ func TestHandleGetKillSwitch(t *testing.T) {
 		WithArgs(interfaceID).
 		WillReturnRows(rows)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/kill-switch/"+interfaceID.String(), nil)
-	req = mux.SetURLVars(req, map[string]string{"interface_id": interfaceID.String()})
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/kill-switch/interface/1", nil)
+	req = mux.SetURLVars(req, map[string]string{"interface_id": "1"})
 	w := httptest.NewRecorder()
 
-	gateway.handleGetKillSwitch(w, req)
+	gateway.handleGetKillSwitchByInterface(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
@@ -257,34 +257,41 @@ func TestHandleGetKillSwitch(t *testing.T) {
 
 	config := response["config"].(map[string]interface{})
 	assert.Equal(t, configID.String(), config["id"].(string))
-	assert.Equal(t, interfaceID.String(), config["interface_id"].(string))
+	assert.Equal(t, float64(interfaceID), config["interface_id"].(float64))
 	assert.True(t, config["enabled"].(bool))
 	assert.Equal(t, "strict", config["mode"].(string))
 
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
-// TestHandleGetKillSwitch_NotFound tests 404 when configuration not found
+// TestHandleGetKillSwitch_NotFound tests 200 OK with null config when configuration not found
 func TestHandleGetKillSwitch_NotFound(t *testing.T) {
 	db, mock := setupKillSwitchTestDB(t)
 	defer db.Close()
 
 	gateway := createTestKillSwitchGateway(t, db)
 
-	interfaceID := uuid.New()
+	interfaceID := 999 // INTEGER, not UUID
 
 	mock.ExpectQuery(`SELECT .+ FROM kill_switch_config WHERE interface_id`).
 		WithArgs(interfaceID).
 		WillReturnError(sql.ErrNoRows)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/kill-switch/"+interfaceID.String(), nil)
-	req = mux.SetURLVars(req, map[string]string{"interface_id": interfaceID.String()})
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/kill-switch/interface/999", nil)
+	req = mux.SetURLVars(req, map[string]string{"interface_id": "999"})
 	w := httptest.NewRecorder()
 
-	gateway.handleGetKillSwitch(w, req)
+	gateway.handleGetKillSwitchByInterface(w, req)
 
-	assert.Equal(t, http.StatusNotFound, w.Code)
-	assert.Contains(t, w.Body.String(), "kill switch configuration not found")
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	var response map[string]interface{}
+	err := json.Unmarshal(w.Body.Bytes(), &response)
+	require.NoError(t, err)
+
+	assert.True(t, response["success"].(bool))
+	assert.Nil(t, response["config"])
+	assert.Contains(t, response["message"].(string), "No kill switch configuration found")
 
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
@@ -361,11 +368,11 @@ func TestHandleEnableKillSwitch(t *testing.T) {
 	gateway := createTestKillSwitchGateway(t, db)
 	claims := createTestJWTClaims()
 
-	interfaceID := uuid.New()
+	interfaceID := 1 // INTEGER
 	configID := uuid.New()
 	now := time.Now()
 
-	// Mock SELECT query
+	// Mock SELECT query by config ID
 	rows := sqlmock.NewRows([]string{
 		"id", "interface_id", "enabled", "mode",
 		"allow_lan", "allow_loopback", "allowed_subnets", "blocked_subnets",
@@ -384,8 +391,8 @@ func TestHandleEnableKillSwitch(t *testing.T) {
 		now, now, "test-user", "test-user", nil, []byte("{}"),
 	)
 
-	mock.ExpectQuery(`SELECT .+ FROM kill_switch_config WHERE interface_id`).
-		WithArgs(interfaceID).
+	mock.ExpectQuery(`SELECT .+ FROM kill_switch_config WHERE id`).
+		WithArgs(configID.String()).
 		WillReturnRows(rows)
 
 	// Mock UPDATE query for enable
@@ -396,9 +403,9 @@ func TestHandleEnableKillSwitch(t *testing.T) {
 	mock.ExpectExec(`INSERT INTO commands`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/kill-switch/"+interfaceID.String()+"/enable", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/kill-switch/"+configID.String()+"/enable", nil)
 	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
-	req = mux.SetURLVars(req, map[string]string{"interface_id": interfaceID.String()})
+	req = mux.SetURLVars(req, map[string]string{"id": configID.String()})
 	w := httptest.NewRecorder()
 
 	gateway.handleEnableKillSwitch(w, req)
@@ -427,11 +434,11 @@ func TestHandleDisableKillSwitch(t *testing.T) {
 	gateway := createTestKillSwitchGateway(t, db)
 	claims := createTestJWTClaims()
 
-	interfaceID := uuid.New()
+	interfaceID := 1 // INTEGER
 	configID := uuid.New()
 	now := time.Now()
 
-	// Mock SELECT query
+	// Mock SELECT query by config ID
 	rows := sqlmock.NewRows([]string{
 		"id", "interface_id", "enabled", "mode",
 		"allow_lan", "allow_loopback", "allowed_subnets", "blocked_subnets",
@@ -450,8 +457,8 @@ func TestHandleDisableKillSwitch(t *testing.T) {
 		now, now, "test-user", "test-user", nil, []byte("{}"),
 	)
 
-	mock.ExpectQuery(`SELECT .+ FROM kill_switch_config WHERE interface_id`).
-		WithArgs(interfaceID).
+	mock.ExpectQuery(`SELECT .+ FROM kill_switch_config WHERE id`).
+		WithArgs(configID.String()).
 		WillReturnRows(rows)
 
 	// Mock UPDATE query for disable
@@ -462,9 +469,9 @@ func TestHandleDisableKillSwitch(t *testing.T) {
 	mock.ExpectExec(`INSERT INTO commands`).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/kill-switch/"+interfaceID.String()+"/disable", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/kill-switch/"+configID.String()+"/disable", nil)
 	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
-	req = mux.SetURLVars(req, map[string]string{"interface_id": interfaceID.String()})
+	req = mux.SetURLVars(req, map[string]string{"id": configID.String()})
 	w := httptest.NewRecorder()
 
 	gateway.handleDisableKillSwitch(w, req)
@@ -493,16 +500,16 @@ func TestHandleDeleteKillSwitch(t *testing.T) {
 	gateway := createTestKillSwitchGateway(t, db)
 	claims := createTestJWTClaims()
 
-	interfaceID := uuid.New()
+	configID := uuid.New()
 
 	// Mock UPDATE query for soft delete
 	mock.ExpectExec(`UPDATE kill_switch_config SET deleted_at`).
-		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), claims.UserID, interfaceID).
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), claims.UserID, configID.String()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	req := httptest.NewRequest(http.MethodDelete, "/api/v1/kill-switch/"+interfaceID.String(), nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/kill-switch/"+configID.String(), nil)
 	req = req.WithContext(context.WithValue(req.Context(), "user_claims", claims))
-	req = mux.SetURLVars(req, map[string]string{"interface_id": interfaceID.String()})
+	req = mux.SetURLVars(req, map[string]string{"id": configID.String()})
 	w := httptest.NewRecorder()
 
 	gateway.handleDeleteKillSwitch(w, req)

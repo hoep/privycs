@@ -21,7 +21,7 @@ DROP TABLE IF EXISTS kill_switch_config CASCADE;
 CREATE TABLE IF NOT EXISTS kill_switch_config (
     -- Primary identification
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    interface_id UUID NOT NULL UNIQUE REFERENCES vpn_interfaces(id) ON DELETE CASCADE,
+    interface_id INTEGER NOT NULL UNIQUE REFERENCES wireguard_interfaces(id) ON DELETE CASCADE,
 
     -- Kill switch settings
     enabled BOOLEAN NOT NULL DEFAULT false,
@@ -143,7 +143,7 @@ CREATE TRIGGER trigger_kill_switch_enabled_tracking
 -- Get active kill switch configurations
 CREATE OR REPLACE FUNCTION get_active_kill_switches()
 RETURNS TABLE (
-    interface_id UUID,
+    interface_id INTEGER,
     mode VARCHAR(20),
     rules_count INTEGER,
     last_enabled_at TIMESTAMP WITH TIME ZONE
@@ -164,7 +164,7 @@ END;
 $$ LANGUAGE plpgsql STABLE;
 
 -- Get kill switch configuration for interface
-CREATE OR REPLACE FUNCTION get_kill_switch_for_interface(p_interface_id UUID)
+CREATE OR REPLACE FUNCTION get_kill_switch_for_interface(p_interface_id INTEGER)
 RETURNS TABLE (
     id UUID,
     enabled BOOLEAN,
@@ -290,7 +290,7 @@ GRANT SELECT ON kill_switch_statistics TO privycs_user;
 
 -- Grant function execution permissions
 GRANT EXECUTE ON FUNCTION get_active_kill_switches() TO privycs_user;
-GRANT EXECUTE ON FUNCTION get_kill_switch_for_interface(UUID) TO privycs_user;
+GRANT EXECUTE ON FUNCTION get_kill_switch_for_interface(INTEGER) TO privycs_user;
 GRANT EXECUTE ON FUNCTION count_enabled_kill_switches() TO privycs_user;
 
 -- ============================================================================

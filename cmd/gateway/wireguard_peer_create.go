@@ -1,0 +1,232 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gorilla/mux"
+)
+
+// ============================================================================
+// WIREGUARD PEER CREATION API WITH AUTO KEY GENERATION
+// ============================================================================
+//
+// This API creates WireGuard peers with automatic server-side key generation
+// for maximum convenience and immediate config download capability.
+//
+// Flow:
+// 1. Request peer creation (peer_name, allowed_ips)
+// 2. Gateway requests Agent to generate WireGuard keypair
+// 3. Gateway encrypts keys with Agent Encryption Key
+// 4. Gateway stores peer in wireguard_peers table
+// 5. Gateway adds peer to running interface via Agent command
+// 6. Return peer data with config download capability
+//
+// SECURITY: Admin authentication required
+// COMPLIANCE: CLAUDE.md - All keys encrypted before storage
+
+// CreateWireGuardPeerRequest represents the API request to create a peer
+type CreateWireGuardPeerRequest struct {
+	PeerName            string   `json:"peer_name"`
+	AllowedIPs          []string `json:"allowed_ips"`          // e.g. ["10.100.110.5/32", "fd42:42:42::5/128"]
+	PersistentKeepalive int      `json:"persistent_keepalive"` // default: 25
+	PeerType            string   `json:"peer_type"`            // default: "client"
+}
+
+// CreateWireGuardPeerResponse represents the API response
+type CreateWireGuardPeerResponse struct {
+	Success bool   `json:"success"`
+	Message string `json:"message,omitempty"`
+	Peer    *struct {
+		ID                  int      `json:"id"`
+		PeerName            string   `json:"peer_name"`
+		PublicKey           string   `json:"public_key"`
+		AllowedIPs          []string `json:"allowed_ips"`
+		PersistentKeepalive int      `json:"persistent_keepalive"`
+		PeerType            string   `json:"peer_type"`
+		InterfaceID         int      `json:"interface_id"`
+		CanDownloadConfig   bool     `json:"can_download_config"` // Always true for auto-generated keys
+	} `json:"peer,omitempty"`
+}
+
+// handleCreateWireGuardPeer creates a new WireGuard peer with auto-generated keys
+func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceIDStr := vars["interface_id"]
+	interfaceID, err := strconv.Atoi(interfaceIDStr)
+	if err != nil {
+		http.Error(w, `{"success":false,"error":"invalid interface_id"}`, http.StatusBadRequest)
+		return
+	}
+
+	var req CreateWireGuardPeerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"success":false,"error":"invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Validate required fields
+	if req.PeerName == "" {
+		http.Error(w, `{"success":false,"error":"peer_name is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	if len(req.AllowedIPs) == 0 {
+		http.Error(w, `{"success":false,"error":"allowed_ips is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Set defaults
+	if req.PersistentKeepalive == 0 {
+		req.PersistentKeepalive = 25
+	}
+	if req.PeerType == "" {
+		req.PeerType = "client"
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+
+	// Get interface details to find agent_id
+	db := g.dbManager.GetDB()
+	var agentID, interfaceName string
+	err = db.QueryRowContext(ctx, `
+		SELECT agent_id, interface_name
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, interfaceID).Scan(&agentID, &interfaceName)
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to get interface: %v", err)
+		http.Error(w, `{"success":false,"error":"interface not found"}`, http.StatusNotFound)
+		return
+	}
+
+	// Step 1: Generate WireGuard keypair via Agent
+	log.Printf("[PeerCreate] Generating WireGuard keypair for peer '%s' on interface %s", req.PeerName, interfaceName)
+	privateKey, publicKey, presharedKey, err := g.GenerateWireGuardKeypair(agentID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to generate keypair: %v", err)
+		http.Error(w, fmt.Sprintf(`{"success":false,"error":"failed to generate keys: %v"}`, err), http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("[PeerCreate] Generated keys for peer '%s': public_key=%s", req.PeerName, publicKey)
+
+	// Step 2: Encrypt keys with Agent Encryption Key
+	privateKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, privateKey)
+	if err != nil {
+		log.Printf("[ERROR] Failed to encrypt private key: %v", err)
+		http.Error(w, `{"success":false,"error":"failed to encrypt private key"}`, http.StatusInternalServerError)
+		return
+	}
+
+	presharedKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, presharedKey)
+	if err != nil {
+		log.Printf("[ERROR] Failed to encrypt preshared key: %v", err)
+		http.Error(w, `{"success":false,"error":"failed to encrypt preshared key"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// Step 3: Store peer in database
+	var peerID int
+	allowedIPsStr := ""
+	for i, ip := range req.AllowedIPs {
+		if i > 0 {
+			allowedIPsStr += ","
+		}
+		allowedIPsStr += ip
+	}
+
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers (
+			interface_id, public_key, peer_name, preshared_key_encrypted,
+			allowed_ips, persistent_keepalive, peer_type,
+			private_key_encrypted, encryption_method,
+			created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+		RETURNING id
+	`, interfaceID, publicKey, req.PeerName, presharedKeyEncrypted,
+		allowedIPsStr, req.PersistentKeepalive, req.PeerType,
+		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
+
+	if err != nil {
+		log.Printf("[ERROR] Failed to insert peer into database: %v", err)
+		http.Error(w, `{"success":false,"error":"failed to create peer in database"}`, http.StatusInternalServerError)
+		return
+	}
+
+	log.Printf("[PeerCreate] Stored peer '%s' in database with ID %d", req.PeerName, peerID)
+
+	// Step 4: Add peer to running interface via Agent command
+	log.Printf("[PeerCreate] Adding peer '%s' to running interface %s on agent %s", req.PeerName, interfaceName, agentID)
+	addPeerArgs := map[string]interface{}{
+		"interface":            interfaceName,
+		"public_key":           publicKey,
+		"allowed_ips":          allowedIPsStr,
+		"preshared_key":        presharedKey,
+		"persistent_keepalive": req.PersistentKeepalive,
+	}
+
+	_, err = g.SendCommandAndWait(agentID, "add_wireguard_peer", addPeerArgs, 30*time.Second)
+	if err != nil {
+		log.Printf("[WARN] Failed to add peer to running interface (peer still saved in DB): %v", err)
+		// Don't fail the request - peer is saved, user can restart interface manually
+	} else {
+		log.Printf("[PeerCreate] Successfully added peer '%s' to running interface %s", req.PeerName, interfaceName)
+	}
+
+	// Step 5: Return success response
+	response := CreateWireGuardPeerResponse{
+		Success: true,
+		Message: "Peer created successfully with auto-generated keys",
+	}
+	response.Peer = &struct {
+		ID                  int      `json:"id"`
+		PeerName            string   `json:"peer_name"`
+		PublicKey           string   `json:"public_key"`
+		AllowedIPs          []string `json:"allowed_ips"`
+		PersistentKeepalive int      `json:"persistent_keepalive"`
+		PeerType            string   `json:"peer_type"`
+		InterfaceID         int      `json:"interface_id"`
+		CanDownloadConfig   bool     `json:"can_download_config"`
+	}{
+		ID:                  peerID,
+		PeerName:            req.PeerName,
+		PublicKey:           publicKey,
+		AllowedIPs:          req.AllowedIPs,
+		PersistentKeepalive: req.PersistentKeepalive,
+		PeerType:            req.PeerType,
+		InterfaceID:         interfaceID,
+		CanDownloadConfig:   true, // Always true for auto-generated keys
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(response)
+
+	log.Printf("[PeerCreate] Peer '%s' created successfully with auto-generated keys (ID: %d)", req.PeerName, peerID)
+}
+
+// encryptWithAgentKey is a helper to encrypt data using agent's encryption key
+func encryptWithAgentKey(km *AgentKeyManager, agentID, plaintext string) (string, error) {
+	// For now, we encrypt with master key which works for both decryption paths
+	// (DecryptWithAgentKey tries agent key first, then falls back to master key)
+	// TODO: Implement proper agent-key-specific encryption for cleaner separation
+	return km.EncryptKey(plaintext)
+}
+
+// RegisterWireGuardPeerCreateRoutes registers peer creation API routes
+func (g *Gateway) RegisterWireGuardPeerCreateRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	router.HandleFunc("/api/v1/wireguard/interfaces/{interface_id}/peers",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleCreateWireGuardPeer))))).Methods("POST", "OPTIONS")
+
+	log.Printf("[INFO] Registered WireGuard peer creation API routes")
+}

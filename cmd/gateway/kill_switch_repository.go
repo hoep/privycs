@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/lib/pq"
 )
 
@@ -85,7 +84,7 @@ func (r *KillSwitchRepository) CreateKillSwitchConfig(
 // GetKillSwitchConfig retrieves kill switch configuration by interface ID
 func (r *KillSwitchRepository) GetKillSwitchConfig(
 	ctx context.Context,
-	interfaceID uuid.UUID,
+	interfaceID int,
 ) (*KillSwitchConfig, error) {
 	query := `
 		SELECT
@@ -119,6 +118,56 @@ func (r *KillSwitchRepository) GetKillSwitchConfig(
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get kill switch config: %w", err)
+	}
+
+	// Unmarshal JSON fields
+	_ = json.Unmarshal(allowedSubnets, &config.AllowedSubnets)
+	_ = json.Unmarshal(blockedSubnets, &config.BlockedSubnets)
+	_ = json.Unmarshal(allowedPorts, &config.AllowedPorts)
+	_ = json.Unmarshal(blockedPorts, &config.BlockedPorts)
+	_ = json.Unmarshal(dnsServers, &config.DNSServers)
+	_ = json.Unmarshal(metadata, &config.Metadata)
+
+	return &config, nil
+}
+
+// GetKillSwitchConfigByID retrieves kill switch configuration by config UUID
+func (r *KillSwitchRepository) GetKillSwitchConfigByID(
+	ctx context.Context,
+	id string,
+) (*KillSwitchConfig, error) {
+	query := `
+		SELECT
+			id, interface_id, enabled, mode,
+			allow_lan, allow_loopback, allowed_subnets, blocked_subnets,
+			allowed_ports, blocked_ports, dns_servers, dns_leak_protection,
+			leak_protection, ipv6_protection, webrtc_protection,
+			auto_reconnect, reconnect_interval, reconnect_max_attempts,
+			active, last_enabled_at, last_disabled_at, rules_count,
+			created_at, updated_at, created_by, updated_by, deleted_at, metadata
+		FROM kill_switch_config
+		WHERE id = $1 AND deleted_at IS NULL
+	`
+
+	var config KillSwitchConfig
+	var allowedSubnets, blockedSubnets, allowedPorts, blockedPorts, dnsServers, metadata []byte
+
+	err := r.db.QueryRowContext(ctx, query, id).Scan(
+		&config.ID, &config.InterfaceID, &config.Enabled, &config.Mode,
+		&config.AllowLAN, &config.AllowLoopback, &allowedSubnets, &blockedSubnets,
+		&allowedPorts, &blockedPorts, &dnsServers, &config.DNSLeakProtection,
+		&config.LeakProtection, &config.IPv6Protection, &config.WebRTCProtection,
+		&config.AutoReconnect, &config.ReconnectInterval, &config.ReconnectMaxAttempts,
+		&config.Active, &config.LastEnabledAt, &config.LastDisabledAt, &config.RulesCount,
+		&config.CreatedAt, &config.UpdatedAt, &config.CreatedBy, &config.UpdatedBy,
+		&config.DeletedAt, &metadata,
+	)
+
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("kill switch configuration not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get kill switch config by ID: %w", err)
 	}
 
 	// Unmarshal JSON fields
@@ -182,7 +231,7 @@ func (r *KillSwitchRepository) UpdateKillSwitchConfig(
 // DeleteKillSwitchConfig soft-deletes a kill switch configuration
 func (r *KillSwitchRepository) DeleteKillSwitchConfig(
 	ctx context.Context,
-	interfaceID uuid.UUID,
+	interfaceID int,
 	deletedBy string,
 ) error {
 	query := `

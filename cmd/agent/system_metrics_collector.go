@@ -70,8 +70,8 @@ func saturateUint64ToInt64(val uint64) int64 {
 func (c *WSMetricsCollector) collectSystemMetrics(ctx context.Context) *SystemMetrics {
 	metrics := &SystemMetrics{}
 
-	// CPU usage
-	cpuPercent, err := cpu.PercentWithContext(ctx, time.Second, false)
+	// CPU usage (interval=0 uses cached values, non-blocking)
+	cpuPercent, err := cpu.PercentWithContext(ctx, 0, false)
 	if err == nil && len(cpuPercent) > 0 {
 		metrics.CPUUsage = cpuPercent[0]
 	}

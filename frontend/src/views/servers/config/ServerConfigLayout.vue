@@ -38,7 +38,6 @@ import {
   ServerIcon,
   ShieldCheckIcon,
   ShieldExclamationIcon,
-  ArrowPathIcon,
   ExclamationTriangleIcon,
   ClockIcon,
   ChartBarIcon
@@ -50,7 +49,7 @@ const serverId = computed(() => route.params.serverId as string)
 const sections = computed(() => [
   {
     id: 'endpoints',
-    name: 'Public Endpoints',
+    name: 'Endpoints & DNS',
     icon: GlobeAltIcon,
     to: `/sites/${serverId.value}/config/endpoints`
   },
@@ -77,12 +76,6 @@ const sections = computed(() => [
     name: 'Security',
     icon: ShieldExclamationIcon,
     to: `/sites/${serverId.value}/config/security`
-  },
-  {
-    id: 'routing',
-    name: 'Routing & DNS',
-    icon: ArrowPathIcon,
-    to: `/sites/${serverId.value}/config/routing`
   },
   {
     id: 'drift',

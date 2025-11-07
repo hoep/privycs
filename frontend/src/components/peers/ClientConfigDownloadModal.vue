@@ -1,0 +1,549 @@
+<template>
+  <TransitionRoot as="template" :show="isOpen">
+    <Dialog class="relative z-50" @close="$emit('close')">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6">
+              <!-- Header -->
+              <div class="flex items-start justify-between mb-6">
+                <div class="flex items-center space-x-3">
+                  <div class="flex-shrink-0">
+                    <div class="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+                      <ArrowDownTrayIcon class="w-6 h-6 text-white" />
+                    </div>
+                  </div>
+                  <div>
+                    <DialogTitle class="text-lg font-semibold text-gray-900 dark:text-white">
+                      Client Configuration Download
+                    </DialogTitle>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                      {{ peer.peer_name || peer.name || peer.public_key.substring(0, 12) }}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="$emit('close')"
+                  class="rounded-md text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none"
+                >
+                  <XMarkIcon class="h-6 w-6" />
+                </button>
+              </div>
+
+              <!-- Loading State -->
+              <div v-if="loading" class="flex items-center justify-center py-12">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+              </div>
+
+              <!-- Error State: Private Key Not Available -->
+              <div v-else-if="error && error.includes('private key not available')" class="space-y-6">
+                <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md p-4">
+                  <div class="flex">
+                    <div class="flex-shrink-0">
+                      <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+                      </svg>
+                    </div>
+                    <div class="ml-3">
+                      <h3 class="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                        Private Key Not Stored
+                      </h3>
+                      <div class="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
+                        <p>This peer was created with a client-generated private key. The server does not store the private key for security reasons.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Setup Instructions -->
+                <div class="space-y-4">
+                  <h4 class="text-sm font-medium text-gray-900 dark:text-white">Setup Options:</h4>
+
+                  <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md p-4">
+                    <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 1: Use Existing Client Configuration</h5>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">
+                      If you have the original client configuration file, use it to connect.
+                    </p>
+                  </div>
+
+                  <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md p-4">
+                    <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 2: Import Private Key</h5>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                      If you have the private key, you can import it to enable config downloads.
+                    </p>
+                    <button
+                      @click="showImportKeyForm = true"
+                      class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-blue-600 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/40"
+                    >
+                      Import Private Key
+                    </button>
+                  </div>
+
+                  <div class="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md p-4">
+                    <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-2">Option 3: Create New Peer</h5>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">
+                      Create a new peer with server-generated keys to enable automatic config downloads.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Import Key Form -->
+                <div v-if="showImportKeyForm" class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md p-4">
+                  <h5 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Import Private Key</h5>
+                  <div class="space-y-3">
+                    <div>
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        Private Key (base64, 44 characters)
+                      </label>
+                      <input
+                        v-model="importPrivateKey"
+                        type="text"
+                        placeholder="e.g., oC5kRh8Ajqf5CVO9Ua66KaYxol+KxBPYB/H6V6XX3nA="
+                        class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                        Preshared Key (optional)
+                      </label>
+                      <input
+                        v-model="importPresharedKey"
+                        type="text"
+                        placeholder="e.g., SDyespGQHXPNirp0SuvKrjtwMO1uiTglQXmgB1DeceI="
+                        class="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
+                    <div class="flex justify-end gap-2">
+                      <button
+                        @click="showImportKeyForm = false; importPrivateKey = ''; importPresharedKey = ''"
+                        class="px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        @click="importKey"
+                        :disabled="!importPrivateKey || importPrivateKey.length !== 44"
+                        class="px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Import & Save
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Other Errors -->
+              <div v-else-if="error" class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md p-4 mb-6">
+                <p class="text-sm text-red-700 dark:text-red-300">{{ error }}</p>
+              </div>
+
+              <!-- Content -->
+              <template v-else-if="configData">
+                <!-- Platform Selection -->
+                <div class="mb-6">
+                  <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                    Platform
+                  </label>
+                  <div class="grid grid-cols-4 gap-2">
+                    <button
+                      v-for="platform in platforms"
+                      :key="platform.value"
+                      @click="selectedPlatform = platform.value"
+                      :class="[
+                        selectedPlatform === platform.value
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600',
+                        'flex flex-col items-center justify-center p-3 border rounded-lg cursor-pointer transition-all'
+                      ]"
+                    >
+                      <component :is="platform.icon" class="w-6 h-6 mb-1" />
+                      <span class="text-xs font-medium">{{ platform.label }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Config Preview / QR Code -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                  <!-- Config Preview -->
+                  <div>
+                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">
+                      Configuration Preview
+                    </h4>
+                    <div class="bg-gray-900 rounded-lg p-4 font-mono text-xs text-green-400 h-64 overflow-auto">
+                      <pre>{{ configContent }}</pre>
+                    </div>
+                  </div>
+
+                  <!-- QR Code for Mobile -->
+                  <div v-if="selectedPlatform === 'android' || selectedPlatform === 'ios'">
+                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">
+                      QR Code (Mobile Import)
+                    </h4>
+                    <div class="bg-white dark:bg-gray-700 rounded-lg p-4 flex items-center justify-center h-64">
+                      <canvas ref="qrCanvas" class="max-w-full max-h-full"></canvas>
+                    </div>
+                  </div>
+
+                  <!-- Platform Instructions for Desktop -->
+                  <div v-else>
+                    <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">
+                      Setup Instructions
+                    </h4>
+                    <div class="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 h-64 overflow-auto">
+                      <div class="prose prose-sm dark:prose-invert max-w-none">
+                        <div class="text-xs space-y-2" v-html="platformInstructions"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <button
+                    @click="$emit('close')"
+                    type="button"
+                    class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    @click="copyToClipboard"
+                    type="button"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600"
+                  >
+                    <ClipboardDocumentIcon class="-ml-1 mr-2 h-5 w-5" />
+                    Copy Config
+                  </button>
+                  <button
+                    @click="downloadConfiguration"
+                    type="button"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-transparent rounded-md hover:bg-blue-700"
+                  >
+                    <ArrowDownTrayIcon class="-ml-1 mr-2 h-5 w-5" />
+                    Download .conf
+                  </button>
+                </div>
+              </template>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+</template>
+
+<script setup>
+import { ref, computed, watch, nextTick } from 'vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import {
+  ArrowDownTrayIcon,
+  XMarkIcon,
+  ClipboardDocumentIcon,
+  ComputerDesktopIcon,
+  DevicePhoneMobileIcon,
+  DeviceTabletIcon
+} from '@heroicons/vue/24/outline'
+import QRCode from 'qrcode'
+import { useToast } from '@/composables/useToast'
+import { apiRequest } from '@/config/api'
+
+const props = defineProps({
+  isOpen: {
+    type: Boolean,
+    required: true
+  },
+  peer: {
+    type: Object,
+    required: true
+  }
+})
+
+const emit = defineEmits(['close'])
+const { showToast } = useToast()
+
+const loading = ref(false)
+const error = ref(null)
+const configData = ref(null)
+const selectedPlatform = ref('linux')
+const qrCanvas = ref(null)
+const showImportKeyForm = ref(false)
+const importPrivateKey = ref('')
+const importPresharedKey = ref('')
+
+console.log('=== ClientConfigDownloadModal.vue LOADED ===')
+console.log('Props:', props)
+
+const platforms = [
+  { value: 'linux', label: 'Linux', icon: ComputerDesktopIcon },
+  { value: 'windows', label: 'Windows', icon: ComputerDesktopIcon },
+  { value: 'android', label: 'Android', icon: DevicePhoneMobileIcon },
+  { value: 'ios', label: 'iOS', icon: DeviceTabletIcon }
+]
+
+// Fetch config data when modal opens
+watch(() => props.isOpen, async (isOpen) => {
+  console.log('[ClientConfigModal] Watch triggered - isOpen:', isOpen)
+  if (isOpen) {
+    console.log('[ClientConfigModal] Modal opened, fetching config...')
+    await fetchConfigData()
+  }
+}, { immediate: true })
+
+async function fetchConfigData() {
+  loading.value = true
+  error.value = null
+
+  console.log('[ClientConfigModal] Fetching config for peer:', props.peer.id)
+
+  try {
+    const data = await apiRequest(`/api/v1/wireguard/peers/${props.peer.id}/client-config`, {
+      method: 'GET'
+    })
+
+    console.log('[ClientConfigModal] Response data:', data)
+
+    // Check for success field in response body
+    if (data.success === false || data.error) {
+      console.log('[ClientConfigModal] Error detected:', data.error)
+      throw new Error(data.error || 'Failed to fetch configuration data')
+    }
+
+    console.log('[ClientConfigModal] Config loaded successfully')
+    configData.value = data.config
+  } catch (err) {
+    console.log('[ClientConfigModal] Caught error:', err.message)
+    error.value = err.message
+    // Only show toast for non-expected errors
+    if (!err.message.includes('private key not available')) {
+      showToast('Failed to load configuration', 'error')
+    }
+  } finally {
+    loading.value = false
+    console.log('[ClientConfigModal] Final state - loading:', loading.value, 'error:', error.value, 'configData:', configData.value)
+  }
+}
+
+// Generate QR code when platform changes to mobile
+watch([selectedPlatform, configData], async ([platform, data]) => {
+  if ((platform === 'android' || platform === 'ios') && data) {
+    // Wait for DOM to update (v-if renders the canvas element)
+    await nextTick()
+
+    // Check if canvas is now available after DOM update
+    if (!qrCanvas.value) {
+      console.warn('[ClientConfigModal] QR Canvas not ready after nextTick, waiting...')
+      // Sometimes need a second tick when v-if is involved
+      await nextTick()
+    }
+
+    if (qrCanvas.value) {
+      try {
+        await QRCode.toCanvas(qrCanvas.value, configContent.value, {
+          width: 220,
+          margin: 2,
+          color: {
+            dark: '#000000',
+            light: '#FFFFFF'
+          }
+        })
+        console.log('[ClientConfigModal] QR code generated successfully')
+      } catch (err) {
+        console.error('[ClientConfigModal] Failed to generate QR code:', err)
+      }
+    } else {
+      console.error('[ClientConfigModal] QR Canvas element not available after DOM updates')
+    }
+  }
+})
+
+// Generate config content based on platform
+const configContent = computed(() => {
+  if (!configData.value) return ''
+
+  const config = configData.value
+  let content = '[Interface]\n'
+  content += `PrivateKey = ${config.peer_private_key}\n`
+  content += `Address = ${config.peer_address}\n`
+
+  if (config.dns) {
+    content += `DNS = ${config.dns}\n`
+  }
+
+  content += '\n[Peer]\n'
+  content += `PublicKey = ${config.server_public_key}\n`
+
+  if (config.preshared_key) {
+    content += `PresharedKey = ${config.preshared_key}\n`
+  }
+
+  content += `AllowedIPs = 0.0.0.0/0, ::/0\n`
+  content += `Endpoint = ${config.server_endpoint}:${config.server_port}\n`
+
+  if (config.persistent_keepalive > 0) {
+    content += `PersistentKeepalive = ${config.persistent_keepalive}\n`
+  }
+
+  return content
+})
+
+const platformInstructions = computed(() => {
+  const instructions = {
+    linux: `
+<h3 class="font-bold mb-2">Linux Setup</h3>
+<h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
+<pre class="bg-gray-800 text-green-400 p-2 rounded text-xs overflow-x-auto my-2">sudo apt install wireguard  # Ubuntu/Debian
+sudo dnf install wireguard-tools  # Fedora/RHEL</pre>
+
+<h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
+<pre class="bg-gray-800 text-green-400 p-2 rounded text-xs overflow-x-auto my-2">sudo cp client.conf /etc/wireguard/wg0.conf
+sudo chmod 600 /etc/wireguard/wg0.conf</pre>
+
+<h4 class="font-semibold mt-3 mb-1">3. Start VPN</h4>
+<pre class="bg-gray-800 text-green-400 p-2 rounded text-xs overflow-x-auto my-2">sudo wg-quick up wg0
+sudo systemctl enable wg-quick@wg0  # Start on boot</pre>
+`,
+    windows: `
+<h3 class="font-bold mb-2">Windows Setup</h3>
+<h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
+<p class="text-xs">Download from: <strong>https://www.wireguard.com/install/</strong></p>
+
+<h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
+<p class="text-xs">1. Open WireGuard GUI<br>
+2. Click "Import tunnel(s) from file"<br>
+3. Select downloaded .conf file<br>
+4. Click "Activate"</p>
+
+<h4 class="font-semibold mt-3 mb-1">3. Enable Kill Switch</h4>
+<p class="text-xs">1. Right-click tunnel → "Edit"<br>
+2. Check "Block untunneled traffic (kill switch)"<br>
+3. Save and reconnect</p>
+`,
+    android: `
+<h3 class="font-bold mb-2">Android Setup</h3>
+<h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
+<p class="text-xs">Download from Google Play Store or F-Droid</p>
+
+<h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
+<p class="text-xs"><strong>Method 1: QR Code (Easiest)</strong><br>
+1. Open WireGuard app<br>
+2. Tap "+" → "Scan from QR code"<br>
+3. Scan the QR code shown</p>
+
+<h4 class="font-semibold mt-3 mb-1">3. Enable Kill Switch</h4>
+<p class="text-xs">1. Open tunnel settings<br>
+2. Enable "Block connections without VPN"<br>
+3. Android enforces this at system level</p>
+`,
+    ios: `
+<h3 class="font-bold mb-2">iOS/iPadOS Setup</h3>
+<h4 class="font-semibold mt-3 mb-1">1. Install WireGuard</h4>
+<p class="text-xs">Download from App Store</p>
+
+<h4 class="font-semibold mt-3 mb-1">2. Import Configuration</h4>
+<p class="text-xs"><strong>Method 1: QR Code (Easiest)</strong><br>
+1. Open WireGuard app<br>
+2. Tap "+" → "Create from QR code"<br>
+3. Scan the QR code shown</p>
+
+<h4 class="font-semibold mt-3 mb-1">3. Configure On-Demand</h4>
+<p class="text-xs">1. Tap "Edit" → "On-Demand Activation"<br>
+2. Add rule: "Cellular" → "Connect"<br>
+3. Add rule: "Wi-Fi" → "Connect"</p>
+`
+  }
+
+  return instructions[selectedPlatform.value] || ''
+})
+
+function copyToClipboard() {
+  if (!configContent.value) return
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(configContent.value)
+      .then(() => showToast('Configuration copied to clipboard', 'success'))
+      .catch(() => showToast('Failed to copy to clipboard', 'error'))
+  } else {
+    // HTTP fallback
+    const textArea = document.createElement('textarea')
+    textArea.value = configContent.value
+    textArea.style.position = 'fixed'
+    textArea.style.left = '-999999px'
+    document.body.appendChild(textArea)
+    textArea.select()
+    try {
+      document.execCommand('copy')
+      showToast('Configuration copied to clipboard', 'success')
+    } catch (err) {
+      showToast('Failed to copy to clipboard', 'error')
+    }
+    document.body.removeChild(textArea)
+  }
+}
+
+function downloadConfiguration() {
+  if (!configContent.value || !configData.value) return
+
+  const filename = `${configData.value.peer_name || 'client'}-${selectedPlatform.value}.conf`
+  const blob = new Blob([configContent.value], { type: 'text/plain' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+
+  showToast(`Configuration downloaded: ${filename}`, 'success')
+}
+
+async function importKey() {
+  if (!importPrivateKey.value || importPrivateKey.value.length !== 44) {
+    showToast('Invalid private key format', 'error')
+    return
+  }
+
+  try {
+    await apiRequest(`/api/v1/wireguard/peers/${props.peer.id}/import-key`, {
+      method: 'POST',
+      data: {
+        private_key: importPrivateKey.value,
+        preshared_key: importPresharedKey.value || null
+      }
+    })
+
+    showToast('Private key imported successfully', 'success')
+
+    // Reset form
+    showImportKeyForm.value = false
+    importPrivateKey.value = ''
+    importPresharedKey.value = ''
+
+    // Retry fetching config data
+    await fetchConfigData()
+  } catch (err) {
+    console.error('Failed to import key:', err)
+    showToast(err.message || 'Failed to import private key', 'error')
+  }
+}
+</script>

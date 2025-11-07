@@ -16,6 +16,10 @@ type UpdateEndpointsRequest struct {
 	PublicIPv6         string `json:"public_ipv6"`
 	PublicFQDN         string `json:"public_fqdn"`
 	EndpointPreference string `json:"endpoint_preference"`
+	DNSIPv4Primary     string `json:"dns_ipv4_primary"`
+	DNSIPv4Secondary   string `json:"dns_ipv4_secondary"`
+	DNSIPv6Primary     string `json:"dns_ipv6_primary"`
+	DNSIPv6Secondary   string `json:"dns_ipv6_secondary"`
 }
 
 // handleUpdatePublicEndpoints updates agent public endpoints (Admin UI)
@@ -31,8 +35,9 @@ func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	log.Printf("[INFO] Admin updating endpoints for agent %s - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s",
-		agentID, req.PublicIPv4, req.PublicIPv6, req.PublicFQDN, req.EndpointPreference)
+	log.Printf("[INFO] Admin updating endpoints for agent %s - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s, DNS: %s/%s (IPv4), %s/%s (IPv6)",
+		agentID, req.PublicIPv4, req.PublicIPv6, req.PublicFQDN, req.EndpointPreference,
+		req.DNSIPv4Primary, req.DNSIPv4Secondary, req.DNSIPv6Primary, req.DNSIPv6Secondary)
 
 	g.updateEndpoints(w, agentID, &req)
 }
@@ -125,16 +130,22 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 		ON CONFLICT (agent_id) DO NOTHING`, agentID,
 	)
 
-	// Update agent public endpoints
+	// Update agent public endpoints and DNS servers
 	_, err := db.Exec(`
 		UPDATE agent_configurations
 		SET public_ipv4 = $1,
 		    public_ipv6 = $2,
 		    public_fqdn = $3,
 		    endpoint_preference = $4,
+		    dns_ipv4_primary = $5,
+		    dns_ipv4_secondary = $6,
+		    dns_ipv6_primary = $7,
+		    dns_ipv6_secondary = $8,
 		    updated_at = NOW()
-		WHERE agent_id = $5`,
-		req.PublicIPv4, req.PublicIPv6, req.PublicFQDN, req.EndpointPreference, agentID,
+		WHERE agent_id = $9`,
+		req.PublicIPv4, req.PublicIPv6, req.PublicFQDN, req.EndpointPreference,
+		req.DNSIPv4Primary, req.DNSIPv4Secondary, req.DNSIPv6Primary, req.DNSIPv6Secondary,
+		agentID,
 	)
 
 	if err != nil {
@@ -149,6 +160,10 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 		"public_ipv6":         req.PublicIPv6,
 		"public_fqdn":         req.PublicFQDN,
 		"endpoint_preference": req.EndpointPreference,
+		"dns_ipv4_primary":    req.DNSIPv4Primary,
+		"dns_ipv4_secondary":  req.DNSIPv4Secondary,
+		"dns_ipv6_primary":    req.DNSIPv6Primary,
+		"dns_ipv6_secondary":  req.DNSIPv6Secondary,
 		"managed_by_gateway":  true,
 	})
 	if err != nil {
@@ -263,6 +278,10 @@ func (g *Gateway) pushEndpointConfigToAgent(agentID string, req *UpdateEndpoints
 				"public_ipv6":         req.PublicIPv6,
 				"public_fqdn":         req.PublicFQDN,
 				"endpoint_preference": req.EndpointPreference,
+				"dns_ipv4_primary":    req.DNSIPv4Primary,
+				"dns_ipv4_secondary":  req.DNSIPv4Secondary,
+				"dns_ipv6_primary":    req.DNSIPv6Primary,
+				"dns_ipv6_secondary":  req.DNSIPv6Secondary,
 				"managed_by_gateway":  true,
 			},
 		},

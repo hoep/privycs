@@ -45,6 +45,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.restartWireguardInterface(args)
 	case "stop_wireguard_interface":
 		return w.stopWireguardInterface(args)
+	case "generate_wireguard_keypair":
+		return w.generateWireguardKeypair(args)
 	case "crowdsec_block_ip":
 		return w.crowdsecBlockIP(args)
 	case "crowdsec_unblock_ip":

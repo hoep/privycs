@@ -96,7 +96,7 @@ func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error
 	agentKey := hex.EncodeToString(keyBytes)
 
 	// Encrypt the key with master key
-	encryptedKey, err := km.encryptKey(agentKey)
+	encryptedKey, err := km.EncryptKey(agentKey)
 	if err != nil {
 		return "", fmt.Errorf("failed to encrypt agent key: %w", err)
 	}
@@ -130,8 +130,8 @@ func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error
 	return agentKey, nil
 }
 
-// encryptKey encrypts a key using the master key
-func (km *AgentKeyManager) encryptKey(plainKey string) (string, error) {
+// EncryptKey encrypts a key using the master key (public for peer key import)
+func (km *AgentKeyManager) EncryptKey(plainKey string) (string, error) {
 	block, err := aes.NewCipher(km.masterKey)
 	if err != nil {
 		return "", fmt.Errorf("failed to create cipher: %w", err)
@@ -177,6 +177,64 @@ func (km *AgentKeyManager) decryptKey(encryptedKey string) (string, error) {
 	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to decrypt: %w", err)
+	}
+
+	return string(plaintext), nil
+}
+
+// DecryptWithAgentKey decrypts data that was encrypted with the agent's encryption key
+// This is used for WireGuard keys that were encrypted by the Agent before sending to Gateway
+func (km *AgentKeyManager) DecryptWithAgentKey(agentID string, encryptedData string) (string, error) {
+	if encryptedData == "" {
+		return "", nil
+	}
+
+	// Get the agent's encryption key (decrypted)
+	agentKey, err := km.GetOrGenerateAgentKey(agentID)
+	if err != nil {
+		return "", fmt.Errorf("failed to get agent key: %w", err)
+	}
+
+	// Convert hex agent key to bytes (agent key is 64 hex chars = 32 bytes)
+	agentKeyBytes := make([]byte, 32)
+	for i := 0; i < 32; i++ {
+		var b byte
+		if _, err := fmt.Sscanf(agentKey[i*2:i*2+2], "%02x", &b); err != nil {
+			return "", fmt.Errorf("failed to decode hex agent key at position %d: %w", i, err)
+		}
+		agentKeyBytes[i] = b
+	}
+
+	// Decode base64 encrypted data
+	ciphertext, err := base64.StdEncoding.DecodeString(encryptedData)
+	if err != nil {
+		return "", fmt.Errorf("failed to decode base64: %w", err)
+	}
+
+	// Create AES cipher with agent key
+	block, err := aes.NewCipher(agentKeyBytes)
+	if err != nil {
+		return "", fmt.Errorf("failed to create cipher: %w", err)
+	}
+
+	// Create GCM mode
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", fmt.Errorf("failed to create GCM: %w", err)
+	}
+
+	nonceSize := gcm.NonceSize()
+	if len(ciphertext) < nonceSize {
+		return "", fmt.Errorf("ciphertext too short")
+	}
+
+	// Extract nonce and ciphertext
+	nonce, ciphertext := ciphertext[:nonceSize], ciphertext[nonceSize:]
+
+	// Decrypt
+	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to decrypt with agent key: %w", err)
 	}
 
 	return string(plaintext), nil

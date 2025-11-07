@@ -83,7 +83,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			interface_mode = EXCLUDED.interface_mode,
 			listen_port = EXCLUDED.listen_port,
 			private_key_encrypted = EXCLUDED.private_key_encrypted,
-			public_key = EXCLUDED.public_key,
+			public_key = COALESCE(NULLIF(EXCLUDED.public_key, ''), wireguard_interfaces.public_key),
 			address = EXCLUDED.address,
 			dns = EXCLUDED.dns,
 			mtu = EXCLUDED.mtu,

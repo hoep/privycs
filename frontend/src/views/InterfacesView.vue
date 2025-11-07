@@ -478,14 +478,14 @@
                     </span>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-0.5">
                       <!-- Start Button -->
                       <button
                         type="button"
                         @click="startInterface(iface)"
                         :disabled="iface.status === 'active'"
                         :class="[
-                          'p-1.5 rounded-md transition-colors',
+                          'p-1 rounded-md transition-colors',
                           iface.status === 'active'
                             ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
                             : 'text-green-600 hover:bg-green-50 dark:text-green-400 dark:hover:bg-green-900/20'
@@ -501,7 +501,7 @@
                         @click="stopInterface(iface)"
                         :disabled="iface.status === 'inactive'"
                         :class="[
-                          'p-1.5 rounded-md transition-colors',
+                          'p-1 rounded-md transition-colors',
                           iface.status === 'inactive'
                             ? 'text-gray-400 dark:text-gray-600 cursor-not-allowed'
                             : 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
@@ -515,7 +515,7 @@
                       <button
                         type="button"
                         @click="restartInterface(iface)"
-                        class="p-1.5 rounded-md text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 transition-colors"
+                        class="p-1 rounded-md text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 transition-colors"
                         title="Restart Interface"
                       >
                         <ArrowPathIcon class="h-5 w-5" />
@@ -525,10 +525,20 @@
                       <button
                         type="button"
                         @click="openEditModal(iface)"
-                        class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
+                        class="p-1 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors"
                         title="Edit Interface"
                       >
                         <PencilIcon class="h-5 w-5" />
+                      </button>
+
+                      <!-- Kill Switch Settings Button -->
+                      <button
+                        type="button"
+                        @click="openKillSwitchModal(iface)"
+                        :class="['p-1 rounded-md transition-colors', getKillSwitchColorClass(iface.id)]"
+                        :title="getKillSwitchTitle(iface.id)"
+                      >
+                        <ShieldExclamationIcon class="h-5 w-5" />
                       </button>
                     </div>
                   </td>
@@ -700,6 +710,94 @@
     @close="expertModeOpen = false; expertModalInitialData = {}"
     @submit="handleExpertModeSubmit"
   />
+
+  <!-- Kill Switch Settings Modal -->
+  <TransitionRoot as="template" :show="killSwitchModalOpen">
+    <Dialog class="relative z-[9999]" @close="closeKillSwitchModal">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-4xl sm:p-6 border border-gray-200 dark:border-gray-700">
+              <!-- Header -->
+              <div class="flex items-start justify-between mb-6">
+                <div class="flex items-center space-x-3">
+                  <div class="flex-shrink-0">
+                    <div class="w-10 h-10 bg-red-600 rounded-lg flex items-center justify-center">
+                      <ShieldExclamationIcon class="w-6 h-6 text-white" />
+                    </div>
+                  </div>
+                  <div>
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-gray-900 dark:text-white">
+                      Kill Switch Settings
+                    </DialogTitle>
+                    <p class="text-sm text-gray-500 dark:text-gray-400" v-if="selectedInterface">
+                      {{ selectedInterface.interface_name }} ({{ selectedInterface.agent_id }})
+                    </p>
+                  </div>
+                </div>
+                <button
+                  @click="closeKillSwitchModal"
+                  type="button"
+                  class="rounded-md text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none transition-colors"
+                >
+                  <XCircleIcon class="h-6 w-6" aria-hidden="true" />
+                </button>
+              </div>
+
+              <!-- Content -->
+              <div class="space-y-6" v-if="selectedInterface">
+                <!-- Kill Switch Toggle Component -->
+                <KillSwitchToggle
+                  :interface-id="selectedInterface.id.toString()"
+                  @show-whitelist="showWhitelistManager = true"
+                  @config-updated="handleKillSwitchConfigUpdated"
+                />
+              </div>
+
+              <!-- Footer -->
+              <div class="mt-6 flex justify-end">
+                <button
+                  @click="closeKillSwitchModal"
+                  type="button"
+                  class="rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-gray-100 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+
+  <!-- Whitelist Manager Modal -->
+  <WhitelistManager
+    :is-open="showWhitelistManager"
+    :interface-id="selectedInterface?.id.toString() || ''"
+    @close="showWhitelistManager = false"
+    @updated="handleWhitelistUpdated"
+  />
 </template>
 
 <script setup lang="ts">
@@ -707,7 +805,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { useToast } from '@/composables/useToast.js'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   GlobeAltIcon,
   CheckCircleIcon,
@@ -732,12 +830,17 @@ import {
   ShareIcon,
   MapIcon,
   CircleStackIcon,
-  CubeTransparentIcon
+  CubeTransparentIcon,
+  ShieldExclamationIcon
 } from '@heroicons/vue/24/outline'
 import InterfaceSetupWizard from '@/components/interfaces/InterfaceSetupWizard.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
+import KillSwitchToggle from '@/components/interfaces/KillSwitchToggle.vue'
+import WhitelistManager from '@/components/interfaces/WhitelistManager.vue'
+import { useKillSwitchStore } from '@/stores/killSwitch'
 
 const { showToast } = useToast()
+const killSwitchStore = useKillSwitchStore()
 
 // Interface data
 interface WireGuardInterface {
@@ -772,6 +875,11 @@ const error = ref('')
 
 // View mode (table or cards)
 const viewMode = ref<'table' | 'cards'>('table')
+
+// Kill Switch Modal State
+const killSwitchModalOpen = ref(false)
+const showWhitelistManager = ref(false)
+const selectedInterface = ref<WireGuardInterface | null>(null)
 
 // Sorting
 const sortColumn = ref<string | null>(null)
@@ -1233,6 +1341,28 @@ const restartInterface = async (iface: WireGuardInterface) => {
   }
 }
 
+// Kill Switch Modal Handlers
+const openKillSwitchModal = (iface: WireGuardInterface) => {
+  selectedInterface.value = iface
+  killSwitchModalOpen.value = true
+}
+
+const closeKillSwitchModal = () => {
+  killSwitchModalOpen.value = false
+  showWhitelistManager.value = false
+  setTimeout(() => {
+    selectedInterface.value = null
+  }, 300) // Wait for modal close animation
+}
+
+const handleKillSwitchConfigUpdated = (config: any) => {
+  showToast('Kill switch configuration updated', 'success')
+}
+
+const handleWhitelistUpdated = () => {
+  showToast('Whitelist/blacklist updated successfully', 'success')
+}
+
 // Load interfaces from API
 const loadInterfaces = async () => {
   loading.value = true
@@ -1386,6 +1516,46 @@ const getModeBadgeClass = (iface: WireGuardInterface) => {
 const getModeDisplay = (iface: WireGuardInterface) => {
   const mode = iface.interface_mode || 'server'
   return mode.charAt(0).toUpperCase() + mode.slice(1)
+}
+
+const isKillSwitchEnabled = (interfaceId: number) => {
+  return killSwitchStore.isEnabledForInterface(interfaceId)
+}
+
+const getKillSwitchColorClass = (interfaceId: number) => {
+  const config = killSwitchStore.getConfigByInterface(interfaceId)
+
+  if (!config || !config.enabled) {
+    return 'text-gray-400 hover:bg-gray-50 dark:text-gray-600 dark:hover:bg-gray-800'
+  }
+
+  // Active - color by mode
+  switch (config.mode) {
+    case 'strict':
+      return 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20'
+    case 'relaxed':
+      return 'text-orange-600 hover:bg-orange-50 dark:text-orange-400 dark:hover:bg-orange-900/20'
+    case 'custom':
+      return 'text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20'
+    default:
+      return 'text-gray-600 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800'
+  }
+}
+
+const getKillSwitchTitle = (interfaceId: number) => {
+  const config = killSwitchStore.getConfigByInterface(interfaceId)
+
+  if (!config || !config.enabled) {
+    return 'Kill Switch Settings'
+  }
+
+  const modeLabel = {
+    strict: 'Strict Mode',
+    relaxed: 'Relaxed Mode',
+    custom: 'Custom Mode'
+  }[config.mode] || 'Unknown Mode'
+
+  return `Kill Switch Active (${modeLabel})`
 }
 
 // Lifecycle hooks
