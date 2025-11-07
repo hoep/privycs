@@ -702,15 +702,31 @@
                   <label class="block text-sm font-medium text-text">
                     Persistent Keepalive <span class="text-xs text-text-tertiary">(seconds)</span>
                   </label>
-                  <div class="mt-1">
+                  <div class="mt-1 relative">
                     <input
                       v-model.number="formData.persistent_keepalive"
                       type="number"
                       min="0"
                       max="65535"
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      class="block w-full rounded-md pl-3 pr-12 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
                       placeholder="25"
                     />
+                    <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                      <button
+                        type="button"
+                        @click="incrementKeepalive"
+                        class="flex items-center justify-center px-2 h-1/2 hover:bg-surface-secondary rounded-tr-md transition-colors"
+                      >
+                        <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
+                      </button>
+                      <button
+                        type="button"
+                        @click="decrementKeepalive"
+                        class="flex items-center justify-center px-2 h-1/2 hover:bg-surface-secondary rounded-br-md transition-colors border-t border-border"
+                      >
+                        <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
+                      </button>
+                    </div>
                   </div>
                   <p class="mt-1 text-xs text-text-tertiary">Recommended: 25 for NAT</p>
                 </div>
@@ -1142,6 +1158,25 @@ const closeConfigDownloadModal = () => {
   selectedPeerForConfig.value = null
 }
 
+const incrementKeepalive = () => {
+  const currentValue = formData.value.persistent_keepalive || 0
+
+  // If currently 0 (disabled), set to 25 (recommended default)
+  if (currentValue === 0) {
+    formData.value.persistent_keepalive = 25
+  } else {
+    // Increment by 5, but not beyond max
+    formData.value.persistent_keepalive = Math.min(currentValue + 5, 65535)
+  }
+}
+
+const decrementKeepalive = () => {
+  const currentValue = formData.value.persistent_keepalive || 0
+
+  // Decrement by 5, but not below 0
+  formData.value.persistent_keepalive = Math.max(currentValue - 5, 0)
+}
+
 const savePeer = async () => {
   saving.value = true
   formError.value = ''
@@ -1244,3 +1279,16 @@ const loadUsers = async () => {
   }
 }
 </script>
+
+<style scoped>
+/* Remove default number input spinners (system chevrons) */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+</style>
