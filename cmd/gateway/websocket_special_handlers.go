@@ -283,21 +283,18 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		// Agent successfully executed the command
 		switch cmd.CommandType {
 		case "delete":
-			// Agent has successfully:
-			// 1. Stopped the interface
-			// 2. Removed peer from .conf file
-			// 3. Restarted the interface
-			// NOW we can delete from database
+			// TWO-PHASE COMMIT PHASE 2: Agent successfully removed peer from config
+			// NOW complete deletion by removing from database
 			_, err := g.dbManager.GetDB().Exec(`
-				DELETE FROM wireguard_peers WHERE id = $1
+				DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
 			`, cmd.PeerID)
 
 			if err != nil {
-				log.Printf("[ERROR] gateway: Failed to delete peer %d from database after successful agent deletion: %v",
+				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Cannot delete peer %d from database after agent success: %v",
 					cmd.PeerID, err)
 			} else {
-				log.Printf("[INFO] gateway: Peer %d (public_key=%s) deleted from database after successful agent deletion on interface %s",
-					cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName)
+				log.Printf("[INFO] gateway: PHASE 2 COMPLETE - Peer %d (public_key=%s) deleted from database after agent confirmation",
+					cmd.PeerID, cmd.PublicKey[:12])
 				log.Printf("[INFO] gateway: PEER_DELETED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
 					cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
@@ -306,6 +303,10 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			}
 
 		case "add":
+			// Agent successfully added peer to config file
+			// Confirm in_config_file=true (was set optimistically, now confirmed)
+			log.Printf("[INFO] gateway: PEER_ADDED confirmed by agent | peer_id=%d, public_key=%s, interface=%s",
+				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName)
 			log.Printf("[INFO] gateway: PEER_ADDED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
 				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
@@ -327,5 +328,42 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		// Agent failed to execute the command
 		log.Printf("[ERROR] gateway: Peer %s command failed for peer %d on interface %s: %s",
 			cmd.CommandType, cmd.PeerID, cmd.InterfaceName, errorMsg)
+
+		// Handle failure-specific rollback
+		switch cmd.CommandType {
+		case "delete":
+			// TWO-PHASE COMMIT ROLLBACK: Agent failed to remove peer from config
+			// Revert pending_deletion flag to restore peer
+			_, err := g.dbManager.GetDB().Exec(`
+				UPDATE wireguard_peers
+				SET pending_deletion = false, in_config_file = true
+				WHERE id = $1
+			`, cmd.PeerID)
+
+			if err != nil {
+				log.Printf("[CRITICAL] gateway: Failed to rollback pending_deletion for peer %d: %v - MANUAL INTERVENTION REQUIRED",
+					cmd.PeerID, err)
+			} else {
+				log.Printf("[INFO] gateway: Rollback successful - peer %d pending_deletion reverted to false",
+					cmd.PeerID)
+			}
+
+		case "add":
+			// Agent failed to add peer to config file
+			// Revert optimistic in_config_file=true update
+			_, err := g.dbManager.GetDB().Exec(`
+				UPDATE wireguard_peers
+				SET in_config_file = false
+				WHERE id = $1
+			`, cmd.PeerID)
+
+			if err != nil {
+				log.Printf("[ERROR] gateway: Failed to revert in_config_file for peer %d: %v",
+					cmd.PeerID, err)
+			} else {
+				log.Printf("[INFO] gateway: Reverted in_config_file=false for peer %d after agent failure: %s",
+					cmd.PeerID, errorMsg)
+			}
+		}
 	}
 }

@@ -1558,8 +1558,8 @@ const savePeer = async () => {
       endpoint: formData.value.endpoint.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       preshared_key: formData.value.preshared_key.trim() || null,
-      user_id: formData.value.user_id ? parseInt(formData.value.user_id) : null,
-      private_key: formData.value.private_key?.trim() || null
+      user_id: formData.value.user_id || null,
+      private_key: generatedPrivateKey.value || null
     }
 
     if (modalMode.value === 'add') {

@@ -87,11 +87,11 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var (
 			id, interfaceID                                                        int
-			peerName, publicKey, endpoint, agentID, interfaceName, interfaceStatus string
+			peerName, publicKey, agentID, interfaceName, interfaceStatus          string
 			peerType                                                               string
 			userID                                                                 *string
 			allowedIPsRaw                                                          string
-			wgInterfaceIP, peerNetworks, serverNetworks                            sql.NullString
+			endpoint, wgInterfaceIP, peerNetworks, serverNetworks                  sql.NullString
 			persistentKeepalive                                                    int
 			presharedKeyEncrypted                                                  string
 			createdAt, updatedAt, lastHandshakeTime                                interface{}
@@ -155,7 +155,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			"wg_interface_ip":      wgInterfaceIP.String,
 			"peer_networks":        peerNetworks.String,
 			"server_networks":      serverNetworks.String,
-			"endpoint":             endpoint,
+			"endpoint":             endpoint.String,
 			"persistent_keepalive": persistentKeepalive,
 			"user_id":              userID,
 			"created_at":           createdAt,
@@ -352,47 +352,99 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// SMART DELETE LOGIC - Database First
-	// 1. Delete from database ALWAYS (Database is source of truth)
-	_, err = db.Exec(`DELETE FROM wireguard_peers WHERE id = $1`, peerID)
+	// TWO-PHASE COMMIT DELETION - Prevent Zombie Peers
+	// PHASE 1: Mark peer for deletion (soft delete), do NOT delete yet
+	_, err = db.Exec(`
+		UPDATE wireguard_peers
+		SET pending_deletion = true, in_config_file = false
+		WHERE id = $1
+	`, peerID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to delete peer %d from database: %v", peerID, err)
-		http.Error(w, "Failed to delete peer from database", http.StatusInternalServerError)
+		log.Printf("[ERROR] Failed to mark peer %d for deletion: %v", peerID, err)
+		http.Error(w, "Failed to mark peer for deletion", http.StatusInternalServerError)
 		return
 	}
 
-	// 2. If peer was in config file, send delete command to agent (best effort)
-	if inConfigFile {
-		log.Printf("[INFO] Peer %d (%s) was in config file, sending peer.remove command to agent", peerID, publicKey[:12])
+	log.Printf("[INFO] PHASE 1: Peer %d (%s) marked pending_deletion=true", peerID, publicKey[:12])
 
-		// Send peer.remove command to agent via WebSocket (simple format agent understands)
+	// PHASE 2: If peer was in config file, send delete command to agent
+	// Agent response handler will complete deletion (handlePeerCommandResponse)
+	if inConfigFile {
+		log.Printf("[INFO] PHASE 2: Sending remove_wireguard_peer command to agent for peer %d", peerID)
+
+		// Send peer.remove command to agent via WebSocket
 		g.agentsMutex.RLock()
 		agent, exists := g.agents[agentID]
 		g.agentsMutex.RUnlock()
 
-		if exists {
-			message := GatewayMessage{
-				Type: "command",
-				Data: map[string]interface{}{
-					"command": "remove_wireguard_peer",
-					"args": map[string]interface{}{
-						"interface_name": interfaceName,
-						"public_key":     publicKey,
-					},
-				},
-			}
-
-			if err := agent.SendMessage(message); err != nil {
-				// Log warning but don't fail - peer already deleted from DB
-				log.Printf("[WARNING] Failed to send remove_wireguard_peer to agent %s: %v (peer already deleted from DB)", agentID, err)
-			} else {
-				log.Printf("[INFO] Sent remove_wireguard_peer command to agent %s for peer %s on interface %s", agentID, publicKey[:12], interfaceName)
-			}
-		} else {
-			log.Printf("[WARNING] Agent %s not connected, cannot send peer.remove command (peer already deleted from DB)", agentID)
+		if !exists {
+			// Agent offline - revert pending_deletion flag
+			log.Printf("[ERROR] Agent %s not connected - reverting pending_deletion for peer %d", agentID, peerID)
+			_, _ = db.Exec(`UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
+			http.Error(w, "Agent not connected - cannot delete peer from config", http.StatusServiceUnavailable)
+			return
 		}
+
+		// Create command context for tracking
+		requestID := generateRequestID()
+		cmdContext := &PeerCommandContext{
+			RequestID:     requestID,
+			PeerID:        peerID,
+			InterfaceID:   interfaceID,
+			InterfaceName: interfaceName,
+			PublicKey:     publicKey,
+			AgentID:       agentID,
+			CommandType:   "delete",
+			UserEmail:     userEmail.(string),
+			SentAt:        time.Now(),
+		}
+
+		// Register command for response tracking
+		g.peerCommandsMutex.Lock()
+		if g.peerCommands == nil {
+			g.peerCommands = make(map[string]*PeerCommandContext)
+		}
+		g.peerCommands[requestID] = cmdContext
+		g.peerCommandsMutex.Unlock()
+
+		// Send command
+		message := GatewayMessage{
+			Type: "command",
+			Data: map[string]interface{}{
+				"command": "remove_wireguard_peer",
+				"args": map[string]interface{}{
+					"interface":  interfaceName,
+					"public_key": publicKey,
+				},
+			},
+			RequestID: requestID,
+		}
+
+		if err := agent.SendMessage(message); err != nil {
+			// Revert pending_deletion flag
+			log.Printf("[ERROR] Failed to send remove_wireguard_peer to agent %s: %v - reverting pending_deletion", agentID, err)
+			_, _ = db.Exec(`UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
+
+			// Remove from tracking
+			g.peerCommandsMutex.Lock()
+			delete(g.peerCommands, requestID)
+			g.peerCommandsMutex.Unlock()
+
+			http.Error(w, fmt.Sprintf("Failed to send delete command to agent: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		log.Printf("[INFO] Sent remove_wireguard_peer command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
 	} else {
-		log.Printf("[INFO] Peer %d (%s) was ORPHANED (not in config file), deleted from database only", peerID, publicKey[:12])
+		// Peer is ORPHANED (not in config file) - delete immediately
+		log.Printf("[INFO] Peer %d (%s) was ORPHANED (in_config_file=false), deleting from database immediately", peerID, publicKey[:12])
+
+		_, err = db.Exec(`DELETE FROM wireguard_peers WHERE id = $1`, peerID)
+		if err != nil {
+			log.Printf("[ERROR] Failed to delete orphaned peer %d from database: %v", peerID, err)
+			http.Error(w, "Failed to delete orphaned peer from database", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")

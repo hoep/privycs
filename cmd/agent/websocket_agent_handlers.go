@@ -38,9 +38,12 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 	// Legacy command handling (backward compatibility)
 	command, _ := msg.Data["command"].(string)
 
-	// Check if args are nested under "arguments" key or directly in Data
+	// Check if args are nested under "arguments" or "args" key or directly in Data
 	var args map[string]interface{}
 	if nestedArgs, ok := msg.Data["arguments"].(map[string]interface{}); ok {
+		args = nestedArgs
+	} else if nestedArgs, ok := msg.Data["args"].(map[string]interface{}); ok {
+		// Support "args" key (used by peer.add command)
 		args = nestedArgs
 	} else {
 		// Args are directly in Data map - use the whole Data map as args

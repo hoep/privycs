@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -45,7 +46,7 @@ type AddPeerRequest struct {
 	Endpoint             string   `json:"endpoint"`
 	PersistentKeepalive  int      `json:"persistent_keepalive"`
 	PresharedKey         string   `json:"preshared_key"`
-	UserID               *int     `json:"user_id"`
+	UserID               *string  `json:"user_id"`
 	AllowedIPs           []string `json:"allowed_ips"` // For backward compatibility
 }
 
@@ -86,8 +87,8 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	log.Printf("[DEBUG] Add peer request: interface_id=%d, peer_name=%s, public_key=%s, ipv4=%s, ipv6=%s",
-		interfaceID, req.PeerName, req.PublicKey[:12], req.WgInterfaceIP, req.WgInterfaceIPv6)
+	log.Printf("[DEBUG] Add peer request: interface_id=%d, peer_name=%s, public_key=%s, ipv4=%s, ipv6=%s, user_id=%v",
+		interfaceID, req.PeerName, req.PublicKey[:12], req.WgInterfaceIP, req.WgInterfaceIPv6, req.UserID)
 
 	if err := g.validateAddPeerRequest(&req); err != nil {
 		log.Printf("[ERROR] Validation failed: %v", err)
@@ -124,9 +125,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	// Convert UserID string to int for created_by field
-	createdByUserID := 0 // Default to 0 for system
-	peerID, err := g.insertPeerToDB(ctx, interfaceID, &req, allowedIPs, privateKeyEncrypted, presharedKeyEncrypted, createdByUserID)
+	peerID, err := g.insertPeerToDB(ctx, interfaceID, &req, allowedIPs, privateKeyEncrypted, presharedKeyEncrypted)
 	if err != nil {
 		log.Printf("[ERROR] Database insert failed: %v", err)
 		http.Error(w, fmt.Sprintf(`{"error":"database error: %v"}`, err), http.StatusInternalServerError)
@@ -135,9 +134,24 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	wsPayload := g.buildWebSocketPayload(interfaceName, &req, allowedIPs)
 	if err := g.sendAddPeerCommand(ctx, agentID, wsPayload); err != nil {
+		// Check if error is due to context timeout
+		if errors.Is(err, context.DeadlineExceeded) {
+			log.Printf("[ERROR] Command timeout for peer %d - agent may be hung or unreachable", peerID)
+			g.rollbackPeerCreation(ctx, peerID)
+			http.Error(w, `{"error":"agent command timeout - peer creation failed"}`, http.StatusGatewayTimeout)
+			return
+		}
+
 		g.rollbackPeerCreation(ctx, peerID)
 		http.Error(w, fmt.Sprintf(`{"error":"failed to add peer to agent: %v"}`, err), http.StatusInternalServerError)
 		return
+	}
+
+	// Optimistically mark peer as in_config_file=true (will be confirmed by agent response)
+	// If agent command fails, response handler in websocket_special_handlers.go will revert this flag
+	_, err = g.dbManager.GetDB().ExecContext(ctx, `UPDATE wireguard_peers SET in_config_file = true WHERE id = $1`, peerID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
 	}
 
 	log.Printf("[INFO] Created peer %d on interface %s (agent: %s) by user %s", peerID, interfaceName, agentID, claims.UserID)
@@ -212,7 +226,7 @@ func (g *Gateway) buildAllowedIPs(req *AddPeerRequest) []string {
 }
 
 // insertPeerToDB inserts peer into database (ONLY gateway writes to DB)
-func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddPeerRequest, allowedIPs []string, privateKeyEncrypted, presharedKeyEncrypted string, createdBy int) (int, error) {
+func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddPeerRequest, allowedIPs []string, privateKeyEncrypted, presharedKeyEncrypted string) (int, error) {
 	query := `
 		INSERT INTO wireguard_peers (
 			interface_id, peer_name, peer_type, public_key, private_key_encrypted, wg_interface_ip,
@@ -234,6 +248,14 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		wgInterfaceIP = req.WgInterfaceIPv6
 	}
 
+	// Handle user_id - use NULL if not provided or empty string
+	var userIDValue interface{}
+	if req.UserID != nil && *req.UserID != "" {
+		userIDValue = *req.UserID
+	} else {
+		userIDValue = nil
+	}
+
 	var peerID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, query,
 		interfaceID,
@@ -248,7 +270,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		req.Endpoint,
 		req.PersistentKeepalive,
 		presharedKeyEncrypted, // Encrypted before calling this function
-		req.UserID,
+		userIDValue,
 	).Scan(&peerID)
 
 	if err != nil {
@@ -303,6 +325,9 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payloa
 		return fmt.Errorf("failed to convert payload: %w", err)
 	}
 
+	// Generate request ID for tracking
+	requestID := generateRequestID()
+
 	// Send command directly via WebSocket (old format that agent understands)
 	message := GatewayMessage{
 		Type: "command",
@@ -310,14 +335,15 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payloa
 			"command": "peer.add",
 			"args":    payloadMap,
 		},
+		RequestID: requestID,
 	}
 
 	if err := agent.SendMessage(message); err != nil {
 		return fmt.Errorf("failed to send WebSocket message: %w", err)
 	}
 
-	log.Printf("[INFO] Sent peer.add command to agent %s (interface: %s, public_key: %s)",
-		agentID, payload.InterfaceName, payload.PublicKey[:12])
+	log.Printf("[INFO] Sent peer.add command to agent %s (request_id: %s, interface: %s, public_key: %s)",
+		agentID, requestID[:8], payload.InterfaceName, payload.PublicKey[:12])
 
 	return nil
 }

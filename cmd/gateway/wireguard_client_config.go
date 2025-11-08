@@ -172,9 +172,13 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		config.ServerNetworks = *serverNetworks
 	}
 
-	// For router peers: Use server_networks as AllowedIPs in peer config
-	// For client peers: Use allowed_ips as-is (supports both full tunnel 0.0.0.0/0 and split tunnel)
+	// CLIENT CONFIG AllowedIPs LOGIC:
+	// - For router peers: Use server_networks as AllowedIPs (networks behind server)
+	// - For client peers with server_networks set: Use server_networks (split tunnel)
+	// - For client peers without server_networks: Use allowed_ips as-is (full tunnel 0.0.0.0/0)
+
 	if config.PeerType == "router" {
+		// Router peer: AllowedIPs = server_networks (networks client can reach via this router)
 		if serverNetworks != nil && *serverNetworks != "" {
 			config.AllowedIPs = *serverNetworks
 		} else if interfaceAddress != nil && *interfaceAddress != "" {
@@ -187,6 +191,13 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 				config.ServerNetworks = interfaceNet
 			}
 		}
+	} else {
+		// Client peer: Check if server_networks is set (split tunnel)
+		if serverNetworks != nil && *serverNetworks != "" {
+			// Split tunnel: AllowedIPs = server_networks (networks peer can access)
+			config.AllowedIPs = *serverNetworks
+		}
+		// Otherwise: Use allowed_ips as-is (full tunnel: 0.0.0.0/0 or legacy)
 	}
 
 	// Determine server endpoint based on agent configuration

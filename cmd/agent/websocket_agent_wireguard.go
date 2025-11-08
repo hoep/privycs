@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"time"
@@ -231,8 +232,31 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 		}
 	}
 
-	// Validate command and arguments
+	// STEP 1: Remove peer from config file
+	configPath := getWireGuardConfigPath(interfaceName)
+	originalContent, err := readConfigFile(configPath)
+	if err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to read config: %v", err),
+		}
+	}
+
+	// Remove peer section from config
+	newContent, found := removePeerFromConfig(originalContent, publicKey)
+	if !found {
+		log.Printf("[WARNING] Peer %s not found in config file %s", publicKey[:12], configPath)
+	}
+	if err := writeConfigFile(configPath, newContent); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to write config: %v", err),
+		}
+	}
+
+	// STEP 2: Remove peer from running interface (hot reload)
 	if err := security.ValidateCommand("wg"); err != nil {
+		rollbackConfig(configPath, originalContent)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -240,6 +264,7 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 	}
 	cmdArgs := []string{"set", interfaceName, "peer", publicKey, "remove"}
 	if err := security.ValidateArguments(cmdArgs); err != nil {
+		rollbackConfig(configPath, originalContent)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
@@ -247,16 +272,21 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 	}
 
 	cmd := exec.Command("wg", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	if err := cmd.Run(); err != nil {
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("[ERROR] Failed to remove peer %s from running interface %s: %v - Output: %s", publicKey[:12], interfaceName, err, string(output))
+		rollbackConfig(configPath, originalContent)
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to remove peer: %v", err),
+			Error:   fmt.Sprintf("failed to remove peer from running interface: %v - %s", err, string(output)),
 		}
 	}
 
+	log.Printf("[INFO] Successfully removed peer %s from interface %s (config + running)", publicKey[:12], interfaceName)
+
 	return &CommandResult{
 		Success: true,
-		Result:  fmt.Sprintf("Peer %s removed from interface %s", publicKey[:12]+"...", interfaceName),
+		Result:  fmt.Sprintf("Peer %s removed from interface %s (config + running)", publicKey[:12]+"...", interfaceName),
 	}
 }
 
@@ -429,3 +459,4 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 		Result:  fmt.Sprintf("WireGuard interface %s stopped", interfaceName),
 	}
 }
+
