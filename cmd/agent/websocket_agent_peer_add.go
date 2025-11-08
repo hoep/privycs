@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -133,20 +132,31 @@ func getWireGuardConfigPath(interfaceName string) string {
 	return filepath.Join("/etc/wireguard", interfaceName+".conf")
 }
 
-// readConfigFile reads the WireGuard configuration file
+// readConfigFile reads the WireGuard configuration file with sudo
 func readConfigFile(path string) (string, error) {
-	content, err := os.ReadFile(path)
+	cmd := exec.Command("sudo", "cat", path)
+	output, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("failed to read %s: %w", path, err)
 	}
-	return string(content), nil
+	return string(output), nil
 }
 
-// writeConfigFile writes the WireGuard configuration file
+// writeConfigFile writes the WireGuard configuration file with sudo
 func writeConfigFile(path, content string) error {
-	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
-		return fmt.Errorf("failed to write %s: %w", path, err)
+	cmd := exec.Command("sudo", "tee", path)
+	cmd.Stdin = strings.NewReader(content)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to write %s: %s - %w", path, string(output), err)
 	}
+
+	// Set proper permissions after writing
+	chmodCmd := exec.Command("sudo", "chmod", "600", path)
+	if err := chmodCmd.Run(); err != nil {
+		return fmt.Errorf("failed to set permissions on %s: %w", path, err)
+	}
+
 	return nil
 }
 
@@ -176,13 +186,13 @@ func buildPeerSection(payload *AddPeerPayload) string {
 
 // syncWireGuardConfig applies the new configuration without interface restart
 func syncWireGuardConfig(interfaceName string) error {
-	stripCmd := exec.Command("wg-quick", "strip", interfaceName)
+	stripCmd := exec.Command("sudo", "wg-quick", "strip", interfaceName)
 	stripOutput, err := stripCmd.Output()
 	if err != nil {
 		return fmt.Errorf("wg-quick strip failed: %w", err)
 	}
 
-	syncCmd := exec.Command("wg", "syncconf", interfaceName, "/dev/stdin")
+	syncCmd := exec.Command("sudo", "wg", "syncconf", interfaceName, "/dev/stdin")
 	syncCmd.Stdin = strings.NewReader(string(stripOutput))
 
 	if output, err := syncCmd.CombinedOutput(); err != nil {

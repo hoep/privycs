@@ -365,9 +365,14 @@
                     <div class="text-sm text-gray-900 dark:text-white">{{ peer.endpoint || 'N/A' }}</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                      {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
-                    </span>
+                    <div class="flex items-center gap-2">
+                      <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                        {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                      </span>
+                      <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-400/10 dark:text-amber-400 dark:ring-amber-400/30">
+                        ORPHANED
+                      </span>
+                    </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
                     <button
@@ -441,6 +446,9 @@
                 <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
                   <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                     {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                  </span>
+                  <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-400/10 dark:text-amber-400 dark:ring-amber-400/30">
+                    ORPHANED
                   </span>
                 </dd>
 
@@ -732,9 +740,8 @@
                           class="block w-full rounded-md px-3 py-2 text-yellow-900 dark:text-yellow-100 shadow-sm sm:text-sm font-mono bg-yellow-100 dark:bg-yellow-900/40 border-yellow-300 dark:border-yellow-700"
                         ></textarea>
                       </div>
-                      <p class="mt-1 text-xs text-yellow-700 dark:text-yellow-300 flex items-center gap-1">
-                        <ExclamationCircleIcon class="h-4 w-4" />
-                        Copy this now! It won't be shown again and is not stored on the server.
+                      <p class="mt-1 text-xs text-text-tertiary">
+                        Stored encrypted for config download and QR code generation.
                       </p>
                     </div>
                     <button
@@ -779,7 +786,7 @@
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label class="block text-sm font-medium text-text">
-                    WireGuard Interface IP <span class="text-red-500">*</span>
+                    Peer IP Address (IPv4) <span class="text-red-500">*</span>
                   </label>
                   <div class="mt-1">
                     <input
@@ -790,7 +797,7 @@
                       placeholder="10.100.10.50/32"
                     />
                   </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Peer's VPN IP address (used in [Interface] Address)</p>
+                  <p class="mt-1 text-xs text-text-tertiary">Peer's IPv4 address in the VPN tunnel</p>
                 </div>
 
                 <div>
@@ -807,6 +814,22 @@
                   </div>
                   <p class="mt-1 text-xs text-text-tertiary">IP:Port for peer endpoint</p>
                 </div>
+              </div>
+
+              <!-- IPv6 Address (Optional) -->
+              <div>
+                <label class="block text-sm font-medium text-text">
+                  Peer IP Address (IPv6) <span class="text-xs text-text-tertiary">(Optional)</span>
+                </label>
+                <div class="mt-1">
+                  <input
+                    v-model="formData.wg_interface_ipv6"
+                    type="text"
+                    class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    placeholder="fd00::2/128"
+                  />
+                </div>
+                <p class="mt-1 text-xs text-text-tertiary">Peer's IPv6 address in the VPN tunnel</p>
               </div>
 
               <!-- Network Selector - Only shown for Split Tunnel -->
@@ -838,55 +861,38 @@
                 </div>
               </div>
 
-              <!-- Keepalive & Preshared Key -->
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label class="block text-sm font-medium text-text">
-                    Persistent Keepalive <span class="text-xs text-text-tertiary">(seconds)</span>
-                  </label>
-                  <div class="mt-1 relative">
-                    <input
-                      v-model.number="formData.persistent_keepalive"
-                      type="number"
-                      min="0"
-                      max="65535"
-                      class="block w-full rounded-md pl-3 pr-12 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="25"
-                    />
-                    <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                      <button
-                        type="button"
-                        @click="incrementKeepalive"
-                        class="flex items-center justify-center px-2 h-1/2 hover:bg-surface-secondary rounded-tr-md transition-colors"
-                      >
-                        <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-                      </button>
-                      <button
-                        type="button"
-                        @click="decrementKeepalive"
-                        class="flex items-center justify-center px-2 h-1/2 hover:bg-surface-secondary rounded-br-md transition-colors border-t border-border"
-                      >
-                        <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-                      </button>
-                    </div>
+              <!-- Persistent Keepalive -->
+              <div>
+                <label class="block text-sm font-medium text-text">
+                  Persistent Keepalive <span class="text-xs text-text-tertiary">(seconds)</span>
+                </label>
+                <div class="mt-1 relative">
+                  <input
+                    v-model.number="formData.persistent_keepalive"
+                    type="number"
+                    min="0"
+                    max="65535"
+                    class="block w-full rounded-md pl-3 pr-12 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                    placeholder="25"
+                  />
+                  <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                    <button
+                      type="button"
+                      @click="incrementKeepalive"
+                      class="flex items-center justify-center px-2 h-1/2 hover:bg-surface-secondary rounded-tr-md transition-colors"
+                    >
+                      <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
+                    </button>
+                    <button
+                      type="button"
+                      @click="decrementKeepalive"
+                      class="flex items-center justify-center px-2 h-1/2 hover:bg-surface-secondary rounded-br-md transition-colors border-t border-border"
+                    >
+                      <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
+                    </button>
                   </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Recommended: 25 for NAT</p>
                 </div>
-
-                <div>
-                  <label class="block text-sm font-medium text-text">
-                    Preshared Key <span class="text-xs text-text-tertiary">(Optional)</span>
-                  </label>
-                  <div class="mt-1">
-                    <input
-                      v-model="formData.preshared_key"
-                      type="text"
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="8fW3dQXBwXQdL..."
-                    />
-                  </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Enhanced security layer</p>
-                </div>
+                <p class="mt-1 text-xs text-text-tertiary">Recommended: 25 for NAT traversal</p>
               </div>
 
               <!-- Error Message -->
@@ -930,6 +936,93 @@
     </div>
   </div>
 
+  <!-- Delete Confirmation Modal -->
+  <TransitionRoot as="template" :show="deleteConfirmOpen">
+    <Dialog as="div" class="relative z-50" @close="cancelDelete">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-gray-900 dark:bg-opacity-80 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <div>
+                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
+                  <ExclamationCircleIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                </div>
+                <div class="mt-3 text-center sm:mt-5">
+                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    Delete Peer
+                  </DialogTitle>
+                  <div class="mt-2">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      Are you sure you want to delete peer
+                      <span class="font-semibold text-gray-900 dark:text-white">
+                        {{ peerToDelete?.peer_name || peerToDelete?.public_key?.substring(0, 12) }}
+                      </span>?
+                      This action cannot be undone. The peer will be removed from the WireGuard interface and will no longer be able to connect.
+                    </p>
+                  </div>
+
+                  <!-- Error Message -->
+                  <div v-if="formError" class="mt-4 rounded-md bg-red-50 dark:bg-red-900/20 p-3">
+                    <div class="flex">
+                      <div class="flex-shrink-0">
+                        <ExclamationCircleIcon class="h-5 w-5 text-red-400 dark:text-red-500" aria-hidden="true" />
+                      </div>
+                      <div class="ml-3">
+                        <p class="text-sm text-red-700 dark:text-red-400">{{ formError }}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
+                <button
+                  type="button"
+                  @click="confirmDeletePeer"
+                  :disabled="deleting"
+                  class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-2"
+                >
+                  <span v-if="!deleting">Delete</span>
+                  <span v-else class="flex items-center">
+                    <div class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-solid border-white border-r-transparent mr-2"></div>
+                    Deleting...
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  @click="cancelDelete"
+                  :disabled="deleting"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed sm:col-start-1 sm:mt-0"
+                >
+                  Cancel
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+
   <!-- Client Config Download Modal -->
   <ClientConfigDownloadModal
     v-if="selectedPeerForConfig"
@@ -940,9 +1033,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { apiRequest } from '@/config/api.js'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import {
   UsersIcon,
   CheckCircleIcon,
@@ -987,6 +1080,7 @@ interface Peer {
   endpoint: string | null
   persistent_keepalive?: number
   is_connected: boolean
+  in_config_file: boolean
   last_handshake_time: string | null
   user_id?: string
 }
@@ -1031,6 +1125,11 @@ const formError = ref('')
 // Config download modal state
 const configDownloadModalOpen = ref(false)
 const selectedPeerForConfig = ref<Peer | null>(null)
+
+// Delete confirmation modal state
+const deleteConfirmOpen = ref(false)
+const peerToDelete = ref<Peer | null>(null)
+const deleting = ref(false)
 
 // Form data
 const formData = ref({
@@ -1287,6 +1386,7 @@ const loadPeers = async () => {
       persistent_keepalive: peer.persistent_keepalive || 0,
       user_id: peer.user_id || null,
       is_connected: peer.is_connected || false,
+      in_config_file: peer.in_config_file !== undefined ? peer.in_config_file : true,
       last_handshake_time: peer.last_handshake_time || null
     }))
   } catch (err: any) {
@@ -1311,6 +1411,7 @@ const openAddModal = () => {
     interface_id: '',
     public_key: '',
     wg_interface_ip: '',
+    wg_interface_ipv6: '',
     tunnel_type: 'full',
     peer_networks: '',
     server_networks: '',
@@ -1322,6 +1423,30 @@ const openAddModal = () => {
 
   modalOpen.value = true
 }
+
+// Load next free IP when interface is selected
+const loadNextFreeIP = async (interfaceId: string) => {
+  if (!interfaceId) return
+
+  try {
+    const response = await apiRequest(`/api/interfaces/${interfaceId}/next-free-ip`)
+    if (response.ipv4) {
+      formData.value.wg_interface_ip = response.ipv4
+    }
+    if (response.ipv6) {
+      formData.value.wg_interface_ipv6 = response.ipv6
+    }
+  } catch (err) {
+    console.error('Failed to fetch next free IP:', err)
+  }
+}
+
+// Watch for interface selection changes
+watch(() => formData.value.interface_id, (newInterfaceId) => {
+  if (modalMode.value === 'add' && newInterfaceId) {
+    loadNextFreeIP(newInterfaceId)
+  }
+})
 
 const openEditModal = (peer: Peer) => {
   modalMode.value = 'edit'
@@ -1340,6 +1465,7 @@ const openEditModal = (peer: Peer) => {
     interface_id: peer.interface_id.toString(),
     public_key: peer.public_key,
     wg_interface_ip: peer.wg_interface_ip || '',
+    wg_interface_ipv6: peer.wg_interface_ipv6 || '',
     tunnel_type: isFullTunnel ? 'full' : 'split',
     peer_networks: peer.peer_networks || '',
     server_networks: peer.server_networks || '',
@@ -1424,6 +1550,7 @@ const savePeer = async () => {
       peer_type: formData.value.peer_type || 'other',
       public_key: formData.value.public_key.trim(),
       wg_interface_ip: formData.value.wg_interface_ip.trim() || null,
+      wg_interface_ipv6: formData.value.wg_interface_ipv6?.trim() || null,
       tunnel_type: formData.value.tunnel_type,
       allowed_ips: allowedIps,
       peer_networks: formData.value.peer_networks.trim() || null,
@@ -1431,7 +1558,8 @@ const savePeer = async () => {
       endpoint: formData.value.endpoint.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       preshared_key: formData.value.preshared_key.trim() || null,
-      user_id: formData.value.user_id || null
+      user_id: formData.value.user_id ? parseInt(formData.value.user_id) : null,
+      private_key: formData.value.private_key?.trim() || null
     }
 
     if (modalMode.value === 'add') {
@@ -1460,22 +1588,43 @@ const savePeer = async () => {
   }
 }
 
-const deletePeer = async (peer: Peer) => {
-  if (!confirm(`Are you sure you want to delete peer "${peer.peer_name || peer.public_key.substring(0, 12)}"?`)) {
-    return
-  }
+const deletePeer = (peer: Peer) => {
+  peerToDelete.value = peer
+  deleteConfirmOpen.value = true
+}
 
+const confirmDeletePeer = async () => {
+  if (!peerToDelete.value) return
+
+  deleting.value = true
   try {
-    await apiRequest(`/api/interfaces/${peer.interface_id}/peers/${peer.id}`, {
+    await apiRequest(`/api/v1/peers/${peerToDelete.value.id}`, {
       method: 'DELETE'
     })
+
+    // Close modal
+    deleteConfirmOpen.value = false
+    peerToDelete.value = null
+
+    // Wait for agent to process deletion and gateway to delete from DB
+    // The deletion happens asynchronously: Gateway sends command to agent,
+    // agent removes from config, agent sends success, gateway deletes from DB
+    await new Promise(resolve => setTimeout(resolve, 1500))
 
     // Reload peers after deletion
     await loadPeers()
   } catch (err: any) {
     console.error('Error deleting peer:', err)
-    alert('Failed to delete peer: ' + (err.message || 'Unknown error'))
+    formError.value = 'Failed to delete peer: ' + (err.message || 'Unknown error')
+  } finally {
+    deleting.value = false
   }
+}
+
+const cancelDelete = () => {
+  deleteConfirmOpen.value = false
+  peerToDelete.value = null
+  formError.value = ''
 }
 
 // Users list for assignment

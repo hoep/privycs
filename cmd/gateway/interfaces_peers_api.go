@@ -36,7 +36,9 @@ type AddPeerRequest struct {
 	PeerName             string   `json:"peer_name"`
 	PeerType             string   `json:"peer_type"`
 	PublicKey            string   `json:"public_key"`
+	PrivateKey           string   `json:"private_key"` // Stored encrypted for QR/config download
 	WgInterfaceIP        string   `json:"wg_interface_ip"`
+	WgInterfaceIPv6      string   `json:"wg_interface_ipv6"`
 	TunnelType           string   `json:"tunnel_type"` // "full" or "split"
 	ServerNetworks       string   `json:"server_networks"`
 	PeerNetworks         string   `json:"peer_networks"`
@@ -79,26 +81,54 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	var req AddPeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		log.Printf("[ERROR] Failed to decode peer request: %v", err)
 		http.Error(w, fmt.Sprintf(`{"error":"invalid request body: %v"}`, err), http.StatusBadRequest)
 		return
 	}
 
+	log.Printf("[DEBUG] Add peer request: interface_id=%d, peer_name=%s, public_key=%s, ipv4=%s, ipv6=%s",
+		interfaceID, req.PeerName, req.PublicKey[:12], req.WgInterfaceIP, req.WgInterfaceIPv6)
+
 	if err := g.validateAddPeerRequest(&req); err != nil {
+		log.Printf("[ERROR] Validation failed: %v", err)
 		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusBadRequest)
 		return
 	}
 
 	agentID, interfaceName, err := g.getInterfaceAgentInfo(ctx, interfaceID)
 	if err != nil {
+		log.Printf("[ERROR] Interface not found: %v", err)
 		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusNotFound)
 		return
 	}
 
 	allowedIPs := g.buildAllowedIPs(&req)
+	log.Printf("[DEBUG] Built AllowedIPs: %v", allowedIPs)
+
+	// Encrypt keys before storing in database
+	var privateKeyEncrypted, presharedKeyEncrypted string
+	if req.PrivateKey != "" {
+		privateKeyEncrypted, err = encryptWithAgentKey(g.agentKeyManager, agentID, req.PrivateKey)
+		if err != nil {
+			log.Printf("[ERROR] Failed to encrypt private key: %v", err)
+			http.Error(w, `{"error":"failed to encrypt private key"}`, http.StatusInternalServerError)
+			return
+		}
+	}
+	if req.PresharedKey != "" {
+		presharedKeyEncrypted, err = encryptWithAgentKey(g.agentKeyManager, agentID, req.PresharedKey)
+		if err != nil {
+			log.Printf("[ERROR] Failed to encrypt preshared key: %v", err)
+			http.Error(w, `{"error":"failed to encrypt preshared key"}`, http.StatusInternalServerError)
+			return
+		}
+	}
+
 	// Convert UserID string to int for created_by field
 	createdByUserID := 0 // Default to 0 for system
-	peerID, err := g.insertPeerToDB(ctx, interfaceID, &req, allowedIPs, createdByUserID)
+	peerID, err := g.insertPeerToDB(ctx, interfaceID, &req, allowedIPs, privateKeyEncrypted, presharedKeyEncrypted, createdByUserID)
 	if err != nil {
+		log.Printf("[ERROR] Database insert failed: %v", err)
 		http.Error(w, fmt.Sprintf(`{"error":"database error: %v"}`, err), http.StatusInternalServerError)
 		return
 	}
@@ -110,7 +140,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	log.Printf("[INFO] Created peer %d on interface %s (agent: %s) by user %d", peerID, interfaceName, agentID, claims.UserID)
+	log.Printf("[INFO] Created peer %d on interface %s (agent: %s) by user %s", peerID, interfaceName, agentID, claims.UserID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -165,53 +195,44 @@ func (g *Gateway) getInterfaceAgentInfo(ctx context.Context, interfaceID int) (s
 	return agentID, interfaceName, nil
 }
 
-// buildAllowedIPs constructs the AllowedIPs list based on tunnel type
+// buildAllowedIPs constructs the AllowedIPs list for SERVER config (peer's VPN IPs)
 func (g *Gateway) buildAllowedIPs(req *AddPeerRequest) []string {
-	if req.TunnelType == "full" {
-		return []string{"0.0.0.0/0", "::/0"}
-	}
-
+	// Server-side AllowedIPs = Peer's VPN IP addresses (what traffic to route to this peer)
 	var allowedIPs []string
 
-	if req.ServerNetworks != "" {
-		networks := strings.Split(req.ServerNetworks, ",")
-		for _, net := range networks {
-			net = strings.TrimSpace(net)
-			if net != "" {
-				allowedIPs = append(allowedIPs, net)
-			}
-		}
+	if req.WgInterfaceIP != "" {
+		allowedIPs = append(allowedIPs, req.WgInterfaceIP)
 	}
 
-	if req.PeerNetworks != "" {
-		networks := strings.Split(req.PeerNetworks, ",")
-		for _, net := range networks {
-			net = strings.TrimSpace(net)
-			if net != "" {
-				allowedIPs = append(allowedIPs, net)
-			}
-		}
-	}
-
-	if len(allowedIPs) == 0 {
-		allowedIPs = []string{"0.0.0.0/0", "::/0"}
+	if req.WgInterfaceIPv6 != "" {
+		allowedIPs = append(allowedIPs, req.WgInterfaceIPv6)
 	}
 
 	return allowedIPs
 }
 
 // insertPeerToDB inserts peer into database (ONLY gateway writes to DB)
-func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddPeerRequest, allowedIPs []string, createdBy int) (int, error) {
+func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddPeerRequest, allowedIPs []string, privateKeyEncrypted, presharedKeyEncrypted string, createdBy int) (int, error) {
 	query := `
 		INSERT INTO wireguard_peers (
-			interface_id, peer_name, peer_type, public_key, wg_interface_ip,
+			interface_id, peer_name, peer_type, public_key, private_key_encrypted, wg_interface_ip,
 			allowed_ips, server_networks, peer_networks, endpoint,
-			persistent_keepalive, preshared_key_encrypted, user_id, created_by, created_at, updated_at
+			persistent_keepalive, preshared_key_encrypted, user_id, created_at, updated_at
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())
 		RETURNING id
 	`
 
 	allowedIPsStr := strings.Join(allowedIPs, ",")
+
+	// Combine IPv4 and IPv6 into single wg_interface_ip field (comma-separated)
+	var wgInterfaceIP string
+	if req.WgInterfaceIP != "" && req.WgInterfaceIPv6 != "" {
+		wgInterfaceIP = req.WgInterfaceIP + "," + req.WgInterfaceIPv6
+	} else if req.WgInterfaceIP != "" {
+		wgInterfaceIP = req.WgInterfaceIP
+	} else if req.WgInterfaceIPv6 != "" {
+		wgInterfaceIP = req.WgInterfaceIPv6
+	}
 
 	var peerID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, query,
@@ -219,15 +240,15 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		req.PeerName,
 		req.PeerType,
 		req.PublicKey,
-		req.WgInterfaceIP,
+		privateKeyEncrypted, // Encrypted before calling this function
+		wgInterfaceIP,       // Combined IPv4,IPv6
 		allowedIPsStr,
 		req.ServerNetworks,
 		req.PeerNetworks,
 		req.Endpoint,
 		req.PersistentKeepalive,
-		req.PresharedKey, // Will be encrypted by DB trigger if needed
+		presharedKeyEncrypted, // Encrypted before calling this function
 		req.UserID,
-		createdBy,
 	).Scan(&peerID)
 
 	if err != nil {
@@ -239,10 +260,20 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 
 // buildWebSocketPayload creates the WebSocket command payload for agent
 func (g *Gateway) buildWebSocketPayload(interfaceName string, req *AddPeerRequest, allowedIPs []string) AddPeerWebSocketPayload {
+	// Combine IPv4 and IPv6 for agent (agent expects single wg_interface_ip field)
+	wgInterfaceIP := req.WgInterfaceIP
+	if req.WgInterfaceIPv6 != "" {
+		if wgInterfaceIP != "" {
+			wgInterfaceIP = wgInterfaceIP + "," + req.WgInterfaceIPv6
+		} else {
+			wgInterfaceIP = req.WgInterfaceIPv6
+		}
+	}
+
 	return AddPeerWebSocketPayload{
 		InterfaceName:       interfaceName,
 		PublicKey:           req.PublicKey,
-		WgInterfaceIP:       req.WgInterfaceIP,
+		WgInterfaceIP:       wgInterfaceIP,
 		AllowedIPs:          allowedIPs,
 		Endpoint:            req.Endpoint,
 		PersistentKeepalive: req.PersistentKeepalive,
@@ -252,36 +283,41 @@ func (g *Gateway) buildWebSocketPayload(interfaceName string, req *AddPeerReques
 
 // sendAddPeerCommand sends the add_peer command to agent via WebSocket
 func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payload AddPeerWebSocketPayload) error {
-	// Convert payload to CommandPayload (map[string]interface{})
+	// Get agent connection
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		return fmt.Errorf("agent %s not connected", agentID)
+	}
+
+	// Convert payload to map for WebSocket message
 	payloadBytes, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("failed to marshal payload: %w", err)
 	}
 
-	var commandPayload CommandPayload
-	if err := json.Unmarshal(payloadBytes, &commandPayload); err != nil {
+	var payloadMap map[string]interface{}
+	if err := json.Unmarshal(payloadBytes, &payloadMap); err != nil {
 		return fmt.Errorf("failed to convert payload: %w", err)
 	}
 
-	cmd := NewCommand(
-		CommandTypePeerAdd,
-		commandPayload,
-		agentID,
-		"system", // InitiatedByUserID
-		"system", // InitiatedByUsername
-	)
-
-	if g.commandTracker == nil {
-		return fmt.Errorf("command tracker not initialized")
+	// Send command directly via WebSocket (old format that agent understands)
+	message := GatewayMessage{
+		Type: "command",
+		Data: map[string]interface{}{
+			"command": "peer.add",
+			"args":    payloadMap,
+		},
 	}
 
-	if err := g.commandTracker.SendCommand(ctx, cmd); err != nil {
-		return fmt.Errorf("failed to send command: %w", err)
+	if err := agent.SendMessage(message); err != nil {
+		return fmt.Errorf("failed to send WebSocket message: %w", err)
 	}
 
-	if err := g.waitForCommandCompletion(ctx, cmd); err != nil {
-		return fmt.Errorf("command execution failed: %w", err)
-	}
+	log.Printf("[INFO] Sent peer.add command to agent %s (interface: %s, public_key: %s)",
+		agentID, payload.InterfaceName, payload.PublicKey[:12])
 
 	return nil
 }
@@ -333,5 +369,126 @@ func (g *Gateway) RegisterPeerCreationRoutes(router *mux.Router, authMiddleware 
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.HandleAddPeerToInterface))))).Methods("POST", "OPTIONS")
 
-	log.Printf("[INFO] Registered peer creation API route: POST /api/interfaces/{id}/peers")
+	router.HandleFunc("/api/interfaces/{id}/next-free-ip",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetNextFreeIP))))).Methods("GET", "OPTIONS")
+
+	log.Printf("[INFO] Registered peer creation API routes")
+}
+
+// HandleGetNextFreeIP returns the next available IPv4 and IPv6 addresses for an interface
+func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get interface address (contains both IPv4 and IPv6)
+	var address string
+	err = g.dbManager.GetDB().QueryRow(`
+		SELECT address FROM wireguard_interfaces WHERE id = $1
+	`, interfaceID).Scan(&address)
+
+	if err != nil {
+		http.Error(w, "Interface not found", http.StatusNotFound)
+		return
+	}
+
+	// Parse address - format: "10.100.110.254/24,fd42:42:42::1/64"
+	addresses := strings.Split(address, ",")
+	var interfaceIP, interfaceIPv6 string
+	for _, addr := range addresses {
+		addr = strings.TrimSpace(addr)
+		if strings.Contains(addr, ":") {
+			interfaceIPv6 = addr
+		} else {
+			interfaceIP = addr
+		}
+	}
+
+	// Get all used IPs for this interface from allowed_ips column (populated by agent sync)
+	rows, err := g.dbManager.GetDB().Query(`
+		SELECT allowed_ips FROM wireguard_peers WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''
+	`, interfaceID)
+	if err != nil {
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	usedIPs := make(map[string]bool)
+	usedIPv6s := make(map[string]bool)
+
+	for rows.Next() {
+		var allowedIPs string
+		rows.Scan(&allowedIPs)
+		// allowed_ips contains comma-separated IPs: "10.100.110.2/32, fd42:42:42::2/128"
+		ips := strings.Split(allowedIPs, ",")
+		for _, singleIP := range ips {
+			singleIP = strings.TrimSpace(singleIP)
+			if singleIP == "" {
+				continue
+			}
+			ipWithoutCIDR := strings.Split(singleIP, "/")[0]
+			if strings.Contains(ipWithoutCIDR, ":") {
+				usedIPv6s[ipWithoutCIDR] = true
+			} else {
+				usedIPs[ipWithoutCIDR] = true
+			}
+		}
+	}
+
+	nextIPv4 := findNextFreeIPv4(interfaceIP, usedIPs)
+	nextIPv6 := findNextFreeIPv6(interfaceIPv6, usedIPv6s)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{
+		"ipv4": nextIPv4,
+		"ipv6": nextIPv6,
+	})
+}
+
+// findNextFreeIPv4 finds the next available IPv4 address in the subnet
+func findNextFreeIPv4(interfaceIP string, usedIPs map[string]bool) string {
+	if interfaceIP == "" {
+		return ""
+	}
+
+	parts := strings.Split(strings.Split(interfaceIP, "/")[0], ".")
+	if len(parts) != 4 {
+		return ""
+	}
+
+	baseIP := fmt.Sprintf("%s.%s.%s", parts[0], parts[1], parts[2])
+
+	for i := 2; i < 254; i++ {
+		testIP := fmt.Sprintf("%s.%d", baseIP, i)
+		if !usedIPs[testIP] {
+			return testIP + "/32"
+		}
+	}
+
+	return ""
+}
+
+// findNextFreeIPv6 finds the next available IPv6 address in the subnet
+func findNextFreeIPv6(interfaceIPv6 string, usedIPv6s map[string]bool) string {
+	if interfaceIPv6 == "" {
+		return ""
+	}
+
+	prefix := strings.Split(strings.Split(interfaceIPv6, "/")[0], "::")[0]
+
+	for i := 2; i < 1000; i++ {
+		testIP := fmt.Sprintf("%s::%x", prefix, i)
+		if !usedIPv6s[testIP] {
+			return testIP + "/128"
+		}
+	}
+
+	return ""
 }
