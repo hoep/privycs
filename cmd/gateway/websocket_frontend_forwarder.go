@@ -10,6 +10,10 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 	g.browserClientsMutex.RLock()
 	defer g.browserClientsMutex.RUnlock()
 
+	hasVPN := metricsData["connected_peers"] != nil || metricsData["vpn_interfaces"] != nil
+	hasSystem := metricsData["system"] != nil
+	log.Printf("[DEBUG] Forwarding metrics to %d frontend clients - VPN: %v, System: %v", len(g.browserClients), hasVPN, hasSystem)
+
 	for client := range g.browserClients {
 		// Send message to browser client via WebSocket
 		message := map[string]interface{}{
@@ -18,7 +22,6 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 		}
 		if err := client.conn.WriteJSON(message); err != nil {
 			log.Printf("Failed to send consolidated metrics to browser client: %v", err)
-		} else {
 		}
 	}
 }

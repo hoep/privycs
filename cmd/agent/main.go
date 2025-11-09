@@ -49,6 +49,8 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 	// All communication via Gateway WebSocket - no need for HTTP services
 	wsAgent := initWebSocketAgent(serverID, location)
 	metricsCollector := initWSMetricsCollector(serverID, location, wsAgent, vpnManager)
+	// Register metrics collector with wsAgent for runtime interval updates
+	wsAgent.SetMetricsCollector(metricsCollector)
 	// WireGuard configuration monitoring with encrypted key sync (event-driven)
 	wireguardMonitor := initWireGuardMonitor("", serverID)
 

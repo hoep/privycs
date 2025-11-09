@@ -3,9 +3,11 @@ package advanced
 import (
 	"context"
 	"fmt"
+	"log"
 )
 
 // Enable enables the kill switch with the specified configuration
+// NEW IMPLEMENTATION: Writes rules to .conf file as PostUp/PreDown (the CORRECT way!)
 func (ks *KillSwitch) Enable(ctx context.Context, config *KillSwitchConfig) error {
 	if config == nil {
 		return fmt.Errorf("kill switch configuration cannot be nil")
@@ -31,16 +33,7 @@ func (ks *KillSwitch) Enable(ctx context.Context, config *KillSwitchConfig) erro
 	ks.mutex.Lock()
 	defer ks.mutex.Unlock()
 
-	if ks.enabled {
-		return fmt.Errorf("kill switch is already enabled")
-	}
-
-	// Backup current firewall rules
-	if err := ks.backupFirewallRules(ctx); err != nil {
-		return fmt.Errorf("failed to backup firewall rules: %w", err)
-	}
-
-	// Apply configuration
+	// Store configuration
 	ks.vpnInterface = config.VPNInterface
 	ks.mode = config.Mode
 	ks.allowedSubnets = config.AllowedSubnets
@@ -50,71 +43,50 @@ func (ks *KillSwitch) Enable(ctx context.Context, config *KillSwitchConfig) erro
 	ks.dnsServers = config.DNSServers
 	ks.leakProtection = config.LeakProtection
 
-	// Apply firewall rules based on mode
-	switch config.Mode {
-	case "strict":
-		if err := ks.applyStrictMode(ctx, config); err != nil {
-			ks.restoreFirewallRules(ctx)
-			return fmt.Errorf("failed to apply strict mode: %w", err)
-		}
-	case "relaxed":
-		if err := ks.applyRelaxedMode(ctx, config); err != nil {
-			ks.restoreFirewallRules(ctx)
-			return fmt.Errorf("failed to apply relaxed mode: %w", err)
-		}
-	case "custom":
-		if err := ks.applyCustomMode(ctx, config); err != nil {
-			ks.restoreFirewallRules(ctx)
-			return fmt.Errorf("failed to apply custom mode: %w", err)
-		}
-	default:
-		return fmt.Errorf("unsupported kill switch mode: %s", config.Mode)
-	}
-
-	// Apply additional protections
-	if config.IPv6Protection {
-		if err := ks.blockIPv6(ctx); err != nil {
-			return fmt.Errorf("failed to block IPv6: %w", err)
-		}
-	}
-
-	if config.DNSLeakProtection {
-		if err := ks.protectDNS(ctx, config); err != nil {
-			return fmt.Errorf("failed to protect DNS: %w", err)
-		}
-	}
-
-	if config.WebRTCProtection {
-		if err := ks.protectWebRTC(ctx); err != nil {
-			return fmt.Errorf("failed to protect WebRTC: %w", err)
-		}
-	}
-
-	// Start monitoring if auto-reconnect is enabled
-	if config.AutoReconnect {
-		go ks.monitorConnection(ctx, config.ReconnectInterval)
+	// NEW: Write kill switch rules to .conf file and reload interface
+	log.Printf("[KillSwitch] Writing rules to %s.conf and reloading interface", config.VPNInterface)
+	if err := ks.writeKillSwitchToConfig(ctx, config); err != nil {
+		return fmt.Errorf("failed to write kill switch to config: %w", err)
 	}
 
 	ks.enabled = true
+	log.Printf("[KillSwitch] Enabled %s mode for interface %s", config.Mode, config.VPNInterface)
 	return nil
 }
 
 // applyStrictMode applies strict kill switch rules (blocks all traffic except through VPN)
 func (ks *KillSwitch) applyStrictMode(ctx context.Context, config *KillSwitchConfig) error {
-	// Drop all traffic by default
-	defaultDropRules := []FirewallRule{
-		{Table: "filter", Chain: "OUTPUT", Rule: "-j DROP", Priority: 1000, Type: "block"},
-		{Table: "filter", Chain: "INPUT", Rule: "-j DROP", Priority: 1000, Type: "block"},
-		{Table: "filter", Chain: "FORWARD", Rule: "-j DROP", Priority: 1000, Type: "block"},
+	// CRITICAL: Allow established connections FIRST (before drop rules)
+	// This prevents locking out SSH and existing connections
+	establishedRules := []FirewallRule{
+		{Table: "filter", Chain: "OUTPUT", Rule: "-m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", Priority: 1, Type: "allow"},
+		{Table: "filter", Chain: "INPUT", Rule: "-m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", Priority: 1, Type: "allow"},
+		{Table: "filter", Chain: "FORWARD", Rule: "-m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", Priority: 1, Type: "allow"},
 	}
+	ks.rules = append(ks.rules, establishedRules...)
+
+	// CRITICAL: Allow Gateway WebSocket connection (Agent → Gateway communication)
+	// Without this, Agent cannot connect to Gateway when Kill Switch is enabled
+	gatewayRules := []FirewallRule{
+		{Table: "filter", Chain: "OUTPUT", Rule: "-p tcp --dport 8090 -j ACCEPT", Priority: 2, Type: "allow"},
+		{Table: "filter", Chain: "INPUT", Rule: "-p tcp --sport 8090 -j ACCEPT", Priority: 2, Type: "allow"},
+	}
+	ks.rules = append(ks.rules, gatewayRules...)
 
 	// Allow loopback
 	if config.AllowLoopback {
 		loopbackRules := []FirewallRule{
-			{Table: "filter", Chain: "OUTPUT", Rule: "-o lo -j ACCEPT", Priority: 1, Type: "allow"},
-			{Table: "filter", Chain: "INPUT", Rule: "-i lo -j ACCEPT", Priority: 1, Type: "allow"},
+			{Table: "filter", Chain: "OUTPUT", Rule: "-o lo -j ACCEPT", Priority: 3, Type: "allow"},
+			{Table: "filter", Chain: "INPUT", Rule: "-i lo -j ACCEPT", Priority: 3, Type: "allow"},
 		}
 		ks.rules = append(ks.rules, loopbackRules...)
+	}
+
+	// Drop all NEW traffic by default (established already allowed above)
+	defaultDropRules := []FirewallRule{
+		{Table: "filter", Chain: "OUTPUT", Rule: "-j DROP", Priority: 1000, Type: "block"},
+		{Table: "filter", Chain: "INPUT", Rule: "-j DROP", Priority: 1000, Type: "block"},
+		{Table: "filter", Chain: "FORWARD", Rule: "-j DROP", Priority: 1000, Type: "block"},
 	}
 
 	// Allow VPN interface

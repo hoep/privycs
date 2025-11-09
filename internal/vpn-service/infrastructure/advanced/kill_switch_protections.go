@@ -10,15 +10,16 @@ import (
 // blockIPv6 blocks all IPv6 traffic
 func (ks *KillSwitch) blockIPv6(ctx context.Context) error {
 	ipv6Rules := []FirewallRule{
-		{Table: "filter", Chain: "OUTPUT", Rule: "-p ipv6 -j DROP", Priority: 100, Type: "block"},
-		{Table: "filter", Chain: "INPUT", Rule: "-p ipv6 -j DROP", Priority: 100, Type: "block"},
-		{Table: "filter", Chain: "FORWARD", Rule: "-p ipv6 -j DROP", Priority: 100, Type: "block"},
+		{Table: "filter", Chain: "OUTPUT", Rule: "-j DROP", Priority: 100, Type: "block"},
+		{Table: "filter", Chain: "INPUT", Rule: "-j DROP", Priority: 100, Type: "block"},
+		{Table: "filter", Chain: "FORWARD", Rule: "-j DROP", Priority: 100, Type: "block"},
 	}
 
-	// Use ip6tables for IPv6
+	// Use ip6tables with sudo for IPv6 (drops all IPv6 traffic)
 	for _, rule := range ipv6Rules {
-		args := append([]string{"-t", rule.Table, "-I", rule.Chain, "1"}, strings.Split(rule.Rule, " ")...)
-		cmd := exec.CommandContext(ctx, "ip6tables", args...) // #nosec G204 -- arguments validated by security package
+		args := append([]string{"-t", rule.Table, "-A", rule.Chain}, strings.Split(rule.Rule, " ")...)
+		sudoArgs := append([]string{"ip6tables"}, args...)
+		cmd := exec.CommandContext(ctx, "sudo", sudoArgs...) // #nosec G204 -- arguments validated by security package
 		if err := cmd.Run(); err != nil {
 			return fmt.Errorf("failed to block IPv6: %w", err)
 		}

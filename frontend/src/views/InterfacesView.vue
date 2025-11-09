@@ -1561,8 +1561,15 @@ const getKillSwitchTitle = (interfaceId: number) => {
 // Lifecycle hooks
 let unsubscribeWebSocket: (() => void) | null = null
 
-onMounted(() => {
+onMounted(async () => {
   loadInterfaces()
+
+  // Load all kill switch configurations for status display
+  try {
+    await killSwitchStore.fetchAllConfigs()
+  } catch (error) {
+    console.error('[InterfacesView] Failed to load kill switch configurations:', error)
+  }
 
   // Listen for interface status updates (WebSocket managed globally by App.vue)
   unsubscribeWebSocket = on('interface_status_update', handleInterfaceStatusUpdate)

@@ -3,6 +3,8 @@ package advanced
 import (
 	"context"
 	"fmt"
+	"log"
+	"os"
 )
 
 // NewKillSwitch creates a new kill switch instance
@@ -33,18 +35,41 @@ func (ks *KillSwitch) Disable(ctx context.Context) error {
 	// Stop monitoring
 	ks.monitoring = false
 
-	// Remove all firewall rules
-	if err := ks.removeFirewallRules(ctx); err != nil {
-		return fmt.Errorf("failed to remove firewall rules: %w", err)
-	}
-
-	// Restore original firewall rules
-	if err := ks.restoreFirewallRules(ctx); err != nil {
-		return fmt.Errorf("failed to restore firewall rules: %w", err)
+	// NEW: Remove kill switch rules from .conf and reload interface
+	log.Printf("[KillSwitch] Removing rules from %s.conf and reloading interface", ks.vpnInterface)
+	if err := ks.removeKillSwitchFromConfig(ctx); err != nil {
+		return fmt.Errorf("failed to remove kill switch from config: %w", err)
 	}
 
 	ks.enabled = false
 	ks.rules = []FirewallRule{}
+	log.Printf("[KillSwitch] Disabled for interface %s", ks.vpnInterface)
+
+	return nil
+}
+
+// removeKillSwitchFromConfig removes kill switch rules from config file and reloads interface
+func (ks *KillSwitch) removeKillSwitchFromConfig(ctx context.Context) error {
+	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", ks.vpnInterface)
+
+	// Read current config
+	content, err := os.ReadFile(configPath)
+	if err != nil {
+		return fmt.Errorf("failed to read config file: %w", err)
+	}
+
+	// Remove kill switch rules
+	cleanedContent := removeKillSwitchRules(string(content))
+
+	// Write back to file
+	if err := ks.writeConfigFile(ctx, configPath, cleanedContent); err != nil {
+		return fmt.Errorf("failed to write config: %w", err)
+	}
+
+	// Reload interface
+	if err := ks.reloadInterface(ctx, ks.vpnInterface); err != nil {
+		return fmt.Errorf("failed to reload interface: %w", err)
+	}
 
 	return nil
 }

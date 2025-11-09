@@ -26,6 +26,7 @@ type WebSocketAgent struct {
 	runtimeConfigMutex         sync.RWMutex               // Protects runtimeConfig
 	crowdsecReporter           *CrowdSecReporter          // CrowdSec metrics reporter (set after initialization)
 	securityMetricsCollector   *SecurityMetricsCollector  // Security metrics collector (set after initialization)
+	metricsCollector           *WSMetricsCollector        // System + VPN metrics collector (set after initialization)
 	whitelistFileWatcher       *WhitelistFileWatcher      // Whitelist file watcher for bidirectional sync
 	commandHandler             *CommandHandler            // Enterprise Command & Control handler (Task 6.1)
 	startTime                  time.Time                  // Agent start time for uptime tracking
@@ -79,6 +80,11 @@ func (w *WebSocketAgent) SetCrowdSecReporter(reporter *CrowdSecReporter) {
 // SetSecurityMetricsCollector sets the security metrics collector for this agent
 func (w *WebSocketAgent) SetSecurityMetricsCollector(collector *SecurityMetricsCollector) {
 	w.securityMetricsCollector = collector
+}
+
+// SetMetricsCollector sets the system + VPN metrics collector for this agent
+func (w *WebSocketAgent) SetMetricsCollector(collector *WSMetricsCollector) {
+	w.metricsCollector = collector
 }
 
 // UpdateSecurityMetricsInterval updates the security metrics collection interval

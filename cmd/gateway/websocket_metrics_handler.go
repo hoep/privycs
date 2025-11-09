@@ -79,41 +79,48 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 	}
 	msg.Data["source"] = "agent"
 
-	// Extract VPN metrics from consolidated structure
+	// Debug: Check what's in the message
+	hasVPN := msg.Data["vpn"] != nil
+	hasSystem := msg.Data["system"] != nil
+	hasNetwork := msg.Data["network"] != nil
+	log.Printf("[DEBUG] Message contains - VPN: %v, System: %v, Network: %v", hasVPN, hasSystem, hasNetwork)
+
+	// Create frontend message (works for VPN-only, System-only, or combined messages)
+	frontendMessage := map[string]interface{}{
+		"metric_type": "agent_metrics",
+		"timestamp":   msg.Timestamp,
+		"agent_id":    agent.ID,
+		"location":    msg.Data["location"],
+	}
+
+	// Add system metrics if present
+	if systemRaw, hasSystemKey := msg.Data["system"]; hasSystemKey {
+		frontendMessage["system"] = systemRaw
+	}
+
+	// Add VPN metrics if present
 	if vpnRaw, hasVpnKey := msg.Data["vpn"]; hasVpnKey {
 		if vpnData, exists := vpnRaw.(map[string]interface{}); exists {
 			// Extract summary data for Frontend
 			if summary, summaryExists := vpnData["summary"].(map[string]interface{}); summaryExists {
-
-				// Create clean message for frontend forwarding
-				frontendMessage := map[string]interface{}{
-					"metric_type":     "agent_metrics",
-					"timestamp":       msg.Timestamp,
-					"agent_id":        agent.ID,
-					"location":        msg.Data["location"],
-					"connected_peers": summary["connected_peers"],
-					"total_peers":     summary["total_peers"],
-					"latency":         summary["latency"],
-					"throughput":      summary["throughput"],
-					"packet_loss":     summary["packet_loss"],
-				}
-
-				// Also include interfaces data
-				if interfacesRaw, interfacesKeyExist := vpnData["interfaces"]; interfacesKeyExist {
-					if interfaces, interfacesExist := interfacesRaw.([]interface{}); interfacesExist {
-						frontendMessage["vpn_interfaces"] = interfaces
-					} else {
-					}
-				} else {
-				}
-
-				// Forward to all browser clients
-				g.forwardConsolidatedMetricsToFrontend(agent.ID, frontendMessage)
+				frontendMessage["connected_peers"] = summary["connected_peers"]
+				frontendMessage["total_peers"] = summary["total_peers"]
+				frontendMessage["latency"] = summary["latency"]
+				frontendMessage["throughput"] = summary["throughput"]
+				frontendMessage["packet_loss"] = summary["packet_loss"]
 			}
-		} else {
+
+			// Also include interfaces data
+			if interfacesRaw, interfacesKeyExist := vpnData["interfaces"]; interfacesKeyExist {
+				if interfaces, interfacesExist := interfacesRaw.([]interface{}); interfacesExist {
+					frontendMessage["vpn_interfaces"] = interfaces
+				}
+			}
 		}
-	} else {
 	}
+
+	// Forward to all browser clients (regardless of whether VPN or System or both)
+	g.forwardConsolidatedMetricsToFrontend(agent.ID, frontendMessage)
 
 	// REMOVED: Redundant second VPN metrics forwarding that was causing duplicate agent_metrics messages
 	// First message (frontendMessage) already contains complete VPN data with vpn_interfaces

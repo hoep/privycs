@@ -50,6 +50,34 @@ export const useKillSwitchStore = defineStore('killSwitch', () => {
     }
   }
 
+  async function fetchAllConfigs() {
+    isLoading.value = true
+    error.value = null
+
+    try {
+      const response = await killSwitchApi.listKillSwitches()
+      const configs = response.configs || []
+
+      // Clear existing configs
+      configurations.value.clear()
+
+      // Store each config by interface_id
+      configs.forEach(config => {
+        if (config.interface_id) {
+          configurations.value.set(config.interface_id, config)
+        }
+      })
+
+      return configs
+    } catch (err) {
+      error.value = err.message || 'Failed to fetch kill switch configurations'
+      console.error('[KillSwitchStore] Failed to fetch all configs:', err)
+      throw err
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   async function createConfiguration(data) {
     isLoading.value = true
     error.value = null
@@ -282,6 +310,7 @@ export const useKillSwitchStore = defineStore('killSwitch', () => {
 
     // Actions
     fetchByInterface,
+    fetchAllConfigs,
     createConfiguration,
     updateConfiguration,
     enableKillSwitch,

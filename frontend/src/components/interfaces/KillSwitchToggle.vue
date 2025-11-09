@@ -356,13 +356,15 @@ async function applySettings() {
     console.log('[KillSwitch] Applying settings:', config.value)
     await killSwitchStore.updateConfiguration(config.value.id, config.value)
 
-    // Then enable if not already enabled
+    // ALWAYS enable kill switch to ensure iptables rules are applied
+    // This is idempotent - it's safe to call even if already enabled
+    console.log('[KillSwitch] Enabling kill switch (applying iptables rules)')
+    await killSwitchStore.enableKillSwitch(config.value.id)
+
     if (!isEnabled.value) {
-      console.log('[KillSwitch] Enabling kill switch')
-      await killSwitchStore.enableKillSwitch(config.value.id)
       showToast('Kill switch enabled - Network protected', 'success')
     } else {
-      showToast('Configuration updated successfully', 'success')
+      showToast('Kill switch configuration applied successfully', 'success')
     }
 
     await loadConfig()
