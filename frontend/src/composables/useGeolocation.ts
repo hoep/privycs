@@ -8,6 +8,8 @@ interface GeolocationData {
   city: string
   latitude: number
   longitude: number
+  asn?: string
+  organization?: string
 }
 
 interface GeolocationStatus {

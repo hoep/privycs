@@ -16,48 +16,63 @@
       <!-- Content -->
       <div class="flex">
         <!-- Left Side - Data -->
-        <div class="flex-1 p-3 space-y-2 bg-white dark:bg-gray-900">
-          <!-- IP Address -->
-          <div class="flex items-start space-x-2">
-            <div class="flex-shrink-0 mt-0.5">
-              <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M12 12h-4.01M12 12V8m0 4v4m0 0h4.01M12 16h-4.01" />
-              </svg>
+        <div class="flex-1 h-56 p-4 flex flex-col justify-between bg-white dark:bg-gray-900">
+          <div class="space-y-3">
+            <!-- IP Address -->
+            <div class="flex items-start space-x-2">
+              <div class="flex-shrink-0 mt-0.5">
+                <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M12 12h-4.01M12 12V8m0 4v4m0 0h4.01M12 16h-4.01" />
+                </svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-medium text-gray-600 dark:text-gray-400">IP Address</div>
+                <div :class="[ipClass, 'font-mono text-gray-900 dark:text-white break-words']">{{ geoData.ip }}</div>
+              </div>
             </div>
-            <div class="flex-1 min-w-0">
-              <div class="text-xs font-medium text-gray-600 dark:text-gray-400">IP Address:</div>
-              <div class="text-sm font-mono text-gray-900 dark:text-white">{{ geoData.ip }}</div>
+
+            <!-- City -->
+            <div class="flex items-start space-x-2">
+              <div class="flex-shrink-0 mt-0.5">
+                <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                </svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-medium text-gray-600 dark:text-gray-400">City</div>
+                <div :class="[cityClass, 'text-gray-900 dark:text-white break-words']">{{ geoData.city || 'Unknown' }}</div>
+              </div>
+            </div>
+
+            <!-- Region -->
+            <div v-if="geoData.region" class="flex items-start space-x-2">
+              <div class="flex-shrink-0 mt-0.5">
+                <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                </svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-medium text-gray-600 dark:text-gray-400">Region</div>
+                <div :class="[regionClass, 'text-gray-900 dark:text-white break-words']">{{ geoData.region }}</div>
+              </div>
+            </div>
+
+            <!-- Organization/ISP -->
+            <div v-if="geoData.organization" class="flex items-start space-x-2">
+              <div class="flex-shrink-0 mt-0.5">
+                <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                </svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-medium text-gray-600 dark:text-gray-400">ISP/Organization</div>
+                <div :class="[organizationClass, 'text-gray-900 dark:text-white break-words']">{{ geoData.organization }}</div>
+              </div>
             </div>
           </div>
 
-          <!-- City -->
-          <div class="flex items-start space-x-2">
-            <div class="flex-shrink-0 mt-0.5">
-              <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="text-xs font-medium text-gray-600 dark:text-gray-400">City:</div>
-              <div class="text-sm text-gray-900 dark:text-white">{{ geoData.city || 'Unknown' }}</div>
-            </div>
-          </div>
-
-          <!-- Region -->
-          <div v-if="geoData.region" class="flex items-start space-x-2">
-            <div class="flex-shrink-0 mt-0.5">
-              <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-              </svg>
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="text-xs font-medium text-gray-600 dark:text-gray-400">Region:</div>
-              <div class="text-sm text-gray-900 dark:text-white">{{ geoData.region }}</div>
-            </div>
-          </div>
-
-          <!-- Coordinates -->
-          <div class="flex items-start space-x-2">
+          <!-- Coordinates at Bottom -->
+          <div class="flex items-start space-x-2 pt-3 border-t border-gray-200 dark:border-gray-700">
             <div class="flex-shrink-0 mt-0.5">
               <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -65,23 +80,10 @@
               </svg>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="text-xs font-medium text-gray-600 dark:text-gray-400">Coordinates:</div>
-              <div class="text-sm font-mono text-gray-900 dark:text-white">
+              <div class="text-xs font-medium text-gray-600 dark:text-gray-400">Coordinates</div>
+              <div :class="[coordinatesClass, 'font-mono text-gray-900 dark:text-white break-words']">
                 {{ geoData.latitude.toFixed(4) }}°N, {{ geoData.longitude.toFixed(4) }}°E
               </div>
-            </div>
-          </div>
-
-          <!-- Last Updated -->
-          <div class="flex items-start space-x-2 pt-1.5 border-t border-gray-200 dark:border-gray-700">
-            <div class="flex-shrink-0 mt-0.5">
-              <svg class="w-4 h-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="text-xs font-medium text-gray-600 dark:text-gray-400">Last Updated:</div>
-              <div class="text-sm text-gray-900 dark:text-white">{{ formattedDate }}</div>
             </div>
           </div>
         </div>
@@ -136,17 +138,17 @@ const mapKey = computed(() => {
   return `map-${props.geoData.ip}-${Date.now()}`
 })
 
-const formattedDate = computed(() => {
-  const now = new Date()
-  return now.toLocaleString('de-DE', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  })
-})
+// Dynamic text size based on content length
+const getTextClass = (text, threshold = 30) => {
+  if (!text) return 'text-sm'
+  return text.length > threshold ? 'text-xs' : 'text-sm'
+}
+
+const ipClass = computed(() => getTextClass(props.geoData?.ip, 20))
+const cityClass = computed(() => getTextClass(props.geoData?.city, 25))
+const regionClass = computed(() => getTextClass(props.geoData?.region, 30))
+const organizationClass = computed(() => getTextClass(props.geoData?.organization, 35))
+const coordinatesClass = computed(() => 'text-sm') // Always same size
 
 const tooltipPosition = computed(() => {
   if (!props.targetElement) {

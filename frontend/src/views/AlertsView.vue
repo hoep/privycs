@@ -253,6 +253,7 @@
                       <FlagIcon
                         v-if="geolocationAvailable && getGeoData(alert.ip_address)"
                         :country-code="getGeoData(alert.ip_address)?.country_code"
+                        :show-tooltip="false"
                         size="lg"
                       />
                       <code class="text-sm font-mono text-gray-900 dark:text-white bg-gray-50 dark:bg-gray-800/50 px-2 py-1 rounded">

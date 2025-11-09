@@ -440,6 +440,7 @@
                           <FlagIcon
                             v-if="geolocationAvailable && getGeoData(decision.ip_address)"
                             :country-code="getGeoData(decision.ip_address)?.country_code"
+                            :show-tooltip="false"
                             size="lg"
                           />
                           <code class="text-sm font-mono text-gray-900 dark:text-white">{{ formatIP(decision.cidr_range || decision.ip_address) }}</code>
@@ -623,6 +624,7 @@
                           <FlagIcon
                             v-if="geolocationAvailable && getGeoData(decision.ip_address)"
                             :country-code="getGeoData(decision.ip_address)?.country_code"
+                            :show-tooltip="false"
                             size="lg"
                           />
                           <code class="text-sm font-mono text-gray-900 dark:text-white">{{ formatIP(decision.cidr_range || decision.ip_address) }}</code>
