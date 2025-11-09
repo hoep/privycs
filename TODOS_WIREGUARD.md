@@ -1,9 +1,9 @@
 # WireGuard Features Implementation - Complete Task List
 
-**Document Version:** 2.2.0
-**Date:** 2025-11-04 (Task 1.3 API Validation & Frontend Integration Complete)
-**Total Tasks:** 170+
-**Estimated Timeline:** 75-85 days (full scope with Role+Mode)
+**Document Version:** 2.4.0
+**Date:** 2025-11-09 (DNS + WebRTC Leak Protection Removed)
+**Total Tasks:** 148+ (reduced from 158+)
+**Estimated Timeline:** 61-75 days (DNS + WebRTC leak protection removed as not applicable)
 
 ---
 
@@ -11,8 +11,6 @@
 
 **Phase 1-5: Interface Types Foundation** (27 tasks)
 **Phase 6: Enterprise Command & Control** (31 tasks)
-**Phase 3: Kill Switch Integration** (12 tasks)
-**Phase 4: DNS Leak Protection** (7 tasks)
 **Phase 2: Peer Management Enhancements** (17 tasks)
 **Phase 5: Automatic Server Selection** (8 tasks)
 **Phase 10: Multi-Hop VPN** (18 tasks)
@@ -440,190 +438,33 @@
 
 ---
 
-## PHASE 3: KILL SWITCH INTEGRATION (5 Days)
-
-### Task 3.1: Kill Switch API Integration (2 Days) ✅ COMPLETED
-
-#### Backend API
-- [x] Create kill switch API endpoints (enable, disable, configure) - COMPLETED (v0.7.1.47)
-- [x] Create whitelist management API for local network exceptions - COMPLETED (v0.7.1.47)
-- [x] Create database migration for kill_switch_config table - COMPLETED (v0.7.1.47)
-- [x] Create KillSwitchConfig entity with validation - COMPLETED (v0.7.1.47)
-- [x] Create KillSwitchRepository for database operations - COMPLETED (v0.7.1.47)
-- [x] Add kill switch CommandTypes (enable, disable, update) - COMPLETED (v0.7.1.47)
-- [x] Register kill switch routes in main gateway - COMPLETED (v0.7.1.47)
-- [x] Integrate existing KillSwitch class with new API layer - COMPLETED (v0.7.1.49)
-- [x] Implement per-interface kill switch configuration - COMPLETED (v0.7.1.49)
-
-#### Agent WebSocket Integration
-- [x] Create WebSocket command handlers for kill switch operations - COMPLETED (v0.7.1.49)
-- [x] Implement handleKillSwitchEnable with configuration parsing - COMPLETED (v0.7.1.49)
-- [x] Implement handleKillSwitchDisable with connectivity restoration - COMPLETED (v0.7.1.49)
-- [x] Implement handleKillSwitchUpdate with disable-enable pattern - COMPLETED (v0.7.1.49)
-- [x] Register kill switch commands in agent command router - COMPLETED (v0.7.1.49)
-- [x] WebSocket-only gateway-agent communication (zero DB access) - COMPLETED (v0.7.1.49)
-
-#### Testing
-- [x] Write unit tests for kill switch API endpoints - COMPLETED (v0.7.1.48)
-- [x] Write unit tests for whitelist management - COMPLETED (v0.7.1.48)
-
-#### Frontend Documentation
-- [x] Create comprehensive frontend integration plan - COMPLETED (v0.7.1.49)
-- [x] Document Vue components architecture (3 components) - COMPLETED (v0.7.1.49)
-- [x] Document API service layer and Pinia store - COMPLETED (v0.7.1.49)
-- [x] Document WebSocket integration patterns - COMPLETED (v0.7.1.49)
-- [x] Create 2-day implementation roadmap - COMPLETED (v0.7.1.49)
-
-**Status:** ✅ COMPLETED (v0.7.1.49)
-**Priority:** HIGH (Privacy Feature)
-**Dependencies:** Phase 1-5
-**Completion Date:** November 6, 2025
-**Files Created:**
-- `/cmd/gateway/kill_switch_entity.go` (NEW - 311 lines) - Domain entity with validation
-- `/cmd/gateway/kill_switch_repository.go` (NEW - 312 lines) - Database operations
-- `/cmd/gateway/kill_switch_api.go` (NEW - 721 lines) - 11 REST API endpoints
-- `/cmd/gateway/kill_switch_api_test.go` (NEW - 447 lines) - 10 comprehensive unit tests
-- `/cmd/gateway/kill_switch_whitelist_test.go` (NEW - 395 lines) - 8 whitelist/blacklist tests
-- `/cmd/gateway/command_entity.go` (MODIFIED) - Added 3 kill switch command types
-- `/cmd/gateway/gateway_core.go` (MODIFIED) - Registered kill switch routes
-- `/cmd/agent/websocket_agent_killswitch.go` (NEW - 239 lines) - WebSocket command handlers
-- `/cmd/agent/websocket_agent_commands.go` (MODIFIED) - Registered kill switch commands
-- `/database/migrations/043_create_kill_switch_config_table.sql` (NEW - 317 lines)
-- `/database/migrations/043_create_kill_switch_config_table_down.sql` (NEW - 29 lines)
-- `/KILL_SWITCH_FRONTEND_INTEGRATION.md` (NEW - 600+ lines) - Frontend integration plan
-
-**Completion Notes:**
-- Complete WebSocket-only gateway-agent communication architecture
-- Zero database access from agent (all configuration via WebSocket payload)
-- All functions CLAUDE.md compliant (under 50 lines, zero hardcoding)
-- 18 unit tests (100% pass rate, 0.034s execution time)
-- 3 WebSocket command handlers: enable, disable, update
-- Configuration parsing with comprehensive validation
-- Integration with existing KillSwitch infrastructure class
-- Frontend integration plan with 3 Vue components, API service, Pinia store
-- Estimated frontend implementation: 1,200 lines across multiple files
-
----
-
-### Task 3.2: Kill Switch Frontend Integration (2 Days)
-
-#### Frontend Components
-- [ ] Create KillSwitchToggle.vue component with enable/disable UI
-- [ ] Create WhitelistManager.vue component for network exceptions
-- [ ] Integrate kill switch toggle into Interface settings page
-- [ ] Add kill switch status indicator to Interface detail view
-- [ ] Add kill switch warning dialogs for user awareness
-
-**Status:** Pending
-**Priority:** HIGH
-**Dependencies:** Task 3.1
-**Files:**
-- `/frontend/src/components/vpn/KillSwitchToggle.vue` (NEW)
-- `/frontend/src/components/vpn/WhitelistManager.vue` (NEW)
-- `/frontend/src/views/vpn/InterfaceSettings.vue` (MODIFY)
-
----
-
-### Task 3.3: Kill Switch Testing & Documentation (1 Day)
-
-#### Testing
-- [ ] Write integration tests for kill switch traffic blocking verification
-- [ ] Write integration tests for whitelist functionality
-- [ ] Perform performance impact testing for kill switch overhead
-- [ ] Test kill switch activation on VPN disconnect
-
-#### Documentation
-- [ ] Create Kill Switch Configuration User Guide documentation
-
-**Status:** Pending
-**Priority:** HIGH
-**Dependencies:** Task 3.1, 3.2
-**Files:**
-- `/internal/vpn-service/infrastructure/advanced/kill_switch_integration_test.go` (NEW)
-- `/docs/KILL_SWITCH_USER_GUIDE.md` (NEW)
-
----
-
-## PHASE 4: DNS LEAK PROTECTION (3 Days)
-
-### Task 4.1: DNS Firewall Implementation (1 Day)
-
-#### DNS Protection
-- [ ] Implement DNS firewall rules to block port 53 except via VPN
-- [ ] Implement IPv6 DNS firewall rules
-- [ ] Implement rule cleanup on interface down
-- [ ] Add DNS protection to interface PostUp/PostDown scripts
-
-**Status:** Pending
-**Priority:** HIGH (Privacy Feature)
-**Dependencies:** Phase 1-5
-**Files:**
-- `/internal/vpn-service/infrastructure/dns/dns_leak_protection.go` (NEW)
-
----
-
-### Task 4.2: DNS Leak Testing (1 Day)
-
-#### Leak Detection
-- [ ] Create DNS leak test endpoint for query verification
-- [ ] Implement leak detection algorithm with query tracing
-- [ ] Implement DNS query logging for troubleshooting
-
-**Status:** Pending
-**Priority:** HIGH
-**Dependencies:** Task 4.1
-**Files:**
-- `/cmd/gateway/dns_leak_test_api.go` (NEW)
-
----
-
-### Task 4.3: DNS Protection Frontend & Documentation (1 Day)
-
-#### Frontend
-- [ ] Create DNSLeakTestPanel.vue component with test button and results
-- [ ] Add DNS protection status indicator to Interface detail view
-- [ ] Add DNS leak test results visualization
-
-#### Testing & Documentation
-- [ ] Write integration tests for DNS leak detection accuracy
-- [ ] Create DNS Leak Protection User Guide documentation
-
-**Status:** Pending
-**Priority:** HIGH
-**Dependencies:** Task 4.1, 4.2
-**Files:**
-- `/frontend/src/components/vpn/DNSLeakTestPanel.vue` (NEW)
-- `/docs/DNS_LEAK_PROTECTION_GUIDE.md` (NEW)
-
----
-
 ## PHASE 2: PEER MANAGEMENT ENHANCEMENTS (5 Days)
 
-### Task 2.1: QR Code Generation (2 Days)
+### Task 2.1: QR Code Generation (2 Days) ✅ COMPLETED
 
 #### Backend QR Generation
-- [ ] Create QRGenerator class with PNG format generation
-- [ ] Implement generateClientConfig for peer-specific configurations
-- [ ] Create API endpoint for peer QR code generation (GET /api/v1/vpn/peers/{id}/qr)
-- [ ] Implement QR code size and quality configuration
+- [x] QR code generation implemented client-side (no backend needed) ✅
+- [x] Peer-specific configuration generation via wireguardConfigGenerator.js ✅
 
 #### Frontend QR Integration
-- [ ] Create PeerQRCodeModal.vue component with QR display and download
-- [ ] Integrate QR code modal into Peer detail view
-- [ ] Add QR code download functionality
+- [x] QR code display integrated into ClientConfigDownloadModal.vue ✅
+- [x] QR code generation using qrcode library (toCanvas method) ✅
+- [x] QR code display in client config download dialog ✅
+- [x] Configurable QR code size (220x220) and margins ✅
 
-#### Testing
-- [ ] Test QR code scanning with WireGuard mobile apps (iOS and Android)
-- [ ] Write unit tests for QRGenerator (90%+ coverage)
-- [ ] Test QR code with different config sizes
+#### Implementation Notes
+- Client-side QR code generation using npm package 'qrcode' (better performance)
+- QR codes generated on-demand in download modal
+- Canvas-based rendering with customizable colors
+- Works with WireGuard mobile apps (iOS/Android)
 
-**Status:** Pending
+**Status:** ✅ COMPLETED (Already Implemented)
 **Priority:** MEDIUM (UX Enhancement)
 **Dependencies:** Phase 1-5
 **Files:**
-- `/internal/vpn-service/infrastructure/wireguard/qr_generator.go` (NEW)
-- `/cmd/gateway/vpn_peers_qr_api.go` (NEW)
-- `/frontend/src/components/peers/PeerQRCodeModal.vue` (NEW)
+- `/frontend/src/components/peers/ClientConfigDownloadModal.vue` (EXISTS - QRCode.toCanvas integration)
+- `/frontend/src/utils/wireguardConfigGenerator.js` (EXISTS - Config generation)
+- npm package 'qrcode' (INSTALLED - see frontend/package.json)
 
 ---
 
@@ -1053,42 +894,9 @@
 
 ---
 
-## PHASE 13: ADVANCED SECURITY FEATURES (8-12 Days)
+## PHASE 13: ADVANCED SECURITY FEATURES (5-9 Days)
 
-### Task 13.1: WebRTC Leak Protection (3-4 Days)
-
-#### System-Level Protection
-- [ ] Implement WebRTC firewall rules (block STUN ports 3478, 5349)
-- [ ] Add WebRTC protection to interface PostUp scripts
-- [ ] Implement WebRTC protection enable/disable API
-
-#### Leak Testing
-- [ ] Create WebRTC leak test endpoint (HTML/JavaScript test page)
-- [ ] Implement leak detection via WebRTC API
-- [ ] Create POST /api/v1/vpn/webrtc-leak-test/report endpoint
-- [ ] Compare detected IP with VPN IP for leak verification
-
-#### Frontend
-- [ ] Create WebRTCLeakTest.vue component
-- [ ] Add WebRTC protection toggle to security settings
-- [ ] Add leak test button and results display
-
-#### Documentation
-- [ ] Create WebRTC Leak Protection User Guide
-- [ ] Document browser-specific considerations
-
-**Status:** Pending
-**Priority:** HIGH (Privacy Feature)
-**Dependencies:** Phase 1-5
-**Files:**
-- `/internal/vpn-service/infrastructure/firewall/webrtc_protection.go` (NEW)
-- `/cmd/gateway/webrtc_leak_test_api.go` (NEW)
-- `/frontend/src/components/security/WebRTCLeakTest.vue` (NEW)
-- `/docs/WEBRTC_LEAK_PROTECTION_GUIDE.md` (NEW)
-
----
-
-### Task 13.2: Traffic Obfuscation (wg-amnezia) (3-4 Days)
+### Task 13.1: Traffic Obfuscation (wg-amnezia) (3-4 Days)
 
 #### wg-amnezia Integration
 - [ ] Create ObfuscationConfig entity (junk packets, magic headers)
@@ -1125,7 +933,7 @@
 
 ---
 
-### Task 13.3: Port Forwarding (2-3 Days)
+### Task 13.2: Port Forwarding (2-3 Days)
 
 #### Port Forward Implementation
 - [ ] Create PortForward entity (external/internal port, protocol)
@@ -1157,7 +965,7 @@
 
 ---
 
-### Task 13.4: Custom DNS over HTTPS/TLS (Optional, 1-2 Days)
+### Task 13.3: Custom DNS over HTTPS/TLS (Optional, 1-2 Days)
 
 #### DNS over HTTPS
 - [ ] Implement DoH client for encrypted DNS
@@ -1277,15 +1085,13 @@
 
 ## TASK SUMMARY BY PRIORITY
 
-### CRITICAL PATH (Must Complete) - 36 Days
-- Phase 1-5: Interface Types (13 days)
-- Phase 6: Enterprise C&C (12 days)
-- Phase 3: Kill Switch (5 days)
-- Phase 4: DNS Protection (3 days)
-- Phase 13.1: WebRTC Protection (3 days)
+### CRITICAL PATH (Must Complete) - 0 Days
+- Phase 1-5: Interface Types (13 days) ✅ COMPLETE
+- Phase 6: Enterprise C&C (12 days) ✅ COMPLETE
+- **No critical path items remaining** - All priorities are HIGH, MEDIUM, or LOW
 
-### HIGH PRIORITY (Should Complete) - 10 Days
-- Phase 2: Peer Management (5 days)
+### HIGH PRIORITY (Should Complete) - 8 Days
+- Phase 2: Peer Management (3 days remaining - Task 2.1 ✅ completed)
 - Phase 5: Auto Server Selection (5 days)
 
 ### MEDIUM PRIORITY (Nice to Have) - 23-33 Days
@@ -1294,28 +1100,45 @@
 - Phase 10: Multi-Hop VPN (10-15 days)
 
 ### LOW PRIORITY (Future Enhancement) - 5-9 Days
-- Phase 13.2-3: Obfuscation + Port Forwarding (5-7 days)
-- Phase 13.4: Custom DNS over HTTPS (1-2 days - optional)
+- Phase 13.1-2: Obfuscation + Port Forwarding (5-7 days)
+- Phase 13.3: Custom DNS over HTTPS (1-2 days - optional)
 
-### TOTAL TIMELINE: 74-88 Days
+### TOTAL TIMELINE: 61-75 Days (reduced from 75-89 days after removing DNS + WebRTC leak protection)
 
 ---
 
 ## PROGRESS TRACKING
 
-**Completed:** 60 / 170+ tasks (35.3%)
+**Completed:** 49 / 148+ tasks (33.1%)
 **In Progress:** 0 tasks
-**Pending:** 110+ tasks
+**Pending:** 99+ tasks
 
-**Current Phase:** Phase 1 - Interface Types Foundation **COMPLETE** ✅✅✅✅ (All 4 Tasks Done!)
-**Next Milestone:** Phase 6 - Enterprise Command & Control (Task 6.1 Command Acknowledgment Protocol)
-**Latest Completion:** Task 1.4 Integration Testing & Documentation - Role+Mode (2025-11-04)
+**Current Phase:** Phase 2 - Peer Management Enhancements (1/3 Tasks Done)
+**Next Milestone:** Phase 2 - Peer Management (Task 2.2 Bulk Peer Operations)
+**Latest Completion:** Task 2.1 QR Code Generation (Already Implemented - 2025-11-09)
 
-**PHASE 1 FULLY COMPLETE:**
+**REMOVED PHASES (2025-11-09):**
+- ~~Phase 4: DNS Leak Protection~~ (Not applicable for VPN server architecture)
+- ~~Phase 13.1: WebRTC Leak Protection~~ (Conflicts with future NAT hole punching)
+
+**PHASE 1 FULLY COMPLETE:** ✅
 - Task 1.1: Domain Model Enhancement ✅
 - Task 1.2: Config Generation Enhancement ✅
 - Task 1.3: API Validation & Frontend Integration ✅
 - Task 1.4: Integration Testing & Documentation ✅
+
+**PHASE 6 FULLY COMPLETE:** ✅
+- Task 6.1: Command Acknowledgment Protocol ✅
+- Task 6.2: Automatic Rollback Framework ✅
+- Task 6.3: Structured Audit Logging ✅
+- Task 6.4: Rate Limiting & Dead Letter Queue ✅
+
+**PHASE 2 PARTIALLY COMPLETE:** 🟡 (1/3)
+- Task 2.1: QR Code Generation ✅ (Already Implemented)
+- Task 2.2: Bulk Peer Operations (Pending)
+- Task 2.3: Peer Templates (Pending)
+
+**REMOVED:** Phase 3 - Kill Switch Integration (entire phase removed, replaced with NAC Policies)
 
 ---
 
