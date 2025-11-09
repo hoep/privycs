@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -9,8 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/hoep/privycs/internal/vpn-service/infrastructure/advanced"
 )
 
 // ============================================================================
@@ -31,9 +28,9 @@ import (
 
 // CommandHandler manages command execution on agent side
 type CommandHandler struct {
-	agent         *WebSocketAgent
+	agent          *WebSocketAgent
 	activeCommands map[uuid.UUID]*ActiveCommand
-	mu            sync.RWMutex
+	mu             sync.RWMutex
 }
 
 // ActiveCommand represents a command being executed on agent
@@ -112,7 +109,7 @@ func (ch *CommandHandler) SendAcknowledgment(commandID uuid.UUID) error {
 		Type:      "command_ack",
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"command_id":     commandID.String(),
+			"command_id":      commandID.String(),
 			"acknowledged_at": time.Now().Format(time.RFC3339Nano),
 		},
 	}
@@ -220,12 +217,6 @@ func (ch *CommandHandler) dispatchCommand(cmd *ActiveCommand) (bool, string, map
 		return ch.handleConfigReload(cmd)
 	case "system.status":
 		return ch.handleSystemStatus(cmd)
-	case "killswitch.enable":
-		return ch.handleKillSwitchEnable(cmd)
-	case "killswitch.disable":
-		return ch.handleKillSwitchDisable(cmd)
-	case "killswitch.update":
-		return ch.handleKillSwitchUpdate(cmd)
 	default:
 		return false, fmt.Sprintf("unknown command type: %s", cmd.CommandType), nil
 	}
@@ -302,123 +293,12 @@ func (ch *CommandHandler) handleSystemStatus(cmd *ActiveCommand) (bool, string, 
 	log.Printf("[CommandHandler] Executing system.status")
 
 	result := map[string]interface{}{
-		"status":           "online",
-		"active_commands":  len(ch.activeCommands),
-		"uptime_seconds":   time.Since(ch.agent.startTime).Seconds(),
+		"status":          "online",
+		"active_commands": len(ch.activeCommands),
+		"uptime_seconds":  time.Since(ch.agent.startTime).Seconds(),
 	}
 
 	return true, "", result
-}
-
-// handleKillSwitchEnable enables kill switch for an interface
-func (ch *CommandHandler) handleKillSwitchEnable(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing killswitch.enable: %+v", cmd.Payload)
-
-	interfaceName, ok := cmd.Payload["interface_id"].(string)
-	if !ok {
-		return false, "missing interface_id", nil
-	}
-
-	mode, _ := cmd.Payload["mode"].(string)
-	if mode == "" {
-		mode = "strict"
-	}
-
-	// Create Kill Switch configuration
-	config := &advanced.KillSwitchConfig{
-		VPNInterface:      interfaceName,
-		Mode:              mode,
-		AllowLAN:          getBool(cmd.Payload, "allow_lan"),
-		AllowLoopback:     getBool(cmd.Payload, "allow_loopback"),
-		AllowedSubnets:    getStringSlice(cmd.Payload, "allowed_subnets"),
-		BlockedSubnets:    getStringSlice(cmd.Payload, "blocked_subnets"),
-		AllowedPorts:      getIntSlice(cmd.Payload, "allowed_ports"),
-		BlockedPorts:      getIntSlice(cmd.Payload, "blocked_ports"),
-		DNSServers:        getStringSlice(cmd.Payload, "dns_servers"),
-		DNSLeakProtection: getBool(cmd.Payload, "dns_leak_protection"),
-		LeakProtection:    getBool(cmd.Payload, "leak_protection"),
-		IPv6Protection:    getBool(cmd.Payload, "ipv6_protection"),
-		WebRTCProtection:  getBool(cmd.Payload, "webrtc_protection"),
-	}
-
-	// Create and enable Kill Switch
-	ks := advanced.NewKillSwitch()
-	ctx := context.Background()
-	if err := ks.Enable(ctx, config); err != nil {
-		return false, fmt.Sprintf("failed to enable kill switch: %v", err), nil
-	}
-
-	log.Printf("[KillSwitch] Enabled for interface %s in %s mode", interfaceName, mode)
-	return true, "", map[string]interface{}{"status": "kill_switch_enabled", "interface": interfaceName, "mode": mode}
-}
-
-// handleKillSwitchDisable disables kill switch for an interface
-func (ch *CommandHandler) handleKillSwitchDisable(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing killswitch.disable: %+v", cmd.Payload)
-
-	interfaceName, ok := cmd.Payload["interface_id"].(string)
-	if !ok {
-		return false, "missing interface_id", nil
-	}
-
-	// Create and disable Kill Switch
-	ks := advanced.NewKillSwitch()
-	ctx := context.Background()
-	if err := ks.Disable(ctx); err != nil {
-		return false, fmt.Sprintf("failed to disable kill switch: %v", err), nil
-	}
-
-	log.Printf("[KillSwitch] Disabled for interface %s", interfaceName)
-	return true, "", map[string]interface{}{"status": "kill_switch_disabled", "interface": interfaceName}
-}
-
-// handleKillSwitchUpdate updates kill switch configuration for an interface
-func (ch *CommandHandler) handleKillSwitchUpdate(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing killswitch.update: %+v", cmd.Payload)
-
-	interfaceName, ok := cmd.Payload["interface_id"].(string)
-	if !ok {
-		return false, "missing interface_id", nil
-	}
-
-	mode, _ := cmd.Payload["mode"].(string)
-	if mode == "" {
-		mode = "strict"
-	}
-
-	// Create Kill Switch configuration (same as Enable)
-	config := &advanced.KillSwitchConfig{
-		VPNInterface:      interfaceName,
-		Mode:              mode,
-		AllowLAN:          getBool(cmd.Payload, "allow_lan"),
-		AllowLoopback:     getBool(cmd.Payload, "allow_loopback"),
-		AllowedSubnets:    getStringSlice(cmd.Payload, "allowed_subnets"),
-		BlockedSubnets:    getStringSlice(cmd.Payload, "blocked_subnets"),
-		AllowedPorts:      getIntSlice(cmd.Payload, "allowed_ports"),
-		BlockedPorts:      getIntSlice(cmd.Payload, "blocked_ports"),
-		DNSServers:        getStringSlice(cmd.Payload, "dns_servers"),
-		DNSLeakProtection: getBool(cmd.Payload, "dns_leak_protection"),
-		LeakProtection:    getBool(cmd.Payload, "leak_protection"),
-		IPv6Protection:    getBool(cmd.Payload, "ipv6_protection"),
-		WebRTCProtection:  getBool(cmd.Payload, "webrtc_protection"),
-	}
-
-	// Update = Disable + Enable with new config
-	ks := advanced.NewKillSwitch()
-	ctx := context.Background()
-
-	// Disable first (idempotent - won't fail if not enabled)
-	if err := ks.Disable(ctx); err != nil {
-		log.Printf("[WARN] Failed to disable before update: %v", err)
-	}
-
-	// Enable with new config
-	if err := ks.Enable(ctx, config); err != nil {
-		return false, fmt.Sprintf("failed to update kill switch: %v", err), nil
-	}
-
-	log.Printf("[KillSwitch] Updated for interface %s in %s mode", interfaceName, mode)
-	return true, "", map[string]interface{}{"status": "kill_switch_updated", "interface": interfaceName, "mode": mode}
 }
 
 // GetActiveCommands returns currently executing commands

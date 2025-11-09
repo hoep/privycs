@@ -189,32 +189,6 @@ func TestDeploySplitTunnel(t *testing.T) {
 	}
 }
 
-func TestDeployKillSwitch(t *testing.T) {
-	// Load dynamic test configuration
-	testConfig, err := loadTestConfig()
-	if err != nil {
-		t.Skipf("Could not load test config: %v", err)
-	}
-
-	manager := NewAgentVPNManager("test-killswitch-001", "sa-east-1")
-	ctx := context.Background()
-
-	config := map[string]interface{}{
-		"enabled":           true,
-		"block_all_traffic": true,
-		"allow_local":       false,
-		"whitelist_ips":     testConfig.Security.WhitelistIPs,
-		"emergency_rules":   testConfig.Security.EmergencyRules,
-	}
-
-	err = manager.deployKillSwitch(ctx, config)
-	if err == nil {
-		t.Log("Kill switch deployment succeeded")
-	} else {
-		t.Logf("Kill switch deployment failed (expected): %v", err)
-	}
-}
-
 func TestStop(t *testing.T) {
 	manager := NewAgentVPNManager("test-stop-001", "me-south-1")
 	ctx := context.Background()

@@ -77,7 +77,6 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	g.RegisterSecurityMetricsRoutes(router, authMiddleware)
 	g.RegisterAnalyticsRoutes(router)
 	g.RegisterCommandTrackingRoutes(router, authMiddleware)
-	g.RegisterKillSwitchRoutes(router, authMiddleware)
 	g.RegisterWireGuardClientConfigRoutes(router, authMiddleware)
 	g.RegisterPeerKeyImportRoutes(router, authMiddleware)
 	g.RegisterWireGuardPeerCreateRoutes(router, authMiddleware)

@@ -15,10 +15,9 @@ func NewAgentVPNManager(serverID, location string) *AgentVPNManager {
 	return &AgentVPNManager{
 		serverID:     serverID,
 		location:     location,
-		capabilities: []string{"wireguard", "openvpn", "split_tunnel", "kill_switch", "performance"},
+		capabilities: []string{"wireguard", "openvpn", "split_tunnel", "performance"},
 		// wireguardManager would be initialized here
 		splitTunnelManager: advanced.NewSplitTunnelManager(),
-		killSwitchManager:  advanced.NewKillSwitch(),
 		serviceManager:     systemd.NewServiceManager(),
 		// performanceEngine would be initialized here
 		monitoringEnabled: true,
@@ -75,13 +74,6 @@ func (avm *AgentVPNManager) Stop(ctx context.Context) error {
 	// For now, just note that we would stop it
 	_ = ctx // Use context
 
-	// Disable kill switch
-	if avm.killSwitchManager != nil {
-		if err := avm.killSwitchManager.Disable(ctx); err != nil {
-			errors = append(errors, fmt.Errorf("failed to disable kill switch: %w", err))
-		}
-	}
-
 	// Disable split tunnel
 	if avm.splitTunnelManager != nil {
 		if err := avm.splitTunnelManager.DisableSplitTunnel(ctx, avm.getDefaultVPNInterface()); err != nil {
@@ -127,7 +119,7 @@ func (avm *AgentVPNManager) detectCapabilities(ctx context.Context) {
 	capabilities = append(capabilities, "openvpn")
 
 	// Advanced features are always available (software-based)
-	capabilities = append(capabilities, "split_tunnel", "kill_switch", "performance")
+	capabilities = append(capabilities, "split_tunnel", "performance")
 
 	avm.capabilities = capabilities
 }

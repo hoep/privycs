@@ -47,12 +47,6 @@ func (avm *AgentVPNManager) updateDeploymentStatus() {
 		avm.deploymentStatus.SplitTunnel.LastChecked = now
 	}
 
-	if avm.deploymentStatus.KillSwitch.Enabled {
-		status := avm.killSwitchManager.GetStatus()
-		avm.deploymentStatus.KillSwitch.Running = status["enabled"].(bool)
-		avm.deploymentStatus.KillSwitch.LastChecked = now
-	}
-
 	// Update overall state
 	healthyCount := 0
 	totalEnabled := 0
@@ -61,7 +55,6 @@ func (avm *AgentVPNManager) updateDeploymentStatus() {
 		avm.deploymentStatus.WireGuard,
 		avm.deploymentStatus.OpenVPN,
 		avm.deploymentStatus.SplitTunnel,
-		avm.deploymentStatus.KillSwitch,
 		avm.deploymentStatus.Performance,
 	}
 

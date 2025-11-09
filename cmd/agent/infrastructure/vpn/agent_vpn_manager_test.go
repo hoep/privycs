@@ -107,10 +107,6 @@ func TestAgentVPNManager_Initialize(t *testing.T) {
 		t.Error("Split tunnel manager should be initialized")
 	}
 
-	if manager.killSwitchManager == nil {
-		t.Error("Kill switch manager should be initialized")
-	}
-
 	if manager.serviceManager == nil {
 		t.Error("Service manager should be initialized")
 	}
@@ -239,9 +235,6 @@ func TestDeploymentStatus(t *testing.T) {
 	}
 	if status.SplitTunnel.Enabled {
 		t.Error("Split tunnel should be disabled initially")
-	}
-	if status.KillSwitch.Enabled {
-		t.Error("Kill switch should be disabled initially")
 	}
 
 	// Last updated should be recent

@@ -18,7 +18,6 @@ type AgentVPNManager struct {
 	// wireguardManager would be interface to WireGuard system
 	openvpnManager     *openvpn.ServerManager
 	splitTunnelManager *advanced.SplitTunnelManager
-	killSwitchManager  *advanced.KillSwitch
 	serviceManager     *systemd.ServiceManager
 	// performanceEngine would be interface to performance system
 	monitoringEnabled bool
@@ -33,7 +32,6 @@ type DeploymentStatus struct {
 	WireGuard    ServiceStatus `json:"wireguard"`
 	OpenVPN      ServiceStatus `json:"openvpn"`
 	SplitTunnel  ServiceStatus `json:"split_tunnel"`
-	KillSwitch   ServiceStatus `json:"kill_switch"`
 	Performance  ServiceStatus `json:"performance"`
 	LastUpdated  time.Time     `json:"last_updated"`
 	OverallState string        `json:"overall_state"` // healthy, degraded, failed
@@ -79,7 +77,7 @@ type RemoteDeploymentRequest struct {
 	Location     string                 `json:"location"`
 	VPNType      string                 `json:"vpn_type"` // wireguard, openvpn, both
 	Config       map[string]interface{} `json:"config"`
-	Features     []string               `json:"features"` // split_tunnel, kill_switch, performance
+	Features     []string               `json:"features"` // split_tunnel, performance
 	Monitoring   bool                   `json:"monitoring"`
 	HealthChecks bool                   `json:"health_checks"`
 	AutoScale    bool                   `json:"auto_scale"`

@@ -232,7 +232,4 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsNetwork))))).Methods("POST", "OPTIONS")
-
-	// Kill Switch API endpoints (admin only)
-	g.RegisterKillSwitchRoutes(router, authMiddleware)
 }

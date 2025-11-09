@@ -134,10 +134,6 @@ func (avm *AgentVPNManager) deployAdvancedFeatures(ctx context.Context, features
 			if err := avm.deploySplitTunnel(ctx, config); err != nil {
 				return fmt.Errorf("failed to deploy split tunnel: %w", err)
 			}
-		case "kill_switch":
-			if err := avm.deployKillSwitch(ctx, config); err != nil {
-				return fmt.Errorf("failed to deploy kill switch: %w", err)
-			}
 		case "performance":
 			// Performance engine is handled separately
 			continue
@@ -180,39 +176,6 @@ func (avm *AgentVPNManager) deploySplitTunnel(ctx context.Context, config map[st
 	return nil
 }
 
-// deployKillSwitch deploys kill switch functionality
-func (avm *AgentVPNManager) deployKillSwitch(ctx context.Context, config map[string]interface{}) error {
-	// Extract kill switch configuration
-	ksConfig := &advanced.KillSwitchConfig{}
-	if err := mapToStruct(config["kill_switch"], ksConfig); err != nil {
-		return fmt.Errorf("failed to parse kill switch config: %w", err)
-	}
-
-	// Set default VPN interface if not specified
-	if ksConfig.VPNInterface == "" {
-		ksConfig.VPNInterface = avm.getDefaultVPNInterface()
-		if interfaceConfig, exists := config["vpn_interface"]; exists {
-			if iface, ok := interfaceConfig.(string); ok {
-				ksConfig.VPNInterface = iface
-			}
-		}
-	}
-
-	// Enable kill switch
-	if err := avm.killSwitchManager.Enable(ctx, ksConfig); err != nil {
-		return fmt.Errorf("failed to enable kill switch: %w", err)
-	}
-
-	avm.deploymentStatus.KillSwitch = ServiceStatus{
-		Enabled:     true,
-		Running:     true,
-		Healthy:     true,
-		LastChecked: time.Now(),
-	}
-
-	return nil
-}
-
 // validateDeploymentRequest validates the deployment request
 func (avm *AgentVPNManager) validateDeploymentRequest(request *RemoteDeploymentRequest) error {
 	if request.ServerID == "" {
@@ -229,7 +192,7 @@ func (avm *AgentVPNManager) validateDeploymentRequest(request *RemoteDeploymentR
 	}
 
 	// Validate features
-	validFeatures := []string{"split_tunnel", "kill_switch", "performance"}
+	validFeatures := []string{"split_tunnel", "performance"}
 	for _, feature := range request.Features {
 		if !containsString(validFeatures, feature) {
 			return fmt.Errorf("invalid feature: %s", feature)
