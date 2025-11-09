@@ -13,12 +13,14 @@ import (
 
 // GeolocationLookup represents the result of an IP geolocation lookup
 type GeolocationLookup struct {
-	IP          string  `json:"ip"`
-	Country     string  `json:"country"`
-	CountryCode string  `json:"country_code"`
-	City        string  `json:"city"`
-	Latitude    float64 `json:"latitude"`
-	Longitude   float64 `json:"longitude"`
+	IP           string  `json:"ip"`
+	Country      string  `json:"country"`
+	CountryCode  string  `json:"country_code"`
+	City         string  `json:"city"`
+	Latitude     float64 `json:"latitude"`
+	Longitude    float64 `json:"longitude"`
+	ASN          string  `json:"asn,omitempty"`          // Autonomous System Number (e.g., "AS15169")
+	Organization string  `json:"organization,omitempty"` // ISP/Organization (e.g., "GOOGLE")
 }
 
 // Batch lookup request
@@ -124,7 +126,7 @@ func (g *Gateway) handleBatchGeolocationLookup(w http.ResponseWriter, r *http.Re
 	})
 }
 
-// lookupIP performs the actual geolocation lookup using GeoLite2 database
+// lookupIP performs the actual geolocation lookup using GeoLite2 databases
 func (g *Gateway) lookupIP(ipStr string) (GeolocationLookup, error) {
 	// Parse IP
 	ip := net.ParseIP(ipStr)
@@ -132,43 +134,59 @@ func (g *Gateway) lookupIP(ipStr string) (GeolocationLookup, error) {
 		return GeolocationLookup{}, fmt.Errorf("invalid IP address: %s", ipStr)
 	}
 
-	// Open GeoLite2 database
-	db, err := geoip2.Open(geolocationDBPath)
+	// Open GeoLite2 City database
+	cityDB, err := geoip2.Open(geolocationDBPath)
 	if err != nil {
 		return GeolocationLookup{}, fmt.Errorf("failed to open geolocation database: %w", err)
 	}
 	defer func() {
-		if err := db.Close(); err != nil {
-			// Failed to close db
+		if err := cityDB.Close(); err != nil {
+			// Failed to close cityDB
 		}
 	}()
 
-	// Lookup IP
-	record, err := db.City(ip)
+	// Lookup IP in City database
+	cityRecord, err := cityDB.City(ip)
 	if err != nil {
-		return GeolocationLookup{}, fmt.Errorf("lookup failed: %w", err)
+		return GeolocationLookup{}, fmt.Errorf("city lookup failed: %w", err)
 	}
 
 	// Extract country name in English
 	countryName := "Unknown"
-	if name, ok := record.Country.Names["en"]; ok {
+	if name, ok := cityRecord.Country.Names["en"]; ok {
 		countryName = name
 	}
 
 	// Extract city name in English
 	cityName := ""
-	if name, ok := record.City.Names["en"]; ok {
+	if name, ok := cityRecord.City.Names["en"]; ok {
 		cityName = name
 	}
 
-	return GeolocationLookup{
+	result := GeolocationLookup{
 		IP:          ipStr,
 		Country:     countryName,
-		CountryCode: strings.ToUpper(record.Country.IsoCode),
+		CountryCode: strings.ToUpper(cityRecord.Country.IsoCode),
 		City:        cityName,
-		Latitude:    record.Location.Latitude,
-		Longitude:   record.Location.Longitude,
-	}, nil
+		Latitude:    cityRecord.Location.Latitude,
+		Longitude:   cityRecord.Location.Longitude,
+	}
+
+	// Try to lookup ASN information (non-critical - don't fail if ASN DB not available)
+	if asnDB, err := geoip2.Open(asnDBPath); err == nil {
+		defer func() {
+			if err := asnDB.Close(); err != nil {
+				// Failed to close asnDB
+			}
+		}()
+
+		if asnRecord, err := asnDB.ASN(ip); err == nil {
+			result.ASN = fmt.Sprintf("AS%d", asnRecord.AutonomousSystemNumber)
+			result.Organization = asnRecord.AutonomousSystemOrganization
+		}
+	}
+
+	return result, nil
 }
 
 // isGeolocationDBAvailable checks if the geolocation database is installed

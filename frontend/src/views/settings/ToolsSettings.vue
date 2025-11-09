@@ -1,206 +1,370 @@
 <template>
-  <div class="space-y-6">
-    <!-- Geolocation Database -->
-    <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-      <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-5">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center space-x-4">
-            <div class="p-3 bg-white/10 backdrop-blur-sm rounded-lg">
-              <GlobeAltIcon class="h-8 w-8 text-white" />
-            </div>
-            <div>
-              <h3 class="text-xl font-bold text-white">Geolocation Database</h3>
-              <p class="text-sm text-blue-100">GeoLite2-City IP geolocation database for Gateway and Frontend</p>
-            </div>
-          </div>
-          <div class="flex items-center space-x-3">
-            <!-- Installation Status Badge -->
-            <span
-              v-if="geolocationStatus.installed"
-              class="inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold backdrop-blur-sm bg-green-400/20 text-green-100 ring-2 ring-green-400"
-            >
-              <span class="w-2.5 h-2.5 mr-2 rounded-full animate-pulse bg-green-300"></span>
-              Installed
-            </span>
-            <span
-              v-else
-              class="inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold backdrop-blur-sm bg-gray-400/20 text-gray-100 ring-2 ring-gray-400"
-            >
-              Not Installed
-            </span>
-
-            <!-- Action Buttons -->
-            <div class="flex items-center space-x-2">
-              <button
-                v-if="!geolocationStatus.installed"
-                @click="deployGeolocation"
-                :disabled="isDeploying"
-                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:from-gray-600 disabled:to-gray-600 rounded-lg shadow-lg transition-all transform hover:scale-105"
-              >
-                <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
-                {{ isDeploying ? 'Deploying...' : 'Deploy Database' }}
-              </button>
-
-              <template v-else>
-                <button
-                  @click="checkForUpdates"
-                  :disabled="isCheckingUpdate"
-                  class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-600 rounded-lg transition-colors"
-                >
-                  <ArrowPathIcon :class="['h-4 w-4 mr-1', isCheckingUpdate && 'animate-spin']" />
-                  Check for Update
-                </button>
-
-                <button
-                  v-if="updateInfo.updateAvailable"
-                  @click="downloadUpdate"
-                  :disabled="isDownloading"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 disabled:from-gray-600 disabled:to-gray-600 rounded-lg shadow-lg transition-all transform hover:scale-105"
-                >
-                  <ArrowDownTrayIcon :class="['h-5 w-5 mr-2', isDownloading && 'animate-bounce']" />
-                  {{ isDownloading ? 'Downloading...' : 'Download Update' }}
-                </button>
-              </template>
-            </div>
-          </div>
+  <!-- Geolocation Database Management -->
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+    <!-- Header -->
+    <div class="mb-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Geolocation Tools</h2>
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            Manage GeoLite2 databases for IP geolocation and ISP identification
+          </p>
         </div>
-      </div>
 
-      <!-- Database Info -->
-      <div class="px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-200 dark:border-gray-700">
-        <div class="flex items-center justify-between text-sm">
-          <div class="flex items-center space-x-6">
-            <div>
-              <span class="text-gray-500 dark:text-gray-400">Version:</span>
-              <span class="ml-2 font-semibold text-gray-900 dark:text-white">
-                {{ geolocationStatus.version || 'N/A' }}
-              </span>
-            </div>
-            <div>
-              <span class="text-gray-500 dark:text-gray-400">Last Update:</span>
-              <span class="ml-2 font-medium text-gray-700 dark:text-gray-300">
-                {{ formatDate(geolocationStatus.lastUpdate) }}
-              </span>
-            </div>
-            <div>
-              <span class="text-gray-500 dark:text-gray-400">File Size:</span>
-              <span class="ml-2 font-medium text-gray-700 dark:text-gray-300">
-                {{ formatFileSize(geolocationStatus.fileSize) }}
-              </span>
-            </div>
-          </div>
+        <!-- Action Buttons -->
+        <div class="flex space-x-3">
           <button
             @click="refreshStatus"
             :disabled="isRefreshing"
-            class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white bg-white dark:bg-gray-800 rounded-lg border border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+            class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50"
           >
-            <ArrowPathIcon :class="['h-4 w-4 mr-2', isRefreshing && 'animate-spin']" />
+            <ArrowPathIcon :class="['h-5 w-5 mr-2', isRefreshing && 'animate-spin']" />
             Refresh
           </button>
+
+          <button
+            v-if="!geolocationStatus.installed"
+            @click="deployGeolocation"
+            :disabled="isDeploying"
+            class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+          >
+            <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
+            {{ isDeploying ? 'Deploying...' : 'Deploy Database' }}
+          </button>
+
+          <template v-else>
+            <button
+              @click="checkForUpdates"
+              :disabled="isCheckingUpdate"
+              class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50"
+            >
+              <ArrowPathIcon :class="['h-5 w-5 mr-2', isCheckingUpdate && 'animate-spin']" />
+              Check for Updates
+            </button>
+
+            <button
+              v-if="updateInfo.updateAvailable"
+              @click="downloadUpdate"
+              :disabled="isDownloading"
+              class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-yellow-600 hover:bg-yellow-700 disabled:opacity-50"
+            >
+              <ArrowDownTrayIcon :class="['h-5 w-5 mr-2', isDownloading && 'animate-spin']" />
+              {{ isDownloading ? 'Downloading...' : 'Download Update' }}
+            </button>
+          </template>
         </div>
       </div>
     </div>
 
-    <!-- Database Info Card -->
-    <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-      <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
-        <h3 class="text-lg font-semibold text-gray-900 dark:text-white flex items-center">
-          <InformationCircleIcon class="h-5 w-5 mr-2 text-blue-600" />
-          Database Information
-        </h3>
-      </div>
-
-      <div class="px-6 py-6 space-y-4">
-        <div>
-          <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">About GeoLite2-City</h4>
-          <p class="text-sm text-gray-600 dark:text-gray-400">
-            The GeoLite2-City database provides geolocation data including country, region, city, and coordinates for IP addresses.
-            This database is used by the Gateway for IP-based geolocation lookups and by the Frontend for displaying location information.
-          </p>
-        </div>
-
-        <div>
-          <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Installation Path</h4>
-          <code class="block px-3 py-2 bg-gray-100 dark:bg-gray-900 rounded-lg text-sm text-gray-800 dark:text-gray-200 font-mono">
-            /opt/privycs/data/geolocation/GeoLite2-City.mmdb
-          </code>
-        </div>
-
-        <div>
-          <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Data Source</h4>
-          <p class="text-sm text-gray-600 dark:text-gray-400">
-            Database is downloaded from
-            <a href="https://github.com/P3TERX/GeoLite.mmdb/releases" target="_blank" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 underline">
-              P3TERX/GeoLite.mmdb GitHub Releases
-            </a>
-            - a community-maintained mirror of MaxMind GeoLite2 databases.
-          </p>
-        </div>
-
-        <div>
-          <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Update Frequency</h4>
-          <p class="text-sm text-gray-600 dark:text-gray-400">
-            The database is typically updated weekly. Click "Check for Update" to see if a newer version is available.
-          </p>
-        </div>
-      </div>
-    </div>
-
-    <!-- IP Lookup Tool -->
-    <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl border border-gray-200 dark:border-gray-700 p-6">
-      <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">IP Lookup Tool</h3>
-      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-        Enter an IP address to look up its geolocation information
-      </p>
-
-      <div class="flex gap-3">
-        <input
-          v-model="lookupIP"
-          type="text"
-          placeholder="e.g., 8.8.8.8"
-          class="flex-1 rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500"
-          @keyup.enter="performLookup"
-        />
-        <button
-          @click="performLookup"
-          :disabled="isLookingUp || !lookupIP"
-          class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          <MagnifyingGlassIcon class="h-5 w-5 mr-2" />
-          Lookup
-        </button>
-      </div>
-
-      <!-- Lookup Result -->
-      <div v-if="lookupResult" class="mt-6 bg-gray-50 dark:bg-gray-900/50 rounded-lg p-4 border border-gray-200 dark:border-gray-700">
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <span class="text-sm font-medium text-gray-500 dark:text-gray-400">IP Address:</span>
-            <p class="text-base font-semibold text-gray-900 dark:text-white mt-1">{{ lookupResult.ip }}</p>
-          </div>
-          <div>
-            <span class="text-sm font-medium text-gray-500 dark:text-gray-400">Country:</span>
-            <div class="flex items-center space-x-2 mt-1">
-              <FlagIcon :country-code="lookupResult.country_code" size="lg" />
-              <p class="text-base font-semibold text-gray-900 dark:text-white">{{ lookupResult.country }}</p>
+    <!-- Main Content -->
+    <div class="space-y-8">
+      <!-- City Database Status Cards -->
+      <section>
+        <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">GeoLite2-City Database</h3>
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- City Status Card -->
+          <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+            <div class="p-5">
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <GlobeAltIcon class="h-6 w-6 text-gray-400" />
+                </div>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                      Status
+                    </dt>
+                    <dd class="text-lg font-semibold" :class="geolocationStatus.installed ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-white'">
+                      {{ geolocationStatus.installed ? 'Installed' : 'Not Installed' }}
+                    </dd>
+                  </dl>
+                </div>
+              </div>
             </div>
           </div>
-          <div>
-            <span class="text-sm font-medium text-gray-500 dark:text-gray-400">City:</span>
-            <p class="text-base font-semibold text-gray-900 dark:text-white mt-1">{{ lookupResult.city || 'N/A' }}</p>
+
+          <!-- City Version Card -->
+          <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+            <div class="p-5">
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <InformationCircleIcon class="h-6 w-6 text-blue-400" />
+                </div>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                      Version
+                    </dt>
+                    <dd class="text-lg font-semibold text-gray-900 dark:text-white">
+                      {{ geolocationStatus.version || 'N/A' }}
+                    </dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
           </div>
-          <div>
-            <span class="text-sm font-medium text-gray-500 dark:text-gray-400">Coordinates:</span>
-            <p class="text-base font-semibold text-gray-900 dark:text-white mt-1">
-              {{ lookupResult.latitude.toFixed(4) }}, {{ lookupResult.longitude.toFixed(4) }}
-            </p>
+
+          <!-- City Last Update Card -->
+          <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+            <div class="p-5">
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <ArrowPathIcon class="h-6 w-6 text-purple-400" />
+                </div>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                      Last Update
+                    </dt>
+                    <dd class="text-sm font-semibold text-gray-900 dark:text-white">
+                      {{ formatDateShort(geolocationStatus.lastUpdate) }}
+                    </dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- City File Size Card -->
+          <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+            <div class="p-5">
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <ArrowDownTrayIcon class="h-6 w-6 text-green-400" />
+                </div>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                      File Size
+                    </dt>
+                    <dd class="text-lg font-semibold text-gray-900 dark:text-white">
+                      {{ formatFileSize(geolocationStatus.fileSize) }}
+                    </dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div v-if="lookupError" class="mt-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-        <p class="text-sm text-red-800 dark:text-red-200">{{ lookupError }}</p>
-      </div>
+      <!-- ASN Database Status Cards -->
+      <section>
+        <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">GeoLite2-ASN Database</h3>
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- ASN Status Card -->
+          <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+            <div class="p-5">
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <GlobeAltIcon class="h-6 w-6 text-gray-400" />
+                </div>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                      Status
+                    </dt>
+                    <dd class="text-lg font-semibold" :class="geolocationStatus.asn_installed ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-white'">
+                      {{ geolocationStatus.asn_installed ? 'Installed' : 'Not Installed' }}
+                    </dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ASN Version Card -->
+          <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+            <div class="p-5">
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <InformationCircleIcon class="h-6 w-6 text-blue-400" />
+                </div>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                      Version
+                    </dt>
+                    <dd class="text-lg font-semibold text-gray-900 dark:text-white">
+                      {{ geolocationStatus.asn_version || 'N/A' }}
+                    </dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ASN Last Update Card -->
+          <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+            <div class="p-5">
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <ArrowPathIcon class="h-6 w-6 text-purple-400" />
+                </div>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                      Last Update
+                    </dt>
+                    <dd class="text-sm font-semibold text-gray-900 dark:text-white">
+                      {{ formatDateShort(geolocationStatus.asn_last_update) }}
+                    </dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ASN File Size Card -->
+          <div class="bg-white dark:bg-gray-800 overflow-hidden shadow rounded-lg">
+            <div class="p-5">
+              <div class="flex items-center">
+                <div class="flex-shrink-0">
+                  <ArrowDownTrayIcon class="h-6 w-6 text-green-400" />
+                </div>
+                <div class="ml-5 w-0 flex-1">
+                  <dl>
+                    <dt class="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                      File Size
+                    </dt>
+                    <dd class="text-lg font-semibold text-gray-900 dark:text-white">
+                      {{ formatFileSize(geolocationStatus.asn_file_size) }}
+                    </dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Database Info and IP Lookup in 2 Columns -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+        <!-- Database Info Card -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+              Database Information
+            </h3>
+          </div>
+          <div class="px-6 py-5 space-y-4">
+            <div>
+              <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">About GeoLite2 Databases</h4>
+              <p class="text-sm text-gray-600 dark:text-gray-400">
+                <strong>GeoLite2-City:</strong> Provides geolocation data including country, region, city, and coordinates for IP addresses.
+              </p>
+              <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                <strong>GeoLite2-ASN:</strong> Provides Autonomous System Number (ASN) and ISP/Organization information for IP addresses.
+              </p>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Installation Paths</h4>
+              <code class="block px-3 py-2 bg-gray-100 dark:bg-gray-900 rounded-lg text-sm text-gray-800 dark:text-gray-200 font-mono mb-2">
+                /opt/privycs/data/geolocation/GeoLite2-City.mmdb
+              </code>
+              <code class="block px-3 py-2 bg-gray-100 dark:bg-gray-900 rounded-lg text-sm text-gray-800 dark:text-gray-200 font-mono">
+                /opt/privycs/data/geolocation/GeoLite2-ASN.mmdb
+              </code>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Data Source</h4>
+              <p class="text-sm text-gray-600 dark:text-gray-400">
+                Databases are downloaded from
+                <a href="https://github.com/P3TERX/GeoLite.mmdb/releases" target="_blank" class="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 underline">
+                  P3TERX/GeoLite.mmdb GitHub Releases
+                </a>
+                - a community-maintained mirror of MaxMind GeoLite2 databases.
+              </p>
+            </div>
+
+            <div>
+              <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">Update Frequency</h4>
+              <p class="text-sm text-gray-600 dark:text-gray-400">
+                The databases are typically updated weekly. Click "Check for Updates" to see if newer versions are available.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- IP Lookup Tool Card -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg">
+          <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
+            <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+              IP Lookup Tool
+            </h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Enter an IP address to look up its geolocation information
+            </p>
+          </div>
+          <div class="px-6 py-5">
+            <div class="flex gap-3">
+              <input
+                v-model="lookupIP"
+                type="text"
+                placeholder="e.g., 8.8.8.8"
+                class="flex-1 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                @keyup.enter="performLookup"
+              />
+              <button
+                @click="performLookup"
+                :disabled="isLookingUp || !lookupIP"
+                class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
+              >
+                <MagnifyingGlassIcon class="h-5 w-5 mr-2" />
+                Lookup
+              </button>
+            </div>
+
+            <!-- Lookup Result -->
+            <div v-if="lookupResult" class="mt-6 bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600">
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <span class="text-sm font-medium text-gray-500 dark:text-gray-400">IP Address:</span>
+                  <p class="text-base font-semibold text-gray-900 dark:text-white mt-1">{{ lookupResult.ip }}</p>
+                </div>
+                <div>
+                  <span class="text-sm font-medium text-gray-500 dark:text-gray-400">Country:</span>
+                  <div class="flex items-center space-x-2 mt-1">
+                    <FlagIcon
+                      :country-code="lookupResult.country_code"
+                      :country-name="lookupResult.country"
+                      :asn="lookupResult.asn"
+                      :organization="lookupResult.organization"
+                      size="lg"
+                    />
+                    <p class="text-base font-semibold text-gray-900 dark:text-white">{{ lookupResult.country }}</p>
+                  </div>
+                </div>
+                <div>
+                  <span class="text-sm font-medium text-gray-500 dark:text-gray-400">City:</span>
+                  <p class="text-base font-semibold text-gray-900 dark:text-white mt-1">{{ lookupResult.city || 'N/A' }}</p>
+                </div>
+                <div>
+                  <span class="text-sm font-medium text-gray-500 dark:text-gray-400">Coordinates:</span>
+                  <p class="text-base font-semibold text-gray-900 dark:text-white mt-1">
+                    {{ lookupResult.latitude.toFixed(4) }}, {{ lookupResult.longitude.toFixed(4) }}
+                  </p>
+                </div>
+                <div v-if="lookupResult.asn">
+                  <span class="text-sm font-medium text-gray-500 dark:text-gray-400">ASN:</span>
+                  <p class="text-base font-semibold text-gray-900 dark:text-white mt-1">{{ lookupResult.asn }}</p>
+                </div>
+                <div v-if="lookupResult.organization">
+                  <span class="text-sm font-medium text-gray-500 dark:text-gray-400">Organization:</span>
+                  <p class="text-base font-semibold text-gray-900 dark:text-white mt-1">{{ lookupResult.organization }}</p>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="lookupError" class="mt-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+              <p class="text-sm text-red-800 dark:text-red-200">{{ lookupError }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 </template>
@@ -226,7 +390,11 @@ const geolocationStatus = ref({
   installed: false,
   version: null,
   lastUpdate: null,
-  fileSize: 0
+  fileSize: 0,
+  asn_installed: false,
+  asn_version: null,
+  asn_last_update: null,
+  asn_file_size: 0
 })
 
 const updateInfo = ref({
@@ -259,6 +427,16 @@ const formatDate = (dateString: string | null) => {
   })
 }
 
+// Format short date helper (for cards)
+const formatDateShort = (dateString: string | null) => {
+  if (!dateString) return 'Never'
+  const date = new Date(dateString)
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric'
+  })
+}
+
 // Format file size helper
 const formatFileSize = (bytes: number) => {
   if (!bytes || bytes === 0) return 'N/A'
@@ -278,7 +456,11 @@ const loadStatus = async () => {
         installed: data.status.installed || false,
         version: data.status.version || null,
         lastUpdate: data.status.last_update || null,
-        fileSize: data.status.file_size || 0
+        fileSize: data.status.file_size || 0,
+        asn_installed: data.status.asn_installed || false,
+        asn_version: data.status.asn_version || null,
+        asn_last_update: data.status.asn_last_update || null,
+        asn_file_size: data.status.asn_file_size || 0
       }
     }
   } catch (error) {
