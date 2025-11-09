@@ -253,9 +253,6 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 		}
 	}
 
-	log.Printf("[DEBUG] GetAlerts executing query: %s", queryBuilder.String())
-	log.Printf("[DEBUG] GetAlerts query params: %v", params)
-
 	rows, err := r.getDB().QueryContext(ctx, queryBuilder.String(), params...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query alerts for agent %s: %w", agentID, err)

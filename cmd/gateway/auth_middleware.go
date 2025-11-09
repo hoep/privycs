@@ -41,26 +41,14 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 
 		// Extract Bearer token from Authorization header
 		authHeader := r.Header.Get("Authorization")
-		log.Printf("DEBUG: RequireAuth - Authorization header: %s",
-			func() string {
-				if authHeader == "" {
-					return "(empty)"
-				}
-				if len(authHeader) > 20 {
-					return authHeader[:20] + "..."
-				}
-				return authHeader
-			}())
 
 		if authHeader == "" {
-			log.Printf("DEBUG: RequireAuth - No Authorization header")
 			am.sendUnauthorized(w, "Missing Authorization header")
 			return
 		}
 
 		// Validate Bearer token format
 		if !strings.HasPrefix(authHeader, "Bearer ") {
-			log.Printf("DEBUG: RequireAuth - Invalid Authorization header format")
 			am.sendUnauthorized(w, "Invalid Authorization header format. Use: Bearer <token>")
 			return
 		}
@@ -68,21 +56,16 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 		// Extract token
 		token := strings.TrimPrefix(authHeader, "Bearer ")
 		if token == "" {
-			log.Printf("DEBUG: RequireAuth - Empty Bearer token")
 			am.sendUnauthorized(w, "Empty Bearer token")
 			return
 		}
 
-		log.Printf("DEBUG: RequireAuth - Validating Bearer token...")
 		// Validate token with authentication service
 		claims, err := am.gateway.ValidateAuthToken(token)
 		if err != nil {
-			log.Printf("DEBUG: RequireAuth - Validation FAILED: %v", err)
 			am.sendUnauthorized(w, "Invalid or expired token")
 			return
 		}
-
-		log.Printf("DEBUG: RequireAuth - Validation SUCCESS - User: %s (%s)", claims.UserID, claims.Email)
 
 		// Update session activity to reset timeout on user interaction
 		if claims.SessionID != "" && am.gateway.authManager != nil {
@@ -169,21 +152,10 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 
 		// Try Bearer token first
 		authHeader := r.Header.Get("Authorization")
-		log.Printf("DEBUG: OptionalAuth - Authorization header: %s",
-			func() string {
-				if authHeader == "" {
-					return "(empty)"
-				}
-				if len(authHeader) > 20 {
-					return authHeader[:20] + "..."
-				}
-				return authHeader
-			}())
 
 		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			if token != "" {
-				log.Printf("DEBUG: OptionalAuth - Validating Bearer token...")
 				// Validate token if provided
 				claims, err := am.gateway.ValidateAuthToken(token)
 				if err == nil {

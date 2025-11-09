@@ -335,30 +335,14 @@ func (g *Gateway) CreateAdminSession() (*LoginResponse, error) {
 
 // ValidateAuthToken validates a JWT token and returns claims with rotation support
 func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
-	// FIXED: Use AuthService for local token validation (passkey, password+2FA)
-	// and JWTManager only for OAuth tokens
-
-	// DEBUG: Log token validation attempt
-	prefixLen := 10
-	if len(tokenString) < prefixLen {
-		prefixLen = len(tokenString)
-	}
-	suffixStart := len(tokenString) - 10
-	if suffixStart < 0 {
-		suffixStart = 0
-	}
-	log.Printf("DEBUG: ValidateAuthToken called with token: %s...%s (length: %d)",
-		tokenString[:prefixLen],
-		tokenString[suffixStart:],
-		len(tokenString))
+	// Try JWTManager first (most common), then AuthService as fallback
+	// Supports: JWT tokens (frontend), Session tokens (AuthService), Agent tokens
 
 	// Check if this is an agent token (simple string-based validation)
 	if strings.HasPrefix(tokenString, "agent-token-") {
-		log.Printf("DEBUG: Detected agent token format, using simple validation...")
 		if tokenString != "" {
 			// Return synthetic claims for agent
 			agentID := strings.TrimPrefix(tokenString, "agent-token-")
-			log.Printf("DEBUG: Agent token validation SUCCESS - Agent: %s", agentID)
 			return &JWTClaims{
 				UserID: agentID,
 				Email:  agentID + "@agent.privycs.local",
@@ -368,48 +352,35 @@ func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
 		return nil, fmt.Errorf("invalid agent token")
 	}
 
-	// Try AuthService first (local authentication tokens)
+	// Try JWTManager first (most common: JWT tokens from frontend)
+	if g.jwtManager != nil {
+		rotationClaims, err := g.jwtManager.ValidateToken(tokenString)
+		if err == nil {
+			// Convert JWTRotationClaims to JWTClaims
+			return &JWTClaims{
+				UserID:           rotationClaims.UserID,
+				Email:            rotationClaims.Email,
+				Role:             rotationClaims.Role,
+				SessionID:        rotationClaims.SessionID,
+				RegisteredClaims: rotationClaims.RegisteredClaims,
+			}, nil
+		}
+		// JWT validation failed, try AuthService as fallback
+	}
+
+	// Fallback to AuthService (session-based authentication)
 	if g.authManager != nil {
 		authService := g.authManager.GetAuthService()
 		if authService != nil {
-			log.Printf("DEBUG: Trying AuthService token validation...")
 			claims, err := authService.ValidateToken(tokenString)
 			if err == nil {
-				log.Printf("DEBUG: AuthService validation SUCCESS - User: %s (%s)", claims.UserID, claims.Email)
 				return claims, nil
 			}
-			log.Printf("DEBUG: AuthService validation FAILED: %v", err)
-		} else {
-			log.Printf("DEBUG: AuthService not available")
 		}
-	} else {
-		log.Printf("DEBUG: AuthManager not available")
 	}
 
-	// Fallback to JWTManager (OAuth tokens)
-	if g.jwtManager == nil {
-		log.Printf("DEBUG: JWTManager not initialized")
-		return nil, fmt.Errorf("JWT manager not initialized")
-	}
-
-	log.Printf("DEBUG: Trying JWTManager token validation...")
-	rotationClaims, err := g.jwtManager.ValidateToken(tokenString)
-	if err != nil {
-		log.Printf("DEBUG: JWTManager validation FAILED: %v", err)
-		return nil, err
-	}
-
-	// Convert JWTRotationClaims to JWTClaims
-	claims := &JWTClaims{
-		UserID:           rotationClaims.UserID,
-		Email:            rotationClaims.Email,
-		Role:             rotationClaims.Role,
-		SessionID:        rotationClaims.SessionID,
-		RegisteredClaims: rotationClaims.RegisteredClaims,
-	}
-
-	log.Printf("DEBUG: JWTManager validation SUCCESS - User: %s (%s)", claims.UserID, claims.Email)
-	return claims, nil
+	// Both validation methods failed
+	return nil, fmt.Errorf("invalid authentication token")
 }
 
 // AuthLogin authenticates a user and returns tokens
