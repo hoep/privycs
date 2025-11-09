@@ -57,7 +57,7 @@ func (g *Gateway) HandleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 		RequestID: requestID,
 	}
 
-	if err := agent.Conn.WriteJSON(wsMessage); err != nil {
+	if err := agent.SendMessage(wsMessage); err != nil {
 		log.Printf("ERROR: [Suricata API] Failed to send check update command - AgentID: %s", agentID)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send command to agent", err.Error())
@@ -132,7 +132,7 @@ func (g *Gateway) HandlePerformUpdate(w http.ResponseWriter, r *http.Request) {
 		Data: map[string]interface{}{},
 	}
 
-	if err := agent.Conn.WriteJSON(wsMessage); err != nil {
+	if err := agent.SendMessage(wsMessage); err != nil {
 		log.Printf("ERROR: [Suricata API] Failed to send update command - AgentID: %s", req.AgentID)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send command to agent", err.Error())
@@ -205,7 +205,7 @@ func (g *Gateway) HandleUpdateRules(w http.ResponseWriter, r *http.Request) {
 		Data: map[string]interface{}{},
 	}
 
-	if err := agent.Conn.WriteJSON(wsMessage); err != nil {
+	if err := agent.SendMessage(wsMessage); err != nil {
 		log.Printf("ERROR: [Suricata API] Failed to send update rules command - AgentID: %s", req.AgentID)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send command to agent", err.Error())
@@ -268,7 +268,7 @@ func (g *Gateway) HandleCheckRulesetUpdate(w http.ResponseWriter, r *http.Reques
 		RequestID: requestID,
 	}
 
-	if err := agent.Conn.WriteJSON(wsMessage); err != nil {
+	if err := agent.SendMessage(wsMessage); err != nil {
 		log.Printf("ERROR: [Suricata API] Failed to send check ruleset update command - AgentID: %s", agentID)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send command to agent", err.Error())

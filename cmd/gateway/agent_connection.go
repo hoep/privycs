@@ -22,7 +22,8 @@ type AgentConnection struct {
 	LatestMetrics  map[string]interface{}
 	SystemMetrics  map[string]interface{}
 	VPNMetrics     map[string]interface{}
-	mutex          sync.RWMutex
+	mutex          sync.RWMutex  // Protects fields (LastHeartbeat, MetricsBuffer, etc.)
+	writeMutex     sync.Mutex    // Dedicated mutex for WebSocket write operations (gorilla/websocket is not thread-safe)
 	commandChannel chan GatewayMessage
 	closeOnce      sync.Once
 	// System Agent fields
@@ -105,15 +106,22 @@ func (a *AgentConnection) SendCommand(command GatewayMessage) error {
 }
 
 // SendMessage sends a message directly via WebSocket connection
+// Uses dedicated writeMutex to prevent concurrent writes (gorilla/websocket is not thread-safe)
 func (a *AgentConnection) SendMessage(message GatewayMessage) error {
-	a.mutex.Lock()
-	defer a.mutex.Unlock()
+	// Check if connection exists (use RLock for read check)
+	a.mutex.RLock()
+	conn := a.Conn
+	a.mutex.RUnlock()
 
-	if a.Conn == nil {
+	if conn == nil {
 		return ErrAgentNotFound
 	}
 
-	return a.Conn.WriteJSON(message)
+	// Serialize WebSocket writes with dedicated mutex
+	a.writeMutex.Lock()
+	defer a.writeMutex.Unlock()
+
+	return conn.WriteJSON(message)
 }
 
 // Close closes the agent connection
