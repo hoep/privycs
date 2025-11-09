@@ -211,6 +211,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		PublicKey           string   `json:"public_key"`
 		AllowedIPs          []string `json:"allowed_ips"`
 		WgInterfaceIP       *string  `json:"wg_interface_ip"`
+		WgInterfaceIPv6     *string  `json:"wg_interface_ipv6"`
 		PeerNetworks        *string  `json:"peer_networks"`
 		ServerNetworks      *string  `json:"server_networks"`
 		Endpoint            string   `json:"endpoint"`
@@ -223,9 +224,6 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
-
-	// Convert allowed_ips array to comma-separated string for database
-	allowedIPsStr := strings.Join(updateData.AllowedIPs, ",")
 
 	// Validate peer_type if provided
 	validTypes := map[string]bool{
@@ -241,35 +239,73 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		updateData.PeerType = "other"
 	}
 
-	// Update peer in database (metadata only)
+	// Peers do NOT have wg_interface_ip - always set to NULL
+	// All peer IPs are stored in allowed_ips only
+	var combinedWgInterfaceIP *string
+	combinedWgInterfaceIP = nil
+
+	// Update allowed_ips to include both IPv4 and IPv6
+	// Build allowed_ips from WgInterfaceIP and WgInterfaceIPv6 fields
+	updatedAllowedIPs := updateData.AllowedIPs
+	if updateData.WgInterfaceIP != nil && *updateData.WgInterfaceIP != "" {
+		// Add IPv4 to allowed IPs if not already there
+		hasIPv4 := false
+		for _, ip := range updatedAllowedIPs {
+			if ip == *updateData.WgInterfaceIP {
+				hasIPv4 = true
+				break
+			}
+		}
+		if !hasIPv4 {
+			updatedAllowedIPs = append([]string{*updateData.WgInterfaceIP}, updatedAllowedIPs...)
+		}
+	}
+	if updateData.WgInterfaceIPv6 != nil && *updateData.WgInterfaceIPv6 != "" {
+		// Add IPv6 to allowed IPs if not already there
+		hasIPv6 := false
+		for _, ip := range updatedAllowedIPs {
+			if ip == *updateData.WgInterfaceIPv6 {
+				hasIPv6 = true
+				break
+			}
+		}
+		if !hasIPv6 {
+			if len(updatedAllowedIPs) > 0 && updateData.WgInterfaceIP != nil && updatedAllowedIPs[0] == *updateData.WgInterfaceIP {
+				// Insert IPv6 after IPv4
+				updatedAllowedIPs = append(updatedAllowedIPs[:1], append([]string{*updateData.WgInterfaceIPv6}, updatedAllowedIPs[1:]...)...)
+			} else {
+				updatedAllowedIPs = append(updatedAllowedIPs, *updateData.WgInterfaceIPv6)
+			}
+		}
+	}
+	allowedIPsStr := strings.Join(updatedAllowedIPs, ",")
+
+	// Update peer in database (metadata only - NEVER update keys!)
+	// public_key and preshared_key_encrypted are NEVER updated for security reasons
 	query := `
 		UPDATE wireguard_peers
 		SET peer_name = $1,
 		    peer_type = $2,
-		    public_key = $3,
-		    allowed_ips = $4,
-		    wg_interface_ip = $5,
-		    peer_networks = $6,
-		    server_networks = $7,
-		    endpoint = $8,
-		    persistent_keepalive = $9,
-		    preshared_key_encrypted = $10,
-		    user_id = $11,
-		    updated_at = $12
-		WHERE id = $13
+		    allowed_ips = $3,
+		    wg_interface_ip = $4,
+		    peer_networks = $5,
+		    server_networks = $6,
+		    endpoint = $7,
+		    persistent_keepalive = $8,
+		    user_id = $9,
+		    updated_at = $10
+		WHERE id = $11
 	`
 
 	result, err := db.Exec(query,
 		updateData.PeerName,
 		updateData.PeerType,
-		updateData.PublicKey,
 		allowedIPsStr,
-		updateData.WgInterfaceIP,
+		combinedWgInterfaceIP,
 		updateData.PeerNetworks,
 		updateData.ServerNetworks,
 		updateData.Endpoint,
 		updateData.PersistentKeepalive,
-		updateData.PresharedKey,
 		updateData.UserID,
 		time.Now(),
 		peerID,
@@ -365,7 +401,14 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("[INFO] PHASE 1: Peer %d (%s) marked pending_deletion=true", peerID, publicKey[:12])
+	// Safe substring for logging
+	keyPreview := publicKey
+	if len(publicKey) > 12 {
+		keyPreview = publicKey[:12] + "..."
+	} else if publicKey == "" {
+		keyPreview = "<empty>"
+	}
+	log.Printf("[INFO] PHASE 1: Peer %d (%s) marked pending_deletion=true", peerID, keyPreview)
 
 	// PHASE 2: If peer was in config file, send delete command to agent
 	// Agent response handler will complete deletion (handlePeerCommandResponse)
@@ -437,7 +480,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		log.Printf("[INFO] Sent remove_wireguard_peer command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
 	} else {
 		// Peer is ORPHANED (not in config file) - delete immediately
-		log.Printf("[INFO] Peer %d (%s) was ORPHANED (in_config_file=false), deleting from database immediately", peerID, publicKey[:12])
+		log.Printf("[INFO] Peer %d (%s) was ORPHANED (in_config_file=false), deleting from database immediately", peerID, keyPreview)
 
 		_, err = db.Exec(`DELETE FROM wireguard_peers WHERE id = $1`, peerID)
 		if err != nil {

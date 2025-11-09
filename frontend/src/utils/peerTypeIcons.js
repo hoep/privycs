@@ -6,6 +6,7 @@ import {
   SignalIcon,
   QuestionMarkCircleIcon
 } from '@heroicons/vue/24/outline'
+import LaptopIcon from '@/components/icons/LaptopIcon.vue'
 
 /**
  * Peer type definitions with icons and colors
@@ -21,7 +22,7 @@ export const PEER_TYPES = {
   laptop: {
     value: 'laptop',
     label: 'Laptop',
-    icon: ComputerDesktopIcon,
+    icon: LaptopIcon,
     color: 'indigo',
     description: 'Laptop Computer'
   },

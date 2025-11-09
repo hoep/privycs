@@ -660,7 +660,7 @@
                     ]"
                   >
                     <div class="flex items-center justify-between">
-                      <h3 class="text-sm font-semibold">Full Tunnel</h3>
+                      <h3 class="text-sm font-semibold">Full Client</h3>
                       <div v-if="formData.tunnel_type === 'full'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
                         <CheckIcon class="h-3 w-3 text-white" />
                       </div>
@@ -680,17 +680,17 @@
                     ]"
                   >
                     <div class="flex items-center justify-between">
-                      <h3 class="text-sm font-semibold">Split Tunnel</h3>
+                      <h3 class="text-sm font-semibold">Split Client</h3>
                       <div v-if="formData.tunnel_type === 'split'" class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 dark:bg-primary-500">
                         <CheckIcon class="h-3 w-3 text-white" />
                       </div>
                     </div>
-                    <p class="mt-1 text-xs text-left">Route specific networks only</p>
-                    <p class="mt-1 text-xs text-left font-mono text-text-tertiary">AllowedIPs: Select below</p>
+                    <p class="mt-1 text-xs text-left">Route to networks behind server</p>
+                    <p class="mt-1 text-xs text-left font-mono text-text-tertiary">Server Networks: Define below</p>
                   </button>
                 </div>
                 <p class="mt-2 text-xs text-text-tertiary">
-                  {{ formData.tunnel_type === 'full' ? 'All peer traffic will be routed through the VPN.' : 'Only traffic to selected networks will use the VPN.' }}
+                  {{ formData.tunnel_type === 'full' ? 'All peer traffic will be routed through the VPN.' : 'Only traffic to networks behind the server will use the VPN.' }}
                 </p>
               </div>
 
@@ -699,6 +699,7 @@
                 <div class="flex items-center justify-between">
                   <h4 class="text-sm font-semibold text-text">WireGuard Keys</h4>
                   <button
+                    v-if="modalMode === 'add'"
                     type="button"
                     @click="generateKeyPair"
                     class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
@@ -718,11 +719,18 @@
                       v-model="formData.public_key"
                       rows="2"
                       required
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      :readonly="modalMode === 'edit'"
+                      :disabled="modalMode === 'edit'"
+                      :class="[
+                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border',
+                        modalMode === 'edit' ? 'bg-surface-secondary cursor-not-allowed opacity-75' : 'bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+                      ]"
                       placeholder="7fW3dQXBwXQdL..."
                     ></textarea>
                   </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Peer's WireGuard public key</p>
+                  <p class="mt-1 text-xs text-text-tertiary">
+                    {{ modalMode === 'edit' ? 'Public key cannot be changed for security reasons' : 'Peer\'s WireGuard public key' }}
+                  </p>
                 </div>
 
                 <!-- Private Key (shown only when generated) -->
@@ -762,23 +770,31 @@
                       Preshared Key <span class="text-xs text-text-tertiary">(Optional - Extra Security)</span>
                     </label>
                     <button
+                      v-if="modalMode === 'add'"
                       type="button"
                       @click="generatePresharedKey"
-                      class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-text hover:bg-surface-secondary transition-colors"
+                      class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
                     >
-                      <KeyIcon class="h-3 w-3" />
-                      Generate
+                      <KeyIcon class="h-4 w-4" />
+                      Generate Preshared Key
                     </button>
                   </div>
                   <div class="mt-1">
                     <textarea
                       v-model="formData.preshared_key"
                       rows="2"
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                      placeholder="Optional preshared key for post-quantum security"
+                      :readonly="modalMode === 'edit'"
+                      :disabled="modalMode === 'edit'"
+                      :class="[
+                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border',
+                        modalMode === 'edit' ? 'bg-surface-secondary cursor-not-allowed opacity-75' : 'bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500'
+                      ]"
+                      :placeholder="modalMode === 'edit' ? 'Preshared key is set but cannot be displayed for security reasons' : 'Optional preshared key for post-quantum security'"
                     ></textarea>
                   </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Adds an additional layer of symmetric encryption (recommended for high-security environments)</p>
+                  <p class="mt-1 text-xs text-text-tertiary">
+                    {{ modalMode === 'edit' ? 'For security, preshared keys cannot be viewed or modified after creation' : 'Adds an additional layer of symmetric encryption (recommended for high-security environments)' }}
+                  </p>
                 </div>
               </div>
 
@@ -1138,6 +1154,7 @@ const formData = ref({
   interface_id: '',
   public_key: '',
   wg_interface_ip: '',
+  wg_interface_ipv6: '',
   tunnel_type: 'full',
   peer_networks: '',
   server_networks: '',
@@ -1454,9 +1471,40 @@ const openEditModal = (peer: Peer) => {
   formError.value = ''
   generatedPrivateKey.value = ''
 
-  // Determine tunnel type from allowed_ips
-  // If allowed_ips contains 0.0.0.0/0 or ::/0, it's a full tunnel
-  const isFullTunnel = peer.allowed_ips?.some(ip => ip === '0.0.0.0/0' || ip === '::/0')
+  // Determine client type from server_networks
+  // If server_networks is defined and not empty, it's a split client (routes to networks behind server)
+  // Otherwise, it's a full client (all traffic through VPN)
+  const isSplitClient = peer.server_networks && peer.server_networks.trim().length > 0
+
+  // Extract IPv4 and IPv6 from allowed_ips ONLY
+  // Peers do NOT have wg_interface_ip - only allowed_ips
+  // allowed_ips stores as ["10.100.110.5/32", "fd42:42:42::5/128"] (array) or "10.100.110.5/32,fd42:42:42::5/128" (comma-separated string)
+  let ipv4 = ''
+  let ipv6 = ''
+
+  console.log('[PeersView] openEditModal - peer.allowed_ips:', peer.allowed_ips)
+
+  // Parse allowed_ips to extract IPv4 and IPv6
+  if (peer.allowed_ips && peer.allowed_ips.length > 0) {
+    const allowedIpsArray = Array.isArray(peer.allowed_ips)
+      ? peer.allowed_ips
+      : peer.allowed_ips.split(',').map(ip => ip.trim())
+
+    console.log('[PeersView] openEditModal - allowedIpsArray:', allowedIpsArray)
+
+    for (const ip of allowedIpsArray) {
+      const trimmedIp = ip.trim()
+      if (trimmedIp.includes(':') && !ipv6) {
+        ipv6 = trimmedIp
+        console.log('[PeersView] openEditModal - found IPv6:', ipv6)
+      } else if (trimmedIp.includes('.') && !ipv4) {
+        ipv4 = trimmedIp
+        console.log('[PeersView] openEditModal - found IPv4:', ipv4)
+      }
+    }
+  }
+
+  console.log('[PeersView] openEditModal - final IPv4:', ipv4, 'IPv6:', ipv6)
 
   // Populate form with peer data
   formData.value = {
@@ -1464,9 +1512,9 @@ const openEditModal = (peer: Peer) => {
     peer_type: peer.peer_type || 'other',
     interface_id: peer.interface_id.toString(),
     public_key: peer.public_key,
-    wg_interface_ip: peer.wg_interface_ip || '',
-    wg_interface_ipv6: peer.wg_interface_ipv6 || '',
-    tunnel_type: isFullTunnel ? 'full' : 'split',
+    wg_interface_ip: ipv4,
+    wg_interface_ipv6: ipv6,
+    tunnel_type: isSplitClient ? 'split' : 'full',
     peer_networks: peer.peer_networks || '',
     server_networks: peer.server_networks || '',
     endpoint: peer.endpoint || '',
@@ -1474,6 +1522,11 @@ const openEditModal = (peer: Peer) => {
     preshared_key: '', // Not editable through UI for security
     user_id: peer.user_id || ''
   }
+
+  console.log('[PeersView] openEditModal - formData set:', {
+    wg_interface_ip: formData.value.wg_interface_ip,
+    wg_interface_ipv6: formData.value.wg_interface_ipv6
+  })
 
   modalOpen.value = true
 }
@@ -1545,10 +1598,9 @@ const savePeer = async () => {
       : []
 
     // Prepare peer data
-    const peerData = {
+    const peerData: any = {
       peer_name: formData.value.peer_name,
       peer_type: formData.value.peer_type || 'other',
-      public_key: formData.value.public_key.trim(),
       wg_interface_ip: formData.value.wg_interface_ip.trim() || null,
       wg_interface_ipv6: formData.value.wg_interface_ipv6?.trim() || null,
       tunnel_type: formData.value.tunnel_type,
@@ -1557,9 +1609,29 @@ const savePeer = async () => {
       server_networks: formData.value.server_networks.trim() || null,
       endpoint: formData.value.endpoint.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
-      preshared_key: formData.value.preshared_key.trim() || null,
-      user_id: formData.value.user_id || null,
-      private_key: generatedPrivateKey.value || null
+      user_id: formData.value.user_id || null
+    }
+
+    // KEYS PROTECTION: Only include keys if they are new or explicitly changed
+    if (modalMode.value === 'add') {
+      // CREATE mode: Always include all keys
+      peerData.public_key = formData.value.public_key.trim()
+      peerData.preshared_key = formData.value.preshared_key.trim() || null
+      peerData.private_key = generatedPrivateKey.value || null
+    } else {
+      // EDIT mode: Only include keys if they were changed
+      // Check if public_key changed from original peer value
+      if (selectedPeer.value && formData.value.public_key.trim() !== selectedPeer.value.public_key) {
+        peerData.public_key = formData.value.public_key.trim()
+      }
+      // Only send preshared_key if user explicitly entered one (not empty)
+      if (formData.value.preshared_key.trim()) {
+        peerData.preshared_key = formData.value.preshared_key.trim()
+      }
+      // Only send private_key if newly generated in this session
+      if (generatedPrivateKey.value) {
+        peerData.private_key = generatedPrivateKey.value
+      }
     }
 
     if (modalMode.value === 'add') {

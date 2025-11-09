@@ -271,7 +271,9 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 		}
 	}
 
-	cmd := exec.Command("wg", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	// Build sudo command: sudo wg set interface peer publicKey remove
+	sudoArgs := append([]string{"wg"}, cmdArgs...)
+	cmd := exec.Command("sudo", sudoArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		log.Printf("[ERROR] Failed to remove peer %s from running interface %s: %v - Output: %s", publicKey[:12], interfaceName, err, string(output))

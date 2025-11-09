@@ -236,17 +236,36 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		RETURNING id
 	`
 
-	allowedIPsStr := strings.Join(allowedIPs, ",")
-
-	// Combine IPv4 and IPv6 into single wg_interface_ip field (comma-separated)
-	var wgInterfaceIP string
-	if req.WgInterfaceIP != "" && req.WgInterfaceIPv6 != "" {
-		wgInterfaceIP = req.WgInterfaceIP + "," + req.WgInterfaceIPv6
-	} else if req.WgInterfaceIP != "" {
-		wgInterfaceIP = req.WgInterfaceIP
-	} else if req.WgInterfaceIPv6 != "" {
-		wgInterfaceIP = req.WgInterfaceIPv6
+	// Build final allowed_ips list without duplicates
+	// Peers have NO wg_interface_ip - only allowed_ips!
+	finalAllowedIPs := []string{}
+	if req.WgInterfaceIP != "" {
+		finalAllowedIPs = append(finalAllowedIPs, req.WgInterfaceIP)
 	}
+	if req.WgInterfaceIPv6 != "" {
+		finalAllowedIPs = append(finalAllowedIPs, req.WgInterfaceIPv6)
+	}
+
+	// Add other allowed IPs (networks, etc.) but skip duplicates
+	for _, ip := range allowedIPs {
+		isDuplicate := false
+		if req.WgInterfaceIP != "" && ip == req.WgInterfaceIP {
+			isDuplicate = true
+		}
+		if req.WgInterfaceIPv6 != "" && ip == req.WgInterfaceIPv6 {
+			isDuplicate = true
+		}
+		if !isDuplicate {
+			finalAllowedIPs = append(finalAllowedIPs, ip)
+		}
+	}
+
+	allowedIPsStr := strings.Join(finalAllowedIPs, ",")
+
+	// Peers do NOT have wg_interface_ip - set to NULL
+	// All peer IPs are stored in allowed_ips
+	var wgInterfaceIP interface{}
+	wgInterfaceIP = nil
 
 	// Handle user_id - use NULL if not provided or empty string
 	var userIDValue interface{}

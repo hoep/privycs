@@ -149,20 +149,25 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Set PeerAddress based on peer type
-	if wgInterfaceIP != nil && *wgInterfaceIP != "" {
-		// Use explicit WireGuard interface IP if set (PREFERRED - always populate this field)
-		config.PeerAddress = *wgInterfaceIP
-	} else if config.PeerType == "client" && config.AllowedIPs != "" {
-		// Fallback for legacy client peers: use first allowed_ip
-		// NOTE: This only works if first allowed_ip is a host IP (e.g., 10.100.10.5/32)
-		// For split tunnel clients, wg_interface_ip MUST be set explicitly
+	// Set PeerAddress from allowed_ips (peers do NOT have wg_interface_ip)
+	// PeerAddress = ALL peer IPs (both IPv4 and IPv6) from allowed_ips
+	// Example: "10.100.110.5/32, fd42:42:42::5/128"
+	if config.AllowedIPs != "" {
+		// Extract ONLY host IPs (e.g., /32 for IPv4, /128 for IPv6) from allowed_ips
+		// Exclude network ranges (e.g., 10.100.0.0/16) which are used for routing
 		parts := strings.Split(config.AllowedIPs, ",")
-		if len(parts) > 0 {
-			config.PeerAddress = strings.TrimSpace(parts[0])
+		var peerIPs []string
+		for _, part := range parts {
+			trimmed := strings.TrimSpace(part)
+			// Include only /32 (IPv4 host) or /128 (IPv6 host) addresses
+			if strings.HasSuffix(trimmed, "/32") || strings.HasSuffix(trimmed, "/128") {
+				peerIPs = append(peerIPs, trimmed)
+			}
+		}
+		if len(peerIPs) > 0 {
+			config.PeerAddress = strings.Join(peerIPs, ", ")
 		}
 	}
-	// For router peers without wg_interface_ip, PeerAddress remains empty (will need manual config)
 
 	// Set network fields
 	if peerNetworks != nil {
@@ -175,7 +180,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	// CLIENT CONFIG AllowedIPs LOGIC:
 	// - For router peers: Use server_networks as AllowedIPs (networks behind server)
 	// - For client peers with server_networks set: Use server_networks (split tunnel)
-	// - For client peers without server_networks: Use allowed_ips as-is (full tunnel 0.0.0.0/0)
+	// - For client peers without server_networks: Use 0.0.0.0/0, ::/0 (full tunnel - all traffic)
 
 	if config.PeerType == "router" {
 		// Router peer: AllowedIPs = server_networks (networks client can reach via this router)
@@ -192,12 +197,14 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	} else {
-		// Client peer: Check if server_networks is set (split tunnel)
+		// Client peer: Check if server_networks is set (split tunnel vs full tunnel)
 		if serverNetworks != nil && *serverNetworks != "" {
-			// Split tunnel: AllowedIPs = server_networks (networks peer can access)
+			// Split tunnel: AllowedIPs = server_networks (only specific networks through VPN)
 			config.AllowedIPs = *serverNetworks
+		} else {
+			// Full tunnel: AllowedIPs = 0.0.0.0/0, ::/0 (all traffic through VPN)
+			config.AllowedIPs = "0.0.0.0/0, ::/0"
 		}
-		// Otherwise: Use allowed_ips as-is (full tunnel: 0.0.0.0/0 or legacy)
 	}
 
 	// Determine server endpoint based on agent configuration
