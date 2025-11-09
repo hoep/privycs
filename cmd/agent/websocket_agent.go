@@ -77,8 +77,12 @@ func (w *WebSocketAgent) GetFirewallDriftCheckInterval() time.Duration {
 func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval time.Duration) {
 	w.runtimeConfigMutex.Lock()
 	oldCrowdSecInterval := time.Duration(0)
+	oldWireguardInterval := time.Duration(0)
+	oldMetricsInterval := time.Duration(0)
 	if w.runtimeConfig != nil {
 		oldCrowdSecInterval = w.runtimeConfig.CrowdSecReportInterval
+		oldWireguardInterval = w.runtimeConfig.WireguardMonitorInterval
+		oldMetricsInterval = w.runtimeConfig.MetricsCollectionInterval
 	}
 
 	if w.runtimeConfig == nil {
@@ -94,6 +98,12 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval,
 	log.Printf("[INFO] Runtime config updated: Metrics=%v, WireGuard=%v, CrowdSec=%v, Firewall=%v",
 		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
 
+	// Notify metrics collector if System metrics interval changed
+	if w.metricsCollector != nil && metricsInterval != oldMetricsInterval {
+		log.Printf("[INFO] Notifying metrics collector of System interval change: %v -> %v", oldMetricsInterval, metricsInterval)
+		w.metricsCollector.UpdateSystemInterval(metricsInterval)
+	}
+
 	// Notify CrowdSec reporter if interval changed
 	log.Printf("[DEBUG] Checking CrowdSec reporter notification: reporter=%v, oldInterval=%v, newInterval=%v", w.crowdsecReporter != nil, oldCrowdSecInterval, crowdsecInterval)
 	if w.crowdsecReporter != nil && crowdsecInterval != oldCrowdSecInterval {
@@ -103,6 +113,17 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval,
 		log.Printf("[DEBUG] CrowdSec reporter is nil, cannot notify")
 	} else if crowdsecInterval == oldCrowdSecInterval {
 		log.Printf("[DEBUG] CrowdSec interval unchanged (%v), no notification needed", crowdsecInterval)
+	}
+
+	// Notify metrics collector if WireGuard interval changed
+	log.Printf("[DEBUG] Checking metrics collector notification: collector=%v, oldInterval=%v, newInterval=%v", w.metricsCollector != nil, oldWireguardInterval, wireguardInterval)
+	if w.metricsCollector != nil && wireguardInterval != oldWireguardInterval {
+		log.Printf("[INFO] Notifying metrics collector of WireGuard interval change: %v -> %v", oldWireguardInterval, wireguardInterval)
+		w.metricsCollector.UpdateVPNInterval(wireguardInterval)
+	} else if w.metricsCollector == nil {
+		log.Printf("[DEBUG] Metrics collector is nil, cannot notify")
+	} else if wireguardInterval == oldWireguardInterval {
+		log.Printf("[DEBUG] WireGuard interval unchanged (%v), no notification needed", wireguardInterval)
 	}
 }
 
