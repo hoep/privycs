@@ -166,6 +166,18 @@
             >
               <Squares2X2Icon class="h-5 w-5" />
             </button>
+            <button
+              @click="viewMode = 'geo'"
+              :class="[
+                viewMode === 'geo'
+                  ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                  : 'text-text-secondary hover:text-text',
+                'rounded-md px-3 py-2 text-sm font-medium'
+              ]"
+              title="Geographic View"
+            >
+              <GlobeAltIcon class="h-5 w-5" />
+            </button>
           </nav>
 
           <!-- Search -->
@@ -362,7 +374,21 @@
                     <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm text-gray-900 dark:text-white">{{ peer.endpoint || 'N/A' }}</div>
+                    <div
+                      v-if="peer.endpoint"
+                      class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                      @mouseenter="showTooltip($event, peer.endpoint)"
+                      @mouseleave="hideTooltip"
+                    >
+                      <FlagIcon
+                        v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                        :country-code="getGeoData(peer.endpoint)?.country_code"
+                        :show-tooltip="false"
+                        size="lg"
+                      />
+                      <code class="text-sm font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
+                    </div>
+                    <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center gap-2">
@@ -458,6 +484,25 @@
                     <span>{{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}</span>
                   </div>
                 </dd>
+
+                <!-- Endpoint -->
+                <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                  <div
+                    v-if="peer.endpoint"
+                    class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                    @mouseenter="showTooltip($event, peer.endpoint)"
+                    @mouseleave="hideTooltip"
+                  >
+                    <FlagIcon
+                      v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                      :country-code="getGeoData(peer.endpoint)?.country_code"
+                      :show-tooltip="false"
+                      size="md"
+                    />
+                    <code class="font-mono">{{ peer.endpoint }}</code>
+                  </div>
+                  <div v-else class="text-gray-500 dark:text-gray-400">No endpoint</div>
+                </dd>
               </dl>
             </div>
 
@@ -491,6 +536,13 @@
             </div>
           </li>
         </ul>
+      </div>
+
+      <!-- Geo View -->
+      <div v-else-if="viewMode === 'geo'" class="mt-8 pb-12">
+        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700" style="height: calc(100vh - 350px); min-height: 600px;">
+          <PeersGeoGraph />
+        </div>
       </div>
 
       <!-- Empty State -->
@@ -1046,6 +1098,13 @@
     :peer="selectedPeerForConfig"
     @close="closeConfigDownloadModal"
   />
+
+  <!-- Geolocation Tooltip -->
+  <GeolocationTooltip
+    :geo-data="tooltipGeoData"
+    :target-element="tooltipTargetElement"
+    :is-visible="tooltipVisible"
+  />
 </template>
 
 <script setup lang="ts">
@@ -1080,6 +1139,10 @@ import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
+import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
+import { useGeolocation } from '@/composables/useGeolocation'
 
 // Peer data interface
 interface Peer {
@@ -1113,8 +1176,8 @@ const interfaces = ref<InterfaceData[]>([])
 const loading = ref(false)
 const error = ref('')
 
-// View mode (table or cards)
-const viewMode = ref<'table' | 'cards'>('table')
+// View mode (table, cards, or geo)
+const viewMode = ref<'table' | 'cards' | 'geo'>('table')
 
 // Sorting
 const sortColumn = ref<string | null>(null)
@@ -1166,6 +1229,18 @@ const formData = ref({
 
 // Generated private key (shown only once)
 const generatedPrivateKey = ref('')
+
+// Geolocation
+const {
+  geolocationAvailable,
+  checkGeolocationStatus,
+  batchLookupIPs
+} = useGeolocation()
+
+const geolocationData = ref<Map<string, any>>(new Map())
+const tooltipVisible = ref(false)
+const tooltipGeoData = ref(null)
+const tooltipTargetElement = ref(null)
 
 // Computed: Stats
 const stats = computed(() => {
@@ -1406,12 +1481,103 @@ const loadPeers = async () => {
       in_config_file: peer.in_config_file !== undefined ? peer.in_config_file : true,
       last_handshake_time: peer.last_handshake_time || null
     }))
+
+    // Load geolocation data for peer endpoints
+    await loadGeolocationData()
   } catch (err: any) {
     console.error('Error loading peers:', err)
     error.value = err.message || 'Failed to load peers'
   } finally {
     loading.value = false
   }
+}
+
+// Load geolocation data for peer endpoints
+const loadGeolocationData = async () => {
+  // Check if geolocation is available
+  await checkGeolocationStatus()
+  if (!geolocationAvailable.value) {
+    return
+  }
+
+  // Extract unique IPs from peer endpoints
+  const endpointIPs: string[] = []
+  peers.value.forEach(peer => {
+    if (peer.endpoint) {
+      // Extract IP from endpoint
+      // Format: "IP:port" for IPv4 or "[IPv6]:port" for IPv6
+      let ip = peer.endpoint
+
+      // Check if it's IPv6 with brackets
+      if (ip.startsWith('[')) {
+        // Extract IPv6 from [IPv6]:port format
+        const match = ip.match(/^\[([^\]]+)\]/)
+        if (match) {
+          ip = match[1]
+        }
+      } else {
+        // IPv4: split at last colon to remove port
+        const lastColon = ip.lastIndexOf(':')
+        if (lastColon !== -1) {
+          ip = ip.substring(0, lastColon)
+        }
+      }
+
+      if (ip && !endpointIPs.includes(ip)) {
+        endpointIPs.push(ip)
+      }
+    }
+  })
+
+  if (endpointIPs.length === 0) {
+    return
+  }
+
+  // Batch lookup all IPs
+  const results = await batchLookupIPs(endpointIPs)
+  geolocationData.value = results
+}
+
+// Get geolocation data for an IP
+const getGeoData = (endpoint: string | null) => {
+  if (!endpoint || !geolocationAvailable.value) return null
+
+  // Extract IP from endpoint
+  // Format: "IP:port" for IPv4 or "[IPv6]:port" for IPv6
+  let ip = endpoint
+
+  // Check if it's IPv6 with brackets
+  if (ip.startsWith('[')) {
+    // Extract IPv6 from [IPv6]:port format
+    const match = ip.match(/^\[([^\]]+)\]/)
+    if (match) {
+      ip = match[1]
+    }
+  } else {
+    // IPv4: split at last colon to remove port
+    const lastColon = ip.lastIndexOf(':')
+    if (lastColon !== -1) {
+      ip = ip.substring(0, lastColon)
+    }
+  }
+
+  return geolocationData.value.get(ip) || null
+}
+
+// Tooltip handlers
+const showTooltip = (event: MouseEvent, endpoint: string | null) => {
+  const geoData = getGeoData(endpoint)
+  if (!geoData) return
+
+  tooltipGeoData.value = geoData
+  tooltipTargetElement.value = event.currentTarget
+  tooltipVisible.value = true
+}
+
+const hideTooltip = () => {
+  tooltipVisible.value = false
+  tooltipGeoData.value = null
+  tooltipTargetElement.value = null
 }
 
 // Modal functions
