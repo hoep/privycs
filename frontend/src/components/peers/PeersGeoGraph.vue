@@ -432,14 +432,7 @@ const renderChart = (graphData) => {
       padding: 0
     },
     legend: {
-      orient: 'vertical',
-      left: 'left',
-      top: 100,
-      data: ['Interfaces', 'Peers'],
-      textStyle: {
-        color: isDarkMode.value ? '#D1D5DB' : '#374151',
-        fontSize: 11
-      }
+      show: false
     },
     backgroundColor: 'transparent',
     geo: {
