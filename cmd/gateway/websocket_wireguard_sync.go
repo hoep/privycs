@@ -127,7 +127,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			DO UPDATE SET
 				peer_name = COALESCE(NULLIF(EXCLUDED.peer_name, ''), wireguard_peers.peer_name, ''),
 				preshared_key_encrypted = EXCLUDED.preshared_key_encrypted,
-				endpoint = EXCLUDED.endpoint,
+				endpoint = CASE WHEN EXCLUDED.is_connected = true THEN EXCLUDED.endpoint ELSE wireguard_peers.endpoint END,
 				allowed_ips = EXCLUDED.allowed_ips,
 				persistent_keepalive = EXCLUDED.persistent_keepalive,
 				peer_type = COALESCE(NULLIF(wireguard_peers.peer_type, 'other'), 'other'),

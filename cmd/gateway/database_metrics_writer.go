@@ -390,6 +390,49 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					log.Printf("ERROR: Failed to write peer metric for %s: %v", peerPublicKey, err)
 					// Continue with other peers rather than failing entirely
 				}
+
+				// UPDATE wireguard_peers table with live endpoint and last_handshake data
+				peerEndpoint := getDBStringValue(peerData, "peer_endpoint", "")
+				lastHandshakeTimestamp := calculateLastHandshakeTimestamp(metric.Timestamp, handshakeSecondsAgo)
+
+				// Skip invalid endpoint values like "(none)" or empty strings
+				// IMPORTANT: Never overwrite existing endpoints with empty values
+				// Only update endpoint if we have a real, valid endpoint address
+				if peerEndpoint == "(none)" || peerEndpoint == "none" || peerEndpoint == "" {
+					peerEndpoint = "" // Mark as invalid, will not be written to DB
+				}
+
+				// Only update if we have valid data (non-empty endpoint OR handshake timestamp)
+				if peerEndpoint != "" || lastHandshakeTimestamp != nil {
+					updateQuery := `
+						UPDATE wireguard_peers
+						SET `
+					updateArgs := []interface{}{}
+					argCounter := 1
+
+					if peerEndpoint != "" {
+						updateQuery += fmt.Sprintf("endpoint = $%d", argCounter)
+						updateArgs = append(updateArgs, peerEndpoint)
+						argCounter++
+					}
+
+					if lastHandshakeTimestamp != nil {
+						if argCounter > 1 {
+							updateQuery += ", "
+						}
+						updateQuery += fmt.Sprintf("last_handshake = $%d", argCounter)
+						updateArgs = append(updateArgs, lastHandshakeTimestamp)
+						argCounter++
+					}
+
+					updateQuery += fmt.Sprintf(" WHERE public_key = $%d", argCounter)
+					updateArgs = append(updateArgs, peerPublicKey)
+
+					_, updateErr := dmw.connectionPool.GetDB().Exec(updateQuery, updateArgs...)
+					if updateErr != nil {
+						log.Printf("WARN: Failed to update wireguard_peers for %s: %v", peerPublicKey[:8], updateErr)
+					}
+				}
 			}
 		}
 	}
@@ -531,4 +574,14 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 	}
 
 	return nil
+}
+
+// calculateLastHandshakeTimestamp calculates the actual timestamp of last handshake
+// based on current time and seconds ago
+func calculateLastHandshakeTimestamp(currentTime time.Time, secondsAgo int) *time.Time {
+	if secondsAgo == 0 {
+		return nil // No handshake or never connected
+	}
+	timestamp := currentTime.Add(-time.Duration(secondsAgo) * time.Second)
+	return &timestamp
 }
