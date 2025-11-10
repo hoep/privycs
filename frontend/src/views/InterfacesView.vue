@@ -73,101 +73,81 @@
 
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Enhanced Stats Overview Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-1">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Total Interfaces -->
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-indigo-500 to-indigo-600 text-white">
-                <GlobeAltIcon class="h-5 w-5" />
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Interfaces</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.total }}</p>
               </div>
-              <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Total
-                </p>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Interfaces
-                </p>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+                </div>
               </div>
             </div>
-            <div class="text-right">
-              <p class="text-2xl font-bold text-gray-900 dark:text-white">
-                {{ stats.total }}
-              </p>
-            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All configured interfaces</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
         </div>
 
         <!-- Active Interfaces -->
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-green-500 to-green-600 text-white">
-                <CheckCircleIcon class="h-5 w-5" />
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Interfaces</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.active }}</p>
               </div>
-              <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Active
-                </p>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Interfaces
-                </p>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                </div>
               </div>
             </div>
-            <div class="text-right">
-              <p class="text-2xl font-bold text-gray-900 dark:text-white">
-                {{ stats.active }}
-              </p>
-            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently running</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
         </div>
 
         <!-- Total Peers -->
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
-                <UsersIcon class="h-5 w-5" />
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Peers</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.totalPeers }}</p>
               </div>
-              <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Total
-                </p>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Peers
-                </p>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                  <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                </div>
               </div>
             </div>
-            <div class="text-right">
-              <p class="text-2xl font-bold text-gray-900 dark:text-white">
-                {{ stats.totalPeers }}
-              </p>
-            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Across all interfaces</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
         </div>
 
         <!-- Connected Peers -->
-        <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center space-x-3">
-              <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-purple-500 to-purple-600 text-white">
-                <SignalIcon class="h-5 w-5" />
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected Peers</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.connectedPeers }}</p>
               </div>
-              <div>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Connected
-                </p>
-                <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                  Peers
-                </p>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                  <SignalIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                </div>
               </div>
             </div>
-            <div class="text-right">
-              <p class="text-2xl font-bold text-gray-900 dark:text-white">
-                {{ stats.connectedPeers }}
-              </p>
-            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active connections</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
         </div>
       </div>
 

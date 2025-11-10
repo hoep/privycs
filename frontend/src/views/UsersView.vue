@@ -80,101 +80,85 @@
       <!-- Users Tab -->
       <div v-show="activeTab === 'users'">
       <!-- Enhanced Stats Overview Cards -->
-      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-        <div class="flex items-start justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-indigo-500 to-indigo-600 text-white">
-              <UserGroupIcon class="h-5 w-5" />
+      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Total Users -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Users</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.total_users || 0 }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+                  <UserGroupIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+                </div>
+              </div>
             </div>
-            <div>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                Total
-              </p>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                Users
-              </p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All registered users</p>
+          </div>
+          <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+        </div>
+
+        <!-- Active Users -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Users</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.active_users || 0 }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                </div>
+              </div>
             </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Enabled accounts</p>
           </div>
-          <div class="text-right">
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
-              {{ stats.total_users || 0 }}
-            </p>
+          <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+        </div>
+
+        <!-- Online Now -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Online Now</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.online_users || 0 }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                  <SignalIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently active</p>
           </div>
+          <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+        </div>
+
+        <!-- MFA Enabled -->
+        <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">MFA Enabled</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.mfa_enabled_users || 0 }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
+                  <ShieldCheckIcon class="h-7 w-7 text-amber-600 dark:text-amber-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Multi-factor authentication</p>
+          </div>
+          <div class="h-1 bg-gradient-to-r from-amber-500 to-amber-600"></div>
         </div>
       </div>
 
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-        <div class="flex items-start justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-green-500 to-green-600 text-white">
-              <CheckCircleIcon class="h-5 w-5" />
-            </div>
-            <div>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                Active
-              </p>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                Users
-              </p>
-            </div>
-          </div>
-          <div class="text-right">
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
-              {{ stats.active_users || 0 }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-        <div class="flex items-start justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
-              <SignalIcon class="h-5 w-5" />
-            </div>
-            <div>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                Online
-              </p>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                Now
-              </p>
-            </div>
-          </div>
-          <div class="text-right">
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
-              {{ stats.online_users || 0 }}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-        <div class="flex items-start justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-amber-500 to-amber-600 text-white">
-              <ShieldCheckIcon class="h-5 w-5" />
-            </div>
-            <div>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                MFA
-              </p>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">
-                Enabled
-              </p>
-            </div>
-          </div>
-          <div class="text-right">
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
-              {{ stats.mfa_enabled_users || 0 }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- View Toggle and Filters -->
+      <!-- View Toggle and Filters -->
     <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between">
       <div class="flex items-center space-x-2">
         <nav class="flex space-x-1" aria-label="View toggle">
