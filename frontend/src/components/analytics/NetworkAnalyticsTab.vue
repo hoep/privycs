@@ -220,23 +220,6 @@
         </div>
       </div>
 
-      <!-- Bandwidth by Interface -->
-      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
-          Bandwidth by interface
-        </h3>
-        <BandwidthByInterfaceChart
-          v-if="!isLoading && interfacesData && interfacesData.length > 0"
-          :data="interfacesData"
-        />
-        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
-          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-        </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
-          No interface data available
-        </div>
-      </div>
-
       <!-- Interface Status -->
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
@@ -286,7 +269,6 @@ import {
   ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import NetworkTrafficChart from './NetworkTrafficChart.vue'
-import BandwidthByInterfaceChart from './BandwidthByInterfaceChart.vue'
 import InterfaceStatusHeatmap from './InterfaceStatusHeatmap.vue'
 import InterfaceComparisonTable from './InterfaceComparisonTable.vue'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'

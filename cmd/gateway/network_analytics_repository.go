@@ -176,15 +176,28 @@ func (r *NetworkAnalyticsRepository) GetNetworkTraffic(ctx context.Context, agen
 	tableName := r.selectNetworkMetricsTable(from, to)
 
 	// Calculate deltas per interface per time bucket, then aggregate
+	// Handle counter resets: if new value < old value, assume counter reset to 0
 	query := fmt.Sprintf(`
 		WITH per_interface_deltas AS (
 			SELECT
 				time,
 				interface_name,
-				rx_bytes - LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time) as rx_bytes_delta,
-				tx_bytes - LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time) as tx_bytes_delta,
-				rx_packets - LAG(rx_packets) OVER (PARTITION BY interface_name ORDER BY time) as rx_packets_delta,
-				tx_packets - LAG(tx_packets) OVER (PARTITION BY interface_name ORDER BY time) as tx_packets_delta
+				CASE
+					WHEN rx_bytes < LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time) THEN rx_bytes
+					ELSE rx_bytes - LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time)
+				END as rx_bytes_delta,
+				CASE
+					WHEN tx_bytes < LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time) THEN tx_bytes
+					ELSE tx_bytes - LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time)
+				END as tx_bytes_delta,
+				CASE
+					WHEN rx_packets < LAG(rx_packets) OVER (PARTITION BY interface_name ORDER BY time) THEN rx_packets
+					ELSE rx_packets - LAG(rx_packets) OVER (PARTITION BY interface_name ORDER BY time)
+				END as rx_packets_delta,
+				CASE
+					WHEN tx_packets < LAG(tx_packets) OVER (PARTITION BY interface_name ORDER BY time) THEN tx_packets
+					ELSE tx_packets - LAG(tx_packets) OVER (PARTITION BY interface_name ORDER BY time)
+				END as tx_packets_delta
 			FROM %s
 			WHERE agent_id = $1
 			  AND time >= $2

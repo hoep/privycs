@@ -43,7 +43,7 @@ function createChart() {
       },
       {
         label: 'TX (Transmitted)',
-        data: props.data.map(d => d.tx_bytes / 1024 / 1024), // Convert to MB
+        data: props.data.map(d => (d.tx_bytes / 1024 / 1024) * -1), // Convert to MB and multiply by -1 for mirrored display
         borderColor: 'rgb(16, 185, 129)',
         backgroundColor: 'rgba(16, 185, 129, 0.1)',
         fill: true,
@@ -69,7 +69,9 @@ function createChart() {
         tooltip: {
           callbacks: {
             label: function(context) {
-              return `${context.dataset.label}: ${context.parsed.y.toFixed(2)} MB`
+              // Show absolute value in tooltip (TX is negative in chart but positive in tooltip)
+              const value = Math.abs(context.parsed.y).toFixed(2)
+              return `${context.dataset.label}: ${value} MB`
             }
           }
         }
