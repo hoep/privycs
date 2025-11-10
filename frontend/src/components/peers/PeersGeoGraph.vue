@@ -543,11 +543,13 @@ const renderChart = (graphData) => {
         data: interfaceData,
         symbolSize: (params) => {
           // Size based on number of interfaces at location
+          if (!params || !params.data || !params.data.value) return 18
           const count = params.data.value[2] || 1
           return Math.min(18 + (count - 1) * 8, 50) // Base 18, +8 per additional interface, max 50
         },
         itemStyle: {
           color: (params) => {
+            if (!params || !params.data || !params.data.node) return interfaceColors.unknown + 'DD'
             const node = params.data.node
             const role = node.interface_role || node.interface_type || 'unknown'
             const baseColor = interfaceColors[role] || interfaceColors.unknown
