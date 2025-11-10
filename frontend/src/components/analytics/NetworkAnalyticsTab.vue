@@ -1,26 +1,58 @@
 <template>
   <div class="space-y-8">
-    <!-- Time Range Selector with Auto-Refresh (keeping this feature) -->
+    <!-- Agent Selector & Time Range -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <!-- Time Range Buttons -->
-      <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
-        <button
-          v-for="option in timeRangeOptions"
-          :key="option.value"
-          @click="timeRange = option.value; loadMetrics()"
-          :class="[
-            timeRange === option.value
-              ? 'bg-red-600 text-white font-semibold'
-              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-            'px-2.5 py-1.5 text-xs rounded-md transition-all'
-          ]"
-        >
-          {{ option.label }}
-        </button>
+      <!-- Agent Selector -->
+      <div class="flex items-center gap-3">
+        <label class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+          Agent:
+        </label>
+        <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
+          <div class="relative min-w-[200px]">
+            <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
+                {{ agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent }}
+              </span>
+              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+              </span>
+            </ListboxButton>
+            <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
+                  <li :class="[active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.hostname || agent.id }}</span>
+                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-600">
+                      <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  </li>
+                </ListboxOption>
+              </ListboxOptions>
+            </transition>
+          </div>
+        </Listbox>
       </div>
 
-      <!-- Auto-Refresh Controls & Adaptive Badge -->
+      <!-- Time Range Selector & Controls -->
       <div class="flex items-center gap-4">
+        <!-- Time Range Buttons -->
+        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+          <button
+            v-for="option in timeRangeOptions"
+            :key="option.value"
+            @click="timeRange = option.value; loadMetrics()"
+            :class="[
+              timeRange === option.value
+                ? 'bg-red-600 text-white font-semibold'
+                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+              'px-2.5 py-1.5 text-xs rounded-md transition-all'
+            ]"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+
+        <!-- Refresh Button -->
         <button
           @click="loadMetrics()"
           :disabled="isLoading"
@@ -39,29 +71,6 @@
             ]"
           />
         </button>
-
-        <div class="flex items-center gap-2 text-sm">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              v-model="autoRefreshEnabled"
-              @change="toggleAutoRefresh"
-              class="rounded border-gray-300 dark:border-gray-600 text-red-600 focus:ring-red-500"
-            />
-            <span class="text-gray-600 dark:text-gray-400 text-xs">Auto-refresh</span>
-          </label>
-          <select
-            v-if="autoRefreshEnabled"
-            v-model="autoRefreshInterval"
-            @change="updateAutoRefresh"
-            class="text-xs rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
-          >
-            <option :value="10">10s</option>
-            <option :value="30">30s</option>
-            <option :value="60">1m</option>
-            <option :value="300">5m</option>
-          </select>
-        </div>
 
         <!-- Adaptive Table Badge -->
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
@@ -200,7 +209,7 @@
       </div>
     </div>
 
-    <!-- Charts Section -->
+    <!-- Traffic & Bandwidth Charts -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- Traffic Over Time -->
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
@@ -219,6 +228,28 @@
           No traffic data available
         </div>
       </div>
+
+      <!-- Bandwidth Over Time -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+          Network bandwidth over time
+        </h3>
+        <NetworkBandwidthChart
+          v-if="!isLoading && trafficData && trafficData.length > 0"
+          :data="trafficData"
+          :time-range="timeRange"
+        />
+        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+          No bandwidth data available
+        </div>
+      </div>
+    </div>
+
+    <!-- Additional Charts Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
       <!-- Interface Status -->
       <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
@@ -259,6 +290,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import {
   ArrowsRightLeftIcon,
   SignalIcon,
@@ -266,18 +298,23 @@ import {
   BoltIcon,
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  ChevronUpDownIcon,
+  CheckIcon
 } from '@heroicons/vue/24/outline'
 import NetworkTrafficChart from './NetworkTrafficChart.vue'
+import NetworkBandwidthChart from './NetworkBandwidthChart.vue'
 import InterfaceStatusHeatmap from './InterfaceStatusHeatmap.vue'
 import InterfaceComparisonTable from './InterfaceComparisonTable.vue'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import { getNetworkMetrics, getNetworkTraffic, getNetworkInterfaces } from '@/services/analyticsApi'
+import { apiRequest } from '@/config/api'
 
 const props = defineProps({
   agentId: {
     type: String,
-    required: true
+    required: false,
+    default: null
   }
 })
 
@@ -289,15 +326,18 @@ const trafficData = ref(null)
 const interfacesData = ref(null)
 const adaptiveMetadata = ref(null)
 
+// Agent selection
+const agents = ref([])
+const localSelectedAgent = ref(props.agentId || null)
+
 // Auto-refresh state
 const autoRefreshEnabled = ref(false)
 const autoRefreshInterval = ref(30)
 const autoRefreshTimer = ref(null)
 
-// Time range options (matching Security Analytics)
+// Time range options (aligned with data retention policy)
 const timeRangeOptions = [
   { value: '1h', label: '1H' },
-  { value: '6h', label: '6H' },
   { value: '1d', label: '1D' },
   { value: '1w', label: '1W' },
   { value: '1m', label: '1M' },
@@ -355,16 +395,38 @@ function formatNumber(num) {
   return num.toString()
 }
 
+// Load agents list
+async function loadAgents() {
+  try {
+    const data = await apiRequest('/api/v1/agents')
+    agents.value = data || []
+
+    // Auto-select first agent if none selected
+    if (!localSelectedAgent.value && agents.value.length > 0) {
+      localSelectedAgent.value = agents.value[0].id
+    }
+  } catch (error) {
+    console.error('Failed to load agents:', error)
+    agents.value = []
+  }
+}
+
+// Handle agent change
+function handleAgentChange(newAgentId) {
+  localSelectedAgent.value = newAgentId
+  loadMetrics()
+}
+
 // Load metrics data
 async function loadMetrics() {
-  if (!props.agentId) return
+  if (!localSelectedAgent.value) return
 
   isLoading.value = true
   try {
     const [metrics, traffic, interfaces] = await Promise.all([
-      getNetworkMetrics(props.agentId, timeRange.value, false),
-      getNetworkTraffic(props.agentId, timeRange.value, false),
-      getNetworkInterfaces(props.agentId, timeRange.value, false)
+      getNetworkMetrics(localSelectedAgent.value, timeRange.value, false),
+      getNetworkTraffic(localSelectedAgent.value, timeRange.value, false),
+      getNetworkInterfaces(localSelectedAgent.value, timeRange.value, false)
     ])
 
     metricsData.value = metrics
@@ -373,9 +435,12 @@ async function loadMetrics() {
 
     // Extract adaptive metadata from metrics response
     adaptiveMetadata.value = {
-      table_used: metrics?.table_used,
+      table_name: metrics?.table_name || metrics?.table_used,
+      table_type: metrics?.table_type,
+      granularity: metrics?.granularity,
       query_time_ms: metrics?.query_time_ms,
-      rows_returned: traffic?.length || 0
+      rows_returned: metrics?.rows_returned || 0,
+      reason: `Query took ${metrics?.query_time_ms || 0}ms`
     }
   } catch (error) {
     console.error('Failed to load network analytics:', error)
@@ -420,7 +485,8 @@ watch(timeRange, () => {
 })
 
 // Initialize on mount
-onMounted(() => {
+onMounted(async () => {
+  await loadAgents()
   loadMetrics()
 
   // Restore auto-refresh settings from localStorage

@@ -38,21 +38,30 @@ func NewNetworkAnalyticsRepository(getDB func() *sql.DB) *NetworkAnalyticsReposi
 }
 
 // selectNetworkMetricsTable selects the optimal table based on time range
+// Aligns with data retention policy:
+// - 1min: 7 days retention (raw data)
+// - 5min: 30 days retention (aggregated)
+// - hourly: 0-730 days retention depending on preset (aggregated)
 func (r *NetworkAnalyticsRepository) selectNetworkMetricsTable(from, to time.Time) string {
 	duration := to.Sub(from)
 
-	// Select table based on time range for optimal performance
+	// Select table based on time range and data retention policy
 	switch {
 	case duration <= 1*time.Hour:
+		// 1H: Use 1-minute raw data (within 7 days retention)
 		return "network_metrics_1min"
-	case duration <= 6*time.Hour:
-		return "network_metrics_5min"
 	case duration <= 24*time.Hour:
+		// 1D: Use 5-minute aggregated data (within 30 days retention)
 		return "network_metrics_5min"
 	case duration <= 7*24*time.Hour:
+		// 1W: Use 5-minute aggregated data (within 30 days retention)
+		return "network_metrics_5min"
+	case duration <= 30*24*time.Hour:
+		// 1M: Use hourly aggregated data (within 365+ days retention if available)
 		return "network_metrics_hourly"
 	default:
-		return "network_metrics_daily"
+		// 1Y: Use hourly aggregated data (within 365-730 days retention if available)
+		return "network_metrics_hourly"
 	}
 }
 
@@ -66,7 +75,10 @@ type NetworkMetricsSummary struct {
 	AvgBandwidthMbps  float64 `json:"avg_bandwidth_mbps"`
 	ActiveInterfaces  int     `json:"active_interfaces"`
 	NetworkEfficiency float64 `json:"network_efficiency"`
-	TableUsed         string  `json:"table_used"`
+	TableUsed         string  `json:"table_used"`       // Deprecated: use TableName
+	TableName         string  `json:"table_name"`       // Full table name (e.g., "network_metrics_1min")
+	TableType         string  `json:"table_type"`       // Aggregation level (raw, 1min, 5min, hourly)
+	Granularity       string  `json:"granularity"`      // Human-readable (e.g., "1 minute aggregation")
 	RowsReturned      int     `json:"rows_returned"`
 	QueryTimeMs       int64   `json:"query_time_ms"`
 }
@@ -108,11 +120,23 @@ func (r *NetworkAnalyticsRepository) GetNetworkMetrics(ctx context.Context, agen
 		WITH interface_deltas AS (
 			SELECT
 				interface_name,
-				-- Get first and last values per interface to calculate delta
-				LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
-				LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
-				LAST_VALUE(rx_packets) OVER w - FIRST_VALUE(rx_packets) OVER w as rx_packets_delta,
-				LAST_VALUE(tx_packets) OVER w - FIRST_VALUE(tx_packets) OVER w as tx_packets_delta,
+				-- Handle counter resets: if last < first, counter was reset
+				CASE
+					WHEN LAST_VALUE(rx_bytes) OVER w < FIRST_VALUE(rx_bytes) OVER w THEN LAST_VALUE(rx_bytes) OVER w
+					ELSE LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w
+				END as rx_bytes_delta,
+				CASE
+					WHEN LAST_VALUE(tx_bytes) OVER w < FIRST_VALUE(tx_bytes) OVER w THEN LAST_VALUE(tx_bytes) OVER w
+					ELSE LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w
+				END as tx_bytes_delta,
+				CASE
+					WHEN LAST_VALUE(rx_packets) OVER w < FIRST_VALUE(rx_packets) OVER w THEN LAST_VALUE(rx_packets) OVER w
+					ELSE LAST_VALUE(rx_packets) OVER w - FIRST_VALUE(rx_packets) OVER w
+				END as rx_packets_delta,
+				CASE
+					WHEN LAST_VALUE(tx_packets) OVER w < FIRST_VALUE(tx_packets) OVER w THEN LAST_VALUE(tx_packets) OVER w
+					ELSE LAST_VALUE(tx_packets) OVER w - FIRST_VALUE(tx_packets) OVER w
+				END as tx_packets_delta,
 				ROW_NUMBER() OVER (PARTITION BY interface_name ORDER BY time DESC) as rn
 			FROM %s
 			WHERE agent_id = $1
@@ -163,7 +187,11 @@ func (r *NetworkAnalyticsRepository) GetNetworkMetrics(ctx context.Context, agen
 		summary.NetworkEfficiency = totalPackets / totalMB
 	}
 
-	summary.TableUsed = tableName
+	// Set table metadata for frontend badge
+	summary.TableUsed = tableName // Deprecated
+	summary.TableName = tableName
+	summary.TableType = getTableType(tableName)
+	summary.Granularity = getGranularity(tableName)
 	summary.RowsReturned = int(rowCount)
 	summary.QueryTimeMs = time.Since(startTime).Milliseconds()
 
@@ -323,4 +351,37 @@ func (r *NetworkAnalyticsRepository) GetInterfaceStats(ctx context.Context, agen
 	}
 
 	return stats, nil
+}
+
+// getTableType extracts table type from table name
+// Examples: "network_metrics_1min" -> "1min", "network_metrics_hourly" -> "hourly"
+func getTableType(tableName string) string {
+	switch {
+	case tableName == "network_metrics_1min":
+		return "1min"
+	case tableName == "network_metrics_5min":
+		return "5min"
+	case tableName == "network_metrics_hourly":
+		return "hourly"
+	case tableName == "network_metrics_daily":
+		return "daily"
+	default:
+		return "raw"
+	}
+}
+
+// getGranularity returns human-readable granularity description
+func getGranularity(tableName string) string {
+	switch {
+	case tableName == "network_metrics_1min":
+		return "1 minute"
+	case tableName == "network_metrics_5min":
+		return "5 minutes"
+	case tableName == "network_metrics_hourly":
+		return "hourly"
+	case tableName == "network_metrics_daily":
+		return "daily"
+	default:
+		return "raw (unaggregated)"
+	}
 }

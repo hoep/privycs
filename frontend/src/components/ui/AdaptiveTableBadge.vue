@@ -63,34 +63,24 @@ const badgeConfig = computed(() => {
 
   const type = props.metadata.table_type
 
-  const configs = {
-    raw: {
+  // Simplified: Raw Data (1min) vs Aggregated Data (5min, hourly, daily)
+  const isRawData = type === 'raw' || type === '1min'
+
+  if (isRawData) {
+    return {
       label: 'Raw Data',
       color: 'blue',
       icon: CircleStackIcon,
       bgClass: 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800'
-    },
-    '1min': {
-      label: '1min Aggregation',
+    }
+  } else {
+    return {
+      label: 'Aggregated Data',
       color: 'green',
-      icon: ClockIcon,
-      bgClass: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800'
-    },
-    '5min': {
-      label: '5min Aggregation',
-      color: 'yellow',
       icon: ChartBarIcon,
-      bgClass: 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 border border-yellow-200 dark:border-yellow-800'
-    },
-    hourly: {
-      label: 'Hourly Aggregation',
-      color: 'orange',
-      icon: CalendarIcon,
-      bgClass: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800'
+      bgClass: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800'
     }
   }
-
-  return configs[type] || configs.raw
 })
 
 const label = computed(() => badgeConfig.value?.label || 'Unknown')

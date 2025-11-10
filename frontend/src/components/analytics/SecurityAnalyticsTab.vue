@@ -270,7 +270,7 @@ const banReleaseStatistics = ref([]) // Ban release statistics from actual ban t
 const adaptiveMetadata = ref(null) // Metadata from adaptive table selection
 const isLoading = ref(false)
 
-// Time range options (matching /security analytics style)
+// Time range options (aligned with data retention policy)
 const timeRangeOptions = [
   { value: '1h', label: '1H' },
   { value: '1d', label: '1D' },
