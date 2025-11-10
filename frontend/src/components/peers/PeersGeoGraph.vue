@@ -65,7 +65,25 @@ const fetchGeoData = async () => {
       throw new Error('Invalid response format')
     }
 
+    console.log('[PeersGeoGraph] API Response:', {
+      totalNodes: response.nodes.length,
+      agents: response.nodes.filter(n => n.type === 'agent').length,
+      interfaces: response.nodes.filter(n => n.type === 'interface').length,
+      peers: response.nodes.filter(n => n.type === 'peer').length,
+      interfaceDetails: response.nodes.filter(n => n.type === 'interface').map(n => ({
+        id: n.id,
+        name: n.name,
+        ip: n.ip,
+        type: n.interface_type,
+        role: n.interface_role
+      }))
+    })
+
     await enrichNodesWithGeolocation(response)
+    console.log('[PeersGeoGraph] After geolocation:', {
+      nodesWithGeo: response.nodes.filter(n => n.value && n.value.length >= 2).length,
+      interfacesWithGeo: response.nodes.filter(n => n.type === 'interface' && n.value && n.value.length >= 2).length
+    })
     renderChart(response)
   } catch (err) {
     console.error('[PeersGeoGraph] Failed to fetch geo data:', err)
@@ -144,15 +162,12 @@ const renderChart = (graphData) => {
     }
   })
 
+  // Group peers by location (rounded to avoid floating point differences)
+  const peersByLocation = new Map()
+
   graphData.nodes.forEach(node => {
     // Skip nodes without geolocation
     if (!node.value || node.value.length < 2) return
-
-    const point = {
-      name: node.name,
-      value: [...node.value, 1], // [longitude, latitude, count]
-      node: node // store full node data for tooltip
-    }
 
     // Update bounding box
     minLon = Math.min(minLon, node.value[0])
@@ -161,12 +176,49 @@ const renderChart = (graphData) => {
     maxLat = Math.max(maxLat, node.value[1])
 
     if (node.type === 'agent') {
+      const point = {
+        name: node.name,
+        value: [...node.value, 1],
+        node: node
+      }
       agentData.push(point)
     } else if (node.type === 'interface') {
+      const point = {
+        name: node.name,
+        value: [...node.value, 1],
+        node: node
+      }
       interfaceData.push(point)
     } else if (node.type === 'peer') {
-      peerData.push(point)
+      // Group peers by location (round to 6 decimals to handle small differences)
+      const locationKey = `${node.value[0].toFixed(6)},${node.value[1].toFixed(6)}`
+
+      if (!peersByLocation.has(locationKey)) {
+        peersByLocation.set(locationKey, {
+          longitude: node.value[0],
+          latitude: node.value[1],
+          peers: []
+        })
+      }
+      peersByLocation.get(locationKey).peers.push(node)
     }
+  })
+
+  // Create peer data points with grouped peers
+  peersByLocation.forEach((location) => {
+    const peers = location.peers
+    const peerCount = peers.length
+
+    // Primary peer (for display name)
+    const primaryPeer = peers[0]
+
+    const point = {
+      name: peerCount > 1 ? `${peerCount} Peers` : primaryPeer.name,
+      value: [location.longitude, location.latitude, peerCount],
+      peers: peers, // Store all peers for this location
+      node: primaryPeer // For backward compatibility
+    }
+    peerData.push(point)
   })
 
   // Build connection lines from interfaces to peers
@@ -228,6 +280,48 @@ const renderChart = (graphData) => {
     tooltip: {
       trigger: 'item',
       formatter: (params) => {
+        // Check if this is a grouped peer location
+        if (params.data.peers && params.data.peers.length > 0) {
+          const peers = params.data.peers
+          const firstPeer = peers[0]
+          const peerCount = peers.length
+
+          let html = `<div style="padding: 8px; max-width: 300px;">
+            <div style="font-weight: bold; margin-bottom: 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px;">
+              ${peerCount} Peer${peerCount > 1 ? 's' : ''} at this location
+            </div>`
+
+          // Show location info from first peer
+          if (firstPeer.geoData) {
+            html += `<div style="color: #6b7280; font-size: 11px; margin-bottom: 8px;">
+              <div>Location: ${firstPeer.geoData.city}, ${firstPeer.geoData.country}</div>`
+            if (firstPeer.geoData.organization) {
+              html += `<div>ISP: ${firstPeer.geoData.organization}</div>`
+            }
+            html += `</div>`
+          }
+
+          // List all peers
+          html += `<div style="margin-top: 8px; border-top: 1px solid #e5e7eb; padding-top: 8px;">`
+          peers.forEach((peer, idx) => {
+            const status = peer.is_connected ? 'Connected' : 'Disconnected'
+            const statusColor = peer.is_connected ? '#10b981' : '#ef4444'
+            const statusIcon = peer.is_connected ? '●' : '○'
+
+            html += `<div style="margin-bottom: 6px; padding: 4px; background: ${isDarkMode.value ? '#1f2937' : '#f9fafb'}; border-radius: 4px;">
+              <div style="font-weight: 500; font-size: 12px;">
+                <span style="color: ${statusColor};">${statusIcon}</span> ${peer.name}
+              </div>
+              <div style="color: #6b7280; font-size: 10px; margin-top: 2px;">
+                ${peer.peer_type || 'client'} • ${peer.endpoint || 'No endpoint'}
+              </div>
+            </div>`
+          })
+          html += `</div></div>`
+          return html
+        }
+
+        // Single node tooltip (agent/interface/single peer)
         const node = params.data.node
         if (!node) return params.name
 
@@ -365,34 +459,93 @@ const renderChart = (graphData) => {
         coordinateSystem: 'geo',
         data: peerData,
         symbolSize: (val, params) => {
+          // If this is a grouped location with multiple peers
+          if (params.data.peers && params.data.peers.length > 0) {
+            const peerCount = params.data.peers.length
+            const connectedCount = params.data.peers.filter(p => p.is_connected).length
+
+            // Base size + additional size per peer (max 40)
+            const baseSize = connectedCount > 0 ? 14 : 8
+            const additionalSize = Math.min(peerCount * 3, 26)
+            return baseSize + additionalSize
+          }
+
+          // Single peer (backward compatibility)
           const node = params.data.node
-          return node.is_connected ? 14 : 8
+          return node && node.is_connected ? 14 : 8
         },
         itemStyle: {
           color: (params) => {
+            // Grouped peers
+            if (params.data.peers && params.data.peers.length > 0) {
+              const peers = params.data.peers
+              const connectedPeers = peers.filter(p => p.is_connected)
+
+              if (connectedPeers.length === 0) {
+                return isDarkMode.value ? 'rgba(107, 114, 128, 0.4)' : 'rgba(156, 163, 175, 0.4)'
+              }
+
+              // Use color from first connected peer's interface
+              const firstConnected = connectedPeers[0]
+              const role = firstConnected.interface_role || firstConnected.interface_type || 'unknown'
+              const baseColor = interfaceColors[role] || interfaceColors.unknown
+              return baseColor + 'DD' // ~87% opacity
+            }
+
+            // Single peer
             const node = params.data.node
             if (!node.is_connected) {
               return isDarkMode.value ? 'rgba(107, 114, 128, 0.4)' : 'rgba(156, 163, 175, 0.4)'
             }
-            // Use interface color
             const role = node.interface_role || node.interface_type || 'unknown'
             const baseColor = interfaceColors[role] || interfaceColors.unknown
-            return baseColor + 'DD' // ~87% opacity
+            return baseColor + 'DD'
           },
           shadowBlur: 6,
           shadowColor: (params) => {
+            // Grouped peers
+            if (params.data.peers && params.data.peers.length > 0) {
+              const peers = params.data.peers
+              const connectedPeers = peers.filter(p => p.is_connected)
+
+              if (connectedPeers.length === 0) {
+                return isDarkMode.value ? 'rgba(107, 114, 128, 0.2)' : 'rgba(156, 163, 175, 0.2)'
+              }
+
+              const firstConnected = connectedPeers[0]
+              const role = firstConnected.interface_role || firstConnected.interface_type || 'unknown'
+              const baseColor = interfaceColors[role] || interfaceColors.unknown
+              return baseColor + '40' // ~25% opacity
+            }
+
+            // Single peer
             const node = params.data.node
             if (!node.is_connected) {
               return isDarkMode.value ? 'rgba(107, 114, 128, 0.2)' : 'rgba(156, 163, 175, 0.2)'
             }
             const role = node.interface_role || node.interface_type || 'unknown'
             const baseColor = interfaceColors[role] || interfaceColors.unknown
-            return baseColor + '40' // ~25% opacity
+            return baseColor + '40'
           }
         },
         emphasis: {
           itemStyle: {
             color: (params) => {
+              // Grouped peers
+              if (params.data.peers && params.data.peers.length > 0) {
+                const peers = params.data.peers
+                const connectedPeers = peers.filter(p => p.is_connected)
+
+                if (connectedPeers.length === 0) {
+                  return isDarkMode.value ? 'rgba(107, 114, 128, 0.6)' : 'rgba(156, 163, 175, 0.6)'
+                }
+
+                const firstConnected = connectedPeers[0]
+                const role = firstConnected.interface_role || firstConnected.interface_type || 'unknown'
+                return interfaceColors[role] || interfaceColors.unknown
+              }
+
+              // Single peer
               const node = params.data.node
               if (!node.is_connected) {
                 return isDarkMode.value ? 'rgba(107, 114, 128, 0.6)' : 'rgba(156, 163, 175, 0.6)'

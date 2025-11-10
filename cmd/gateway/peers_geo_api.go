@@ -259,6 +259,8 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 				interfaceIP = "127.0.0.1"
 			}
 
+			log.Printf("[DEBUG] Adding interface node: id=%d, name=%s, type=%s, role=%s, ip=%s", interfaceID, interfaceName, iType, iRole, interfaceIP)
+
 			nodes = append(nodes, GeoGraphNode{
 				ID:            "interface-" + strconv.Itoa(interfaceID),
 				Name:          interfaceName,
