@@ -1,15 +1,15 @@
 <template>
-  <div class="w-full h-full bg-white dark:bg-gray-900" ref="containerRef">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6" ref="containerRef">
     <!-- Loading State -->
-    <div v-if="loading" class="flex items-center justify-center h-full">
+    <div v-if="loading" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
-        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+        <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">Loading geo-location data...</p>
       </div>
     </div>
 
     <!-- Error State -->
-    <div v-else-if="error" class="flex items-center justify-center h-full">
+    <div v-else-if="error" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
         <svg class="mx-auto h-12 w-12 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -19,7 +19,7 @@
     </div>
 
     <!-- Chart -->
-    <div v-show="!loading && !error" ref="chartRef" class="w-full h-full"></div>
+    <div v-show="!loading && !error" ref="chartRef" class="w-full" style="height: 70vh; min-height: 500px;"></div>
   </div>
 </template>
 
@@ -264,10 +264,10 @@ const renderChart = (graphData) => {
         html += `</div>`
         return html
       },
-      backgroundColor: isDarkMode.value ? 'rgba(31, 41, 55, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderColor: isDarkMode.value ? '#374151' : '#E5E7EB',
+      backgroundColor: isDarkMode.value ? 'rgba(0, 0, 0, 0.9)' : 'rgba(255, 255, 255, 0.9)',
+      borderColor: isDarkMode.value ? '#444' : '#ddd',
       textStyle: {
-        color: isDarkMode.value ? '#F9FAFB' : '#111827'
+        color: isDarkMode.value ? '#fff' : '#333'
       }
     },
     legend: {
@@ -280,21 +280,19 @@ const renderChart = (graphData) => {
         fontSize: 11
       }
     },
-    backgroundColor: isDarkMode.value ? '#111827' : '#FFFFFF',
+    backgroundColor: 'transparent',
     geo: {
       map: 'world',
       roam: true,
       zoom: zoom,
       center: [centerLon, centerLat],
       itemStyle: {
-        areaColor: isDarkMode.value ? '#1F2937' : '#F9FAFB',
-        borderColor: isDarkMode.value ? '#374151' : '#E5E7EB',
-        borderWidth: 0.5
+        areaColor: isDarkMode.value ? '#4B5563' : '#F3F4F6',
+        borderColor: isDarkMode.value ? '#6B7280' : '#D1D5DB'
       },
       emphasis: {
         itemStyle: {
-          areaColor: isDarkMode.value ? '#374151' : '#F3F4F6',
-          borderColor: isDarkMode.value ? '#4B5563' : '#D1D5DB'
+          areaColor: isDarkMode.value ? '#6B7280' : '#E5E7EB'
         },
         label: {
           show: false
@@ -303,7 +301,6 @@ const renderChart = (graphData) => {
       label: {
         show: false
       },
-      // Make oceans/seas very light (almost white)
       silent: false
     },
     series: [

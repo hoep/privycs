@@ -540,9 +540,7 @@
 
       <!-- Geo View -->
       <div v-else-if="viewMode === 'geo'" class="mt-8 pb-12">
-        <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700" style="height: calc(100vh - 350px); min-height: 600px;">
-          <PeersGeoGraph />
-        </div>
+        <PeersGeoGraph />
       </div>
 
       <!-- Empty State -->
