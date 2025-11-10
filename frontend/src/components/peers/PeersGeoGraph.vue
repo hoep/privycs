@@ -239,8 +239,8 @@ const renderChart = (graphData) => {
             [targetNode.value[0], targetNode.value[1]]
           ],
           lineStyle: {
-            color: targetNode.is_connected ? baseColor + '40' : 'rgba(156, 163, 175, 0.15)',
-            width: targetNode.is_connected ? 1.5 : 0.8,
+            color: targetNode.is_connected ? baseColor + '60' : 'rgba(156, 163, 175, 0.25)',
+            width: targetNode.is_connected ? 3 : 1.5,
             curveness: 0.2
           }
         })
@@ -279,41 +279,61 @@ const renderChart = (graphData) => {
     },
     tooltip: {
       trigger: 'item',
+      confine: true,
       formatter: (params) => {
+        const dark = isDarkMode.value
+        const bgColor = dark ? 'rgba(17, 24, 39, 0.98)' : 'rgba(255, 255, 255, 0.98)'
+        const borderColor = dark ? 'rgba(75, 85, 99, 0.8)' : 'rgba(229, 231, 235, 0.8)'
+        const textColor = dark ? '#F9FAFB' : '#111827'
+        const secondaryText = dark ? '#9CA3AF' : '#6B7280'
+        const dividerColor = dark ? 'rgba(75, 85, 99, 0.5)' : 'rgba(229, 231, 235, 0.8)'
+        const cardBg = dark ? 'rgba(31, 41, 55, 0.6)' : 'rgba(249, 250, 251, 0.8)'
+
         // Check if this is a grouped peer location
         if (params.data.peers && params.data.peers.length > 0) {
           const peers = params.data.peers
           const firstPeer = peers[0]
           const peerCount = peers.length
 
-          let html = `<div style="padding: 8px; max-width: 300px;">
-            <div style="font-weight: bold; margin-bottom: 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px;">
-              ${peerCount} Peer${peerCount > 1 ? 's' : ''} at this location
+          let html = `<div style="padding: 12px; max-width: 320px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
+            <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor};">
+              📍 ${peerCount} Peer${peerCount > 1 ? 's' : ''} at this Location
             </div>`
 
           // Show location info from first peer
           if (firstPeer.geoData) {
-            html += `<div style="color: #6b7280; font-size: 11px; margin-bottom: 8px;">
-              <div>Location: ${firstPeer.geoData.city}, ${firstPeer.geoData.country}</div>`
+            html += `<div style="margin-bottom: 10px; padding: 8px; background: ${cardBg}; border-radius: 6px;">
+              <div style="font-size: 12px; color: ${textColor}; font-weight: 500; margin-bottom: 4px;">
+                🌍 ${firstPeer.geoData.city}, ${firstPeer.geoData.country}
+              </div>`
             if (firstPeer.geoData.organization) {
-              html += `<div>ISP: ${firstPeer.geoData.organization}</div>`
+              html += `<div style="font-size: 11px; color: ${secondaryText};">
+                🏢 ${firstPeer.geoData.organization}
+              </div>`
             }
             html += `</div>`
           }
 
           // List all peers
-          html += `<div style="margin-top: 8px; border-top: 1px solid #e5e7eb; padding-top: 8px;">`
+          html += `<div style="margin-top: 10px; max-height: 300px; overflow-y: auto;">`
           peers.forEach((peer, idx) => {
-            const status = peer.is_connected ? 'Connected' : 'Disconnected'
             const statusColor = peer.is_connected ? '#10b981' : '#ef4444'
             const statusIcon = peer.is_connected ? '●' : '○'
+            const statusText = peer.is_connected ? 'Connected' : 'Disconnected'
 
-            html += `<div style="margin-bottom: 6px; padding: 4px; background: ${isDarkMode.value ? '#1f2937' : '#f9fafb'}; border-radius: 4px;">
-              <div style="font-weight: 500; font-size: 12px;">
-                <span style="color: ${statusColor};">${statusIcon}</span> ${peer.name}
+            html += `<div style="margin-bottom: 8px; padding: 10px; background: ${cardBg}; border-radius: 6px; border-left: 3px solid ${statusColor};">
+              <div style="font-weight: 600; font-size: 13px; color: ${textColor}; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                <span style="color: ${statusColor}; font-size: 10px;">${statusIcon}</span>
+                <span>${peer.name}</span>
               </div>
-              <div style="color: #6b7280; font-size: 10px; margin-top: 2px;">
-                ${peer.peer_type || 'client'} • ${peer.endpoint || 'No endpoint'}
+              <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 2px;">
+                <span style="display: inline-block; padding: 2px 6px; background: ${dark ? 'rgba(75, 85, 99, 0.4)' : 'rgba(229, 231, 235, 0.6)'}; border-radius: 3px; margin-right: 4px; font-weight: 500;">
+                  ${peer.peer_type || 'client'}
+                </span>
+                <span style="color: ${statusColor}; font-weight: 500;">${statusText}</span>
+              </div>
+              <div style="font-size: 10px; color: ${secondaryText}; font-family: monospace;">
+                ${peer.endpoint || 'No endpoint'}
               </div>
             </div>`
           })
@@ -325,44 +345,63 @@ const renderChart = (graphData) => {
         const node = params.data.node
         if (!node) return params.name
 
-        let html = `<div style="padding: 8px;">
-          <div style="font-weight: bold; margin-bottom: 4px;">${node.name}</div>
-          <div style="color: #6b7280; font-size: 11px;">Type: ${node.type}</div>`
+        let html = `<div style="padding: 12px; min-width: 200px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
+          <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px; color: ${textColor}; border-bottom: 1px solid ${dividerColor}; padding-bottom: 6px;">
+            ${node.name}
+          </div>
+          <div style="margin-bottom: 6px;">
+            <span style="display: inline-block; padding: 3px 8px; background: ${dark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)'}; color: ${dark ? '#93c5fd' : '#2563eb'}; border-radius: 4px; font-size: 11px; font-weight: 500;">
+              ${node.type.toUpperCase()}
+            </span>
+          </div>`
 
         if (node.ip) {
-          html += `<div style="color: #6b7280; font-size: 11px;">IP: ${node.ip}</div>`
+          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px; font-family: monospace;">
+            📡 ${node.ip}
+          </div>`
         }
 
         if (node.geoData) {
-          html += `<div style="color: #6b7280; font-size: 11px;">Location: ${node.geoData.city}, ${node.geoData.country}</div>`
+          html += `<div style="font-size: 11px; color: ${textColor}; margin-bottom: 4px;">
+            🌍 ${node.geoData.city}, ${node.geoData.country}
+          </div>`
           if (node.geoData.organization) {
-            html += `<div style="color: #6b7280; font-size: 11px;">ISP: ${node.geoData.organization}</div>`
+            html += `<div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px;">
+              🏢 ${node.geoData.organization}
+            </div>`
           }
         }
 
         if (node.type === 'peer' && node.is_connected !== undefined) {
           const status = node.is_connected ? 'Connected' : 'Disconnected'
           const color = node.is_connected ? '#10b981' : '#ef4444'
-          html += `<div style="color: ${color}; font-size: 11px; font-weight: 500;">Status: ${status}</div>`
+          const icon = node.is_connected ? '●' : '○'
+          html += `<div style="margin-top: 8px; padding: 6px; background: ${cardBg}; border-radius: 4px; border-left: 3px solid ${color};">
+            <span style="color: ${color}; font-size: 12px; font-weight: 600;">
+              ${icon} ${status}
+            </span>
+          </div>`
         }
 
         if (node.type === 'interface') {
           const role = node.interface_role || node.interface_type || 'unknown'
-          html += `<div style="color: #6b7280; font-size: 11px;">Role: ${role}</div>`
+          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px;">
+            ⚙️ Role: <span style="font-weight: 500; color: ${textColor};">${role}</span>
+          </div>`
         }
 
         if (node.type === 'peer' && node.peer_type) {
-          html += `<div style="color: #6b7280; font-size: 11px;">Peer Type: ${node.peer_type}</div>`
+          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px;">
+            🔌 Type: <span style="font-weight: 500; color: ${textColor};">${node.peer_type}</span>
+          </div>`
         }
 
         html += `</div>`
         return html
       },
-      backgroundColor: isDarkMode.value ? 'rgba(0, 0, 0, 0.9)' : 'rgba(255, 255, 255, 0.9)',
-      borderColor: isDarkMode.value ? '#444' : '#ddd',
-      textStyle: {
-        color: isDarkMode.value ? '#fff' : '#333'
-      }
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      padding: 0
     },
     legend: {
       orient: 'vertical',
