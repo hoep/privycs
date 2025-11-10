@@ -25,6 +25,7 @@ type GeoGraphNode struct {
 	Name          string  `json:"name"`
 	Type          string  `json:"type"` // "agent", "interface", "peer"
 	IP            string  `json:"ip,omitempty"`
+	Endpoint      string  `json:"endpoint,omitempty"`       // For peer nodes - full endpoint with port
 	InterfaceID   int     `json:"interface_id,omitempty"`   // For peer nodes - which interface they belong to
 	InterfaceType string  `json:"interface_type,omitempty"` // For interface/peer nodes
 	InterfaceRole string  `json:"interface_role,omitempty"` // For interface/peer nodes
@@ -307,11 +308,18 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 
 			categoryIdx := g.getPeerCategoryIndex(pType)
 
+			// Get endpoint value
+			endpointValue := ""
+			if endpoint != nil && *endpoint != "" {
+				endpointValue = *endpoint
+			}
+
 			nodes = append(nodes, GeoGraphNode{
 				ID:            "peer-" + strconv.Itoa(*peerID),
 				Name:          pName,
 				Type:          "peer",
 				IP:            peerIP,
+				Endpoint:      endpointValue,
 				InterfaceID:   interfaceID,
 				InterfaceType: iType,
 				InterfaceRole: iRole,

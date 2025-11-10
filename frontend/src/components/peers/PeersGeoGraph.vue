@@ -145,7 +145,6 @@ const renderChart = (graphData) => {
   }
 
   // Prepare scatter data grouped by type
-  const agentData = []
   const interfaceData = []
   const peerData = []
   const connectionLines = []
@@ -175,14 +174,8 @@ const renderChart = (graphData) => {
     minLat = Math.min(minLat, node.value[1])
     maxLat = Math.max(maxLat, node.value[1])
 
-    if (node.type === 'agent') {
-      const point = {
-        name: node.name,
-        value: [...node.value, 1],
-        node: node
-      }
-      agentData.push(point)
-    } else if (node.type === 'interface') {
+    // Skip agents - only show interfaces and peers
+    if (node.type === 'interface') {
       const point = {
         name: node.name,
         value: [...node.value, 1],
@@ -281,7 +274,8 @@ const renderChart = (graphData) => {
       trigger: 'item',
       confine: true,
       formatter: (params) => {
-        const dark = isDarkMode.value
+        // Check dark mode dynamically at render time
+        const dark = document.documentElement.classList.contains('dark')
         const bgColor = dark ? 'rgba(17, 24, 39, 0.98)' : 'rgba(255, 255, 255, 0.98)'
         const borderColor = dark ? 'rgba(75, 85, 99, 0.8)' : 'rgba(229, 231, 235, 0.8)'
         const textColor = dark ? '#F9FAFB' : '#111827'
@@ -407,7 +401,7 @@ const renderChart = (graphData) => {
       orient: 'vertical',
       left: 'left',
       top: 100,
-      data: ['Agents', 'Interfaces', 'Peers'],
+      data: ['Interfaces', 'Peers'],
       textStyle: {
         color: isDarkMode.value ? '#D1D5DB' : '#374151',
         fontSize: 11
@@ -437,27 +431,7 @@ const renderChart = (graphData) => {
       silent: false
     },
     series: [
-      // Agents (like Security Map - red with transparency)
-      {
-        name: 'Agents',
-        type: 'scatter',
-        coordinateSystem: 'geo',
-        data: agentData,
-        symbolSize: 25,
-        itemStyle: {
-          color: 'rgba(220, 38, 38, 0.85)', // Red like Security Map
-          shadowBlur: 10,
-          shadowColor: 'rgba(220, 38, 38, 0.5)'
-        },
-        emphasis: {
-          itemStyle: {
-            color: 'rgba(220, 38, 38, 1)',
-            shadowBlur: 20,
-            shadowColor: 'rgba(220, 38, 38, 0.8)'
-          }
-        }
-      },
-      // Interfaces (blue/purple/green based on role, like Security Map style)
+      // Interfaces (blue/purple/green based on role)
       {
         name: 'Interfaces',
         type: 'scatter',
