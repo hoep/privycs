@@ -167,8 +167,9 @@ const renderChart = (graphData) => {
     }
   })
 
-  // Group peers by location (rounded to avoid floating point differences)
+  // Group peers and interfaces by location (rounded to avoid floating point differences)
   const peersByLocation = new Map()
+  const interfacesByLocation = new Map()
 
   graphData.nodes.forEach(node => {
     // Skip nodes without geolocation
@@ -182,12 +183,17 @@ const renderChart = (graphData) => {
 
     // Skip agents - only show interfaces and peers
     if (node.type === 'interface') {
-      const point = {
-        name: node.name,
-        value: [...node.value, 1],
-        node: node
+      // Group interfaces by location (round to 6 decimals to handle small differences)
+      const locationKey = `${node.value[0].toFixed(6)},${node.value[1].toFixed(6)}`
+
+      if (!interfacesByLocation.has(locationKey)) {
+        interfacesByLocation.set(locationKey, {
+          longitude: node.value[0],
+          latitude: node.value[1],
+          interfaces: []
+        })
       }
-      interfaceData.push(point)
+      interfacesByLocation.get(locationKey).interfaces.push(node)
     } else if (node.type === 'peer') {
       // Group peers by location (round to 6 decimals to handle small differences)
       const locationKey = `${node.value[0].toFixed(6)},${node.value[1].toFixed(6)}`
@@ -201,6 +207,23 @@ const renderChart = (graphData) => {
       }
       peersByLocation.get(locationKey).peers.push(node)
     }
+  })
+
+  // Create interface data points with grouped interfaces
+  interfacesByLocation.forEach((location) => {
+    const interfaces = location.interfaces
+    const interfaceCount = interfaces.length
+
+    // Primary interface (for display name)
+    const primaryInterface = interfaces[0]
+
+    const point = {
+      name: interfaceCount > 1 ? `${interfaceCount} Interfaces` : primaryInterface.name,
+      value: [location.longitude, location.latitude, interfaceCount],
+      interfaces: interfaces, // Store all interfaces for this location
+      node: primaryInterface // For backward compatibility
+    }
+    interfaceData.push(point)
   })
 
   // Create peer data points with grouped peers
@@ -244,8 +267,8 @@ const renderChart = (graphData) => {
             [targetNode.value[0], targetNode.value[1]]
           ],
           lineStyle: {
-            color: targetNode.is_connected ? baseColor + '60' : 'rgba(156, 163, 175, 0.25)',
-            width: targetNode.is_connected ? 3 : 1.5,
+            color: targetNode.is_connected ? baseColor + '80' : 'rgba(156, 163, 175, 0.3)',
+            width: targetNode.is_connected ? 5 : 2.5,
             curveness: 0.2
           }
         })
@@ -294,6 +317,60 @@ const renderChart = (graphData) => {
         const secondaryText = dark ? '#9CA3AF' : '#6B7280'
         const dividerColor = dark ? 'rgba(75, 85, 99, 0.5)' : 'rgba(229, 231, 235, 0.8)'
         const cardBg = dark ? 'rgba(31, 41, 55, 0.6)' : 'rgba(249, 250, 251, 0.8)'
+
+        // Check if this is a grouped interface location
+        if (params.data.interfaces && params.data.interfaces.length > 0) {
+          const interfaces = params.data.interfaces
+          const firstInterface = interfaces[0]
+          const interfaceCount = interfaces.length
+
+          // SVG Icons
+          const mapPinIcon = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
+          const globeIcon = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+          const buildingIcon = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>`
+          const cogIcon = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
+
+          let html = `<div style="padding: 12px; max-width: 340px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
+            <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor}; display: flex; align-items: center; gap: 6px;">
+              ${mapPinIcon}
+              <span>${interfaceCount} Interface${interfaceCount > 1 ? 's' : ''} at this Location</span>
+            </div>`
+
+          // Show location info from first interface
+          if (firstInterface.geoData) {
+            html += `<div style="margin-bottom: 10px; padding: 8px; background: ${cardBg}; border-radius: 6px;">
+              <div style="font-size: 12px; color: ${textColor}; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                ${globeIcon}
+                <span>${firstInterface.geoData.city}, ${firstInterface.geoData.country}</span>
+              </div>`
+            if (firstInterface.geoData.organization) {
+              html += `<div style="font-size: 11px; color: ${secondaryText}; display: flex; align-items: flex-start; gap: 6px;">
+                ${buildingIcon}
+                <span style="word-break: break-word; word-wrap: break-word; overflow-wrap: break-word; flex: 1; max-width: 100%;">${firstInterface.geoData.organization}</span>
+              </div>`
+            }
+            html += `</div>`
+          }
+
+          // List all interfaces
+          html += `<div style="margin-top: 10px; max-height: 300px; overflow-y: auto;">`
+          interfaces.forEach((iface, idx) => {
+            const role = iface.interface_role || iface.interface_type || 'unknown'
+            const roleColor = interfaceColors[role] || interfaceColors.unknown
+
+            html += `<div style="margin-bottom: 8px; padding: 10px; background: ${cardBg}; border-radius: 6px; border-left: 3px solid ${roleColor};">
+              <div style="font-weight: 600; font-size: 13px; color: ${textColor}; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                <span>${iface.name}</span>
+              </div>
+              <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 2px; display: flex; align-items: center; gap: 4px;">
+                ${cogIcon}
+                <span>Role: <span style="font-weight: 500; color: ${textColor};">${role}</span></span>
+              </div>
+            </div>`
+          })
+          html += `</div></div>`
+          return html
+        }
 
         // Check if this is a grouped peer location
         if (params.data.peers && params.data.peers.length > 0) {
@@ -464,7 +541,11 @@ const renderChart = (graphData) => {
         type: 'scatter',
         coordinateSystem: 'geo',
         data: interfaceData,
-        symbolSize: 18,
+        symbolSize: (params) => {
+          // Size based on number of interfaces at location
+          const count = params.data.value[2] || 1
+          return Math.min(18 + (count - 1) * 8, 50) // Base 18, +8 per additional interface, max 50
+        },
         itemStyle: {
           color: (params) => {
             const node = params.data.node
