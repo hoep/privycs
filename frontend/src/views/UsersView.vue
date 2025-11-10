@@ -166,10 +166,11 @@
             @click="viewMode = 'table'"
             :class="[
               viewMode === 'table'
-                ? 'bg-primary-100 text-primary-700'
+                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
+            title="Table View"
           >
             <TableCellsIcon class="h-5 w-5" />
           </button>
@@ -177,10 +178,11 @@
             @click="viewMode = 'cards'"
             :class="[
               viewMode === 'cards'
-                ? 'bg-primary-100 text-primary-700'
+                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
                 : 'text-text-secondary hover:text-text',
               'rounded-md px-3 py-2 text-sm font-medium'
             ]"
+            title="Card View"
           >
             <Squares2X2Icon class="h-5 w-5" />
           </button>
