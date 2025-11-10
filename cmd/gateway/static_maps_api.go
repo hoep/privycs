@@ -1,0 +1,41 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+	"os"
+
+	"github.com/gorilla/mux"
+)
+
+// RegisterStaticMapsRoutes registers static map data API routes
+func (g *Gateway) RegisterStaticMapsRoutes(router *mux.Router) {
+	router.HandleFunc("/api/v1/maps/world.json", g.HandleWorldMapData).Methods("GET")
+}
+
+// HandleWorldMapData serves the world map GeoJSON data
+func (g *Gateway) HandleWorldMapData(w http.ResponseWriter, r *http.Request) {
+	// Read world map GeoJSON file
+	data, err := os.ReadFile("static/maps/world.json")
+	if err != nil {
+		log.Printf("[ERROR] Failed to read world map data: %v", err)
+		http.Error(w, `{"error":"failed to load map data"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// Validate JSON
+	var geoJSON interface{}
+	if err := json.Unmarshal(data, &geoJSON); err != nil {
+		log.Printf("[ERROR] Invalid world map JSON: %v", err)
+		http.Error(w, `{"error":"invalid map data"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// Set CORS headers for frontend access
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=86400") // Cache for 24 hours
+
+	w.Write(data)
+}

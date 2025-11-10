@@ -70,6 +70,12 @@ const fetchGeoData = async () => {
       agents: response.nodes.filter(n => n.type === 'agent').length,
       interfaces: response.nodes.filter(n => n.type === 'interface').length,
       peers: response.nodes.filter(n => n.type === 'peer').length,
+      peerEndpoints: response.nodes.filter(n => n.type === 'peer').map(n => ({
+        id: n.id,
+        name: n.name,
+        endpoint: n.endpoint,
+        hasEndpoint: !!n.endpoint
+      })),
       interfaceDetails: response.nodes.filter(n => n.type === 'interface').map(n => ({
         id: n.id,
         name: n.name,
@@ -205,6 +211,12 @@ const renderChart = (graphData) => {
     // Primary peer (for display name)
     const primaryPeer = peers[0]
 
+    // Debug: check endpoint values
+    console.log('[PeersGeoGraph] Grouped location:', {
+      peerCount,
+      peers: peers.map(p => ({ name: p.name, endpoint: p.endpoint, hasEndpoint: !!p.endpoint }))
+    })
+
     const point = {
       name: peerCount > 1 ? `${peerCount} Peers` : primaryPeer.name,
       value: [location.longitude, location.latitude, peerCount],
@@ -289,20 +301,29 @@ const renderChart = (graphData) => {
           const firstPeer = peers[0]
           const peerCount = peers.length
 
-          let html = `<div style="padding: 12px; max-width: 320px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
-            <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor};">
-              📍 ${peerCount} Peer${peerCount > 1 ? 's' : ''} at this Location
+          // SVG Icons
+          const mapPinIcon = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
+          const globeIcon = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+          const buildingIcon = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>`
+          const signalIcon = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>`
+
+          let html = `<div style="padding: 12px; max-width: 340px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
+            <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid ${dividerColor}; color: ${textColor}; display: flex; align-items: center; gap: 6px;">
+              ${mapPinIcon}
+              <span>${peerCount} Peer${peerCount > 1 ? 's' : ''} at this Location</span>
             </div>`
 
           // Show location info from first peer
           if (firstPeer.geoData) {
             html += `<div style="margin-bottom: 10px; padding: 8px; background: ${cardBg}; border-radius: 6px;">
-              <div style="font-size: 12px; color: ${textColor}; font-weight: 500; margin-bottom: 4px;">
-                🌍 ${firstPeer.geoData.city}, ${firstPeer.geoData.country}
+              <div style="font-size: 12px; color: ${textColor}; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                ${globeIcon}
+                <span>${firstPeer.geoData.city}, ${firstPeer.geoData.country}</span>
               </div>`
             if (firstPeer.geoData.organization) {
-              html += `<div style="font-size: 11px; color: ${secondaryText};">
-                🏢 ${firstPeer.geoData.organization}
+              html += `<div style="font-size: 11px; color: ${secondaryText}; display: flex; align-items: flex-start; gap: 6px;">
+                ${buildingIcon}
+                <span style="word-break: break-word; word-wrap: break-word; overflow-wrap: break-word; flex: 1; max-width: 100%;">${firstPeer.geoData.organization}</span>
               </div>`
             }
             html += `</div>`
@@ -326,8 +347,9 @@ const renderChart = (graphData) => {
                 </span>
                 <span style="color: ${statusColor}; font-weight: 500;">${statusText}</span>
               </div>
-              <div style="font-size: 10px; color: ${secondaryText}; font-family: monospace;">
-                ${peer.endpoint || 'No endpoint'}
+              <div style="font-size: 10px; color: ${secondaryText}; font-family: monospace; display: flex; align-items: flex-start; gap: 4px;">
+                ${signalIcon}
+                <span style="word-break: break-all; word-wrap: break-word; overflow-wrap: anywhere; flex: 1; max-width: 100%;">${peer.endpoint || 'No endpoint'}</span>
               </div>
             </div>`
           })
@@ -339,7 +361,14 @@ const renderChart = (graphData) => {
         const node = params.data.node
         if (!node) return params.name
 
-        let html = `<div style="padding: 12px; min-width: 200px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
+        // SVG Icons
+        const signalIcon = `<svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.857 15.355-15.857 21.213 0"/></svg>`
+        const globeIcon = `<svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+        const buildingIcon = `<svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>`
+        const cogIcon = `<svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`
+        const plugIcon = `<svg style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`
+
+        let html = `<div style="padding: 12px; min-width: 220px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);">
           <div style="font-weight: 600; font-size: 14px; margin-bottom: 8px; color: ${textColor}; border-bottom: 1px solid ${dividerColor}; padding-bottom: 6px;">
             ${node.name}
           </div>
@@ -350,18 +379,21 @@ const renderChart = (graphData) => {
           </div>`
 
         if (node.ip) {
-          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px; font-family: monospace;">
-            📡 ${node.ip}
+          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px; font-family: monospace; display: flex; align-items: center; gap: 4px;">
+            ${signalIcon}
+            <span>${node.ip}</span>
           </div>`
         }
 
         if (node.geoData) {
-          html += `<div style="font-size: 11px; color: ${textColor}; margin-bottom: 4px;">
-            🌍 ${node.geoData.city}, ${node.geoData.country}
+          html += `<div style="font-size: 11px; color: ${textColor}; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;">
+            ${globeIcon}
+            <span>${node.geoData.city}, ${node.geoData.country}</span>
           </div>`
           if (node.geoData.organization) {
-            html += `<div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px;">
-              🏢 ${node.geoData.organization}
+            html += `<div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 4px;">
+              ${buildingIcon}
+              <span style="word-break: break-word; word-wrap: break-word; overflow-wrap: break-word; flex: 1; max-width: 100%;">${node.geoData.organization}</span>
             </div>`
           }
         }
@@ -379,14 +411,16 @@ const renderChart = (graphData) => {
 
         if (node.type === 'interface') {
           const role = node.interface_role || node.interface_type || 'unknown'
-          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px;">
-            ⚙️ Role: <span style="font-weight: 500; color: ${textColor};">${role}</span>
+          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
+            ${cogIcon}
+            <span>Role: <span style="font-weight: 500; color: ${textColor};">${role}</span></span>
           </div>`
         }
 
         if (node.type === 'peer' && node.peer_type) {
-          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px;">
-            🔌 Type: <span style="font-weight: 500; color: ${textColor};">${node.peer_type}</span>
+          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
+            ${plugIcon}
+            <span>Type: <span style="font-weight: 500; color: ${textColor};">${node.peer_type}</span></span>
           </div>`
         }
 
