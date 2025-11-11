@@ -1,56 +1,81 @@
 <template>
   <div>
     <!-- Stats Overview -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-        <div class="flex items-start justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-orange-500 to-orange-600 text-white">
-              <FireIcon class="h-5 w-5" />
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <!-- Total Rules -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Rules</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.total || 0 }}</p>
             </div>
-            <div>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Active</p>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Rules</p>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                <FireIcon class="h-7 w-7 text-orange-600 dark:text-orange-400" />
+              </div>
             </div>
           </div>
-          <div class="text-right">
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ stats.active }}</p>
-          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">All firewall rules</p>
         </div>
+        <div class="h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
       </div>
 
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-        <div class="flex items-start justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-blue-500 to-blue-600 text-white">
-              <UsersIcon class="h-5 w-5" />
+      <!-- Active Rules -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Rules</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.active }}</p>
             </div>
-            <div>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Protected</p>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Users</p>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+              </div>
             </div>
           </div>
-          <div class="text-right">
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ stats.users }}</p>
-          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Currently active rules</p>
         </div>
+        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
       </div>
 
-      <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
-        <div class="flex items-start justify-between">
-          <div class="flex items-center space-x-3">
-            <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-gradient-to-br from-green-500 to-green-600 text-white">
-              <CheckCircleIcon class="h-5 w-5" />
+      <!-- Protected Users -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protected Users</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.users }}</p>
             </div>
-            <div>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Last</p>
-              <p class="text-sm font-medium text-gray-600 dark:text-gray-300 leading-tight">Sync</p>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                <UsersIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+              </div>
             </div>
           </div>
-          <div class="text-right">
-            <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ stats.lastSync || 'Never' }}</p>
-          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Users with firewall rules</p>
         </div>
+        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+      </div>
+
+      <!-- Last Sync -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Last Sync</p>
+              <p class="mt-3 text-2xl font-bold text-gray-900 dark:text-white">{{ stats.lastSync || 'Never' }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+                <ArrowPathIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Firewall rules synced</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
       </div>
     </div>
 
@@ -235,6 +260,7 @@ const filters = ref({
 })
 
 const stats = computed(() => ({
+  total: rules.value.length,
   active: rules.value.filter(r => r.is_active).length,
   users: new Set(rules.value.map(r => r.user_id)).size,
   lastSync: rules.value.length > 0 ? formatDate(rules.value[0].last_sync) : null
