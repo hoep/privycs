@@ -25,6 +25,32 @@
     <div class="mt-8">
       <h2 class="text-sm font-medium text-gray-900 mb-4">Aggregation Worker Status</h2>
 
+      <!-- Loading State -->
+      <div v-if="loading && !workerStatus" class="mb-6 rounded-lg border-2 border-gray-200 bg-gray-50 p-4">
+        <div class="animate-pulse flex items-center justify-between">
+          <div class="flex items-center">
+            <div class="h-10 w-10 rounded-full bg-gray-300"></div>
+            <div class="ml-4">
+              <div class="h-4 bg-gray-300 rounded w-48 mb-2"></div>
+              <div class="h-3 bg-gray-300 rounded w-64"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error State -->
+      <div v-if="!loading && !workerStatus" class="mb-6 rounded-lg border-2 border-red-200 bg-red-50 p-4">
+        <div class="flex items-center">
+          <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <div class="ml-3">
+            <p class="text-sm font-medium text-red-800">Failed to load worker status</p>
+            <p class="text-xs text-red-700 mt-1">Check if the gateway service is running and try refreshing.</p>
+          </div>
+        </div>
+      </div>
+
       <!-- Overall Health Card -->
       <div v-if="workerStatus" class="mb-6 rounded-lg border-2 p-4" :class="{
         'bg-green-50 border-green-200': workerStatus.overall_health === 'healthy',
@@ -111,7 +137,7 @@
       </div>
 
       <!-- Tier Status Cards -->
-      <div v-if="workerStatus && workerStatus.tier_statuses" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div v-if="workerStatus && workerStatus.tier_statuses && workerStatus.tier_statuses.length > 0" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div v-for="tier in workerStatus.tier_statuses" :key="tier.tier_name" class="bg-white overflow-hidden shadow rounded-lg">
           <div class="p-5">
             <div class="flex items-center">
@@ -171,7 +197,26 @@
         </div>
       </div>
 
-      <div v-if="completeness" class="bg-white shadow rounded-lg overflow-hidden">
+      <!-- Loading State -->
+      <div v-if="loading && !completeness" class="bg-white shadow rounded-lg p-8">
+        <div class="animate-pulse space-y-4">
+          <div class="h-4 bg-gray-300 rounded w-3/4"></div>
+          <div class="h-4 bg-gray-300 rounded w-1/2"></div>
+          <div class="h-4 bg-gray-300 rounded w-5/6"></div>
+        </div>
+      </div>
+
+      <!-- Error State -->
+      <div v-if="!loading && !completeness" class="bg-white shadow rounded-lg p-8">
+        <div class="flex items-center justify-center text-red-600">
+          <svg class="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span class="text-sm font-medium">Failed to load completeness analysis</span>
+        </div>
+      </div>
+
+      <div v-if="completeness && completeness.tables && completeness.tables.length > 0" class="bg-white shadow rounded-lg overflow-hidden">
         <table class="min-w-full divide-y divide-gray-300">
           <thead class="bg-gray-50">
             <tr>
@@ -219,7 +264,7 @@
                 <div class="text-gray-500">to {{ formatDate(table.last_data_point) }}</div>
               </td>
               <td class="whitespace-nowrap px-3 py-4 text-xs">
-                <span v-if="table.gaps.length === 0" class="text-green-600 font-medium">No gaps</span>
+                <span v-if="!table.gaps || table.gaps.length === 0" class="text-green-600 font-medium">No gaps</span>
                 <button v-else @click="showGaps(table)" class="text-red-600 hover:text-red-900 font-medium">
                   {{ table.gaps.length }} gap(s)
                 </button>
