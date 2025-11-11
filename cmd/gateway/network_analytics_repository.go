@@ -38,30 +38,31 @@ func NewNetworkAnalyticsRepository(getDB func() *sql.DB) *NetworkAnalyticsReposi
 }
 
 // selectNetworkMetricsTable selects the optimal table based on time range
-// Aligns with data retention policy:
-// - 1min: 7 days retention (raw data)
-// - 5min: 30 days retention (aggregated)
-// - hourly: 0-730 days retention depending on preset (aggregated)
+// Optimizes chart readability by using appropriate aggregation levels:
+// - 1min: 7 days retention (raw data, ~60 datapoints per hour)
+// - 5min: 30 days retention (aggregated, ~288 datapoints per day)
+// - hourly: 0-730 days retention (aggregated, ~168 datapoints per week)
+// - daily: long-term retention (aggregated, ~30 datapoints per month, ~365 per year)
 func (r *NetworkAnalyticsRepository) selectNetworkMetricsTable(from, to time.Time) string {
 	duration := to.Sub(from)
 
-	// Select table based on time range and data retention policy
+	// Select table based on time range for optimal chart readability
 	switch {
 	case duration <= 1*time.Hour:
-		// 1H: Use 1-minute raw data (within 7 days retention)
+		// 1H: Use 1-minute raw data (~60 datapoints)
 		return "network_metrics_1min"
 	case duration <= 24*time.Hour:
-		// 1D: Use 5-minute aggregated data (within 30 days retention)
+		// 1D: Use 5-minute aggregated data (~288 datapoints)
 		return "network_metrics_5min"
 	case duration <= 7*24*time.Hour:
-		// 1W: Use 5-minute aggregated data (within 30 days retention)
-		return "network_metrics_5min"
+		// 1W: Use hourly aggregated data (~168 datapoints)
+		return "network_metrics_hourly"
 	case duration <= 30*24*time.Hour:
-		// 1M: Use hourly aggregated data (within 365+ days retention if available)
-		return "network_metrics_hourly"
+		// 1M: Use daily aggregated data (~30 datapoints)
+		return "network_metrics_daily"
 	default:
-		// 1Y: Use hourly aggregated data (within 365-730 days retention if available)
-		return "network_metrics_hourly"
+		// 1Y: Use daily aggregated data (~365 datapoints)
+		return "network_metrics_daily"
 	}
 }
 
@@ -75,10 +76,10 @@ type NetworkMetricsSummary struct {
 	AvgBandwidthMbps  float64 `json:"avg_bandwidth_mbps"`
 	ActiveInterfaces  int     `json:"active_interfaces"`
 	NetworkEfficiency float64 `json:"network_efficiency"`
-	TableUsed         string  `json:"table_used"`       // Deprecated: use TableName
-	TableName         string  `json:"table_name"`       // Full table name (e.g., "network_metrics_1min")
-	TableType         string  `json:"table_type"`       // Aggregation level (raw, 1min, 5min, hourly)
-	Granularity       string  `json:"granularity"`      // Human-readable (e.g., "1 minute aggregation")
+	TableUsed         string  `json:"table_used"`  // Deprecated: use TableName
+	TableName         string  `json:"table_name"`  // Full table name (e.g., "network_metrics_1min")
+	TableType         string  `json:"table_type"`  // Aggregation level (raw, 1min, 5min, hourly)
+	Granularity       string  `json:"granularity"` // Human-readable (e.g., "1 minute aggregation")
 	RowsReturned      int     `json:"rows_returned"`
 	QueryTimeMs       int64   `json:"query_time_ms"`
 }

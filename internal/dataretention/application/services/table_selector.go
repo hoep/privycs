@@ -157,37 +157,44 @@ func (s *MetricsTableSelector) SelectOptimalTable(
 		return nil, fmt.Errorf("failed to get retention config: %w", err)
 	}
 
-	// For large time ranges, use lower resolution for better performance
-	if timeRange > 30*24*time.Hour {
-		// For month+ queries, try daily first
+	// OPTIMIZED FOR CHART READABILITY:
+	// - 1H: 1min (~60 datapoints)
+	// - 1D: 5min (~288 datapoints)
+	// - 1W: hourly (~168 datapoints)
+	// - 1M: daily (~30 datapoints)
+	// - 1Y: daily (~365 datapoints)
+
+	// For month+ queries (1M, 1Y), use daily aggregation for optimal chart readability
+	if timeRange >= 30*24*time.Hour {
+		// For 1M/1Y queries, use daily (30-365 datapoints)
 		if time.Since(startTime) <= config.GetRetentionDuration("daily") {
 			return &TableSelection{
 				TableName:   baseTableName + "_daily",
 				TableType:   TableTypeDaily,
 				Granularity: "daily",
 				Available:   true,
-				Reason:      fmt.Sprintf("optimized for very large time range (%s)", formatDuration(timeRange)),
+				Reason:      fmt.Sprintf("optimized for chart readability with very large time range (%s)", formatDuration(timeRange)),
 			}, nil
 		}
-		// Fall back to hourly if daily not available
+		// Fall back to hourly if daily not available (will be many datapoints but better than nothing)
 		if time.Since(startTime) <= config.GetRetentionDuration("hourly") {
 			return &TableSelection{
 				TableName:   baseTableName + "_hourly",
 				TableType:   TableTypeHourly,
 				Granularity: "hourly",
 				Available:   true,
-				Reason:      fmt.Sprintf("optimized for large time range (%s)", formatDuration(timeRange)),
+				Reason:      fmt.Sprintf("fallback for large time range (%s)", formatDuration(timeRange)),
 			}, nil
 		}
-	} else if timeRange > 7*24*time.Hour {
-		// For week+ queries, try hourly first
+	} else if timeRange >= 7*24*time.Hour {
+		// For 1W queries, use hourly (168 datapoints)
 		if time.Since(startTime) <= config.GetRetentionDuration("hourly") {
 			return &TableSelection{
 				TableName:   baseTableName + "_hourly",
 				TableType:   TableTypeHourly,
 				Granularity: "hourly",
 				Available:   true,
-				Reason:      fmt.Sprintf("optimized for large time range (%s)", formatDuration(timeRange)),
+				Reason:      fmt.Sprintf("optimized for weekly time range (%s)", formatDuration(timeRange)),
 			}, nil
 		}
 		// Fall back to 5min if hourly not available
@@ -197,18 +204,18 @@ func (s *MetricsTableSelector) SelectOptimalTable(
 				TableType:   TableType5Min,
 				Granularity: "5 minutes",
 				Available:   true,
-				Reason:      fmt.Sprintf("optimized for large time range (%s)", formatDuration(timeRange)),
+				Reason:      fmt.Sprintf("fallback for weekly time range (%s)", formatDuration(timeRange)),
 			}, nil
 		}
-	} else if timeRange > 24*time.Hour {
-		// For day+ queries, use 5min or 1min
+	} else if timeRange > 1*time.Hour {
+		// For 1D queries (and anything between 1H and 1W), use 5min aggregation
 		if time.Since(startTime) <= config.GetRetentionDuration("5min") {
 			return &TableSelection{
 				TableName:   baseTableName + "_5min",
 				TableType:   TableType5Min,
 				Granularity: "5 minutes",
 				Available:   true,
-				Reason:      fmt.Sprintf("optimized for medium time range (%s)", formatDuration(timeRange)),
+				Reason:      fmt.Sprintf("optimized for daily time range (%s)", formatDuration(timeRange)),
 			}, nil
 		}
 	}
