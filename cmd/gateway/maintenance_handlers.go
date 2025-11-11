@@ -108,26 +108,145 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 
 	startTime := time.Now()
 
-	// Determine which backfill function to call based on table name
-	var functionName string
+	// Execute backfill based on table name
+	var rowsAggregated int64
+	var err error
+
 	switch req.TableName {
 	case "network_metrics_daily":
-		functionName = "aggregate_all_metrics_to_daily_backfill"
+		// Run daily aggregation
+		_, err = db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+		if err == nil {
+			db.QueryRowContext(ctx, "SELECT COUNT(*) FROM network_metrics_daily WHERE time >= NOW() - INTERVAL '7 days'").Scan(&rowsAggregated)
+		}
+
 	case "network_metrics_hourly":
-		functionName = "aggregate_all_to_hourly" // Assuming this exists
+		// Run individual 5min→hourly aggregations (safer than aggregate_all)
+		// Use force functions if requested (no safety window)
+		var aggregationFuncs []string
+		if req.Force {
+			log.Println("[Maintenance] Running FORCE 5min→hourly aggregations (no safety window)")
+			aggregationFuncs = []string{
+				"aggregate_network_5min_to_hourly_force",
+				"aggregate_wireguard_5min_to_hourly_force",
+				"aggregate_system_5min_to_hourly_force",
+				"aggregate_peer_traffic_metrics_5min_to_hourly_force",
+				"aggregate_crowdsec_metrics_5min_to_hourly_force",
+				"aggregate_security_metrics_common_5min_to_hourly_force",
+				"aggregate_security_metrics_source_specific_5min_to_hourly_force",
+			}
+		} else {
+			log.Println("[Maintenance] Running 5min→hourly aggregations individually")
+			aggregationFuncs = []string{
+				"aggregate_network_5min_to_hourly",
+				"aggregate_wireguard_5min_to_hourly",
+				"aggregate_system_5min_to_hourly",
+				"aggregate_peer_traffic_metrics_5min_to_hourly",
+				"aggregate_crowdsec_metrics_5min_to_hourly",
+				"aggregate_security_metrics_common_5min_to_hourly",
+				"aggregate_security_metrics_source_specific_5min_to_hourly",
+			}
+		}
+
+		for _, funcName := range aggregationFuncs {
+			var rows int64
+			var startTime, endTime time.Time
+			var execTime float64
+
+			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
+				Scan(&rows, &startTime, &endTime, &execTime)
+
+			if queryErr != nil {
+				log.Printf("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
+				// Continue with other functions
+			} else {
+				log.Printf("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
+				rowsAggregated += rows
+			}
+		}
+
 	case "network_metrics_5min":
-		functionName = "aggregate_all_to_5min" // Assuming this exists
+		// Run individual 1min→5min aggregations (safer than aggregate_all)
+		log.Println("[Maintenance] Running 1min→5min aggregations individually")
+
+		aggregationFuncs := []string{
+			"aggregate_network_1min_to_5min",
+			"aggregate_wireguard_1min_to_5min",
+			"aggregate_system_1min_to_5min",
+			"aggregate_peer_traffic_metrics_1min_to_5min",
+			"aggregate_crowdsec_metrics_1min_to_5min",
+			"aggregate_security_metrics_common_1min_to_5min",
+			"aggregate_security_metrics_source_specific_1min_to_5min",
+		}
+
+		for _, funcName := range aggregationFuncs {
+			var rows int64
+			var startTime, endTime time.Time
+			var execTime float64
+
+			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
+				Scan(&rows, &startTime, &endTime, &execTime)
+
+			if queryErr != nil {
+				log.Printf("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
+				// Continue with other functions
+			} else {
+				log.Printf("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
+				rowsAggregated += rows
+			}
+		}
+
 	case "network_metrics_1min":
-		functionName = "aggregate_all_to_1min" // Assuming this exists
+		// Run individual timeseries→1min aggregations (safer than aggregate_all)
+		log.Println("[Maintenance] Running timeseries→1min aggregations individually")
+
+		aggregationFuncs := []string{
+			"aggregate_network_to_1min",
+			"aggregate_wireguard_to_1min",
+			"aggregate_system_to_1min",
+			"aggregate_peer_traffic_to_1min",
+			"aggregate_crowdsec_to_1min",
+			"aggregate_security_common_to_1min",
+			"aggregate_security_source_to_1min",
+		}
+
+		for _, funcName := range aggregationFuncs {
+			var rows int64
+			var startTime, endTime time.Time
+			var execTime float64
+
+			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
+				Scan(&rows, &startTime, &endTime, &execTime)
+
+			if queryErr != nil {
+				log.Printf("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
+				// Continue with other functions
+			} else {
+				log.Printf("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
+				rowsAggregated += rows
+			}
+		}
+
 	case "all":
-		functionName = "backfill_all_daily_aggregations"
+		// Run all aggregations sequentially
+		log.Println("[Maintenance] Running full backfill: timeseries→1min→5min→hourly→daily")
+		_, err = db.ExecContext(ctx, "SELECT aggregate_all_to_1min()")
+		if err == nil {
+			_, err = db.ExecContext(ctx, "SELECT aggregate_all_1min_to_5min()")
+		}
+		if err == nil {
+			_, err = db.ExecContext(ctx, "SELECT aggregate_all_5min_to_hourly()")
+		}
+		if err == nil {
+			_, err = db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
+		}
+
 	default:
 		http.Error(w, "Unsupported table for backfill", http.StatusBadRequest)
 		return
 	}
 
-	// Execute backfill function
-	_, err := db.ExecContext(ctx, fmt.Sprintf("SELECT %s()", functionName))
+	executionTime := time.Since(startTime)
 
 	response := BackfillResponse{
 		TableName: req.TableName,
@@ -142,15 +261,86 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 		response.Message = "Backfill operation failed"
 		w.WriteHeader(http.StatusInternalServerError)
 	} else {
-		executionTime := time.Since(startTime)
+		log.Printf("[Maintenance] Backfill completed for %s: %d rows in %.2fs", req.TableName, rowsAggregated, executionTime.Seconds())
 		response.Success = true
 		response.ExecutionTimeMs = float64(executionTime.Milliseconds())
-		response.Message = fmt.Sprintf("Backfill completed successfully in %.2fs", executionTime.Seconds())
+		response.RowsAggregated = rowsAggregated
+		response.Message = fmt.Sprintf("Backfill completed successfully: %d rows aggregated in %.2fs", rowsAggregated, executionTime.Seconds())
+	}
 
-		// Get rows aggregated (approximate)
-		var count int64
-		db.QueryRowContext(ctx, fmt.Sprintf("SELECT COUNT(*) FROM %s WHERE time >= $1 AND time <= $2", req.TableName), req.StartDate, req.EndDate).Scan(&count)
-		response.RowsAggregated = count
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+}
+
+// HandleBackfillGap backfills a specific gap in aggregation data
+func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req GapBackfillRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	// Validate request
+	if req.TableName == "" {
+		http.Error(w, "table_name is required", http.StatusBadRequest)
+		return
+	}
+	if req.StartTime.IsZero() || req.EndTime.IsZero() {
+		http.Error(w, "start_time and end_time are required", http.StatusBadRequest)
+		return
+	}
+	if req.EndTime.Before(req.StartTime) {
+		http.Error(w, "end_time must be after start_time", http.StatusBadRequest)
+		return
+	}
+
+	ctx := context.Background()
+	db := g.dbManager.GetDB()
+
+	startTime := time.Now()
+
+	// Determine the gap backfill function to call
+	funcName := fmt.Sprintf("backfill_gap_%s", req.TableName)
+
+	var rowsAggregated int64
+	var execTimeMs float64
+
+	log.Printf("[Maintenance] Gap backfill for %s: %s to %s using %s",
+		req.TableName, req.StartTime.Format(time.RFC3339), req.EndTime.Format(time.RFC3339), funcName)
+
+	// Call the gap backfill function
+	err := db.QueryRowContext(ctx,
+		fmt.Sprintf("SELECT * FROM %s($1, $2)", funcName),
+		req.StartTime, req.EndTime,
+	).Scan(&rowsAggregated, &execTimeMs)
+
+	executionTime := time.Since(startTime)
+
+	response := BackfillResponse{
+		TableName:       req.TableName,
+		StartDate:       req.StartTime,
+		EndDate:         req.EndTime,
+		RowsAggregated:  rowsAggregated,
+		ExecutionTimeMs: execTimeMs,
+	}
+
+	if err != nil {
+		log.Printf("[Maintenance] Gap backfill failed for %s: %v", req.TableName, err)
+		response.Success = false
+		response.Error = err.Error()
+		response.Message = fmt.Sprintf("Gap backfill failed: %s", err.Error())
+		w.WriteHeader(http.StatusInternalServerError)
+	} else {
+		log.Printf("[Maintenance] Gap backfill completed for %s: %d rows in %.2fs",
+			req.TableName, rowsAggregated, executionTime.Seconds())
+		response.Success = true
+		response.Message = fmt.Sprintf("Gap backfilled successfully: %d rows aggregated in %.2fms",
+			rowsAggregated, execTimeMs)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

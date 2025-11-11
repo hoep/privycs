@@ -505,14 +505,14 @@ const navigationItems = computed(() => [
     icon: ChartBarIcon,
   },
   {
-    name: 'Documentation',
-    to: '/documentation',
-    icon: DocumentTextIcon,
-  },
-  {
     name: 'Maintenance',
     to: '/maintenance',
     icon: WrenchScrewdriverIcon,
+  },
+  {
+    name: 'Documentation',
+    to: '/documentation',
+    icon: DocumentTextIcon,
   },
 ])
 

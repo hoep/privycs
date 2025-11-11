@@ -51,17 +51,28 @@ type TableCompletenessInfo struct {
 }
 
 type DataGap struct {
-	StartTime     time.Time `json:"start_time"`
-	EndTime       time.Time `json:"end_time"`
-	MissingPoints int       `json:"missing_points"`
-	Duration      string    `json:"duration"`
+	StartTime        time.Time `json:"start_time"`
+	EndTime          time.Time `json:"end_time"`
+	MissingPoints    int       `json:"missing_points"`
+	Duration         string    `json:"duration"`
+	HasSourceData    bool      `json:"has_source_data"`     // True if raw data exists in source table
+	SourceDataPoints int       `json:"source_data_points"`  // Number of data points in source table during gap
+	IsBackfillable   bool      `json:"is_backfillable"`     // True if gap can be backfilled (has source data)
+	GapReason        string    `json:"gap_reason"`          // "no_source_data", "aggregation_failed", "unknown"
 }
 
 type BackfillRequest struct {
 	TableName string    `json:"table_name"`
-	StartDate time.Time `json:"start_date"`
-	EndDate   time.Time `json:"end_date"`
-	Force     bool      `json:"force"` // Force re-aggregation of existing data
+	StartDate time.Time `json:"start_date"` // Used for general backfill
+	EndDate   time.Time `json:"end_date"`   // Used for general backfill
+	Force     bool      `json:"force"`      // Force re-aggregation of existing data
+}
+
+// GapBackfillRequest for backfilling a specific gap
+type GapBackfillRequest struct {
+	TableName string    `json:"table_name"`
+	StartTime time.Time `json:"start_time"`
+	EndTime   time.Time `json:"end_time"`
 }
 
 type BackfillResponse struct {

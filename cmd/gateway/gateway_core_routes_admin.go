@@ -251,4 +251,10 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleBackfillAggregations))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/aggregations/gaps/backfill",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleBackfillGap))))).Methods("POST", "OPTIONS")
 }

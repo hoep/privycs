@@ -64,3 +64,29 @@ export const triggerBackfill = async (tableName, startDate = null, endDate = nul
     throw error
   }
 }
+
+/**
+ * Trigger a gap-specific backfill operation for a specific time range
+ * @param {string} tableName - Name of the table to backfill
+ * @param {string} startTime - ISO 8601 timestamp for gap start
+ * @param {string} endTime - ISO 8601 timestamp for gap end
+ * @returns {Promise<Object>} Backfill result object
+ */
+export const triggerGapBackfill = async (tableName, startTime, endTime) => {
+  try {
+    const payload = {
+      table_name: tableName,
+      start_time: startTime,
+      end_time: endTime
+    }
+
+    const response = await apiRequest('/api/v1/maintenance/aggregations/gaps/backfill', {
+      method: 'POST',
+      data: payload
+    })
+    return response
+  } catch (error) {
+    console.error('Error triggering gap backfill:', error)
+    throw error
+  }
+}
