@@ -232,4 +232,23 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycsNetwork))))).Methods("POST", "OPTIONS")
+
+	// Maintenance API endpoints (admin only)
+	router.HandleFunc("/api/v1/maintenance/workers/status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleGetWorkerStatus))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/aggregations/completeness",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleGetAggregationCompleteness))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/maintenance/aggregations/backfill",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleBackfillAggregations))))).Methods("POST", "OPTIONS")
 }

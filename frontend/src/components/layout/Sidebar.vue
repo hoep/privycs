@@ -167,6 +167,7 @@ import {
   BellIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
+  WrenchScrewdriverIcon,
   GlobeAltIcon,
   Bars3Icon,
   ChevronLeftIcon,
@@ -507,6 +508,11 @@ const navigationItems = computed(() => [
     name: 'Documentation',
     to: '/documentation',
     icon: DocumentTextIcon,
+  },
+  {
+    name: 'Maintenance',
+    to: '/maintenance',
+    icon: WrenchScrewdriverIcon,
   },
 ])
 

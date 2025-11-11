@@ -334,6 +334,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Documentation'
     }
   },
+  // Maintenance (System & Worker Management)
+  {
+    path: '/maintenance',
+    name: 'Maintenance',
+    component: () => import('@/views/maintenance/MaintenanceView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Maintenance'
+    }
+  },
   // Settings (Unified Settings)
   {
     path: '/settings',
