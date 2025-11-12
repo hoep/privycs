@@ -1,26 +1,68 @@
 <template>
   <div class="space-y-8">
-    <!-- Time Range Selector with Auto-Refresh -->
+    <!-- Agent Selector & Time Range -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <!-- Time Range Buttons -->
-      <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
-        <button
-          v-for="option in timeRangeOptions"
-          :key="option.value"
-          @click="timeRange = option.value; loadMetrics()"
-          :class="[
-            timeRange === option.value
-              ? 'bg-red-600 text-white font-semibold'
-              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
-            'px-2.5 py-1.5 text-xs rounded-md transition-all'
-          ]"
-        >
-          {{ option.label }}
-        </button>
+      <!-- Agent Selector (LEFT) -->
+      <div class="flex items-center gap-3">
+        <label class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+          Agent:
+        </label>
+        <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
+          <div class="relative min-w-[200px]">
+            <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
+                {{ localSelectedAgent === 'all' ? 'All Agents' : (agents.find(a => a.id === localSelectedAgent)?.hostname || localSelectedAgent) }}
+              </span>
+              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+              </span>
+            </ListboxButton>
+            <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                <!-- All Agents Option -->
+                <ListboxOption v-slot="{ active, selected }" :value="'all'" as="template">
+                  <li :class="[active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">All Agents</span>
+                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-600">
+                      <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  </li>
+                </ListboxOption>
+                <!-- Individual Agents -->
+                <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
+                  <li :class="[active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.hostname || agent.id }}</span>
+                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-600">
+                      <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                    </span>
+                  </li>
+                </ListboxOption>
+              </ListboxOptions>
+            </transition>
+          </div>
+        </Listbox>
       </div>
 
-      <!-- Auto-Refresh Controls & Adaptive Badge -->
+      <!-- Time Range Selector & Controls (RIGHT) -->
       <div class="flex items-center gap-4">
+        <!-- Time Range Buttons -->
+        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+          <button
+            v-for="option in timeRangeOptions"
+            :key="option.value"
+            @click="timeRange = option.value; loadMetrics()"
+            :class="[
+              timeRange === option.value
+                ? 'bg-red-600 text-white font-semibold'
+                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+              'px-2.5 py-1.5 text-xs rounded-md transition-all'
+            ]"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+
+        <!-- Refresh Button -->
         <button
           @click="loadMetrics()"
           :disabled="isLoading"
@@ -39,29 +81,6 @@
             ]"
           />
         </button>
-
-        <div class="flex items-center gap-2 text-sm">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              v-model="autoRefreshEnabled"
-              @change="toggleAutoRefresh"
-              class="rounded border-gray-300 dark:border-gray-600 text-red-600 focus:ring-red-500"
-            />
-            <span class="text-gray-600 dark:text-gray-400 text-xs">Auto-refresh</span>
-          </label>
-          <select
-            v-if="autoRefreshEnabled"
-            v-model="autoRefreshInterval"
-            @change="updateAutoRefresh"
-            class="text-xs rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
-          >
-            <option :value="10">10s</option>
-            <option :value="30">30s</option>
-            <option :value="60">1m</option>
-            <option :value="300">5m</option>
-          </select>
-        </div>
 
         <!-- Adaptive Table Badge -->
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
@@ -166,36 +185,61 @@
         </div>
       </div>
 
-      <div v-if="!isLoading && peersData && peersData.length > 0" class="overflow-x-auto">
+      <div v-if="!isLoading && sortedPeers && sortedPeers.length > 0" class="overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
           <thead class="bg-gray-50 dark:bg-gray-900/50">
             <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Peer Name
+              <th @click="toggleSort('name')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <div class="flex items-center space-x-1">
+                  <span class="text-xs">Peer Name</span>
+                  <ChevronUpIcon v-if="sortColumn === 'name' && sortDirection === 'asc'" class="h-3 w-3" />
+                  <ChevronDownIcon v-else-if="sortColumn === 'name' && sortDirection === 'desc'" class="h-3 w-3" />
+                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
+                </div>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Endpoint
+              <th @click="toggleSort('endpoint')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <div class="flex items-center space-x-1">
+                  <span class="text-xs">Endpoint</span>
+                  <ChevronUpIcon v-if="sortColumn === 'endpoint' && sortDirection === 'asc'" class="h-3 w-3" />
+                  <ChevronDownIcon v-else-if="sortColumn === 'endpoint' && sortDirection === 'desc'" class="h-3 w-3" />
+                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
+                </div>
               </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Total Traffic
+              <th @click="toggleSort('traffic')" class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <div class="flex items-center justify-end space-x-1">
+                  <span class="text-xs">Total Traffic</span>
+                  <ChevronUpIcon v-if="sortColumn === 'traffic' && sortDirection === 'asc'" class="h-3 w-3" />
+                  <ChevronDownIcon v-else-if="sortColumn === 'traffic' && sortDirection === 'desc'" class="h-3 w-3" />
+                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
+                </div>
               </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                RX / TX
+              <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                <span class="text-xs">RX / TX</span>
               </th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Avg Latency
+              <th @click="toggleSort('latency')" class="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <div class="flex items-center justify-end space-x-1">
+                  <span class="text-xs">Avg Latency</span>
+                  <ChevronUpIcon v-if="sortColumn === 'latency' && sortDirection === 'asc'" class="h-3 w-3" />
+                  <ChevronDownIcon v-else-if="sortColumn === 'latency' && sortDirection === 'desc'" class="h-3 w-3" />
+                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
+                </div>
               </th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Status
+              <th @click="toggleSort('status')" class="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <div class="flex items-center space-x-1">
+                  <span class="text-xs">Status</span>
+                  <ChevronUpIcon v-if="sortColumn === 'status' && sortDirection === 'asc'" class="h-3 w-3" />
+                  <ChevronDownIcon v-else-if="sortColumn === 'status' && sortDirection === 'desc'" class="h-3 w-3" />
+                  <ChevronUpDownIcon v-else class="h-3 w-3 opacity-30" />
+                </div>
               </th>
             </tr>
           </thead>
           <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-            <tr v-for="peer in peersData" :key="peer.peer_public_key" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+            <tr v-for="peer in sortedPeers" :key="peer.peer_public_key" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
               <!-- Peer Name with Avatar -->
-              <td class="px-6 py-4 whitespace-nowrap">
+              <td class="px-4 py-3 whitespace-nowrap">
                 <div class="flex items-center space-x-3">
-                  <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
+                  <PeerAvatar :peer-type="peer.peer_type || 'other'" size="sm" />
                   <div>
                     <div class="text-sm font-medium text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</div>
                     <div class="text-xs text-gray-500 dark:text-gray-400 font-mono">{{ peer.peer_public_key.substring(0, 16) }}...</div>
@@ -203,39 +247,39 @@
                 </div>
               </td>
               <!-- Endpoint with Flag -->
-              <td class="px-6 py-4 whitespace-nowrap">
+              <td class="px-4 py-3 whitespace-nowrap">
                 <div v-if="peer.endpoint" class="flex items-center space-x-2">
                   <FlagIcon
                     v-if="geolocationAvailable && getGeoData(peer.endpoint)"
                     :country-code="getGeoData(peer.endpoint)?.country_code"
                     :show-tooltip="false"
-                    size="lg"
+                    size="sm"
                   />
-                  <code class="text-sm font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
+                  <code class="text-xs font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
                 </div>
-                <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
+                <div v-else class="text-xs text-gray-500 dark:text-gray-400">N/A</div>
               </td>
               <!-- Total Traffic -->
-              <td class="px-6 py-4 whitespace-nowrap text-right">
+              <td class="px-4 py-3 whitespace-nowrap text-right">
                 <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
                   {{ formatBytes(peer.total_traffic_bytes) }}
                 </span>
               </td>
               <!-- RX / TX -->
-              <td class="px-6 py-4 whitespace-nowrap text-right">
+              <td class="px-4 py-3 whitespace-nowrap text-right">
                 <div class="text-sm text-gray-900 dark:text-white tabular-nums">
-                  <div class="text-green-600 dark:text-green-400">↓ {{ formatBytes(peer.total_rx_bytes) }}</div>
-                  <div class="text-blue-600 dark:text-blue-400">↑ {{ formatBytes(peer.total_tx_bytes) }}</div>
+                  <div class="text-green-600 dark:text-green-400 text-xs">↓ {{ formatBytes(peer.total_rx_bytes) }}</div>
+                  <div class="text-blue-600 dark:text-blue-400 text-xs">↑ {{ formatBytes(peer.total_tx_bytes) }}</div>
                 </div>
               </td>
               <!-- Avg Latency -->
-              <td class="px-6 py-4 whitespace-nowrap text-right">
+              <td class="px-4 py-3 whitespace-nowrap text-right">
                 <span class="text-sm text-gray-900 dark:text-white tabular-nums">
                   {{ peer.avg_latency_ms?.toFixed(1) || '0.0' }} ms
                 </span>
               </td>
               <!-- Status -->
-              <td class="px-6 py-4 whitespace-nowrap">
+              <td class="px-4 py-3 whitespace-nowrap">
                 <span :class="[
                   'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
                   peer.is_connected
@@ -258,9 +302,9 @@
       </div>
 
       <!-- Bottom Info -->
-      <div v-if="peersData && peersData.length > 0" class="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+      <div v-if="sortedPeers && sortedPeers.length > 0" class="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
         <div class="text-sm text-gray-500 dark:text-gray-400">
-          Showing {{ peersData.length }} peer(s) for selected time range
+          Showing {{ sortedPeers.length }} peer(s) for selected time range
         </div>
       </div>
     </div>
@@ -274,8 +318,13 @@ import {
   UsersIcon,
   ClockIcon,
   CheckCircleIcon,
-  ArrowPathIcon
+  ArrowPathIcon,
+  ChevronUpDownIcon,
+  CheckIcon,
+  ChevronUpIcon,
+  ChevronDownIcon
 } from '@heroicons/vue/24/outline'
+import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
@@ -289,6 +338,10 @@ const props = defineProps({
   }
 })
 
+// Agent state
+const agents = ref([])
+const localSelectedAgent = ref(props.agentId || null)
+
 // State
 const timeRange = ref('1h')
 const isLoading = ref(false)
@@ -296,6 +349,10 @@ const metricsData = ref(null)
 const trafficData = ref(null)
 const peersData = ref(null)
 const adaptiveMetadata = ref(null)
+
+// Sorting state
+const sortColumn = ref('traffic') // Default sort by traffic
+const sortDirection = ref('desc') // desc = highest first
 
 // Auto-refresh state
 const autoRefreshEnabled = ref(false)
@@ -344,16 +401,90 @@ function formatBytes(bytes) {
 const geolocationData = ref(new Map())
 const geolocationAvailable = ref(false)
 
+// Computed sorted peers
+const sortedPeers = computed(() => {
+  if (!peersData.value || peersData.value.length === 0) {
+    return []
+  }
+
+  const sorted = [...peersData.value].sort((a, b) => {
+    let aVal, bVal
+
+    switch (sortColumn.value) {
+      case 'name':
+        aVal = a.peer_name || 'Unnamed Peer'
+        bVal = b.peer_name || 'Unnamed Peer'
+        break
+      case 'endpoint':
+        aVal = a.endpoint || ''
+        bVal = b.endpoint || ''
+        break
+      case 'traffic':
+        aVal = a.total_traffic_bytes || 0
+        bVal = b.total_traffic_bytes || 0
+        break
+      case 'rx':
+        aVal = a.total_rx_bytes || 0
+        bVal = b.total_rx_bytes || 0
+        break
+      case 'tx':
+        aVal = a.total_tx_bytes || 0
+        bVal = b.total_tx_bytes || 0
+        break
+      case 'latency':
+        aVal = a.avg_latency_ms || 0
+        bVal = b.avg_latency_ms || 0
+        break
+      case 'status':
+        aVal = a.is_connected ? 1 : 0
+        bVal = b.is_connected ? 1 : 0
+        break
+      default:
+        aVal = a.total_traffic_bytes || 0
+        bVal = b.total_traffic_bytes || 0
+    }
+
+    // String comparison
+    if (typeof aVal === 'string') {
+      return sortDirection.value === 'asc'
+        ? aVal.localeCompare(bVal)
+        : bVal.localeCompare(aVal)
+    }
+
+    // Numeric comparison
+    return sortDirection.value === 'asc' ? aVal - bVal : bVal - aVal
+  })
+
+  return sorted
+})
+
+// Toggle sort column
+function toggleSort(column) {
+  if (sortColumn.value === column) {
+    // Toggle direction
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    // New column, default to descending
+    sortColumn.value = column
+    sortDirection.value = 'desc'
+  }
+}
+
 // Load metrics data
 async function loadMetrics() {
-  if (!props.agentId) return
+  const agentId = localSelectedAgent.value || props.agentId
+  if (!agentId || agentId === 'all') {
+    // TODO: Handle "All Agents" aggregation
+    console.log('All Agents view not yet implemented')
+    return
+  }
 
   isLoading.value = true
   try {
     const [metrics, traffic, peers] = await Promise.all([
-      getVpnMetrics(props.agentId, timeRange.value, false),
-      getVpnTraffic(props.agentId, timeRange.value, false),
-      getVpnPeers(props.agentId, timeRange.value, false)
+      getVpnMetrics(agentId, timeRange.value, false),
+      getVpnTraffic(agentId, timeRange.value, false),
+      getVpnPeers(agentId, timeRange.value, false)
     ])
 
     metricsData.value = metrics
@@ -364,8 +495,11 @@ async function loadMetrics() {
     adaptiveMetadata.value = {
       table_used: metrics?.table_used,
       query_time_ms: metrics?.query_time_ms,
-      rows_returned: peers?.length || 0
+      rows_returned: metrics?.rows_returned || 0
     }
+
+    console.log('[VPN Analytics] Adaptive metadata:', adaptiveMetadata.value)
+    console.log('[VPN Analytics] Loaded peers:', peers?.length, 'peers')
 
     // Load geolocation data for peers
     if (peers && peers.length > 0) {
@@ -381,34 +515,65 @@ async function loadMetrics() {
 // Load geolocation data for peer endpoints
 async function loadGeolocationData(peers) {
   try {
-    const endpoints = peers
-      .map(peer => peer.endpoint)
-      .filter(ep => ep && ep.length > 0)
+    // Extract IPs from endpoints (remove ports)
+    const ips = peers
+      .map(peer => {
+        if (!peer.endpoint) return null
 
-    if (endpoints.length === 0) return
+        let endpoint = peer.endpoint
+        // Check if it's IPv6 with brackets [IPv6]:port
+        if (endpoint.startsWith('[')) {
+          const match = endpoint.match(/^\[([^\]]+)\]/)
+          return match ? match[1] : null
+        }
+        // IPv4: split at last colon to remove port
+        const lastColon = endpoint.lastIndexOf(':')
+        return lastColon !== -1 ? endpoint.substring(0, lastColon) : endpoint
+      })
+      .filter(ip => ip && ip.length > 0)
 
-    const response = await apiRequest('/api/v1/peers/geo', {
+    console.log('[VPN Analytics] IPs to geolocate:', ips)
+
+    if (ips.length === 0) {
+      console.log('[VPN Analytics] No IPs to geolocate')
+      return
+    }
+
+    const response = await apiRequest('/api/v1/geolocation/batch-lookup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoints })
+      body: JSON.stringify({ ips })
     })
 
+    console.log('[VPN Analytics] Geolocation API response:', response)
+
+    if (!response.success || !response.results) {
+      console.error('[VPN Analytics] Invalid geolocation response:', response)
+      geolocationAvailable.value = false
+      return
+    }
+
     const results = new Map()
-    Object.entries(response).forEach(([ip, data]) => {
+    Object.entries(response.results).forEach(([ip, data]) => {
+      console.log('[VPN Analytics] Geolocation data for', ip, ':', data)
       results.set(ip, data)
     })
 
     geolocationData.value = results
     geolocationAvailable.value = true
+    console.log('[VPN Analytics] Geolocation data loaded:', results.size, 'entries')
   } catch (error) {
-    console.error('Failed to load geolocation data:', error)
+    console.error('[VPN Analytics] Failed to load geolocation data:', error)
     geolocationAvailable.value = false
   }
 }
 
 // Get geolocation data for an endpoint
 const getGeoData = (endpoint) => {
-  if (!endpoint || !geolocationAvailable.value) return null
+  if (!endpoint || !geolocationAvailable.value) {
+    console.log('[VPN Analytics] getGeoData called with:', endpoint, 'available:', geolocationAvailable.value)
+    return null
+  }
 
   // Extract IP from endpoint
   // Format: "IP:port" for IPv4 or "[IPv6]:port" for IPv6
@@ -429,7 +594,31 @@ const getGeoData = (endpoint) => {
     }
   }
 
-  return geolocationData.value.get(ip) || null
+  const geoData = geolocationData.value.get(ip)
+  console.log('[VPN Analytics] getGeoData for endpoint:', endpoint, '→ IP:', ip, '→ data:', geoData)
+  return geoData || null
+}
+
+// Load agents list
+async function loadAgents() {
+  try {
+    const data = await apiRequest('/api/v1/agents')
+    agents.value = data || []
+
+    // Auto-select first agent if none selected
+    if (!localSelectedAgent.value && agents.value.length > 0) {
+      localSelectedAgent.value = agents.value[0].id
+    }
+  } catch (error) {
+    console.error('Failed to load agents:', error)
+    agents.value = []
+  }
+}
+
+// Handle agent selection change
+function handleAgentChange(newAgentId) {
+  localSelectedAgent.value = newAgentId
+  loadMetrics()
 }
 
 // Auto-refresh functions
@@ -468,7 +657,11 @@ watch(timeRange, () => {
 })
 
 // Initialize on mount
-onMounted(() => {
+onMounted(async () => {
+  // Load agents first
+  await loadAgents()
+
+  // Then load metrics
   loadMetrics()
 
   // Restore auto-refresh settings from localStorage

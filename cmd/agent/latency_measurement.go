@@ -89,45 +89,70 @@ func (c *WSMetricsCollector) parseLatencyFromOutput(output string) float64 {
 	return 0
 }
 
-// collectPeerLatency pings a peer's IP to measure latency
-func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
+// collectPeerLatencyWithEndpoint pings router gateway behind VPN tunnel or client allowed IP
+func (c *WSMetricsCollector) collectPeerLatencyWithEndpoint(allowedIPs, endpoint string) float64 {
 	if allowedIPs == "" || allowedIPs == "(none)" {
 		return 0.0
 	}
 
-	// Extract first IP from allowed IPs
 	ips := strings.Split(allowedIPs, ",")
 	for _, ip := range ips {
 		ip = strings.TrimSpace(ip)
-		var targetIP string
-
-		if strings.Contains(ip, "/32") {
-			// Single host IP - use directly
-			targetIP = strings.Split(ip, "/")[0]
-		} else if strings.Contains(ip, "/24") {
-			// Network range - ping gateway (.1)
-			networkIP := strings.Split(ip, "/")[0]
-			if strings.HasSuffix(networkIP, ".0") {
-				targetIP = strings.TrimSuffix(networkIP, ".0") + ".1"
-			}
-		}
-
-		if targetIP != "" {
-			return c.pingIP(targetIP)
+		if latency := c.pingAllowedIP(ip); latency > 0 {
+			return latency
 		}
 	}
-
 	return 0.0
+}
+
+// pingAllowedIP determines ping target based on IP type and pings it
+func (c *WSMetricsCollector) pingAllowedIP(ip string) float64 {
+	if strings.Contains(ip, "/32") || strings.Contains(ip, "/128") {
+		return c.pingClientPeer(ip)
+	}
+	if strings.Contains(ip, "/24") || strings.Contains(ip, "/16") {
+		return c.pingRouterGateway(ip)
+	}
+	return 0.0
+}
+
+// pingClientPeer pings single host IP directly through VPN tunnel
+func (c *WSMetricsCollector) pingClientPeer(ip string) float64 {
+	targetIP := strings.Split(ip, "/")[0]
+	return c.pingIP(targetIP)
+}
+
+// pingRouterGateway discovers and pings gateway behind VPN tunnel
+func (c *WSMetricsCollector) pingRouterGateway(ip string) float64 {
+	networkIP := strings.Split(ip, "/")[0]
+	if !strings.HasSuffix(networkIP, ".0") {
+		return 0.0
+	}
+
+	baseIP := strings.TrimSuffix(networkIP, ".0")
+	candidates := []string{baseIP + ".254", baseIP + ".1"}
+
+	for _, candidate := range candidates {
+		if latency := c.pingIP(candidate); latency > 0 {
+			return latency
+		}
+	}
+	return 0.0
+}
+
+// collectPeerLatency pings a peer's IP to measure latency (legacy function - kept for compatibility)
+func (c *WSMetricsCollector) collectPeerLatency(allowedIPs string) float64 {
+	return c.collectPeerLatencyWithEndpoint(allowedIPs, "")
 }
 
 // pingIP pings an IP address and returns latency in milliseconds
 func (c *WSMetricsCollector) pingIP(ip string) float64 {
-	// Use context with 200ms timeout for fast latency checks
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	// Use context with 2s timeout to allow for VPN tunnel pings
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	// Reduced timeout from 2s to 200ms (-W 1 = 1 second max, but context kills it at 200ms)
-	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "1", ip)
+	// 2 second timeout to allow pings through VPN tunnels which may have higher latency
+	cmd := exec.CommandContext(ctx, "ping", "-c", "1", "-W", "2", ip)
 	output, err := cmd.Output()
 	if err != nil {
 		return 0.0

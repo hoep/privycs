@@ -207,10 +207,10 @@ func (c *WSMetricsCollector) createInterfaceMetricFromCache(iface WireGuardInter
 			// Launch parallel latency collection for active peers
 			if peer.AllowedIPs != "" && peer.AllowedIPs != "(none)" {
 				activeCount++
-				go func(idx int, allowedIPs string) {
-					latency := c.collectPeerLatency(allowedIPs)
+				go func(idx int, allowedIPs, endpoint string) {
+					latency := c.collectPeerLatencyWithEndpoint(allowedIPs, endpoint)
 					latencyChan <- latencyResult{index: idx, latency: latency}
-				}(i, peer.AllowedIPs)
+				}(i, peer.AllowedIPs, peer.PeerEndpoint)
 			}
 		} else {
 			peer.Status = "inactive"
@@ -227,7 +227,7 @@ func (c *WSMetricsCollector) createInterfaceMetricFromCache(iface WireGuardInter
 
 	// Collect all latency results with timeout
 	latencyMap := make(map[int]float64)
-	timeout := time.After(500 * time.Millisecond) // Max 500ms total wait for all pings
+	timeout := time.After(3 * time.Second) // Max 3s total wait for all parallel pings through VPN tunnel
 	for i := 0; i < activeCount; i++ {
 		select {
 		case result := <-latencyChan:
