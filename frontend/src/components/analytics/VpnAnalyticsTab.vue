@@ -110,14 +110,14 @@
         <div class="h-1 bg-gradient-to-r from-cyan-500 to-cyan-600"></div>
       </div>
 
-      <!-- Avg Connected Peers -->
+      <!-- Avg WG Bandwidth -->
       <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
         <div class="p-6 h-[150px] flex flex-col justify-between">
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg Connected Peers</p>
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg WG Bandwidth</p>
               <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ aggregatedMetrics.avg_connected_peers.toFixed(1) }}
+                {{ formatBandwidth(aggregatedMetrics.avg_bandwidth_bytes_per_sec) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -126,7 +126,7 @@
               </div>
             </div>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active connections</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Average throughput</p>
         </div>
         <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
       </div>
@@ -374,15 +374,20 @@ const aggregatedMetrics = computed(() => {
   if (!metricsData.value) {
     return {
       total_vpn_traffic_bytes: 0,
-      avg_connected_peers: 0,
+      avg_bandwidth_bytes_per_sec: 0,
       avg_latency_ms: 0,
       connection_stability: 0
     }
   }
 
+  // Calculate average bandwidth from total traffic and time range
+  const totalBytes = (metricsData.value.total_rx_bytes || 0) + (metricsData.value.total_tx_bytes || 0)
+  const timeRangeSeconds = getTimeRangeSeconds(timeRange.value)
+  const avgBandwidth = timeRangeSeconds > 0 ? totalBytes / timeRangeSeconds : 0
+
   return {
     total_vpn_traffic_bytes: metricsData.value.total_vpn_traffic_bytes || 0,
-    avg_connected_peers: metricsData.value.avg_connected_peers || 0,
+    avg_bandwidth_bytes_per_sec: avgBandwidth,
     avg_latency_ms: metricsData.value.avg_latency_ms || 0,
     connection_stability: metricsData.value.connection_stability || 0
   }
@@ -395,6 +400,29 @@ function formatBytes(bytes) {
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i]
+}
+
+// Format bandwidth (bytes per second)
+function formatBandwidth(bytesPerSec) {
+  if (bytesPerSec === 0) return '0 B/s'
+  const k = 1024
+  const sizes = ['B/s', 'KB/s', 'MB/s', 'GB/s']
+  const i = Math.floor(Math.log(bytesPerSec) / Math.log(k))
+  return (bytesPerSec / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i]
+}
+
+// Get time range in seconds
+function getTimeRangeSeconds(range) {
+  const ranges = {
+    '1h': 3600,
+    '6h': 6 * 3600,
+    '24h': 24 * 3600,
+    '7d': 7 * 24 * 3600,
+    '30d': 30 * 24 * 3600,
+    '1m': 30 * 24 * 3600,
+    '1y': 365 * 24 * 3600
+  }
+  return ranges[range] || 3600
 }
 
 // Geolocation state
