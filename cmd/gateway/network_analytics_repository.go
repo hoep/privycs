@@ -115,47 +115,68 @@ func (r *NetworkAnalyticsRepository) GetNetworkMetrics(ctx context.Context, agen
 	// Select optimal table based on time range
 	tableName := r.selectNetworkMetricsTable(from, to)
 
-	// Calculate deltas per interface (last value - first value)
-	// This correctly handles COUNTER metrics which are monotonically increasing
-	query := fmt.Sprintf(`
-		WITH interface_deltas AS (
+	// Different query logic for timeseries vs aggregated tables
+	// Aggregated tables (1min, 5min, hourly, daily): values are already deltas, use SUM()
+	// Timeseries table: values are cumulative counters, use LAST - FIRST
+	var query string
+	if tableName == "network_metrics_timeseries" {
+		// For timeseries: calculate deltas per interface (last value - first value)
+		query = fmt.Sprintf(`
+			WITH interface_deltas AS (
+				SELECT
+					interface_name,
+					-- Handle counter resets: if last < first, counter was reset
+					CASE
+						WHEN LAST_VALUE(rx_bytes) OVER w < FIRST_VALUE(rx_bytes) OVER w THEN LAST_VALUE(rx_bytes) OVER w
+						ELSE LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w
+					END as rx_bytes_delta,
+					CASE
+						WHEN LAST_VALUE(tx_bytes) OVER w < FIRST_VALUE(tx_bytes) OVER w THEN LAST_VALUE(tx_bytes) OVER w
+						ELSE LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w
+					END as tx_bytes_delta,
+					CASE
+						WHEN LAST_VALUE(rx_packets) OVER w < FIRST_VALUE(rx_packets) OVER w THEN LAST_VALUE(rx_packets) OVER w
+						ELSE LAST_VALUE(rx_packets) OVER w - FIRST_VALUE(rx_packets) OVER w
+					END as rx_packets_delta,
+					CASE
+						WHEN LAST_VALUE(tx_packets) OVER w < FIRST_VALUE(tx_packets) OVER w THEN LAST_VALUE(tx_packets) OVER w
+						ELSE LAST_VALUE(tx_packets) OVER w - FIRST_VALUE(tx_packets) OVER w
+					END as tx_packets_delta,
+					ROW_NUMBER() OVER (PARTITION BY interface_name ORDER BY time DESC) as rn
+				FROM %s
+				WHERE agent_id = $1
+				  AND time >= $2
+				  AND time <= $3
+				WINDOW w AS (PARTITION BY interface_name ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+			)
 			SELECT
-				interface_name,
-				-- Handle counter resets: if last < first, counter was reset
-				CASE
-					WHEN LAST_VALUE(rx_bytes) OVER w < FIRST_VALUE(rx_bytes) OVER w THEN LAST_VALUE(rx_bytes) OVER w
-					ELSE LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w
-				END as rx_bytes_delta,
-				CASE
-					WHEN LAST_VALUE(tx_bytes) OVER w < FIRST_VALUE(tx_bytes) OVER w THEN LAST_VALUE(tx_bytes) OVER w
-					ELSE LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w
-				END as tx_bytes_delta,
-				CASE
-					WHEN LAST_VALUE(rx_packets) OVER w < FIRST_VALUE(rx_packets) OVER w THEN LAST_VALUE(rx_packets) OVER w
-					ELSE LAST_VALUE(rx_packets) OVER w - FIRST_VALUE(rx_packets) OVER w
-				END as rx_packets_delta,
-				CASE
-					WHEN LAST_VALUE(tx_packets) OVER w < FIRST_VALUE(tx_packets) OVER w THEN LAST_VALUE(tx_packets) OVER w
-					ELSE LAST_VALUE(tx_packets) OVER w - FIRST_VALUE(tx_packets) OVER w
-				END as tx_packets_delta,
-				ROW_NUMBER() OVER (PARTITION BY interface_name ORDER BY time DESC) as rn
+				COALESCE(SUM(rx_bytes_delta + tx_bytes_delta), 0) as total_traffic,
+				COALESCE(SUM(rx_bytes_delta), 0) as total_rx,
+				COALESCE(SUM(tx_bytes_delta), 0) as total_tx,
+				COALESCE(SUM(rx_packets_delta), 0) as total_rx_packets,
+				COALESCE(SUM(tx_packets_delta), 0) as total_tx_packets,
+				COUNT(DISTINCT interface_name) as active_interfaces,
+				COUNT(*) as row_count
+			FROM interface_deltas
+			WHERE rn = 1
+		`, tableName)
+	} else {
+		// For aggregated tables: values are already deltas, just SUM them
+		query = fmt.Sprintf(`
+			SELECT
+				COALESCE(SUM(rx_bytes + tx_bytes), 0) as total_traffic,
+				COALESCE(SUM(rx_bytes), 0) as total_rx,
+				COALESCE(SUM(tx_bytes), 0) as total_tx,
+				COALESCE(SUM(rx_packets), 0) as total_rx_packets,
+				COALESCE(SUM(tx_packets), 0) as total_tx_packets,
+				COUNT(DISTINCT interface_name) as active_interfaces,
+				COUNT(*) as row_count
 			FROM %s
 			WHERE agent_id = $1
 			  AND time >= $2
 			  AND time <= $3
-			WINDOW w AS (PARTITION BY interface_name ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
-		)
-		SELECT
-			COALESCE(SUM(rx_bytes_delta + tx_bytes_delta), 0) as total_traffic,
-			COALESCE(SUM(rx_bytes_delta), 0) as total_rx,
-			COALESCE(SUM(tx_bytes_delta), 0) as total_tx,
-			COALESCE(SUM(rx_packets_delta), 0) as total_rx_packets,
-			COALESCE(SUM(tx_packets_delta), 0) as total_tx_packets,
-			COUNT(DISTINCT interface_name) as active_interfaces,
-			COUNT(*) as row_count
-		FROM interface_deltas
-		WHERE rn = 1
-	`, tableName)
+		`, tableName)
+	}
 
 	var summary NetworkMetricsSummary
 	var rowCount int64
