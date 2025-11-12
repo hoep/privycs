@@ -155,51 +155,113 @@
       </div>
     </div>
 
-    <!-- VPN Peers Table -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
-        VPN peer statistics
-      </h3>
+    <!-- VPN Peers Table (styled like /peers table view) -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Peer Statistics</h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ peersData?.length || 0 }} peer(s) sorted by traffic</p>
+          </div>
+        </div>
+      </div>
+
       <div v-if="!isLoading && peersData && peersData.length > 0" class="overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-          <thead class="bg-gray-50 dark:bg-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900/50">
             <tr>
-              <th class="px-3 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider">Peer Public Key</th>
-              <th class="px-3 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider">Total Traffic</th>
-              <th class="px-3 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider">Avg Latency</th>
-              <th class="px-3 py-3 text-center text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider">Status</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Peer Name
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Endpoint
+              </th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Total Traffic
+              </th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                RX / TX
+              </th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Avg Latency
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Status
+              </th>
             </tr>
           </thead>
           <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
             <tr v-for="peer in peersData" :key="peer.peer_public_key" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-              <td class="px-3 py-3 text-sm font-mono text-gray-900 dark:text-white">
-                {{ peer.peer_public_key.substring(0, 12) }}...
+              <!-- Peer Name with Avatar -->
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div class="flex items-center space-x-3">
+                  <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
+                  <div>
+                    <div class="text-sm font-medium text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400 font-mono">{{ peer.peer_public_key.substring(0, 16) }}...</div>
+                  </div>
+                </div>
               </td>
-              <td class="px-3 py-3 text-sm text-right text-gray-900 dark:text-white tabular-nums">
-                {{ formatBytes(peer.total_traffic_bytes) }}
+              <!-- Endpoint with Flag -->
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div v-if="peer.endpoint" class="flex items-center space-x-2">
+                  <FlagIcon
+                    v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                    :country-code="getGeoData(peer.endpoint)?.country_code"
+                    :show-tooltip="false"
+                    size="lg"
+                  />
+                  <code class="text-sm font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
+                </div>
+                <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
               </td>
-              <td class="px-3 py-3 text-sm text-right text-gray-900 dark:text-white tabular-nums">
-                {{ peer.avg_latency_ms?.toFixed(1) || '0.0' }} ms
+              <!-- Total Traffic -->
+              <td class="px-6 py-4 whitespace-nowrap text-right">
+                <span class="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">
+                  {{ formatBytes(peer.total_traffic_bytes) }}
+                </span>
               </td>
-              <td class="px-3 py-3 text-center">
+              <!-- RX / TX -->
+              <td class="px-6 py-4 whitespace-nowrap text-right">
+                <div class="text-sm text-gray-900 dark:text-white tabular-nums">
+                  <div class="text-green-600 dark:text-green-400">↓ {{ formatBytes(peer.total_rx_bytes) }}</div>
+                  <div class="text-blue-600 dark:text-blue-400">↑ {{ formatBytes(peer.total_tx_bytes) }}</div>
+                </div>
+              </td>
+              <!-- Avg Latency -->
+              <td class="px-6 py-4 whitespace-nowrap text-right">
+                <span class="text-sm text-gray-900 dark:text-white tabular-nums">
+                  {{ peer.avg_latency_ms?.toFixed(1) || '0.0' }} ms
+                </span>
+              </td>
+              <!-- Status -->
+              <td class="px-6 py-4 whitespace-nowrap">
                 <span :class="[
-                  'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset',
                   peer.is_connected
-                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400'
+                    ? 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-400/10 dark:text-green-400 dark:ring-green-400/30'
+                    : 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-400/10 dark:text-gray-400 dark:ring-gray-400/30'
                 ]">
-                  {{ peer.connection_status }}
+                  {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                 </span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div v-else-if="isLoading" class="h-64 flex items-center justify-center">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-600"></div>
+      <div v-else-if="isLoading" class="px-4 py-12 text-center">
+        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-cyan-600 border-r-transparent"></div>
+        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading peer statistics...</p>
       </div>
-      <div v-else class="h-64 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
-        No VPN peer data available
+      <div v-else class="px-4 py-12 text-center">
+        <p class="text-sm text-gray-500 dark:text-gray-400">No VPN peer data available</p>
+      </div>
+
+      <!-- Bottom Info -->
+      <div v-if="peersData && peersData.length > 0" class="px-6 py-4 border-t border-gray-200 dark:border-gray-700">
+        <div class="text-sm text-gray-500 dark:text-gray-400">
+          Showing {{ peersData.length }} peer(s) for selected time range
+        </div>
       </div>
     </div>
   </div>
@@ -215,7 +277,10 @@ import {
   ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
+import PeerAvatar from '@/components/peers/PeerAvatar.vue'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { getVpnMetrics, getVpnTraffic, getVpnPeers } from '@/services/analyticsApi'
+import { apiRequest } from '@/config/api'
 
 const props = defineProps({
   agentId: {
@@ -275,6 +340,10 @@ function formatBytes(bytes) {
   return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i]
 }
 
+// Geolocation state
+const geolocationData = ref(new Map())
+const geolocationAvailable = ref(false)
+
 // Load metrics data
 async function loadMetrics() {
   if (!props.agentId) return
@@ -297,11 +366,70 @@ async function loadMetrics() {
       query_time_ms: metrics?.query_time_ms,
       rows_returned: peers?.length || 0
     }
+
+    // Load geolocation data for peers
+    if (peers && peers.length > 0) {
+      await loadGeolocationData(peers)
+    }
   } catch (error) {
     console.error('Failed to load VPN analytics:', error)
   } finally {
     isLoading.value = false
   }
+}
+
+// Load geolocation data for peer endpoints
+async function loadGeolocationData(peers) {
+  try {
+    const endpoints = peers
+      .map(peer => peer.endpoint)
+      .filter(ep => ep && ep.length > 0)
+
+    if (endpoints.length === 0) return
+
+    const response = await apiRequest('/api/v1/peers/geo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoints })
+    })
+
+    const results = new Map()
+    Object.entries(response).forEach(([ip, data]) => {
+      results.set(ip, data)
+    })
+
+    geolocationData.value = results
+    geolocationAvailable.value = true
+  } catch (error) {
+    console.error('Failed to load geolocation data:', error)
+    geolocationAvailable.value = false
+  }
+}
+
+// Get geolocation data for an endpoint
+const getGeoData = (endpoint) => {
+  if (!endpoint || !geolocationAvailable.value) return null
+
+  // Extract IP from endpoint
+  // Format: "IP:port" for IPv4 or "[IPv6]:port" for IPv6
+  let ip = endpoint
+
+  // Check if it's IPv6 with brackets
+  if (ip.startsWith('[')) {
+    // Extract IPv6 from [IPv6]:port format
+    const match = ip.match(/^\[([^\]]+)\]/)
+    if (match) {
+      ip = match[1]
+    }
+  } else {
+    // IPv4: split at last colon to remove port
+    const lastColon = ip.lastIndexOf(':')
+    if (lastColon !== -1) {
+      ip = ip.substring(0, lastColon)
+    }
+  }
+
+  return geolocationData.value.get(ip) || null
 }
 
 // Auto-refresh functions

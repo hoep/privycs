@@ -102,6 +102,9 @@ type VPNTrafficPoint struct {
 // PeerStats contains statistics for a single peer
 type PeerStats struct {
 	PeerPublicKey        string    `json:"peer_public_key"`
+	PeerName             string    `json:"peer_name"`
+	PeerType             string    `json:"peer_type"`
+	Endpoint             string    `json:"endpoint"`
 	ConnectedIP          string    `json:"connected_ip"`
 	TotalRxBytes         int64     `json:"total_rx_bytes"`
 	TotalTxBytes         int64     `json:"total_tx_bytes"`
@@ -270,7 +273,7 @@ func (r *VPNAnalyticsRepository) GetVPNTraffic(ctx context.Context, agentID stri
 	if err != nil {
 		return nil, fmt.Errorf("failed to query VPN traffic: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var points []VPNTrafficPoint
 	for rows.Next() {
@@ -308,49 +311,59 @@ func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID strin
 	var query string
 	if tableName == "peer_traffic_metrics" {
 		// For timeseries: calculate delta between first and last value for each peer
+		// Join with wireguard_peers to get peer_name, peer_type, and endpoint
 		query = fmt.Sprintf(`
 			WITH peer_bounds AS (
 				SELECT
-					peer_public_key,
-					LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
-					LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
-					MAX(connected_ip) OVER w as connected_ip,
-					MAX(last_handshake) OVER w as last_handshake,
-					BOOL_OR(is_connected) OVER w as is_connected,
-					ROW_NUMBER() OVER (PARTITION BY peer_public_key ORDER BY time DESC) as rn
-				FROM %s
-				WHERE agent_id = $1
-				  AND timestamp >= $2
-				  AND timestamp <= $3
-				WINDOW w AS (PARTITION BY peer_public_key ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+					m.peer_public_key,
+					LAST_VALUE(m.rx_bytes) OVER w - FIRST_VALUE(m.rx_bytes) OVER w as rx_bytes_delta,
+					LAST_VALUE(m.tx_bytes) OVER w - FIRST_VALUE(m.tx_bytes) OVER w as tx_bytes_delta,
+					MAX(m.connected_ip) OVER w as connected_ip,
+					MAX(m.last_handshake) OVER w as last_handshake,
+					BOOL_OR(m.is_connected) OVER w as is_connected,
+					ROW_NUMBER() OVER (PARTITION BY m.peer_public_key ORDER BY m.time DESC) as rn
+				FROM %s m
+				WHERE m.agent_id = $1
+				  AND m.timestamp >= $2
+				  AND m.timestamp <= $3
+				WINDOW w AS (PARTITION BY m.peer_public_key ORDER BY m.timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
 			)
 			SELECT
-				peer_public_key,
-				COALESCE(connected_ip::text, '') as connected_ip,
-				COALESCE(rx_bytes_delta, 0) as total_rx,
-				COALESCE(tx_bytes_delta, 0) as total_tx,
-				COALESCE(last_handshake, '1970-01-01'::timestamp) as last_handshake,
-				COALESCE(is_connected, false) as is_connected
-			FROM peer_bounds
-			WHERE rn = 1
-			ORDER BY (rx_bytes_delta + tx_bytes_delta) DESC
+				pb.peer_public_key,
+				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
+				COALESCE(p.peer_type, 'other') as peer_type,
+				COALESCE(p.endpoint, '') as endpoint,
+				COALESCE(pb.connected_ip::text, '') as connected_ip,
+				COALESCE(pb.rx_bytes_delta, 0) as total_rx,
+				COALESCE(pb.tx_bytes_delta, 0) as total_tx,
+				COALESCE(pb.last_handshake, '1970-01-01'::timestamp) as last_handshake,
+				COALESCE(pb.is_connected, false) as is_connected
+			FROM peer_bounds pb
+			LEFT JOIN wireguard_peers p ON pb.peer_public_key = p.public_key
+			WHERE pb.rn = 1
+			ORDER BY (pb.rx_bytes_delta + pb.tx_bytes_delta) DESC
 		`, tableName)
 	} else {
 		// For aggregated tables: values are already deltas, just SUM them per peer
+		// Join with wireguard_peers to get peer_name, peer_type, and endpoint
 		query = fmt.Sprintf(`
 			SELECT
-				peer_public_key,
-				COALESCE((array_agg(connected_ip::text ORDER BY time DESC))[1], '') as connected_ip,
-				COALESCE(SUM(rx_bytes), 0) as total_rx,
-				COALESCE(SUM(tx_bytes), 0) as total_tx,
-				MAX(last_handshake) as last_handshake,
-				COALESCE((array_agg(is_connected ORDER BY time DESC))[1], false) as is_connected
-			FROM %s
-			WHERE agent_id = $1
-			  AND time >= $2
-			  AND time <= $3
-			GROUP BY peer_public_key
-			ORDER BY (SUM(rx_bytes) + SUM(tx_bytes)) DESC
+				m.peer_public_key,
+				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
+				COALESCE(p.peer_type, 'other') as peer_type,
+				COALESCE(p.endpoint, '') as endpoint,
+				COALESCE((array_agg(m.connected_ip::text ORDER BY m.time DESC))[1], '') as connected_ip,
+				COALESCE(SUM(m.rx_bytes), 0) as total_rx,
+				COALESCE(SUM(m.tx_bytes), 0) as total_tx,
+				COALESCE(MAX(m.last_handshake), '1970-01-01'::timestamp) as last_handshake,
+				COALESCE((array_agg(m.is_connected ORDER BY m.time DESC))[1], false) as is_connected
+			FROM %s m
+			LEFT JOIN wireguard_peers p ON m.peer_public_key = p.public_key
+			WHERE m.agent_id = $1
+			  AND m.time >= $2
+			  AND m.time <= $3
+			GROUP BY m.peer_public_key, p.peer_name, p.peer_type, p.endpoint
+			ORDER BY (SUM(m.rx_bytes) + SUM(m.tx_bytes)) DESC
 		`, tableName)
 	}
 
@@ -358,13 +371,16 @@ func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID strin
 	if err != nil {
 		return nil, fmt.Errorf("failed to query peer stats: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var stats []PeerStats
 	for rows.Next() {
 		var stat PeerStats
 		err := rows.Scan(
 			&stat.PeerPublicKey,
+			&stat.PeerName,
+			&stat.PeerType,
+			&stat.Endpoint,
 			&stat.ConnectedIP,
 			&stat.TotalRxBytes,
 			&stat.TotalTxBytes,
@@ -426,7 +442,7 @@ func (r *VPNAnalyticsRepository) enrichPeerStatsWithMetrics(ctx context.Context,
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	metricsMap := make(map[string]struct {
 		latency    float64
