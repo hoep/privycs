@@ -123,40 +123,61 @@ func (r *VPNAnalyticsRepository) GetVPNMetrics(ctx context.Context, agentID stri
 	// Select optimal table based on time range
 	tableName := r.selectWireguardMetricsTable(from, to)
 
-	// Calculate deltas per interface (last value - first value)
-	// This correctly handles COUNTER metrics which are monotonically increasing
-	// We filter for peer_public_key = '' which contains interface-level totals
-	query := fmt.Sprintf(`
-		WITH interface_deltas AS (
+	// Different query logic for timeseries vs aggregated tables
+	// Aggregated tables (1min, hourly, daily): values are already deltas, use SUM()
+	// Timeseries table: values are cumulative counters, use LAST - FIRST
+	var query string
+	if tableName == "wireguard_metrics_timeseries" {
+		// For timeseries: calculate deltas per interface (last value - first value)
+		query = fmt.Sprintf(`
+			WITH interface_deltas AS (
+				SELECT
+					interface_name,
+					LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
+					LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
+					AVG(connected_peers) OVER w as avg_connected_peers,
+					MAX(total_peers) OVER w as max_total_peers,
+					AVG(latency_ms) OVER w as avg_latency,
+					AVG(packet_loss_percent) OVER w as avg_packet_loss,
+					ROW_NUMBER() OVER (PARTITION BY interface_name ORDER BY time DESC) as rn
+				FROM %s
+				WHERE agent_id = $1
+				  AND time >= $2
+				  AND time <= $3
+				  AND peer_public_key = ''  -- Interface totals only
+				WINDOW w AS (PARTITION BY interface_name ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+			)
 			SELECT
-				interface_name,
-				-- Get first and last values per interface to calculate delta
-				LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
-				LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
-				AVG(connected_peers) OVER w as avg_connected_peers,
-				MAX(total_peers) OVER w as max_total_peers,
-				AVG(latency_ms) OVER w as avg_latency,
-				AVG(packet_loss_percent) OVER w as avg_packet_loss,
-				ROW_NUMBER() OVER (PARTITION BY interface_name ORDER BY time DESC) as rn
+				COALESCE(SUM(rx_bytes_delta + tx_bytes_delta), 0) as total_traffic,
+				COALESCE(SUM(rx_bytes_delta), 0) as total_rx,
+				COALESCE(SUM(tx_bytes_delta), 0) as total_tx,
+				COALESCE(AVG(avg_connected_peers), 0) as avg_connected,
+				COALESCE(MAX(max_total_peers), 0) as max_total_peers,
+				COALESCE(AVG(avg_latency), 0) as avg_latency,
+				COALESCE(AVG(avg_packet_loss), 0) as avg_packet_loss,
+				COUNT(*) as row_count
+			FROM interface_deltas
+			WHERE rn = 1
+		`, tableName)
+	} else {
+		// For aggregated tables: values are already deltas, just SUM them
+		query = fmt.Sprintf(`
+			SELECT
+				COALESCE(SUM(rx_bytes + tx_bytes), 0) as total_traffic,
+				COALESCE(SUM(rx_bytes), 0) as total_rx,
+				COALESCE(SUM(tx_bytes), 0) as total_tx,
+				COALESCE(AVG(connected_peers), 0) as avg_connected,
+				COALESCE(MAX(total_peers), 0) as max_total_peers,
+				COALESCE(AVG(latency_ms), 0) as avg_latency,
+				COALESCE(AVG(packet_loss_percent), 0) as avg_packet_loss,
+				COUNT(*) as row_count
 			FROM %s
 			WHERE agent_id = $1
 			  AND time >= $2
 			  AND time <= $3
 			  AND peer_public_key = ''  -- Interface totals only
-			WINDOW w AS (PARTITION BY interface_name ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
-		)
-		SELECT
-			COALESCE(SUM(rx_bytes_delta + tx_bytes_delta), 0) as total_traffic,
-			COALESCE(SUM(rx_bytes_delta), 0) as total_rx,
-			COALESCE(SUM(tx_bytes_delta), 0) as total_tx,
-			COALESCE(AVG(avg_connected_peers), 0) as avg_connected,
-			COALESCE(MAX(max_total_peers), 0) as max_total_peers,
-			COALESCE(AVG(avg_latency), 0) as avg_latency,
-			COALESCE(AVG(avg_packet_loss), 0) as avg_packet_loss,
-			COUNT(*) as row_count
-		FROM interface_deltas
-		WHERE rn = 1
-	`, tableName)
+		`, tableName)
+	}
 
 	var summary VPNMetricsSummary
 	var rowCount int64
@@ -190,38 +211,60 @@ func (r *VPNAnalyticsRepository) GetVPNMetrics(ctx context.Context, agentID stri
 func (r *VPNAnalyticsRepository) GetVPNTraffic(ctx context.Context, agentID string, from, to time.Time) ([]VPNTrafficPoint, error) {
 	tableName := r.selectWireguardMetricsTable(from, to)
 
-	// Calculate deltas per interface per time bucket, then aggregate
-	// We filter for peer_public_key = '' which contains interface-level totals
-	query := fmt.Sprintf(`
-		WITH per_interface_deltas AS (
+	// Different query logic for timeseries vs aggregated tables
+	var query string
+	if tableName == "wireguard_metrics_timeseries" {
+		// For timeseries: calculate deltas using LAG()
+		query = fmt.Sprintf(`
+			WITH per_interface_deltas AS (
+				SELECT
+					time,
+					interface_name,
+					rx_bytes - LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time) as rx_bytes_delta,
+					tx_bytes - LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time) as tx_bytes_delta,
+					connected_peers,
+					total_peers,
+					latency_ms,
+					packet_loss_percent
+				FROM %s
+				WHERE agent_id = $1
+				  AND time >= $2
+				  AND time <= $3
+				  AND peer_public_key = ''  -- Interface totals only
+			)
 			SELECT
 				time,
-				interface_name,
-				rx_bytes - LAG(rx_bytes) OVER (PARTITION BY interface_name ORDER BY time) as rx_bytes_delta,
-				tx_bytes - LAG(tx_bytes) OVER (PARTITION BY interface_name ORDER BY time) as tx_bytes_delta,
-				connected_peers,
-				total_peers,
-				latency_ms,
-				packet_loss_percent
+				COALESCE(SUM(rx_bytes_delta), 0) as rx_bytes,
+				COALESCE(SUM(tx_bytes_delta), 0) as tx_bytes,
+				COALESCE(AVG(connected_peers), 0) as connected_peers,
+				COALESCE(MAX(total_peers), 0) as total_peers,
+				COALESCE(AVG(latency_ms), 0) as avg_latency,
+				COALESCE(AVG(packet_loss_percent), 0) as avg_packet_loss
+			FROM per_interface_deltas
+			WHERE rx_bytes_delta IS NOT NULL  -- Skip first row per interface (no previous value)
+			GROUP BY time
+			ORDER BY time ASC
+		`, tableName)
+	} else {
+		// For aggregated tables: values are already deltas, just aggregate by time
+		query = fmt.Sprintf(`
+			SELECT
+				time,
+				COALESCE(SUM(rx_bytes), 0) as rx_bytes,
+				COALESCE(SUM(tx_bytes), 0) as tx_bytes,
+				COALESCE(AVG(connected_peers), 0) as connected_peers,
+				COALESCE(MAX(total_peers), 0) as total_peers,
+				COALESCE(AVG(latency_ms), 0) as avg_latency,
+				COALESCE(AVG(packet_loss_percent), 0) as avg_packet_loss
 			FROM %s
 			WHERE agent_id = $1
 			  AND time >= $2
 			  AND time <= $3
 			  AND peer_public_key = ''  -- Interface totals only
-		)
-		SELECT
-			time,
-			COALESCE(SUM(rx_bytes_delta), 0) as rx_bytes,
-			COALESCE(SUM(tx_bytes_delta), 0) as tx_bytes,
-			COALESCE(AVG(connected_peers), 0) as connected_peers,
-			COALESCE(MAX(total_peers), 0) as total_peers,
-			COALESCE(AVG(latency_ms), 0) as avg_latency,
-			COALESCE(AVG(packet_loss_percent), 0) as avg_packet_loss
-		FROM per_interface_deltas
-		WHERE rx_bytes_delta IS NOT NULL  -- Skip first row per interface (no previous value)
-		GROUP BY time
-		ORDER BY time ASC
-	`, tableName)
+			GROUP BY time
+			ORDER BY time ASC
+		`, tableName)
+	}
 
 	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)
 	if err != nil {
@@ -261,34 +304,55 @@ func (r *VPNAnalyticsRepository) GetVPNTraffic(ctx context.Context, agentID stri
 func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID string, from, to time.Time) ([]PeerStats, error) {
 	tableName := r.selectPeerTrafficMetricsTable(from, to)
 
-	// Calculate delta between first and last value for each peer
-	query := fmt.Sprintf(`
-		WITH peer_bounds AS (
+	// Different query logic for timeseries vs aggregated tables
+	var query string
+	if tableName == "peer_traffic_metrics" {
+		// For timeseries: calculate delta between first and last value for each peer
+		query = fmt.Sprintf(`
+			WITH peer_bounds AS (
+				SELECT
+					peer_public_key,
+					LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
+					LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
+					MAX(connected_ip) OVER w as connected_ip,
+					MAX(last_handshake) OVER w as last_handshake,
+					BOOL_OR(is_connected) OVER w as is_connected,
+					ROW_NUMBER() OVER (PARTITION BY peer_public_key ORDER BY time DESC) as rn
+				FROM %s
+				WHERE agent_id = $1
+				  AND timestamp >= $2
+				  AND timestamp <= $3
+				WINDOW w AS (PARTITION BY peer_public_key ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+			)
 			SELECT
 				peer_public_key,
-				LAST_VALUE(rx_bytes) OVER w - FIRST_VALUE(rx_bytes) OVER w as rx_bytes_delta,
-				LAST_VALUE(tx_bytes) OVER w - FIRST_VALUE(tx_bytes) OVER w as tx_bytes_delta,
-				MAX(connected_ip) OVER w as connected_ip,
-				MAX(last_handshake) OVER w as last_handshake,
-				BOOL_OR(is_connected) OVER w as is_connected,
-				ROW_NUMBER() OVER (PARTITION BY peer_public_key ORDER BY time DESC) as rn
+				COALESCE(connected_ip::text, '') as connected_ip,
+				COALESCE(rx_bytes_delta, 0) as total_rx,
+				COALESCE(tx_bytes_delta, 0) as total_tx,
+				COALESCE(last_handshake, '1970-01-01'::timestamp) as last_handshake,
+				COALESCE(is_connected, false) as is_connected
+			FROM peer_bounds
+			WHERE rn = 1
+			ORDER BY (rx_bytes_delta + tx_bytes_delta) DESC
+		`, tableName)
+	} else {
+		// For aggregated tables: values are already deltas, just SUM them per peer
+		query = fmt.Sprintf(`
+			SELECT
+				peer_public_key,
+				COALESCE((array_agg(connected_ip::text ORDER BY time DESC))[1], '') as connected_ip,
+				COALESCE(SUM(rx_bytes), 0) as total_rx,
+				COALESCE(SUM(tx_bytes), 0) as total_tx,
+				MAX(last_handshake) as last_handshake,
+				COALESCE((array_agg(is_connected ORDER BY time DESC))[1], false) as is_connected
 			FROM %s
 			WHERE agent_id = $1
 			  AND time >= $2
 			  AND time <= $3
-			WINDOW w AS (PARTITION BY peer_public_key ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
-		)
-		SELECT
-			peer_public_key,
-			COALESCE(connected_ip::text, '') as connected_ip,
-			COALESCE(rx_bytes_delta, 0) as total_rx,
-			COALESCE(tx_bytes_delta, 0) as total_tx,
-			COALESCE(last_handshake, '1970-01-01'::timestamp) as last_handshake,
-			COALESCE(is_connected, false) as is_connected
-		FROM peer_bounds
-		WHERE rn = 1
-		ORDER BY (rx_bytes_delta + tx_bytes_delta) DESC
-	`, tableName)
+			GROUP BY peer_public_key
+			ORDER BY (SUM(rx_bytes) + SUM(tx_bytes)) DESC
+		`, tableName)
+	}
 
 	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)
 	if err != nil {
