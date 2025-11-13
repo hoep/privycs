@@ -1,12 +1,5 @@
 # .goreleaser.yml
 # Konfiguration für GoReleaser zum Bauen und Paketieren des Agenten und Gateways.
-version_extractor:
-  order:
-    - asc
-  replacements:
-    - old: '^v(\d+\.\d+\.\d+)\.(\d+)$'
-      new: '$1+$2'
-
 before:
   hooks:
     # Abhängigkeiten laden
