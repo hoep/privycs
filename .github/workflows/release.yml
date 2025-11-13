@@ -48,6 +48,9 @@ jobs:
           tar -czf ./dist/frontend-${VERSION}.tar.gz -C ./frontend/dist .
           echo "Frontend packaged into ./dist/frontend-${VERSION}.tar.gz"
 
+      - name: Clean Git working directory
+        run: git checkout -- .
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v5
         with:
