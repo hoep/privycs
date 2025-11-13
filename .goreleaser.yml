@@ -82,7 +82,7 @@ release:
     - glob: ./dist/frontend-*.tar.gz
 
 changelog:
-  use: git
+  use: github
   sort: asc
   filters:
     exclude:
