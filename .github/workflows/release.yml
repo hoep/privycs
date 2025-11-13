@@ -1,0 +1,59 @@
+# .github/workflows/release.yml
+# Dieser Workflow wird durch das Pushen eines Git-Tags (z.B. v1.2.3) ausgelöst.
+# Er baut das Frontend, paketiert es, baut das Backend (Agent & Gateway)
+# und erstellt ein GitHub Release mit allen Artefakten (.deb, .rpm, .tar.gz).
+name: Create Release
+
+on:
+  push:
+    tags:
+      - 'v*' # Löst den Workflow bei Tags aus, die mit 'v' beginnen
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Notwendig, damit GoReleaser den Changelog aus der Git-Historie generieren kann
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21' # Passen Sie die Go-Version bei Bedarf an
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20' # Passen Sie die Node-Version bei Bedarf an
+
+      - name: Build Frontend
+        run: |
+          echo "Building frontend..."
+          cd frontend
+          npm install
+          npm run build
+          echo "Frontend build complete."
+        
+      - name: Package Frontend
+        run: |
+          echo "Packaging frontend..."
+          # Der Build-Output wird im 'dist' Ordner des Frontends erwartet
+          # Wir erstellen einen 'dist' Ordner im Root-Verzeichnis für GoReleaser
+          mkdir -p dist
+          # Wir extrahieren die Version aus dem Git-Tag (z.B. v1.2.3 -> 1.2.3)
+          VERSION=${GITHUB_REF_NAME#v}
+          tar -czf ./dist/frontend-${VERSION}.tar.gz -C ./frontend/dist .
+          echo "Frontend packaged into ./dist/frontend-${VERSION}.tar.gz"
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v5
+        with:
+          # 'dist' ist der Standardordner, den GoReleaser für Artefakte verwendet
+          distribution: goreleaser
+          version: latest
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
