@@ -10,7 +10,7 @@ on:
       - 'v*' # Löst den Workflow bei Tags aus, die mit 'v' beginnen
 
 permissions:
-  contents: write # Grant write permission to GITHUB_TOKEN
+  contents: read # Revert to read-only as we no longer push commits from workflow
 
 jobs:
   release:
@@ -51,15 +51,8 @@ jobs:
           tar -czf ./dist/frontend-${VERSION}.tar.gz -C ./frontend/dist .
           echo "Frontend packaged into ./dist/frontend-${VERSION}.tar.gz"
 
-      - name: Commit package-lock.json changes (if any)
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add frontend/package-lock.json
-          if ! git diff --staged --quiet; then
-            git commit -m "chore: Update frontend/package-lock.json"
-            git push origin HEAD:${GITHUB_REF_NAME} # Push the new commit back to the branch
-          fi
+      - name: Clean Git working directory
+        run: git clean -fdx
         
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v5
