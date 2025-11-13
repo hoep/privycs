@@ -81,16 +81,15 @@ release:
   extra_files:
     - glob: ./dist/frontend-*.tar.gz
 
-  # Automatische Generierung der Release Notes
-  changelog:
-    sort: asc
-    filters:
-      # Commits herausfiltern, die für den Changelog irrelevant sind
-      - action: "exclude"
-        regexp: "^docs:"
-      - action: "exclude"
-        regexp: "^test:"
-      - action: "exclude"
-        regexp: "Merge pull request"
-      - action: "exclude"
-        regexp: "Merge branch"
+changelog:
+  sort: asc
+  filters:
+    # Commits herausfiltern, die für den Changelog irrelevant sind
+    - action: "exclude"
+      regexp: "^docs:"
+    - action: "exclude"
+      regexp: "^test:"
+    - action: "exclude"
+      regexp: "Merge pull request"
+    - action: "exclude"
+      regexp: "Merge branch"
