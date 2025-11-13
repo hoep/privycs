@@ -1,12 +1,11 @@
 # .goreleaser.yml
-# Konfiguration für GoReleaser zum Bauen und Paketieren des Agenten und Gateways.
+# Minimal configuration for GoReleaser to build agent and gateway.
+
 before:
   hooks:
-    # Abhängigkeiten laden
     - go mod tidy
 
 builds:
-  # Konfiguration für den Agenten
   - id: agent
     binary: agent
     main: ./cmd/agent/
@@ -18,7 +17,6 @@ builds:
       - amd64
       - arm64
 
-  # Konfiguration für das Gateway
   - id: gateway
     binary: gateway
     main: ./cmd/gateway/
@@ -36,16 +34,12 @@ archives:
     name_template: >-
       {{ .ProjectName }}_agent_{{ .Version }}_{{ .Os }}_{{ .Arch }}
     format: tar.gz
-    files:
-      - none
 
   - id: gateway_archive
     builds: [gateway]
     name_template: >-
       {{ .ProjectName }}_gateway_{{ .Version }}_{{ .Os }}_{{ .Arch }}
     format: tar.gz
-    files:
-      - none
 
 nfpms:
   - id: agent_packages
@@ -74,17 +68,11 @@ nfpms:
       - rpm
     bindir: /usr/bin
 
-# Konfiguration für das GitHub Release
 release:
-  # Definiert, welche Artefakte dem Release hinzugefügt werden.
-  # Wir fügen hier explizit die Frontend-Artefakte hinzu, die im Workflow gebaut werden.
   extra_files:
     - glob: ./dist/frontend-*.tar.gz
 
 changelog:
-  use: github
-  previous_tag: "{{ .PreviousTag }}"
-  current_tag: "{{ .Tag }}"
   sort: asc
   filters:
     exclude:
