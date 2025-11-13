@@ -37,19 +37,25 @@ jobs:
           npm run build
           echo "Frontend build complete."
         
-      - name: Package Frontend
-        run: |
-          echo "Packaging frontend..."
-          # Der Build-Output wird im 'dist' Ordner des Frontends erwartet
-          # Wir erstellen einen 'dist' Ordner im Root-Verzeichnis für GoReleaser
-          mkdir -p dist
-          # Wir extrahieren die Version aus dem Git-Tag (z.B. v1.2.3 -> 1.2.3)
-          VERSION=${GITHUB_REF_NAME#v}
-          tar -czf ./dist/frontend-${VERSION}.tar.gz -C ./frontend/dist .
-          echo "Frontend packaged into ./dist/frontend-${VERSION}.tar.gz"
-
-      - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v5
+            - name: Package Frontend
+              run: |
+                echo "Packaging frontend..."
+                # Der Build-Output wird im 'dist' Ordner des Frontends erwartet
+                # Wir erstellen einen 'dist' Ordner im Root-Verzeichnis für GoReleaser
+                mkdir -p dist
+                # Wir extrahieren die Version aus dem Git-Tag (z.B. v1.2.3 -> 1.2.3)
+                VERSION=${GITHUB_REF_NAME#v}
+                tar -czf ./dist/frontend-${VERSION}.tar.gz -C ./frontend/dist .
+                echo "Frontend packaged into ./dist/frontend-${VERSION}.tar.gz"
+      
+            - name: Commit package-lock.json changes (if any)
+              run: |
+                git config user.name "github-actions[bot]"
+                git config user.email "github-actions[bot]@users.noreply.github.com"
+                git add frontend/package-lock.json
+                git diff --staged --quiet || git commit -m "chore: Update frontend/package-lock.json"
+              
+            - name: Run GoReleaser        uses: goreleaser/goreleaser-action@v5
         with:
           # 'dist' ist der Standardordner, den GoReleaser für Artefakte verwendet
           distribution: goreleaser
