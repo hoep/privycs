@@ -83,6 +83,7 @@ release:
 
 changelog:
   use: github
+  current_tag: "{{ .Env.GITHUB_COMPARE_TAG }}"
   sort: asc
   filters:
     exclude:
