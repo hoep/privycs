@@ -83,8 +83,6 @@ release:
 
 changelog:
   use: git
-  previous_tag: "{{ .PreviousTag }}"
-  current_tag: "{{ .Tag }}"
   sort: asc
   filters:
     exclude:
