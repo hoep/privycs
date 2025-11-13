@@ -52,7 +52,7 @@ jobs:
           echo "Frontend packaged into ./dist/frontend-${VERSION}.tar.gz"
 
       - name: Clean Git working directory
-        run: git clean -fdx
+        run: git checkout -- frontend/package-lock.json
         
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v5
