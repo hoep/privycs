@@ -96,7 +96,7 @@
                 <div class="flex items-start justify-between">
                   <div class="flex-1 min-w-0">
                     <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Tables</p>
-                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
+                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
                       {{ totalTablesCount }}
                     </p>
                   </div>
@@ -117,7 +117,7 @@
                 <div class="flex items-start justify-between">
                   <div class="flex-1 min-w-0">
                     <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Complete Tables</p>
-                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
+                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
                       {{ completeTablesCount }}
                     </p>
                   </div>
@@ -138,7 +138,7 @@
                 <div class="flex items-start justify-between">
                   <div class="flex-1 min-w-0">
                     <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Gaps Found</p>
-                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
+                    <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
                       {{ totalGapsCount }}
                     </p>
                   </div>

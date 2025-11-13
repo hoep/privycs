@@ -95,9 +95,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total VPN Traffic</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ formatBytes(aggregatedMetrics.total_vpn_traffic_bytes) }}
-              </p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_vpn_traffic_bytes) }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-cyan-100 dark:bg-cyan-900/30 rounded-lg">
@@ -135,9 +133,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg Latency</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ aggregatedMetrics.avg_latency_ms.toFixed(1) }}
-              </p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ aggregatedMetrics.avg_latency_ms.toFixed(1) }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
@@ -156,9 +152,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connection Stability</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ aggregatedMetrics.connection_stability.toFixed(1) }}%
-              </p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ aggregatedMetrics.connection_stability.toFixed(1) }}%</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
@@ -246,7 +240,12 @@
               </td>
               <!-- Endpoint with Flag -->
               <td class="px-4 py-3 whitespace-nowrap">
-                <div v-if="peer.endpoint" class="flex items-center space-x-2">
+                <div
+                  v-if="peer.endpoint"
+                  class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                  @mouseenter="showTooltip($event, peer.endpoint)"
+                  @mouseleave="hideTooltip"
+                >
                   <FlagIcon
                     v-if="geolocationAvailable && getGeoData(peer.endpoint)"
                     :country-code="getGeoData(peer.endpoint)?.country_code"
@@ -306,6 +305,13 @@
         </div>
       </div>
     </div>
+
+    <!-- Geolocation Tooltip -->
+    <GeolocationTooltip
+      :geo-data="tooltipGeoData"
+      :target-element="tooltipTargetElement"
+      :is-visible="tooltipVisible"
+    />
   </div>
 </template>
 
@@ -326,6 +332,7 @@ import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headless
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
+import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { getVpnMetrics, getVpnTraffic, getVpnPeers } from '@/services/analyticsApi'
 import { apiRequest } from '@/config/api'
 
@@ -426,6 +433,11 @@ function getTimeRangeSeconds(range) {
 // Geolocation state
 const geolocationData = ref(new Map())
 const geolocationAvailable = ref(false)
+
+// Tooltip state
+const tooltipVisible = ref(false)
+const tooltipGeoData = ref(null)
+const tooltipTargetElement = ref(null)
 
 // Computed sorted peers
 const sortedPeers = computed(() => {
@@ -623,6 +635,22 @@ const getGeoData = (endpoint) => {
   const geoData = geolocationData.value.get(ip)
   console.log('[VPN Analytics] getGeoData for endpoint:', endpoint, '→ IP:', ip, '→ data:', geoData)
   return geoData || null
+}
+
+// Tooltip functions
+const showTooltip = (event, endpoint) => {
+  const geoData = getGeoData(endpoint)
+  if (!geoData) return
+
+  tooltipGeoData.value = geoData
+  tooltipTargetElement.value = event.currentTarget
+  tooltipVisible.value = true
+}
+
+const hideTooltip = () => {
+  tooltipVisible.value = false
+  tooltipGeoData.value = null
+  tooltipTargetElement.value = null
 }
 
 // Load agents list

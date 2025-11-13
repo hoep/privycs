@@ -63,7 +63,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Alerts Generated</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
                 {{ formatNumber(aggregatedMetrics.alerts_generated) }}
               </p>
             </div>
@@ -84,7 +84,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Events Processed</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
                 {{ formatNumber(aggregatedMetrics.events_processed_total) }}
               </p>
             </div>
@@ -105,7 +105,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Success Rate</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
                 {{ aggregatedMetrics.processing_success_rate.toFixed(1) }}%
               </p>
             </div>
@@ -126,7 +126,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Threats</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
                 {{ formatNumber(aggregatedMetrics.active_threats) }}
               </p>
             </div>

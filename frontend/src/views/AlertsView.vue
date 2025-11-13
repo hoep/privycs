@@ -82,7 +82,7 @@
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Alerts</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ totalAlerts }}</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalAlerts }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
@@ -101,7 +101,7 @@
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Alerts</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ activeAlerts }}</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ activeAlerts }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg">
@@ -120,7 +120,7 @@
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Affected Agents</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ affectedAgents }}</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ affectedAgents }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -139,7 +139,7 @@
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Events</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ totalEvents }}</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalEvents }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">

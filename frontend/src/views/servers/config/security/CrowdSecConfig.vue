@@ -386,7 +386,7 @@
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Collections</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.collectionsCount }}</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.collectionsCount }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -407,7 +407,7 @@
               <div class="flex items-start justify-between">
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Scenarios</p>
-                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.scenariosCount }}</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.scenariosCount }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
                   <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">

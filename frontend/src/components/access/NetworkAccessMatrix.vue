@@ -8,7 +8,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Grants</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.total }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
@@ -27,7 +27,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Grants</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.active }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -46,7 +46,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Expiring Soon</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.expiring }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.expiring }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
@@ -65,7 +65,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protected Networks</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.networks }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.networks }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">

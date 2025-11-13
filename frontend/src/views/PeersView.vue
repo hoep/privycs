@@ -46,7 +46,7 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Peers</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.total }}</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -65,7 +65,7 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected Peers</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.connected }}</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.connected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
@@ -84,7 +84,7 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Disconnected Peers</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.disconnected }}</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.disconnected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
@@ -103,7 +103,7 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Interfaces</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.activeInterfaces }}</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.activeInterfaces }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">

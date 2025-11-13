@@ -87,7 +87,7 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Users</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.total_users || 0 }}</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
@@ -106,7 +106,7 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Users</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.active_users || 0 }}</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
@@ -125,7 +125,7 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Online Now</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.online_users || 0 }}</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.online_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -144,7 +144,7 @@
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">MFA Enabled</p>
-                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.mfa_enabled_users || 0 }}</p>
+                <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.mfa_enabled_users || 0 }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">

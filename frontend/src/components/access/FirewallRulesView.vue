@@ -8,7 +8,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Rules</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.total || 0 }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.total || 0 }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
@@ -27,7 +27,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Rules</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.active }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.active }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
@@ -46,7 +46,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protected Users</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.users }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.users }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">

@@ -73,7 +73,7 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Bans</p>
-                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.totalBans || 0 }}</p>
+                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.totalBans || 0 }}</p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
                       <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
@@ -92,7 +92,7 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Protected Agents</p>
-                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.totalAgents }}</p>
+                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.totalAgents }}</p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
                       <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -111,7 +111,7 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Alerts</p>
-                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ stats.recentAlerts }}</p>
+                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ stats.recentAlerts }}</p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
                       <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
@@ -130,7 +130,7 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Blocked IPs</p>
-                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ formatNumber(stats.blockedIPs) }}</p>
+                      <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatNumber(stats.blockedIPs) }}</p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
                       <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">

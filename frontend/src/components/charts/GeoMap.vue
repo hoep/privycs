@@ -92,7 +92,7 @@
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 {{ selectedDataType === 'bans' ? 'Total Bans' : 'Total Alerts' }}
               </p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ totalBans }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalBans }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-red-100 dark:bg-red-900/30 rounded-lg">
@@ -113,7 +113,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Countries</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ totalCountries }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ totalCountries }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
@@ -153,7 +153,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Unique IPs</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">{{ uniqueIPs }}</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ uniqueIPs }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
               <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">

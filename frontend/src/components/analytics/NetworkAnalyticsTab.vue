@@ -85,8 +85,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Traffic</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -106,8 +105,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg Bandwidth</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ formatBandwidth(aggregatedMetrics.avg_bandwidth_mbps) }}
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBandwidth(aggregatedMetrics.avg_bandwidth_mbps) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -127,8 +125,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Interfaces</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ formatNumber(aggregatedMetrics.active_interfaces) }}
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatNumber(aggregatedMetrics.active_interfaces) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -148,8 +145,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Network Efficiency</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ aggregatedMetrics.network_efficiency.toFixed(0) }}
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ aggregatedMetrics.network_efficiency.toFixed(0) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -172,8 +168,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total RX</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ formatBytes(aggregatedMetrics.total_rx_bytes) }}
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_rx_bytes) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
@@ -193,8 +188,7 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total TX</p>
-              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums">
-                {{ formatBytes(aggregatedMetrics.total_tx_bytes) }}
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ formatBytes(aggregatedMetrics.total_tx_bytes) }}
               </p>
             </div>
             <div class="flex-shrink-0 ml-4">
