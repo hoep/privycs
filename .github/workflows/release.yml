@@ -53,22 +53,7 @@ jobs:
 
       - name: Clean Git working directory
         run: git checkout -- frontend/package-lock.json
-        
-      - name: Prepare SemVer Tag
-        id: prepare_tag
-        run: |
-          FULL_TAG=${GITHUB_REF_NAME} # e.g., v0.7.1.189
-          # Remove 'v' prefix
-          VERSION_NO_V=${FULL_TAG#v} # e.g., 0.7.1.189
-          # Replace last dot with '+' for build metadata
-          SEMVER_TAG=$(echo "${VERSION_NO_V}" | sed -E 's/^(.*)\.(.*)$/\1+\2/') # e.g., 0.7.1+189
-          # Extract base SemVer for GitHub API comparison (without build metadata)
-          GITHUB_COMPARE_TAG=$(echo "${VERSION_NO_V}" | sed -E 's/^(.*)\.(.*)$/\1/') # e.g., 0.7.1
-          echo "Prepared SemVer Tag: ${SEMVER_TAG}"
-          echo "Prepared GitHub Compare Tag: ${GITHUB_COMPARE_TAG}"
-          echo "GORELEASER_CURRENT_TAG=${SEMVER_TAG}" >> $GITHUB_ENV
-          echo "GITHUB_COMPARE_TAG=${GITHUB_COMPARE_TAG}" >> $GITHUB_ENV
-        
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v5
         with:
@@ -78,4 +63,3 @@ jobs:
           args: release --clean --skip=validate
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_CURRENT_TAG: ${{ env.GORELEASER_CURRENT_TAG }}
