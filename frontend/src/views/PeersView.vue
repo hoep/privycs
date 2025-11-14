@@ -713,7 +713,7 @@
                               <div>
                                 <span class="block truncate font-medium">{{ template.template_name }}</span>
                                 <span class="block truncate text-xs text-text-secondary">
-                                  {{ availableInterfacesForSelect.find(i => i.id === template.interface_id)?.interface_name || 'Interface' }} - {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
+                                  {{ template.interface_name || 'Interface' }} - {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
                                 </span>
                               </div>
                             </button>
