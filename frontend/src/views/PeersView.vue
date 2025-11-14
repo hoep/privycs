@@ -694,7 +694,7 @@
                   <div class="mt-1">
                     <Menu as="div" class="relative">
                       <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                        <span class="block truncate">{{ selectedTemplateId ? allTemplates.find(t => t.id === selectedTemplateId)?.template_name : 'Select a template to start' }}</span>
+                        <span class="block truncate">{{ selectedTemplateId ? (allTemplates?.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'Select a template to start' }}</span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                           <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
                         </span>
@@ -769,7 +769,7 @@
                   <div class="mt-1">
                     <Menu as="div" class="relative">
                       <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                        <span class="block truncate">{{ selectedTemplateId ? availableTemplates.find(t => t.id === selectedTemplateId)?.template_name : 'No template (manual configuration)' }}</span>
+                        <span class="block truncate">{{ selectedTemplateId ? (availableTemplates?.find(t => t.id === selectedTemplateId)?.template_name || 'Template') : 'No template (manual configuration)' }}</span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                           <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
                         </span>
@@ -818,7 +818,7 @@
                   <div class="mt-1">
                     <Menu as="div" class="relative">
                       <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
-                        <span class="block truncate">{{ formData.user_id ? users.find(u => u.id === formData.user_id)?.email : 'No user assigned' }}</span>
+                        <span class="block truncate">{{ formData.user_id ? (users?.find(u => u.id === formData.user_id)?.email || 'User') : 'No user assigned' }}</span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
                           <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
                         </span>
