@@ -343,12 +343,35 @@ const isFormValid = computed(() => {
 // Methods
 const loadInterfaces = async () => {
   try {
+    console.log('[PeerTemplateModal] Loading interfaces...')
     const response = await getInterfaces()
-    interfaces.value = response.data || response || []
-    console.log('Loaded interfaces:', interfaces.value)
+    console.log('[PeerTemplateModal] Raw response:', response)
+
+    // Handle different response formats
+    let interfaceList = []
+    if (Array.isArray(response)) {
+      interfaceList = response
+    } else if (response && response.data && Array.isArray(response.data)) {
+      interfaceList = response.data
+    } else if (response && Array.isArray(response.interfaces)) {
+      interfaceList = response.interfaces
+    }
+
+    interfaces.value = interfaceList
+    console.log('[PeerTemplateModal] Loaded interfaces count:', interfaceList.length, interfaceList)
+
+    if (interfaceList.length === 0) {
+      console.warn('[PeerTemplateModal] No interfaces available')
+      toast.warning('No interfaces available. Please create an interface first.')
+    }
   } catch (error) {
-    console.error('Failed to load interfaces:', error)
-    toast.error('Failed to load interfaces')
+    console.error('[PeerTemplateModal] Failed to load interfaces:', error)
+    console.error('[PeerTemplateModal] Error details:', {
+      message: error.message,
+      status: error.status,
+      isAuthError: error.isAuthError
+    })
+    toast.error(`Failed to load interfaces: ${error.message}`)
   }
 }
 
