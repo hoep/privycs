@@ -38,6 +38,36 @@
     </div>
 
     <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Tab Navigation -->
+      <div class="border-b border-gray-200 dark:border-gray-700 mb-6">
+        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+          <button
+            @click="activeTab = 'peers'"
+            :class="[
+              activeTab === 'peers'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Peers
+          </button>
+          <button
+            @click="activeTab = 'templates'"
+            :class="[
+              activeTab === 'templates'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Templates
+          </button>
+        </nav>
+      </div>
+
+      <!-- Peers Tab Content -->
+      <div v-show="activeTab === 'peers'">
       <!-- Enhanced Stats Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Total Peers -->
@@ -557,6 +587,14 @@
         </div>
       </div>
     </div>
+      <!-- End Peers Tab Content -->
+
+      <!-- Templates Tab Content -->
+      <div v-show="activeTab === 'templates'">
+        <PeerTemplatesTab />
+      </div>
+      <!-- End Templates Tab Content -->
+    </div>
 
     <!-- Add/Edit Peer Modal -->
     <div v-if="modalOpen" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
@@ -640,6 +678,55 @@
                       </transition>
                     </Menu>
                   </div>
+                </div>
+              </div>
+
+              <!-- Template Selection (Add mode only) -->
+              <div v-if="modalMode === 'add' && formData.interface_id">
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Use Template <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <div class="mt-1">
+                    <Menu as="div" class="relative">
+                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <span class="block truncate">{{ selectedTemplateId ? availableTemplates.find(t => t.id === selectedTemplateId)?.template_name : 'No template (manual configuration)' }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                        </span>
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItem v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="clearTemplate"
+                              :class="[
+                                active ? 'bg-primary-600 text-white' : 'text-text',
+                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left italic'
+                              ]"
+                            >
+                              No template (manual configuration)
+                            </button>
+                          </MenuItem>
+                          <MenuItem v-for="template in availableTemplates" :key="template.id" v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="applyTemplate(template)"
+                              :class="[
+                                active ? 'bg-primary-600 text-white' : 'text-text',
+                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                              ]"
+                            >
+                              <span class="block truncate font-medium">{{ template.template_name }}</span>
+                              <span class="block truncate text-xs text-text-secondary">{{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}</span>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Auto-fill configuration from a template</p>
                 </div>
               </div>
 
@@ -1146,9 +1233,11 @@ import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadMo
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
 import PeerBulkActions from '@/components/peers/PeerBulkActions.vue'
+import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
+import { listTemplatesByInterface } from '@/services/peerTemplatesApi'
 
 // Peer data interface
 interface Peer {
@@ -1184,6 +1273,9 @@ const error = ref('')
 
 // View mode (table, cards, or geo)
 const viewMode = ref<'table' | 'cards' | 'geo'>('table')
+
+// Active tab
+const activeTab = ref<'peers' | 'templates'>('peers')
 
 // Sorting
 const sortColumn = ref<string | null>(null)
@@ -1235,6 +1327,10 @@ const formData = ref({
 
 // Generated private key (shown only once)
 const generatedPrivateKey = ref('')
+
+// Template state
+const selectedTemplateId = ref<number | null>(null)
+const availableTemplates = ref<any[]>([])
 
 // Geolocation
 const {
@@ -1596,6 +1692,10 @@ const openAddModal = () => {
   formError.value = ''
   generatedPrivateKey.value = ''
 
+  // Reset template state
+  selectedTemplateId.value = null
+  availableTemplates.value = []
+
   // Reset form
   formData.value = {
     peer_name: '',
@@ -1633,10 +1733,55 @@ const loadNextFreeIP = async (interfaceId: string) => {
   }
 }
 
+// Load templates for selected interface
+const loadTemplatesForInterface = async (interfaceId: string) => {
+  if (!interfaceId) {
+    availableTemplates.value = []
+    return
+  }
+
+  try {
+    const templates = await listTemplatesByInterface(parseInt(interfaceId))
+    availableTemplates.value = templates || []
+  } catch (err) {
+    console.error('Failed to load templates:', err)
+    availableTemplates.value = []
+  }
+}
+
+// Apply template to form
+const applyTemplate = (template: any) => {
+  selectedTemplateId.value = template.id
+
+  // Apply template values to form
+  formData.value.tunnel_type = template.tunnel_type
+  formData.value.persistent_keepalive = template.persistent_keepalive || 0
+
+  // Apply networks (convert arrays to comma-separated strings)
+  if (template.server_networks && template.server_networks.length > 0) {
+    formData.value.server_networks = template.server_networks.join(', ')
+  }
+  if (template.peer_networks && template.peer_networks.length > 0) {
+    formData.value.peer_networks = template.peer_networks.join(', ')
+  }
+}
+
+// Clear template selection
+const clearTemplate = () => {
+  selectedTemplateId.value = null
+
+  // Reset template-related fields (keep IPs and keys)
+  formData.value.tunnel_type = 'full'
+  formData.value.server_networks = ''
+  formData.value.peer_networks = ''
+  formData.value.persistent_keepalive = 0
+}
+
 // Watch for interface selection changes
 watch(() => formData.value.interface_id, (newInterfaceId) => {
   if (modalMode.value === 'add' && newInterfaceId) {
     loadNextFreeIP(newInterfaceId)
+    loadTemplatesForInterface(newInterfaceId)
   }
 })
 

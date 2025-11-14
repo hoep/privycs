@@ -1,0 +1,423 @@
+<template>
+  <div class="space-y-6">
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Total Templates -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="p-6 h-[120px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Templates</p>
+              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ templates.length }}</p>
+            </div>
+            <div class="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+              <DocumentDuplicateIcon class="h-6 w-6 text-blue-600 dark:text-blue-400" />
+            </div>
+          </div>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+      </div>
+
+      <!-- System Templates -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="p-6 h-[120px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">System Templates</p>
+              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.system }}</p>
+            </div>
+            <div class="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg">
+              <ShieldCheckIcon class="h-6 w-6 text-green-600 dark:text-green-400" />
+            </div>
+          </div>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+      </div>
+
+      <!-- User Templates -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+        <div class="p-6 h-[120px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">User Templates</p>
+              <p class="mt-2 text-3xl font-bold text-gray-900 dark:text-white">{{ stats.user }}</p>
+            </div>
+            <div class="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+              <UserGroupIcon class="h-6 w-6 text-purple-600 dark:text-purple-400" />
+            </div>
+          </div>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center space-x-2">
+        <!-- View Toggle -->
+        <nav class="flex space-x-1" aria-label="View toggle">
+          <button
+            @click="viewMode = 'table'"
+            :class="[
+              viewMode === 'table'
+                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+              'rounded-md px-3 py-2 text-sm font-medium'
+            ]"
+            title="Table View"
+          >
+            <TableCellsIcon class="h-5 w-5" />
+          </button>
+          <button
+            @click="viewMode = 'cards'"
+            :class="[
+              viewMode === 'cards'
+                ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+              'rounded-md px-3 py-2 text-sm font-medium'
+            ]"
+            title="Card View"
+          >
+            <Squares2X2Icon class="h-5 w-5" />
+          </button>
+        </nav>
+
+        <!-- Search -->
+        <div class="relative">
+          <input
+            type="text"
+            v-model="searchQuery"
+            placeholder="Search templates..."
+            class="block w-full rounded-md border-0 py-1.5 pl-10 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+          />
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+            <MagnifyingGlassIcon class="h-5 w-5 text-gray-400" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Create Button -->
+      <button
+        @click="openCreateModal"
+        class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+      >
+        <PlusIcon class="h-5 w-5" />
+        Create Template
+      </button>
+    </div>
+
+    <!-- Loading State -->
+    <div v-if="loading" class="py-12 text-center">
+      <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary-600 border-r-transparent"></div>
+      <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Loading templates...</p>
+    </div>
+
+    <!-- Empty State -->
+    <div v-else-if="filteredTemplates.length === 0" class="py-12 text-center bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+      <DocumentDuplicateIcon class="mx-auto h-12 w-12 text-gray-400" />
+      <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No templates found</h3>
+      <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        {{ searchQuery ? 'Try a different search term' : 'Get started by creating a new template' }}
+      </p>
+      <div v-if="!searchQuery" class="mt-6">
+        <button
+          @click="openCreateModal"
+          class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
+        >
+          <PlusIcon class="h-5 w-5" />
+          Create Template
+        </button>
+      </div>
+    </div>
+
+    <!-- Table View -->
+    <div v-else-if="viewMode === 'table'" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-900/50">
+            <tr>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Template Name
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Interface
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Tunnel Type
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Networks
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Keepalive
+              </th>
+              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Type
+              </th>
+              <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+            <tr v-for="template in filteredTemplates" :key="template.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+              <td class="px-6 py-4 whitespace-nowrap">
+                <div class="flex items-center">
+                  <div>
+                    <div class="text-sm font-medium text-gray-900 dark:text-white">
+                      {{ template.template_name }}
+                    </div>
+                    <div v-if="template.description" class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-xs">
+                      {{ template.description }}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                {{ template.interface_name || 'N/A' }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span :class="[
+                  template.tunnel_type === 'full'
+                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
+                    : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
+                ]">
+                  {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
+                </span>
+              </td>
+              <td class="px-6 py-4 text-sm text-gray-900 dark:text-white">
+                <div v-if="template.tunnel_type === 'split'" class="space-y-1">
+                  <div v-if="template.server_networks?.length" class="text-xs">
+                    <span class="font-medium">Server:</span> {{ template.server_networks.length }}
+                  </div>
+                  <div v-if="template.peer_networks?.length" class="text-xs">
+                    <span class="font-medium">Peer:</span> {{ template.peer_networks.length }}
+                  </div>
+                </div>
+                <span v-else class="text-xs text-gray-500 dark:text-gray-400">All traffic (0.0.0.0/0)</span>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                {{ template.persistent_keepalive }}s
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span :class="[
+                  template.created_by === 'system'
+                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
+                ]">
+                  {{ template.created_by === 'system' ? 'System' : 'User' }}
+                </span>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                <div class="flex items-center justify-end gap-2">
+                  <button
+                    @click="openEditModal(template)"
+                    class="text-primary-600 dark:text-primary-400 hover:text-primary-900 dark:hover:text-primary-300"
+                    title="Edit template"
+                  >
+                    <PencilIcon class="h-5 w-5" />
+                  </button>
+                  <button
+                    v-if="template.created_by !== 'system'"
+                    @click="confirmDelete(template)"
+                    class="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300"
+                    title="Delete template"
+                  >
+                    <TrashIcon class="h-5 w-5" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Card View -->
+    <div v-else-if="viewMode === 'cards'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div
+        v-for="template in filteredTemplates"
+        :key="template.id"
+        class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-md transition-shadow"
+      >
+        <div class="p-6">
+          <!-- Header -->
+          <div class="flex items-start justify-between mb-4">
+            <div class="flex-1 min-w-0">
+              <h3 class="text-lg font-semibold text-gray-900 dark:text-white truncate">
+                {{ template.template_name }}
+              </h3>
+              <p v-if="template.description" class="mt-1 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
+                {{ template.description }}
+              </p>
+            </div>
+            <span :class="[
+              template.created_by === 'system'
+                ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
+              'ml-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
+            ]">
+              {{ template.created_by === 'system' ? 'System' : 'User' }}
+            </span>
+          </div>
+
+          <!-- Details -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-gray-500 dark:text-gray-400">Interface:</span>
+              <span class="font-medium text-gray-900 dark:text-white">{{ template.interface_name || 'N/A' }}</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-gray-500 dark:text-gray-400">Tunnel Type:</span>
+              <span :class="[
+                template.tunnel_type === 'full'
+                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
+                  : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
+                'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
+              ]">
+                {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
+              </span>
+            </div>
+            <div v-if="template.tunnel_type === 'split'" class="flex items-center justify-between text-sm">
+              <span class="text-gray-500 dark:text-gray-400">Networks:</span>
+              <span class="font-medium text-gray-900 dark:text-white">
+                {{ (template.server_networks?.length || 0) + (template.peer_networks?.length || 0) }}
+              </span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-gray-500 dark:text-gray-400">Keepalive:</span>
+              <span class="font-medium text-gray-900 dark:text-white">{{ template.persistent_keepalive }}s</span>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="mt-6 flex items-center gap-3">
+            <button
+              @click="openEditModal(template)"
+              class="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500"
+            >
+              <PencilIcon class="h-4 w-4" />
+              Edit
+            </button>
+            <button
+              v-if="template.created_by !== 'system'"
+              @click="confirmDelete(template)"
+              class="inline-flex items-center justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500"
+              title="Delete template"
+            >
+              <TrashIcon class="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Template Modal -->
+    <PeerTemplateModal
+      :is-open="showModal"
+      :template="selectedTemplate"
+      @close="closeModal"
+      @saved="handleTemplateSaved"
+    />
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import {
+  DocumentDuplicateIcon,
+  ShieldCheckIcon,
+  UserGroupIcon,
+  TableCellsIcon,
+  Squares2X2Icon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+  PencilIcon,
+  TrashIcon
+} from '@heroicons/vue/24/outline'
+import PeerTemplateModal from './PeerTemplateModal.vue'
+import { listPeerTemplates, deletePeerTemplate } from '../../services/peerTemplatesApi'
+import { useToast } from '../../composables/useToast'
+
+const toast = useToast()
+
+// State
+const templates = ref([])
+const loading = ref(false)
+const viewMode = ref('table')
+const searchQuery = ref('')
+const showModal = ref(false)
+const selectedTemplate = ref(null)
+
+// Computed
+const stats = computed(() => ({
+  system: templates.value.filter(t => t.created_by === 'system').length,
+  user: templates.value.filter(t => t.created_by !== 'system').length
+}))
+
+const filteredTemplates = computed(() => {
+  if (!searchQuery.value) return templates.value
+
+  const query = searchQuery.value.toLowerCase()
+  return templates.value.filter(t =>
+    t.template_name?.toLowerCase().includes(query) ||
+    t.description?.toLowerCase().includes(query) ||
+    t.interface_name?.toLowerCase().includes(query)
+  )
+})
+
+// Methods
+const loadTemplates = async () => {
+  loading.value = true
+  try {
+    const response = await listPeerTemplates()
+    templates.value = response.data || []
+  } catch (error) {
+    console.error('Failed to load templates:', error)
+    toast.error('Failed to load templates')
+  } finally {
+    loading.value = false
+  }
+}
+
+const openCreateModal = () => {
+  selectedTemplate.value = null
+  showModal.value = true
+}
+
+const openEditModal = (template) => {
+  selectedTemplate.value = template
+  showModal.value = true
+}
+
+const closeModal = () => {
+  showModal.value = false
+  selectedTemplate.value = null
+}
+
+const handleTemplateSaved = () => {
+  loadTemplates()
+}
+
+const confirmDelete = async (template) => {
+  if (!confirm(`Are you sure you want to delete template "${template.template_name}"?`)) {
+    return
+  }
+
+  try {
+    await deletePeerTemplate(template.id)
+    toast.success('Template deleted successfully')
+    loadTemplates()
+  } catch (error) {
+    console.error('Failed to delete template:', error)
+    toast.error(error.response?.data?.message || 'Failed to delete template')
+  }
+}
+
+// Lifecycle
+onMounted(() => {
+  loadTemplates()
+})
+</script>

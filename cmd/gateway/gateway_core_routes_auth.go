@@ -81,4 +81,41 @@ func (g *Gateway) registerAuthRoutes(router *mux.Router, authMiddleware *AuthMid
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.HandleGetBulkOperationProgress))))).Methods("GET", "OPTIONS")
+
+	// Peer Templates API (authentication required)
+	router.HandleFunc("/api/v1/vpn/peer-templates",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleListPeerTemplates))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/peer-templates/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetPeerTemplate))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/peer-templates",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleCreatePeerTemplate))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/peer-templates/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleUpdatePeerTemplate))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/peer-templates/{id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleDeletePeerTemplate))))).Methods("DELETE", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/interfaces/{id}/templates",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleListTemplatesByInterface))))).Methods("GET", "OPTIONS")
 }
