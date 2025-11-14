@@ -136,7 +136,8 @@ func TestCalculateAnalysisStart(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := calculateAnalysisStart(tt.firstTime)
+			interval := 1 * time.Hour // Standard hourly interval for testing
+			result := calculateAnalysisStart(tt.firstTime, interval)
 			daysDiff := int(now.Sub(result).Hours() / 24)
 
 			// Allow 1 day tolerance for test execution timing

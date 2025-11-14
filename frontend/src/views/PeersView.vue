@@ -295,6 +295,16 @@
             <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead class="bg-gray-50 dark:bg-gray-900/50">
                 <tr>
+                  <!-- Checkbox Column -->
+                  <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
+                    <input
+                      type="checkbox"
+                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                      :checked="selectedPeers.length === paginatedPeers.length && paginatedPeers.length > 0"
+                      :indeterminate="selectedPeers.length > 0 && selectedPeers.length < paginatedPeers.length"
+                      @change="selectedPeers.length === paginatedPeers.length ? clearSelection() : selectAllPeers()"
+                    />
+                  </th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button @click="sortBy('peer_name')" class="group inline-flex">
                       Peer Name
@@ -338,6 +348,15 @@
               </thead>
               <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                 <tr v-for="peer in paginatedPeers" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                  <!-- Checkbox Cell -->
+                  <td class="relative px-7 sm:w-12 sm:px-6">
+                    <input
+                      type="checkbox"
+                      class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                      :checked="isPeerSelected(peer)"
+                      @change="togglePeerSelection(peer)"
+                    />
+                  </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-3">
                       <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
@@ -1083,6 +1102,14 @@
     :target-element="tooltipTargetElement"
     :is-visible="tooltipVisible"
   />
+
+  <!-- Bulk Actions Component -->
+  <PeerBulkActions
+    :selected-peers="selectedPeers"
+    :interface-id="currentInterfaceId"
+    @clear-selection="clearSelection"
+    @bulk-operation-complete="handleBulkOperationComplete"
+  />
 </template>
 
 <script setup lang="ts">
@@ -1118,6 +1145,7 @@ import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
+import PeerBulkActions from '@/components/peers/PeerBulkActions.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
@@ -1219,6 +1247,9 @@ const geolocationData = ref<Map<string, any>>(new Map())
 const tooltipVisible = ref(false)
 const tooltipGeoData = ref(null)
 const tooltipTargetElement = ref(null)
+
+// Multi-select state for bulk operations
+const selectedPeers = ref<Peer[]>([])
 
 // Computed: Stats
 const stats = computed(() => {
@@ -1842,6 +1873,43 @@ const cancelDelete = () => {
   peerToDelete.value = null
   formError.value = ''
 }
+
+// Multi-select functions for bulk operations
+const togglePeerSelection = (peer: Peer) => {
+  const index = selectedPeers.value.findIndex(p => p.id === peer.id)
+  if (index > -1) {
+    selectedPeers.value.splice(index, 1)
+  } else {
+    selectedPeers.value.push(peer)
+  }
+}
+
+const selectAllPeers = () => {
+  selectedPeers.value = [...paginatedPeers.value]
+}
+
+const clearSelection = () => {
+  selectedPeers.value = []
+}
+
+const isPeerSelected = (peer: Peer) => {
+  return selectedPeers.value.some(p => p.id === peer.id)
+}
+
+const handleBulkOperationComplete = (result: any) => {
+  console.log('Bulk operation completed:', result)
+
+  // Reload peers after bulk operation
+  loadPeers()
+
+  // Clear selection
+  clearSelection()
+}
+
+// Computed: Get interface ID for bulk operations (from first peer)
+const currentInterfaceId = computed(() => {
+  return filteredPeers.value[0]?.interface_id || 0
+})
 
 // Users list for assignment
 const users = ref<Array<{id: string, email: string, full_name: string}>>([])

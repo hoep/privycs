@@ -67,4 +67,18 @@ func (g *Gateway) registerAuthRoutes(router *mux.Router, authMiddleware *AuthMid
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.apiHandlers.HandleConfig))))).Methods("GET", "OPTIONS")
+
+	// VPN Bulk Peer Operations (authentication required)
+	router.HandleFunc("/api/v1/vpn/interfaces/{id}/peers/bulk",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleBulkPeerOperation))))).Methods("POST", "OPTIONS")
+
+	// Bulk operation progress endpoint (authentication required)
+	router.HandleFunc("/api/v1/vpn/bulk-operations/{operation_id}/progress",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetBulkOperationProgress))))).Methods("GET", "OPTIONS")
 }
