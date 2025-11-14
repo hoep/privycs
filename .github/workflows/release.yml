@@ -54,6 +54,34 @@ jobs:
       - name: Clean Git working directory
         run: git checkout -- frontend/package-lock.json
 
+      - name: Prepare SemVer-compatible temporary tag for GoReleaser
+        run: |
+          ORIGINAL_TAG=${GITHUB_REF_NAME}  # e.g., v0.7.1.193
+          echo "Original tag: ${ORIGINAL_TAG}"
+
+          # Extract version components
+          VERSION_NO_V=${ORIGINAL_TAG#v}   # e.g., 0.7.1.193
+
+          # Check if this is a 4-component version
+          if [[ ${VERSION_NO_V} =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then
+            SEMVER_BASE="${BASH_REMATCH[1]}"      # e.g., 0.7.1
+            BUILD_NUMBER="${BASH_REMATCH[2]}"      # e.g., 193
+            SEMVER_TAG="v${SEMVER_BASE}+${BUILD_NUMBER}"  # e.g., v0.7.1+193
+
+            echo "4-component version detected"
+            echo "Creating temporary SemVer-compatible tag: ${SEMVER_TAG}"
+
+            # Create temporary lightweight tag for GoReleaser
+            git tag ${SEMVER_TAG}
+
+            echo "SEMVER_TAG=${SEMVER_TAG}" >> $GITHUB_ENV
+            echo "ORIGINAL_TAG=${ORIGINAL_TAG}" >> $GITHUB_ENV
+          else
+            echo "Standard 3-component SemVer tag detected, no conversion needed"
+            echo "SEMVER_TAG=${ORIGINAL_TAG}" >> $GITHUB_ENV
+            echo "ORIGINAL_TAG=${ORIGINAL_TAG}" >> $GITHUB_ENV
+          fi
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v5
         with:
@@ -63,3 +91,11 @@ jobs:
           args: release --clean --skip=validate
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cleanup temporary tag
+        if: always()
+        run: |
+          if [ "${SEMVER_TAG}" != "${ORIGINAL_TAG}" ]; then
+            echo "Removing temporary tag: ${SEMVER_TAG}"
+            git tag -d ${SEMVER_TAG} || true
+          fi

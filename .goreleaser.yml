@@ -1,5 +1,6 @@
 # .goreleaser.yml
 # Minimal configuration for GoReleaser to build agent and gateway.
+# Note: GitHub Actions workflow handles 4-component version conversion (v0.7.1.193 -> v0.7.1+193)
 
 before:
   hooks:
