@@ -236,82 +236,113 @@
     </div>
 
     <!-- Card View -->
-    <div v-else-if="viewMode === 'cards'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      <div
-        v-for="template in filteredTemplates"
-        :key="template.id"
-        class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-md transition-shadow"
-      >
-        <div class="p-6">
-          <!-- Header -->
-          <div class="flex items-start justify-between mb-4">
-            <div class="flex-1 min-w-0">
-              <h3 class="text-lg font-semibold text-gray-900 dark:text-white truncate">
-                {{ template.template_name }}
-              </h3>
-              <p v-if="template.description" class="mt-1 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
+    <div v-else-if="viewMode === 'cards'" class="mt-8 pb-12">
+      <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <li
+          v-for="template in filteredTemplates"
+          :key="template.id"
+          class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center shadow-xl border border-white/20 dark:border-gray-700/20 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+        >
+          <div class="flex flex-1 flex-col p-6">
+            <!-- Icon -->
+            <div class="mx-auto flex-shrink-0">
+              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600">
+                <DocumentDuplicateIcon class="h-10 w-10 text-white" />
+              </div>
+            </div>
+
+            <!-- Template Name -->
+            <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ template.template_name }}</h3>
+
+            <dl class="mt-1 flex grow flex-col justify-between">
+              <!-- Interface -->
+              <dt class="sr-only">Interface</dt>
+              <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                <span>{{ template.interface_name || 'N/A' }}</span>
+              </dd>
+
+              <!-- Description -->
+              <dt v-if="template.description" class="sr-only">Description</dt>
+              <dd v-if="template.description" class="mt-3 text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
                 {{ template.description }}
-              </p>
-            </div>
-            <span :class="[
-              template.created_by === 'system'
-                ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
-                : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
-              'ml-2 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-            ]">
-              {{ template.created_by === 'system' ? 'System' : 'User' }}
-            </span>
+              </dd>
+
+              <!-- Status Badges -->
+              <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+                <!-- Tunnel Type -->
+                <span :class="[
+                  template.tunnel_type === 'full'
+                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 ring-blue-600/20 dark:ring-blue-400/30'
+                    : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400 ring-purple-600/20 dark:ring-purple-400/30',
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
+                ]">
+                  {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
+                </span>
+                <!-- Template Type -->
+                <span :class="[
+                  template.created_by === 'system'
+                    ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 ring-green-600/20 dark:ring-green-400/30'
+                    : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400 ring-gray-600/20 dark:ring-gray-400/30',
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset'
+                ]">
+                  {{ template.created_by === 'system' ? 'System' : 'User' }}
+                </span>
+              </dd>
+
+              <!-- Networks Info (for Split Tunnel) -->
+              <dd v-if="template.tunnel_type === 'split'" class="mt-3 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+                <div class="flex items-center justify-center space-x-1">
+                  <span class="font-medium">Networks:</span>
+                  <span>{{ (template.server_networks?.length || 0) + (template.peer_networks?.length || 0) }}</span>
+                </div>
+              </dd>
+
+              <!-- Keepalive -->
+              <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                <div class="flex items-center justify-center space-x-1">
+                  <span class="font-medium">Keepalive:</span>
+                  <span>{{ template.persistent_keepalive }}s</span>
+                </div>
+              </dd>
+            </dl>
           </div>
 
-          <!-- Details -->
-          <div class="space-y-3">
-            <div class="flex items-center justify-between text-sm">
-              <span class="text-gray-500 dark:text-gray-400">Interface:</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ template.interface_name || 'N/A' }}</span>
-            </div>
-            <div class="flex items-center justify-between text-sm">
-              <span class="text-gray-500 dark:text-gray-400">Tunnel Type:</span>
-              <span :class="[
-                template.tunnel_type === 'full'
-                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
-                  : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
-                'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-              ]">
-                {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
-              </span>
-            </div>
-            <div v-if="template.tunnel_type === 'split'" class="flex items-center justify-between text-sm">
-              <span class="text-gray-500 dark:text-gray-400">Networks:</span>
-              <span class="font-medium text-gray-900 dark:text-white">
-                {{ (template.server_networks?.length || 0) + (template.peer_networks?.length || 0) }}
-              </span>
-            </div>
-            <div class="flex items-center justify-between text-sm">
-              <span class="text-gray-500 dark:text-gray-400">Keepalive:</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ template.persistent_keepalive }}s</span>
-            </div>
-          </div>
+          <!-- Card Actions -->
+          <div>
+            <div class="-mt-px flex divide-x divide-border/20">
+              <!-- Edit Template -->
+              <div class="flex w-0 flex-1">
+                <button
+                  type="button"
+                  @click="openEditModal(template)"
+                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                  title="Edit Template"
+                >
+                  <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
 
-          <!-- Actions -->
-          <div class="mt-6 flex items-center gap-3">
-            <button
-              @click="openEditModal(template)"
-              class="flex-1 inline-flex items-center justify-center gap-2 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-500"
-            >
-              <PencilIcon class="h-4 w-4" />
-              Edit
-            </button>
-            <button
-              v-if="template.created_by !== 'system'"
-              @click="confirmDelete(template)"
-              class="inline-flex items-center justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500"
-              title="Delete template"
-            >
-              <TrashIcon class="h-5 w-5" />
-            </button>
+              <!-- Delete Template -->
+              <div v-if="template.created_by !== 'system'" class="-ml-px flex w-0 flex-1">
+                <button
+                  type="button"
+                  @click="confirmDelete(template)"
+                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                  title="Delete Template"
+                >
+                  <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+              <!-- Placeholder for System Templates (no delete) -->
+              <div v-else class="-ml-px flex w-0 flex-1">
+                <div class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-gray-400 dark:text-gray-600">
+                  <ShieldCheckIcon class="h-5 w-5" aria-hidden="true" />
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </li>
+      </ul>
     </div>
 
     <!-- Template Modal -->
