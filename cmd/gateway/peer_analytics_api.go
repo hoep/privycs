@@ -1,0 +1,516 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+)
+
+// PeerMetricsResponse represents the complete peer analytics response
+type PeerMetricsResponse struct {
+	Metrics    *PeerMetrics       `json:"metrics"`
+	Traffic    []TrafficDataPoint `json:"traffic"`
+	Peers      []PeerStatistics   `json:"peers"`
+	DataSource DataSourceInfo     `json:"data_source"`
+}
+
+// DataSourceInfo provides information about the data source used
+type DataSourceInfo struct {
+	TableName   string `json:"table_name"`
+	Type        string `json:"type"`         // "raw", "hourly", "daily"
+	TimeRange   string `json:"time_range"`   // "1h", "1d", "1w", "1m", "1y"
+	DataPoints  int    `json:"data_points"`
+	IsAggregated bool  `json:"is_aggregated"`
+}
+
+// PeerMetrics represents aggregated peer metrics
+type PeerMetrics struct {
+	TotalTrafficBytes      int64   `json:"total_traffic_bytes"`
+	ActiveConnections      int     `json:"active_connections"`
+	AvgHandshakeAgeSeconds float64 `json:"avg_handshake_age_seconds"`
+	ConnectionStability    float64 `json:"connection_stability"`
+	TotalRxBytes           int64   `json:"total_rx_bytes"`
+	TotalTxBytes           int64   `json:"total_tx_bytes"`
+}
+
+// TrafficDataPoint represents a traffic data point over time
+type TrafficDataPoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	RxBytes   int64     `json:"rx_bytes"`
+	TxBytes   int64     `json:"tx_bytes"`
+}
+
+// PeerStatistics represents individual peer statistics
+type PeerStatistics struct {
+	ID            int       `json:"id"`
+	PeerName      string    `json:"peer_name"`
+	InterfaceName string    `json:"interface_name"`
+	IsConnected   bool      `json:"is_connected"`
+	TransferRx    int64     `json:"transfer_rx"`
+	TransferTx    int64     `json:"transfer_tx"`
+	LastHandshake time.Time `json:"last_handshake"`
+}
+
+// HandleGetPeerAnalytics retrieves peer analytics data with adaptive table selection
+// GET /api/v1/analytics/peer-metrics?time_range=1h&peer_id=123
+func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+
+	// Parse query parameters
+	timeRange := r.URL.Query().Get("time_range")
+	if timeRange == "" {
+		timeRange = "1h"
+	}
+
+	peerIDStr := r.URL.Query().Get("peer_id")
+	var peerID *int
+	if peerIDStr != "" && peerIDStr != "all" {
+		id, err := strconv.Atoi(peerIDStr)
+		if err == nil {
+			peerID = &id
+		}
+	}
+
+	// Calculate time range and select appropriate table
+	startTime := calculateStartTime(timeRange)
+	tableName := selectAdaptiveTable(timeRange)
+
+	db := g.dbManager.GetDB()
+
+	// Get all three data sets
+	metrics := getPeerMetricsAdaptive(ctx, db, tableName, startTime, peerID)
+	traffic := getPeerTrafficAdaptive(ctx, db, tableName, startTime, peerID)
+	peers := getPeerStatsAdaptive(ctx, db, startTime, peerID)
+
+	// Determine data source type
+	dataType := "raw"
+	isAggregated := false
+	if tableName == "peer_traffic_metrics_1min" {
+		dataType = "1min"
+		isAggregated = true
+	} else if tableName == "peer_traffic_metrics_hourly" {
+		dataType = "hourly"
+		isAggregated = true
+	} else if tableName == "peer_traffic_metrics_daily" {
+		dataType = "daily"
+		isAggregated = true
+	}
+
+	// Return combined response
+	response := PeerMetricsResponse{
+		Metrics: metrics,
+		Traffic: traffic,
+		Peers:   peers,
+		DataSource: DataSourceInfo{
+			TableName:    tableName,
+			Type:         dataType,
+			TimeRange:    timeRange,
+			DataPoints:   len(traffic),
+			IsAggregated: isAggregated,
+		},
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+}
+
+// calculateStartTime converts time_range string to actual start time
+func calculateStartTime(timeRange string) time.Time {
+	now := time.Now()
+	switch timeRange {
+	case "1h":
+		return now.Add(-1 * time.Hour)
+	case "1d":
+		return now.Add(-24 * time.Hour)
+	case "1w":
+		return now.Add(-7 * 24 * time.Hour)
+	case "1m":
+		return now.Add(-30 * 24 * time.Hour)
+	case "1y":
+		return now.Add(-365 * 24 * time.Hour)
+	default:
+		return now.Add(-1 * time.Hour)
+	}
+}
+
+// selectAdaptiveTable selects the appropriate aggregation table based on time range
+func selectAdaptiveTable(timeRange string) string {
+	switch timeRange {
+	case "1h":
+		return "peer_traffic_metrics_1min" // 1-minute aggregates for 1 hour
+	case "1d":
+		return "peer_traffic_metrics_hourly" // Hourly aggregation for 1 day
+	case "1w":
+		return "peer_traffic_metrics_hourly" // Hourly aggregation for 1 week
+	case "1m":
+		return "peer_traffic_metrics_daily" // Daily aggregation for 1 month
+	case "1y":
+		return "peer_traffic_metrics_daily" // Daily aggregation for 1 year
+	default:
+		return "peer_traffic_metrics_1min"
+	}
+}
+
+// getPeerMetricsAdaptive retrieves aggregated metrics with adaptive table selection
+func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, startTime time.Time, peerID *int) *PeerMetrics {
+	log.Printf("[DEBUG] getPeerMetricsAdaptive: table=%s, startTime=%v, peerID=%v", tableName, startTime, peerID)
+
+	var metrics PeerMetrics
+
+	// Determine time column name based on table
+	timeColumn := "timestamp"
+	if tableName != "peer_traffic_metrics" {
+		timeColumn = "time"
+	}
+
+	// Determine if this is raw data (counters) or aggregated data (deltas)
+	isRawTable := tableName == "peer_traffic_metrics"
+
+	var query string
+	var args []interface{}
+
+	if isRawTable {
+		// RAW TABLE: Use latest - earliest logic for counters
+		if peerID != nil {
+		// Query with peer ID filter
+		query = `
+			WITH latest AS (
+				SELECT DISTINCT ON (p.id)
+					p.id,
+					ptm.rx_bytes,
+					ptm.tx_bytes,
+					ptm.is_connected,
+					ptm.last_handshake
+				FROM ` + tableName + ` ptm
+				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+				WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+				ORDER BY p.id, ptm.` + timeColumn + ` DESC
+			),
+			earliest AS (
+				SELECT DISTINCT ON (p.id)
+					p.id,
+					ptm.rx_bytes as rx_earliest,
+					ptm.tx_bytes as tx_earliest
+				FROM ` + tableName + ` ptm
+				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+				WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+				ORDER BY p.id, ptm.` + timeColumn + ` ASC
+			)
+			SELECT
+				COALESCE(SUM(latest.rx_bytes - COALESCE(earliest.rx_earliest, 0) + latest.tx_bytes - COALESCE(earliest.tx_earliest, 0)), 0) as total_traffic,
+				COUNT(DISTINCT CASE WHEN latest.is_connected THEN latest.id END) as active_count,
+				COALESCE(AVG(CASE WHEN latest.is_connected THEN EXTRACT(EPOCH FROM (NOW() - latest.last_handshake)) END), 0) as avg_handshake,
+				COALESCE(AVG(CASE WHEN latest.is_connected THEN 100.0 ELSE 0.0 END), 0) as stability,
+				COALESCE(SUM(latest.rx_bytes - COALESCE(earliest.rx_earliest, 0)), 0) as total_rx,
+				COALESCE(SUM(latest.tx_bytes - COALESCE(earliest.tx_earliest, 0)), 0) as total_tx
+			FROM latest
+			LEFT JOIN earliest ON latest.id = earliest.id
+		`
+		args = []interface{}{startTime, *peerID, startTime, *peerID}
+	} else {
+		// Query without peer ID filter (all peers)
+		query = `
+			WITH latest AS (
+				SELECT DISTINCT ON (p.id)
+					p.id,
+					ptm.rx_bytes,
+					ptm.tx_bytes,
+					ptm.is_connected,
+					ptm.last_handshake
+				FROM ` + tableName + ` ptm
+				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+				WHERE ptm.` + timeColumn + ` >= $1
+				ORDER BY p.id, ptm.` + timeColumn + ` DESC
+			),
+			earliest AS (
+				SELECT DISTINCT ON (p.id)
+					p.id,
+					ptm.rx_bytes as rx_earliest,
+					ptm.tx_bytes as tx_earliest
+				FROM ` + tableName + ` ptm
+				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+				WHERE ptm.` + timeColumn + ` >= $1
+				ORDER BY p.id, ptm.` + timeColumn + ` ASC
+			)
+			SELECT
+				COALESCE(SUM(latest.rx_bytes - COALESCE(earliest.rx_earliest, 0) + latest.tx_bytes - COALESCE(earliest.tx_earliest, 0)), 0) as total_traffic,
+				COUNT(DISTINCT CASE WHEN latest.is_connected THEN latest.id END) as active_count,
+				COALESCE(AVG(CASE WHEN latest.is_connected THEN EXTRACT(EPOCH FROM (NOW() - latest.last_handshake)) END), 0) as avg_handshake,
+				COALESCE(AVG(CASE WHEN latest.is_connected THEN 100.0 ELSE 0.0 END), 0) as stability,
+				COALESCE(SUM(latest.rx_bytes - COALESCE(earliest.rx_earliest, 0)), 0) as total_rx,
+				COALESCE(SUM(latest.tx_bytes - COALESCE(earliest.tx_earliest, 0)), 0) as total_tx
+			FROM latest
+			LEFT JOIN earliest ON latest.id = earliest.id
+		`
+		args = []interface{}{startTime}
+		}
+	} else {
+		// AGGREGATED TABLE: Just SUM() the deltas directly
+		if peerID != nil {
+			query = `
+				SELECT
+					COALESCE(SUM(ptm.rx_bytes + ptm.tx_bytes), 0) as total_traffic,
+					COUNT(DISTINCT CASE WHEN ptm.is_connected THEN p.id END) as active_count,
+					COALESCE(AVG(CASE WHEN ptm.is_connected THEN EXTRACT(EPOCH FROM (NOW() - ptm.last_handshake)) END), 0) as avg_handshake,
+					COALESCE(AVG(CASE WHEN ptm.is_connected THEN 100.0 ELSE 0.0 END), 0) as stability,
+					COALESCE(SUM(ptm.rx_bytes), 0) as total_rx,
+					COALESCE(SUM(ptm.tx_bytes), 0) as total_tx
+				FROM ` + tableName + ` ptm
+				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+				WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+			`
+			args = []interface{}{startTime, *peerID}
+		} else {
+			query = `
+				SELECT
+					COALESCE(SUM(ptm.rx_bytes + ptm.tx_bytes), 0) as total_traffic,
+					COUNT(DISTINCT CASE WHEN ptm.is_connected THEN p.id END) as active_count,
+					COALESCE(AVG(CASE WHEN ptm.is_connected THEN EXTRACT(EPOCH FROM (NOW() - ptm.last_handshake)) END), 0) as avg_handshake,
+					COALESCE(AVG(CASE WHEN ptm.is_connected THEN 100.0 ELSE 0.0 END), 0) as stability,
+					COALESCE(SUM(ptm.rx_bytes), 0) as total_rx,
+					COALESCE(SUM(ptm.tx_bytes), 0) as total_tx
+				FROM ` + tableName + ` ptm
+				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+				WHERE ptm.` + timeColumn + ` >= $1
+			`
+			args = []interface{}{startTime}
+		}
+	}
+
+	err := db.QueryRowContext(ctx, query, args...).Scan(
+		&metrics.TotalTrafficBytes,
+		&metrics.ActiveConnections,
+		&metrics.AvgHandshakeAgeSeconds,
+		&metrics.ConnectionStability,
+		&metrics.TotalRxBytes,
+		&metrics.TotalTxBytes,
+	)
+
+	if err != nil {
+		log.Printf("[ERROR] getPeerMetricsAdaptive query failed: %v", err)
+		return nil
+	}
+
+	log.Printf("[DEBUG] getPeerMetricsAdaptive: returning metrics with total_traffic=%d, active=%d, stability=%.2f",
+		metrics.TotalTrafficBytes, metrics.ActiveConnections, metrics.ConnectionStability)
+	return &metrics
+}
+
+// getPeerTrafficAdaptive retrieves traffic deltas over time with adaptive table selection
+// IMPORTANT: Raw table (peer_traffic_metrics) contains COUNTERS - use LAG() to calculate deltas
+// Aggregated tables (*_1min, *_hourly, *_daily) contain DELTAS - just SUM() directly
+func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, startTime time.Time, peerID *int) []TrafficDataPoint {
+	log.Printf("[DEBUG] getPeerTrafficAdaptive: table=%s, startTime=%v, peerID=%v", tableName, startTime, peerID)
+
+	// Determine time column name based on table
+	timeColumn := "timestamp"
+	if tableName != "peer_traffic_metrics" {
+		timeColumn = "time"
+	}
+
+	// Determine if this is raw data (counters) or aggregated data (deltas)
+	isRawTable := tableName == "peer_traffic_metrics"
+
+	var query string
+	var args []interface{}
+
+	if isRawTable {
+		// RAW TABLE: Contains cumulative counters - use LAG() to calculate deltas
+		if peerID != nil {
+			query = `
+				WITH raw_data AS (
+					SELECT
+						ptm.` + timeColumn + `,
+						SUM(ptm.rx_bytes) as total_rx,
+						SUM(ptm.tx_bytes) as total_tx
+					FROM ` + tableName + ` ptm
+					INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+					WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+					GROUP BY ptm.` + timeColumn + `
+					ORDER BY ptm.` + timeColumn + ` ASC
+				)
+				SELECT
+					` + timeColumn + `,
+					COALESCE(total_rx - LAG(total_rx) OVER (ORDER BY ` + timeColumn + `), 0) as rx_bytes,
+					COALESCE(total_tx - LAG(total_tx) OVER (ORDER BY ` + timeColumn + `), 0) as tx_bytes
+				FROM raw_data
+				ORDER BY ` + timeColumn + ` ASC
+			`
+			args = []interface{}{startTime, *peerID}
+		} else {
+			query = `
+				WITH raw_data AS (
+					SELECT
+						ptm.` + timeColumn + `,
+						SUM(ptm.rx_bytes) as total_rx,
+						SUM(ptm.tx_bytes) as total_tx
+					FROM ` + tableName + ` ptm
+					INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+					WHERE ptm.` + timeColumn + ` >= $1
+					GROUP BY ptm.` + timeColumn + `
+					ORDER BY ptm.` + timeColumn + ` ASC
+				)
+				SELECT
+					` + timeColumn + `,
+					COALESCE(total_rx - LAG(total_rx) OVER (ORDER BY ` + timeColumn + `), 0) as rx_bytes,
+					COALESCE(total_tx - LAG(total_tx) OVER (ORDER BY ` + timeColumn + `), 0) as tx_bytes
+				FROM raw_data
+				ORDER BY ` + timeColumn + ` ASC
+			`
+			args = []interface{}{startTime}
+		}
+	} else {
+		// AGGREGATED TABLE: Already contains deltas - just SUM() directly
+		if peerID != nil {
+			query = `
+				SELECT
+					ptm.` + timeColumn + `,
+					COALESCE(SUM(ptm.rx_bytes), 0) as rx_bytes,
+					COALESCE(SUM(ptm.tx_bytes), 0) as tx_bytes
+				FROM ` + tableName + ` ptm
+				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+				WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+				GROUP BY ptm.` + timeColumn + `
+				ORDER BY ptm.` + timeColumn + ` ASC
+			`
+			args = []interface{}{startTime, *peerID}
+		} else {
+			query = `
+				SELECT
+					ptm.` + timeColumn + `,
+					COALESCE(SUM(ptm.rx_bytes), 0) as rx_bytes,
+					COALESCE(SUM(ptm.tx_bytes), 0) as tx_bytes
+				FROM ` + tableName + ` ptm
+				INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+				WHERE ptm.` + timeColumn + ` >= $1
+				GROUP BY ptm.` + timeColumn + `
+				ORDER BY ptm.` + timeColumn + ` ASC
+			`
+			args = []interface{}{startTime}
+		}
+	}
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		log.Printf("[ERROR] getPeerTrafficAdaptive query failed: %v", err)
+		return []TrafficDataPoint{}
+	}
+	defer rows.Close()
+
+	var traffic []TrafficDataPoint
+	for rows.Next() {
+		var point TrafficDataPoint
+		if err := rows.Scan(&point.Timestamp, &point.RxBytes, &point.TxBytes); err != nil {
+			log.Printf("[ERROR] getPeerTrafficAdaptive scan failed: %v", err)
+			continue
+		}
+
+		// Skip negative deltas caused by counter resets
+		if point.RxBytes < 0 {
+			point.RxBytes = 0
+		}
+		if point.TxBytes < 0 {
+			point.TxBytes = 0
+		}
+
+		traffic = append(traffic, point)
+	}
+
+	log.Printf("[DEBUG] getPeerTrafficAdaptive: returning %d traffic points", len(traffic))
+	return traffic
+}
+
+// getPeerStatsAdaptive retrieves individual peer statistics
+func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, peerID *int) []PeerStatistics {
+	var query string
+	var args []interface{}
+
+	if peerID != nil {
+		// Query with peer ID filter
+		query = `
+			SELECT
+				p.id,
+				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
+				wi.interface_name,
+				COALESCE(latest.is_connected, false) as is_connected,
+				COALESCE(latest.rx_bytes, 0) as transfer_rx,
+				COALESCE(latest.tx_bytes, 0) as transfer_tx,
+				COALESCE(latest.last_handshake, NOW()) as last_handshake
+			FROM wireguard_peers p
+			INNER JOIN wireguard_interfaces wi ON p.interface_id = wi.id
+			LEFT JOIN LATERAL (
+				SELECT
+					is_connected,
+					rx_bytes,
+					tx_bytes,
+					last_handshake
+				FROM peer_traffic_metrics
+				WHERE peer_public_key = p.public_key
+					AND timestamp >= $1
+				ORDER BY timestamp DESC
+				LIMIT 1
+			) latest ON true
+			WHERE p.id = $2
+			ORDER BY p.peer_name ASC
+		`
+		args = []interface{}{startTime, *peerID}
+	} else {
+		// Query without peer ID filter (all peers)
+		query = `
+			SELECT
+				p.id,
+				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
+				wi.interface_name,
+				COALESCE(latest.is_connected, false) as is_connected,
+				COALESCE(latest.rx_bytes, 0) as transfer_rx,
+				COALESCE(latest.tx_bytes, 0) as transfer_tx,
+				COALESCE(latest.last_handshake, NOW()) as last_handshake
+			FROM wireguard_peers p
+			INNER JOIN wireguard_interfaces wi ON p.interface_id = wi.id
+			LEFT JOIN LATERAL (
+				SELECT
+					is_connected,
+					rx_bytes,
+					tx_bytes,
+					last_handshake
+				FROM peer_traffic_metrics
+				WHERE peer_public_key = p.public_key
+					AND timestamp >= $1
+				ORDER BY timestamp DESC
+				LIMIT 1
+			) latest ON true
+			ORDER BY p.peer_name ASC
+		`
+		args = []interface{}{startTime}
+	}
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return []PeerStatistics{}
+	}
+	defer rows.Close()
+
+	var peers []PeerStatistics
+	for rows.Next() {
+		var peer PeerStatistics
+		if err := rows.Scan(
+			&peer.ID,
+			&peer.PeerName,
+			&peer.InterfaceName,
+			&peer.IsConnected,
+			&peer.TransferRx,
+			&peer.TransferTx,
+			&peer.LastHandshake,
+		); err != nil {
+			continue
+		}
+		peers = append(peers, peer)
+	}
+
+	return peers
+}

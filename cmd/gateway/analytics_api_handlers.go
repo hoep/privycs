@@ -52,7 +52,11 @@ func (g *Gateway) RegisterAnalyticsRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/analytics/vpn/peers",
 		authMiddleware.RequireAuthentication(g.handleGetVPNPeers)).Methods("GET")
 
-	log.Printf("[INFO] Registered analytics API routes (6 endpoints with authentication)")
+	// Peer Analytics endpoints (protected)
+	router.HandleFunc("/api/v1/analytics/peer-metrics",
+		authMiddleware.RequireAuthentication(g.HandleGetPeerAnalytics)).Methods("GET")
+
+	log.Printf("[INFO] Registered analytics API routes (7 endpoints with authentication)")
 }
 
 // ============================================================================

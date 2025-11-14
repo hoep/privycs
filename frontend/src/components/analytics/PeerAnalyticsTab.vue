@@ -112,6 +112,9 @@
             ]"
           />
         </button>
+
+        <!-- Adaptive Table Badge -->
+        <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
     </div>
 
@@ -254,13 +257,15 @@
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Peer traffic over time
         </h3>
-        <div v-if="!isLoading && trafficData && trafficData.length > 0" class="h-80">
-          <div class="text-sm text-gray-500 dark:text-gray-400">Traffic chart placeholder - RX/TX line chart</div>
-        </div>
-        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
+        <PeerTrafficChart
+          v-if="!isLoading && trafficData && trafficData.length > 0"
+          :data="trafficData"
+          :time-range="timeRange"
+        />
+        <div v-else-if="isLoading" class="h-96 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-96 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
           No traffic data available
         </div>
       </div>
@@ -270,13 +275,15 @@
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Peer bandwidth over time
         </h3>
-        <div v-if="!isLoading && trafficData && trafficData.length > 0" class="h-80">
-          <div class="text-sm text-gray-500 dark:text-gray-400">Bandwidth chart placeholder - Mbps line chart</div>
-        </div>
-        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
+        <PeerBandwidthChart
+          v-if="!isLoading && trafficData && trafficData.length > 0"
+          :data="trafficData"
+          :time-range="timeRange"
+        />
+        <div v-else-if="isLoading" class="h-96 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         </div>
-        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        <div v-else class="h-96 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
           No bandwidth data available
         </div>
       </div>
@@ -406,6 +413,9 @@ import {
   CheckIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
+import PeerTrafficChart from './PeerTrafficChart.vue'
+import PeerBandwidthChart from './PeerBandwidthChart.vue'
+import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 
 const props = defineProps({
   agentId: {
@@ -421,6 +431,8 @@ const isLoading = ref(false)
 const metricsData = ref(null)
 const trafficData = ref(null)
 const peersData = ref([])
+const dataSource = ref(null)
+const adaptiveMetadata = ref(null)
 
 // Peer selection
 const peers = ref([])
@@ -485,11 +497,19 @@ function formatTimestamp(timestamp) {
   return formatDuration(diffSeconds) + ' ago'
 }
 
-// Load peers list
+// Load peers list from analytics API
 async function loadPeers() {
   try {
-    const data = await apiRequest('/api/v1/vpn/peers')
-    peers.value = data || []
+    // Load initial peer list to populate dropdown
+    const params = new URLSearchParams({ time_range: '1h' })
+    const response = await apiRequest(`/api/v1/analytics/peer-metrics?${params}`)
+
+    // Extract peers from analytics response
+    if (response?.peers && Array.isArray(response.peers)) {
+      peers.value = response.peers
+    } else {
+      peers.value = []
+    }
   } catch (error) {
     console.error('Failed to load peers:', error)
     peers.value = []
@@ -520,6 +540,24 @@ async function loadMetrics() {
     metricsData.value = response?.metrics || null
     trafficData.value = response?.traffic || []
     peersData.value = response?.peers || []
+    dataSource.value = response?.data_source || null
+
+    // Build adaptive metadata for badge
+    if (response?.data_source) {
+      const ds = response.data_source
+      const granularityMap = {
+        'raw': '1 minute',
+        'hourly': '1 hour',
+        'daily': '1 day'
+      }
+      adaptiveMetadata.value = {
+        table_name: ds.table_name,
+        table_type: ds.type,
+        granularity: granularityMap[ds.type] || ds.type,
+        rows_returned: ds.data_points,
+        reason: `${ds.data_points.toLocaleString()} data points`
+      }
+    }
   } catch (error) {
     console.error('Failed to load peer analytics:', error)
     metricsData.value = null
