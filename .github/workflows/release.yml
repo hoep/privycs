@@ -91,6 +91,7 @@ jobs:
           args: release --clean --skip=validate
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ env.SEMVER_TAG }}
 
       - name: Cleanup temporary tag
         if: always()
