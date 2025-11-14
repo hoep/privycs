@@ -1837,7 +1837,13 @@ const loadTemplatesForInterface = async (interfaceId: string) => {
 
   try {
     const templates = await listTemplatesByInterface(parseInt(interfaceId))
-    availableTemplates.value = templates || []
+    // Ensure we always set an array
+    if (Array.isArray(templates)) {
+      availableTemplates.value = templates
+    } else {
+      console.warn('[loadTemplatesForInterface] Response is not an array:', templates)
+      availableTemplates.value = []
+    }
   } catch (err) {
     console.error('Failed to load templates:', err)
     availableTemplates.value = []
@@ -1848,12 +1854,18 @@ const loadTemplatesForInterface = async (interfaceId: string) => {
 const loadAllTemplates = async () => {
   try {
     const response = await listPeerTemplates()
-    // Handle different response formats
+    // Handle different response formats - ALWAYS ensure we set an array
     if (response && response.data && Array.isArray(response.data)) {
       allTemplates.value = response.data
     } else if (Array.isArray(response)) {
       allTemplates.value = response
     } else {
+      console.warn('[loadAllTemplates] Unexpected response format:', response)
+      allTemplates.value = []
+    }
+    // Extra safety check
+    if (!Array.isArray(allTemplates.value)) {
+      console.error('[loadAllTemplates] allTemplates is not an array!', allTemplates.value)
       allTemplates.value = []
     }
   } catch (err) {
