@@ -1,0 +1,543 @@
+<template>
+  <div class="space-y-8">
+    <!-- Peer Selector & Time Range -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <!-- Peer Selector -->
+      <div class="flex items-center gap-3">
+        <label class="text-sm font-medium text-gray-700 dark:text-gray-300 whitespace-nowrap">
+          Peer:
+        </label>
+        <Menu as="div" class="relative min-w-[250px]">
+          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-white dark:bg-gray-800 py-2 pl-3 pr-10 text-left border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <span class="block truncate text-sm text-gray-900 dark:text-gray-100">
+              {{ selectedPeerId === 'all' ? 'All Peers' : (peers.find(p => p.id === selectedPeerId)?.peer_name || selectedPeerId) }}
+            </span>
+            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+              <ChevronUpDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
+            </span>
+          </MenuButton>
+          <transition
+            leave-active-class="transition duration-100 ease-in"
+            leave-from-class="opacity-100"
+            leave-to-class="opacity-0"
+          >
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+              <!-- All Peers Option -->
+              <MenuItem v-slot="{ active }">
+                <button
+                  @click="handlePeerChange('all')"
+                  :class="[
+                    active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    selectedPeerId === 'all' ? 'font-bold' : 'font-normal',
+                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
+                  ]"
+                >
+                  <span class="block truncate">All Peers</span>
+                  <span v-if="selectedPeerId === 'all'" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                    <CheckIcon class="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                  </span>
+                </button>
+              </MenuItem>
+              <!-- Individual Peers -->
+              <MenuItem v-for="peer in peers" :key="peer.id" v-slot="{ active }">
+                <button
+                  @click="handlePeerChange(peer.id)"
+                  :class="[
+                    active ? 'bg-indigo-600 text-white' : 'text-gray-900 dark:text-gray-100',
+                    selectedPeerId === peer.id ? 'font-bold' : 'font-normal',
+                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
+                  ]"
+                >
+                  <div class="flex items-center justify-between">
+                    <div class="flex-1 min-w-0">
+                      <span class="block truncate">{{ peer.peer_name || 'Unnamed Peer' }}</span>
+                      <span class="block text-xs truncate opacity-70">{{ peer.interface_name }}</span>
+                    </div>
+                    <span
+                      :class="[
+                        peer.is_connected
+                          ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                          : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
+                        'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium'
+                      ]"
+                    >
+                      {{ peer.is_connected ? 'Online' : 'Offline' }}
+                    </span>
+                  </div>
+                  <span v-if="selectedPeerId === peer.id" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                    <CheckIcon class="h-5 w-5 text-indigo-600" aria-hidden="true" />
+                  </span>
+                </button>
+              </MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
+      </div>
+
+      <!-- Time Range Selector & Controls -->
+      <div class="flex items-center gap-4">
+        <!-- Time Range Buttons -->
+        <div class="flex items-center space-x-1 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg p-0.5">
+          <button
+            v-for="option in timeRangeOptions"
+            :key="option.value"
+            @click="timeRange = option.value; loadMetrics()"
+            :class="[
+              timeRange === option.value
+                ? 'bg-red-600 text-white font-semibold'
+                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700',
+              'px-2.5 py-1.5 text-xs rounded-md transition-all'
+            ]"
+          >
+            {{ option.label }}
+          </button>
+        </div>
+
+        <!-- Refresh Button -->
+        <button
+          @click="loadMetrics()"
+          :disabled="isLoading"
+          :class="[
+            'p-2 rounded-lg transition-all duration-200',
+            'bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600',
+            'hover:bg-gray-50 dark:hover:bg-gray-700',
+            'disabled:opacity-50 disabled:cursor-not-allowed'
+          ]"
+          title="Refresh data"
+        >
+          <ArrowPathIcon
+            :class="[
+              'h-4 w-4 text-gray-600 dark:text-gray-400',
+              { 'animate-spin': isLoading }
+            ]"
+          />
+        </button>
+      </div>
+    </div>
+
+    <!-- Key Metrics Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <!-- Total Peer Traffic -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Peer Traffic</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                {{ formatBytes(aggregatedMetrics.total_traffic_bytes) }}
+              </p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                <ArrowsRightLeftIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Data transfer</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+      </div>
+
+      <!-- Active Connections -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Active Connections</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                {{ aggregatedMetrics.active_connections }}
+              </p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                <SignalIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Connected peers</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+      </div>
+
+      <!-- Avg Handshake Time -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg Handshake</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                {{ formatDuration(aggregatedMetrics.avg_handshake_age_seconds) }}
+              </p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-cyan-100 dark:bg-cyan-900/30 rounded-lg">
+                <ClockIcon class="h-7 w-7 text-cyan-600 dark:text-cyan-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Last handshake age</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-cyan-500 to-cyan-600"></div>
+      </div>
+
+      <!-- Connection Stability -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connection Stability</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                {{ aggregatedMetrics.connection_stability.toFixed(1) }}%
+              </p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                <BoltIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Uptime percentage</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+      </div>
+    </div>
+
+    <!-- Traffic Details Row -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Total RX -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total RX</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                {{ formatBytes(aggregatedMetrics.total_rx_bytes) }}
+              </p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
+                <ArrowDownTrayIcon class="h-7 w-7 text-amber-600 dark:text-amber-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Received data</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-amber-500 to-amber-600"></div>
+      </div>
+
+      <!-- Total TX -->
+      <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total TX</p>
+              <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">
+                {{ formatBytes(aggregatedMetrics.total_tx_bytes) }}
+              </p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                <ArrowUpTrayIcon class="h-7 w-7 text-orange-600 dark:text-orange-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Transmitted data</p>
+        </div>
+        <div class="h-1 bg-gradient-to-r from-orange-500 to-orange-600"></div>
+      </div>
+    </div>
+
+    <!-- Traffic & Bandwidth Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Peer Traffic Over Time -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+          Peer traffic over time
+        </h3>
+        <div v-if="!isLoading && trafficData && trafficData.length > 0" class="h-80">
+          <div class="text-sm text-gray-500 dark:text-gray-400">Traffic chart placeholder - RX/TX line chart</div>
+        </div>
+        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+          No traffic data available
+        </div>
+      </div>
+
+      <!-- Peer Bandwidth Over Time -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+          Peer bandwidth over time
+        </h3>
+        <div v-if="!isLoading && trafficData && trafficData.length > 0" class="h-80">
+          <div class="text-sm text-gray-500 dark:text-gray-400">Bandwidth chart placeholder - Mbps line chart</div>
+        </div>
+        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+          No bandwidth data available
+        </div>
+      </div>
+    </div>
+
+    <!-- Additional Analytics Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Connection Uptime Timeline -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+          Connection uptime timeline
+        </h3>
+        <div v-if="!isLoading && peersData && peersData.length > 0" class="h-80">
+          <div class="text-sm text-gray-500 dark:text-gray-400">Uptime heatmap placeholder - Connected/Disconnected over time</div>
+        </div>
+        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+          No uptime data available
+        </div>
+      </div>
+
+      <!-- Last Handshake Distribution -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+        <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+          Last handshake distribution
+        </h3>
+        <div v-if="!isLoading && peersData && peersData.length > 0" class="h-80">
+          <div class="text-sm text-gray-500 dark:text-gray-400">Handshake chart placeholder - Bar chart showing handshake age distribution</div>
+        </div>
+        <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
+          <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+        <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+          No handshake data available
+        </div>
+      </div>
+    </div>
+
+    <!-- Peer Comparison Table -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+        Peer comparison statistics
+      </h3>
+      <div v-if="!isLoading && peersData && peersData.length > 0">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+            <thead class="bg-gray-50 dark:bg-gray-900/50">
+              <tr>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Peer Name
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Status
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Traffic RX
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Traffic TX
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Last Handshake
+                </th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Interface
+                </th>
+              </tr>
+            </thead>
+            <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+              <tr v-for="peer in peersData" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+                  {{ peer.peer_name || 'Unnamed Peer' }}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <span
+                    :class="[
+                      peer.is_connected
+                        ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400'
+                        : 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-400',
+                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
+                    ]"
+                  >
+                    {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                  {{ formatBytes(peer.transfer_rx || 0) }}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                  {{ formatBytes(peer.transfer_tx || 0) }}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                  {{ formatTimestamp(peer.last_handshake) }}
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                  {{ peer.interface_name }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+      <div v-else class="h-80 flex items-center justify-center text-gray-500 dark:text-gray-400 text-sm">
+        No peer data available
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch, onMounted } from 'vue'
+import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
+import {
+  ArrowsRightLeftIcon,
+  SignalIcon,
+  ClockIcon,
+  BoltIcon,
+  ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
+  ArrowPathIcon,
+  ChevronUpDownIcon,
+  CheckIcon
+} from '@heroicons/vue/24/outline'
+import { apiRequest } from '@/config/api'
+
+const props = defineProps({
+  agentId: {
+    type: String,
+    required: false,
+    default: null
+  }
+})
+
+// State
+const timeRange = ref('1h')
+const isLoading = ref(false)
+const metricsData = ref(null)
+const trafficData = ref(null)
+const peersData = ref([])
+
+// Peer selection
+const peers = ref([])
+const selectedPeerId = ref('all')
+
+// Time range options
+const timeRangeOptions = [
+  { value: '1h', label: '1H' },
+  { value: '1d', label: '1D' },
+  { value: '1w', label: '1W' },
+  { value: '1m', label: '1M' },
+  { value: '1y', label: '1Y' }
+]
+
+// Computed aggregated metrics
+const aggregatedMetrics = computed(() => {
+  if (!metricsData.value) {
+    return {
+      total_traffic_bytes: 0,
+      active_connections: 0,
+      avg_handshake_age_seconds: 0,
+      connection_stability: 0,
+      total_rx_bytes: 0,
+      total_tx_bytes: 0
+    }
+  }
+
+  return {
+    total_traffic_bytes: metricsData.value.total_traffic_bytes || 0,
+    active_connections: metricsData.value.active_connections || 0,
+    avg_handshake_age_seconds: metricsData.value.avg_handshake_age_seconds || 0,
+    connection_stability: metricsData.value.connection_stability || 0,
+    total_rx_bytes: metricsData.value.total_rx_bytes || 0,
+    total_tx_bytes: metricsData.value.total_tx_bytes || 0
+  }
+})
+
+// Format bytes
+function formatBytes(bytes) {
+  if (bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i]
+}
+
+// Format duration (seconds to human-readable)
+function formatDuration(seconds) {
+  if (seconds === 0) return '0s'
+  if (seconds < 60) return seconds.toFixed(0) + 's'
+  if (seconds < 3600) return (seconds / 60).toFixed(0) + 'm'
+  if (seconds < 86400) return (seconds / 3600).toFixed(1) + 'h'
+  return (seconds / 86400).toFixed(1) + 'd'
+}
+
+// Format timestamp
+function formatTimestamp(timestamp) {
+  if (!timestamp) return 'Never'
+  const date = new Date(timestamp)
+  const now = new Date()
+  const diffSeconds = Math.floor((now - date) / 1000)
+  return formatDuration(diffSeconds) + ' ago'
+}
+
+// Load peers list
+async function loadPeers() {
+  try {
+    const data = await apiRequest('/api/v1/vpn/peers')
+    peers.value = data || []
+  } catch (error) {
+    console.error('Failed to load peers:', error)
+    peers.value = []
+  }
+}
+
+// Handle peer change
+function handlePeerChange(peerId) {
+  selectedPeerId.value = peerId
+  loadMetrics()
+}
+
+// Load metrics data
+async function loadMetrics() {
+  isLoading.value = true
+  try {
+    // Build query params
+    const params = new URLSearchParams({
+      time_range: timeRange.value
+    })
+    if (selectedPeerId.value !== 'all') {
+      params.append('peer_id', selectedPeerId.value)
+    }
+
+    // Fetch peer analytics data
+    const response = await apiRequest(`/api/v1/analytics/peer-metrics?${params}`)
+
+    metricsData.value = response?.metrics || null
+    trafficData.value = response?.traffic || []
+    peersData.value = response?.peers || []
+  } catch (error) {
+    console.error('Failed to load peer analytics:', error)
+    metricsData.value = null
+    trafficData.value = []
+    peersData.value = []
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Watch time range changes
+watch(timeRange, () => {
+  loadMetrics()
+})
+
+// Initialize on mount
+onMounted(async () => {
+  await loadPeers()
+  loadMetrics()
+})
+</script>

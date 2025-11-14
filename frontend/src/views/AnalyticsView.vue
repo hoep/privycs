@@ -99,6 +99,21 @@
             </div>
           </div>
         </div>
+
+        <!-- Peer Analytics Tab -->
+        <div v-show="activeTab === 'peers'">
+          <PeerAnalyticsTab
+            v-if="selectedAgent"
+            :agent-id="selectedAgent"
+          />
+          <div v-else class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-8">
+            <div class="text-center">
+              <UserGroupIcon class="mx-auto h-12 w-12 text-gray-400" />
+              <h3 class="mt-2 text-sm font-semibold text-gray-900 dark:text-white">No Agent Selected</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Please select an agent to view peer analytics</p>
+            </div>
+          </div>
+        </div>
       </template>
     </div>
   </div>
@@ -106,10 +121,11 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ChartBarIcon, ArrowPathIcon, ShieldCheckIcon, GlobeAltIcon, LockClosedIcon } from '@heroicons/vue/24/outline'
+import { ChartBarIcon, ArrowPathIcon, ShieldCheckIcon, GlobeAltIcon, LockClosedIcon, UserGroupIcon } from '@heroicons/vue/24/outline'
 import SecurityAnalyticsTab from '@/components/analytics/SecurityAnalyticsTab.vue'
 import NetworkAnalyticsTab from '@/components/analytics/NetworkAnalyticsTab.vue'
 import VpnAnalyticsTab from '@/components/analytics/VpnAnalyticsTab.vue'
+import PeerAnalyticsTab from '@/components/analytics/PeerAnalyticsTab.vue'
 import { apiRequest } from '@/config/api'
 
 // State
@@ -135,6 +151,11 @@ const analyticsTabs = [
     id: 'vpn',
     name: 'VPN Analytics',
     icon: LockClosedIcon
+  },
+  {
+    id: 'peers',
+    name: 'Peer Analytics',
+    icon: UserGroupIcon
   }
 ]
 
