@@ -24,14 +24,52 @@
               <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
-            <button
-              type="button"
-              @click="openAddModal"
-              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-            >
-              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
-              Add Peer
-            </button>
+
+            <!-- Add Peer Dropdown Menu -->
+            <Menu as="div" class="relative inline-block text-left">
+              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
+                <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+                Add Peer
+                <ChevronDownIcon class="-mr-1 h-5 w-5" aria-hidden="true" />
+              </MenuButton>
+              <transition
+                enter-active-class="transition ease-out duration-100"
+                enter-from-class="transform opacity-0 scale-95"
+                enter-to-class="transform opacity-100 scale-100"
+                leave-active-class="transition ease-in duration-75"
+                leave-from-class="transform opacity-100 scale-100"
+                leave-to-class="transform opacity-0 scale-95"
+              >
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="openAddModal"
+                        :class="[
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          'group flex items-center px-4 py-2 text-sm w-full'
+                        ]"
+                      >
+                        <PlusIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" aria-hidden="true" />
+                        Add Manually
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="openAddModalWithTemplate"
+                        :class="[
+                          active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                          'group flex items-center px-4 py-2 text-sm w-full'
+                        ]"
+                      >
+                        <DocumentDuplicateIcon class="mr-3 h-5 w-5 text-gray-400 group-hover:text-gray-500" aria-hidden="true" />
+                        Add from Template
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
           </div>
         </div>
       </div>
@@ -1714,6 +1752,14 @@ const openAddModal = () => {
   }
 
   modalOpen.value = true
+}
+
+// Open Add Peer modal with focus on template selection
+const openAddModalWithTemplate = () => {
+  // Use same setup as regular add modal
+  openAddModal()
+  // Template selector is already visible in add mode when interface is selected
+  // User workflow: Select interface → Select template → Apply template → Fill remaining fields
 }
 
 // Load next free IP when interface is selected

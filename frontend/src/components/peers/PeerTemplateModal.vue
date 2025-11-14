@@ -159,25 +159,16 @@
 
                   <!-- Networks (only for split tunnel) -->
                   <div v-if="formData.tunnel_type === 'split'" class="space-y-6">
-                    <!-- Server Networks -->
-                    <NetworkListInput
-                      v-model="formData.server_networks"
-                      label="Networks Behind Server"
-                      help-text="Networks accessible through the VPN server (CIDR notation)"
-                      placeholder="e.g., 10.0.0.0/8"
-                      example="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16"
+                    <NetworkSelector
+                      v-model:server-networks="formData.server_networks"
+                      v-model:peer-networks="formData.peer_networks"
+                      server-label="Networks Behind Server"
+                      peer-label="Networks Behind Peer"
+                      server-help-text="Networks accessible through the VPN server (used in peer AllowedIPs)"
+                      peer-help-text="Local networks that should be routed through the tunnel"
                     />
 
-                    <!-- Peer Networks -->
-                    <NetworkListInput
-                      v-model="formData.peer_networks"
-                      label="Networks Behind Peer"
-                      help-text="Local networks that should be routed (CIDR notation)"
-                      placeholder="e.g., 192.168.1.0/24"
-                      example="192.168.1.0/24, 10.100.0.0/16"
-                    />
-
-                    <div v-if="formData.server_networks.length === 0 && formData.peer_networks.length === 0" class="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md">
+                    <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md">
                       <p class="text-sm text-amber-800 dark:text-amber-200">
                         Split tunnel requires at least one server or peer network
                       </p>
@@ -281,7 +272,7 @@ import {
   ChevronDownIcon,
   GlobeAltIcon
 } from '@heroicons/vue/24/outline'
-import NetworkListInput from '../ui/NetworkListInput.vue'
+import NetworkSelector from './NetworkSelector.vue'
 import { getInterfaces } from '../../services/interfacesApi'
 import { createPeerTemplate, updatePeerTemplate } from '../../services/peerTemplatesApi'
 import { useToast } from '../../composables/useToast'
@@ -310,8 +301,8 @@ const formData = ref({
   template_name: '',
   interface_id: null,
   tunnel_type: 'full',
-  server_networks: [],
-  peer_networks: [],
+  server_networks: '',
+  peer_networks: '',
   persistent_keepalive: 0,
   description: ''
 })
@@ -333,7 +324,7 @@ const isFormValid = computed(() => {
   if (!formData.value.template_name.trim()) return false
   if (!formData.value.interface_id) return false
   if (formData.value.tunnel_type === 'split') {
-    if (formData.value.server_networks.length === 0 && formData.value.peer_networks.length === 0) {
+    if (!formData.value.server_networks && !formData.value.peer_networks) {
       return false
     }
   }
@@ -381,8 +372,8 @@ const loadTemplateData = () => {
       template_name: props.template.template_name,
       interface_id: props.template.interface_id,
       tunnel_type: props.template.tunnel_type,
-      server_networks: [...(props.template.server_networks || [])],
-      peer_networks: [...(props.template.peer_networks || [])],
+      server_networks: Array.isArray(props.template.server_networks) ? props.template.server_networks.join(',') : (props.template.server_networks || ''),
+      peer_networks: Array.isArray(props.template.peer_networks) ? props.template.peer_networks.join(',') : (props.template.peer_networks || ''),
       persistent_keepalive: props.template.persistent_keepalive || 0,
       description: props.template.description || ''
     }
@@ -394,8 +385,8 @@ const resetForm = () => {
     template_name: '',
     interface_id: null,
     tunnel_type: 'full',
-    server_networks: [],
-    peer_networks: [],
+    server_networks: '',
+    peer_networks: '',
     persistent_keepalive: 0,
     description: ''
   }
@@ -406,11 +397,18 @@ const handleSubmit = async () => {
 
   isSubmitting.value = true
   try {
+    // Convert string networks to arrays for API
+    const payload = {
+      ...formData.value,
+      server_networks: formData.value.server_networks ? formData.value.server_networks.split(',').map(s => s.trim()).filter(s => s) : [],
+      peer_networks: formData.value.peer_networks ? formData.value.peer_networks.split(',').map(s => s.trim()).filter(s => s) : []
+    }
+
     if (isEditMode.value) {
-      await updatePeerTemplate(props.template.id, formData.value)
+      await updatePeerTemplate(props.template.id, payload)
       toast.success('Template updated successfully')
     } else {
-      await createPeerTemplate(formData.value)
+      await createPeerTemplate(payload)
       toast.success('Template created successfully')
     }
     emit('saved')
