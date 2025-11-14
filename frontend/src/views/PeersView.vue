@@ -1841,10 +1841,8 @@ const loadTemplatesForInterface = async (interfaceId: string) => {
     if (response && response.data && Array.isArray(response.data)) {
       availableTemplates.value = response.data
     } else if (Array.isArray(response)) {
-      // Fallback: direct array response
       availableTemplates.value = response
     } else {
-      console.warn('[loadTemplatesForInterface] Unexpected response format:', response)
       availableTemplates.value = []
     }
   } catch (err) {
@@ -1857,18 +1855,12 @@ const loadTemplatesForInterface = async (interfaceId: string) => {
 const loadAllTemplates = async () => {
   try {
     const response = await listPeerTemplates()
-    // Handle different response formats - ALWAYS ensure we set an array
+    // Handle API response format: {success: true, data: [...], count: n}
     if (response && response.data && Array.isArray(response.data)) {
       allTemplates.value = response.data
     } else if (Array.isArray(response)) {
       allTemplates.value = response
     } else {
-      console.warn('[loadAllTemplates] Unexpected response format:', response)
-      allTemplates.value = []
-    }
-    // Extra safety check
-    if (!Array.isArray(allTemplates.value)) {
-      console.error('[loadAllTemplates] allTemplates is not an array!', allTemplates.value)
       allTemplates.value = []
     }
   } catch (err) {
