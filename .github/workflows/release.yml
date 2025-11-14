@@ -10,7 +10,7 @@ on:
       - 'v*' # Löst den Workflow bei Tags aus, die mit 'v' beginnen
 
 permissions:
-  contents: read # Revert to read-only as we no longer push commits from workflow
+  contents: write # Required for GoReleaser to create GitHub releases
 
 jobs:
   release:
