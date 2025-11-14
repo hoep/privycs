@@ -14,7 +14,8 @@ import (
 func (g *Gateway) HandleListPeerTemplates(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	uc := usecases.NewPeerTemplateOperationsUseCase(g.db)
+	db := g.dbManager.GetDB()
+	uc := usecases.NewPeerTemplateOperationsUseCase(db)
 	templates, err := uc.ListTemplates(ctx)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to list templates", err)
@@ -40,7 +41,8 @@ func (g *Gateway) HandleGetPeerTemplate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	uc := usecases.NewPeerTemplateOperationsUseCase(g.db)
+	db := g.dbManager.GetDB()
+	uc := usecases.NewPeerTemplateOperationsUseCase(db)
 	template, err := uc.GetTemplate(ctx, templateID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Template not found", err)
@@ -100,7 +102,8 @@ func (g *Gateway) HandleCreatePeerTemplate(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	uc := usecases.NewPeerTemplateOperationsUseCase(g.db)
+	db := g.dbManager.GetDB()
+	uc := usecases.NewPeerTemplateOperationsUseCase(db)
 	template, err := uc.CreateTemplate(ctx, &req)
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Failed to create template", err)
@@ -140,7 +143,8 @@ func (g *Gateway) HandleUpdatePeerTemplate(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	uc := usecases.NewPeerTemplateOperationsUseCase(g.db)
+	db := g.dbManager.GetDB()
+	uc := usecases.NewPeerTemplateOperationsUseCase(db)
 	template, err := uc.UpdateTemplate(ctx, templateID, &req)
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Failed to update template", err)
@@ -166,7 +170,8 @@ func (g *Gateway) HandleDeletePeerTemplate(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	uc := usecases.NewPeerTemplateOperationsUseCase(g.db)
+	db := g.dbManager.GetDB()
+	uc := usecases.NewPeerTemplateOperationsUseCase(db)
 	err = uc.DeleteTemplate(ctx, templateID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Failed to delete template", err)
@@ -191,7 +196,8 @@ func (g *Gateway) HandleListTemplatesByInterface(w http.ResponseWriter, r *http.
 		return
 	}
 
-	uc := usecases.NewPeerTemplateOperationsUseCase(g.db)
+	db := g.dbManager.GetDB()
+	uc := usecases.NewPeerTemplateOperationsUseCase(db)
 	templates, err := uc.ListTemplatesByInterface(ctx, interfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to list templates", err)

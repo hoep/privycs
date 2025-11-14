@@ -67,121 +67,93 @@
                       </p>
                     </div>
 
-                    <!-- Interface Selection -->
+                    <!-- Interface Selection (Headless UI Menu) -->
                     <div>
-                      <label for="interface" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
                         Interface
                         <span class="text-red-500">*</span>
                       </label>
-                      <Listbox v-model="formData.interface_id" :disabled="isEditMode">
-                        <div class="relative mt-1">
-                          <ListboxButton class="relative w-full cursor-pointer rounded-md bg-white dark:bg-gray-700 py-2 pl-3 pr-10 text-left shadow-sm border border-gray-300 dark:border-gray-600 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                            <span class="block truncate text-gray-900 dark:text-white">
-                              {{ selectedInterfaceName || 'Select an interface' }}
-                            </span>
-                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                              <ChevronDownIcon class="h-5 w-5 text-gray-400" aria-hidden="true" />
-                            </span>
-                          </ListboxButton>
-                          <transition
-                            leave-active-class="transition ease-in duration-100"
-                            leave-from-class="opacity-100"
-                            leave-to-class="opacity-0"
-                          >
-                            <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                              <ListboxOption
-                                v-for="iface in interfaces"
-                                :key="iface.id"
-                                v-slot="{ active, selected }"
-                                :value="iface.id"
-                                as="template"
-                              >
-                                <li :class="[
-                                  active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
-                                  'relative cursor-pointer select-none py-2 pl-3 pr-9'
-                                ]">
-                                  <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">
-                                    {{ iface.interface_name }}
-                                  </span>
-                                  <span v-if="selected" :class="[
-                                    active ? 'text-white' : 'text-primary-600 dark:text-primary-400',
-                                    'absolute inset-y-0 right-0 flex items-center pr-4'
-                                  ]">
-                                    <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                                  </span>
-                                </li>
-                              </ListboxOption>
-                            </ListboxOptions>
-                          </transition>
-                        </div>
-                      </Listbox>
+                      <Menu as="div" class="relative">
+                        <MenuButton :disabled="isEditMode" class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                          <span class="truncate">{{ selectedInterfaceName || 'Select an interface' }}</span>
+                          <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+                        </MenuButton>
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <MenuItems class="absolute left-0 z-10 mt-2 w-full origin-top-left rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 shadow-lg focus:outline-none">
+                            <div class="py-1">
+                              <MenuItem v-for="iface in interfaces" :key="iface.id" v-slot="{ active }">
+                                <button
+                                  type="button"
+                                  @click="formData.interface_id = iface.id"
+                                  :class="[
+                                    active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300',
+                                    formData.interface_id === iface.id ? 'font-semibold' : 'font-normal',
+                                    'flex items-center px-4 py-2 text-sm w-full text-left'
+                                  ]"
+                                >
+                                  <GlobeAltIcon class="mr-3 h-5 w-5 text-gray-400" aria-hidden="true" />
+                                  {{ iface.interface_name }}
+                                </button>
+                              </MenuItem>
+                              <div v-if="interfaces.length === 0" class="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
+                                No interfaces available
+                              </div>
+                            </div>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
                       <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {{ isEditMode ? 'Interface cannot be changed after creation' : 'Select the interface for this template' }}
                       </p>
                     </div>
                   </div>
 
-                  <!-- Tunnel Type & Peer Type -->
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Tunnel Type -->
-                    <div>
-                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
-                        Tunnel Type
-                        <span class="text-red-500">*</span>
+                  <!-- Tunnel Type -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                      Tunnel Type
+                      <span class="text-red-500">*</span>
+                    </label>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
+                        formData.tunnel_type === 'full'
+                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                          : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                      ]">
+                        <input
+                          v-model="formData.tunnel_type"
+                          type="radio"
+                          value="full"
+                          class="h-4 w-4 text-primary-600 focus:ring-primary-500"
+                        />
+                        <span class="ml-3">
+                          <span class="block text-sm font-medium text-gray-900 dark:text-white">Full Tunnel</span>
+                          <span class="block text-xs text-gray-500 dark:text-gray-400">Route all traffic through VPN (0.0.0.0/0)</span>
+                        </span>
                       </label>
-                      <div class="space-y-2">
-                        <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
-                          formData.tunnel_type === 'full'
-                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
-                        ]">
-                          <input
-                            v-model="formData.tunnel_type"
-                            type="radio"
-                            value="full"
-                            class="h-4 w-4 text-primary-600 focus:ring-primary-500"
-                          />
-                          <span class="ml-3">
-                            <span class="block text-sm font-medium text-gray-900 dark:text-white">Full Tunnel</span>
-                            <span class="block text-xs text-gray-500 dark:text-gray-400">Route all traffic through VPN (0.0.0.0/0)</span>
-                          </span>
-                        </label>
-                        <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
-                          formData.tunnel_type === 'split'
-                            ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                            : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
-                        ]">
-                          <input
-                            v-model="formData.tunnel_type"
-                            type="radio"
-                            value="split"
-                            class="h-4 w-4 text-primary-600 focus:ring-primary-500"
-                          />
-                          <span class="ml-3">
-                            <span class="block text-sm font-medium text-gray-900 dark:text-white">Split Tunnel</span>
-                            <span class="block text-xs text-gray-500 dark:text-gray-400">Route only specific networks</span>
-                          </span>
-                        </label>
-                      </div>
-                    </div>
-
-                    <!-- Peer Type -->
-                    <div>
-                      <label for="peer-type" class="block text-sm font-medium text-gray-900 dark:text-white">
-                        Peer Type
+                      <label class="flex items-center p-3 border rounded-md cursor-pointer" :class="[
+                        formData.tunnel_type === 'split'
+                          ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                          : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                      ]">
+                        <input
+                          v-model="formData.tunnel_type"
+                          type="radio"
+                          value="split"
+                          class="h-4 w-4 text-primary-600 focus:ring-primary-500"
+                        />
+                        <span class="ml-3">
+                          <span class="block text-sm font-medium text-gray-900 dark:text-white">Split Tunnel</span>
+                          <span class="block text-xs text-gray-500 dark:text-gray-400">Route only specific networks</span>
+                        </span>
                       </label>
-                      <select
-                        id="peer-type"
-                        v-model="formData.peer_type"
-                        class="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-                      >
-                        <option value="client">Client</option>
-                        <option value="server">Server</option>
-                        <option value="other">Other</option>
-                      </select>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Type of peer this template is designed for
-                      </p>
                     </div>
                   </div>
 
@@ -292,22 +264,22 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import {
   Dialog,
   DialogPanel,
   DialogTitle,
   TransitionRoot,
   TransitionChild,
-  Listbox,
-  ListboxButton,
-  ListboxOption,
-  ListboxOptions
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuItems
 } from '@headlessui/vue'
 import {
   DocumentDuplicateIcon,
   ChevronDownIcon,
-  CheckIcon
+  GlobeAltIcon
 } from '@heroicons/vue/24/outline'
 import NetworkListInput from '../ui/NetworkListInput.vue'
 import { getInterfaces } from '../../services/interfacesApi'
@@ -333,7 +305,7 @@ const interfaces = ref([])
 const isSubmitting = ref(false)
 const isEditMode = computed(() => props.template !== null)
 
-// Form data
+// Form data (peer_type removed)
 const formData = ref({
   template_name: '',
   interface_id: null,
@@ -341,7 +313,6 @@ const formData = ref({
   server_networks: [],
   peer_networks: [],
   persistent_keepalive: 0,
-  peer_type: 'client',
   description: ''
 })
 
@@ -373,7 +344,8 @@ const isFormValid = computed(() => {
 const loadInterfaces = async () => {
   try {
     const response = await getInterfaces()
-    interfaces.value = response.data || []
+    interfaces.value = response.data || response || []
+    console.log('Loaded interfaces:', interfaces.value)
   } catch (error) {
     console.error('Failed to load interfaces:', error)
     toast.error('Failed to load interfaces')
@@ -389,7 +361,6 @@ const loadTemplateData = () => {
       server_networks: [...(props.template.server_networks || [])],
       peer_networks: [...(props.template.peer_networks || [])],
       persistent_keepalive: props.template.persistent_keepalive || 0,
-      peer_type: props.template.peer_type || 'client',
       description: props.template.description || ''
     }
   }
@@ -403,7 +374,6 @@ const resetForm = () => {
     server_networks: [],
     peer_networks: [],
     persistent_keepalive: 0,
-    peer_type: 'client',
     description: ''
   }
 }
@@ -447,10 +417,5 @@ watch(() => props.isOpen, (newValue) => {
       resetForm()
     }
   }
-})
-
-// Lifecycle
-onMounted(() => {
-  loadInterfaces()
 })
 </script>

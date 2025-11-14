@@ -63,6 +63,8 @@ func (uc *PeerTemplateOperationsUseCase) CreateTemplate(ctx context.Context, req
 	// Set optional fields
 	if req.PeerType != "" {
 		template.PeerType = req.PeerType
+	} else {
+		template.PeerType = "other" // Default to "other" if not specified
 	}
 	template.SetDescription(req.Description)
 	template.CreatedBy = req.CreatedBy
