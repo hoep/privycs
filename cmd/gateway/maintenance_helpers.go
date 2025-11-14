@@ -172,7 +172,7 @@ func (g *Gateway) analyzeTableCompleteness(ctx context.Context, db *sql.DB, tabl
 	info.FirstDataPoint = firstTime
 	info.LastDataPoint = lastTime
 
-	analysisStart := calculateAnalysisStart(firstTime)
+	analysisStart := calculateAnalysisStart(firstTime, interval)
 	info.ExpectedDataPoints = calculateExpectedPoints(analysisStart, interval)
 	info.ActualDataPoints = getActualPoints(ctx, db, tableName, analysisStart)
 
@@ -208,13 +208,33 @@ func getTableTimeRange(ctx context.Context, db *sql.DB, tableName string) (time.
 	return firstTime.Time, lastTime.Time
 }
 
-// calculateAnalysisStart determines analysis start time
-func calculateAnalysisStart(firstTime time.Time) time.Time {
+// calculateAnalysisStart determines analysis start time with interval-aware truncation
+func calculateAnalysisStart(firstTime time.Time, interval time.Duration) time.Time {
 	analysisWindow := 7 * 24 * time.Hour
 	analysisStart := time.Now().Add(-analysisWindow)
+
+	// Truncate analysis start based on interval to avoid edge cases
+	// where aggregated data falls outside the analysis window
+	intervalMinutes := int(interval.Minutes())
+
+	if intervalMinutes == 1440 {
+		// Daily aggregation: Truncate to start of day
+		analysisStart = time.Date(analysisStart.Year(), analysisStart.Month(), analysisStart.Day(), 0, 0, 0, 0, analysisStart.Location())
+	} else if intervalMinutes == 60 {
+		// Hourly aggregation: Truncate to start of hour
+		analysisStart = time.Date(analysisStart.Year(), analysisStart.Month(), analysisStart.Day(), analysisStart.Hour(), 0, 0, 0, analysisStart.Location())
+	} else if intervalMinutes >= 5 {
+		// 5-minute or larger sub-hourly: Truncate to start of minute
+		analysisStart = time.Date(analysisStart.Year(), analysisStart.Month(), analysisStart.Day(), analysisStart.Hour(), analysisStart.Minute(), 0, 0, analysisStart.Location())
+	} else {
+		// 1-minute or smaller: Truncate to start of minute
+		analysisStart = time.Date(analysisStart.Year(), analysisStart.Month(), analysisStart.Day(), analysisStart.Hour(), analysisStart.Minute(), 0, 0, analysisStart.Location())
+	}
+
 	if analysisStart.Before(firstTime) {
 		analysisStart = firstTime
 	}
+
 	return analysisStart
 }
 
@@ -262,24 +282,87 @@ func determineTableStatus(completeness float64, gapCount int) string {
 func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, startTime time.Time, interval time.Duration) []DataGap {
 	// Convert Go duration to PostgreSQL interval string
 	intervalMinutes := int(interval.Minutes())
-	thresholdMinutes := intervalMinutes * 2
+	intervalString := fmt.Sprintf("%d minutes", intervalMinutes)
 
-	// Determine time column for this table
-	timeColumn := getTimeColumnForTable(tableName)
+	// Determine source table and time columns
+	sourceTable := getSourceTableForTarget(tableName)
+	targetTimeColumn := getTimeColumnForTable(tableName)
+	sourceTimeColumn := getTimeColumnForTable(sourceTable)
 
-	// Query for time series with gaps larger than 2x interval (show up to 100 gaps instead of 10)
-	rows, err := db.QueryContext(ctx, fmt.Sprintf(`
-		WITH time_series AS (
-			SELECT %s,
-			       LAG(%s) OVER (ORDER BY %s) as prev_time
-			FROM (SELECT DISTINCT %s FROM %s WHERE %s >= $1 ORDER BY %s) t
-		)
-		SELECT prev_time, %s
-		FROM time_series
-		WHERE %s - prev_time > INTERVAL '%d minutes'
-		ORDER BY prev_time
-		LIMIT 100
-	`, timeColumn, timeColumn, timeColumn, timeColumn, tableName, timeColumn, timeColumn, timeColumn, timeColumn, thresholdMinutes), startTime)
+	// SOURCE-DATA-AWARE gap detection
+	// Only find gaps where source data exists but aggregation is missing
+	var query string
+
+	if sourceTable == "" {
+		// No source table mapping - fallback to old behavior
+		log.Printf("[Maintenance] No source table for %s, using time-based gap detection", tableName)
+		query = fmt.Sprintf(`
+			WITH expected_times AS (
+				SELECT generate_series(
+					date_trunc('minute', $1::timestamptz),
+					date_trunc('minute', NOW()),
+					INTERVAL '%s'
+				) AS expected_time
+			),
+			actual_times AS (
+				SELECT DISTINCT date_trunc('minute', %s) AS actual_time
+				FROM %s
+				WHERE %s >= $1::timestamptz
+			)
+			SELECT et.expected_time
+			FROM expected_times et
+			LEFT JOIN actual_times at ON et.expected_time = at.actual_time
+			WHERE at.actual_time IS NULL
+			ORDER BY et.expected_time
+			LIMIT 5000
+		`, intervalString, targetTimeColumn, tableName, targetTimeColumn)
+	} else {
+		// Source-aware gap detection: Only gaps where source data exists
+		log.Printf("[Maintenance] Using source-aware gap detection for %s (source: %s)", tableName, sourceTable)
+
+		// Generate expected times from SOURCE data, rounded to target interval
+		var roundingExpression string
+
+		if intervalMinutes == 1 {
+			// 1-minute aggregation: Round to minute
+			roundingExpression = fmt.Sprintf("date_trunc('minute', %s)", sourceTimeColumn)
+		} else if intervalMinutes < 60 {
+			// Sub-hourly aggregation (5min, 15min, etc.): Round to interval within hour
+			roundingExpression = fmt.Sprintf(`date_trunc('hour', %s) + (EXTRACT(minute FROM %s)::integer / %d) * INTERVAL '%d minutes'`,
+				sourceTimeColumn, sourceTimeColumn, intervalMinutes, intervalMinutes)
+		} else if intervalMinutes == 60 {
+			// Hourly aggregation: Round to hour
+			roundingExpression = fmt.Sprintf("date_trunc('hour', %s)", sourceTimeColumn)
+		} else if intervalMinutes == 1440 {
+			// Daily aggregation: Round to day
+			roundingExpression = fmt.Sprintf("date_trunc('day', %s)", sourceTimeColumn)
+		} else {
+			// Default: Round to hour
+			roundingExpression = fmt.Sprintf("date_trunc('hour', %s)", sourceTimeColumn)
+		}
+
+		query = fmt.Sprintf(`
+			WITH expected_from_source AS (
+				SELECT DISTINCT %s AS expected_time
+				FROM %s
+				WHERE %s >= $1::timestamptz
+			),
+			actual_times AS (
+				SELECT DISTINCT %s AS actual_time
+				FROM %s
+				WHERE %s >= $1::timestamptz
+			)
+			SELECT efs.expected_time
+			FROM expected_from_source efs
+			LEFT JOIN actual_times at ON efs.expected_time = at.actual_time
+			WHERE at.actual_time IS NULL
+			ORDER BY efs.expected_time
+			LIMIT 5000
+		`, roundingExpression, sourceTable, sourceTimeColumn,
+		   targetTimeColumn, tableName, targetTimeColumn)
+	}
+
+	rows, err := db.QueryContext(ctx, query, startTime)
 
 	if err != nil {
 		log.Printf("[Maintenance] Error detecting gaps in %s: %v", tableName, err)
@@ -287,25 +370,24 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 	}
 	defer rows.Close()
 
-	// Determine source table for gap analysis
-	sourceTable := getSourceTableForTarget(tableName)
-
 	var gaps []DataGap
 	for rows.Next() {
 		var gap DataGap
-		var start, end time.Time
-		if err := rows.Scan(&start, &end); err != nil {
+		var missingTime time.Time
+		if err := rows.Scan(&missingTime); err != nil {
 			continue
 		}
 
-		gap.StartTime = start
-		gap.EndTime = end
-		gap.Duration = formatDuration(end.Sub(start))
-		gap.MissingPoints = int(end.Sub(start) / interval)
+		// Each gap is a single missing time point
+		gap.StartTime = missingTime
+		gap.EndTime = missingTime.Add(interval)
+		gap.Duration = formatDuration(interval)
+		gap.MissingPoints = 1
 
-		// Check if source data exists for this gap
+		// With source-aware gap detection, all gaps have source data by definition
 		if sourceTable != "" {
-			sourceCount := g.countSourceDataInGap(ctx, db, sourceTable, start, end)
+			// Verify source data count for debugging/reporting
+			sourceCount := g.countSourceDataInGap(ctx, db, sourceTable, missingTime, missingTime.Add(interval))
 			gap.SourceDataPoints = sourceCount
 			gap.HasSourceData = sourceCount > 0
 			gap.IsBackfillable = sourceCount > 0
@@ -313,13 +395,24 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 			if sourceCount > 0 {
 				gap.GapReason = "aggregation_failed"
 			} else {
+				// This shouldn't happen with source-aware detection, but log it
 				gap.GapReason = "no_source_data"
+				log.Printf("[Maintenance] WARNING: Source-aware gap detection found gap without source data in %s at %v", tableName, missingTime)
 			}
 		} else {
+			// Time-based detection fallback (no source table mapping)
 			gap.GapReason = "unknown"
+			gap.HasSourceData = false
+			gap.IsBackfillable = false
 		}
 
 		gaps = append(gaps, gap)
+	}
+
+	if sourceTable != "" {
+		log.Printf("[Maintenance] Detected %d source-aware gaps in %s (interval: %s, source: %s)", len(gaps), tableName, intervalString, sourceTable)
+	} else {
+		log.Printf("[Maintenance] Detected %d time-based gaps in %s (interval: %s)", len(gaps), tableName, intervalString)
 	}
 
 	return gaps
@@ -373,19 +466,20 @@ func (g *Gateway) countSourceDataInGap(ctx context.Context, db *sql.DB, sourceTa
 	var count int
 
 	// Try with 'time' column first (most tables)
+	// Use >= start and < end (standard interval pattern: [start, end))
 	query := fmt.Sprintf(`
-		SELECT COUNT(DISTINCT time)
+		SELECT COUNT(*)
 		FROM %s
-		WHERE time > $1 AND time < $2
+		WHERE time >= $1 AND time < $2
 	`, sourceTable)
 
 	err := db.QueryRowContext(ctx, query, startTime, endTime).Scan(&count)
 	if err != nil {
 		// If 'time' column doesn't exist, try 'timestamp' column (server_metrics tables)
 		query = fmt.Sprintf(`
-			SELECT COUNT(DISTINCT timestamp)
+			SELECT COUNT(*)
 			FROM %s
-			WHERE timestamp > $1 AND timestamp < $2
+			WHERE timestamp >= $1 AND timestamp < $2
 		`, sourceTable)
 
 		err = db.QueryRowContext(ctx, query, startTime, endTime).Scan(&count)
