@@ -685,6 +685,47 @@
                 </div>
               </div>
 
+              <!-- Template Selection (Template-First Mode) -->
+              <div v-if="templateFirstMode && modalMode === 'add'">
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Select Template <span class="text-red-500">*</span>
+                  </label>
+                  <div class="mt-1">
+                    <Menu as="div" class="relative">
+                      <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                        <span class="block truncate">{{ selectedTemplateId ? allTemplates.find(t => t.id === selectedTemplateId)?.template_name : 'Select a template to start' }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                        </span>
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                        <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                          <MenuItem v-for="template in allTemplates" :key="template.id" v-slot="{ active }">
+                            <button
+                              type="button"
+                              @click="applyTemplate(template)"
+                              :class="[
+                                active ? 'bg-primary-600 text-white' : 'text-text',
+                                'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                              ]"
+                            >
+                              <div>
+                                <span class="block truncate font-medium">{{ template.template_name }}</span>
+                                <span class="block truncate text-xs text-text-secondary">
+                                  {{ availableInterfacesForSelect.find(i => i.id === template.interface_id)?.interface_name || 'Interface' }} - {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
+                                </span>
+                              </div>
+                            </button>
+                          </MenuItem>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </div>
+                  <p class="mt-1 text-xs text-text-tertiary">Choose a template to auto-fill configuration</p>
+                </div>
+              </div>
+
               <!-- Interface Selection -->
               <div>
                 <div>
@@ -1275,7 +1316,7 @@ import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
-import { listTemplatesByInterface } from '@/services/peerTemplatesApi'
+import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 
 // Peer data interface
 interface Peer {
@@ -1369,6 +1410,8 @@ const generatedPrivateKey = ref('')
 // Template state
 const selectedTemplateId = ref<number | null>(null)
 const availableTemplates = ref<any[]>([])
+const templateFirstMode = ref(false)
+const allTemplates = ref<any[]>([])
 
 // Geolocation
 const {
@@ -1755,11 +1798,17 @@ const openAddModal = () => {
 }
 
 // Open Add Peer modal with focus on template selection
-const openAddModalWithTemplate = () => {
+const openAddModalWithTemplate = async () => {
   // Use same setup as regular add modal
   openAddModal()
-  // Template selector is already visible in add mode when interface is selected
-  // User workflow: Select interface → Select template → Apply template → Fill remaining fields
+
+  // Enable template-first mode
+  templateFirstMode.value = true
+
+  // Load all available templates
+  await loadAllTemplates()
+
+  // User workflow: Select template → Interface auto-filled → Complete remaining fields
 }
 
 // Load next free IP when interface is selected
@@ -1795,9 +1844,33 @@ const loadTemplatesForInterface = async (interfaceId: string) => {
   }
 }
 
+// Load all templates (for template-first workflow)
+const loadAllTemplates = async () => {
+  try {
+    const response = await listPeerTemplates()
+    // Handle different response formats
+    if (response && response.data && Array.isArray(response.data)) {
+      allTemplates.value = response.data
+    } else if (Array.isArray(response)) {
+      allTemplates.value = response
+    } else {
+      allTemplates.value = []
+    }
+  } catch (err) {
+    console.error('Failed to load all templates:', err)
+    allTemplates.value = []
+  }
+}
+
 // Apply template to form
 const applyTemplate = (template: any) => {
   selectedTemplateId.value = template.id
+
+  // If in template-first mode, set the interface from template
+  if (templateFirstMode.value && template.interface_id) {
+    formData.value.interface_id = template.interface_id.toString()
+    templateFirstMode.value = false // Exit template-first mode after selection
+  }
 
   // Apply template values to form
   formData.value.tunnel_type = template.tunnel_type

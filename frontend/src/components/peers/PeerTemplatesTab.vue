@@ -399,6 +399,7 @@ const closeModal = () => {
 
 const handleTemplateSaved = () => {
   loadTemplates()
+  closeModal()
 }
 
 const confirmDelete = async (template) => {
