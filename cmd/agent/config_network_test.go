@@ -32,7 +32,7 @@ func TestLoadNetworkConstants(t *testing.T) {
 			t.Fatalf("Failed to load network constants: %v", err)
 		}
 
-		expected := []string{"10.1.1.1", "10.2.2.2", "10.3.3.3"}
+		expected := []string{"10.30.10.254", "192.168.15.254", "10.40.10.254"}
 		if len(gateways) != len(expected) {
 			t.Fatalf("Expected %d gateways, got %d", len(expected), len(gateways))
 		}

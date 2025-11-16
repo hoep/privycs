@@ -71,14 +71,15 @@ var safeCommands = map[string]bool{
 	"apt-cache": true,
 
 	// Other system tools
-	"cat":  true,
-	"grep": true,
-	"awk":  true,
-	"sed":  true,
-	"sh":   true,
-	"bash": true,
-	"sudo": true,
-	"tee":  true,
+	"cat":   true,
+	"grep":  true,
+	"awk":   true,
+	"sed":   true,
+	"sh":    true,
+	"bash":  true,
+	"sudo":  true,
+	"tee":   true,
+	"dmesg": true, // Kernel ring buffer for WireGuard kernel monitoring
 }
 
 // Dangerous patterns that should never appear in commands or arguments

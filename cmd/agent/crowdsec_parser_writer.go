@@ -2,12 +2,13 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -41,7 +42,7 @@ func NewCrowdSecParserWriter() *CrowdSecParserWriter {
 // WriteWhitelistParser writes whitelist entries to CrowdSec parser file
 func (w *CrowdSecParserWriter) WriteWhitelistParser(entries []WhitelistEntry) (string, int, error) {
 	if len(entries) == 0 {
-		log.Printf("[PARSER_WRITER] No entries to write, creating empty whitelist")
+		logger.Info("No entries to write, creating empty whitelist")
 	}
 
 	// Generate YAML content
@@ -57,7 +58,7 @@ func (w *CrowdSecParserWriter) WriteWhitelistParser(entries []WhitelistEntry) (s
 		return "", 0, fmt.Errorf("failed to write parser file: %w", err)
 	}
 
-	log.Printf("[PARSER_WRITER] Wrote %d entries to %s", len(entries), w.parserPath)
+	logger.Info("Wrote %d entries to %s", len(entries), w.parserPath)
 	return parserFileName, len(entries), nil
 }
 
@@ -158,7 +159,7 @@ func (w *CrowdSecParserWriter) writeParserFile(content string) error {
 	// #nosec G204 -- w.parserPath is validated internal path
 	cmd = exec.Command("sudo", "chmod", "644", w.parserPath)
 	if err := cmd.Run(); err != nil {
-		log.Printf("[PARSER_WRITER] Warning: failed to chmod parser file: %v", err)
+		logger.Info("Warning: failed to chmod parser file: %v", err)
 	}
 
 	return nil
@@ -194,7 +195,7 @@ func (w *CrowdSecParserWriter) VerifyParser(parserName string) (bool, error) {
 		}
 	}
 
-	log.Printf("[PARSER_WRITER] Parser verification passed: %s", w.parserPath)
+	logger.Info("Parser verification passed: %s", w.parserPath)
 	return true, nil
 }
 
@@ -207,7 +208,7 @@ func (w *CrowdSecParserWriter) RemoveParser() error {
 		return fmt.Errorf("remove failed: %w", err)
 	}
 
-	log.Printf("[PARSER_WRITER] Removed parser file: %s", w.parserPath)
+	logger.Info("Removed parser file: %s", w.parserPath)
 	return nil
 }
 

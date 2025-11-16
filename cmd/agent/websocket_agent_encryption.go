@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // GetEncryptionKey returns the current encryption key (thread-safe)
@@ -21,5 +21,5 @@ func (w *WebSocketAgent) HasEncryptionKey() bool {
 // notifyEncryptionKeyAvailable notifies other components that encryption key is ready
 func (w *WebSocketAgent) notifyEncryptionKeyAvailable() {
 	// This will be called by the main agent to activate WireGuard monitor
-	log.Printf("Encryption key available - WireGuard monitor can be activated")
+	logger.Info("Encryption key available - WireGuard monitor can be activated")
 }

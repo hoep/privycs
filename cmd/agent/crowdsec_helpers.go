@@ -1,10 +1,11 @@
 package main
 
 import (
-	"log"
 	"os/exec"
 	"strconv"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // getCollectionsCount counts installed CrowdSec collections
@@ -12,7 +13,7 @@ func getCollectionsCount() int {
 	cmd := exec.Command("sudo", "cscli", "collections", "list", "-o", "raw")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get collections: %v", err)
+		logger.Debug("CrowdSec Reporter: Failed to get collections: %v", err)
 		return 0
 	}
 
@@ -34,7 +35,7 @@ func getCollectionsList() []map[string]interface{} {
 	cmd := exec.Command("sudo", "cscli", "collections", "list", "-o", "raw")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get collections list: %v", err)
+		logger.Debug("CrowdSec Reporter: Failed to get collections list: %v", err)
 		return []map[string]interface{}{}
 	}
 
@@ -69,7 +70,7 @@ func getScenariosCount() int {
 	cmd := exec.Command("sudo", "cscli", "scenarios", "list", "-o", "raw")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get scenarios: %v", err)
+		logger.Debug("CrowdSec Reporter: Failed to get scenarios: %v", err)
 		return 0
 	}
 
@@ -91,7 +92,7 @@ func getScenariosList() []map[string]interface{} {
 	cmd := exec.Command("sudo", "cscli", "scenarios", "list", "-o", "raw")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get scenarios list: %v", err)
+		logger.Debug("CrowdSec Reporter: Failed to get scenarios list: %v", err)
 		return []map[string]interface{}{}
 	}
 

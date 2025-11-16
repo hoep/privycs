@@ -3,8 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -95,7 +96,7 @@ func (w *WebSocketAgent) deletePeerFromInterface(args map[string]interface{}) *C
 		}
 	}
 
-	log.Printf("[INFO] Successfully deleted peer %s from interface %s", payload.PublicKey[:12], payload.InterfaceName)
+	logger.Info("Successfully deleted peer %s from interface %s", payload.PublicKey[:12], payload.InterfaceName)
 
 	return &CommandResult{
 		Success: true,

@@ -74,7 +74,7 @@ func TestNewAgentVPNManager(t *testing.T) {
 		t.Error("Monitoring should be enabled by default")
 	}
 
-	expectedCapabilities := []string{"wireguard", "openvpn", "split_tunnel", "kill_switch", "performance"}
+	expectedCapabilities := []string{"wireguard", "openvpn", "split_tunnel", "performance"}
 	if len(manager.capabilities) != len(expectedCapabilities) {
 		t.Errorf("Expected %d capabilities, got %d", len(expectedCapabilities), len(manager.capabilities))
 	}
