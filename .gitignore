@@ -90,6 +90,8 @@ pids/
 # Compiled binary
 privycs
 privycs-*
+!privycs-start.sh
+!privycs-stop.sh
 
 # Documentation build
 docs/_build/
