@@ -115,8 +115,22 @@ func (b *AgentLogBatcher) Start() {
 // Stop stops the batch processor and flushes remaining logs
 func (b *AgentLogBatcher) Stop() {
 	close(b.shutdownCh)
-	b.wg.Wait()
-	logger.Info("AgentLogBatcher stopped")
+
+	// Wait with timeout to prevent shutdown hang
+	done := make(chan struct{})
+	go func() {
+		b.wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		// Clean shutdown completed
+	case <-time.After(2 * time.Second):
+		// Timeout - goroutine is stuck, proceed anyway
+		// Logs will be lost but process can exit cleanly
+		return
+	}
 }
 
 // AddLog adds a log entry to the batch

@@ -203,53 +203,68 @@ func (a *Agent) startMonitoringServices() {
 	}
 }
 
-// Stop stops the agent
+// Stop stops the agent with timeout protection
 func (a *Agent) Stop(ctx context.Context) error {
 	logger.Info("Stopping Privycs Agent...")
 
-	// WebSocket-only architecture - no HTTP services to stop
-	logger.Info("Stopping WebSocket-only agent...")
+	// Run all shutdown operations with timeout protection
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
 
-	// Stop WebSocket agent
-	if a.wsAgent != nil {
-		a.wsAgent.Stop()
-		logger.Info("WebSocket agent stopped")
+		// WebSocket-only architecture - no HTTP services to stop
+		logger.Info("Stopping WebSocket-only agent...")
+
+		// Stop WebSocket agent
+		if a.wsAgent != nil {
+			a.wsAgent.Stop()
+			logger.Info("WebSocket agent stopped")
+		}
+
+		// Stop WebSocket metrics collector
+		if a.metricsCollector != nil {
+			a.metricsCollector.Stop()
+			logger.Info("WebSocket metrics collector stopped")
+		}
+
+		// Stop WireGuard configuration monitor
+		if a.wireguardMonitor != nil {
+			a.wireguardMonitor.Stop()
+			logger.Info("WireGuard configuration monitor stopped")
+		}
+
+		// Stop WireGuard kernel monitor
+		if a.security.wireguardKernelMonitor != nil {
+			a.security.wireguardKernelMonitor.Stop()
+			logger.Info("WireGuard kernel monitor stopped")
+		}
+
+		// Stop CrowdSec reporter
+		if a.security.crowdsecReporter != nil {
+			a.security.crowdsecReporter.Stop()
+			logger.Info("CrowdSec reporter stopped")
+		}
+
+		// Stop VPN manager
+		if err := a.vpnManager.Stop(ctx); err != nil {
+			logger.Error("stopping VPN manager: %v", err)
+		}
+
+		// Stop log batcher
+		if a.logBatcher != nil {
+			a.logBatcher.Stop()
+		}
+	}()
+
+	// Wait for shutdown or timeout
+	select {
+	case <-done:
+		logger.Info("Privycs Agent stopped gracefully")
+	case <-ctx.Done():
+		logger.Warning("Agent shutdown timeout - forcing exit")
+		return fmt.Errorf("shutdown timeout exceeded")
 	}
 
-	// Stop WebSocket metrics collector
-	if a.metricsCollector != nil {
-		a.metricsCollector.Stop()
-		logger.Info("WebSocket metrics collector stopped")
-	}
-
-	// Stop WireGuard configuration monitor
-	if a.wireguardMonitor != nil {
-		a.wireguardMonitor.Stop()
-		logger.Info("WireGuard configuration monitor stopped")
-	}
-
-	// Stop WireGuard kernel monitor
-	if a.security.wireguardKernelMonitor != nil {
-		a.security.wireguardKernelMonitor.Stop()
-		logger.Info("WireGuard kernel monitor stopped")
-	}
-	logger.Info("WireGuard monitoring handled by WebSocket metrics collector")
-
-	// Stop CrowdSec reporter
-	if a.security.crowdsecReporter != nil {
-		a.security.crowdsecReporter.Stop()
-		logger.Info("CrowdSec reporter stopped")
-	}
-
-	// Security metrics collector stops via context cancellation (no explicit Stop needed)
-	logger.Info("Security metrics collector stopped via context")
-
-	// Stop VPN manager
-	if err := a.vpnManager.Stop(ctx); err != nil {
-		logger.Error("stopping VPN manager: %v", err)
-	}
-
-	logger.Info("Privycs Agent stopped")
 	return nil
 }
 

@@ -14,6 +14,7 @@ type WebSocketAgent struct {
 	conn                     *websocket.Conn
 	authenticated            bool
 	encryptionKey            string // Agent-specific encryption key (memory only)
+	authResponseCh           chan bool // Channel for authentication response (buffered, set during connect)
 	reconnectCh              chan bool
 	stopCh                   chan bool
 	metricsCh                chan interface{}
