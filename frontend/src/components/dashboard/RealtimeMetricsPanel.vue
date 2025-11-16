@@ -117,32 +117,16 @@
             </div>
           </div>
           <div>
-            <div v-if="currentDiskValue > 0" class="flex items-end space-x-2 mb-3">
-              <span :class="['text-3xl font-bold', getMetricColorClass('disk', currentDiskValue) || 'text-gray-900 dark:text-slate-100']">
-                {{ currentDiskValue.toFixed(1) }}
-              </span>
-              <span class="text-lg text-gray-500 dark:text-slate-400 mb-1">%</span>
-            </div>
-            <div v-else class="flex items-center justify-center h-12 mb-3">
-              <div class="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-            </div>
             <div class="mt-2">
-              <MetricTrendChart
-                v-if="diskHistory.length > 0"
-                :data="diskHistory"
-                title="Harddisk Usage"
-                unit="%"
-                height="120px"
-                color="#10B981"
-                background-color="rgba(255, 255, 255, 0.6)"
-                background-color-dark="rgba(51, 65, 85, 0.8)"
-                :warning-threshold="80"
-                :critical-threshold="90"
-                :smooth="true"
-                :show-area="true"
+              <v-chart
+                v-if="currentDiskValue > 0"
+                :option="diskGaugeOption"
+                :autoresize="true"
+                style="height: 180px;"
+                class="bg-white/60 dark:bg-slate-700/80 rounded-lg"
               />
-              <div v-else class="flex items-center justify-center h-[120px] bg-white/60 dark:bg-slate-700/80 rounded-lg">
-                <span class="text-sm text-gray-500 dark:text-slate-400">Waiting for data...</span>
+              <div v-else class="flex items-center justify-center h-[180px] bg-white/60 dark:bg-slate-700/80 rounded-lg">
+                <div class="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
               </div>
             </div>
           </div>
@@ -366,6 +350,10 @@ import {
   ArrowUpIcon,
   ArrowDownIcon
 } from '@heroicons/vue/24/outline'
+import VChart from 'vue-echarts'
+import { use } from 'echarts/core'
+import { GaugeChart } from 'echarts/charts'
+import { CanvasRenderer } from 'echarts/renderers'
 
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
@@ -376,6 +364,9 @@ import {
   fetchServerMetricsHistory,
   fetchVPNMetricsHistory
 } from '@/services/metricsHistoryApi'
+
+// Register ECharts components
+use([GaugeChart, CanvasRenderer])
 
 // Composables
 const { showToast } = useToast()
@@ -812,6 +803,82 @@ const currentMemoryValue = computed(() => {
 const currentDiskValue = computed(() => {
   return performanceMetrics.value?.disk?.current ??
     (diskHistory.value.length > 0 ? diskHistory.value[diskHistory.value.length - 1] : 0)
+})
+
+// Disk Gauge Chart Option with Tailwind UI colors
+const diskGaugeOption = computed(() => {
+  const value = currentDiskValue.value / 100 // Convert to 0-1 range
+
+  return {
+    series: [
+      {
+        type: 'gauge',
+        startAngle: 180,
+        endAngle: 0,
+        center: ['50%', '60%'],
+        radius: '90%',
+        min: 0,
+        max: 1,
+        splitNumber: 4,
+        axisLine: {
+          lineStyle: {
+            width: 8,
+            color: [
+              [0.60, '#10B981'], // emerald-500 (0-60% - good)
+              [0.80, '#F59E0B'], // amber-500 (60-80% - warning)
+              [0.90, '#F97316'], // orange-500 (80-90% - critical)
+              [1, '#EF4444']     // red-500 (90-100% - danger)
+            ]
+          }
+        },
+        pointer: {
+          icon: 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z',
+          length: '12%',
+          width: 18,
+          offsetCenter: [0, '-60%'],
+          itemStyle: {
+            color: 'auto'
+          }
+        },
+        axisTick: {
+          length: 6,
+          lineStyle: {
+            color: 'auto',
+            width: 1
+          }
+        },
+        splitLine: {
+          length: 12,
+          lineStyle: {
+            color: 'auto',
+            width: 2
+          }
+        },
+        axisLabel: {
+          show: false
+        },
+        title: {
+          show: false
+        },
+        detail: {
+          fontSize: 36,
+          offsetCenter: [0, '50%'],
+          valueAnimation: true,
+          formatter: function (value) {
+            return Math.round(value * 100) + '%'
+          },
+          color: 'inherit',
+          fontWeight: 700
+        },
+        data: [
+          {
+            value: value,
+            name: ''
+          }
+        ]
+      }
+    ]
+  }
 })
 
 const currentVpnLatency = computed(() => {

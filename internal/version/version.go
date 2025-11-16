@@ -8,7 +8,7 @@ import (
 var (
 	// Version is the semantic version of the application
 	// This will be set via ldflags during build: -ldflags "-X github.com/hoep/privycs/internal/version.Version=x.x.x"
-	Version = "0.7.2.4"
+	Version = "0.7.2.8"
 
 	// BuildNumber is the incremental build number
 	// Set via ldflags: -ldflags "-X github.com/hoep/privycs/internal/version.BuildNumber=163"
