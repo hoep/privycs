@@ -24,7 +24,8 @@ type AgentConnection struct {
 	VPNMetrics     map[string]interface{}
 	mutex          sync.RWMutex  // Protects fields (LastHeartbeat, MetricsBuffer, etc.)
 	writeMutex     sync.Mutex    // Dedicated mutex for WebSocket write operations (gorilla/websocket is not thread-safe)
-	commandChannel chan GatewayMessage
+	commandChannel chan GatewayMessage // Outgoing commands to agent (buffer: 100)
+	messageQueue   chan GatewayMessage // Incoming messages from agent for async processing (buffer: 1000)
 	closeOnce      sync.Once
 	// System Agent fields
 	IsSystemAgent  bool   // true if this agent runs on gateway server (local or virtual)
@@ -42,7 +43,8 @@ func NewAgentConnection(conn *websocket.Conn, remoteAddr string) *AgentConnectio
 		RemoteAddr:     remoteAddr,
 		ConnectedAt:    time.Now(),
 		LastHeartbeat:  time.Now(),
-		commandChannel: make(chan GatewayMessage, 10),
+		commandChannel: make(chan GatewayMessage, 100),  // Increased buffer: 10 -> 100 for high-load scenarios
+		messageQueue:   make(chan GatewayMessage, 1000), // Large buffer for async message processing
 		MetricsBuffer:  make([]GatewayMessage, 0),
 		LatestMetrics:  make(map[string]interface{}),
 		SystemMetrics:  make(map[string]interface{}),
@@ -134,6 +136,9 @@ func (a *AgentConnection) Close() {
 		}
 		if a.commandChannel != nil {
 			close(a.commandChannel)
+		}
+		if a.messageQueue != nil {
+			close(a.messageQueue)
 		}
 	})
 }

@@ -120,6 +120,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize frontend WebSocket connections map
 	gateway.frontendConnections = make(map[*websocket.Conn]bool)
 
+	// Initialize batchers for high-load scenarios
+	// Peer Event Batcher: 50 events, 500ms flush
+	gateway.peerEventBatcher = NewPeerEventBatcher(gateway, 50, 500*time.Millisecond)
+	// Metrics Batcher: 100 batches (could be 100s of metrics), 1s flush
+	gateway.metricsBatcher = NewMetricsBatcher(gateway, 100, 1*time.Second)
+
 	gateway.apiHandlers = NewAPIHandlers(gateway)
 
 	// Initialize SystemMetricsChecker for local Privycs server metrics

@@ -88,6 +88,9 @@ type Gateway struct {
 	// Frontend WebSocket connections for real-time updates
 	frontendConnections map[*websocket.Conn]bool
 	frontendConnMutex   sync.RWMutex
+	// Batching for high-load scenarios
+	peerEventBatcher *PeerEventBatcher // Peer connection state events
+	metricsBatcher   *MetricsBatcher   // All metrics (network, system, VPN, health)
 }
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response

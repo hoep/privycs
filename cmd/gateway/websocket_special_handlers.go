@@ -180,33 +180,51 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 		}
 	}
 
-	// Store peer traffic metrics in database
-	if err := g.dbManager.StorePeerTrafficMetrics(
-		agent.ID,
-		interfaceName,
-		peerPublicKey,
-		int64(rxBytes),
-		int64(txBytes),
-		connectedIP,
-		lastHandshake,
-		isConnected,
-		time.Unix(int64(timestamp), 0),
-	); err != nil {
-		logger.Error("Failed to store peer traffic metrics for agent %s: %v", agent.ID, err)
+	// Store peer traffic metrics via batcher for efficient writes under high load
+	if g.metricsBatcher != nil {
+		trafficData := &PeerTrafficData{
+			AgentID:       agent.ID,
+			InterfaceName: interfaceName,
+			PeerPublicKey: peerPublicKey,
+			RxBytes:       int64(rxBytes),
+			TxBytes:       int64(txBytes),
+			ConnectedIP:   connectedIP,
+			LastHandshake: lastHandshake,
+			IsConnected:   isConnected,
+			Timestamp:     time.Unix(int64(timestamp), 0),
+		}
+		g.metricsBatcher.AddPeerTraffic(trafficData)
 	} else {
-		// State change event logging - only log when connection status changes
-		peerKey := fmt.Sprintf("%s@%s", peerPublicKey, interfaceName)
+		// Fallback to synchronous write if batcher not available
+		if err := g.dbManager.StorePeerTrafficMetrics(
+			agent.ID,
+			interfaceName,
+			peerPublicKey,
+			int64(rxBytes),
+			int64(txBytes),
+			connectedIP,
+			lastHandshake,
+			isConnected,
+			time.Unix(int64(timestamp), 0),
+		); err != nil {
+			logger.Error("Failed to store peer traffic metrics for agent %s: %v", agent.ID, err)
+			return
+		}
+	}
 
-		g.peerStatesMutex.Lock()
-		lastState, exists := g.peerConnectionStates[peerKey]
+	// State change event logging - only log when connection status changes
+	peerKey := fmt.Sprintf("%s@%s", peerPublicKey, interfaceName)
 
-		log.Printf("[DEBUG] Peer state check: peer=%s, exists=%t, lastState=%t, isConnected=%t",
-			peerPublicKey[:8], exists, lastState, isConnected)
+	g.peerStatesMutex.Lock()
+	lastState, exists := g.peerConnectionStates[peerKey]
 
-		// Only log if state changed or first time seeing this peer
-		if !exists || lastState != isConnected {
-			// Unlock mutex before database operations (avoid holding lock during I/O)
-			g.peerStatesMutex.Unlock()
+	log.Printf("[DEBUG] Peer state check: peer=%s, exists=%t, lastState=%t, isConnected=%t",
+		peerPublicKey[:8], exists, lastState, isConnected)
+
+	// Only log if state changed or first time seeing this peer
+	if !exists || lastState != isConnected {
+		// Unlock mutex before database operations (avoid holding lock during I/O)
+		g.peerStatesMutex.Unlock()
 
 			// Create fake allowedIPs for logging (we don't have this data in traffic metrics)
 			allowedIPs := "unknown"
@@ -262,13 +280,12 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 			} else {
 				log.Printf("[WARN] Peer state NOT updated in memory due to database error: peer=%s", peerPublicKey[:8])
 			}
-		} else {
-			g.peerStatesMutex.Unlock()
-		}
-
-		logger.Debug("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t",
-			interfaceName, peerPublicKey[:8], int64(rxBytes), int64(txBytes), connectedIP, isConnected)
+	} else {
+		g.peerStatesMutex.Unlock()
 	}
+
+	logger.Debug("Stored peer traffic metrics: %s/%s RX=%d TX=%d IP=%s Connected=%t",
+		interfaceName, peerPublicKey[:8], int64(rxBytes), int64(txBytes), connectedIP, isConnected)
 }
 
 // handlePeerCommandResponse processes peer control command responses

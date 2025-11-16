@@ -58,6 +58,14 @@ func (g *Gateway) startBackgroundServices() {
 			log.Printf("[Gateway] Successfully applied local routes on startup")
 		}
 	}()
+
+	// Start batchers for efficient database writes under high load
+	if g.peerEventBatcher != nil {
+		g.peerEventBatcher.Start()
+	}
+	if g.metricsBatcher != nil {
+		g.metricsBatcher.Start()
+	}
 }
 
 // registerAllRoutes registers all API route groups with authentication middleware

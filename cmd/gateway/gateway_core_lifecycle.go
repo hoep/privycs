@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// flushMetrics writes metrics to database
+// flushMetrics writes metrics to database via batcher for efficiency
 func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 	if len(metrics) == 0 {
 		return
@@ -20,6 +20,13 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 		return
 	}
 
+	// Use metrics batcher for efficient batched writes under high load
+	if g.metricsBatcher != nil {
+		g.metricsBatcher.AddMetrics(agentID, metrics)
+		return
+	}
+
+	// Fallback to synchronous writes if batcher not available
 	// Separate metrics by type
 	var networkMetrics, systemMetrics, vpnMetrics, healthMetrics []GatewayMessage
 	for _, m := range metrics {

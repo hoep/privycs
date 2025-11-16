@@ -46,6 +46,9 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 	// Start heartbeat monitor
 	go g.monitorAgentHeartbeat(agent)
 
+	// Start asynchronous message processor goroutine
+	go g.processMessageQueue(agent)
+
 	defer func() {
 		// Only unregister agent if it hasn't been active recently
 		// This prevents removing agents that are reconnecting frequently
@@ -88,10 +91,14 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 			break
 		}
 
-		// Received message from agent
-
-		// Process message based on type
-		g.processAgentMessage(agent, msg)
+		// Received message from agent - enqueue for async processing
+		select {
+		case agent.messageQueue <- msg:
+			// Message enqueued successfully
+		default:
+			// Queue full - log warning but don't block
+			log.Printf("Warning: Message queue full for agent %s (buffer: 1000), dropping message type: %s", agent.ID, msg.Type)
+		}
 
 		// Update last heartbeat time
 		agent.LastHeartbeat = time.Now()
@@ -107,6 +114,16 @@ func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 			break
 		}
 	}
+}
+
+// processMessageQueue processes incoming messages from agent asynchronously
+// This prevents blocking the WebSocket read loop during message processing
+func (g *Gateway) processMessageQueue(agent *AgentConnection) {
+	for msg := range agent.messageQueue {
+		// Process message based on type (non-blocking)
+		g.processAgentMessage(agent, msg)
+	}
+	log.Printf("Message queue processor stopped for agent %s", agent.ID)
 }
 
 // monitorAgentHeartbeat monitors agent heartbeat and removes dead connections

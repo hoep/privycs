@@ -21,15 +21,41 @@ func (g *Gateway) storePeerActivityEvent(
 		return fmt.Errorf("database manager not available")
 	}
 
-	// State-Change-Detection: Skip duplicate events
-	if g.checkPeerEventDuplicate(eventType, peerPublicKey, interfaceName) {
+	// ALWAYS broadcast to frontend, even if duplicate in DB
+	// This ensures real-time updates are never missed
+	g.broadcastPeerActivityEvent(eventType, peerPublicKey, peerEndpoint, interfaceName, agentID)
+
+	// Check if we should store to database (duplicate detection for DB only)
+	shouldStore := !g.checkPeerEventDuplicate(eventType, peerPublicKey, interfaceName)
+
+	// Skip database write if duplicate
+	if !shouldStore {
+		log.Printf("[DEBUG] gateway: Skipped DB write for duplicate PEER_%s event | interface=%s, peer=%s (frontend notified)",
+			eventType, interfaceName, peerPublicKey[:8])
 		return nil
 	}
 
-	// Get peer ID
-	peerID := g.getPeerIDFromDatabase(peerPublicKey, interfaceName, agentID)
+	// Use batch writer for efficient database writes under high load
+	if g.peerEventBatcher != nil {
+		event := &PeerActivityEventBatch{
+			EventType:        eventType,
+			PeerPublicKey:    peerPublicKey,
+			PeerEndpoint:     peerEndpoint,
+			AllowedIPs:       allowedIPs,
+			InterfaceName:    interfaceName,
+			AgentID:          agentID,
+			DisconnectReason: disconnectReason,
+			LastHandshake:    lastHandshake,
+			Timestamp:        time.Now(),
+		}
+		g.peerEventBatcher.AddEvent(event)
+		log.Printf("[DEBUG] gateway: Enqueued PEER_%s event for batch write | interface=%s, peer=%s",
+			eventType, interfaceName, peerPublicKey[:8])
+		return nil
+	}
 
-	// Insert event
+	// Fallback to synchronous write if batcher not available
+	peerID := g.getPeerIDFromDatabase(peerPublicKey, interfaceName, agentID)
 	eventID := fmt.Sprintf("%s_%s_%d", eventType, interfaceName, time.Now().UnixNano())
 	err := g.insertPeerActivityEvent(eventID, peerID, peerPublicKey, peerEndpoint, allowedIPs,
 		agentID, interfaceName, eventType, lastHandshake, disconnectReason)
@@ -38,8 +64,7 @@ func (g *Gateway) storePeerActivityEvent(
 		return err
 	}
 
-	log.Printf("[INFO] gateway: Stored PEER_%s event | interface=%s, peer=%s", eventType, interfaceName, peerPublicKey[:8])
-	g.broadcastPeerActivityEvent(eventType, peerPublicKey, peerEndpoint, interfaceName, agentID)
+	log.Printf("[INFO] gateway: Stored PEER_%s event (sync fallback) | interface=%s, peer=%s", eventType, interfaceName, peerPublicKey[:8])
 	return nil
 }
 
