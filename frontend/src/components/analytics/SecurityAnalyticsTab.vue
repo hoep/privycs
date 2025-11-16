@@ -591,9 +591,7 @@ const aggregatedMetrics = computed(() => {
 
 // Alerts Over Time Chart
 const alertsChartOption = computed(() => {
-  const ticks = generateXAxisTicks(metricsHistory.value)
-  const timestamps = ticks.map(t => t.label)
-  const alerts = metricsHistory.value.map(m => m.alerts_generated)
+  const chartData = metricsHistory.value.map(m => [m.timestamp, m.alerts_generated])
 
   return {
     tooltip: {
@@ -605,8 +603,7 @@ const alertsChartOption = computed(() => {
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
-        const dataIndex = params[0].dataIndex
-        const timestamp = metricsHistory.value[dataIndex]?.timestamp
+        const timestamp = params[0].value[0]
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
@@ -620,21 +617,19 @@ const alertsChartOption = computed(() => {
           }) + '<br/>'
         }
         params.forEach(param => {
-          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value) + '<br/>'
+          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value[1]) + '<br/>'
         })
         return result
       }
     },
     xAxis: {
-      type: 'category',
-      data: timestamps,
+      type: 'time',
       axisLabel: {
         color: '#9ca3af',
-        interval: (index, value) => value !== '', // Only show labels for non-empty values
-        hideOverlap: false
-      },
-      axisTick: {
-        interval: (index, value) => value !== '' // Only show tick marks for labeled points
+        formatter: (value) => {
+          const date = new Date(value)
+          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        }
       }
     },
     yAxis: {
@@ -652,7 +647,7 @@ const alertsChartOption = computed(() => {
       {
         name: 'Alerts',
         type: 'bar',
-        data: alerts,
+        data: chartData,
         itemStyle: {
           color: '#ef4444',
           borderRadius: [4, 4, 0, 0]
@@ -665,11 +660,9 @@ const alertsChartOption = computed(() => {
 
 // Events Processing Chart
 const eventsChartOption = computed(() => {
-  const ticks = generateXAxisTicks(metricsHistory.value)
-  const timestamps = ticks.map(t => t.label)
-  const total = metricsHistory.value.map(m => m.events_processed_total)
-  const ok = metricsHistory.value.map(m => m.events_processed_ok)
-  const failed = metricsHistory.value.map(m => m.events_processed_failed)
+  const totalData = metricsHistory.value.map(m => [m.timestamp, m.events_processed_total])
+  const okData = metricsHistory.value.map(m => [m.timestamp, m.events_processed_ok])
+  const failedData = metricsHistory.value.map(m => [m.timestamp, m.events_processed_failed])
 
   return {
     tooltip: {
@@ -681,8 +674,7 @@ const eventsChartOption = computed(() => {
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
-        const dataIndex = params[0].dataIndex
-        const timestamp = metricsHistory.value[dataIndex]?.timestamp
+        const timestamp = params[0].value[0]
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
@@ -696,7 +688,7 @@ const eventsChartOption = computed(() => {
           }) + '<br/>'
         }
         params.forEach(param => {
-          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value) + '<br/>'
+          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value[1]) + '<br/>'
         })
         return result
       }
@@ -708,15 +700,13 @@ const eventsChartOption = computed(() => {
       }
     },
     xAxis: {
-      type: 'category',
-      data: timestamps,
+      type: 'time',
       axisLabel: {
         color: '#9ca3af',
-        interval: (index, value) => value !== '', // Only show labels for non-empty values
-        hideOverlap: false
-      },
-      axisTick: {
-        interval: (index, value) => value !== '' // Only show tick marks for labeled points
+        formatter: (value) => {
+          const date = new Date(value)
+          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        }
       }
     },
     yAxis: {
@@ -734,7 +724,7 @@ const eventsChartOption = computed(() => {
       {
         name: 'Total',
         type: 'line',
-        data: total,
+        data: totalData,
         smooth: true,
         symbol: 'circle',
         symbolSize: 6,
@@ -747,7 +737,7 @@ const eventsChartOption = computed(() => {
       {
         name: 'Success',
         type: 'line',
-        data: ok,
+        data: okData,
         smooth: true,
         symbol: 'circle',
         symbolSize: 6,
@@ -760,7 +750,7 @@ const eventsChartOption = computed(() => {
       {
         name: 'Failed',
         type: 'line',
-        data: failed,
+        data: failedData,
         smooth: true,
         symbol: 'circle',
         symbolSize: 6,
@@ -776,10 +766,8 @@ const eventsChartOption = computed(() => {
 
 // Resource Usage Chart
 const resourceChartOption = computed(() => {
-  const ticks = generateXAxisTicks(metricsHistory.value)
-  const timestamps = ticks.map(t => t.label)
-  const cpu = metricsHistory.value.map(m => m.cpu_usage_percent)
-  const memory = metricsHistory.value.map(m => m.memory_usage_mb)
+  const cpuData = metricsHistory.value.map(m => [m.timestamp, m.cpu_usage_percent])
+  const memoryData = metricsHistory.value.map(m => [m.timestamp, m.memory_usage_mb])
 
   return {
     tooltip: {
@@ -791,8 +779,7 @@ const resourceChartOption = computed(() => {
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
-        const dataIndex = params[0].dataIndex
-        const timestamp = metricsHistory.value[dataIndex]?.timestamp
+        const timestamp = params[0].value[0]
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
@@ -809,7 +796,7 @@ const resourceChartOption = computed(() => {
           let formattedValue
           if (param.seriesName === 'CPU (%)') {
             // CPU: max 1 decimal place
-            formattedValue = param.value.toFixed(1) + '%'
+            formattedValue = param.value[1].toFixed(1) + '%'
           } else {
             formattedValue = formatYAxis(param.value)
           }
@@ -825,15 +812,13 @@ const resourceChartOption = computed(() => {
       }
     },
     xAxis: {
-      type: 'category',
-      data: timestamps,
+      type: 'time',
       axisLabel: {
         color: '#9ca3af',
-        interval: (index, value) => value !== '', // Only show labels for non-empty values
-        hideOverlap: false
-      },
-      axisTick: {
-        interval: (index, value) => value !== '' // Only show tick marks for labeled points
+        formatter: (value) => {
+          const date = new Date(value)
+          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        }
       }
     },
     yAxis: [
@@ -870,7 +855,7 @@ const resourceChartOption = computed(() => {
       {
         name: 'CPU (%)',
         type: 'line',
-        data: cpu,
+        data: cpuData,
         smooth: true,
         symbol: 'circle',
         symbolSize: 6,
@@ -884,7 +869,7 @@ const resourceChartOption = computed(() => {
       {
         name: 'Memory (MB)',
         type: 'line',
-        data: memory,
+        data: memoryData,
         smooth: true,
         symbol: 'circle',
         symbolSize: 6,
@@ -901,9 +886,7 @@ const resourceChartOption = computed(() => {
 
 // Active Threats Trend Chart
 const threatsChartOption = computed(() => {
-  const ticks = generateXAxisTicks(metricsHistory.value)
-  const timestamps = ticks.map(t => t.label)
-  const threats = metricsHistory.value.map(m => m.active_threats)
+  const threatsData = metricsHistory.value.map(m => [m.timestamp, m.active_threats])
 
   // Calculate Block Decisions from ban statistics (CrowdSec + Suricata summed per timestamp)
   // Create a map of timestamp -> total bans created
@@ -921,11 +904,11 @@ const threatsChartOption = computed(() => {
   })
 
   // Map metricsHistory timestamps to ban counts (non-cumulative)
-  const blocks = metricsHistory.value.map(m => {
+  const blocksData = metricsHistory.value.map(m => {
     const timestamp = new Date(m.timestamp)
     const key = timestamp.getTime()
     const newBlocks = banMap.get(key) || 0
-    return newBlocks
+    return [m.timestamp, newBlocks]
   })
 
   return {
@@ -938,8 +921,7 @@ const threatsChartOption = computed(() => {
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
-        const dataIndex = params[0].dataIndex
-        const timestamp = metricsHistory.value[dataIndex]?.timestamp
+        const timestamp = params[0].value[0]
         let result = ''
         if (timestamp) {
           const date = new Date(timestamp)
@@ -953,7 +935,7 @@ const threatsChartOption = computed(() => {
           }) + '<br/>'
         }
         params.forEach(param => {
-          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value) + '<br/>'
+          result += param.marker + ' ' + param.seriesName + ': ' + formatYAxis(param.value[1]) + '<br/>'
         })
         return result
       }
@@ -965,15 +947,13 @@ const threatsChartOption = computed(() => {
       }
     },
     xAxis: {
-      type: 'category',
-      data: timestamps,
+      type: 'time',
       axisLabel: {
         color: '#9ca3af',
-        interval: (index, value) => value !== '', // Only show labels for non-empty values
-        hideOverlap: false
-      },
-      axisTick: {
-        interval: (index, value) => value !== '' // Only show tick marks for labeled points
+        formatter: (value) => {
+          const date = new Date(value)
+          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        }
       }
     },
     yAxis: [
@@ -1010,14 +990,14 @@ const threatsChartOption = computed(() => {
         name: 'Active Threats',
         type: 'bar',
         yAxisIndex: 0,
-        data: threats,
+        data: threatsData,
         itemStyle: { color: '#a855f7' }
       },
       {
         name: 'Block Decisions (Created)',
         type: 'bar',
         yAxisIndex: 1,
-        data: blocks,
+        data: blocksData,
         itemStyle: { color: '#f59e0b' }
       }
     ]
@@ -1100,15 +1080,11 @@ const sourceComparisonChartOption = computed(() => {
     a.timestamp.getTime() - b.timestamp.getTime()
   )
 
-  // Generate filtered timestamps using same logic as other charts
-  const banMetrics = sortedEntries.map(entry => ({ timestamp: entry.timestamp.toISOString() }))
-  const ticks = generateXAxisTicks(banMetrics)
-  const timestamps = ticks.map(t => t.label)
-
-  const crowdsecBans = sortedEntries.map(entry => entry.crowdsec)
-  const suricataBans = sortedEntries.map(entry => entry.suricata)
-  const crowdsecReleased = sortedEntries.map(entry => entry.crowdsecReleased)
-  const suricataReleased = sortedEntries.map(entry => entry.suricataReleased)
+  // Convert to [timestamp, value] format for time axis
+  const crowdsecBans = sortedEntries.map(entry => [entry.timestamp, entry.crowdsec])
+  const suricataBans = sortedEntries.map(entry => [entry.timestamp, entry.suricata])
+  const crowdsecReleased = sortedEntries.map(entry => [entry.timestamp, entry.crowdsecReleased])
+  const suricataReleased = sortedEntries.map(entry => [entry.timestamp, entry.suricataReleased])
 
   return {
     tooltip: {
@@ -1120,11 +1096,11 @@ const sourceComparisonChartOption = computed(() => {
       },
       formatter: function (params) {
         if (!params || params.length === 0) return ''
-        const dataIndex = params[0].dataIndex
-        const timestamp = sortedEntries[dataIndex]?.timestamp
+        const timestamp = params[0].value[0]
         let result = ''
         if (timestamp) {
-          result = timestamp.toLocaleString('de-DE', {
+          const date = new Date(timestamp)
+          result = date.toLocaleString('de-DE', {
             year: 'numeric',
             month: '2-digit',
             day: '2-digit',
@@ -1136,8 +1112,8 @@ const sourceComparisonChartOption = computed(() => {
         let created = 0
         let released = 0
         params.forEach(param => {
-          const value = Math.abs(param.value)
-          if (param.value >= 0) {
+          const value = Math.abs(param.value[1])
+          if (param.value[1] >= 0) {
             created += value
             result += param.marker + ' ' + param.seriesName + ': +' + value + '<br/>'
           } else {
@@ -1156,15 +1132,13 @@ const sourceComparisonChartOption = computed(() => {
       }
     },
     xAxis: {
-      type: 'category',
-      data: timestamps,
+      type: 'time',
       axisLabel: {
         color: '#9ca3af',
-        interval: (index, value) => value !== '', // Only show labels for non-empty values
-        hideOverlap: false
-      },
-      axisTick: {
-        interval: (index, value) => value !== '' // Only show tick marks for labeled points
+        formatter: (value) => {
+          const date = new Date(value)
+          return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+        }
       }
     },
     yAxis: {

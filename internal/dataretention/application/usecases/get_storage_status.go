@@ -44,30 +44,30 @@ func NewGetStorageStatusUseCase(
 // TableStorageInfo represents per-table storage information.
 type TableStorageInfo struct {
 	TableName       entities.TableName `json:"table_name"`
-	CurrentSizeMB   int                `json:"current_size_mb"`
-	EstimatedSizeMB int                `json:"estimated_size_mb"`
-	SavedMB         int                `json:"saved_mb"`
+	CurrentSizeMB   float64            `json:"current_size_mb"`
+	EstimatedSizeMB float64            `json:"estimated_size_mb"`
+	SavedMB         float64            `json:"saved_mb"`
 	SavingsPercent  float64            `json:"savings_percent"`
 	SizeBytes       int64              `json:"size_bytes"` // For frontend compatibility
-	RawSizeMB       int                `json:"raw_size_mb,omitempty"`
-	OneMinSizeMB    int                `json:"one_min_size_mb,omitempty"`
-	FiveMinSizeMB   int                `json:"five_min_size_mb,omitempty"`
-	HourlySizeMB    int                `json:"hourly_size_mb,omitempty"`
+	RawSizeMB       float64            `json:"raw_size_mb,omitempty"`
+	OneMinSizeMB    float64            `json:"one_min_size_mb,omitempty"`
+	FiveMinSizeMB   float64            `json:"five_min_size_mb,omitempty"`
+	HourlySizeMB    float64            `json:"hourly_size_mb,omitempty"`
 }
 
 // StorageStatusOutput represents comprehensive storage status.
 type StorageStatusOutput struct {
-	CurrentSizeBytes  int64                     `json:"current_size_bytes"`
-	CurrentSizeMB     int                       `json:"current_size_mb"`
-	TargetSizeBytes   int64                     `json:"target_size_bytes"`
-	TargetSizeMB      int                       `json:"target_size_mb"`
-	SavedBytes        int64                     `json:"saved_bytes"`
-	SavedMB           int                       `json:"saved_mb"`
-	SavingsPercent    float64                   `json:"savings_percent"`
-	ActivePreset      entities.Preset           `json:"active_preset"`
-	ActiveConfig      *entities.RetentionConfig `json:"active_config"`
-	PerTableBreakdown []*TableStorageInfo       `json:"per_table_breakdown"`
-	Tables            []*TableStorageInfo       `json:"tables"` // Alias for frontend compatibility
+	CurrentSizeBytes    int64                     `json:"current_size_bytes"`
+	CurrentSizeMB       float64                   `json:"current_size_mb"`
+	TargetSizeBytes     int64                     `json:"target_size_bytes"`
+	TargetSizeMB        float64                   `json:"target_size_mb"`
+	SavedBytes          int64                     `json:"saved_bytes"`
+	SavedMB             float64                   `json:"saved_mb"`
+	SavingsPercent      float64                   `json:"savings_percent"`
+	ActivePreset        entities.Preset           `json:"active_preset"`
+	ActiveConfig        *entities.RetentionConfig `json:"active_config"`
+	PerTableBreakdown   []*TableStorageInfo       `json:"per_table_breakdown"`
+	Tables              []*TableStorageInfo       `json:"tables"` // Alias for frontend compatibility
 }
 
 // Execute retrieves comprehensive storage status.
@@ -84,17 +84,17 @@ func (uc *GetStorageStatusUseCase) Execute(ctx context.Context) (*StorageStatusO
 	perTableBreakdown := uc.calculatePerTableSavings(snapshot)
 
 	// Sum up all individual table current sizes and savings
-	totalCurrentMB := 0
-	totalSavedMB := 0
-	totalTargetMB := 0
+	totalCurrentMB := 0.0
+	totalSavedMB := 0.0
+	totalTargetMB := 0.0
 	for _, table := range perTableBreakdown {
 		totalCurrentMB += table.CurrentSizeMB
 		totalSavedMB += table.SavedMB
 		totalTargetMB += table.EstimatedSizeMB
-		log.Printf("[DEBUG] Table: %s, Current: %d MB, Target: %d MB, Saved: %d MB\n",
+		log.Printf("[DEBUG] Table: %s, Current: %.2f MB, Target: %.2f MB, Saved: %.2f MB\n",
 			table.TableName, table.CurrentSizeMB, table.EstimatedSizeMB, table.SavedMB)
 	}
-	log.Printf("[DEBUG] Total tables: %d, Current: %d MB, Target: %d MB, Saved: %d MB\n",
+	log.Printf("[DEBUG] Total tables: %d, Current: %.2f MB, Target: %.2f MB, Saved: %.2f MB\n",
 		len(perTableBreakdown), totalCurrentMB, totalTargetMB, totalSavedMB)
 
 	// Use calculated values from per-table breakdown
@@ -109,7 +109,7 @@ func (uc *GetStorageStatusUseCase) Execute(ctx context.Context) (*StorageStatusO
 	// Savings % = (Storage Saved / Current Size) × 100
 	var savingsPercent float64
 	if currentSizeMB > 0 {
-		savingsPercent = float64(savedMB) / float64(currentSizeMB) * 100
+		savingsPercent = savedMB / currentSizeMB * 100
 	}
 
 	return &StorageStatusOutput{
@@ -203,8 +203,8 @@ func (uc *GetStorageStatusUseCase) calculatePerTableSavings(snapshot *repositori
 		log.Printf("[DEBUG] Table group %s: raw=%.2f, 1min=%.2f, 5min=%.2f, hourly=%.2f, daily=%.2f, total=%.2f\n",
 			baseName, rawSizeMB, oneMinSizeMB, fiveMinSizeMB, hourlySizeMB, dailySizeMB, currentSizeMB)
 
-		// Skip if total size is negligible (< 1 MB) - these are orphan aggregate tables
-		if currentSizeMB < 1.0 {
+		// Skip if total size is negligible (< 0.01 MB = 10 KB) - these are truly orphan aggregate tables
+		if currentSizeMB < 0.01 {
 			log.Printf("[DEBUG] Skipping negligible table: %s (current: %.2f MB)\n", baseName, currentSizeMB)
 			continue
 		}
@@ -219,15 +219,15 @@ func (uc *GetStorageStatusUseCase) calculatePerTableSavings(snapshot *repositori
 
 		result = append(result, &TableStorageInfo{
 			TableName:       entities.TableName(baseName),
-			CurrentSizeMB:   int(currentSizeMB),
-			EstimatedSizeMB: int(targetSizeMB),
-			SavedMB:         int(savingsMB),
+			CurrentSizeMB:   currentSizeMB,
+			EstimatedSizeMB: targetSizeMB,
+			SavedMB:         savingsMB,
 			SavingsPercent:  savingsPercent,
 			SizeBytes:       int64(currentSizeMB * 1048576),
-			RawSizeMB:       int(rawSizeMB),
-			OneMinSizeMB:    int(oneMinSizeMB),
-			FiveMinSizeMB:   int(fiveMinSizeMB),
-			HourlySizeMB:    int(hourlySizeMB),
+			RawSizeMB:       rawSizeMB,
+			OneMinSizeMB:    oneMinSizeMB,
+			FiveMinSizeMB:   fiveMinSizeMB,
+			HourlySizeMB:    hourlySizeMB,
 		})
 	}
 

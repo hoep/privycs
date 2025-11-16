@@ -43,13 +43,12 @@ jobs:
       - name: Package Frontend
         run: |
           echo "Packaging frontend..."
-          # Der Build-Output wird im 'dist' Ordner des Frontends erwartet
-          # Wir erstellen einen 'dist' Ordner im Root-Verzeichnis für GoReleaser
-          mkdir -p dist
-          # Wir extrahieren die Version aus dem Git-Tag (z.B. v1.2.3 -> 1.2.3)
+          # Separate artifacts directory to avoid GoReleaser --clean deletion
+          mkdir -p artifacts
+          # Extract version from Git tag (e.g., v1.2.3 -> 1.2.3)
           VERSION=${GITHUB_REF_NAME#v}
-          tar -czf ./dist/frontend-${VERSION}.tar.gz -C ./frontend/dist .
-          echo "Frontend packaged into ./dist/frontend-${VERSION}.tar.gz"
+          tar -czf ./artifacts/frontend-${VERSION}.tar.gz -C ./frontend/dist .
+          echo "Frontend packaged into ./artifacts/frontend-${VERSION}.tar.gz"
 
       - name: Clean Git working directory
         run: git checkout -- frontend/package-lock.json

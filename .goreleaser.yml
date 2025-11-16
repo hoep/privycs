@@ -71,7 +71,7 @@ nfpms:
 
 release:
   extra_files:
-    - glob: ./dist/frontend-*.tar.gz
+    - glob: ./artifacts/frontend-*.tar.gz
 
 changelog:
   sort: asc

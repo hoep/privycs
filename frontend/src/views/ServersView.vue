@@ -26,10 +26,33 @@
             </div>
           </div>
         </div>
+
+        <!-- Tabs -->
+        <div class="mt-6">
+          <nav class="flex space-x-8">
+            <button
+              v-for="tab in siteTabs"
+              :key="tab.id"
+              @click="activeTab = tab.id"
+              :class="[
+                activeTab === tab.id
+                  ? 'text-purple-600 dark:text-purple-400 font-semibold'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === tab.id && 'bg-purple-50 dark:bg-purple-900/20'
+              ]"
+            >
+              <component :is="tab.icon" class="h-4 w-4" />
+              <span>{{ tab.name }}</span>
+            </button>
+          </nav>
+        </div>
       </div>
     </div>
 
     <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Overview Tab -->
+      <div v-if="activeTab === 'overview'">
       <!-- Enhanced Stats Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-1">
         <div class="group bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl shadow-xl border border-white/20 dark:border-gray-700/20 p-3 hover:shadow-2xl hover:scale-105 transition-all duration-300">
@@ -432,6 +455,12 @@
           </div>
         </div>
       </div>
+      </div>
+
+      <!-- Health Tab -->
+      <div v-if="activeTab === 'health'">
+        <SiteHealth />
+      </div>
     </div>
 
     <!-- Agent Configuration Modal -->
@@ -454,7 +483,8 @@ import {
   PlusIcon,
   Cog6ToothIcon,
   DocumentIcon,
-  SignalIcon
+  SignalIcon,
+  HeartIcon
 } from '@heroicons/vue/24/outline'
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
@@ -464,6 +494,15 @@ import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue
 const router = useRouter()
 import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
 import AgentConfigModal from '@/components/agent/AgentConfigModal.vue'
+import SiteHealth from './servers/SiteHealth.vue'
+
+// Tab management
+const activeTab = ref('overview')
+
+const siteTabs = computed(() => [
+  { id: 'overview', name: 'Overview', icon: ServerIcon },
+  { id: 'health', name: 'Health', icon: HeartIcon }
+])
 
 // Agent configuration modal state
 const isConfigModalOpen = ref(false)

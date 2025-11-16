@@ -261,6 +261,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Analytics'
     }
   },
+  // Site Health Monitoring (Agent→Gateway Connectivity)
+  {
+    path: '/sites/health',
+    name: 'SiteHealth',
+    component: () => import('@/views/servers/SiteHealth.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Site Health'
+    }
+  },
   // Connectivity (Routing Architecture)
   {
     path: '/connectivity',
@@ -395,7 +405,7 @@ const routes: RouteRecordRaw[] = [
           {
             path: 'data-retention',
             name: 'settings-data-retention',
-            component: () => import('@/views/settings/DataRetentionSettings.vue'),
+            component: () => import('@/views/settings/DataRetention.vue'),
             meta: { requiresAuth: true, title: 'Data Retention' }
           }
         ]

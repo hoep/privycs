@@ -45,6 +45,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case MessageTypeRoutingSync:
 		// Agent sends routing_sync response after applying routes
 		g.handleRoutingSyncResponse(agent, msg)
+	case MessageTypeSiteGatewayLatency:
+		logger.Debug("Processing server latency message from agent %s", agent.ID)
+		g.handleSiteGatewayLatency(agent, msg)
 	case "route_discovery":
 		// Agent sends route discovery with existing kernel routes
 		g.handleRouteDiscovery(agent, msg)

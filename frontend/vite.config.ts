@@ -43,8 +43,6 @@ export default defineConfig({
         manualChunks: {
           'vendor': ['vue', 'vue-router', 'pinia'],
           'ui': ['@headlessui/vue', '@heroicons/vue'],
-          // Chart.js optimization
-          'chartjs': ['chart.js', 'chartjs-adapter-date-fns'],
           // Map libraries optimization
           'leaflet': ['leaflet'],
           // Date utilities

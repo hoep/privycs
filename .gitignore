@@ -19,6 +19,7 @@ go.work.sum
 dist/
 build/
 bin/
+artifacts/
 
 # Generated files (not subject to quality gates)
 *.pb.go

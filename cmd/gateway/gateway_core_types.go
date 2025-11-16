@@ -83,6 +83,11 @@ type Gateway struct {
 	systemAgentManager *SystemAgentManager
 	// Enterprise Command & Control (Task 6.1)
 	commandTracker *CommandTracker
+	// Server latency tracking and ranking
+	latencyRepo *SiteGatewayLatencyRepository
+	// Frontend WebSocket connections for real-time updates
+	frontendConnections map[*websocket.Conn]bool
+	frontendConnMutex   sync.RWMutex
 }
 
 // InterfaceCommandContext tracks interface control commands waiting for agent response

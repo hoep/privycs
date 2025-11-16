@@ -47,6 +47,7 @@ type AgentConfig struct {
 	MonitoringEnabled         bool   `json:"monitoring_enabled"`
 	WireguardMonitorInterval  string `json:"wireguard_monitor_interval"`
 	MetricsCollectionInterval string `json:"metrics_collection_interval"`
+	LatencyMonitorInterval    string `json:"latency_monitor_interval"`
 	GatewayURL                string `json:"gateway_url"`
 	// NOTE: CrowdSecReportInterval and FirewallDriftCheckInterval are sent by Gateway via WebSocket
 }
@@ -230,6 +231,28 @@ func getMetricsCollectionInterval() time.Duration {
 	if err != nil {
 		// Fallback to 5 seconds if parsing fails
 		return 5 * time.Second
+	}
+
+	return interval
+}
+
+// getLatencyMonitorInterval returns the configured latency monitoring interval
+func getLatencyMonitorInterval() time.Duration {
+	config, err := loadPrivycsConfig()
+	if err != nil {
+		// Fallback to 5 minutes if config cannot be loaded
+		return 5 * time.Minute
+	}
+
+	if config.Agent.LatencyMonitorInterval == "" {
+		// Fallback to 5 minutes if not configured
+		return 5 * time.Minute
+	}
+
+	interval, err := time.ParseDuration(config.Agent.LatencyMonitorInterval)
+	if err != nil {
+		// Fallback to 5 minutes if parsing fails
+		return 5 * time.Minute
 	}
 
 	return interval

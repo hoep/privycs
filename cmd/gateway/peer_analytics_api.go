@@ -12,10 +12,19 @@ import (
 
 // PeerMetricsResponse represents the complete peer analytics response
 type PeerMetricsResponse struct {
-	Metrics    *PeerMetrics       `json:"metrics"`
-	Traffic    []TrafficDataPoint `json:"traffic"`
-	Peers      []PeerStatistics   `json:"peers"`
-	DataSource DataSourceInfo     `json:"data_source"`
+	Metrics           *PeerMetrics            `json:"metrics"`
+	Traffic           []TrafficDataPoint      `json:"traffic"`
+	Peers             []PeerStatistics        `json:"peers"`
+	ConnectionHistory []PeerConnectionPoint   `json:"connection_history"`
+	DataSource        DataSourceInfo          `json:"data_source"`
+}
+
+// PeerConnectionPoint represents a peer's connection status at a specific time
+type PeerConnectionPoint struct {
+	Timestamp   time.Time `json:"timestamp"`
+	PeerName    string    `json:"peer_name"`
+	PeerID      int       `json:"peer_id"`
+	IsConnected bool      `json:"is_connected"`
 }
 
 // DataSourceInfo provides information about the data source used
@@ -82,10 +91,11 @@ func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request)
 
 	db := g.dbManager.GetDB()
 
-	// Get all three data sets
+	// Get all data sets including connection history
 	metrics := getPeerMetricsAdaptive(ctx, db, tableName, startTime, peerID)
 	traffic := getPeerTrafficAdaptive(ctx, db, tableName, startTime, peerID)
 	peers := getPeerStatsAdaptive(ctx, db, startTime, peerID)
+	connectionHistory := getPeerConnectionHistoryAdaptive(ctx, db, tableName, startTime, peerID)
 
 	// Determine data source type
 	dataType := "raw"
@@ -103,9 +113,10 @@ func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request)
 
 	// Return combined response
 	response := PeerMetricsResponse{
-		Metrics: metrics,
-		Traffic: traffic,
-		Peers:   peers,
+		Metrics:           metrics,
+		Traffic:           traffic,
+		Peers:             peers,
+		ConnectionHistory: connectionHistory,
 		DataSource: DataSourceInfo{
 			TableName:    tableName,
 			Type:         dataType,
@@ -513,4 +524,69 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 	}
 
 	return peers
+}
+
+// getPeerConnectionHistoryAdaptive retrieves peer connection status history over time
+// This is used for the heatmap visualization showing connection status timeline
+func getPeerConnectionHistoryAdaptive(ctx context.Context, db *sql.DB, tableName string, startTime time.Time, peerID *int) []PeerConnectionPoint {
+	log.Printf("[DEBUG] getPeerConnectionHistoryAdaptive: table=%s, startTime=%v, peerID=%v", tableName, startTime, peerID)
+
+	// Determine time column name based on table
+	timeColumn := "timestamp"
+	if tableName != "peer_traffic_metrics" {
+		timeColumn = "time"
+	}
+
+	var query string
+	var args []interface{}
+
+	if peerID != nil {
+		// Query with peer ID filter
+		query = `
+			SELECT
+				ptm.` + timeColumn + ` as timestamp,
+				p.id as peer_id,
+				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
+				COALESCE(ptm.is_connected, false) as is_connected
+			FROM ` + tableName + ` ptm
+			INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+			WHERE ptm.` + timeColumn + ` >= $1 AND p.id = $2
+			ORDER BY ptm.` + timeColumn + ` ASC, p.id ASC
+		`
+		args = []interface{}{startTime, *peerID}
+	} else {
+		// Query without peer ID filter (all peers)
+		query = `
+			SELECT
+				ptm.` + timeColumn + ` as timestamp,
+				p.id as peer_id,
+				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
+				COALESCE(ptm.is_connected, false) as is_connected
+			FROM ` + tableName + ` ptm
+			INNER JOIN wireguard_peers p ON ptm.peer_public_key = p.public_key
+			WHERE ptm.` + timeColumn + ` >= $1
+			ORDER BY ptm.` + timeColumn + ` ASC, p.id ASC
+		`
+		args = []interface{}{startTime}
+	}
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		log.Printf("[ERROR] getPeerConnectionHistoryAdaptive query failed: %v", err)
+		return []PeerConnectionPoint{}
+	}
+	defer rows.Close()
+
+	var history []PeerConnectionPoint
+	for rows.Next() {
+		var point PeerConnectionPoint
+		if err := rows.Scan(&point.Timestamp, &point.PeerID, &point.PeerName, &point.IsConnected); err != nil {
+			log.Printf("[ERROR] getPeerConnectionHistoryAdaptive scan failed: %v", err)
+			continue
+		}
+		history = append(history, point)
+	}
+
+	log.Printf("[DEBUG] getPeerConnectionHistoryAdaptive: returning %d connection history points", len(history))
+	return history
 }

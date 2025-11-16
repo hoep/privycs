@@ -167,6 +167,18 @@ func (a *Agent) Start(ctx context.Context) error {
 		log.Printf("WebSocket metrics collector started (%v interval)", interval)
 	}
 
+	// Start Server Latency Monitor (Task 5.1)
+	if a.wsAgent != nil {
+		// Create and start latency monitor with same interval as metrics collection
+		interval := getMetricsCollectionInterval()
+		latencyMonitor := NewLatencyMonitor(a.wsAgent, interval)
+		a.wsAgent.latencyMonitor = latencyMonitor
+		go func() {
+			latencyMonitor.Start()
+		}()
+		log.Printf("Server latency monitor started (%v interval, same as metrics)", interval)
+	}
+
 	// Start WireGuard configuration monitor (event-driven)
 	if a.wireguardMonitor != nil {
 		// Create adapter for WebSocket agent interface compatibility

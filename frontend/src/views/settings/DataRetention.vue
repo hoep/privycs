@@ -264,7 +264,7 @@
           </div>
           <div class="px-6 py-5">
             <div v-if="jobHistory?.length" class="space-y-3">
-              <div v-for="job in jobHistory.slice(0, 10)" :key="job.id"
+              <div v-for="job in jobHistory.slice(0, 5)" :key="job.id"
                    class="border border-gray-200 dark:border-gray-700 rounded-lg p-3"
                    :class="{ 'border-blue-300 dark:border-blue-700 bg-blue-50/30 dark:bg-blue-900/10': job.is_dry_run }">
                 <div class="flex items-center justify-between mb-2">
@@ -583,6 +583,97 @@
           </div>
         </div>
       </section>
+
+      <!-- Storage Breakdown by Table -->
+      <section v-if="allTables.length > 0">
+        <div class="mb-4">
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Storage Breakdown by Table</h3>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div
+            v-for="table in allTables"
+            :key="table.table_name"
+            class="bg-gradient-to-br from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+          >
+            <!-- Card Header -->
+            <div class="px-5 py-4 border-b border-gray-200 dark:border-gray-700">
+              <div class="grid grid-cols-2 gap-4 items-start">
+                <div>
+                  <h3 class="text-base font-semibold text-gray-900 dark:text-white truncate">
+                    {{ formatTableName(table.table_name) }}
+                  </h3>
+                </div>
+                <div class="flex justify-end">
+                  <span
+                    class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                  >
+                    {{ table.savings_percent.toFixed(1) }}% saved
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Body -->
+            <div class="px-5 py-4 space-y-4">
+              <!-- Storage Size Stats -->
+              <div class="space-y-2">
+                <div class="flex justify-between items-center">
+                  <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Current</span>
+                  <span class="text-sm font-bold text-gray-900 dark:text-white">
+                    {{ table.current_size_mb.toFixed(1) }} MB
+                  </span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Target</span>
+                  <span class="text-sm font-semibold text-blue-600 dark:text-blue-400">
+                    {{ table.estimated_size_mb.toFixed(1) }} MB
+                  </span>
+                </div>
+              </div>
+
+              <!-- Data Retention Info -->
+              <div class="pt-2 border-t border-gray-200 dark:border-gray-700">
+                <div class="space-y-1.5">
+                  <div v-if="table.raw_size_mb" class="flex justify-between items-center">
+                    <span class="text-xs text-gray-500 dark:text-gray-400">Raw Data (will be deleted)</span>
+                    <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                      {{ table.raw_size_mb.toFixed(1) }} MB
+                    </span>
+                  </div>
+                  <div v-if="table.one_min_size_mb" class="flex justify-between items-center">
+                    <span class="text-xs text-gray-500 dark:text-gray-400">1-Min Aggregates (kept)</span>
+                    <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                      {{ table.one_min_size_mb.toFixed(1) }} MB
+                    </span>
+                  </div>
+                  <div v-if="table.five_min_size_mb" class="flex justify-between items-center">
+                    <span class="text-xs text-gray-500 dark:text-gray-400">5-Min Aggregates (kept)</span>
+                    <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                      {{ table.five_min_size_mb.toFixed(1) }} MB
+                    </span>
+                  </div>
+                  <div v-if="table.hourly_size_mb" class="flex justify-between items-center">
+                    <span class="text-xs text-gray-500 dark:text-gray-400">Hourly Aggregates (kept)</span>
+                    <span class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                      {{ table.hourly_size_mb.toFixed(1) }} MB
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Savings Badge -->
+              <div class="pt-2 border-t border-gray-200 dark:border-gray-700">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-medium text-gray-600 dark:text-gray-400">Savings</span>
+                  <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300 border border-green-200 dark:border-green-800">
+                    {{ table.saved_mb.toFixed(1) }} MB
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- Configuration Modal -->
@@ -668,6 +759,15 @@ const snapshotPresets = [
   { minutes: 60, label: 'Hourly' },
   { minutes: 360, label: 'Every 6 hours' }
 ]
+
+// Computed: Get all tables from storage status
+const allTables = computed(() => {
+  if (!storageStatus.value?.tables) return []
+  return storageStatus.value.tables.sort((a, b) => {
+    // Sort by savings percentage descending
+    return (b.savings_percent || 0) - (a.savings_percent || 0)
+  })
+})
 
 // Computed: Find last cleanup job
 const lastCleanupJob = computed(() => {
@@ -1066,5 +1166,29 @@ async function toggleAggregation(enabled) {
   } finally {
     togglingAggregation.value = false
   }
+}
+
+// Helper function to format table names
+function formatTableName(tableName) {
+  if (!tableName) return ''
+
+  // Convert snake_case to Title Case
+  return tableName
+    .split('_')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
+}
+
+// Helper function to format date in short format
+function formatDateShort(dateString) {
+  if (!dateString) return 'N/A'
+  const date = new Date(dateString)
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  })
 }
 </script>

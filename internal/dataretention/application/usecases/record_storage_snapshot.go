@@ -145,6 +145,7 @@ func (uc *RecordStorageSnapshotUseCase) queryTableSizes(ctx context.Context) (ma
 		AND (
 			tablename LIKE '%metrics%'
 			OR tablename LIKE '%traffic%'
+			OR tablename LIKE '%latency%'
 		)
 		AND tablename NOT LIKE '%\_old' ESCAPE '\'
 		AND tablename NOT LIKE '%\_backup' ESCAPE '\'

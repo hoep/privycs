@@ -135,6 +135,12 @@ func (g *Gateway) analyzeAllTables(ctx context.Context, db *sql.DB) []TableCompl
 		{"server_metrics_5min", "5 minutes", 5 * time.Minute},
 		{"server_metrics_hourly", "1 hour", 1 * time.Hour},
 		{"server_metrics_daily", "1 day", 24 * time.Hour},
+
+		// Site Gateway Latency
+		{"site_gateway_latency_1min", "1 minute", 1 * time.Minute},
+		{"site_gateway_latency_5min", "5 minutes", 5 * time.Minute},
+		{"site_gateway_latency_hourly", "1 hour", 1 * time.Hour},
+		{"site_gateway_latency_daily", "1 day", 24 * time.Hour},
 	}
 
 	var tableInfos []TableCompletenessInfo
@@ -239,16 +245,43 @@ func calculateAnalysisStart(firstTime time.Time, interval time.Duration) time.Ti
 }
 
 // calculateExpectedPoints calculates expected data points
+// Counts complete intervals from startTime until the most recent completed interval
 func calculateExpectedPoints(startTime time.Time, interval time.Duration) int {
-	expectedDuration := time.Since(startTime)
-	return int(expectedDuration / interval)
+	now := time.Now()
+	expectedDuration := now.Sub(startTime)
+
+	// Calculate how many COMPLETE intervals have passed
+	// We round up the division, then subtract 1 to account for the incomplete current interval
+	totalIntervals := int(expectedDuration / interval)
+
+	// Check if we're in the middle of an interval that hasn't completed yet
+	// For example: if interval is 24h and we're only 12h into the current day,
+	// we should NOT count that day as an expected point
+	elapsed := now.Sub(startTime)
+	remainder := elapsed - (time.Duration(totalIntervals) * interval)
+
+	// If there's a significant remainder (> 1% of interval), the current period is incomplete
+	// and should not be counted as an expected data point
+	if remainder > (interval / 100) {
+		// Current interval is in progress but not complete - don't count it
+		return totalIntervals
+	}
+
+	// The interval boundary was hit exactly or very close - count it
+	return totalIntervals
 }
 
 // getTimeColumnForTable returns the correct time column name for a table
 func getTimeColumnForTable(tableName string) string {
+	// server_metrics tables use timestamp column
 	if strings.HasPrefix(tableName, "server_metrics_") {
 		return "timestamp"
 	}
+	// site_gateway_latency raw table uses timestamp, aggregated use time
+	if tableName == "site_gateway_latency" {
+		return "timestamp"
+	}
+	// All other tables use time column
 	return "time"
 }
 
@@ -313,9 +346,10 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 			FROM expected_times et
 			LEFT JOIN actual_times at ON et.expected_time = at.actual_time
 			WHERE at.actual_time IS NULL
+			  AND et.expected_time + INTERVAL '%s' <= NOW()
 			ORDER BY et.expected_time
 			LIMIT 5000
-		`, intervalString, targetTimeColumn, tableName, targetTimeColumn)
+		`, intervalString, targetTimeColumn, tableName, targetTimeColumn, intervalString)
 	} else {
 		// Source-aware gap detection: Only gaps where source data exists
 		log.Printf("[Maintenance] Using source-aware gap detection for %s (source: %s)", tableName, sourceTable)
@@ -356,10 +390,11 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 			FROM expected_from_source efs
 			LEFT JOIN actual_times at ON efs.expected_time = at.actual_time
 			WHERE at.actual_time IS NULL
+			  AND efs.expected_time + INTERVAL '%s' <= NOW()
 			ORDER BY efs.expected_time
 			LIMIT 5000
 		`, roundingExpression, sourceTable, sourceTimeColumn,
-		   targetTimeColumn, tableName, targetTimeColumn)
+			targetTimeColumn, tableName, targetTimeColumn, intervalString)
 	}
 
 	rows, err := db.QueryContext(ctx, query, startTime)
@@ -422,40 +457,46 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 func getSourceTableForTarget(targetTable string) string {
 	sourceMapping := map[string]string{
 		// Network metrics
-		"network_metrics_1min":    "network_metrics_timeseries",
-		"network_metrics_5min":    "network_metrics_1min",
-		"network_metrics_hourly":  "network_metrics_5min",
-		"network_metrics_daily":   "network_metrics_hourly",
+		"network_metrics_1min":   "network_metrics_timeseries",
+		"network_metrics_5min":   "network_metrics_1min",
+		"network_metrics_hourly": "network_metrics_5min",
+		"network_metrics_daily":  "network_metrics_hourly",
 
 		// WireGuard metrics
-		"wireguard_metrics_1min":  "wireguard_metrics_timeseries",
-		"wireguard_metrics_5min":  "wireguard_metrics_1min",
+		"wireguard_metrics_1min":   "wireguard_metrics_timeseries",
+		"wireguard_metrics_5min":   "wireguard_metrics_1min",
 		"wireguard_metrics_hourly": "wireguard_metrics_5min",
 		"wireguard_metrics_daily":  "wireguard_metrics_hourly",
 
 		// System metrics
-		"system_metrics_1min":     "system_metrics_timeseries",
-		"system_metrics_5min":     "system_metrics_1min",
-		"system_metrics_hourly":   "system_metrics_5min",
-		"system_metrics_daily":    "system_metrics_hourly",
+		"system_metrics_1min":   "system_metrics_timeseries",
+		"system_metrics_5min":   "system_metrics_1min",
+		"system_metrics_hourly": "system_metrics_5min",
+		"system_metrics_daily":  "system_metrics_hourly",
 
 		// Peer traffic metrics
-		"peer_traffic_metrics_1min":    "peer_traffic_metrics_timeseries",
-		"peer_traffic_metrics_5min":    "peer_traffic_metrics_1min",
-		"peer_traffic_metrics_hourly":  "peer_traffic_metrics_5min",
-		"peer_traffic_metrics_daily":   "peer_traffic_metrics_hourly",
+		"peer_traffic_metrics_1min":   "peer_traffic_metrics_timeseries",
+		"peer_traffic_metrics_5min":   "peer_traffic_metrics_1min",
+		"peer_traffic_metrics_hourly": "peer_traffic_metrics_5min",
+		"peer_traffic_metrics_daily":  "peer_traffic_metrics_hourly",
 
 		// CrowdSec metrics (source is crowdsec_metrics, not crowdsec_metrics_timeseries)
-		"crowdsec_metrics_1min":    "crowdsec_metrics",
-		"crowdsec_metrics_5min":    "crowdsec_metrics_1min",
-		"crowdsec_metrics_hourly":  "crowdsec_metrics_5min",
-		"crowdsec_metrics_daily":   "crowdsec_metrics_hourly",
+		"crowdsec_metrics_1min":   "crowdsec_metrics",
+		"crowdsec_metrics_5min":   "crowdsec_metrics_1min",
+		"crowdsec_metrics_hourly": "crowdsec_metrics_5min",
+		"crowdsec_metrics_daily":  "crowdsec_metrics_hourly",
 
 		// Server metrics (uses timestamp column instead of time!)
-		"server_metrics_1min":      "server_metrics_timeseries",
-		"server_metrics_5min":      "server_metrics_1min",
-		"server_metrics_hourly":    "server_metrics_5min",
-		"server_metrics_daily":     "server_metrics_hourly",
+		"server_metrics_1min":   "server_metrics_timeseries",
+		"server_metrics_5min":   "server_metrics_1min",
+		"server_metrics_hourly": "server_metrics_5min",
+		"server_metrics_daily":  "server_metrics_hourly",
+
+		// Site Gateway Latency (uses timestamp for raw, time for aggregated)
+		"site_gateway_latency_1min":   "site_gateway_latency",
+		"site_gateway_latency_5min":   "site_gateway_latency_1min",
+		"site_gateway_latency_hourly": "site_gateway_latency_5min",
+		"site_gateway_latency_daily":  "site_gateway_latency_hourly",
 	}
 
 	return sourceMapping[targetTable]

@@ -113,6 +113,13 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	gateway.commandTracker = NewCommandTracker(db)
 	log.Printf("[INFO] Command tracker initialized for Enterprise C&C")
 
+	// Initialize Server Latency Repository (Task 5.1)
+	gateway.latencyRepo = NewSiteGatewayLatencyRepository(func() *sql.DB { return db })
+	log.Printf("[INFO] Server latency repository initialized for intelligent server selection")
+
+	// Initialize frontend WebSocket connections map
+	gateway.frontendConnections = make(map[*websocket.Conn]bool)
+
 	gateway.apiHandlers = NewAPIHandlers(gateway)
 
 	// Initialize SystemMetricsChecker for local Privycs server metrics

@@ -94,7 +94,7 @@
       <div v-if="snapshots.length > 1" class="mt-6">
         <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-4">Storage Trend (Last 30 Days)</h4>
         <div class="h-64">
-          <canvas ref="chartCanvas"></canvas>
+          <v-chart :option="chartOption" autoresize />
         </div>
       </div>
 
@@ -108,101 +108,6 @@
               Record another snapshot tomorrow to see storage trends and growth projections.
               The system tracks one snapshot per day.
             </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Per-Table Breakdown -->
-      <div v-if="currentSnapshot.per_table_sizes" class="mt-6">
-        <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-4">Storage Breakdown by Table</h4>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div
-            v-for="(tableData, tableName) in currentSnapshot.per_table_sizes"
-            :key="tableName"
-            class="bg-gray-50 dark:bg-gray-700 rounded-lg p-3"
-          >
-            <!-- Table Header with Name and Savings -->
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-gray-900 dark:text-white">{{ tableName }}</span>
-              <div class="text-right">
-                <div class="text-xs font-semibold" :class="tableData.savings_percent > 0 ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'">
-                  {{ tableData.savings_percent.toFixed(2) }}% saved
-                </div>
-              </div>
-            </div>
-
-            <!-- Size Breakdown -->
-            <div class="grid grid-cols-2 gap-2 mb-2 text-xs">
-              <div>
-                <div class="text-gray-500 dark:text-gray-400">Current:</div>
-                <div class="font-semibold text-gray-900 dark:text-white">{{ formatSize(tableData.current_size_mb) }}</div>
-              </div>
-              <div>
-                <div class="text-gray-500 dark:text-gray-400">Target:</div>
-                <div class="font-semibold text-gray-900 dark:text-white">{{ formatSize(tableData.target_size_mb) }}</div>
-              </div>
-            </div>
-
-            <!-- Detailed Breakdown -->
-            <div class="space-y-1 text-xs mb-2">
-              <div class="flex justify-between">
-                <span class="text-gray-600 dark:text-gray-400">Raw Data (will be deleted):</span>
-                <span class="font-medium text-red-600 dark:text-red-400">{{ formatSize(tableData.raw_size_mb) }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-gray-600 dark:text-gray-400">1-Min Aggregates (kept):</span>
-                <span class="font-medium text-green-600 dark:text-green-400">{{ formatSize(tableData.one_min_size_mb) }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-gray-600 dark:text-gray-400">5-Min Aggregates (kept):</span>
-                <span class="font-medium text-green-600 dark:text-green-400">{{ formatSize(tableData.five_min_size_mb) }}</span>
-              </div>
-            </div>
-
-            <!-- Progress Bar showing Current vs Target -->
-            <div class="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2 overflow-hidden">
-              <div class="h-full flex">
-                <!-- Raw data (red - will be deleted) -->
-                <div
-                  class="bg-red-500 dark:bg-red-600 h-full transition-all"
-                  :style="{ width: `${(tableData.raw_size_mb / tableData.current_size_mb) * 100}%` }"
-                  :title="`Raw: ${formatSize(tableData.raw_size_mb)}`"
-                ></div>
-                <!-- 1-min aggregates (green - kept) -->
-                <div
-                  class="bg-green-500 dark:bg-green-600 h-full transition-all"
-                  :style="{ width: `${(tableData.one_min_size_mb / tableData.current_size_mb) * 100}%` }"
-                  :title="`1-Min: ${formatSize(tableData.one_min_size_mb)}`"
-                ></div>
-                <!-- 5-min aggregates (blue - kept) -->
-                <div
-                  class="bg-blue-500 dark:bg-blue-600 h-full transition-all"
-                  :style="{ width: `${(tableData.five_min_size_mb / tableData.current_size_mb) * 100}%` }"
-                  :title="`5-Min: ${formatSize(tableData.five_min_size_mb)}`"
-                ></div>
-              </div>
-            </div>
-
-            <!-- Legend for Progress Bar -->
-            <div class="flex justify-between mt-1.5 text-xs">
-              <div class="flex items-center gap-2">
-                <div class="flex items-center gap-1">
-                  <div class="w-2 h-2 rounded bg-red-500"></div>
-                  <span class="text-gray-600 dark:text-gray-400">Raw</span>
-                </div>
-                <div class="flex items-center gap-1">
-                  <div class="w-2 h-2 rounded bg-green-500"></div>
-                  <span class="text-gray-600 dark:text-gray-400">1-Min</span>
-                </div>
-                <div class="flex items-center gap-1">
-                  <div class="w-2 h-2 rounded bg-blue-500"></div>
-                  <span class="text-gray-600 dark:text-gray-400">5-Min</span>
-                </div>
-              </div>
-              <div class="text-gray-600 dark:text-gray-400">
-                Savings: <span class="font-semibold text-green-600 dark:text-green-400">{{ formatSize(tableData.savings_mb) }}</span>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -233,23 +138,202 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch, nextTick } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { CameraIcon, ChartBarIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { getStorageHistory, recordStorageSnapshot } from '../../services/dataRetentionApi'
-import Chart from 'chart.js/auto'
-import 'chartjs-adapter-date-fns'
+import { use } from 'echarts/core'
+import { LineChart } from 'echarts/charts'
+import { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+import VChart from 'vue-echarts'
+import { useTheme } from '@/composables/useTheme'
+
+use([LineChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, CanvasRenderer])
+
+const { isDark } = useTheme()
 
 const loading = ref(true)
 const recording = ref(false)
 const error = ref('')
 const snapshots = ref([])
 const trend = ref(null)
-const chartCanvas = ref(null)
-let chartInstance = null
 
 const currentSnapshot = computed(() => {
   if (snapshots.value.length === 0) return null
   return snapshots.value[snapshots.value.length - 1]
+})
+
+const chartOption = computed(() => {
+  if (snapshots.value.length < 2) {
+    return {}
+  }
+
+  const timestamps = snapshots.value.map(s => new Date(s.recorded_at).getTime())
+
+  return {
+    grid: {
+      left: '60',
+      right: '20',
+      bottom: '60',
+      top: '40',
+      containLabel: true
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: {
+        type: 'cross'
+      },
+      backgroundColor: isDark.value ? '#1f2937' : '#ffffff',
+      borderColor: isDark.value ? '#374151' : '#e5e7eb',
+      borderWidth: 1,
+      textStyle: {
+        color: isDark.value ? '#f3f4f6' : '#1f2937'
+      },
+      formatter: function(params) {
+        const date = new Date(params[0].value[0]).toLocaleString('de-DE')
+        const separatorColor = isDark.value ? '#4b5563' : '#e5e7eb'
+        let result = `<strong>${date}</strong><br/>`
+        let total = 0
+        params.forEach(param => {
+          const value = param.value[1]
+          total += value
+          result += `${param.marker} ${param.seriesName}: <strong>${formatSize(value)}</strong><br/>`
+        })
+        result += `<hr style="margin: 4px 0; border-color: ${separatorColor}"/>Total: <strong>${formatSize(total)}</strong>`
+        return result
+      }
+    },
+    legend: {
+      top: '0',
+      left: 'center',
+      data: ['Raw Metrics', '1-Min Aggregates', '5-Min Aggregates', 'Hourly Aggregates', 'Daily Aggregates'],
+      textStyle: {
+        color: isDark.value ? '#f3f4f6' : '#1f2937'
+      }
+    },
+    xAxis: {
+      type: 'time',
+      axisLabel: {
+        formatter: function(value) {
+          const date = new Date(value)
+          return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })
+        },
+        rotate: 0,
+        color: isDark.value ? '#9ca3af' : '#6b7280'
+      },
+      axisLine: {
+        lineStyle: {
+          color: isDark.value ? '#4b5563' : '#d1d5db'
+        }
+      }
+    },
+    yAxis: {
+      type: 'value',
+      axisLabel: {
+        formatter: function(value) {
+          return formatSize(value)
+        },
+        color: isDark.value ? '#9ca3af' : '#6b7280'
+      },
+      axisLine: {
+        lineStyle: {
+          color: isDark.value ? '#4b5563' : '#d1d5db'
+        }
+      },
+      splitLine: {
+        lineStyle: {
+          color: isDark.value ? '#374151' : '#e5e7eb'
+        }
+      }
+    },
+    series: [
+      {
+        name: 'Raw Metrics',
+        type: 'line',
+        stack: 'total',
+        areaStyle: {
+          color: 'rgba(239, 68, 68, 0.6)'
+        },
+        lineStyle: {
+          color: 'rgb(239, 68, 68)',
+          width: 2
+        },
+        itemStyle: {
+          color: 'rgb(239, 68, 68)'
+        },
+        smooth: true,
+        data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.raw_size_mb])
+      },
+      {
+        name: '1-Min Aggregates',
+        type: 'line',
+        stack: 'total',
+        areaStyle: {
+          color: 'rgba(34, 197, 94, 0.6)'
+        },
+        lineStyle: {
+          color: 'rgb(34, 197, 94)',
+          width: 2
+        },
+        itemStyle: {
+          color: 'rgb(34, 197, 94)'
+        },
+        smooth: true,
+        data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.one_min_size_mb])
+      },
+      {
+        name: '5-Min Aggregates',
+        type: 'line',
+        stack: 'total',
+        areaStyle: {
+          color: 'rgba(59, 130, 246, 0.6)'
+        },
+        lineStyle: {
+          color: 'rgb(59, 130, 246)',
+          width: 2
+        },
+        itemStyle: {
+          color: 'rgb(59, 130, 246)'
+        },
+        smooth: true,
+        data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.five_min_size_mb])
+      },
+      {
+        name: 'Hourly Aggregates',
+        type: 'line',
+        stack: 'total',
+        areaStyle: {
+          color: 'rgba(168, 85, 247, 0.6)'
+        },
+        lineStyle: {
+          color: 'rgb(168, 85, 247)',
+          width: 2
+        },
+        itemStyle: {
+          color: 'rgb(168, 85, 247)'
+        },
+        smooth: true,
+        data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.hourly_size_mb])
+      },
+      {
+        name: 'Daily Aggregates',
+        type: 'line',
+        stack: 'total',
+        areaStyle: {
+          color: 'rgba(236, 72, 153, 0.6)'
+        },
+        lineStyle: {
+          color: 'rgb(236, 72, 153)',
+          width: 2
+        },
+        itemStyle: {
+          color: 'rgb(236, 72, 153)'
+        },
+        smooth: true,
+        data: snapshots.value.map(s => [new Date(s.recorded_at).getTime(), s.daily_size_mb || 0])
+      }
+    ]
+  }
 })
 
 async function loadStorageHistory() {
@@ -260,7 +344,6 @@ async function loadStorageHistory() {
     const response = await getStorageHistory()
     snapshots.value = response.snapshots || []
     trend.value = response.trend || null
-    // Chart rendering is handled by watch()
   } catch (err) {
     console.error('Failed to load storage history:', err)
     error.value = err.message || 'Failed to load storage history'
@@ -284,227 +367,6 @@ async function recordSnapshot() {
   }
 }
 
-function renderChart() {
-  if (!chartCanvas.value || snapshots.value.length < 2) {
-    console.log('Chart render skipped - canvas:', !!chartCanvas.value, 'snapshots:', snapshots.value.length)
-    return
-  }
-
-  console.log('Rendering chart with', snapshots.value.length, 'snapshots')
-
-  // Destroy existing chart
-  if (chartInstance) {
-    chartInstance.destroy()
-  }
-
-  // Calculate dynamic label thinning based on data points
-  // - Less than 24 points (1 day hourly): show all labels (unit: hour)
-  // - 24-168 points (1-7 days hourly): show day labels, max 10 ticks
-  // - 168-720 points (7-30 days hourly): show day labels, max 15 ticks
-  // - More than 720 points (30+ days): show week labels, max 20 ticks
-  const dataPoints = snapshots.value.length
-  let timeUnit = 'day'
-  let maxTicks = 10
-
-  if (dataPoints < 24) {
-    timeUnit = 'hour'
-    maxTicks = Math.min(dataPoints, 12)
-  } else if (dataPoints < 168) {
-    timeUnit = 'day'
-    maxTicks = 10
-  } else if (dataPoints < 720) {
-    timeUnit = 'day'
-    maxTicks = 15
-  } else {
-    timeUnit = 'week'
-    maxTicks = 20
-  }
-
-  console.log(`Chart config: ${dataPoints} points -> unit=${timeUnit}, maxTicks=${maxTicks}`)
-
-  const ctx = chartCanvas.value.getContext('2d')
-
-  chartInstance = new Chart(ctx, {
-    type: 'line',
-    data: {
-      datasets: [
-        {
-          label: 'Raw Metrics',
-          data: snapshots.value.map(s => ({
-            x: new Date(s.recorded_at),
-            y: s.raw_size_mb
-          })),
-          backgroundColor: 'rgba(239, 68, 68, 0.6)',
-          borderColor: 'rgb(239, 68, 68)',
-          borderWidth: 2,
-          fill: true,
-          tension: 0.4,
-          pointRadius: 3,
-          pointHoverRadius: 5
-        },
-        {
-          label: '1-Min Aggregates',
-          data: snapshots.value.map(s => ({
-            x: new Date(s.recorded_at),
-            y: s.one_min_size_mb
-          })),
-          backgroundColor: 'rgba(34, 197, 94, 0.6)',
-          borderColor: 'rgb(34, 197, 94)',
-          borderWidth: 2,
-          fill: true,
-          tension: 0.4,
-          pointRadius: 3,
-          pointHoverRadius: 5
-        },
-        {
-          label: '5-Min Aggregates',
-          data: snapshots.value.map(s => ({
-            x: new Date(s.recorded_at),
-            y: s.five_min_size_mb
-          })),
-          backgroundColor: 'rgba(59, 130, 246, 0.6)',
-          borderColor: 'rgb(59, 130, 246)',
-          borderWidth: 2,
-          fill: true,
-          tension: 0.4,
-          pointRadius: 3,
-          pointHoverRadius: 5
-        },
-        {
-          label: 'Hourly Aggregates',
-          data: snapshots.value.map(s => ({
-            x: new Date(s.recorded_at),
-            y: s.hourly_size_mb
-          })),
-          backgroundColor: 'rgba(168, 85, 247, 0.6)',
-          borderColor: 'rgb(168, 85, 247)',
-          borderWidth: 2,
-          fill: true,
-          tension: 0.4,
-          pointRadius: 3,
-          pointHoverRadius: 5
-        },
-        {
-          label: 'Daily Aggregates',
-          data: snapshots.value.map(s => ({
-            x: new Date(s.recorded_at),
-            y: s.daily_size_mb || 0
-          })),
-          backgroundColor: 'rgba(236, 72, 153, 0.6)',
-          borderColor: 'rgb(236, 72, 153)',
-          borderWidth: 2,
-          fill: true,
-          tension: 0.4,
-          pointRadius: 3,
-          pointHoverRadius: 5
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: {
-        mode: 'index',
-        intersect: false,
-      },
-      scales: {
-        x: {
-          type: 'time',
-          stacked: true,
-          time: {
-            unit: timeUnit,
-            displayFormats: {
-              hour: 'dd.MM HH:mm',
-              day: 'dd.MM',
-              week: 'dd.MM'
-            },
-            tooltipFormat: 'dd.MM.yyyy HH:mm'
-          },
-          grid: {
-            display: true,
-            color: 'rgba(0, 0, 0, 0.05)'
-          },
-          ticks: {
-            font: {
-              size: 11
-            },
-            maxRotation: 45,
-            minRotation: 0,
-            autoSkip: true,
-            maxTicksLimit: maxTicks,
-            source: 'auto'
-          }
-        },
-        y: {
-          stacked: true,
-          beginAtZero: true,
-          grid: {
-            color: 'rgba(0, 0, 0, 0.05)'
-          },
-          ticks: {
-            font: {
-              size: 11
-            },
-            callback: function(value) {
-              const gb = value / 1024
-              if (gb < 1) {
-                return value.toFixed(0) + ' MB'
-              } else if (gb < 10) {
-                return gb.toFixed(1) + ' GB'
-              } else {
-                return gb.toFixed(0) + ' GB'
-              }
-            },
-            maxTicksLimit: 8
-          }
-        }
-      },
-      plugins: {
-        legend: {
-          position: 'top',
-          labels: {
-            usePointStyle: true,
-            pointStyle: 'rect',
-            padding: 15,
-            font: {
-              size: 12
-            }
-          }
-        },
-        tooltip: {
-          backgroundColor: 'rgba(0, 0, 0, 0.8)',
-          padding: 12,
-          titleFont: {
-            size: 13
-          },
-          bodyFont: {
-            size: 12
-          },
-          callbacks: {
-            label: function(context) {
-              let label = context.dataset.label || ''
-              if (label) {
-                label += ': '
-              }
-              if (context.parsed.y !== null) {
-                label += formatSize(context.parsed.y)
-              }
-              return label
-            },
-            footer: function(tooltipItems) {
-              let total = 0
-              tooltipItems.forEach(item => {
-                total += item.parsed.y
-              })
-              return 'Total: ' + formatSize(total)
-            }
-          }
-        }
-      }
-    }
-  })
-}
-
 function formatSize(mb) {
   if (mb < 1) {
     return `${(mb * 1024).toFixed(2)} KB`
@@ -518,16 +380,6 @@ function formatSize(mb) {
 function formatDate(dateString) {
   return new Date(dateString).toLocaleString()
 }
-
-watch(() => snapshots.value, async (newSnapshots) => {
-  console.log('Snapshots changed:', newSnapshots.length)
-  if (newSnapshots.length > 1) {
-    // Wait for v-if to render the canvas
-    await nextTick()
-    await nextTick()
-    renderChart()
-  }
-}, { deep: true })
 
 onMounted(() => {
   loadStorageHistory()

@@ -257,4 +257,31 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleBackfillGap))))).Methods("POST", "OPTIONS")
+
+	// Data Retention Policy Management endpoints (admin only)
+	retentionHandler := NewRetentionPolicyAPIHandler(g.dbManager.GetDB)
+
+	router.HandleFunc("/api/v1/retention/policies",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(retentionHandler.HandleGetRetentionPolicies))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/retention/policies",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(retentionHandler.HandleUpdateRetentionPolicy))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/retention/storage",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(retentionHandler.HandleGetStorageUsage))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/retention/overview",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(retentionHandler.HandleGetStorageOverview))))).Methods("GET", "OPTIONS")
 }

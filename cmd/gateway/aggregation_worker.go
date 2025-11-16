@@ -219,6 +219,7 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 	totalRows += w.runAggregation(ctx, db, "CrowdSec", "aggregate_crowdsec_to_1min()")
 	totalRows += w.runAggregation(ctx, db, "Security Common", "aggregate_security_common_to_1min()")
 	totalRows += w.runAggregation(ctx, db, "Security Source", "aggregate_security_source_to_1min()")
+	totalRows += w.runSiteLatencyAggregation(ctx, db, "Site Latency", "aggregate_site_latency_1min()")
 
 	log.Printf("[AggregationWorker] Timeseries→1min completed: %d total rows aggregated", totalRows)
 }
@@ -239,6 +240,7 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 	totalRows += w.runAggregation(ctx, db, "CrowdSec 1min→5min", "aggregate_crowdsec_metrics_1min_to_5min()")
 	totalRows += w.runAggregation(ctx, db, "Security Common 1min→5min", "aggregate_security_metrics_common_1min_to_5min()")
 	totalRows += w.runAggregation(ctx, db, "Security Source 1min→5min", "aggregate_security_metrics_source_specific_1min_to_5min()")
+	totalRows += w.runSiteLatencyAggregation(ctx, db, "Site Latency 1min→5min", "aggregate_site_latency_5min()")
 
 	log.Printf("[AggregationWorker] 1min→5min completed: %d total rows aggregated", totalRows)
 }
@@ -259,6 +261,7 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 	totalRows += w.runAggregation(ctx, db, "CrowdSec 5min→hourly", "aggregate_crowdsec_metrics_5min_to_hourly()")
 	totalRows += w.runAggregation(ctx, db, "Security Common 5min→hourly", "aggregate_security_metrics_common_5min_to_hourly()")
 	totalRows += w.runAggregation(ctx, db, "Security Source 5min→hourly", "aggregate_security_metrics_source_specific_5min_to_hourly()")
+	totalRows += w.runSiteLatencyAggregation(ctx, db, "Site Latency 5min→hourly", "aggregate_site_latency_hourly()")
 
 	log.Printf("[AggregationWorker] 5min→hourly completed: %d total rows aggregated", totalRows)
 }
@@ -275,6 +278,9 @@ func (w *AggregationWorker) runHourlyDailyAggregations() {
 		log.Printf("[AggregationWorker] ERROR: Daily aggregation failed: %v", err)
 		return
 	}
+
+	// Site latency daily aggregation (separate call)
+	w.runSiteLatencyAggregation(ctx, db, "Site Latency hourly→daily", "aggregate_site_latency_daily()")
 
 	log.Println("[AggregationWorker] Daily aggregation completed successfully")
 }
@@ -296,6 +302,41 @@ func (w *AggregationWorker) runAggregation(ctx context.Context, db *sql.DB, name
 
 	log.Printf("[AggregationWorker] SUCCESS: %s - %d rows, window: %s → %s, db_time: %.2fms, total: %v",
 		name, rows, start.Format("15:04"), end.Format("15:04"), execTime, duration.Round(time.Millisecond))
+
+	return rows
+}
+
+// runSiteLatencyAggregation executes site latency aggregation functions (void return type).
+// Site latency aggregation functions return void, unlike other metrics which return row counts.
+func (w *AggregationWorker) runSiteLatencyAggregation(ctx context.Context, db *sql.DB, name, sqlFunc string) int64 {
+	startTime := time.Now()
+	_, err := db.ExecContext(ctx, "SELECT "+sqlFunc)
+	duration := time.Since(startTime)
+
+	if err != nil {
+		log.Printf("[AggregationWorker] ERROR: %s failed after %v: %v", name, duration.Round(time.Millisecond), err)
+		return 0
+	}
+
+	// Query for row count in aggregation table to log
+	var rows int64
+	tableSuffix := ""
+	if name == "Site Latency" {
+		tableSuffix = "_1min"
+	} else if name == "Site Latency 1min→5min" {
+		tableSuffix = "_5min"
+	} else if name == "Site Latency 5min→hourly" {
+		tableSuffix = "_hourly"
+	} else if name == "Site Latency hourly→daily" {
+		tableSuffix = "_daily"
+	}
+
+	if tableSuffix != "" {
+		_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM site_gateway_latency"+tableSuffix).Scan(&rows)
+	}
+
+	log.Printf("[AggregationWorker] SUCCESS: %s - completed, total rows: %d, exec_time: %v",
+		name, rows, duration.Round(time.Millisecond))
 
 	return rows
 }

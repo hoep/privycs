@@ -29,6 +29,7 @@ type WebSocketAgent struct {
 	metricsCollector           *WSMetricsCollector        // System + VPN metrics collector (set after initialization)
 	whitelistFileWatcher       *WhitelistFileWatcher      // Whitelist file watcher for bidirectional sync
 	commandHandler             *CommandHandler            // Enterprise Command & Control handler (Task 6.1)
+	latencyMonitor             *LatencyMonitor            // Server latency monitor (Task 5.1)
 	startTime                  time.Time                  // Agent start time for uptime tracking
 }
 

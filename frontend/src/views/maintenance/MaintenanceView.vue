@@ -21,6 +21,14 @@
           </div>
           <div class="flex items-center space-x-2">
             <button
+              @click="backfillAll"
+              :disabled="backfillAllLoading || loading || totalGapsCount === 0"
+              class="inline-flex items-center px-3 py-1.5 bg-indigo-600 dark:bg-indigo-600 border border-indigo-600 dark:border-indigo-500 rounded-lg text-xs font-medium text-white hover:bg-indigo-700 dark:hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RocketLaunchIcon :class="['h-3.5 w-3.5 mr-1.5', backfillAllLoading && 'animate-pulse']" />
+              {{ backfillAllLoading ? 'Backfilling...' : `Backfill All (${totalGapsCount})` }}
+            </button>
+            <button
               @click="refreshAll"
               :disabled="loading"
               class="inline-flex items-center px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
@@ -483,6 +491,7 @@ import {
   ChevronUpIcon,
   ChevronDownIcon,
   ChartBarIcon,
+  RocketLaunchIcon,
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
 import { getWorkerStatus, getAggregationCompleteness, triggerGapBackfill } from '@/services/maintenanceApi'
@@ -648,6 +657,65 @@ const refreshAll = async () => {
   loading.value = true
   await Promise.all([loadWorkerStatus(), loadCompleteness()])
   loading.value = false
+}
+
+const backfillAll = async () => {
+  if (!completeness.value?.tables) return
+
+  // Collect all backfillable gaps across all tables
+  const allGaps = []
+  completeness.value.tables.forEach(table => {
+    if (table.gaps && table.gaps.length > 0) {
+      table.gaps.forEach(gap => {
+        if (gap.is_backfillable) {
+          allGaps.push({
+            tableName: table.table_name,
+            gap: gap
+          })
+        }
+      })
+    }
+  })
+
+  if (allGaps.length === 0) {
+    addToast('No backfillable gaps found', 'info')
+    return
+  }
+
+  backfillAllLoading.value = true
+  let successCount = 0
+  let failCount = 0
+  let totalRows = 0
+
+  try {
+    for (const { tableName, gap } of allGaps) {
+      try {
+        const result = await triggerGapBackfill(tableName, gap.start_time, gap.end_time)
+
+        if (result.success && result.rows_aggregated > 0) {
+          successCount++
+          totalRows += result.rows_aggregated
+        } else {
+          failCount++
+        }
+      } catch (error) {
+        console.error(`Failed to backfill gap in ${tableName}:`, error)
+        failCount++
+      }
+    }
+
+    // Show summary
+    if (successCount > 0) {
+      addToast(`Backfilled ${successCount} gaps (${totalRows} total rows)${failCount > 0 ? `, ${failCount} failed` : ''}`, 'success')
+    } else {
+      addToast(`Failed to backfill all ${failCount} gaps`, 'error')
+    }
+
+    // Reload data
+    await loadCompleteness()
+  } finally {
+    backfillAllLoading.value = false
+  }
 }
 
 const showGaps = (table) => {

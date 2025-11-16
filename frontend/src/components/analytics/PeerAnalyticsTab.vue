@@ -296,9 +296,11 @@
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Connection uptime timeline
         </h3>
-        <div v-if="!isLoading && peersData && peersData.length > 0" class="h-80">
-          <div class="text-sm text-gray-500 dark:text-gray-400">Uptime heatmap placeholder - Connected/Disconnected over time</div>
-        </div>
+        <PeerUptimeHeatmap
+          v-if="!isLoading && connectionHistory && connectionHistory.length > 0"
+          :data="connectionHistory"
+          :time-range="timeRange"
+        />
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         </div>
@@ -312,9 +314,10 @@
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
           Last handshake distribution
         </h3>
-        <div v-if="!isLoading && peersData && peersData.length > 0" class="h-80">
-          <div class="text-sm text-gray-500 dark:text-gray-400">Handshake chart placeholder - Bar chart showing handshake age distribution</div>
-        </div>
+        <PeerHandshakeDistribution
+          v-if="!isLoading && peersData && peersData.length > 0"
+          :data="peersData"
+        />
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         </div>
@@ -325,39 +328,85 @@
     </div>
 
     <!-- Peer Comparison Table -->
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-4">
-        Peer comparison statistics
-      </h3>
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+      <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+          Peer comparison statistics
+        </h3>
+      </div>
       <div v-if="!isLoading && peersData && peersData.length > 0">
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
             <thead class="bg-gray-50 dark:bg-gray-900/50">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Peer Name
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                  <button @click="sortBy('peer_name')" class="group inline-flex">
+                    Peer Name
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'peer_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'peer_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Status
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                  <button @click="sortBy('is_connected')" class="group inline-flex">
+                    Status
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Traffic RX
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                  <button @click="sortBy('transfer_rx')" class="group inline-flex">
+                    Traffic RX
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'transfer_rx' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'transfer_rx' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Traffic TX
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                  <button @click="sortBy('transfer_tx')" class="group inline-flex">
+                    Traffic TX
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'transfer_tx' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'transfer_tx' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Last Handshake
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                  <button @click="sortBy('last_handshake')" class="group inline-flex">
+                    Last Handshake
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'last_handshake' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'last_handshake' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                  Interface
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 tracking-wider">
+                  <button @click="sortBy('interface_name')" class="group inline-flex">
+                    Interface
+                    <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
                 </th>
               </tr>
             </thead>
             <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-              <tr v-for="peer in peersData" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                  {{ peer.peer_name || 'Unnamed Peer' }}
+              <tr v-for="peer in sortedPeers" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="text-sm font-medium text-gray-900 dark:text-white">
+                    {{ peer.peer_name || 'Unnamed Peer' }}
+                  </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span
@@ -371,17 +420,25 @@
                     {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                  {{ formatBytes(peer.transfer_rx || 0) }}
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="text-sm text-gray-900 dark:text-white">
+                    {{ formatBytes(peer.transfer_rx || 0) }}
+                  </div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                  {{ formatBytes(peer.transfer_tx || 0) }}
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="text-sm text-gray-900 dark:text-white">
+                    {{ formatBytes(peer.transfer_tx || 0) }}
+                  </div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                  {{ formatTimestamp(peer.last_handshake) }}
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="text-sm text-gray-900 dark:text-white">
+                    {{ formatTimestamp(peer.last_handshake) }}
+                  </div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
-                  {{ peer.interface_name }}
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="text-sm text-gray-500 dark:text-gray-400">
+                    {{ peer.interface_name }}
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -410,11 +467,15 @@ import {
   ArrowUpTrayIcon,
   ArrowPathIcon,
   ChevronUpDownIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   CheckIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import PeerTrafficChart from './PeerTrafficChart.vue'
 import PeerBandwidthChart from './PeerBandwidthChart.vue'
+import PeerUptimeHeatmap from './PeerUptimeHeatmap.vue'
+import PeerHandshakeDistribution from './PeerHandshakeDistribution.vue'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 
 const props = defineProps({
@@ -431,12 +492,17 @@ const isLoading = ref(false)
 const metricsData = ref(null)
 const trafficData = ref(null)
 const peersData = ref([])
+const connectionHistory = ref([])
 const dataSource = ref(null)
 const adaptiveMetadata = ref(null)
 
 // Peer selection
 const peers = ref([])
 const selectedPeerId = ref('all')
+
+// Sorting state
+const sortColumn = ref(null)
+const sortOrder = ref(null)
 
 // Time range options
 const timeRangeOptions = [
@@ -470,6 +536,52 @@ const aggregatedMetrics = computed(() => {
   }
 })
 
+// Sorted peers for table
+const sortedPeers = computed(() => {
+  if (!peersData.value || peersData.value.length === 0) {
+    return []
+  }
+
+  let sorted = [...peersData.value]
+
+  if (sortColumn.value && sortOrder.value) {
+    sorted.sort((a, b) => {
+      let aVal = a[sortColumn.value]
+      let bVal = b[sortColumn.value]
+
+      // Handle null/undefined values
+      if (aVal === null || aVal === undefined) return 1
+      if (bVal === null || bVal === undefined) return -1
+
+      // For string comparison (peer_name, interface_name)
+      if (typeof aVal === 'string') {
+        aVal = aVal.toLowerCase()
+        bVal = bVal.toLowerCase()
+      }
+
+      // For boolean comparison (is_connected)
+      if (typeof aVal === 'boolean') {
+        aVal = aVal ? 1 : 0
+        bVal = bVal ? 1 : 0
+      }
+
+      // For date comparison (last_handshake)
+      if (sortColumn.value === 'last_handshake') {
+        aVal = aVal ? new Date(aVal).getTime() : 0
+        bVal = bVal ? new Date(bVal).getTime() : 0
+      }
+
+      if (sortOrder.value === 'asc') {
+        return aVal > bVal ? 1 : aVal < bVal ? -1 : 0
+      } else {
+        return aVal < bVal ? 1 : aVal > bVal ? -1 : 0
+      }
+    })
+  }
+
+  return sorted
+})
+
 // Format bytes
 function formatBytes(bytes) {
   if (bytes === 0) return '0 B'
@@ -495,6 +607,21 @@ function formatTimestamp(timestamp) {
   const now = new Date()
   const diffSeconds = Math.floor((now - date) / 1000)
   return formatDuration(diffSeconds) + ' ago'
+}
+
+// Sort function (3-state: asc -> desc -> null)
+function sortBy(column) {
+  if (sortColumn.value === column) {
+    if (sortOrder.value === 'asc') {
+      sortOrder.value = 'desc'
+    } else if (sortOrder.value === 'desc') {
+      sortColumn.value = null
+      sortOrder.value = null
+    }
+  } else {
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
 }
 
 // Load peers list from analytics API
@@ -540,6 +667,7 @@ async function loadMetrics() {
     metricsData.value = response?.metrics || null
     trafficData.value = response?.traffic || []
     peersData.value = response?.peers || []
+    connectionHistory.value = response?.connection_history || []
     dataSource.value = response?.data_source || null
 
     // Build adaptive metadata for badge

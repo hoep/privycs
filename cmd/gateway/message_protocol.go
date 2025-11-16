@@ -16,6 +16,7 @@ const (
 	MessageTypeWireGuardSync = "wireguard_interface_sync"
 	MessageTypePeerTraffic   = "peer_traffic"
 	MessageTypeRoutingSync   = "routing_sync"
+	MessageTypeSiteGatewayLatency = "site_latency"
 )
 
 // GatewayMessage represents all WebSocket messages
@@ -104,4 +105,24 @@ type RoutingSyncResponse struct {
 	FailedRoutes []string `json:"failed_routes,omitempty"`
 	Error        string   `json:"error,omitempty"`
 	RequestID    string   `json:"request_id,omitempty"`
+}
+
+// SiteGatewayLatencyMessage represents latency measurement from agent to gateway server
+type SiteGatewayLatencyMessage struct {
+	GatewayID              string  `json:"server_id"`
+	Hostname              string  `json:"hostname"`
+	LatencyMS             float64 `json:"latency_ms"`
+	MinLatencyMS          float64 `json:"min_latency_ms,omitempty"`
+	MaxLatencyMS          float64 `json:"max_latency_ms,omitempty"`
+	AvgLatencyMS          float64 `json:"avg_latency_ms,omitempty"`
+	JitterMS              float64 `json:"jitter_ms,omitempty"`
+	PacketLossPercent     float64 `json:"packet_loss_percent"`
+	PacketsSent           int     `json:"packets_sent"`
+	PacketsReceived       int     `json:"packets_received"`
+	MeasurementType       string  `json:"measurement_type"`
+	MeasurementDurationMS int     `json:"measurement_duration_ms"`
+	MeasurementSuccess    bool    `json:"measurement_success"`
+	ErrorMessage          string  `json:"error_message,omitempty"`
+	GatewayEndpoint        string  `json:"server_endpoint,omitempty"`
+	Protocol              string  `json:"protocol"`
 }
