@@ -1,8 +1,9 @@
 package main
 
 import (
-	"log"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // NewWebSocketAgent creates a new WebSocket agent
@@ -28,7 +29,7 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	// Initialize Enterprise Command & Control handler (Task 6.1)
 	agent.commandHandler = NewCommandHandler(agent)
 	agent.startTime = time.Now()
-	log.Printf("[Agent] Command handler initialized for Enterprise C&C")
+	logger.Info("Command handler initialized for Enterprise C&C")
 
 	return agent
 }
@@ -95,35 +96,35 @@ func (w *WebSocketAgent) UpdateRuntimeConfig(metricsInterval, wireguardInterval,
 	w.runtimeConfig.FirewallDriftCheckInterval = firewallInterval
 	w.runtimeConfigMutex.Unlock()
 
-	log.Printf("[INFO] Runtime config updated: Metrics=%v, WireGuard=%v, CrowdSec=%v, Firewall=%v",
+	logger.Info("Runtime config updated: Metrics=%v, WireGuard=%v, CrowdSec=%v, Firewall=%v",
 		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
 
 	// Notify metrics collector if System metrics interval changed
 	if w.metricsCollector != nil && metricsInterval != oldMetricsInterval {
-		log.Printf("[INFO] Notifying metrics collector of System interval change: %v -> %v", oldMetricsInterval, metricsInterval)
+		logger.Info("Notifying metrics collector of System interval change: %v -> %v", oldMetricsInterval, metricsInterval)
 		w.metricsCollector.UpdateSystemInterval(metricsInterval)
 	}
 
 	// Notify CrowdSec reporter if interval changed
-	log.Printf("[DEBUG] Checking CrowdSec reporter notification: reporter=%v, oldInterval=%v, newInterval=%v", w.crowdsecReporter != nil, oldCrowdSecInterval, crowdsecInterval)
+	logger.Debug("Checking CrowdSec reporter notification: reporter=%v, oldInterval=%v, newInterval=%v", w.crowdsecReporter != nil, oldCrowdSecInterval, crowdsecInterval)
 	if w.crowdsecReporter != nil && crowdsecInterval != oldCrowdSecInterval {
-		log.Printf("[INFO] Notifying CrowdSec reporter of interval change: %v -> %v", oldCrowdSecInterval, crowdsecInterval)
+		logger.Info("Notifying CrowdSec reporter of interval change: %v -> %v", oldCrowdSecInterval, crowdsecInterval)
 		w.crowdsecReporter.UpdateInterval(crowdsecInterval)
 	} else if w.crowdsecReporter == nil {
-		log.Printf("[DEBUG] CrowdSec reporter is nil, cannot notify")
+		logger.Debug("CrowdSec reporter is nil, cannot notify")
 	} else if crowdsecInterval == oldCrowdSecInterval {
-		log.Printf("[DEBUG] CrowdSec interval unchanged (%v), no notification needed", crowdsecInterval)
+		logger.Debug("CrowdSec interval unchanged (%v), no notification needed", crowdsecInterval)
 	}
 
 	// Notify metrics collector if WireGuard interval changed
-	log.Printf("[DEBUG] Checking metrics collector notification: collector=%v, oldInterval=%v, newInterval=%v", w.metricsCollector != nil, oldWireguardInterval, wireguardInterval)
+	logger.Debug("Checking metrics collector notification: collector=%v, oldInterval=%v, newInterval=%v", w.metricsCollector != nil, oldWireguardInterval, wireguardInterval)
 	if w.metricsCollector != nil && wireguardInterval != oldWireguardInterval {
-		log.Printf("[INFO] Notifying metrics collector of WireGuard interval change: %v -> %v", oldWireguardInterval, wireguardInterval)
+		logger.Info("Notifying metrics collector of WireGuard interval change: %v -> %v", oldWireguardInterval, wireguardInterval)
 		w.metricsCollector.UpdateVPNInterval(wireguardInterval)
 	} else if w.metricsCollector == nil {
-		log.Printf("[DEBUG] Metrics collector is nil, cannot notify")
+		logger.Debug("Metrics collector is nil, cannot notify")
 	} else if wireguardInterval == oldWireguardInterval {
-		log.Printf("[DEBUG] WireGuard interval unchanged (%v), no notification needed", wireguardInterval)
+		logger.Debug("WireGuard interval unchanged (%v), no notification needed", wireguardInterval)
 	}
 }
 
@@ -146,10 +147,10 @@ func (w *WebSocketAgent) Start() error {
 	// Start whitelist file watcher for bidirectional sync
 	if w.whitelistFileWatcher != nil {
 		if err := w.whitelistFileWatcher.Start(); err != nil {
-			log.Printf("[AGENT] Failed to start whitelist file watcher: %v", err)
+			logger.Info("Failed to start whitelist file watcher: %v", err)
 			// Don't fail agent startup - file watcher is optional
 		} else {
-			log.Printf("[AGENT] Whitelist file watcher started successfully")
+			logger.Info("Whitelist file watcher started successfully")
 		}
 	}
 
@@ -166,7 +167,7 @@ func (w *WebSocketAgent) Start() error {
 
 // Stop stops the WebSocket agent
 func (w *WebSocketAgent) Stop() error {
-	// log.Println("Stopping WebSocket agent...")
+	// logger.Info("Stopping WebSocket agent...")
 
 	close(w.stopCh)
 
@@ -178,7 +179,7 @@ func (w *WebSocketAgent) Stop() error {
 	w.mutex.Lock()
 	if w.conn != nil {
 		if err := w.conn.Close(); err != nil {
-			log.Printf("Failed to close connection: %v", err)
+			logger.Error("Failed to close connection: %v", err)
 		}
 	}
 	w.mutex.Unlock()

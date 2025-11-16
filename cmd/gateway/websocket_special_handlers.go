@@ -144,15 +144,8 @@ func (g *Gateway) handleAgentStatus(agent *AgentConnection, msg GatewayMessage) 
 	// TODO: Store status in cache for real-time dashboard
 }
 
-// handleAgentLog processes log messages from agents
-func (g *Gateway) handleAgentLog(agent *AgentConnection, msg GatewayMessage) {
-	level, _ := msg.Data["level"].(string)
-	message, _ := msg.Data["message"].(string)
-	log.Printf("[AGENT-%s] [%s] %s", agent.ID, level, message)
-
-	// Store log in database
-	g.dbManager.StoreAgentLog(agent.ID, level, message)
-}
+// handleAgentLog is now implemented in websocket_log_handler.go
+// with full structured logging support
 
 // handlePeerTraffic processes peer traffic metrics from agents
 func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) {

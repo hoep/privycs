@@ -3,11 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"strings"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -41,7 +41,7 @@ import (
 
 // suricataStart starts the Suricata service
 func (w *WebSocketAgent) suricataStart(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Starting service")
+	logger.Info("Suricata: Starting service")
 
 	// Validate sudo command
 	if err := security.ValidateCommand("sudo"); err != nil {
@@ -64,7 +64,7 @@ func (w *WebSocketAgent) suricataStart(args map[string]interface{}) *CommandResu
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to start Suricata: %v, output: %s", err, string(output))
+		logger.Error("Failed to start Suricata: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to start Suricata: %v", err),
@@ -72,7 +72,7 @@ func (w *WebSocketAgent) suricataStart(args map[string]interface{}) *CommandResu
 		}
 	}
 
-	log.Printf("[SUCCESS] Suricata service started")
+	logger.Info("Suricata service started")
 
 	return &CommandResult{
 		Success: true,
@@ -83,7 +83,7 @@ func (w *WebSocketAgent) suricataStart(args map[string]interface{}) *CommandResu
 
 // suricataStop stops the Suricata service
 func (w *WebSocketAgent) suricataStop(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Stopping service")
+	logger.Info("Suricata: Stopping service")
 
 	// Validate commands
 	if err := security.ValidateCommand("sudo"); err != nil {
@@ -105,7 +105,7 @@ func (w *WebSocketAgent) suricataStop(args map[string]interface{}) *CommandResul
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to stop Suricata: %v, output: %s", err, string(output))
+		logger.Error("Failed to stop Suricata: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to stop Suricata: %v", err),
@@ -113,7 +113,7 @@ func (w *WebSocketAgent) suricataStop(args map[string]interface{}) *CommandResul
 		}
 	}
 
-	log.Printf("[SUCCESS] Suricata service stopped")
+	logger.Info("Suricata service stopped")
 
 	return &CommandResult{
 		Success: true,
@@ -124,7 +124,7 @@ func (w *WebSocketAgent) suricataStop(args map[string]interface{}) *CommandResul
 
 // suricataRestart restarts the Suricata service
 func (w *WebSocketAgent) suricataRestart(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Restarting service")
+	logger.Info("Suricata: Restarting service")
 
 	// Validate commands
 	if err := security.ValidateCommand("sudo"); err != nil {
@@ -146,7 +146,7 @@ func (w *WebSocketAgent) suricataRestart(args map[string]interface{}) *CommandRe
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to restart Suricata: %v, output: %s", err, string(output))
+		logger.Error("Failed to restart Suricata: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to restart Suricata: %v", err),
@@ -154,7 +154,7 @@ func (w *WebSocketAgent) suricataRestart(args map[string]interface{}) *CommandRe
 		}
 	}
 
-	log.Printf("[SUCCESS] Suricata service restarted")
+	logger.Info("Suricata service restarted")
 
 	return &CommandResult{
 		Success: true,
@@ -169,7 +169,7 @@ func (w *WebSocketAgent) suricataRestart(args map[string]interface{}) *CommandRe
 
 // suricataGetStatus retrieves Suricata service status and metrics
 func (w *WebSocketAgent) suricataGetStatus(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Querying status")
+	logger.Info("Suricata: Querying status")
 
 	// Check if installed
 	installed := isSuricataInstalled()
@@ -215,7 +215,7 @@ func (w *WebSocketAgent) suricataGetStatus(args map[string]interface{}) *Command
 	// Get ruleset version
 	rulesetVersion := getRulesetVersion()
 
-	log.Printf("[SUCCESS] Suricata status retrieved (installed=%v, running=%v, ruleset=%s)", installed, running, rulesetVersion)
+	logger.Info("Suricata status retrieved (installed=%v, running=%v, ruleset=%s)", installed, running, rulesetVersion)
 
 	return &CommandResult{
 		Success: true,
@@ -244,7 +244,7 @@ func (w *WebSocketAgent) suricataGetAlerts(args map[string]interface{}) *Command
 		limit = 100
 	}
 
-	log.Printf("[INFO] Suricata: Fetching last %d alerts", int(limit))
+	logger.Info("Suricata: Fetching last %d alerts", int(limit))
 
 	// Read alerts from EVE log
 	evePath := "/var/log/suricata/eve.json"
@@ -293,7 +293,7 @@ func (w *WebSocketAgent) suricataGetAlerts(args map[string]interface{}) *Command
 		}
 	}
 
-	log.Printf("[SUCCESS] Retrieved %d alerts", len(alerts))
+	logger.Info("Retrieved %d alerts", len(alerts))
 
 	return &CommandResult{
 		Success: true,
@@ -311,7 +311,7 @@ func (w *WebSocketAgent) suricataGetAlerts(args map[string]interface{}) *Command
 
 // suricataReloadRules reloads Suricata rules without restarting service
 func (w *WebSocketAgent) suricataReloadRules(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Reloading rules")
+	logger.Info("Suricata: Reloading rules")
 
 	// Validate commands
 	if err := security.ValidateCommand("sudo"); err != nil {
@@ -333,7 +333,7 @@ func (w *WebSocketAgent) suricataReloadRules(args map[string]interface{}) *Comma
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to reload Suricata rules: %v, output: %s", err, string(output))
+		logger.Error("Failed to reload Suricata rules: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to reload rules: %v", err),
@@ -341,7 +341,7 @@ func (w *WebSocketAgent) suricataReloadRules(args map[string]interface{}) *Comma
 		}
 	}
 
-	log.Printf("[SUCCESS] Suricata rules reloaded")
+	logger.Info("Suricata rules reloaded")
 
 	return &CommandResult{
 		Success: true,

@@ -2,13 +2,13 @@ package wireguard
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -49,7 +49,7 @@ func (m *WireGuardMonitor) waitForEncryptionKeyAndStart() {
 			return
 		case <-ticker.C:
 			if m.isEncryptionKeyAvailable() {
-				log.Printf("Encryption key available - starting WireGuard monitoring")
+				logger.Info("Encryption key available - starting WireGuard monitoring")
 				m.startMonitoring()
 				return
 			}
@@ -87,7 +87,7 @@ func (m *WireGuardMonitor) initializeEncryption() error {
 	m.encryption = encryption
 	m.mu.Unlock()
 
-	log.Printf("Encryption service initialized successfully")
+	logger.Info("Encryption service initialized successfully")
 	return nil
 }
 
@@ -95,13 +95,13 @@ func (m *WireGuardMonitor) initializeEncryption() error {
 func (m *WireGuardMonitor) startMonitoring() {
 	// Initialize encryption service first
 	if err := m.initializeEncryption(); err != nil {
-		log.Printf("ERROR: Failed to initialize encryption: %v", err)
+		logger.Error("Failed to initialize encryption: %v", err)
 		return
 	}
 
 	// Initial sync (this also initializes lastSeenInterfaces)
 	if err := m.syncConfigurations(); err != nil {
-		// log.Printf("Error during initial sync: %v", err)
+		// logger.Error("during initial sync: %v", err)
 	}
 
 	ticker := time.NewTicker(m.checkInterval)
@@ -110,18 +110,18 @@ func (m *WireGuardMonitor) startMonitoring() {
 	for {
 		select {
 		case <-ticker.C:
-			log.Printf("[DEBUG] agent: WireGuard monitor tick - running checks")
+			logger.Debug("agent: WireGuard monitor tick - running checks")
 			if err := m.checkAndSync(); err != nil {
-				log.Printf("[ERROR] agent: Error checking WireGuard configs: %v", err)
+				logger.Error("agent: Error checking WireGuard configs: %v", err)
 			}
 			if err := m.collectMetrics(); err != nil {
-				log.Printf("[ERROR] agent: Error collecting WireGuard metrics: %v", err)
+				logger.Error("agent: Error collecting WireGuard metrics: %v", err)
 			}
 			if err := m.collectPeerTrafficMetrics(); err != nil {
-				log.Printf("[ERROR] agent: Error collecting peer traffic metrics: %v", err)
+				logger.Error("agent: Error collecting peer traffic metrics: %v", err)
 			}
 		case <-m.stopChan:
-			log.Printf("[INFO] agent: Stopping WireGuard monitoring for agent %s", m.agentID)
+			logger.Info("agent: Stopping WireGuard monitoring for agent %s", m.agentID)
 			return
 		}
 	}
@@ -167,7 +167,7 @@ func (m *WireGuardMonitor) checkAndSync() error {
 	for _, file := range configFiles {
 		info, err := os.Stat(file)
 		if err != nil {
-			// log.Printf("Error stating file %s: %v", file, err)
+			// logger.Error("stating file %s: %v", file, err)
 			continue
 		}
 
@@ -249,7 +249,7 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 		// Parse configuration file
 		iface, err := m.parseConfigFile(configFile)
 		if err != nil {
-			// log.Printf("Error parsing %s: %v", configFile, err)
+			// logger.Error("parsing %s: %v", configFile, err)
 			continue
 		}
 
@@ -274,13 +274,13 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 
 		// Encrypt sensitive keys before sending to gateway
 		if err := m.encryptInterfaceKeys(iface); err != nil {
-			// log.Printf("Error encrypting keys for interface %s: %v", interfaceName, err)
+			// logger.Error("encrypting keys for interface %s: %v", interfaceName, err)
 			continue
 		}
 
 		// Send encrypted data to gateway (not direct database save)
 		if err := m.sendInterfaceToGateway(iface); err != nil {
-			// log.Printf("Error saving interface %s: %v", interfaceName, err)
+			// logger.Error("saving interface %s: %v", interfaceName, err)
 		}
 	}
 

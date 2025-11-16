@@ -99,3 +99,10 @@ func (w *WebSocketAgent) UpdateSecurityMetricsInterval(intervalSec int) {
 		}
 	}
 }
+
+// IsConnected returns true if the agent is connected and authenticated with the gateway
+func (w *WebSocketAgent) IsConnected() bool {
+	w.mutex.RLock()
+	defer w.mutex.RUnlock()
+	return w.conn != nil && w.authenticated
+}

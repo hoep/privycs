@@ -3,10 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -94,7 +95,7 @@ func (w *WebSocketAgent) addPeerToInterface(args map[string]interface{}) *Comman
 		}
 	}
 
-	log.Printf("[INFO] Successfully added peer %s to interface %s", peerPayload.PublicKey[:12], peerPayload.InterfaceName)
+	logger.Info("Successfully added peer %s to interface %s", peerPayload.PublicKey[:12], peerPayload.InterfaceName)
 
 	return &CommandResult{
 		Success: true,
@@ -205,8 +206,8 @@ func syncWireGuardConfig(interfaceName string) error {
 // rollbackConfig restores the original configuration on failure
 func rollbackConfig(path, originalContent string) {
 	if err := writeConfigFile(path, originalContent); err != nil {
-		log.Printf("[ERROR] Failed to rollback config %s: %v", path, err)
+		logger.Error("Failed to rollback config %s: %v", path, err)
 	} else {
-		log.Printf("[INFO] Successfully rolled back config %s", path)
+		logger.Info("Successfully rolled back config %s", path)
 	}
 }

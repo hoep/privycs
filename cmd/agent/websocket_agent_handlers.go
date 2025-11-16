@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"strings"
 	"time"
 
@@ -27,10 +26,10 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 		// Enterprise C&C command - use new CommandHandler
 		if w.commandHandler != nil {
 			if err := w.commandHandler.HandleCommandMessage(msg.Data); err != nil {
-				log.Printf("[ERROR] Failed to handle Enterprise C&C command: %v", err)
+				logger.Error("Failed to handle Enterprise C&C command: %v", err)
 			}
 		} else {
-			log.Printf("[ERROR] CommandHandler not initialized for Enterprise C&C")
+			logger.Error("CommandHandler not initialized for Enterprise C&C")
 		}
 		return
 	}
@@ -132,7 +131,7 @@ func (w *WebSocketAgent) updateLogLevel(level string) {
 func (w *WebSocketAgent) handleEncryptionKey(msg GatewayMessage) {
 	encryptionKey, ok := msg.Data["encryption_key"].(string)
 	if !ok || encryptionKey == "" {
-		log.Printf("ERROR: Invalid encryption key received from gateway")
+		logger.Error("Invalid encryption key received from gateway")
 		return
 	}
 
@@ -141,7 +140,7 @@ func (w *WebSocketAgent) handleEncryptionKey(msg GatewayMessage) {
 	w.encryptionKey = encryptionKey
 	w.mutex.Unlock()
 
-	log.Printf("SUCCESS: Received and stored encryption key from gateway")
+	logger.Info("Received and stored encryption key from gateway")
 
 	// Notify WireGuard monitor that encryption key is available
 	w.notifyEncryptionKeyAvailable()
@@ -151,24 +150,24 @@ func (w *WebSocketAgent) handleEncryptionKey(msg GatewayMessage) {
 func (w *WebSocketAgent) handleConfigUpdate(msg GatewayMessage) {
 	module, ok := msg.Data["module"].(string)
 	if !ok {
-		log.Printf("[ERROR] Config update missing module field")
+		logger.Error("Config update missing module field")
 		return
 	}
 
 	config, ok := msg.Data["config"].(map[string]interface{})
 	if !ok {
-		log.Printf("[ERROR] Config update missing config field")
+		logger.Error("Config update missing config field")
 		return
 	}
 
-	log.Printf("[INFO] Received config update for module: %s", module)
+	logger.Info("Received config update for module: %s", module)
 
 	// Handle different module types
 	switch module {
 	case "endpoint":
 		w.handleEndpointConfigUpdate(config)
 	default:
-		log.Printf("[WARNING] Unknown config module: %s", module)
+		logger.Warning("Unknown config module: %s", module)
 	}
 }
 
@@ -181,7 +180,7 @@ func (w *WebSocketAgent) handleEndpointConfigUpdate(config map[string]interface{
 	endpointPreference, _ := config["endpoint_preference"].(string)
 	managedByGateway, _ := config["managed_by_gateway"].(bool)
 
-	log.Printf("[INFO] Applying endpoint configuration - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s, Managed: %v",
+	logger.Info("Applying endpoint configuration - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s, Managed: %v",
 		publicIPv4, publicIPv6, publicFQDN, endpointPreference, managedByGateway)
 
 	// Store configuration in agent's state to prevent auto-detection override
@@ -196,12 +195,12 @@ func (w *WebSocketAgent) handleEndpointConfigUpdate(config map[string]interface{
 	w.config.EndpointConfig["managed_by_gateway"] = managedByGateway
 	w.mutex.Unlock()
 
-	log.Printf("[SUCCESS] Endpoint configuration applied and stored - auto-detection will be skipped")
+	logger.Info("Endpoint configuration applied and stored - auto-detection will be skipped")
 }
 
 // handleSystemConfig handles system configuration from gateway
 func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
-	log.Printf("[INFO] Received system configuration from Gateway")
+	logger.Info("Received system configuration from Gateway")
 
 	// Extract intervals from config
 	metricsIntervalStr, _ := msg.Data["metrics_collection_interval"].(string)
@@ -215,7 +214,7 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		if parsed, err := time.ParseDuration(metricsIntervalStr); err == nil {
 			metricsInterval = parsed
 		} else {
-			log.Printf("[WARNING] Invalid metrics_collection_interval from Gateway: %s, using default %v", metricsIntervalStr, metricsInterval)
+			logger.Warning("Invalid metrics_collection_interval from Gateway: %s, using default %v", metricsIntervalStr, metricsInterval)
 		}
 	}
 
@@ -224,7 +223,7 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		if parsed, err := time.ParseDuration(wireguardIntervalStr); err == nil {
 			wireguardInterval = parsed
 		} else {
-			log.Printf("[WARNING] Invalid wireguard_monitor_interval from Gateway: %s, using default %v", wireguardIntervalStr, wireguardInterval)
+			logger.Warning("Invalid wireguard_monitor_interval from Gateway: %s, using default %v", wireguardIntervalStr, wireguardInterval)
 		}
 	}
 
@@ -233,7 +232,7 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		if parsed, err := time.ParseDuration(crowdsecIntervalStr); err == nil {
 			crowdsecInterval = parsed
 		} else {
-			log.Printf("[WARNING] Invalid crowdsec_report_interval from Gateway: %s, using default %v", crowdsecIntervalStr, crowdsecInterval)
+			logger.Warning("Invalid crowdsec_report_interval from Gateway: %s, using default %v", crowdsecIntervalStr, crowdsecInterval)
 		}
 	}
 
@@ -242,13 +241,13 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		if parsed, err := time.ParseDuration(firewallIntervalStr); err == nil {
 			firewallInterval = parsed
 		} else {
-			log.Printf("[WARNING] Invalid firewall_drift_check_interval from Gateway: %s, using default %v", firewallIntervalStr, firewallInterval)
+			logger.Warning("Invalid firewall_drift_check_interval from Gateway: %s, using default %v", firewallIntervalStr, firewallInterval)
 		}
 	}
 
 	// Update runtime config
 	w.UpdateRuntimeConfig(metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
 
-	log.Printf("[SUCCESS] System configuration applied - Metrics: %v, WireGuard: %v, CrowdSec: %v, Firewall: %v",
+	logger.Info("System configuration applied - Metrics: %v, WireGuard: %v, CrowdSec: %v, Firewall: %v",
 		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
 }

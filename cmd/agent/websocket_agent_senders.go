@@ -2,8 +2,9 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // SendMetrics sends metrics to gateway
@@ -76,7 +77,7 @@ func (w *WebSocketAgent) metricsSender() {
 				}
 
 				if err := w.sendMessage(msg); err != nil {
-					log.Printf("DEBUG: Failed to send metrics: %v - triggering reconnect", err)
+					logger.Debug("Failed to send metrics: %v - triggering reconnect", err)
 					// Trigger reconnect instead of immediately setting authenticated = false
 					go func() {
 						w.reconnectCh <- true

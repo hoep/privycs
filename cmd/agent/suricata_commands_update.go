@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"regexp"
@@ -10,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -40,7 +40,7 @@ import (
 
 // suricataCheckUpdate checks if a newer Suricata version is available
 func (w *WebSocketAgent) suricataCheckUpdate(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Checking for updates")
+	logger.Info("Suricata: Checking for updates")
 
 	if !isSuricataInstalled() {
 		return &CommandResult{
@@ -65,7 +65,7 @@ func (w *WebSocketAgent) suricataCheckUpdate(args map[string]interface{}) *Comma
 	cmd := exec.Command("apt-cache", "policy", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] Failed to check Suricata updates: %v", err)
+		logger.Error("Failed to check Suricata updates: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to query package manager: %v", err),
@@ -76,7 +76,7 @@ func (w *WebSocketAgent) suricataCheckUpdate(args map[string]interface{}) *Comma
 	availableVersion := parseAvailableVersion(string(output))
 	updateAvailable := currentVersion != availableVersion && availableVersion != "unknown"
 
-	log.Printf("[INFO] Suricata version check: current=%s, available=%s, update_available=%v",
+	logger.Info("Suricata version check: current=%s, available=%s, update_available=%v",
 		currentVersion, availableVersion, updateAvailable)
 
 	return &CommandResult{
@@ -92,7 +92,7 @@ func (w *WebSocketAgent) suricataCheckUpdate(args map[string]interface{}) *Comma
 
 // suricataUpdate updates Suricata to the latest available version
 func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Starting update")
+	logger.Info("Suricata: Starting update")
 
 	if !isSuricataInstalled() {
 		return &CommandResult{
@@ -117,10 +117,10 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 	}
 
 	// Update package cache first
-	log.Printf("[INFO] Updating package cache")
+	logger.Info("Updating package cache")
 	cmd := exec.Command("sudo", "apt-get", "update") // #nosec G204
 	if output, err := cmd.CombinedOutput(); err != nil {
-		log.Printf("[ERROR] Failed to update package cache: %v, output: %s", err, string(output))
+		logger.Error("Failed to update package cache: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to update package cache: %v", err),
@@ -129,11 +129,11 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 	}
 
 	// Upgrade Suricata package
-	log.Printf("[INFO] Upgrading Suricata package")
+	logger.Info("Upgrading Suricata package")
 	cmd = exec.Command("sudo", "apt-get", "install", "--only-upgrade", "-y", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] Failed to upgrade Suricata: %v, output: %s", err, string(output))
+		logger.Error("Failed to upgrade Suricata: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to upgrade Suricata: %v", err),
@@ -144,7 +144,7 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 	// Get new version
 	newVersion := getSuricataVersion()
 
-	log.Printf("[SUCCESS] Suricata updated to version %s", newVersion)
+	logger.Info("Suricata updated to version %s", newVersion)
 
 	return &CommandResult{
 		Success: true,
@@ -158,7 +158,7 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 
 // suricataCheckRulesetUpdate checks if ruleset update is available
 func (w *WebSocketAgent) suricataCheckRulesetUpdate(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Checking for ruleset updates")
+	logger.Info("Suricata: Checking for ruleset updates")
 
 	if !isSuricataInstalled() {
 		return &CommandResult{
@@ -190,7 +190,7 @@ func (w *WebSocketAgent) suricataCheckRulesetUpdate(args map[string]interface{})
 	cmd := exec.Command("sudo", "suricata-update", "list-sources") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] Failed to check ruleset sources: %v", err)
+		logger.Error("Failed to check ruleset sources: %v", err)
 	}
 
 	// Check if update is available based on rules file age
@@ -204,13 +204,13 @@ func (w *WebSocketAgent) suricataCheckRulesetUpdate(args map[string]interface{})
 		// Only mark update as available if rules are OLDER than 24h
 		// This prevents false positives immediately after an update
 		updateAvailable = rulesAge > 24*time.Hour
-		log.Printf("[DEBUG] Rules file age: %.1f hours (threshold: 24h)", rulesAge.Hours())
+		logger.Debug("Rules file age: %.1f hours (threshold: 24h)", rulesAge.Hours())
 	} else {
-		log.Printf("[DEBUG] Rules file not found: %s", rulesFile)
+		logger.Debug("Rules file not found: %s", rulesFile)
 		updateAvailable = true // If rules don't exist, update is definitely needed
 	}
 
-	log.Printf("[INFO] Ruleset check: current=%s, rules_age=%.1fh, update_available=%v",
+	logger.Info("Ruleset check: current=%s, rules_age=%.1fh, update_available=%v",
 		currentVersion, rulesAge.Hours(), updateAvailable)
 
 	return &CommandResult{
@@ -226,7 +226,7 @@ func (w *WebSocketAgent) suricataCheckRulesetUpdate(args map[string]interface{})
 
 // suricataUpdateRules updates Suricata rulesets (ET Open, ET Pro, etc.)
 func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Suricata: Updating rulesets")
+	logger.Info("Suricata: Updating rulesets")
 
 	if !isSuricataInstalled() {
 		return &CommandResult{
@@ -258,15 +258,15 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 	var oldTimestamp time.Time
 	if info, err := os.Stat(rulesFile); err == nil {
 		oldTimestamp = info.ModTime()
-		log.Printf("[DEBUG] Rules file timestamp before update: %s", oldTimestamp.Format(time.RFC3339))
+		logger.Debug("Rules file timestamp before update: %s", oldTimestamp.Format(time.RFC3339))
 	}
 
 	// Run suricata-update with explicit 'update' subcommand to fetch latest rulesets
-	log.Printf("[INFO] Running suricata-update update")
+	logger.Info("Running suricata-update update")
 	cmd := exec.Command("sudo", "suricata-update", "update") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] Failed to update rulesets: %v, output: %s", err, string(output))
+		logger.Error("Failed to update rulesets: %v, output: %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to update rulesets: %v", err),
@@ -280,7 +280,7 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 	if info, err := os.Stat(rulesFile); err == nil {
 		newTimestamp = info.ModTime()
 		updated = newTimestamp.After(oldTimestamp)
-		log.Printf("[DEBUG] Rules file timestamp after update: %s (updated: %v)", newTimestamp.Format(time.RFC3339), updated)
+		logger.Debug("Rules file timestamp after update: %s (updated: %v)", newTimestamp.Format(time.RFC3339), updated)
 	}
 
 	// Parse output to get ruleset info
@@ -291,19 +291,19 @@ func (w *WebSocketAgent) suricataUpdateRules(args map[string]interface{}) *Comma
 
 	// Reload rules in running Suricata instance
 	if isSuricataRunning() {
-		log.Printf("[INFO] Reloading Suricata rules after update")
+		logger.Info("Reloading Suricata rules after update")
 		cmd = exec.Command("sudo", "killall", "-USR2", "suricata") // #nosec G204
 		if reloadOutput, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("[WARN] Failed to reload rules: %v, output: %s", err, string(reloadOutput))
+			logger.Warning("Failed to reload rules: %v, output: %s", err, string(reloadOutput))
 		}
 	}
 
 	successMsg := fmt.Sprintf("Rulesets updated: %s → %s", oldVersion, newVersion)
 	if !updated {
 		successMsg = fmt.Sprintf("Rulesets checked (no changes): %s", newVersion)
-		log.Printf("[INFO] %s", successMsg)
+		logger.Info("%s", successMsg)
 	} else {
-		log.Printf("[SUCCESS] %s", successMsg)
+		logger.Info("%s", successMsg)
 	}
 
 	return &CommandResult{

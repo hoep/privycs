@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"log"
 	"os"
 	"os/exec"
 	"regexp"
@@ -10,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -48,7 +49,7 @@ func isSuricataInstalled() bool {
 		cmd := exec.Command("which", "suricata")
 		err := cmd.Run()
 		suricataInstalled = err == nil
-		log.Printf("[INFO] Suricata installation check: installed=%v", suricataInstalled)
+		logger.Info("Suricata installation check: installed=%v", suricataInstalled)
 	})
 	return suricataInstalled
 }
@@ -125,7 +126,7 @@ func getRulesetVersion() string {
 	// Check if rules directory exists
 	rulesDir := "/var/lib/suricata/rules"
 	if _, err := os.Stat(rulesDir); os.IsNotExist(err) {
-		log.Printf("[DEBUG] getRulesetVersion: rules directory not found, returning 'not-installed'")
+		logger.Debug("getRulesetVersion: rules directory not found, returning 'not-installed'")
 		return "not-installed"
 	}
 
@@ -141,7 +142,7 @@ func getRulesetVersion() string {
 					parts := strings.Split(line, ":")
 					if len(parts) > 1 {
 						version := strings.TrimSpace(parts[1])
-						log.Printf("[DEBUG] getRulesetVersion: found version in cache: %s", version)
+						logger.Debug("getRulesetVersion: found version in cache: %s", version)
 						return version
 					}
 				}
@@ -154,13 +155,13 @@ func getRulesetVersion() string {
 	if info, err := os.Stat(rulesFile); err == nil {
 		// Use modification date as version
 		version := info.ModTime().Format("2006-01-02")
-		log.Printf("[DEBUG] getRulesetVersion: using file mtime as version: %s", version)
+		logger.Debug("getRulesetVersion: using file mtime as version: %s", version)
 		return version
 	} else {
-		log.Printf("[DEBUG] getRulesetVersion: failed to stat rules file: %v", err)
+		logger.Debug("getRulesetVersion: failed to stat rules file: %v", err)
 	}
 
-	log.Printf("[DEBUG] getRulesetVersion: all checks failed, returning 'unknown'")
+	logger.Debug("getRulesetVersion: all checks failed, returning 'unknown'")
 	return "unknown"
 }
 
@@ -190,14 +191,14 @@ func getSuricataMetrics() map[string]interface{} {
 	cmd := exec.Command("sudo", "suricatasc", "-c", "dump-counters") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[WARN] Failed to get Suricata metrics: %v", err)
+		logger.Warning("Failed to get Suricata metrics: %v", err)
 		return metrics
 	}
 
 	// Parse JSON output
 	var stats map[string]interface{}
 	if err := json.Unmarshal(output, &stats); err != nil {
-		log.Printf("[WARN] Failed to parse Suricata stats: %v", err)
+		logger.Warning("Failed to parse Suricata stats: %v", err)
 		return metrics
 	}
 

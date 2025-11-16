@@ -2,11 +2,11 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os/exec"
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -91,12 +91,12 @@ func setScenarioDefault(s string) string {
 func convertPermanentDuration(duration string, ip *string, decisionType, reason string) string {
 	isPermanent := (duration == "0")
 	if isPermanent {
-		log.Printf("[INFO] CrowdSec: Blocking %s PERMANENTLY (100 years) (type: %s, reason: %s)",
+		logger.Info("CrowdSec: Blocking %s PERMANENTLY (100 years) (type: %s, reason: %s)",
 			*ip, decisionType, reason)
 		return "876000h" // 100 years - effectively permanent
 	}
 
-	log.Printf("[INFO] CrowdSec: Blocking %s (type: %s, duration: %s, reason: %s)",
+	logger.Info("CrowdSec: Blocking %s (type: %s, duration: %s, reason: %s)",
 		*ip, decisionType, duration, reason)
 	return duration
 }
@@ -105,20 +105,20 @@ func convertPermanentDuration(duration string, ip *string, decisionType, reason 
 func buildBlockCommand(ipAddress, decisionType, duration, reason, scenario string) ([]string, error) {
 	// Validate cscli command
 	if err := security.ValidateCommand("cscli"); err != nil {
-		log.Printf("[ERROR] CrowdSec command validation failed: %v", err)
+		logger.Error("CrowdSec command validation failed: %v", err)
 		return nil, fmt.Errorf("command validation failed: %v", err)
 	}
 
 	// Validate sudo command
 	if err := security.ValidateCommand("sudo"); err != nil {
-		log.Printf("[ERROR] sudo command validation failed: %v", err)
+		logger.Error("sudo command validation failed: %v", err)
 		return nil, fmt.Errorf("sudo validation failed: %v", err)
 	}
 
 	// Validate IP/CIDR
 	isIP, isCIDR, err := security.ValidateIPOrCIDR(ipAddress)
 	if err != nil {
-		log.Printf("[ERROR] Invalid IP/CIDR %s: %v", ipAddress, err)
+		logger.Error("Invalid IP/CIDR %s: %v", ipAddress, err)
 		return nil, fmt.Errorf("invalid IP/CIDR: %v", err)
 	}
 
@@ -127,7 +127,7 @@ func buildBlockCommand(ipAddress, decisionType, duration, reason, scenario strin
 
 	// Validate all arguments
 	if err := security.ValidateArguments(cmdArgs); err != nil {
-		log.Printf("[ERROR] CrowdSec argument validation failed: %v", err)
+		logger.Error("CrowdSec argument validation failed: %v", err)
 		return nil, fmt.Errorf("argument validation failed: %v", err)
 	}
 
@@ -169,14 +169,14 @@ func executeBlockCommand(cmdArgs []string, ipAddress, decisionType, duration, re
 	cmd := exec.Command("sudo", cmdArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec block failed for %s: %v - %s", ipAddress, err, string(output))
+		logger.Error("CrowdSec block failed for %s: %v - %s", ipAddress, err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("cscli command failed: %v - %s", err, string(output)),
 		}
 	}
 
-	log.Printf("[SUCCESS] CrowdSec: %s blocked successfully", ipAddress)
+	logger.Info("CrowdSec: %s blocked successfully", ipAddress)
 
 	return &CommandResult{
 		Success: true,
@@ -201,7 +201,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 		}
 	}
 
-	log.Printf("[INFO] CrowdSec: Unblocking IP %s", ipAddress)
+	logger.Info("CrowdSec: Unblocking IP %s", ipAddress)
 
 	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
@@ -216,7 +216,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 
 	// Validate cscli command
 	if err := security.ValidateCommand("cscli"); err != nil {
-		log.Printf("[ERROR] CrowdSec command validation failed: %v", err)
+		logger.Error("CrowdSec command validation failed: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
@@ -225,7 +225,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 
 	// Validate IP address
 	if err := security.ValidateIPAddress(ipAddress); err != nil {
-		log.Printf("[ERROR] Invalid IP address %s: %v", ipAddress, err)
+		logger.Error("Invalid IP address %s: %v", ipAddress, err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("invalid IP address: %v", err),
@@ -234,7 +234,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 
 	// Validate sudo command
 	if err := security.ValidateCommand("sudo"); err != nil {
-		log.Printf("[ERROR] sudo command validation failed: %v", err)
+		logger.Error("sudo command validation failed: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("sudo validation failed: %v", err),
@@ -248,7 +248,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 
 	// Validate all arguments
 	if err := security.ValidateArguments(cmdArgs); err != nil {
-		log.Printf("[ERROR] CrowdSec argument validation failed: %v", err)
+		logger.Error("CrowdSec argument validation failed: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
@@ -262,7 +262,7 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 		// Check if error is "no decision found" - this is not a failure
 		if strings.Contains(string(output), "no decision found") ||
 			strings.Contains(string(output), "decision doesn't exist") {
-			log.Printf("[INFO] CrowdSec: No active decision found for IP %s", ipAddress)
+			logger.Info("CrowdSec: No active decision found for IP %s", ipAddress)
 			return &CommandResult{
 				Success: true,
 				Result: map[string]interface{}{
@@ -273,14 +273,14 @@ func (w *WebSocketAgent) crowdsecUnblockIP(args map[string]interface{}) *Command
 			}
 		}
 
-		log.Printf("[ERROR] CrowdSec unblock failed for IP %s: %v - %s", ipAddress, err, string(output))
+		logger.Error("CrowdSec unblock failed for IP %s: %v - %s", ipAddress, err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("cscli command failed: %v - %s", err, string(output)),
 		}
 	}
 
-	log.Printf("[SUCCESS] CrowdSec: IP %s unblocked successfully", ipAddress)
+	logger.Info("CrowdSec: IP %s unblocked successfully", ipAddress)
 
 	return &CommandResult{
 		Success: true,
@@ -398,7 +398,7 @@ func getCrowdSecBouncerMode() string {
 
 // crowdsecServiceStart starts the CrowdSec service
 func (w *WebSocketAgent) crowdsecServiceStart() *CommandResult {
-	log.Printf("[INFO] CrowdSec: Starting service")
+	logger.Info("CrowdSec: Starting service")
 
 	if !isCrowdSecInstalled() {
 		return &CommandResult{
@@ -411,14 +411,14 @@ func (w *WebSocketAgent) crowdsecServiceStart() *CommandResult {
 	cmd := exec.Command("sudo", "systemctl", "start", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec service start failed: %v - %s", err, string(output))
+		logger.Error("CrowdSec service start failed: %v - %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to start service: %v - %s", err, string(output)),
 		}
 	}
 
-	log.Printf("[SUCCESS] CrowdSec service started successfully")
+	logger.Info("CrowdSec service started successfully")
 
 	// Send immediate status update to gateway via WebSocket
 	w.sendCrowdSecStatusUpdate("start")
@@ -434,7 +434,7 @@ func (w *WebSocketAgent) crowdsecServiceStart() *CommandResult {
 
 // crowdsecServiceStop stops the CrowdSec service
 func (w *WebSocketAgent) crowdsecServiceStop() *CommandResult {
-	log.Printf("[INFO] CrowdSec: Stopping service")
+	logger.Info("CrowdSec: Stopping service")
 
 	if !isCrowdSecInstalled() {
 		return &CommandResult{
@@ -447,14 +447,14 @@ func (w *WebSocketAgent) crowdsecServiceStop() *CommandResult {
 	cmd := exec.Command("sudo", "systemctl", "stop", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec service stop failed: %v - %s", err, string(output))
+		logger.Error("CrowdSec service stop failed: %v - %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to stop service: %v - %s", err, string(output)),
 		}
 	}
 
-	log.Printf("[SUCCESS] CrowdSec service stopped successfully")
+	logger.Info("CrowdSec service stopped successfully")
 
 	// Send immediate status update to gateway via WebSocket
 	w.sendCrowdSecStatusUpdate("stop")
@@ -470,7 +470,7 @@ func (w *WebSocketAgent) crowdsecServiceStop() *CommandResult {
 
 // crowdsecServiceRestart restarts the CrowdSec service
 func (w *WebSocketAgent) crowdsecServiceRestart() *CommandResult {
-	log.Printf("[INFO] CrowdSec: Restarting service")
+	logger.Info("CrowdSec: Restarting service")
 
 	if !isCrowdSecInstalled() {
 		return &CommandResult{
@@ -483,14 +483,14 @@ func (w *WebSocketAgent) crowdsecServiceRestart() *CommandResult {
 	cmd := exec.Command("sudo", "systemctl", "restart", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec service restart failed: %v - %s", err, string(output))
+		logger.Error("CrowdSec service restart failed: %v - %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to restart service: %v - %s", err, string(output)),
 		}
 	}
 
-	log.Printf("[SUCCESS] CrowdSec service restarted successfully")
+	logger.Info("CrowdSec service restarted successfully")
 
 	// Send immediate status update to gateway via WebSocket
 	w.sendCrowdSecStatusUpdate("restart")
@@ -506,7 +506,7 @@ func (w *WebSocketAgent) crowdsecServiceRestart() *CommandResult {
 
 // crowdsecServiceEnable enables the CrowdSec service (start on boot)
 func (w *WebSocketAgent) crowdsecServiceEnable() *CommandResult {
-	log.Printf("[INFO] CrowdSec: Enabling service (start on boot)")
+	logger.Info("CrowdSec: Enabling service (start on boot)")
 
 	if !isCrowdSecInstalled() {
 		return &CommandResult{
@@ -519,14 +519,14 @@ func (w *WebSocketAgent) crowdsecServiceEnable() *CommandResult {
 	cmd := exec.Command("sudo", "systemctl", "enable", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec service enable failed: %v - %s", err, string(output))
+		logger.Error("CrowdSec service enable failed: %v - %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to enable service: %v - %s", err, string(output)),
 		}
 	}
 
-	log.Printf("[SUCCESS] CrowdSec service enabled successfully")
+	logger.Info("CrowdSec service enabled successfully")
 
 	return &CommandResult{
 		Success: true,
@@ -539,7 +539,7 @@ func (w *WebSocketAgent) crowdsecServiceEnable() *CommandResult {
 
 // crowdsecServiceDisable disables the CrowdSec service (do not start on boot)
 func (w *WebSocketAgent) crowdsecServiceDisable() *CommandResult {
-	log.Printf("[INFO] CrowdSec: Disabling service (do not start on boot)")
+	logger.Info("CrowdSec: Disabling service (do not start on boot)")
 
 	if !isCrowdSecInstalled() {
 		return &CommandResult{
@@ -552,14 +552,14 @@ func (w *WebSocketAgent) crowdsecServiceDisable() *CommandResult {
 	cmd := exec.Command("sudo", "systemctl", "disable", "crowdsec")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec service disable failed: %v - %s", err, string(output))
+		logger.Error("CrowdSec service disable failed: %v - %s", err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to disable service: %v - %s", err, string(output)),
 		}
 	}
 
-	log.Printf("[SUCCESS] CrowdSec service disabled successfully")
+	logger.Info("CrowdSec service disabled successfully")
 
 	return &CommandResult{
 		Success: true,
@@ -574,11 +574,11 @@ func (w *WebSocketAgent) crowdsecServiceDisable() *CommandResult {
 func (w *WebSocketAgent) handleCrowdSecServiceControl(msg GatewayMessage) {
 	action, ok := msg.Data["action"].(string)
 	if !ok {
-		log.Printf("[ERROR] CrowdSec service control: missing or invalid 'action' field")
+		logger.Error("CrowdSec service control: missing or invalid 'action' field")
 		return
 	}
 
-	log.Printf("[INFO] CrowdSec service control: received %s command", action)
+	logger.Info("CrowdSec service control: received %s command", action)
 
 	var result *CommandResult
 
@@ -594,7 +594,7 @@ func (w *WebSocketAgent) handleCrowdSecServiceControl(msg GatewayMessage) {
 	case "disable":
 		result = w.crowdsecServiceDisable()
 	default:
-		log.Printf("[ERROR] CrowdSec service control: unknown action '%s'", action)
+		logger.Error("CrowdSec service control: unknown action '%s'", action)
 		result = &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Unknown action: %s", action),
@@ -602,9 +602,9 @@ func (w *WebSocketAgent) handleCrowdSecServiceControl(msg GatewayMessage) {
 	}
 
 	// Send response back to gateway (optional - gateway doesn't wait for response)
-	log.Printf("[INFO] CrowdSec service control %s: success=%v", action, result.Success)
+	logger.Info("CrowdSec service control %s: success=%v", action, result.Success)
 	if !result.Success {
-		log.Printf("[ERROR] CrowdSec service control %s failed: %s", action, result.Error)
+		logger.Error("CrowdSec service control %s failed: %s", action, result.Error)
 	}
 }
 
@@ -612,7 +612,7 @@ func (w *WebSocketAgent) handleCrowdSecServiceControl(msg GatewayMessage) {
 func (w *WebSocketAgent) sendCrowdSecStatusUpdate(action string) {
 	serviceRunning := getCrowdSecServiceStatus()
 
-	log.Printf("[INFO] Sending CrowdSec status update to gateway: action=%s, service_running=%v", action, serviceRunning)
+	logger.Info("Sending CrowdSec status update to gateway: action=%s, service_running=%v", action, serviceRunning)
 
 	// Send WebSocket message to gateway with current status
 	msg := GatewayMessage{
@@ -627,9 +627,9 @@ func (w *WebSocketAgent) sendCrowdSecStatusUpdate(action string) {
 	}
 
 	if err := w.sendMessage(msg); err != nil {
-		log.Printf("[ERROR] Failed to send CrowdSec status update: %v", err)
+		logger.Error("Failed to send CrowdSec status update: %v", err)
 	} else {
-		log.Printf("[SUCCESS] CrowdSec status update sent to gateway")
+		logger.Info("CrowdSec status update sent to gateway")
 	}
 }
 
@@ -639,11 +639,11 @@ func (w *WebSocketAgent) sendCrowdSecStatusUpdate(action string) {
 
 // crowdsecDeploy installs and configures CrowdSec with ipset mode
 func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] CrowdSec: Starting deployment")
+	logger.Info("CrowdSec: Starting deployment")
 
 	// Check if CrowdSec is already installed
 	if isCrowdSecInstalled() {
-		log.Printf("[WARNING] CrowdSec is already installed")
+		logger.Warning("CrowdSec is already installed")
 		return &CommandResult{
 			Success: false,
 			Error:   "CrowdSec is already installed on this agent",
@@ -655,63 +655,63 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 	startService, _ := args["start_service"].(bool)
 
 	// Step 1: Add CrowdSec repository and install
-	log.Printf("[INFO] Step 1/5: Installing CrowdSec package")
+	logger.Info("Step 1/5: Installing CrowdSec package")
 	if err := installCrowdSecPackage(); err != nil {
-		log.Printf("[ERROR] Failed to install CrowdSec package: %v", err)
+		logger.Error("Failed to install CrowdSec package: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to install CrowdSec package: %v", err),
 		}
 	}
-	log.Printf("[SUCCESS] CrowdSec package installed")
+	logger.Info("CrowdSec package installed")
 
 	// Step 2: Install firewall bouncer
-	log.Printf("[INFO] Step 2/5: Installing firewall bouncer")
+	logger.Info("Step 2/5: Installing firewall bouncer")
 	if err := installCrowdSecBouncer(); err != nil {
-		log.Printf("[ERROR] Failed to install firewall bouncer: %v", err)
+		logger.Error("Failed to install firewall bouncer: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to install firewall bouncer: %v", err),
 		}
 	}
-	log.Printf("[SUCCESS] Firewall bouncer installed")
+	logger.Info("Firewall bouncer installed")
 
 	// Step 3: Configure ipset mode if requested
 	if configureIPSet {
-		log.Printf("[INFO] Step 3/5: Configuring ipset mode")
+		logger.Info("Step 3/5: Configuring ipset mode")
 		if err := configureCrowdSecIPSetMode(); err != nil {
-			log.Printf("[ERROR] Failed to configure ipset mode: %v", err)
+			logger.Error("Failed to configure ipset mode: %v", err)
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("Failed to configure ipset mode: %v", err),
 			}
 		}
-		log.Printf("[SUCCESS] IPSet mode configured")
+		logger.Info("IPSet mode configured")
 	} else {
-		log.Printf("[INFO] Step 3/5: Skipping ipset configuration (not requested)")
+		logger.Info("Step 3/5: Skipping ipset configuration (not requested)")
 	}
 
 	// Step 4: Enable service on boot
-	log.Printf("[INFO] Step 4/5: Enabling CrowdSec service")
+	logger.Info("Step 4/5: Enabling CrowdSec service")
 	cmd := exec.Command("sudo", "systemctl", "enable", "crowdsec")
 	if output, err := cmd.CombinedOutput(); err != nil {
-		log.Printf("[WARNING] Failed to enable CrowdSec service: %v - %s", err, string(output))
+		logger.Warning("Failed to enable CrowdSec service: %v - %s", err, string(output))
 	} else {
-		log.Printf("[SUCCESS] CrowdSec service enabled")
+		logger.Info("CrowdSec service enabled")
 	}
 
 	// Step 5: Start service if requested
 	if startService {
-		log.Printf("[INFO] Step 5/5: Starting CrowdSec service")
+		logger.Info("Step 5/5: Starting CrowdSec service")
 		cmd := exec.Command("sudo", "systemctl", "start", "crowdsec")
 		if output, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("[ERROR] Failed to start CrowdSec service: %v - %s", err, string(output))
+			logger.Error("Failed to start CrowdSec service: %v - %s", err, string(output))
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("Failed to start CrowdSec service: %v - %s", err, string(output)),
 			}
 		}
-		log.Printf("[SUCCESS] CrowdSec service started")
+		logger.Info("CrowdSec service started")
 
 		// Wait a moment for service to initialize
 		time.Sleep(2 * time.Second)
@@ -719,10 +719,10 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 		// Ensure ipset infrastructure is created
 		w.ensureCrowdSecInfrastructure()
 	} else {
-		log.Printf("[INFO] Step 5/5: Skipping service start (not requested)")
+		logger.Info("Step 5/5: Skipping service start (not requested)")
 	}
 
-	log.Printf("[SUCCESS] CrowdSec deployment completed successfully")
+	logger.Info("CrowdSec deployment completed successfully")
 
 	// Send status update
 	w.sendCrowdSecStatusUpdate("deploy")
@@ -741,7 +741,7 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 func installCrowdSecPackage() error {
 	// Detect distribution
 	distro := detectDistribution()
-	log.Printf("[INFO] Detected distribution: %s", distro)
+	logger.Info("Detected distribution: %s", distro)
 
 	switch distro {
 	case "debian", "ubuntu":
@@ -854,7 +854,7 @@ func configureCrowdSecIPSetMode() error {
 		return fmt.Errorf("failed to verify ipset mode configuration: %v", err)
 	}
 
-	log.Printf("[DEBUG] Bouncer mode configuration: %s", strings.TrimSpace(string(output)))
+	logger.Debug("Bouncer mode configuration: %s", strings.TrimSpace(string(output)))
 
 	return nil
 }
@@ -865,7 +865,7 @@ func detectDistribution() string {
 	cmd := exec.Command("bash", "-c", "source /etc/os-release && echo $ID")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[WARNING] Failed to detect distribution: %v", err)
+		logger.Warning("Failed to detect distribution: %v", err)
 		return "unknown"
 	}
 
@@ -922,7 +922,7 @@ func getCrowdSecVersion() string {
 
 // crowdsecCheckUpdate checks for available CrowdSec updates
 func (w *WebSocketAgent) crowdsecCheckUpdate(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] CrowdSec: Checking for updates")
+	logger.Info("CrowdSec: Checking for updates")
 
 	if !isCrowdSecInstalled() {
 		return &CommandResult{
@@ -973,7 +973,7 @@ func (w *WebSocketAgent) crowdsecCheckUpdate(args map[string]interface{}) *Comma
 
 	updateAvailable = currentVersion != availableVersion && availableVersion != "unknown" && availableVersion != ""
 
-	log.Printf("[SUCCESS] CrowdSec version check completed (current=%s, available=%s, update_available=%v)",
+	logger.Info("CrowdSec version check completed (current=%s, available=%s, update_available=%v)",
 		currentVersion, availableVersion, updateAvailable)
 
 	return &CommandResult{
@@ -1040,7 +1040,7 @@ func parseAvailableVersionFromYum(output string) string {
 
 // crowdsecPerformUpdate performs CrowdSec package update
 func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] CrowdSec: Starting update")
+	logger.Info("CrowdSec: Starting update")
 
 	if !isCrowdSecInstalled() {
 		return &CommandResult{
@@ -1093,13 +1093,13 @@ func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *Com
 	// Restart CrowdSec service to apply update
 	cmd = exec.Command("sudo", "systemctl", "restart", "crowdsec")
 	if err := cmd.Run(); err != nil {
-		log.Printf("[WARN] Failed to restart CrowdSec service: %v", err)
+		logger.Warning("Failed to restart CrowdSec service: %v", err)
 	}
 
 	// Get new version
 	newVersion := getCrowdSecVersion()
 
-	log.Printf("[SUCCESS] CrowdSec updated successfully (new version: %s)", newVersion)
+	logger.Info("CrowdSec updated successfully (new version: %s)", newVersion)
 
 	return &CommandResult{
 		Success: true,

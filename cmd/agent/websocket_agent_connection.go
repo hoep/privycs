@@ -3,12 +3,12 @@ package main
 import (
 	"crypto/tls"
 	"fmt"
-	"log"
 	"net/url"
 	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/hoep/privycs/internal/version"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // connect establishes WebSocket connection to gateway
@@ -17,12 +17,12 @@ func (w *WebSocketAgent) connect() error {
 	w.connectMutex.Lock()
 	defer w.connectMutex.Unlock()
 
-	log.Printf("DEBUG: connect() STARTING - URL: %s", w.config.GatewayURL)
+	logger.Debug("connect() STARTING - URL: %s", w.config.GatewayURL)
 
 	// Parse URL
 	u, err := url.Parse(w.config.GatewayURL)
 	if err != nil {
-		log.Printf("DEBUG: connect() FAILED - invalid URL: %v", err)
+		logger.Debug("connect() FAILED - invalid URL: %v", err)
 		return fmt.Errorf("invalid gateway URL: %w", err)
 	}
 
@@ -43,39 +43,39 @@ func (w *WebSocketAgent) connect() error {
 		HandshakeTimeout: 45 * time.Second,
 	}
 
-	log.Printf("DEBUG: connect() - Dialing WebSocket...")
+	logger.Debug("connect() - Dialing WebSocket...")
 	// Connect to gateway
 	conn, _, err := dialer.Dial(u.String(), nil)
 	if err != nil {
-		log.Printf("DEBUG: connect() FAILED - Dial error: %v", err)
+		logger.Debug("connect() FAILED - Dial error: %v", err)
 		return fmt.Errorf("failed to connect to gateway: %w", err)
 	}
 
-	log.Printf("DEBUG: connect() - WebSocket connected, setting conn...")
+	logger.Debug("connect() - WebSocket connected, setting conn...")
 	w.mutex.Lock()
 	w.conn = conn
 	w.mutex.Unlock()
 
-	log.Println("DEBUG: connect() - Sending authentication...")
+	logger.Info("DEBUG: connect() - Sending authentication...")
 
 	// Send authentication
 	if err := w.authenticate(); err != nil {
-		log.Printf("DEBUG: connect() FAILED - Auth error: %v", err)
+		logger.Debug("connect() FAILED - Auth error: %v", err)
 		if err := conn.Close(); err != nil {
 			// Failed to close conn
 		}
 		return err
 	}
 
-	log.Println("DEBUG: connect() - Starting messageHandler goroutine...")
+	logger.Info("DEBUG: connect() - Starting messageHandler goroutine...")
 	// Start message handler
 	go w.messageHandler()
 
-	log.Println("DEBUG: connect() - Sending route discovery...")
+	logger.Info("DEBUG: connect() - Sending route discovery...")
 	// Send route discovery to Gateway (discover existing kernel routes)
 	go w.discoverAndSendRoutes()
 
-	log.Println("DEBUG: connect() COMPLETED successfully")
+	logger.Info("DEBUG: connect() COMPLETED successfully")
 	return nil
 }
 
@@ -98,9 +98,9 @@ func (w *WebSocketAgent) authenticate() error {
 
 // messageHandler handles incoming messages from gateway
 func (w *WebSocketAgent) messageHandler() {
-	log.Printf("DEBUG: messageHandler STARTED for connection")
+	logger.Debug("messageHandler STARTED for connection")
 	defer func() {
-		log.Println("DEBUG: messageHandler STOPPED - triggering reconnect")
+		logger.Info("DEBUG: messageHandler STOPPED - triggering reconnect")
 		w.reconnectCh <- true
 	}()
 
@@ -112,18 +112,18 @@ func (w *WebSocketAgent) messageHandler() {
 
 		// Check for nil connection to prevent panic
 		if conn == nil {
-			log.Printf("DEBUG: messageHandler EXIT - connection is nil")
+			logger.Debug("messageHandler EXIT - connection is nil")
 			return
 		}
 
 		var msg GatewayMessage
 		err := conn.ReadJSON(&msg)
 		if err != nil {
-			log.Printf("DEBUG: messageHandler EXIT - ReadJSON error: %v", err)
+			logger.Debug("messageHandler EXIT - ReadJSON error: %v", err)
 			return
 		}
 
-		log.Printf("DEBUG: messageHandler received message type: %s", msg.Type)
+		logger.Debug("messageHandler received message type: %s", msg.Type)
 
 		// Process message based on type
 		switch msg.Type {
@@ -169,8 +169,10 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleSuricataUpdateHomeNet(msg)
 		case "routing_sync":
 			w.handleRoutingSync(msg)
+		case "log_config_update":
+			w.handleLogConfigUpdate(msg)
 		default:
-			log.Printf("DEBUG: Unknown message type from gateway: %s", msg.Type)
+			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}
 	}
 }
@@ -200,7 +202,7 @@ func (w *WebSocketAgent) connectionManager() {
 	for {
 		select {
 		case <-w.reconnectCh:
-			log.Println("DEBUG: Connection lost, attempting to reconnect...")
+			logger.Info("DEBUG: Connection lost, attempting to reconnect...")
 
 			w.mutex.Lock()
 			// Fixed: Don't aggressively reset authenticated - let auth process handle it
@@ -215,10 +217,10 @@ func (w *WebSocketAgent) connectionManager() {
 
 			// Attempt to reconnect
 			if err := w.connect(); err != nil {
-				log.Printf("DEBUG: Reconnection failed: %v", err)
+				logger.Debug("Reconnection failed: %v", err)
 				// Don't send to channel - ticker will handle periodic retries
 			} else {
-				log.Println("DEBUG: Reconnection successful!")
+				logger.Info("DEBUG: Reconnection successful!")
 			}
 
 		case <-ticker.C:
@@ -229,13 +231,13 @@ func (w *WebSocketAgent) connectionManager() {
 			w.mutex.RUnlock()
 
 			if !connectionExists {
-				log.Println("DEBUG: Connection check: no connection object, attempting to reconnect...")
+				logger.Info("DEBUG: Connection check: no connection object, attempting to reconnect...")
 
 				// Attempt to reconnect
 				if err := w.connect(); err != nil {
-					log.Printf("DEBUG: Periodic reconnection failed: %v", err)
+					logger.Debug("Periodic reconnection failed: %v", err)
 				} else {
-					log.Println("DEBUG: Periodic reconnection successful!")
+					logger.Info("DEBUG: Periodic reconnection successful!")
 				}
 			}
 
@@ -251,20 +253,20 @@ func (w *WebSocketAgent) connectionManager() {
 
 // handleSuricataInstall handles Suricata installation request from gateway
 func (w *WebSocketAgent) handleSuricataInstall(msg GatewayMessage) {
-	log.Printf("[INFO] Received Suricata installation request from gateway")
+	logger.Info("Received Suricata installation request from gateway")
 
 	// Call the existing suricataInstall function with msg.Data
 	result := w.suricataInstall(msg.Data)
 
 	if !result.Success {
-		log.Printf("[ERROR] Suricata installation failed: %s", result.Error)
+		logger.Error("Suricata installation failed: %s", result.Error)
 	}
 }
 
 // handleSuricataServiceControl handles Suricata service control (start/stop/restart)
 func (w *WebSocketAgent) handleSuricataServiceControl(msg GatewayMessage) {
 	action := msg.Type // "suricata_start", "suricata_stop", "suricata_restart"
-	log.Printf("[INFO] Received Suricata service control request: %s", action)
+	logger.Info("Received Suricata service control request: %s", action)
 
 	var result *CommandResult
 	switch action {
@@ -277,65 +279,65 @@ func (w *WebSocketAgent) handleSuricataServiceControl(msg GatewayMessage) {
 	}
 
 	if result != nil && !result.Success {
-		log.Printf("[ERROR] Suricata service control (%s) failed: %s", action, result.Error)
+		logger.Error("Suricata service control (%s) failed: %s", action, result.Error)
 	}
 }
 
 // handleSuricataGetStatus handles Suricata status query
 func (w *WebSocketAgent) handleSuricataGetStatus(msg GatewayMessage) {
-	log.Printf("[INFO] Received Suricata status query from gateway")
+	logger.Info("Received Suricata status query from gateway")
 
 	result := w.suricataGetStatus(msg.Data)
 
 	if !result.Success {
-		log.Printf("[ERROR] Suricata status query failed: %s", result.Error)
+		logger.Error("Suricata status query failed: %s", result.Error)
 	}
 }
 
 // handleSuricataGetAlerts handles Suricata alerts query
 func (w *WebSocketAgent) handleSuricataGetAlerts(msg GatewayMessage) {
-	log.Printf("[INFO] Received Suricata alerts query from gateway")
+	logger.Info("Received Suricata alerts query from gateway")
 
 	result := w.suricataGetAlerts(msg.Data)
 
 	if !result.Success {
-		log.Printf("[ERROR] Suricata alerts query failed: %s", result.Error)
+		logger.Error("Suricata alerts query failed: %s", result.Error)
 	}
 }
 
 // handleSuricataReloadRules handles Suricata rules reload
 func (w *WebSocketAgent) handleSuricataReloadRules(msg GatewayMessage) {
-	log.Printf("[INFO] Received Suricata reload rules request from gateway")
+	logger.Info("Received Suricata reload rules request from gateway")
 
 	result := w.suricataReloadRules(msg.Data)
 
 	if !result.Success {
-		log.Printf("[ERROR] Suricata reload rules failed: %s", result.Error)
+		logger.Error("Suricata reload rules failed: %s", result.Error)
 	}
 }
 
 // handleSuricataConfigUpdate handles Suricata configuration update
 func (w *WebSocketAgent) handleSuricataConfigUpdate(msg GatewayMessage) {
-	log.Printf("[INFO] Received Suricata config update from gateway")
+	logger.Info("Received Suricata config update from gateway")
 
 	// Extract config map from message data
 	configData, ok := msg.Data["config"].(map[string]interface{})
 	if !ok || configData == nil {
-		log.Printf("[ERROR] Missing or invalid config data in message")
+		logger.Error("Missing or invalid config data in message")
 		w.sendConfigUpdateResponse(msg.RequestID, false, "Missing or invalid config data")
 		return
 	}
 
-	log.Printf("[INFO] Updating Suricata configuration with %d settings", len(configData))
+	logger.Info("Updating Suricata configuration with %d settings", len(configData))
 
 	// Call the updateSuricataConfig function from suricata_config_manager.go
 	if err := updateSuricataConfig(configData); err != nil {
-		log.Printf("[ERROR] Failed to update Suricata config: %v", err)
+		logger.Error("Failed to update Suricata config: %v", err)
 		w.sendConfigUpdateResponse(msg.RequestID, false, fmt.Sprintf("Failed to update config: %v", err))
 		return
 	}
 
-	log.Printf("[SUCCESS] Suricata configuration updated successfully")
+	logger.Info("Suricata configuration updated successfully")
 	w.sendConfigUpdateResponse(msg.RequestID, true, "Suricata configuration updated and reloaded successfully")
 }
 
@@ -351,34 +353,34 @@ func (w *WebSocketAgent) sendConfigUpdateResponse(requestID string, success bool
 	}
 
 	if err := w.sendMessage(response); err != nil {
-		log.Printf("[ERROR] Failed to send config update response to gateway: %v", err)
+		logger.Error("Failed to send config update response to gateway: %v", err)
 	} else {
-		log.Printf("[DEBUG] Config update response sent to gateway: success=%v", success)
+		logger.Debug("Config update response sent to gateway: success=%v", success)
 	}
 }
 
 // handleSuricataUpdateHomeNet handles HOME_NET configuration update
 func (w *WebSocketAgent) handleSuricataUpdateHomeNet(msg GatewayMessage) {
-	log.Printf("[INFO] Received Suricata HOME_NET update request from gateway")
+	logger.Info("Received Suricata HOME_NET update request from gateway")
 
 	// Extract home_net from message data
 	homeNet, ok := msg.Data["home_net"].(string)
 	if !ok || homeNet == "" {
-		log.Printf("[ERROR] Missing or invalid home_net value in message")
+		logger.Error("Missing or invalid home_net value in message")
 		w.sendHomeNetUpdateResponse(msg.RequestID, false, "Missing or invalid home_net value")
 		return
 	}
 
-	log.Printf("[INFO] Updating HOME_NET to: %s", homeNet)
+	logger.Info("Updating HOME_NET to: %s", homeNet)
 
 	// Call the updateSuricataHomeNet function from suricata_config_manager.go
 	if err := updateSuricataHomeNet(homeNet); err != nil {
-		log.Printf("[ERROR] Failed to update HOME_NET: %v", err)
+		logger.Error("Failed to update HOME_NET: %v", err)
 		w.sendHomeNetUpdateResponse(msg.RequestID, false, fmt.Sprintf("Failed to update HOME_NET: %v", err))
 		return
 	}
 
-	log.Printf("[SUCCESS] HOME_NET updated successfully")
+	logger.Info("HOME_NET updated successfully")
 	w.sendHomeNetUpdateResponse(msg.RequestID, true, "HOME_NET updated and Suricata reloaded successfully")
 }
 
@@ -394,8 +396,8 @@ func (w *WebSocketAgent) sendHomeNetUpdateResponse(requestID string, success boo
 	}
 
 	if err := w.sendMessage(response); err != nil {
-		log.Printf("[ERROR] Failed to send HOME_NET update response to gateway: %v", err)
+		logger.Error("Failed to send HOME_NET update response to gateway: %v", err)
 	} else {
-		log.Printf("[DEBUG] HOME_NET update response sent to gateway: success=%v", success)
+		logger.Debug("HOME_NET update response sent to gateway: success=%v", success)
 	}
 }

@@ -135,26 +135,58 @@ func GetGlobalLevel() LogLevel {
 	return INFO
 }
 
-// Global logging functions
+// Global logging functions - now use structured logger if available
 func Debug(format string, args ...interface{}) {
+	// Use structured logger if available
+	structuredLogger := GetGlobalLogger()
+	if structuredLogger != nil {
+		structuredLogger.Debug(format, args...)
+		return
+	}
+
+	// Fallback to simple logger
 	if globalLogger != nil {
 		globalLogger.Debug(format, args...)
 	}
 }
 
 func Info(format string, args ...interface{}) {
+	// Use structured logger if available
+	structuredLogger := GetGlobalLogger()
+	if structuredLogger != nil {
+		structuredLogger.Info(format, args...)
+		return
+	}
+
+	// Fallback to simple logger
 	if globalLogger != nil {
 		globalLogger.Info(format, args...)
 	}
 }
 
 func Warning(format string, args ...interface{}) {
+	// Use structured logger if available
+	structuredLogger := GetGlobalLogger()
+	if structuredLogger != nil {
+		structuredLogger.Warning(format, args...)
+		return
+	}
+
+	// Fallback to simple logger
 	if globalLogger != nil {
 		globalLogger.Warning(format, args...)
 	}
 }
 
 func Error(format string, args ...interface{}) {
+	// Use structured logger if available
+	structuredLogger := GetGlobalLogger()
+	if structuredLogger != nil {
+		structuredLogger.Error(format, args...)
+		return
+	}
+
+	// Fallback to simple logger
 	if globalLogger != nil {
 		globalLogger.Error(format, args...)
 	}

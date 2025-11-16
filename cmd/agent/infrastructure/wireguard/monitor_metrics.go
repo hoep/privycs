@@ -2,21 +2,22 @@ package wireguard
 
 import (
 	"fmt"
-	"log"
 	"os/exec"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // collectMetrics collects current WireGuard metrics
 func (m *WireGuardMonitor) collectMetrics() error {
-	log.Printf("[DEBUG] agent: collectMetrics() starting")
+	logger.Debug("agent: collectMetrics() starting")
 	interfaces, err := m.getActiveInterfaces()
 	if err != nil {
 		return fmt.Errorf("failed to get active interfaces: %w", err)
 	}
-	log.Printf("[DEBUG] agent: Got %d active interfaces", len(interfaces))
+	logger.Debug("agent: Got %d active interfaces", len(interfaces))
 
 	// Build current active interfaces set
 	currentInterfaces := make(map[string]bool)
@@ -25,20 +26,20 @@ func (m *WireGuardMonitor) collectMetrics() error {
 	}
 
 	// Detect interface state changes
-	log.Printf("[DEBUG] agent: Acquiring lock for state detection")
+	logger.Debug("agent: Acquiring lock for state detection")
 	m.mu.Lock()
-	log.Printf("[DEBUG] agent: Lock acquired")
+	logger.Debug("agent: Lock acquired")
 
 	// Check for new interfaces (interface_up events)
 	for iface := range currentInterfaces {
 		if !m.lastSeenInterfaces[iface] {
 			// Interface came up
-			log.Printf("[INFO] agent: Interface %s came UP - notifying gateway", iface)
+			logger.Info("agent: Interface %s came UP - notifying gateway", iface)
 			m.mu.Unlock() // Unlock before sending message
-			log.Printf("[DEBUG] agent: Lock released before sending UP message")
+			logger.Debug("agent: Lock released before sending UP message")
 			m.sendInterfaceStateChange(iface, "up")
 			m.mu.Lock() // Re-lock
-			log.Printf("[DEBUG] agent: Lock re-acquired after sending UP message")
+			logger.Debug("agent: Lock re-acquired after sending UP message")
 		}
 	}
 
@@ -46,26 +47,26 @@ func (m *WireGuardMonitor) collectMetrics() error {
 	for iface := range m.lastSeenInterfaces {
 		if !currentInterfaces[iface] {
 			// Interface went down
-			log.Printf("[INFO] agent: Interface %s went DOWN - notifying gateway", iface)
+			logger.Info("agent: Interface %s went DOWN - notifying gateway", iface)
 			m.mu.Unlock() // Unlock before sending message
-			log.Printf("[DEBUG] agent: Lock released before sending DOWN message")
+			logger.Debug("agent: Lock released before sending DOWN message")
 			m.sendInterfaceStateChange(iface, "down")
 			m.mu.Lock() // Re-lock
-			log.Printf("[DEBUG] agent: Lock re-acquired after sending DOWN message")
+			logger.Debug("agent: Lock re-acquired after sending DOWN message")
 		}
 	}
 
 	// Update last seen interfaces
 	m.lastSeenInterfaces = currentInterfaces
 	m.mu.Unlock()
-	log.Printf("[DEBUG] agent: collectMetrics() completed")
+	logger.Debug("agent: collectMetrics() completed")
 
 	// Collect metrics for active interfaces
 	for _, iface := range interfaces {
 		// Get runtime stats from wg show
 		stats, err := m.getInterfaceStats(iface)
 		if err != nil {
-			// log.Printf("Error getting stats for %s: %v", iface, err)
+			// logger.Error("getting stats for %s: %v", iface, err)
 			continue
 		}
 
@@ -74,12 +75,12 @@ func (m *WireGuardMonitor) collectMetrics() error {
 
 		// Measure latency to connected peers
 		if err := m.measurePeerLatency(iface); err != nil {
-			// log.Printf("Error measuring latency for %s: %v", iface, err)
+			// logger.Error("measuring latency for %s: %v", iface, err)
 		}
 
 		// Store time series metrics
 		if err := m.storeMetrics(iface, stats); err != nil {
-			// log.Printf("Error storing metrics for %s: %v", iface, err)
+			// logger.Error("storing metrics for %s: %v", iface, err)
 		}
 	}
 
@@ -90,7 +91,7 @@ func (m *WireGuardMonitor) collectMetrics() error {
 func (m *WireGuardMonitor) sendInterfaceStateChange(interfaceName, state string) {
 	wsAgent := m.getWebSocketAgent()
 	if wsAgent == nil {
-		log.Printf("[WARN] agent: Cannot send interface state change - WebSocket agent not available")
+		logger.Warning("agent: Cannot send interface state change - WebSocket agent not available")
 		return
 	}
 
@@ -106,9 +107,9 @@ func (m *WireGuardMonitor) sendInterfaceStateChange(interfaceName, state string)
 	}
 
 	if err := wsAgent.SendMessage(message); err != nil {
-		log.Printf("[ERROR] agent: Failed to send interface state change for %s: %v", interfaceName, err)
+		logger.Error("agent: Failed to send interface state change for %s: %v", interfaceName, err)
 	} else {
-		log.Printf("[DEBUG] agent: Sent interface %s state change: %s", interfaceName, state)
+		logger.Debug("agent: Sent interface %s state change: %s", interfaceName, state)
 	}
 }
 
@@ -200,7 +201,7 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 	for _, interfaceName := range interfaces {
 		stats, err := m.getInterfaceStats(interfaceName)
 		if err != nil {
-			log.Printf("Error getting interface stats for %s: %v", interfaceName, err)
+			logger.Error("getting interface stats for %s: %v", interfaceName, err)
 			continue
 		}
 
@@ -235,7 +236,7 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 				// Send to gateway via WebSocket
 				if m.wsAgent != nil {
 					if err := m.wsAgent.SendMessage(trafficMessage); err != nil {
-						log.Printf("Error sending peer traffic metrics to gateway: %v", err)
+						logger.Error("sending peer traffic metrics to gateway: %v", err)
 					}
 				}
 			}

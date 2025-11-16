@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -61,13 +62,13 @@ func NewSecurityMetricsCollector(
 
 // Start begins periodic metrics collection
 func (c *SecurityMetricsCollector) Start(ctx context.Context) {
-	log.Printf("[INFO] Starting security metrics collector (interval: %ds)", c.collectionIntervalSec)
+	logger.Info("Starting security metrics collector (interval: %ds)", c.collectionIntervalSec)
 
 	// Check which security tools are installed
 	c.checkInstalledTools()
 
 	if !c.crowdsecEnabled && !c.suricataEnabled {
-		log.Printf("[INFO] No security tools installed, skipping metrics collection")
+		logger.Info("No security tools installed, skipping metrics collection")
 		return
 	}
 
@@ -84,7 +85,7 @@ func (c *SecurityMetricsCollector) Start(ctx context.Context) {
 		c.tickerMutex.Unlock()
 	}()
 
-	log.Printf("[INFO] Security metrics ticker loop ENTERED - will collect every %ds", c.collectionIntervalSec)
+	logger.Info("Security metrics ticker loop ENTERED - will collect every %ds", c.collectionIntervalSec)
 
 	// Collect immediately on start
 	c.collectAndSendMetrics()
@@ -92,10 +93,10 @@ func (c *SecurityMetricsCollector) Start(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
-			log.Printf("[INFO] Security metrics collector stopped (context cancelled)")
+			logger.Info("Security metrics collector stopped (context cancelled)")
 			return
 		case <-tickerChan:
-			log.Printf("[INFO] Security metrics ticker FIRED")
+			logger.Info("Security metrics ticker FIRED")
 			c.collectAndSendMetrics()
 		}
 	}
@@ -104,7 +105,7 @@ func (c *SecurityMetricsCollector) Start(ctx context.Context) {
 // UpdateInterval updates the collection interval dynamically
 func (c *SecurityMetricsCollector) UpdateInterval(intervalSec int) {
 	if intervalSec < 5 || intervalSec > 300 {
-		log.Printf("[WARNING] Invalid security metrics interval %d seconds (must be 5-300), ignoring", intervalSec)
+		logger.Warning("Invalid security metrics interval %d seconds (must be 5-300), ignoring", intervalSec)
 		return
 	}
 
@@ -113,7 +114,7 @@ func (c *SecurityMetricsCollector) UpdateInterval(intervalSec int) {
 
 	// Check if interval actually changed
 	if c.collectionIntervalSec == intervalSec {
-		log.Printf("[DEBUG] Security metrics interval unchanged (%ds), skipping ticker reset", intervalSec)
+		logger.Debug("Security metrics interval unchanged (%ds), skipping ticker reset", intervalSec)
 		return
 	}
 
@@ -126,7 +127,7 @@ func (c *SecurityMetricsCollector) UpdateInterval(intervalSec int) {
 	if c.ticker != nil {
 		c.ticker.Stop()
 		c.ticker = time.NewTicker(time.Duration(intervalSec) * time.Second)
-		log.Printf("[INFO] Security metrics collection interval updated: %ds -> %ds (requires restart for ticker to work)", oldInterval, intervalSec)
+		logger.Info("Security metrics collection interval updated: %ds -> %ds (requires restart for ticker to work)", oldInterval, intervalSec)
 	}
 }
 
@@ -135,7 +136,7 @@ func (c *SecurityMetricsCollector) UpdateInterval(intervalSec int) {
 // ============================================================================
 
 func (c *SecurityMetricsCollector) collectAndSendMetrics() {
-	log.Printf("[INFO] Security metrics collection cycle started (CrowdSec: %v, Suricata: %v)", c.crowdsecEnabled, c.suricataEnabled)
+	logger.Info("Security metrics collection cycle started (CrowdSec: %v, Suricata: %v)", c.crowdsecEnabled, c.suricataEnabled)
 
 	if c.crowdsecEnabled {
 		c.collectCrowdSecMetrics()
@@ -145,7 +146,7 @@ func (c *SecurityMetricsCollector) collectAndSendMetrics() {
 		c.collectSuricataMetrics()
 	}
 
-	log.Printf("[INFO] Security metrics collection cycle completed")
+	logger.Info("Security metrics collection cycle completed")
 }
 
 // ============================================================================
@@ -155,7 +156,7 @@ func (c *SecurityMetricsCollector) collectAndSendMetrics() {
 func (c *SecurityMetricsCollector) collectCrowdSecMetrics() {
 	metrics, err := c.fetchCrowdSecPrometheusMetrics()
 	if err != nil {
-		log.Printf("[ERROR] Failed to collect CrowdSec metrics: %v", err)
+		logger.Error("Failed to collect CrowdSec metrics: %v", err)
 		return
 	}
 
@@ -177,11 +178,11 @@ func (c *SecurityMetricsCollector) collectCrowdSecMetrics() {
 	}
 
 	if err := c.wsClient.SendMessage(message); err != nil {
-		log.Printf("[ERROR] Failed to send CrowdSec metrics to Gateway: %v", err)
+		logger.Error("Failed to send CrowdSec metrics to Gateway: %v", err)
 		return
 	}
 
-	log.Printf("[INFO] Sent CrowdSec metrics to Gateway")
+	logger.Info("Sent CrowdSec metrics to Gateway")
 }
 
 func (c *SecurityMetricsCollector) fetchCrowdSecPrometheusMetrics() (map[string]interface{}, error) {
@@ -261,14 +262,14 @@ func (c *SecurityMetricsCollector) addCrowdSecDecisionsCount(metrics map[string]
 	// Get active decisions count from cscli
 	count, err := c.getCrowdSecActiveDecisions()
 	if err != nil {
-		log.Printf("[WARNING] Failed to get CrowdSec decisions count: %v", err)
+		logger.Warning("Failed to get CrowdSec decisions count: %v", err)
 		// Set to 0 on error rather than skipping - we want consistent data
 		metrics["cs_active_decisions_total"] = 0
 		return
 	}
 
 	metrics["cs_active_decisions_total"] = count
-	log.Printf("[DEBUG] CrowdSec active decisions: %d", count)
+	logger.Debug("CrowdSec active decisions: %d", count)
 }
 
 // ============================================================================
@@ -278,7 +279,7 @@ func (c *SecurityMetricsCollector) addCrowdSecDecisionsCount(metrics map[string]
 func (c *SecurityMetricsCollector) collectSuricataMetrics() {
 	metrics, err := c.parseSuricataStatsLog()
 	if err != nil {
-		log.Printf("[ERROR] Failed to collect Suricata metrics: %v", err)
+		logger.Error("Failed to collect Suricata metrics: %v", err)
 		return
 	}
 
@@ -300,11 +301,11 @@ func (c *SecurityMetricsCollector) collectSuricataMetrics() {
 	}
 
 	if err := c.wsClient.SendMessage(message); err != nil {
-		log.Printf("[ERROR] Failed to send Suricata metrics to Gateway: %v", err)
+		logger.Error("Failed to send Suricata metrics to Gateway: %v", err)
 		return
 	}
 
-	log.Printf("[INFO] Sent Suricata metrics to Gateway")
+	logger.Info("Sent Suricata metrics to Gateway")
 }
 
 func (c *SecurityMetricsCollector) parseSuricataStatsLog() (map[string]interface{}, error) {
@@ -378,13 +379,13 @@ func (c *SecurityMetricsCollector) checkInstalledTools() {
 	// Check CrowdSec
 	if _, err := os.Stat("/usr/bin/cscli"); err == nil {
 		c.crowdsecEnabled = true
-		log.Printf("[INFO] CrowdSec detected, enabling metrics collection")
+		logger.Info("CrowdSec detected, enabling metrics collection")
 	}
 
 	// Check Suricata
 	if _, err := os.Stat(c.suricataStatsPath); err == nil {
 		c.suricataEnabled = true
-		log.Printf("[INFO] Suricata detected, enabling metrics collection")
+		logger.Info("Suricata detected, enabling metrics collection")
 	}
 }
 

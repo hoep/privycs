@@ -1,10 +1,10 @@
 package main
 
 import (
+	"github.com/hoep/privycs/pkg/logger"
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -17,14 +17,14 @@ import (
 func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
 	moduleName, ok := msg.Data["module_name"].(string)
 	if !ok {
-		log.Printf("[ERROR] Config applied message missing module_name field")
+		logger.Error("Config applied message missing module_name field")
 		return
 	}
 
 	// Extract applied_config from message
 	appliedConfigRaw, ok := msg.Data["applied_config"]
 	if !ok {
-		log.Printf("[ERROR] Config applied message missing applied_config field")
+		logger.Error("Config applied message missing applied_config field")
 		return
 	}
 
@@ -38,12 +38,12 @@ func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
 	case map[string]interface{}:
 		data, err := json.Marshal(v)
 		if err != nil {
-			log.Printf("[ERROR] Failed to marshal applied_config: %v", err)
+			logger.Error("Failed to marshal applied_config: %v", err)
 			return
 		}
 		appliedConfigJSON = data
 	default:
-		log.Printf("[ERROR] Unexpected applied_config type: %T", v)
+		logger.Error("Unexpected applied_config type: %T", v)
 		return
 	}
 
@@ -51,10 +51,10 @@ func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
 	switch moduleName {
 	case "firewall_config":
 		w.lastFirewallAppliedState = appliedConfigJSON
-		log.Printf("[SUCCESS] Baseline restored for firewall_config (%d bytes) - drift detection active", len(appliedConfigJSON))
+		logger.Info("Baseline restored for firewall_config (%d bytes) - drift detection active", len(appliedConfigJSON))
 	case "system_config":
 		// System config baseline restoration (if needed in future)
-		log.Printf("[INFO] Baseline received for system_config (%d bytes)", len(appliedConfigJSON))
+		logger.Info("Baseline received for system_config (%d bytes)", len(appliedConfigJSON))
 	case "security_metrics_config":
 		// Apply security metrics configuration from baseline
 		var metricsConfig struct {
@@ -62,13 +62,13 @@ func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
 			IntervalSec int  `json:"interval_sec"`
 		}
 		if err := json.Unmarshal(appliedConfigJSON, &metricsConfig); err != nil {
-			log.Printf("[ERROR] Failed to parse security metrics config baseline: %v", err)
+			logger.Error("Failed to parse security metrics config baseline: %v", err)
 		} else if metricsConfig.IntervalSec > 0 {
 			w.UpdateSecurityMetricsInterval(metricsConfig.IntervalSec)
-			log.Printf("[SUCCESS] Baseline restored for security_metrics_config: interval=%ds, enabled=%v", metricsConfig.IntervalSec, metricsConfig.Enabled)
+			logger.Info("Baseline restored for security_metrics_config: interval=%ds, enabled=%v", metricsConfig.IntervalSec, metricsConfig.Enabled)
 		}
 	default:
-		log.Printf("[INFO] Baseline received for module %s (%d bytes)", moduleName, len(appliedConfigJSON))
+		logger.Info("Baseline received for module %s (%d bytes)", moduleName, len(appliedConfigJSON))
 	}
 }
 
@@ -76,7 +76,7 @@ func (w *WebSocketAgent) handleConfigApplied(msg GatewayMessage) {
 func (w *WebSocketAgent) handleConfigUpdated(msg GatewayMessage) {
 	moduleName, ok := msg.Data["module_name"].(string)
 	if !ok {
-		log.Printf("[ERROR] Config update notification missing module_name field")
+		logger.Error("Config update notification missing module_name field")
 		return
 	}
 
@@ -84,12 +84,12 @@ func (w *WebSocketAgent) handleConfigUpdated(msg GatewayMessage) {
 	autoApply, _ := msg.Data["auto_apply"].(bool)
 	pendingID, _ := msg.Data["pending_id"].(string) // Two-Phase Commit tracking
 
-	log.Printf("[INFO] Received config update via WebSocket for module: %s (version: %.0f, auto_apply: %v, pending_id: %s)", moduleName, moduleVersion, autoApply, pendingID)
+	logger.Info("Received config update via WebSocket for module: %s (version: %.0f, auto_apply: %v, pending_id: %s)", moduleName, moduleVersion, autoApply, pendingID)
 
 	// Extract desired_state from WebSocket message
 	desiredStateRaw, ok := msg.Data["desired_state"]
 	if !ok {
-		log.Printf("[ERROR] Config update notification missing desired_state field")
+		logger.Error("Config update notification missing desired_state field")
 		return
 	}
 
@@ -104,18 +104,18 @@ func (w *WebSocketAgent) handleConfigUpdated(msg GatewayMessage) {
 		// Marshal the map to JSON
 		data, err := json.Marshal(v)
 		if err != nil {
-			log.Printf("[ERROR] Failed to marshal desired_state: %v", err)
+			logger.Error("Failed to marshal desired_state: %v", err)
 			return
 		}
 		desiredState = data
 	default:
-		log.Printf("[ERROR] Unexpected desired_state type: %T", v)
+		logger.Error("Unexpected desired_state type: %T", v)
 		return
 	}
 
 	// Apply config directly (no HTTP fetch needed - pure WebSocket communication)
 	if err := w.applyModuleConfig(moduleName, desiredState, pendingID); err != nil {
-		log.Printf("[ERROR] Failed to apply config for module %s: %v", moduleName, err)
+		logger.Error("Failed to apply config for module %s: %v", moduleName, err)
 	}
 }
 
@@ -123,7 +123,7 @@ func (w *WebSocketAgent) handleConfigUpdated(msg GatewayMessage) {
 func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.RawMessage, pendingID string) error {
 	startTime := time.Now()
 
-	log.Printf("[INFO] Applying configuration for module: %s (pending_id: %s)", moduleName, pendingID)
+	logger.Info("Applying configuration for module: %s (pending_id: %s)", moduleName, pendingID)
 
 	var err error
 	var changesApplied map[string]interface{}
@@ -137,7 +137,7 @@ func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.
 		changesApplied, err = w.applyFirewallConfig(desiredState)
 	case "endpoint":
 		// Endpoint config is handled via handleConfigUpdate
-		log.Printf("[INFO] Endpoint config handled separately")
+		logger.Info("Endpoint config handled separately")
 		return nil
 	default:
 		return fmt.Errorf("unknown module type: %s", moduleName)
@@ -155,7 +155,7 @@ func (w *WebSocketAgent) applyModuleConfig(moduleName string, desiredState json.
 	actualState := desiredState
 	if moduleName == "firewall_config" && w.lastFirewallAppliedState != nil {
 		actualState = w.lastFirewallAppliedState
-		log.Printf("[INFO] Using actual firewall state (%d bytes) for reporting", len(actualState))
+		logger.Info("Using actual firewall state (%d bytes) for reporting", len(actualState))
 	}
 
 	w.reportActualState(moduleName, actualState, "success", applyDuration, changesApplied, "", pendingID)
@@ -181,12 +181,12 @@ func (w *WebSocketAgent) applySecurityMetricsConfig(desiredState json.RawMessage
 	}
 
 	// Apply interval change
-	log.Printf("[INFO] Security metrics interval updated to %d seconds", metricsConfig.IntervalSec)
+	logger.Info("Security metrics interval updated to %d seconds", metricsConfig.IntervalSec)
 	w.UpdateSecurityMetricsInterval(metricsConfig.IntervalSec)
 	changesApplied["interval_sec"] = metricsConfig.IntervalSec
 	changesApplied["enabled"] = metricsConfig.Enabled
 
-	log.Printf("[SUCCESS] Security metrics configuration applied: enabled=%v, interval=%ds", metricsConfig.Enabled, metricsConfig.IntervalSec)
+	logger.Info("Security metrics configuration applied: enabled=%v, interval=%ds", metricsConfig.Enabled, metricsConfig.IntervalSec)
 
 	return changesApplied, nil
 }
@@ -213,18 +213,18 @@ func (w *WebSocketAgent) applySystemConfig(desiredState json.RawMessage) (map[st
 			errors = append(errors, fmt.Sprintf("sysctl: %v", err))
 		} else {
 			changesApplied["sysctl"] = sysctlChanges
-			log.Printf("[SUCCESS] Applied %d sysctl parameters", len(sysctlChanges))
+			logger.Info("Applied %d sysctl parameters", len(sysctlChanges))
 		}
 	}
 
 	// TODO: Apply packages (future implementation)
 	if len(systemConfig.Packages) > 0 {
-		log.Printf("[INFO] Package management not yet implemented (%d packages requested)", len(systemConfig.Packages))
+		logger.Info("Package management not yet implemented (%d packages requested)", len(systemConfig.Packages))
 	}
 
 	// TODO: Apply kernel modules (future implementation)
 	if len(systemConfig.KernelModules) > 0 {
-		log.Printf("[INFO] Kernel module management not yet implemented (%d modules requested)", len(systemConfig.KernelModules))
+		logger.Info("Kernel module management not yet implemented (%d modules requested)", len(systemConfig.KernelModules))
 	}
 
 	if len(errors) > 0 {
@@ -239,7 +239,7 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 	applied := make(map[string]string)
 	var errors []string
 
-	log.Printf("[INFO] Applying %d sysctl parameters", len(params))
+	logger.Info("Applying %d sysctl parameters", len(params))
 
 	// Apply each parameter via sysctl -w
 	for key, value := range params {
@@ -249,7 +249,7 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 		if err := security.ValidateCommand("sudo"); err != nil {
 			errMsg := fmt.Sprintf("%s: command validation failed: %v", key, err)
 			errors = append(errors, errMsg)
-			log.Printf("[ERROR] Failed to validate sudo command for sysctl %s: %v", key, err)
+			logger.Error("Failed to validate sudo command for sysctl %s: %v", key, err)
 			continue
 		}
 
@@ -258,7 +258,7 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 		if err := security.ValidateArguments(cmdArgs); err != nil {
 			errMsg := fmt.Sprintf("%s: argument validation failed: %v", key, err)
 			errors = append(errors, errMsg)
-			log.Printf("[ERROR] Failed to validate arguments for sysctl %s: %v", key, err)
+			logger.Error("Failed to validate arguments for sysctl %s: %v", key, err)
 			continue
 		}
 
@@ -268,12 +268,12 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 		if err != nil {
 			errMsg := fmt.Sprintf("%s: %v (output: %s)", key, err, string(output))
 			errors = append(errors, errMsg)
-			log.Printf("[ERROR] Failed to apply sysctl %s: %v", key, err)
+			logger.Error("Failed to apply sysctl %s: %v", key, err)
 			continue
 		}
 
 		applied[key] = valueStr
-		log.Printf("[SUCCESS] Applied sysctl parameter: %s = %s", key, valueStr)
+		logger.Info("Applied sysctl parameter: %s = %s", key, valueStr)
 	}
 
 	// Make parameters persistent
@@ -342,24 +342,24 @@ func (w *WebSocketAgent) makeSysctlPersistent(params map[string]string) error {
 	// Set correct permissions
 	chmodArgs := []string{"chmod", "0644", sysctlFile}
 	if err := security.ValidateArguments(chmodArgs); err != nil {
-		log.Printf("[WARNING] Argument validation failed for chmod: %v", err)
+		logger.Warning("Argument validation failed for chmod: %v", err)
 	} else {
 		cmd = exec.Command("sudo", chmodArgs...)
 		if output, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("[WARNING] Failed to set permissions on sysctl config: %v (output: %s)", err, string(output))
+			logger.Warning("Failed to set permissions on sysctl config: %v (output: %s)", err, string(output))
 		}
 	}
 
-	log.Printf("[SUCCESS] Sysctl parameters persisted to %s", sysctlFile)
+	logger.Info("Sysctl parameters persisted to %s", sysctlFile)
 
 	// Reload sysctl to verify persistence - use sudo
 	sysctlArgs := []string{"/sbin/sysctl", "-p", sysctlFile}
 	if err := security.ValidateArguments(sysctlArgs); err != nil {
-		log.Printf("[WARNING] Argument validation failed for sysctl reload: %v", err)
+		logger.Warning("Argument validation failed for sysctl reload: %v", err)
 	} else {
 		cmd = exec.Command("sudo", sysctlArgs...)
 		if output, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("[WARNING] Failed to reload sysctl config: %v (output: %s)", err, string(output))
+			logger.Warning("Failed to reload sysctl config: %v (output: %s)", err, string(output))
 			// Don't fail here - parameters are already applied
 		}
 	}
@@ -387,7 +387,7 @@ func (w *WebSocketAgent) reportActualState(moduleName string, actualState json.R
 	// Two-Phase Commit: include pending_id if present
 	if pendingID != "" {
 		payload["pending_id"] = pendingID
-		log.Printf("[INFO] Including pending_id %s in config_applied response", pendingID)
+		logger.Info("Including pending_id %s in config_applied response", pendingID)
 	}
 
 	// Send via WebSocket (using sendMessage to avoid concurrent write panic)
@@ -398,9 +398,9 @@ func (w *WebSocketAgent) reportActualState(moduleName string, actualState json.R
 	}
 
 	if err := w.sendMessage(msg); err != nil {
-		log.Printf("[ERROR] Failed to send actual state report via WebSocket: %v", err)
+		logger.Error("Failed to send actual state report via WebSocket: %v", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] Reported actual state to gateway via WebSocket - module: %s, status: %s, duration: %dms, pending_id: %s", moduleName, status, durationMS, pendingID)
+	logger.Info("Reported actual state to gateway via WebSocket - module: %s, status: %s, duration: %dms, pending_id: %s", moduleName, status, durationMS, pendingID)
 }

@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
-	"log"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // WSMetricsCollector collects metrics and sends them via WebSocket
@@ -42,12 +43,12 @@ func NewWSMetricsCollector(agentID, location string, wsAgent *WebSocketAgent, vp
 
 // Start starts the metrics collection with separate intervals for system and VPN metrics
 func (c *WSMetricsCollector) Start() {
-	log.Printf("[INFO] Starting WebSocket metrics collector for agent %s", c.agentID)
+	logger.Info("Starting WebSocket metrics collector for agent %s", c.agentID)
 
 	// Start System + Network metrics ticker using runtime config
 	systemInterval := c.wsAgent.GetMetricsCollectionInterval()
 	c.collectTicker = time.NewTicker(systemInterval)
-	log.Printf("[INFO] System metrics collection interval: %v", systemInterval)
+	logger.Info("System metrics collection interval: %v", systemInterval)
 
 	go func() {
 		for {
@@ -67,7 +68,7 @@ func (c *WSMetricsCollector) Start() {
 	// Read interval AFTER sleep to get updated value from system_config if received during startup
 	vpnInterval := c.wsAgent.GetWireguardMonitorInterval()
 	c.vpnTicker = time.NewTicker(vpnInterval)
-	log.Printf("[INFO] VPN metrics collection interval: %v (offset: 500ms)", vpnInterval)
+	logger.Info("VPN metrics collection interval: %v (offset: 500ms)", vpnInterval)
 
 	go func() {
 		for {
@@ -83,7 +84,7 @@ func (c *WSMetricsCollector) Start() {
 
 // Stop stops the metrics collection for both system and VPN metrics
 func (c *WSMetricsCollector) Stop() {
-	log.Println("[INFO] Stopping WebSocket metrics collector")
+	logger.Info("[INFO] Stopping WebSocket metrics collector")
 
 	// Stop system metrics ticker
 	close(c.stopCh)
@@ -101,10 +102,10 @@ func (c *WSMetricsCollector) Stop() {
 // collectAndSend collects system metrics and sends them to gateway
 func (c *WSMetricsCollector) collectAndSend() {
 	startTime := time.Now()
-	log.Printf("[DEBUG] collectAndSend() STARTED at %v", startTime)
+	logger.Debug("collectAndSend() STARTED at %v", startTime)
 	defer func() {
 		duration := time.Since(startTime)
-		log.Printf("[DEBUG] collectAndSend() COMPLETED - took %v", duration)
+		logger.Debug("collectAndSend() COMPLETED - took %v", duration)
 	}()
 
 	ctx := context.Background()
@@ -112,20 +113,20 @@ func (c *WSMetricsCollector) collectAndSend() {
 	// Collect system metrics
 	t1 := time.Now()
 	systemMetrics := c.collectSystemMetrics(ctx)
-	log.Printf("[DEBUG] collectSystemMetrics took %v", time.Since(t1))
+	logger.Debug("collectSystemMetrics took %v", time.Since(t1))
 
 	t2 := time.Now()
 	networkMetrics := c.collectNetworkMetrics(ctx)
-	log.Printf("[DEBUG] collectNetworkMetrics took %v", time.Since(t2))
+	logger.Debug("collectNetworkMetrics took %v", time.Since(t2))
 
 	// Use cached WireGuard data for efficiency
 	t3 := time.Now()
 	c.updateWireGuardCache()
-	log.Printf("[DEBUG] updateWireGuardCache took %v", time.Since(t3))
+	logger.Debug("updateWireGuardCache took %v", time.Since(t3))
 
 	t4 := time.Now()
 	vpnMetrics := c.collectVPNInterfaceMetricsFromCache(ctx)
-	log.Printf("[DEBUG] collectVPNInterfaceMetricsFromCache took %v", time.Since(t4))
+	logger.Debug("collectVPNInterfaceMetricsFromCache took %v", time.Since(t4))
 
 	// WebSocket collector handles system, network, and VPN interface metrics
 
@@ -273,10 +274,10 @@ func (c *WSMetricsCollector) collectAndSend() {
 // collectAndSendSystemMetrics collects and sends system + network metrics only
 func (c *WSMetricsCollector) collectAndSendSystemMetrics() {
 	startTime := time.Now()
-	log.Printf("[DEBUG] collectAndSendSystemMetrics() STARTED at %v", startTime)
+	logger.Debug("collectAndSendSystemMetrics() STARTED at %v", startTime)
 	defer func() {
 		duration := time.Since(startTime)
-		log.Printf("[DEBUG] collectAndSendSystemMetrics() COMPLETED - took %v", duration)
+		logger.Debug("collectAndSendSystemMetrics() COMPLETED - took %v", duration)
 	}()
 
 	ctx := context.Background()
@@ -353,10 +354,10 @@ func (c *WSMetricsCollector) collectAndSendSystemMetrics() {
 // collectAndSendVPNMetrics collects and sends VPN metrics only
 func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 	startTime := time.Now()
-	log.Printf("[DEBUG] collectAndSendVPNMetrics() STARTED at %v", startTime)
+	logger.Debug("collectAndSendVPNMetrics() STARTED at %v", startTime)
 	defer func() {
 		duration := time.Since(startTime)
-		log.Printf("[DEBUG] collectAndSendVPNMetrics() COMPLETED - took %v", duration)
+		logger.Debug("collectAndSendVPNMetrics() COMPLETED - took %v", duration)
 	}()
 
 	ctx := context.Background()
@@ -369,11 +370,11 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 
 	if len(vpnMetrics) == 0 {
 		// No VPN metrics to send
-		log.Printf("[DEBUG] collectAndSendVPNMetrics() - No VPN metrics collected, skipping send")
+		logger.Debug("collectAndSendVPNMetrics() - No VPN metrics collected, skipping send")
 		return
 	}
 
-	log.Printf("[DEBUG] collectAndSendVPNMetrics() - Collected %d VPN interface metrics", len(vpnMetrics))
+	logger.Debug("collectAndSendVPNMetrics() - Collected %d VPN interface metrics", len(vpnMetrics))
 
 	// Create consolidated metrics message for VPN only
 	consolidatedMetrics := map[string]interface{}{
@@ -457,14 +458,14 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 	}
 
 	// Send VPN metrics
-	log.Printf("[DEBUG] collectAndSendVPNMetrics() - Sending VPN metrics: connected_peers=%d, total_peers=%d", totalConnected, totalPeers)
+	logger.Debug("collectAndSendVPNMetrics() - Sending VPN metrics: connected_peers=%d, total_peers=%d", totalConnected, totalPeers)
 	c.wsAgent.SendMetrics(consolidatedMetrics)
 }
 
 // UpdateVPNInterval updates the VPN metrics collection interval at runtime
 // This is called when the Gateway sends updated wireguard_monitor_interval via WebSocket
 func (c *WSMetricsCollector) UpdateVPNInterval(newInterval time.Duration) {
-	log.Printf("[INFO] Updating VPN metrics interval to %v", newInterval)
+	logger.Info("Updating VPN metrics interval to %v", newInterval)
 
 	// Reset ticker with new interval (keeps same channel, so goroutine keeps working)
 	if c.vpnTicker != nil {
@@ -474,12 +475,12 @@ func (c *WSMetricsCollector) UpdateVPNInterval(newInterval time.Duration) {
 		c.vpnTicker = time.NewTicker(newInterval)
 	}
 
-	log.Printf("[SUCCESS] VPN metrics interval updated to %v", newInterval)
+	logger.Info("VPN metrics interval updated to %v", newInterval)
 }
 
 // UpdateSystemInterval updates the system metrics collection interval at runtime
 func (c *WSMetricsCollector) UpdateSystemInterval(newInterval time.Duration) {
-	log.Printf("[INFO] Updating System metrics interval to %v", newInterval)
+	logger.Info("Updating System metrics interval to %v", newInterval)
 
 	// Reset ticker with new interval (keeps same channel, so goroutine keeps working)
 	if c.collectTicker != nil {
@@ -489,5 +490,5 @@ func (c *WSMetricsCollector) UpdateSystemInterval(newInterval time.Duration) {
 		c.collectTicker = time.NewTicker(newInterval)
 	}
 
-	log.Printf("[SUCCESS] System metrics interval updated to %v", newInterval)
+	logger.Info("System metrics interval updated to %v", newInterval)
 }

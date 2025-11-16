@@ -1,24 +1,27 @@
 package main
 
 import (
-	"log"
+	"os"
 	"time"
 
 	"github.com/hoep/privycs/cmd/agent/infrastructure/vpn"
 	"github.com/hoep/privycs/cmd/agent/infrastructure/wireguard"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // initWebSocketAgent initializes the WebSocket agent for gateway connection
 func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 	config, err := loadPrivycsConfig()
 	if err != nil {
-		log.Fatalf("Cannot create WebSocket agent: failed to load config: %v", err)
+		logger.Error("Cannot create WebSocket agent: failed to load config: %v", err)
+		os.Exit(1)
 	}
 
 	// Use gateway URL from config - must be configured
 	gatewayURL := config.Agent.GatewayURL
 	if gatewayURL == "" {
-		log.Fatalf("Gateway URL not configured in privycs.json - agent.gateway_url is required")
+		logger.Error("Gateway URL not configured in privycs.json - agent.gateway_url is required")
+		os.Exit(1)
 	}
 
 	wsConfig := &GatewayClientConfig{
@@ -32,14 +35,14 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 	}
 
 	agent := NewWebSocketAgent(wsConfig)
-	log.Printf("WebSocket agent initialized for gateway: %s", wsConfig.GatewayURL)
+	logger.Info("WebSocket agent initialized for gateway: %s", wsConfig.GatewayURL)
 	return agent
 }
 
 // initWSMetricsCollector initializes the WebSocket metrics collector
 func initWSMetricsCollector(serverID, location string, wsAgent *WebSocketAgent, vpnManager *vpn.AgentVPNManager) *WSMetricsCollector {
 	collector := NewWSMetricsCollector(serverID, location, wsAgent, vpnManager)
-	log.Printf("WebSocket metrics collector initialized for agent %s", serverID)
+	logger.Info("WebSocket metrics collector initialized for agent %s", serverID)
 	return collector
 }
 
@@ -50,10 +53,10 @@ func initWireGuardMonitor(dbConnString, serverID string) *wireguard.WireGuardMon
 	interval := getMetricsCollectionInterval()
 	monitor, err := wireguard.NewWireGuardMonitor(serverID, interval)
 	if err != nil {
-		log.Printf("Warning: Failed to initialize WireGuard monitor: %v", err)
-		log.Printf("WireGuard configuration sync will not be available")
+		logger.Warning("Failed to initialize WireGuard monitor: %v", err)
+		logger.Warning("WireGuard configuration sync will not be available")
 		return nil
 	}
-	log.Printf("WireGuard configuration monitor initialized (WebSocket-only, %v interval)", interval)
+	logger.Info("WireGuard configuration monitor initialized (WebSocket-only, %v interval)", interval)
 	return monitor
 }

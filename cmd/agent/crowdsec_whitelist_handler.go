@@ -1,9 +1,9 @@
 package main
 
 import (
+	"github.com/hoep/privycs/pkg/logger"
 	"encoding/json"
 	"fmt"
-	"log"
 	"os/exec"
 	"strings"
 	"time"
@@ -58,7 +58,7 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 		return fmt.Errorf("failed to parse sync command: %w", err)
 	}
 
-	log.Printf("[WHITELIST_SYNC] Received sync command: syncID=%s, entries=%d",
+	logger.Debug("Received sync command: syncID=%s, entries=%d",
 		syncCmd.SyncID, len(syncCmd.Entries))
 
 	// Write parser file
@@ -78,14 +78,14 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 	// Verify parser file
 	parserLoaded, err := w.verifyWhitelistParser(parserName)
 	if err != nil {
-		log.Printf("[WHITELIST_SYNC_ERROR] Parser verification failed: %v", err)
+		logger.Error("Parser verification failed: %v", err)
 		// Continue anyway - parser file was written
 	}
 
 	// Reload CrowdSec service
 	crowdsecReloaded := true
 	if err := w.reloadCrowdSecService(); err != nil {
-		log.Printf("[WHITELIST_SYNC_WARN] CrowdSec reload failed: %v", err)
+		logger.Warning("CrowdSec reload failed: %v", err)
 		crowdsecReloaded = false
 		// Continue anyway - parser file is written
 	}
@@ -93,16 +93,16 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 	// Also sync to Suricata HOME_NET if Suricata is installed
 	suricataUpdated := false
 	if w.isSuricataInstalled() {
-		log.Printf("[WHITELIST_SYNC] Suricata detected - syncing to HOME_NET")
+		logger.Debug("Suricata detected - syncing to HOME_NET")
 		if err := w.syncWhitelistToSuricata(syncCmd.Entries); err != nil {
-			log.Printf("[WHITELIST_SYNC_WARN] Suricata HOME_NET sync failed: %v", err)
+			logger.Warning("Suricata HOME_NET sync failed: %v", err)
 			// Continue anyway - not critical
 		} else {
 			suricataUpdated = true
-			log.Printf("[WHITELIST_SYNC] Suricata HOME_NET updated successfully")
+			logger.Debug("Suricata HOME_NET updated successfully")
 		}
 	} else {
-		log.Printf("[WHITELIST_SYNC] Suricata not installed - skipping HOME_NET sync")
+		logger.Debug("Suricata not installed - skipping HOME_NET sync")
 	}
 
 	// Send success response
@@ -115,7 +115,7 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 		parserName:     parserName,
 	})
 
-	log.Printf("[WHITELIST_SYNC] Sync completed: syncID=%s, entries=%d, parser=%s, crowdsec=%t, suricata=%t",
+	logger.Debug("Sync completed: syncID=%s, entries=%d, parser=%s, crowdsec=%t, suricata=%t",
 		syncCmd.SyncID, entriesWritten, parserName, crowdsecReloaded, suricataUpdated)
 
 	// Update file watcher debounce window to prevent sync loop
@@ -174,7 +174,7 @@ func (w *WebSocketAgent) sendWhitelistSyncResponse(params *syncResponseParams) {
 
 	// Send via WebSocket
 	if err := w.sendWhitelistSyncResponseToGateway(response); err != nil {
-		log.Printf("[WHITELIST_SYNC_ERROR] Failed to send response: %v", err)
+		logger.Error("Failed to send response: %v", err)
 	}
 }
 
@@ -282,7 +282,7 @@ func (w *WebSocketAgent) isSuricataInstalled() bool {
 //   - error if sync fails, nil on success
 func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) error {
 	if len(entries) == 0 {
-		log.Printf("[SURICATA_SYNC] No whitelist entries to sync")
+		logger.Debug("No whitelist entries to sync")
 		return nil
 	}
 
@@ -301,13 +301,13 @@ func (w *WebSocketAgent) syncWhitelistToSuricata(entries []WhitelistEntry) error
 	// Format as comma-separated list for Suricata HOME_NET
 	homeNet := strings.Join(cidrs, ",")
 
-	log.Printf("[SURICATA_SYNC] Updating HOME_NET with %d entries: %s", len(cidrs), homeNet)
+	logger.Debug("Updating HOME_NET with %d entries: %s", len(cidrs), homeNet)
 
 	// Update Suricata HOME_NET configuration
 	if err := updateSuricataHomeNet(homeNet); err != nil {
 		return fmt.Errorf("failed to update Suricata HOME_NET: %w", err)
 	}
 
-	log.Printf("[SURICATA_SYNC] Successfully synchronized %d entries to Suricata HOME_NET", len(cidrs))
+	logger.Debug("Successfully synchronized %d entries to Suricata HOME_NET", len(cidrs))
 	return nil
 }

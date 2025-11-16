@@ -1,29 +1,30 @@
 package main
 
 import (
-	"log"
 	"os/exec"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ensureCrowdSecInfrastructure ensures CrowdSec ipset infrastructure exists
 // This runs at agent startup to automatically create missing ipsets and iptables rules
 // Fixes the design flaw where CrowdSec bouncer in ipset mode doesn't create iptables rules
 func (w *WebSocketAgent) ensureCrowdSecInfrastructure() {
-	log.Printf("[INFO] Checking CrowdSec ipset infrastructure...")
+	logger.Info("Checking CrowdSec ipset infrastructure...")
 
 	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
-		log.Printf("[DEBUG] CrowdSec not installed, skipping infrastructure check")
+		logger.Debug("CrowdSec not installed, skipping infrastructure check")
 		return
 	}
 
 	// Check if bouncer is in ipset mode
 	if !isCrowdSecIPSetMode() {
-		log.Printf("[DEBUG] CrowdSec bouncer not in ipset mode, skipping infrastructure check")
+		logger.Debug("CrowdSec bouncer not in ipset mode, skipping infrastructure check")
 		return
 	}
 
-	log.Printf("[INFO] CrowdSec in ipset mode detected - ensuring infrastructure exists")
+	logger.Info("CrowdSec in ipset mode detected - ensuring infrastructure exists")
 
 	// Ensure IPv4 ipset exists
 	ensureIPSet("crowdsec-blacklists", "inet")
@@ -37,7 +38,7 @@ func (w *WebSocketAgent) ensureCrowdSecInfrastructure() {
 	// Ensure IPv6 ip6tables rule exists
 	ensureIPTablesRule("ip6tables", "crowdsec6-blacklists")
 
-	log.Printf("[SUCCESS] CrowdSec ipset infrastructure verified/created")
+	logger.Info("CrowdSec ipset infrastructure verified/created")
 }
 
 // isCrowdSecInstalled checks if CrowdSec is installed
@@ -76,12 +77,12 @@ func ensureIPSet(name string, family string) {
 	err := cmd.Run()
 
 	if err == nil {
-		log.Printf("[DEBUG] ipset '%s' already exists", name)
+		logger.Debug("ipset '%s' already exists", name)
 		return
 	}
 
 	// Create ipset
-	log.Printf("[INFO] Creating ipset '%s' (family: %s)", name, family)
+	logger.Info("Creating ipset '%s' (family: %s)", name, family)
 
 	var createCmd *exec.Cmd
 	if family == "inet6" {
@@ -92,11 +93,11 @@ func ensureIPSet(name string, family string) {
 
 	output, err := createCmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] Failed to create ipset '%s': %v - %s", name, err, string(output))
+		logger.Error("Failed to create ipset '%s': %v - %s", name, err, string(output))
 		return
 	}
 
-	log.Printf("[SUCCESS] Created ipset '%s'", name)
+	logger.Info("Created ipset '%s'", name)
 }
 
 // ensureIPTablesRule ensures an iptables rule referencing the ipset exists
@@ -106,19 +107,19 @@ func ensureIPTablesRule(command string, ipsetName string) {
 	err := checkCmd.Run()
 
 	if err == nil {
-		log.Printf("[DEBUG] %s rule for ipset '%s' already exists", command, ipsetName)
+		logger.Debug("%s rule for ipset '%s' already exists", command, ipsetName)
 		return
 	}
 
 	// Create rule
-	log.Printf("[INFO] Creating %s rule for ipset '%s'", command, ipsetName)
+	logger.Info("Creating %s rule for ipset '%s'", command, ipsetName)
 
 	createCmd := exec.Command("sudo", command, "-I", "INPUT", "1", "-m", "set", "--match-set", ipsetName, "src", "-j", "DROP")
 	output, err := createCmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] Failed to create %s rule for ipset '%s': %v - %s", command, ipsetName, err, string(output))
+		logger.Error("Failed to create %s rule for ipset '%s': %v - %s", command, ipsetName, err, string(output))
 		return
 	}
 
-	log.Printf("[SUCCESS] Created %s rule for ipset '%s'", command, ipsetName)
+	logger.Info("Created %s rule for ipset '%s'", command, ipsetName)
 }

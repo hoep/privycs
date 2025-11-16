@@ -2,13 +2,13 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -20,24 +20,24 @@ import (
 func (w *WebSocketAgent) detectSSHPort() int {
 	// Method 1: systemd socket activation (modern Debian/Ubuntu)
 	if port := w.detectSSHPortSystemd(); port > 0 {
-		log.Printf("[INFO] Detected SSH port %d via systemd socket", port)
+		logger.Info("Detected SSH port %d via systemd socket", port)
 		return port
 	}
 
 	// Method 2: Check listening sockets with ss
 	if port := w.detectSSHPortSocket(); port > 0 {
-		log.Printf("[INFO] Detected SSH port %d via ss/netstat", port)
+		logger.Info("Detected SSH port %d via ss/netstat", port)
 		return port
 	}
 
 	// Method 3: Parse sshd_config (legacy method)
 	if port := w.detectSSHPortConfig(); port > 0 {
-		log.Printf("[INFO] Detected SSH port %d via sshd_config", port)
+		logger.Info("Detected SSH port %d via sshd_config", port)
 		return port
 	}
 
 	// Default fallback
-	log.Printf("[WARN] Could not detect SSH port, using default 22")
+	logger.Warning("Could not detect SSH port, using default 22")
 	return 22
 }
 
@@ -157,11 +157,11 @@ func (w *WebSocketAgent) setSSHPort(newPort int) error {
 
 	currentPort := w.detectSSHPort()
 	if currentPort == newPort {
-		log.Printf("[INFO] SSH already running on port %d, no change needed", newPort)
+		logger.Info("SSH already running on port %d, no change needed", newPort)
 		return nil
 	}
 
-	log.Printf("[INFO] Changing SSH port from %d to %d", currentPort, newPort)
+	logger.Info("Changing SSH port from %d to %d", currentPort, newPort)
 
 	// Choose method based on system configuration
 	if w.isSystemdSocketSSH() {
@@ -191,7 +191,7 @@ ListenStream=%d
 		return fmt.Errorf("failed to write socket configuration: %w", err)
 	}
 
-	log.Printf("[INFO] Created systemd socket override: %s", configPath)
+	logger.Info("Created systemd socket override: %s", configPath)
 
 	// Reload systemd daemon
 	cmd := exec.Command("systemctl", "daemon-reload")
@@ -205,7 +205,7 @@ ListenStream=%d
 		return fmt.Errorf("systemctl restart ssh.socket failed: %w (output: %s)", err, string(output))
 	}
 
-	log.Printf("[SUCCESS] SSH port changed to %d via systemd socket", port)
+	logger.Info("SSH port changed to %d via systemd socket", port)
 	return nil
 }
 
@@ -254,14 +254,14 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 		return fmt.Errorf("failed to write sshd_config: %w", err)
 	}
 
-	log.Printf("[INFO] Updated sshd_config with Port %d", port)
+	logger.Info("Updated sshd_config with Port %d", port)
 
 	// Test configuration
 	cmd := exec.Command("sshd", "-t")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		// Rollback on error
 		if rollbackErr := os.WriteFile(configPath, data, 0600); rollbackErr != nil {
-			log.Printf("Error: Failed to rollback SSH config after validation failure: %v", rollbackErr)
+			logger.Error("Failed to rollback SSH config after validation failure: %v", rollbackErr)
 		}
 		return fmt.Errorf("sshd configuration test failed: %w (output: %s)", err, string(output))
 	}
@@ -274,12 +274,12 @@ func (w *WebSocketAgent) setSSHPortLegacy(port int) error {
 		if output2, err2 := cmd.CombinedOutput(); err2 != nil {
 			// Rollback on error
 			if rollbackErr := os.WriteFile(configPath, data, 0600); rollbackErr != nil {
-				log.Printf("Error: Failed to rollback SSH config after reload failure: %v", rollbackErr)
+				logger.Error("Failed to rollback SSH config after reload failure: %v", rollbackErr)
 			}
 			return fmt.Errorf("systemctl reload failed: %w / %w (output: %s / %s)", err, err2, string(output), string(output2))
 		}
 	}
 
-	log.Printf("[SUCCESS] SSH port changed to %d via sshd_config", port)
+	logger.Info("SSH port changed to %d via sshd_config", port)
 	return nil
 }

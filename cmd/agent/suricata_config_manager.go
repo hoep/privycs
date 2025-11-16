@@ -1,8 +1,8 @@
 package main
 
 import (
+	"github.com/hoep/privycs/pkg/logger"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -51,7 +51,7 @@ const (
 // Returns:
 //   - error if any step fails, nil on success
 func updateSuricataHomeNet(homeNet string) error {
-	log.Printf("[INFO] Updating Suricata HOME_NET configuration: %s", homeNet)
+	logger.Info("Updating Suricata HOME_NET configuration: %s", homeNet)
 
 	// Validate homeNet is not empty
 	if strings.TrimSpace(homeNet) == "" {
@@ -73,10 +73,10 @@ func updateSuricataHomeNet(homeNet string) error {
 	backupCmd := exec.Command("sudo", "tee", suricataConfigBackupPath) // #nosec G204
 	backupCmd.Stdin = strings.NewReader(string(content))
 	if _, err := backupCmd.CombinedOutput(); err != nil {
-		log.Printf("[WARN] Failed to create config backup: %v", err)
+		logger.Warning("Failed to create config backup: %v", err)
 		// Continue anyway - backup is optional
 	} else {
-		log.Printf("[INFO] Created config backup: %s", suricataConfigBackupPath)
+		logger.Info("Created config backup: %s", suricataConfigBackupPath)
 	}
 
 	// Parse and update HOME_NET in configuration
@@ -94,12 +94,12 @@ func updateSuricataHomeNet(homeNet string) error {
 		return fmt.Errorf("failed to write config file with sudo: %w\nOutput: %s", err, string(output))
 	}
 
-	log.Printf("[INFO] Successfully updated Suricata configuration file")
+	logger.Info("Successfully updated Suricata configuration file")
 
 	// Validate new configuration
 	if err := validateSuricataConfig(); err != nil {
 		// Rollback to backup using sudo
-		log.Printf("[ERROR] New config validation failed, rolling back: %v", err)
+		logger.Error("New config validation failed, rolling back: %v", err)
 		if backupContent, readErr := os.ReadFile(suricataConfigBackupPath); readErr == nil {
 			rollbackCmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
 			rollbackCmd.Stdin = strings.NewReader(string(backupContent))
@@ -111,14 +111,14 @@ func updateSuricataHomeNet(homeNet string) error {
 		return fmt.Errorf("config validation failed and rollback also failed: %w", err)
 	}
 
-	log.Printf("[INFO] New configuration validated successfully")
+	logger.Info("New configuration validated successfully")
 
 	// Reload Suricata service to apply changes
 	if err := reloadSuricataService(); err != nil {
 		return fmt.Errorf("failed to reload Suricata service: %w", err)
 	}
 
-	log.Printf("[SUCCESS] HOME_NET updated and Suricata reloaded successfully")
+	logger.Info("HOME_NET updated and Suricata reloaded successfully")
 	return nil
 }
 
@@ -163,7 +163,7 @@ func updateYAMLValue(yamlContent, key, value string) (string, error) {
 	}
 
 	// Key not found - create the section hierarchy
-	log.Printf("[INFO] Key '%s' not found - creating YAML section", key)
+	logger.Info("Key '%s' not found - creating YAML section", key)
 	return addYAMLSection(lines, keyParts, value)
 }
 
@@ -332,7 +332,7 @@ func updateHomeNetInYAML(yamlContent, homeNet string) (string, error) {
 			indentation := strings.Repeat(" ", len(line)-len(strings.TrimLeft(line, " \t")))
 			lines[i] = fmt.Sprintf("%sHOME_NET: %s", indentation, homeNetValue)
 			updated = true
-			log.Printf("[DEBUG] Updated HOME_NET line at index %d: %s", i, lines[i])
+			logger.Debug("Updated HOME_NET line at index %d: %s", i, lines[i])
 			break
 		}
 	}
@@ -353,7 +353,7 @@ func updateHomeNetInYAML(yamlContent, homeNet string) (string, error) {
 //   - nil if config is valid
 //   - error with validation output if config is invalid
 func validateSuricataConfig() error {
-	log.Printf("[INFO] Validating Suricata configuration with 'suricata -T'")
+	logger.Info("Validating Suricata configuration with 'suricata -T'")
 
 	// Run: suricata -T -c /etc/suricata/suricata.yaml
 	cmd := exec.Command("sudo", "suricata", "-T", "-c", suricataConfigPath) // #nosec G204
@@ -369,7 +369,7 @@ func validateSuricataConfig() error {
 		return fmt.Errorf("config validation found errors: %s", outputStr)
 	}
 
-	log.Printf("[DEBUG] Suricata config validation output: %s", outputStr)
+	logger.Debug("Suricata config validation output: %s", outputStr)
 	return nil
 }
 
@@ -398,7 +398,7 @@ func validateSuricataConfig() error {
 // Returns:
 //   - error if any step fails, nil on success
 func updateSuricataConfig(config map[string]interface{}) error {
-	log.Printf("[INFO] Updating Suricata configuration with %d settings", len(config))
+	logger.Info("Updating Suricata configuration with %d settings", len(config))
 
 	// Check if Suricata config file exists
 	if _, err := os.Stat(suricataConfigPath); os.IsNotExist(err) {
@@ -415,9 +415,9 @@ func updateSuricataConfig(config map[string]interface{}) error {
 	backupCmd := exec.Command("sudo", "tee", suricataConfigBackupPath) // #nosec G204
 	backupCmd.Stdin = strings.NewReader(string(content))
 	if _, err := backupCmd.CombinedOutput(); err != nil {
-		log.Printf("[WARN] Failed to create config backup: %v", err)
+		logger.Warning("Failed to create config backup: %v", err)
 	} else {
-		log.Printf("[INFO] Created config backup: %s", suricataConfigBackupPath)
+		logger.Info("Created config backup: %s", suricataConfigBackupPath)
 	}
 
 	// Parse and update configuration values
@@ -429,9 +429,9 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		if count, ok := thresholdCount.(float64); ok {
 			updatedContent, err2 = updateYAMLValue(updatedContent, "threshold.count", fmt.Sprintf("%d", int(count)))
 			if err2 != nil {
-				log.Printf("[WARN] Failed to update threshold.count: %v", err2)
+				logger.Warning("Failed to update threshold.count: %v", err2)
 			} else {
-				log.Printf("[INFO] Updated threshold.count = %d", int(count))
+				logger.Info("Updated threshold.count = %d", int(count))
 			}
 		}
 	}
@@ -441,9 +441,9 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		if window, ok := thresholdWindow.(string); ok {
 			updatedContent, err2 = updateYAMLValue(updatedContent, "threshold.window", window)
 			if err2 != nil {
-				log.Printf("[WARN] Failed to update threshold.window: %v", err2)
+				logger.Warning("Failed to update threshold.window: %v", err2)
 			} else {
-				log.Printf("[INFO] Updated threshold.window = %s", window)
+				logger.Info("Updated threshold.window = %s", window)
 			}
 		}
 	}
@@ -453,9 +453,9 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		if enabled, ok := autoBanEnabled.(bool); ok {
 			updatedContent, err2 = updateYAMLValue(updatedContent, "auto-ban.enabled", fmt.Sprintf("%t", enabled))
 			if err2 != nil {
-				log.Printf("[WARN] Failed to update auto-ban.enabled: %v", err2)
+				logger.Warning("Failed to update auto-ban.enabled: %v", err2)
 			} else {
-				log.Printf("[INFO] Updated auto-ban.enabled = %t", enabled)
+				logger.Info("Updated auto-ban.enabled = %t", enabled)
 			}
 		}
 	}
@@ -468,9 +468,9 @@ func updateSuricataConfig(config map[string]interface{}) error {
 			if enabled, ok := val.(bool); ok {
 				updatedContent, err2 = updateYAMLValue(updatedContent, fmt.Sprintf("auto-ban.%s", severity), fmt.Sprintf("%t", enabled))
 				if err2 != nil {
-					log.Printf("[WARN] Failed to update auto-ban.%s: %v", severity, err2)
+					logger.Warning("Failed to update auto-ban.%s: %v", severity, err2)
 				} else {
-					log.Printf("[INFO] Updated auto-ban.%s = %t", severity, enabled)
+					logger.Info("Updated auto-ban.%s = %t", severity, enabled)
 				}
 			}
 		}
@@ -480,9 +480,9 @@ func updateSuricataConfig(config map[string]interface{}) error {
 			if duration, ok := val.(string); ok {
 				updatedContent, err2 = updateYAMLValue(updatedContent, fmt.Sprintf("auto-ban.duration.%s", severity), duration)
 				if err2 != nil {
-					log.Printf("[WARN] Failed to update ban_duration_%s: %v", severity, err2)
+					logger.Warning("Failed to update ban_duration_%s: %v", severity, err2)
 				} else {
-					log.Printf("[INFO] Updated ban_duration_%s = %s", severity, duration)
+					logger.Info("Updated ban_duration_%s = %s", severity, duration)
 				}
 			}
 		}
@@ -493,9 +493,9 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		if respect, ok := respectWhitelist.(bool); ok {
 			updatedContent, err2 = updateYAMLValue(updatedContent, "auto-ban.respect-crowdsec-whitelist", fmt.Sprintf("%t", respect))
 			if err2 != nil {
-				log.Printf("[WARN] Failed to update respect-crowdsec-whitelist: %v", err2)
+				logger.Warning("Failed to update respect-crowdsec-whitelist: %v", err2)
 			} else {
-				log.Printf("[INFO] Updated respect-crowdsec-whitelist = %t", respect)
+				logger.Info("Updated respect-crowdsec-whitelist = %t", respect)
 			}
 		}
 	}
@@ -505,9 +505,9 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		if enabled, ok := enableETOpen.(bool); ok {
 			updatedContent, err2 = updateYAMLValue(updatedContent, "rule-files.et-open.enabled", fmt.Sprintf("%t", enabled))
 			if err2 != nil {
-				log.Printf("[WARN] Failed to update et-open.enabled: %v", err2)
+				logger.Warning("Failed to update et-open.enabled: %v", err2)
 			} else {
-				log.Printf("[INFO] Updated et-open.enabled = %t", enabled)
+				logger.Info("Updated et-open.enabled = %t", enabled)
 			}
 		}
 	}
@@ -517,16 +517,16 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		if enabled, ok := enableETPro.(bool); ok {
 			updatedContent, err2 = updateYAMLValue(updatedContent, "rule-files.et-pro.enabled", fmt.Sprintf("%t", enabled))
 			if err2 != nil {
-				log.Printf("[WARN] Failed to update et-pro.enabled: %v", err2)
+				logger.Warning("Failed to update et-pro.enabled: %v", err2)
 			} else {
-				log.Printf("[INFO] Updated et-pro.enabled = %t", enabled)
+				logger.Info("Updated et-pro.enabled = %t", enabled)
 			}
 		}
 	}
 
 	// Log all configuration changes
 	for key, value := range config {
-		log.Printf("[DEBUG] Config parameter received: %s = %v", key, value)
+		logger.Debug("Config parameter received: %s = %v", key, value)
 	}
 
 	// Write updated configuration using sudo
@@ -537,12 +537,12 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		return fmt.Errorf("failed to write config file with sudo: %w\nOutput: %s", err, string(output))
 	}
 
-	log.Printf("[INFO] Successfully updated Suricata configuration file")
+	logger.Info("Successfully updated Suricata configuration file")
 
 	// Validate new configuration
 	if err := validateSuricataConfig(); err != nil {
 		// Rollback to backup using sudo
-		log.Printf("[ERROR] New config validation failed, rolling back: %v", err)
+		logger.Error("New config validation failed, rolling back: %v", err)
 		if backupContent, readErr := os.ReadFile(suricataConfigBackupPath); readErr == nil {
 			rollbackCmd := exec.Command("sudo", "tee", suricataConfigPath) // #nosec G204
 			rollbackCmd.Stdin = strings.NewReader(string(backupContent))
@@ -554,14 +554,14 @@ func updateSuricataConfig(config map[string]interface{}) error {
 		return fmt.Errorf("config validation failed and rollback also failed: %w", err)
 	}
 
-	log.Printf("[INFO] New configuration validated successfully")
+	logger.Info("New configuration validated successfully")
 
 	// Reload Suricata service to apply changes
 	if err := reloadSuricataService(); err != nil {
 		return fmt.Errorf("failed to reload Suricata service: %w", err)
 	}
 
-	log.Printf("[SUCCESS] Suricata configuration updated and reloaded successfully")
+	logger.Info("Suricata configuration updated and reloaded successfully")
 	return nil
 }
 
@@ -576,14 +576,14 @@ func updateSuricataConfig(config map[string]interface{}) error {
 //   - nil if reload successful
 //   - error if reload/restart fails
 func reloadSuricataService() error {
-	log.Printf("[INFO] Reloading Suricata service")
+	logger.Info("Reloading Suricata service")
 
 	// Try reload first (preserves state)
 	cmd := exec.Command("sudo", "systemctl", "reload", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
-		log.Printf("[WARN] Reload failed, trying restart: %v", err)
+		logger.Warning("Reload failed, trying restart: %v", err)
 
 		// Fallback to restart
 		cmd = exec.Command("sudo", "systemctl", "restart", "suricata") // #nosec G204
@@ -593,12 +593,12 @@ func reloadSuricataService() error {
 			return fmt.Errorf("failed to reload/restart Suricata: %w\nOutput: %s", err, string(output))
 		}
 
-		log.Printf("[INFO] Suricata restarted successfully")
+		logger.Info("Suricata restarted successfully")
 	} else {
-		log.Printf("[INFO] Suricata reloaded successfully")
+		logger.Info("Suricata reloaded successfully")
 	}
 
-	log.Printf("[DEBUG] Systemctl output: %s", string(output))
+	logger.Debug("Systemctl output: %s", string(output))
 
 	// Verify service is running
 	cmd = exec.Command("sudo", "systemctl", "is-active", "suricata") // #nosec G204
@@ -609,6 +609,6 @@ func reloadSuricataService() error {
 		return fmt.Errorf("Suricata service not active after reload (status: %s)", status)
 	}
 
-	log.Printf("[SUCCESS] Suricata service is active after reload")
+	logger.Info("Suricata service is active after reload")
 	return nil
 }

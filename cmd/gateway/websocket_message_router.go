@@ -36,6 +36,8 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleAgentStatus(agent, msg)
 	case MessageTypeLog:
 		g.handleAgentLog(agent, msg)
+	case MessageTypeLogBatch:
+		g.handleAgentLogBatch(agent, msg)
 	case MessageTypeWireGuardSync:
 
 		g.handleWireGuardSync(agent, msg)

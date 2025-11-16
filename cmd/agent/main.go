@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"os/signal"
 	"strconv"
@@ -20,20 +19,22 @@ import (
 
 // Agent represents the Privycs Agent
 type Agent struct {
-	serverID          string
-	location          string
-	vpnManager        *vpn.AgentVPNManager
-	deploymentService *vpn.RemoteDeploymentService
-	metricsService    *vpn.MetricsWebSocketService
-	metricsCollector  *WSMetricsCollector
-	wireguardMonitor  *wireguard.WireGuardMonitor
-	wsAgent                 *WebSocketAgent
-	crowdsecReporter        *CrowdSecReporter
-	suricataReporter        *SuricataReporter
+	serverID                 string
+	location                 string
+	vpnManager               *vpn.AgentVPNManager
+	deploymentService        *vpn.RemoteDeploymentService
+	metricsService           *vpn.MetricsWebSocketService
+	metricsCollector         *WSMetricsCollector
+	wireguardMonitor         *wireguard.WireGuardMonitor
+	wsAgent                  *WebSocketAgent
+	crowdsecReporter         *CrowdSecReporter
+	suricataReporter         *SuricataReporter
 	securityMetricsCollector *SecurityMetricsCollector
-	apiPort                 int
-	metricsPort       int
-	monitoringEnabled bool
+	apiPort                  int
+	metricsPort              int
+	monitoringEnabled        bool
+	logBatcher               *AgentLogBatcher         // Structured log batcher for WebSocket transport
+	structuredLogger         *logger.StructuredLogger // Structured logger instance
 }
 
 // NewAgent creates a new Privycs Agent
@@ -73,7 +74,8 @@ func NewAgentWithPorts(serverID, location string, apiPort, metricsPort int) *Age
 func createMetricsService(vpnManager *vpn.AgentVPNManager, serverID string, port int) *vpn.MetricsWebSocketService {
 	service, err := vpn.NewMetricsWebSocketService(vpnManager, "", serverID, port)
 	if err != nil {
-		log.Fatalf("Failed to create metrics service: %v", err)
+		logger.Error("Failed to create metrics service: %v", err)
+		os.Exit(1)
 	}
 	return service
 }
@@ -83,33 +85,38 @@ func initMetricsCollector(dbConnString, serverID string) *timeseries.MetricsColl
 	interval := getMetricsCollectionInterval()
 	collector, err := timeseries.NewMetricsCollector(dbConnString, serverID, interval)
 	if err != nil {
-		log.Printf("Warning: Failed to initialize metrics collector: %v", err)
-		log.Printf("Time-series metrics will not be stored in database")
+		logger.Warning("Failed to initialize metrics collector: %v", err)
+		logger.Info("Time-series metrics will not be stored in database")
 		return nil
 	}
-	log.Printf("Time-series metrics collector initialized successfully")
+	logger.Info("Time-series metrics collector initialized successfully")
 	return collector
 }
 
 // Start starts the agent
 func (a *Agent) Start(ctx context.Context) error {
-	log.Printf("Starting Privycs Agent - Server ID: %s, Location: %s", a.serverID, a.location)
+	logger.Info("Starting Privycs Agent - Server ID: %s, Location: %s", a.serverID, a.location)
 
 	// Initialize VPN manager
 	if err := a.vpnManager.Initialize(ctx); err != nil {
 		return fmt.Errorf("failed to initialize VPN manager: %w", err)
 	}
-	log.Println("VPN manager initialized successfully")
+	logger.Info("VPN manager initialized successfully")
 
 	// WebSocket-only architecture - no HTTP services needed
-	log.Printf("Using WebSocket-only communication via Gateway")
+	logger.Info("Using WebSocket-only communication via Gateway")
 
 	// Start WebSocket agent for gateway communication (optional)
 	if a.wsAgent != nil {
 		if err := a.wsAgent.Start(); err != nil {
-			log.Printf("Failed to start WebSocket agent: %v", err)
+			logger.Error("Failed to start WebSocket agent: %v", err)
 		} else {
-			log.Printf("WebSocket agent started - connected to gateway")
+			logger.Info("WebSocket agent started - connected to gateway")
+
+			// Initialize structured logging with WebSocket transport
+			if err := a.InitializeStructuredLogging(); err != nil {
+				logger.Warning("Failed to initialize structured logging: %v", err)
+			}
 
 			// Detect and report public IPs to gateway
 			go func() {
@@ -119,7 +126,7 @@ func (a *Agent) Start(ctx context.Context) error {
 				gatewayURL := "http://localhost:8090"
 				reporter := NewPublicIPReporter(gatewayURL, a.serverID)
 				if err := reporter.DetectAndReport(); err != nil {
-					log.Printf("[WARNING] Failed to report public IPs: %v", err)
+					logger.Warning("Failed to report public IPs: %v", err)
 				}
 			}()
 
@@ -129,29 +136,29 @@ func (a *Agent) Start(ctx context.Context) error {
 				a.crowdsecReporter = NewCrowdSecReporter(a.wsAgent, a.serverID, reportInterval)
 				a.wsAgent.SetCrowdSecReporter(a.crowdsecReporter) // Allow agent to trigger metric reports
 				go a.crowdsecReporter.Start()
-				log.Printf("[INFO] CrowdSec reporter started (interval: %v)", reportInterval)
+				logger.Info("CrowdSec reporter started (interval: %v)", reportInterval)
 			} else {
-				log.Printf("[DEBUG] CrowdSec not installed, reporter disabled")
+				logger.Debug("CrowdSec not installed, reporter disabled")
 			}
 
 			// Start Suricata reporter (if Suricata is installed)
 			if isSuricataInstalled() {
 				a.suricataReporter = NewSuricataReporter(a.wsAgent)
 				go a.suricataReporter.Start()
-				log.Printf("[INFO] Suricata reporter started")
+				logger.Info("Suricata reporter started")
 			} else {
-				log.Printf("[DEBUG] Suricata not installed, reporter disabled")
+				logger.Debug("Suricata not installed, reporter disabled")
 			}
 
 			// Start Security Metrics Collector (unified CrowdSec + Suricata metrics)
 			a.securityMetricsCollector = NewSecurityMetricsCollector(a.serverID, a.wsAgent)
 			a.wsAgent.SetSecurityMetricsCollector(a.securityMetricsCollector) // Allow agent to update interval
 			go a.securityMetricsCollector.Start(ctx)
-			log.Printf("[INFO] Security metrics collector started (interval: 10s)")
+			logger.Info("Security metrics collector started (interval: 10s)")
 
 			// Start Route Discovery and Reporting
 			go a.wsAgent.startRouteDiscoveryLoop(60 * time.Second) // Report every 60 seconds
-			log.Printf("[INFO] Route discovery and reporting started (interval: 60s)")
+			logger.Info("Route discovery and reporting started (interval: 60s)")
 
 			// Ensure CrowdSec ipset infrastructure (if in ipset mode)
 			go a.wsAgent.ensureCrowdSecInfrastructure()
@@ -164,7 +171,7 @@ func (a *Agent) Start(ctx context.Context) error {
 			a.metricsCollector.Start()
 		}()
 		interval := getMetricsCollectionInterval()
-		log.Printf("WebSocket metrics collector started (%v interval)", interval)
+		logger.Info("WebSocket metrics collector started (%v interval)", interval)
 	}
 
 	// Start Server Latency Monitor (Task 5.1)
@@ -176,7 +183,7 @@ func (a *Agent) Start(ctx context.Context) error {
 		go func() {
 			latencyMonitor.Start()
 		}()
-		log.Printf("Server latency monitor started (%v interval, same as metrics)", interval)
+		logger.Info("Server latency monitor started (%v interval, same as metrics)", interval)
 	}
 
 	// Start WireGuard configuration monitor (event-driven)
@@ -188,60 +195,60 @@ func (a *Agent) Start(ctx context.Context) error {
 		go func() {
 			a.wireguardMonitor.Start()
 		}()
-		log.Printf("WireGuard configuration monitor started (change-detection only)")
+		logger.Info("WireGuard configuration monitor started (change-detection only)")
 	}
 
 	// Setup health monitoring
 	if a.monitoringEnabled {
 		a.setupHealthMonitoring()
-		log.Println("Health monitoring enabled")
+		logger.Info("Health monitoring enabled")
 	}
 
-	log.Println("Privycs Agent started successfully")
+	logger.Info("Privycs Agent started successfully")
 	return nil
 }
 
 // Stop stops the agent
 func (a *Agent) Stop(ctx context.Context) error {
-	log.Println("Stopping Privycs Agent...")
+	logger.Info("Stopping Privycs Agent...")
 
 	// WebSocket-only architecture - no HTTP services to stop
-	log.Println("Stopping WebSocket-only agent...")
+	logger.Info("Stopping WebSocket-only agent...")
 
 	// Stop WebSocket agent
 	if a.wsAgent != nil {
 		a.wsAgent.Stop()
-		log.Println("WebSocket agent stopped")
+		logger.Info("WebSocket agent stopped")
 	}
 
 	// Stop WebSocket metrics collector
 	if a.metricsCollector != nil {
 		a.metricsCollector.Stop()
-		log.Println("WebSocket metrics collector stopped")
+		logger.Info("WebSocket metrics collector stopped")
 	}
 
 	// Stop WireGuard configuration monitor
 	if a.wireguardMonitor != nil {
 		a.wireguardMonitor.Stop()
-		log.Println("WireGuard configuration monitor stopped")
+		logger.Info("WireGuard configuration monitor stopped")
 	}
-	log.Println("WireGuard monitoring handled by WebSocket metrics collector")
+	logger.Info("WireGuard monitoring handled by WebSocket metrics collector")
 
 	// Stop CrowdSec reporter
 	if a.crowdsecReporter != nil {
 		a.crowdsecReporter.Stop()
-		log.Println("CrowdSec reporter stopped")
+		logger.Info("CrowdSec reporter stopped")
 	}
 
 	// Security metrics collector stops via context cancellation (no explicit Stop needed)
-	log.Println("Security metrics collector stopped via context")
+	logger.Info("Security metrics collector stopped via context")
 
 	// Stop VPN manager
 	if err := a.vpnManager.Stop(ctx); err != nil {
-		log.Printf("Error stopping VPN manager: %v", err)
+		logger.Error("stopping VPN manager: %v", err)
 	}
 
-	log.Println("Privycs Agent stopped")
+	logger.Info("Privycs Agent stopped")
 	return nil
 }
 
@@ -323,22 +330,23 @@ func main() {
 
 	// Start agent
 	if err := agent.Start(ctx); err != nil {
-		log.Fatalf("Failed to start agent: %v", err)
+		logger.Error("Failed to start agent: %v", err)
+		os.Exit(1)
 	}
 
 	// Wait for shutdown signal
 	<-sigChan
-	log.Println("Received shutdown signal")
+	logger.Info("Received shutdown signal")
 
 	// Graceful shutdown with timeout
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer shutdownCancel()
 
 	if err := agent.Stop(shutdownCtx); err != nil {
-		log.Printf("Error during shutdown: %v", err)
+		logger.Error("during shutdown: %v", err)
 	}
 
-	log.Println("Agent shutdown complete")
+	logger.Info("Agent shutdown complete")
 }
 
 // WebSocketAgentAdapter adapts WebSocketAgent to wireguard.WebSocketAgentInterface

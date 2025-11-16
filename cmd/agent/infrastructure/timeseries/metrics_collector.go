@@ -3,13 +3,13 @@ package timeseries
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 	_ "github.com/lib/pq"
 )
@@ -138,7 +138,7 @@ func (mc *MetricsCollector) Start() {
 		select {
 		case <-ticker.C:
 			if err := mc.collectAndStore(); err != nil {
-				// log.Printf("Error collecting metrics: %v", err)
+				// logger.Error("collecting metrics: %v", err)
 			}
 		case <-mc.stopChan:
 			// log.Printf("Stopping metrics collection for agent %s", mc.agentID)
@@ -152,7 +152,7 @@ func (mc *MetricsCollector) Stop() {
 	close(mc.stopChan)
 	if mc.db != nil {
 		if err := mc.db.Close(); err != nil {
-			log.Printf("Warning: Failed to close metrics database: %v", err)
+			logger.Warning("Failed to close metrics database: %v", err)
 		}
 	}
 }
@@ -164,11 +164,11 @@ func (mc *MetricsCollector) collectAndStore() error {
 	// Collect network interface metrics
 	networkMetrics, err := mc.collectNetworkMetrics(now)
 	if err != nil {
-		// log.Printf("Error collecting network metrics: %v", err)
+		// logger.Error("collecting network metrics: %v", err)
 	} else {
 		for _, metric := range networkMetrics {
 			if err := mc.storeNetworkMetric(metric); err != nil {
-				// log.Printf("Error storing network metric: %v", err)
+				// logger.Error("storing network metric: %v", err)
 			}
 		}
 	}
@@ -176,10 +176,10 @@ func (mc *MetricsCollector) collectAndStore() error {
 	// Collect system-wide metrics
 	systemMetric, err := mc.collectSystemMetrics(now)
 	if err != nil {
-		// log.Printf("Error collecting system metrics: %v", err)
+		// logger.Error("collecting system metrics: %v", err)
 	} else {
 		if err := mc.storeSystemMetric(systemMetric); err != nil {
-			// log.Printf("Error storing system metric: %v", err)
+			// logger.Error("storing system metric: %v", err)
 		}
 	}
 

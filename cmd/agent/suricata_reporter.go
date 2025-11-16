@@ -4,9 +4,10 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -83,12 +84,12 @@ func NewSuricataReporter(agent *WebSocketAgent) *SuricataReporter {
 // Start begins monitoring Suricata EVE log and reporting metrics
 func (r *SuricataReporter) Start() {
 	if r.isRunning {
-		log.Printf("[WARN] Suricata reporter is already running")
+		logger.Warning("Suricata reporter is already running")
 		return
 	}
 
 	r.isRunning = true
-	log.Printf("[INFO] Starting Suricata reporter (eve_log=%s)", r.eveLogPath)
+	logger.Info("Starting Suricata reporter (eve_log=%s)", r.eveLogPath)
 
 	// Start status reporting ticker
 	r.statusTicker = time.NewTicker(defaultStatusInterval)
@@ -105,7 +106,7 @@ func (r *SuricataReporter) Start() {
 	// Start batch flushing goroutine
 	go r.flushAlertsPeriodically()
 
-	log.Printf("[SUCCESS] Suricata reporter started")
+	logger.Info("Suricata reporter started")
 }
 
 // Stop stops the Suricata reporter
@@ -114,7 +115,7 @@ func (r *SuricataReporter) Stop() {
 		return
 	}
 
-	log.Printf("[INFO] Stopping Suricata reporter")
+	logger.Info("Stopping Suricata reporter")
 
 	// Signal stop to all goroutines
 	close(r.stopChan)
@@ -135,7 +136,7 @@ func (r *SuricataReporter) Stop() {
 
 	r.isRunning = false
 
-	log.Printf("[SUCCESS] Suricata reporter stopped")
+	logger.Info("Suricata reporter stopped")
 }
 
 // ============================================================================
@@ -151,21 +152,21 @@ func (r *SuricataReporter) monitorEVELog() {
 		default:
 			// Check if Suricata is installed and running
 			if !isSuricataInstalled() || !isSuricataRunning() {
-				log.Printf("[DEBUG] Suricata not running, waiting...")
+				logger.Debug("Suricata not running, waiting...")
 				time.Sleep(defaultReconnectDelay)
 				continue
 			}
 
 			// Check if EVE log exists
 			if _, err := os.Stat(r.eveLogPath); os.IsNotExist(err) {
-				log.Printf("[WARN] EVE log not found: %s, waiting...", r.eveLogPath)
+				logger.Warning("EVE log not found: %s, waiting...", r.eveLogPath)
 				time.Sleep(defaultReconnectDelay)
 				continue
 			}
 
 			// Monitor log file
 			if err := r.tailEVELog(); err != nil {
-				log.Printf("[ERROR] EVE log monitoring error: %v, retrying in %v", err, defaultReconnectDelay)
+				logger.Error("EVE log monitoring error: %v, retrying in %v", err, defaultReconnectDelay)
 				time.Sleep(defaultReconnectDelay)
 				continue
 			}
@@ -193,7 +194,7 @@ func (r *SuricataReporter) tailEVELog() error {
 
 	// Check if log was rotated (size decreased)
 	if stat.Size() < r.lastPosition {
-		log.Printf("[INFO] EVE log rotated, resetting position")
+		logger.Info("EVE log rotated, resetting position")
 		r.lastPosition = 0
 	}
 
@@ -241,7 +242,7 @@ func (r *SuricataReporter) tailEVELog() error {
 func (r *SuricataReporter) processEVEEntry(line string) {
 	var entry map[string]interface{}
 	if err := json.Unmarshal([]byte(line), &entry); err != nil {
-		log.Printf("[ERROR] Failed to parse EVE entry: %v", err)
+		logger.Error("Failed to parse EVE entry: %v", err)
 		return
 	}
 
@@ -277,12 +278,12 @@ func (r *SuricataReporter) handleAlertEvent(alert map[string]interface{}) {
 	// Filter: Only send high and critical alerts to Gateway
 	if severity != "high" && severity != "critical" {
 		// Log locally but don't send to Gateway
-		log.Printf("[ALERT-FILTERED] Suricata: %s (severity=%s, src=%s, dest=%s)",
+		logger.Debug("Suricata: %s (severity=%s, src=%s, dest=%s)",
 			signature, severity, srcIP, destIP)
 		return
 	}
 
-	log.Printf("[ALERT] Suricata: %s (severity=%s, src=%s, dest=%s)",
+	logger.Info("Suricata: %s (severity=%s, src=%s, dest=%s)",
 		signature, severity, srcIP, destIP)
 
 	// Convert to Suricata alert format
@@ -367,7 +368,7 @@ func (r *SuricataReporter) flushAlertBuffer() {
 		return
 	}
 
-	log.Printf("[INFO] Flushing %d alerts to Gateway", len(r.alertBuffer))
+	logger.Info("Flushing %d alerts to Gateway", len(r.alertBuffer))
 
 	// Send each alert individually (Gateway processes one at a time)
 	for _, alert := range r.alertBuffer {
@@ -378,7 +379,7 @@ func (r *SuricataReporter) flushAlertBuffer() {
 		}
 
 		if err := r.agent.SendMessage(msg); err != nil {
-			log.Printf("[ERROR] Failed to send alert to Gateway: %v", err)
+			logger.Error("Failed to send alert to Gateway: %v", err)
 			// Continue with remaining alerts
 		}
 	}
@@ -405,7 +406,7 @@ func (r *SuricataReporter) flushAlertsPeriodically() {
 
 // handleStatsEvent processes a stats event from EVE log
 func (r *SuricataReporter) handleStatsEvent(stats map[string]interface{}) {
-	log.Printf("[DEBUG] Received Suricata stats event")
+	logger.Debug("Received Suricata stats event")
 
 	// Stats are already reported periodically via reportStatusPeriodically
 	// This handler is for future enhancements (e.g., performance counters)
@@ -494,9 +495,9 @@ func (r *SuricataReporter) reportStatus() {
 
 	// Send to Gateway
 	if err := r.agent.SendMessage(statusMsg); err != nil {
-		log.Printf("[ERROR] Failed to send status update to Gateway: %v", err)
+		logger.Error("Failed to send status update to Gateway: %v", err)
 	} else {
-		log.Printf("[DEBUG] Status update sent (running=%v, packets/s=%v)",
+		logger.Debug("Status update sent (running=%v, packets/s=%v)",
 			running, metrics["packets_per_second"])
 	}
 }
@@ -511,7 +512,7 @@ func (r *SuricataReporter) loadLastPosition() {
 	data, err := os.ReadFile(positionFile)
 	if err != nil {
 		if !os.IsNotExist(err) {
-			log.Printf("[WARN] Failed to load last position: %v", err)
+			logger.Warning("Failed to load last position: %v", err)
 		}
 		// Start from beginning if file doesn't exist
 		r.lastPosition = 0
@@ -520,13 +521,13 @@ func (r *SuricataReporter) loadLastPosition() {
 
 	var position int64
 	if _, err := fmt.Sscanf(string(data), "%d", &position); err != nil {
-		log.Printf("[WARN] Failed to parse last position: %v", err)
+		logger.Warning("Failed to parse last position: %v", err)
 		r.lastPosition = 0
 		return
 	}
 
 	r.lastPosition = position
-	log.Printf("[INFO] Resuming from position: %d", r.lastPosition)
+	logger.Info("Resuming from position: %d", r.lastPosition)
 }
 
 // saveLastPosition saves the current read position to disk
@@ -535,7 +536,7 @@ func (r *SuricataReporter) saveLastPosition() {
 	dir := "/var/lib/privycs"
 	// G301: Use 0750 (owner+group, no world-read) for security
 	if err := os.MkdirAll(dir, 0750); err != nil {
-		log.Printf("[ERROR] Failed to create position directory: %v", err)
+		logger.Error("Failed to create position directory: %v", err)
 		return
 	}
 
@@ -543,9 +544,9 @@ func (r *SuricataReporter) saveLastPosition() {
 	data := fmt.Sprintf("%d", r.lastPosition)
 	// G306: Use 0600 (owner-only) for security
 	if err := os.WriteFile(positionFile, []byte(data), 0600); err != nil {
-		log.Printf("[ERROR] Failed to save position: %v", err)
+		logger.Error("Failed to save position: %v", err)
 		return
 	}
 
-	log.Printf("[DEBUG] Position saved: %d", r.lastPosition)
+	logger.Debug("Position saved: %d", r.lastPosition)
 }

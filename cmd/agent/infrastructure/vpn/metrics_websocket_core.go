@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"time"
@@ -42,7 +41,7 @@ func NewMetricsWebSocketService(agentVPN *AgentVPNManager, dbConnString, agentID
 	// Initialize database connection if provided
 	if dbConnString != "" {
 		if err := service.initDatabase(dbConnString); err != nil {
-			log.Printf("Warning: Failed to initialize database: %v", err)
+			logger.Warning("Failed to initialize database: %v", err)
 		}
 	}
 
@@ -77,7 +76,7 @@ func (ws *MetricsWebSocketService) Start() {
 
 	go func() {
 		if err := ws.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Printf("WebSocket server error: %v", err)
+			logger.Error("WebSocket server error: %v", err)
 		}
 	}()
 }
@@ -94,7 +93,7 @@ func (ws *MetricsWebSocketService) Stop() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := ws.server.Shutdown(ctx); err != nil {
-			log.Printf("Error shutting down WebSocket server: %v", err)
+			logger.Error("shutting down WebSocket server: %v", err)
 		}
 	}
 
@@ -155,7 +154,7 @@ func (ws *MetricsWebSocketService) runHub() {
 func (ws *MetricsWebSocketService) handleWebSocketConnection(w http.ResponseWriter, r *http.Request) {
 	conn, err := ws.upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		// log.Printf("WebSocket upgrade error: %v", err)
+		// logger.Error("WebSocket upgrade error: %v", err)
 		return
 	}
 
@@ -196,7 +195,7 @@ func (ws *MetricsWebSocketService) collectMetrics() {
 
 			messageBytes, err := json.Marshal(message)
 			if err != nil {
-				// log.Printf("Error marshaling metrics: %v", err)
+				// logger.Error("marshaling metrics: %v", err)
 				continue
 			}
 
@@ -315,7 +314,7 @@ func (c *MetricsClient) readPump() {
 		_, message, err := c.conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				// log.Printf("WebSocket error: %v", err)
+				// logger.Error("WebSocket error: %v", err)
 			}
 			break
 		}

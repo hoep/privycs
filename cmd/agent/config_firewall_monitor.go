@@ -3,10 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"reflect"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // filterSystemManagedRules filters out rules managed by external systems (CrowdSec, Docker, etc.)
@@ -19,13 +20,13 @@ func filterSystemManagedRules(rules []IptablesRule) []IptablesRule {
 		if strings.Contains(rule.Rule, "crowdsec") ||
 			strings.Contains(strings.ToLower(rule.Rule), "crowdsec-blacklists") ||
 			strings.Contains(strings.ToLower(rule.Rule), "crowdsec6-blacklists") {
-			log.Printf("[DEBUG] Filtering CrowdSec rule from drift detection: %s", rule.Rule)
+			logger.Debug("Filtering CrowdSec rule from drift detection: %s", rule.Rule)
 			continue
 		}
 
 		// Skip Docker-managed chains
 		if strings.HasPrefix(rule.Chain, "DOCKER") {
-			log.Printf("[DEBUG] Filtering Docker chain rule from drift detection: %s (chain: %s)", rule.Rule, rule.Chain)
+			logger.Debug("Filtering Docker chain rule from drift detection: %s (chain: %s)", rule.Rule, rule.Chain)
 			continue
 		}
 
@@ -34,7 +35,7 @@ func filterSystemManagedRules(rules []IptablesRule) []IptablesRule {
 	}
 
 	if len(filtered) != len(rules) {
-		log.Printf("[INFO] Filtered %d system-managed rules from drift detection (%d → %d)",
+		logger.Info("Filtered %d system-managed rules from drift detection (%d → %d)",
 			len(rules)-len(filtered), len(rules), len(filtered))
 	}
 
@@ -46,15 +47,15 @@ func (w *WebSocketAgent) startFirewallMonitoring(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	log.Printf("[INFO] Firewall drift detection started (checking every %v)", interval)
+	logger.Info("Firewall drift detection started (checking every %v)", interval)
 
 	for {
 		select {
 		case <-ticker.C:
-			log.Printf("[DEBUG] Firewall drift detection: Running periodic check")
+			logger.Debug("Firewall drift detection: Running periodic check")
 			w.checkFirewallDrift()
 		case <-w.stopCh:
-			log.Printf("[INFO] Firewall drift detection stopped")
+			logger.Info("Firewall drift detection stopped")
 			return
 		}
 	}
@@ -67,21 +68,21 @@ func (w *WebSocketAgent) checkFirewallDrift() {
 
 	// Skip if we don't have a baseline state yet
 	if len(w.lastFirewallAppliedState) == 0 {
-		log.Printf("[DEBUG] Firewall drift detection: No baseline state yet, skipping check")
+		logger.Debug("Firewall drift detection: No baseline state yet, skipping check")
 		return
 	}
 
 	// Get current rules and build state
 	currentState, err := w.getCurrentFirewallState()
 	if err != nil {
-		log.Printf("[WARNING] Failed to get current firewall state: %v", err)
+		logger.Warning("Failed to get current firewall state: %v", err)
 		return
 	}
 
 	// Parse baseline state
 	var baselineState map[string]interface{}
 	if err := json.Unmarshal(w.lastFirewallAppliedState, &baselineState); err != nil {
-		log.Printf("[ERROR] Failed to parse baseline firewall state: %v", err)
+		logger.Error("Failed to parse baseline firewall state: %v", err)
 		return
 	}
 
@@ -149,9 +150,9 @@ func (w *WebSocketAgent) convertRulesToInterfaceSlice(rules []IptablesRule) []in
 // logAndReportDrift logs drift status and reports to gateway
 func (w *WebSocketAgent) logAndReportDrift(driftItems []DriftItem) {
 	if len(driftItems) > 0 {
-		log.Printf("[WARNING] Firewall drift detected: %d change(s) found", len(driftItems))
+		logger.Warning("Firewall drift detected: %d change(s) found", len(driftItems))
 	} else {
-		log.Printf("[DEBUG] Firewall drift detection: No drift detected, firewall state matches baseline")
+		logger.Debug("Firewall drift detection: No drift detected, firewall state matches baseline")
 	}
 	w.reportFirewallDrift(driftItems)
 }
@@ -179,7 +180,7 @@ func (w *WebSocketAgent) compareFirewallStates(baseline, current map[string]inte
 
 // compareRuleSets compares two sets of iptables rules
 func (w *WebSocketAgent) compareRuleSets(baseline, current []interface{}, ruleType string) []DriftItem {
-	log.Printf("[DEBUG] compareRuleSets(%s): baseline=%d items, current=%d items", ruleType, len(baseline), len(current))
+	logger.Debug("compareRuleSets(%s): baseline=%d items, current=%d items", ruleType, len(baseline), len(current))
 
 	baselineMap := w.buildRuleMap(baseline, "Baseline")
 	currentMap := w.buildRuleMap(current, "Current")
@@ -199,7 +200,7 @@ func (w *WebSocketAgent) buildRuleMap(rules []interface{}, label string) map[str
 		if ruleMapItem, ok := rule.(map[string]interface{}); ok {
 			if ruleStr, ok := ruleMapItem["rule"].(string); ok {
 				ruleMap[ruleStr] = rule
-				log.Printf("[DEBUG] %s rule: %s", label, ruleStr)
+				logger.Debug("%s rule: %s", label, ruleStr)
 			}
 		}
 	}
@@ -261,7 +262,7 @@ func (w *WebSocketAgent) findModifiedRules(baselineMap, currentMap map[string]in
 
 // reportFirewallDrift sends drift notification to gateway
 func (w *WebSocketAgent) reportFirewallDrift(driftItems []DriftItem) {
-	log.Printf("[INFO] Reporting %d firewall drift item(s) to gateway", len(driftItems))
+	logger.Info("Reporting %d firewall drift item(s) to gateway", len(driftItems))
 
 	// Prepare drift report
 	driftReport := map[string]interface{}{
@@ -277,11 +278,11 @@ func (w *WebSocketAgent) reportFirewallDrift(driftItems []DriftItem) {
 	}
 
 	if err := w.sendMessage(msg); err != nil {
-		log.Printf("[ERROR] Failed to send firewall drift report: %v", err)
+		logger.Error("Failed to send firewall drift report: %v", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] Firewall drift report sent to gateway")
+	logger.Info("Firewall drift report sent to gateway")
 }
 
 // rulesAreEqual compares two iptables rules, ignoring empty string fields

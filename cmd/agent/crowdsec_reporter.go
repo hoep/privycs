@@ -1,10 +1,10 @@
 package main
 
 import (
+	"github.com/hoep/privycs/pkg/logger"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	"log"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -37,7 +37,7 @@ func NewCrowdSecReporter(agent *WebSocketAgent, agentID string, reportInterval t
 
 // Start starts the CrowdSec reporter
 func (r *CrowdSecReporter) Start() {
-	log.Printf("[INFO] CrowdSec Reporter: Starting (interval: %v)", r.reportInterval)
+	logger.Info("CrowdSec Reporter: Starting (interval: %v)", r.reportInterval)
 
 	// Report immediately on startup
 	go r.reportMetrics()
@@ -56,13 +56,13 @@ func (r *CrowdSecReporter) Start() {
 			go r.syncDecisions()
 		case newInterval := <-r.configChangeCh:
 			// Runtime config changed - restart ticker with new interval
-			log.Printf("[INFO] CrowdSec Reporter: Config changed - updating interval from %v to %v", r.reportInterval, newInterval)
+			logger.Info("CrowdSec Reporter: Config changed - updating interval from %v to %v", r.reportInterval, newInterval)
 			r.reportInterval = newInterval
 			ticker.Stop()
 			ticker = time.NewTicker(newInterval)
-			log.Printf("[SUCCESS] CrowdSec Reporter: Now using %v interval", newInterval)
+			logger.Info("CrowdSec Reporter: Now using %v interval", newInterval)
 		case <-r.stopCh:
-			log.Printf("[INFO] CrowdSec Reporter: Stopped")
+			logger.Info("CrowdSec Reporter: Stopped")
 			return
 		}
 	}
@@ -77,10 +77,10 @@ func (r *CrowdSecReporter) Stop() {
 func (r *CrowdSecReporter) UpdateInterval(newInterval time.Duration) {
 	select {
 	case r.configChangeCh <- newInterval:
-		log.Printf("[DEBUG] CrowdSec Reporter: Sent interval update notification (%v)", newInterval)
+		logger.Debug("CrowdSec Reporter: Sent interval update notification (%v)", newInterval)
 	default:
 		// Channel buffer full, config change already pending
-		log.Printf("[DEBUG] CrowdSec Reporter: Config change already pending")
+		logger.Debug("CrowdSec Reporter: Config change already pending")
 	}
 }
 
@@ -88,11 +88,11 @@ func (r *CrowdSecReporter) UpdateInterval(newInterval time.Duration) {
 func (r *CrowdSecReporter) reportMetrics() {
 	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
-		log.Printf("[DEBUG] CrowdSec Reporter: CrowdSec not installed, skipping metrics")
+		logger.Debug("CrowdSec Reporter: CrowdSec not installed, skipping metrics")
 		return
 	}
 
-	log.Printf("[DEBUG] CrowdSec Reporter: Collecting metrics...")
+	logger.Debug("CrowdSec Reporter: Collecting metrics...")
 
 	// Collect metrics
 	metrics := r.collectMetrics()
@@ -106,11 +106,11 @@ func (r *CrowdSecReporter) reportMetrics() {
 	}
 
 	if err := r.agent.SendMessage(msg); err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to send metrics via WebSocket: %v", err)
+		logger.Error("CrowdSec Reporter: Failed to send metrics via WebSocket: %v", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec Reporter: Metrics sent successfully via WebSocket")
+	logger.Info("CrowdSec Reporter: Metrics sent successfully via WebSocket")
 }
 
 // collectMetrics collects current CrowdSec metrics
@@ -170,7 +170,7 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 	cmd := exec.Command("sudo", "cscli", "decisions", "list", "-o", "raw", "--limit", "0")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get decisions: %v", err)
+		logger.Debug("CrowdSec Reporter: Failed to get decisions: %v", err)
 		return counts
 	}
 
@@ -179,7 +179,7 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 	reader := csv.NewReader(strings.NewReader(string(output)))
 	records, err := reader.ReadAll()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to parse CSV output: %v", err)
+		logger.Error("CrowdSec Reporter: Failed to parse CSV output: %v", err)
 		return counts
 	}
 
@@ -270,7 +270,7 @@ func (r *CrowdSecReporter) getDecisionCounts() map[string]interface{} {
 	// Suricata bans are counted separately in suricata_metrics
 	counts["total_decisions"] = crowdsecOnlyCount
 
-	log.Printf("[DEBUG] CrowdSec Reporter: Decision counts - total_all=%d, crowdsec_only=%d, active_bans=%d, ssh=%d, http_exploit=%d",
+	logger.Debug("CrowdSec Reporter: Decision counts - total_all=%d, crowdsec_only=%d, active_bans=%d, ssh=%d, http_exploit=%d",
 		totalCount, crowdsecOnlyCount, counts["active_bans"], counts["ssh_bruteforce"], counts["http_exploit"])
 
 	return counts
@@ -287,11 +287,11 @@ func (r *CrowdSecReporter) reportAlert(alert map[string]interface{}) {
 	}
 
 	if err := r.agent.SendMessage(msg); err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to send alert via WebSocket: %v", err)
+		logger.Error("CrowdSec Reporter: Failed to send alert via WebSocket: %v", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec Reporter: Alert sent successfully via WebSocket")
+	logger.Info("CrowdSec Reporter: Alert sent successfully via WebSocket")
 }
 
 // reportDecision reports a CrowdSec decision to gateway
@@ -305,39 +305,39 @@ func (r *CrowdSecReporter) reportDecision(decision map[string]interface{}) {
 	}
 
 	if err := r.agent.SendMessage(msg); err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to send decision via WebSocket: %v", err)
+		logger.Error("CrowdSec Reporter: Failed to send decision via WebSocket: %v", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec Reporter: Decision sent successfully via WebSocket")
+	logger.Info("CrowdSec Reporter: Decision sent successfully via WebSocket")
 }
 
 // reportRecentAlerts collects recent CrowdSec alerts and reports them to gateway
 func (r *CrowdSecReporter) reportRecentAlerts() {
 	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
-		log.Printf("[DEBUG] CrowdSec Reporter: CrowdSec not installed, skipping alerts")
+		logger.Debug("CrowdSec Reporter: CrowdSec not installed, skipping alerts")
 		return
 	}
 
-	log.Printf("[DEBUG] CrowdSec Reporter: Collecting recent alerts...")
+	logger.Debug("CrowdSec Reporter: Collecting recent alerts...")
 
 	// Get alerts from last hour in JSON format
 	cmd := exec.Command("sudo", "cscli", "alerts", "list", "-o", "json", "--limit", "100")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[DEBUG] CrowdSec Reporter: Failed to get alerts: %v", err)
+		logger.Debug("CrowdSec Reporter: Failed to get alerts: %v", err)
 		return
 	}
 
 	// Parse JSON output
 	var alerts []map[string]interface{}
 	if err := json.Unmarshal(output, &alerts); err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to parse alerts JSON: %v", err)
+		logger.Error("CrowdSec Reporter: Failed to parse alerts JSON: %v", err)
 		return
 	}
 
-	log.Printf("[INFO] CrowdSec Reporter: Found %d alerts", len(alerts))
+	logger.Info("CrowdSec Reporter: Found %d alerts", len(alerts))
 
 	// Report each alert to gateway
 	alertCount := 0
@@ -351,7 +351,7 @@ func (r *CrowdSecReporter) reportRecentAlerts() {
 	}
 
 	if alertCount > 0 {
-		log.Printf("[SUCCESS] CrowdSec Reporter: Reported %d alerts to gateway", alertCount)
+		logger.Info("CrowdSec Reporter: Reported %d alerts to gateway", alertCount)
 	}
 }
 
@@ -365,7 +365,7 @@ func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
 	cmd := exec.Command("sudo", "ipset", "list", "crowdsec-blacklists")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[WARNING] CrowdSec Reporter: Failed to read ipset crowdsec-blacklists: %v", err)
+		logger.Warning("CrowdSec Reporter: Failed to read ipset crowdsec-blacklists: %v", err)
 	} else {
 		// Parse ipset output: "IP timeout SECONDS"
 		lines := strings.Split(string(output), "\n")
@@ -392,7 +392,7 @@ func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
 	cmd = exec.Command("sudo", "ipset", "list", "crowdsec6-blacklists")
 	output, err = cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[WARNING] CrowdSec Reporter: Failed to read ipset crowdsec6-blacklists: %v", err)
+		logger.Warning("CrowdSec Reporter: Failed to read ipset crowdsec6-blacklists: %v", err)
 	} else {
 		// Parse ipset output
 		lines := strings.Split(string(output), "\n")
@@ -415,12 +415,12 @@ func (r *CrowdSecReporter) getIPsFromIPSet() map[string]int {
 		}
 	}
 
-	log.Printf("[DEBUG] CrowdSec Reporter: Read %d IPs from ipset", len(ipsFromIPSet))
+	logger.Debug("CrowdSec Reporter: Read %d IPs from ipset", len(ipsFromIPSet))
 	return ipsFromIPSet
 }
 
 func (r *CrowdSecReporter) syncDecisions() {
-	log.Printf("[DEBUG] CrowdSec Reporter: Starting full sync of decisions with gateway")
+	logger.Debug("CrowdSec Reporter: Starting full sync of decisions with gateway")
 
 	// Get all IPs from ipset (community blocklists + decisions)
 	ipsetIPs := r.getIPsFromIPSet()
@@ -429,18 +429,18 @@ func (r *CrowdSecReporter) syncDecisions() {
 	cmd := exec.Command("sudo", "cscli", "decisions", "list", "-o", "json", "--limit", "0")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to get decisions: %v", err)
+		logger.Error("CrowdSec Reporter: Failed to get decisions: %v", err)
 		return
 	}
 
 	// Parse JSON output
 	var decisionsData []map[string]interface{}
 	if err := json.Unmarshal(output, &decisionsData); err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to parse decisions JSON: %v", err)
+		logger.Error("CrowdSec Reporter: Failed to parse decisions JSON: %v", err)
 		return
 	}
 
-	log.Printf("[DEBUG] CrowdSec Reporter: Found %d decision entries from cscli", len(decisionsData))
+	logger.Debug("CrowdSec Reporter: Found %d decision entries from cscli", len(decisionsData))
 
 	// Collect ALL active decisions for full sync
 	allDecisions := []map[string]interface{}{}
@@ -570,7 +570,7 @@ func (r *CrowdSecReporter) syncDecisions() {
 		ipsetOnlyCount++
 	}
 
-	log.Printf("[DEBUG] CrowdSec Reporter: Total decisions for sync: %d (API: %d, ipset-only: %d)",
+	logger.Debug("CrowdSec Reporter: Total decisions for sync: %d (API: %d, ipset-only: %d)",
 		len(allDecisions), apiDecisionCount, ipsetOnlyCount)
 
 	// Send full sync message to gateway (gateway will do reconciliation)
@@ -585,11 +585,11 @@ func (r *CrowdSecReporter) syncDecisions() {
 	}
 
 	if err := r.agent.SendMessage(fullSyncMsg); err != nil {
-		log.Printf("[ERROR] CrowdSec Reporter: Failed to send full sync via WebSocket: %v", err)
+		logger.Error("CrowdSec Reporter: Failed to send full sync via WebSocket: %v", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec Reporter: Full sync sent to gateway (%d total decisions: %d from API + %d community blocklist)",
+	logger.Info("CrowdSec Reporter: Full sync sent to gateway (%d total decisions: %d from API + %d community blocklist)",
 		len(allDecisions), apiDecisionCount, ipsetOnlyCount)
 	r.lastDecisionSync = time.Now()
 }

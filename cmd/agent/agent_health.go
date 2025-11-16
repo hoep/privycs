@@ -1,8 +1,9 @@
 package main
 
 import (
-	"log"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // setupHealthMonitoring sets up health monitoring callbacks
@@ -15,7 +16,7 @@ func (a *Agent) setupHealthMonitoring() {
 		if result.Healthy {
 			status = "healthy"
 		}
-		log.Printf("Service %s is %s", service, status)
+		logger.Debug("Service %s is %s", service, status)
 	}
 
 	// This would set up periodic health monitoring in a production system
@@ -40,7 +41,7 @@ func (a *Agent) logHealthStatus() {
 	healthStatus := a.vpnManager.GetHealthStatus()
 	deploymentStatus := a.vpnManager.GetStatus()
 
-	log.Printf("Overall deployment state: %s", deploymentStatus.OverallState)
+	logger.Debug("Overall deployment state: %s", deploymentStatus.OverallState)
 
 	healthyCount := 0
 	totalServices := len(healthStatus)
@@ -50,7 +51,7 @@ func (a *Agent) logHealthStatus() {
 		if result.Healthy {
 			healthyCount++
 		} else {
-			log.Printf("Service %s is unhealthy: %s", service, result.Error)
+			logger.Debug("Service %s is unhealthy: %s", service, result.Error)
 			unhealthyServices = append(unhealthyServices, service)
 		}
 	}
@@ -58,7 +59,7 @@ func (a *Agent) logHealthStatus() {
 	var healthPercentage float64
 	if totalServices > 0 {
 		healthPercentage = float64(healthyCount) / float64(totalServices) * 100
-		log.Printf("Health status: %d/%d services healthy (%.1f%%)", healthyCount, totalServices, healthPercentage)
+		logger.Debug("Health status: %d/%d services healthy (%.1f%%)", healthyCount, totalServices, healthPercentage)
 	}
 
 	// Send health status to gateway via WebSocket
@@ -68,7 +69,7 @@ func (a *Agent) logHealthStatus() {
 // sendHealthStatusToGateway sends health status metrics to gateway
 func (a *Agent) sendHealthStatusToGateway(healthyCount, totalServices int, healthPercentage float64, unhealthyServices []string, deploymentState string) {
 	if a.wsAgent == nil {
-		log.Printf("DEBUG: WebSocket agent is nil, cannot send health status")
+		logger.Debug("WebSocket agent is nil, cannot send health status")
 		return
 	}
 
@@ -88,10 +89,10 @@ func (a *Agent) sendHealthStatusToGateway(healthyCount, totalServices int, healt
 		Data:      healthData,
 	}
 
-	log.Printf("DEBUG: Sending health status to gateway: %d/%d healthy (%.1f%%)", healthyCount, totalServices, healthPercentage)
+	logger.Debug("Sending health status to gateway: %d/%d healthy (%.1f%%)", healthyCount, totalServices, healthPercentage)
 	if err := a.wsAgent.SendMessage(message); err != nil {
-		log.Printf("Failed to send health status to gateway: %v", err)
+		logger.Error("Failed to send health status to gateway: %v", err)
 	} else {
-		log.Printf("DEBUG: Health status sent successfully")
+		logger.Debug("Health status sent successfully")
 	}
 }

@@ -1,9 +1,9 @@
 package main
 
 import (
+	"github.com/hoep/privycs/pkg/logger"
 	"bufio"
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"regexp"
@@ -13,7 +13,7 @@ import (
 
 // handleCrowdSecSettingsUpdate handles CrowdSec settings update from gateway
 func (w *WebSocketAgent) handleCrowdSecSettingsUpdate(data map[string]interface{}) {
-	log.Printf("[INFO] Received CrowdSec settings update from gateway")
+	logger.Info("Received CrowdSec settings update from gateway")
 
 	// Extract settings
 	banDuration, _ := data["ban_duration"].(string)
@@ -22,18 +22,18 @@ func (w *WebSocketAgent) handleCrowdSecSettingsUpdate(data map[string]interface{
 	debugMode, _ := data["debug_mode"].(bool)
 
 	if banDuration == "" {
-		log.Printf("[ERROR] Invalid ban_duration in settings update")
+		logger.Error("Invalid ban_duration in settings update")
 		w.sendCrowdSecSettingsUpdateResponse(false, "", "Invalid ban_duration")
 		return
 	}
 
 	multiplier := int(progressiveMultiplier)
-	log.Printf("[INFO] Applying CrowdSec settings: ban_duration=%s, progressive_ban=%v, multiplier=%d, debug=%v",
+	logger.Info("Applying CrowdSec settings: ban_duration=%s, progressive_ban=%v, multiplier=%d, debug=%v",
 		banDuration, progressiveBan, multiplier, debugMode)
 
 	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
-		log.Printf("[ERROR] CrowdSec is not installed on this agent")
+		logger.Error("CrowdSec is not installed on this agent")
 		w.sendCrowdSecSettingsUpdateResponse(false, "", "CrowdSec is not installed")
 		return
 	}
@@ -41,7 +41,7 @@ func (w *WebSocketAgent) handleCrowdSecSettingsUpdate(data map[string]interface{
 	// Update profiles.yaml
 	err := w.updateCrowdSecProfiles(banDuration, progressiveBan, multiplier, debugMode)
 	if err != nil {
-		log.Printf("[ERROR] Failed to update CrowdSec profiles.yaml: %v", err)
+		logger.Error("Failed to update CrowdSec profiles.yaml: %v", err)
 		w.sendCrowdSecSettingsUpdateResponse(false, "", fmt.Sprintf("Failed to update profiles.yaml: %v", err))
 		return
 	}
@@ -49,12 +49,12 @@ func (w *WebSocketAgent) handleCrowdSecSettingsUpdate(data map[string]interface{
 	// Reload CrowdSec service
 	err = w.reloadCrowdSecService()
 	if err != nil {
-		log.Printf("[ERROR] Failed to reload CrowdSec service: %v", err)
+		logger.Error("Failed to reload CrowdSec service: %v", err)
 		w.sendCrowdSecSettingsUpdateResponse(false, "", fmt.Sprintf("Settings applied but failed to reload service: %v", err))
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec settings applied and service reloaded successfully")
+	logger.Info("CrowdSec settings applied and service reloaded successfully")
 	w.sendCrowdSecSettingsUpdateResponse(true, "CrowdSec settings applied successfully", "")
 }
 
@@ -62,7 +62,7 @@ func (w *WebSocketAgent) handleCrowdSecSettingsUpdate(data map[string]interface{
 func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveBan bool, multiplier int, debugMode bool) error {
 	profilesPath := "/etc/crowdsec/profiles.yaml"
 
-	log.Printf("[DEBUG] Reading CrowdSec profiles from %s", profilesPath)
+	logger.Debug("Reading CrowdSec profiles from %s", profilesPath)
 
 	// Read profiles.yaml
 	file, err := os.Open(profilesPath) // #nosec G304 -- static CrowdSec configuration path
@@ -108,7 +108,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 			durationExprProcessed = false
 
 			if inProfile {
-				log.Printf("[DEBUG] Found profile: %s at line %d", currentProfileName, lineNumber)
+				logger.Debug("Found profile: %s at line %d", currentProfileName, lineNumber)
 			}
 			outputLines = append(outputLines, originalLine)
 			continue
@@ -119,10 +119,10 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 			// Replace debug line
 			if debugMode {
 				outputLines = append(outputLines, "debug: true")
-				log.Printf("[DEBUG] Set debug: true for profile %s", currentProfileName)
+				logger.Debug("Set debug: true for profile %s", currentProfileName)
 			} else {
 				outputLines = append(outputLines, "#debug: true")
-				log.Printf("[DEBUG] Set debug: false (commented) for profile %s", currentProfileName)
+				logger.Debug("Set debug: false (commented) for profile %s", currentProfileName)
 			}
 			debugLineProcessed = true
 			continue
@@ -137,11 +137,11 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 				// Enable progressive ban with formula
 				formula := fmt.Sprintf("Sprintf('%%dh', %s * (%d ^ GetDecisionsCount(Alert.GetValue())))", baseDuration, multiplier)
 				outputLines = append(outputLines, fmt.Sprintf("duration_expr: %s", formula))
-				log.Printf("[DEBUG] Enabled progressive ban with multiplier %dx for profile %s", multiplier, currentProfileName)
+				logger.Debug("Enabled progressive ban with multiplier %dx for profile %s", multiplier, currentProfileName)
 			} else {
 				// Disable progressive ban (comment out)
 				outputLines = append(outputLines, "#duration_expr: Sprintf('%dh', (GetDecisionsCount(Alert.GetValue()) + 1) * 4)")
-				log.Printf("[DEBUG] Disabled progressive ban for profile %s", currentProfileName)
+				logger.Debug("Disabled progressive ban for profile %s", currentProfileName)
 			}
 			durationExprProcessed = true
 			continue
@@ -156,11 +156,11 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 			if progressiveBan {
 				formula := fmt.Sprintf("Sprintf('%%dh', %s * (%d ^ GetDecisionsCount(Alert.GetValue())))", baseDuration, multiplier)
 				outputLines = append(outputLines, fmt.Sprintf("duration_expr: %s", formula))
-				log.Printf("[DEBUG] Inserted progressive ban with multiplier %dx for profile %s", multiplier, currentProfileName)
+				logger.Debug("Inserted progressive ban with multiplier %dx for profile %s", multiplier, currentProfileName)
 			} else {
 				// Insert commented duration_expr
 				outputLines = append(outputLines, "#duration_expr: Sprintf('%dh', (GetDecisionsCount(Alert.GetValue()) + 1) * 4)")
-				log.Printf("[DEBUG] Inserted commented duration_expr for profile %s", currentProfileName)
+				logger.Debug("Inserted commented duration_expr for profile %s", currentProfileName)
 			}
 			durationExprProcessed = true
 
@@ -185,7 +185,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 			// Always update duration (will be ignored if duration_expr is active on profile level)
 			newLine := fmt.Sprintf("%sduration: %s", indent, banDuration)
 			outputLines = append(outputLines, newLine)
-			log.Printf("[DEBUG] Updated duration to %s for profile %s", banDuration, currentProfileName)
+			logger.Debug("Updated duration to %s for profile %s", banDuration, currentProfileName)
 			continue
 		}
 
@@ -203,7 +203,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	}
 
 	// Write back to file with sudo
-	log.Printf("[DEBUG] Writing updated profiles to %s", profilesPath)
+	logger.Debug("Writing updated profiles to %s", profilesPath)
 
 	// Create temporary file
 	tmpFile := "/tmp/crowdsec_profiles_new.yaml"
@@ -217,7 +217,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 		_, err := writer.WriteString(line + "\n")
 		if err != nil {
 			if closeErr := tmpFileHandle.Close(); closeErr != nil {
-				log.Printf("Warning: Failed to close temp file after write error: %v", closeErr)
+				logger.Warning("Failed to close temp file after write error: %v", closeErr)
 			}
 			return fmt.Errorf("failed to write to temp file: %w", err)
 		}
@@ -225,7 +225,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 
 	if err := writer.Flush(); err != nil {
 		if closeErr := tmpFileHandle.Close(); closeErr != nil {
-			log.Printf("Warning: Failed to close temp file after flush error: %v", closeErr)
+			logger.Warning("Failed to close temp file after flush error: %v", closeErr)
 		}
 		return fmt.Errorf("failed to flush temp file: %w", err)
 	}
@@ -235,7 +235,7 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	}
 
 	// VALIDATE BEFORE APPLYING: Test the new config with CrowdSec
-	log.Printf("[DEBUG] Validating new profiles.yaml before applying...")
+	logger.Debug("Validating new profiles.yaml before applying...")
 
 	// Copy temp file to a test location
 	testFile := "/tmp/crowdsec_profiles_test.yaml"
@@ -269,12 +269,12 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 
 	if validateErr != nil {
 		// VALIDATION FAILED - RESTORE BACKUP!
-		log.Printf("[ERROR] CrowdSec config validation FAILED! Restoring backup...")
+		logger.Error("CrowdSec config validation FAILED! Restoring backup...")
 		cmdRestore := exec.Command("sudo", "cp", backupFile, profilesPath)
 		if restoreOutput, restoreErr := cmdRestore.CombinedOutput(); restoreErr != nil {
-			log.Printf("[CRITICAL] Failed to restore backup: %v - %s", restoreErr, string(restoreOutput))
+			logger.Error("Failed to restore backup: %v - %s", restoreErr, string(restoreOutput))
 		} else {
-			log.Printf("[SUCCESS] Backup restored successfully")
+			logger.Info("Backup restored successfully")
 		}
 
 		// Cleanup
@@ -286,20 +286,20 @@ func (w *WebSocketAgent) updateCrowdSecProfiles(banDuration string, progressiveB
 	}
 
 	// VALIDATION PASSED!
-	log.Printf("[SUCCESS] CrowdSec config validation PASSED!")
+	logger.Info("CrowdSec config validation PASSED!")
 
 	// Clean up backup and temp files
 	_ = exec.Command("sudo", "rm", backupFile).Run() // Best-effort cleanup
 	_ = os.Remove(tmpFile)                           // Best-effort cleanup
 	_ = os.Remove(testFile)                          // Best-effort cleanup
 
-	log.Printf("[SUCCESS] CrowdSec profiles.yaml updated and validated successfully")
+	logger.Info("CrowdSec profiles.yaml updated and validated successfully")
 	return nil
 }
 
 // reloadCrowdSecService reloads CrowdSec service to apply new settings
 func (w *WebSocketAgent) reloadCrowdSecService() error {
-	log.Printf("[INFO] Reloading CrowdSec service...")
+	logger.Info("Reloading CrowdSec service...")
 
 	// Try reload first (if supported)
 	cmd := exec.Command("sudo", "systemctl", "reload", "crowdsec")
@@ -307,7 +307,7 @@ func (w *WebSocketAgent) reloadCrowdSecService() error {
 
 	if err != nil {
 		// Reload not supported, try restart
-		log.Printf("[WARN] CrowdSec reload not supported, performing restart: %v", err)
+		logger.Warning("CrowdSec reload not supported, performing restart: %v", err)
 		cmd = exec.Command("sudo", "systemctl", "restart", "crowdsec")
 		output, err = cmd.CombinedOutput()
 
@@ -315,9 +315,9 @@ func (w *WebSocketAgent) reloadCrowdSecService() error {
 			return fmt.Errorf("failed to restart CrowdSec service: %v - %s", err, string(output))
 		}
 
-		log.Printf("[SUCCESS] CrowdSec service restarted successfully")
+		logger.Info("CrowdSec service restarted successfully")
 	} else {
-		log.Printf("[SUCCESS] CrowdSec service reloaded successfully")
+		logger.Info("CrowdSec service reloaded successfully")
 	}
 
 	return nil
@@ -343,13 +343,13 @@ func (w *WebSocketAgent) sendCrowdSecSettingsUpdateResponse(success bool, messag
 	w.mutex.RUnlock()
 
 	if conn == nil {
-		log.Printf("[ERROR] Failed to send crowdsec_settings_update_response: no connection")
+		logger.Error("Failed to send crowdsec_settings_update_response: no connection")
 		return
 	}
 
 	if err := conn.WriteJSON(response); err != nil {
-		log.Printf("[ERROR] Failed to send crowdsec_settings_update_response: %v", err)
+		logger.Error("Failed to send crowdsec_settings_update_response: %v", err)
 	} else {
-		log.Printf("[DEBUG] Sent crowdsec_settings_update_response (success=%v)", success)
+		logger.Debug("Sent crowdsec_settings_update_response (success=%v)", success)
 	}
 }

@@ -2,11 +2,11 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"os/exec"
 	"time"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -245,7 +245,7 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 	// Remove peer section from config
 	newContent, found := removePeerFromConfig(originalContent, publicKey)
 	if !found {
-		log.Printf("[WARNING] Peer %s not found in config file %s", publicKey[:12], configPath)
+		logger.Warning("Peer %s not found in config file %s", publicKey[:12], configPath)
 	}
 	if err := writeConfigFile(configPath, newContent); err != nil {
 		return &CommandResult{
@@ -276,7 +276,7 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 	cmd := exec.Command("sudo", sudoArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ERROR] Failed to remove peer %s from running interface %s: %v - Output: %s", publicKey[:12], interfaceName, err, string(output))
+		logger.Error("Failed to remove peer %s from running interface %s: %v - Output: %s", publicKey[:12], interfaceName, err, string(output))
 		rollbackConfig(configPath, originalContent)
 		return &CommandResult{
 			Success: false,
@@ -284,7 +284,7 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 		}
 	}
 
-	log.Printf("[INFO] Successfully removed peer %s from interface %s (config + running)", publicKey[:12], interfaceName)
+	logger.Info("Successfully removed peer %s from interface %s (config + running)", publicKey[:12], interfaceName)
 
 	return &CommandResult{
 		Success: true,

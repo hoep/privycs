@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // PublicIPReporter reports public IPs to gateway
@@ -28,19 +29,19 @@ func NewPublicIPReporter(gatewayURL string, agentID string) *PublicIPReporter {
 
 // DetectAndReport detects public IPs and reports to gateway
 func (r *PublicIPReporter) DetectAndReport() error {
-	log.Println("[INFO] Starting public IP detection...")
+	logger.Info("[INFO] Starting public IP detection...")
 
 	// Detect IPs
 	ipv4, ipv6, err := r.detector.DetectPublicIPs()
 	if err != nil {
-		log.Printf("[ERROR] Failed to detect public IPs: %v", err)
+		logger.Error("Failed to detect public IPs: %v", err)
 		return err
 	}
 
 	// Get hostname
 	hostname, err := os.Hostname()
 	if err != nil {
-		log.Printf("[WARNING] Failed to get hostname: %v", err)
+		logger.Warning("Failed to get hostname: %v", err)
 		hostname = ""
 	}
 
@@ -69,7 +70,7 @@ func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
 		var existingConfig map[string]interface{}
 		if json.NewDecoder(checkResp.Body).Decode(&existingConfig) == nil {
 			if managed, ok := existingConfig["managed_by_gateway"].(bool); ok && managed {
-				log.Println("[INFO] Endpoint configuration is managed by gateway - skipping auto-detection")
+				logger.Info("[INFO] Endpoint configuration is managed by gateway - skipping auto-detection")
 				return nil
 			}
 		}
@@ -125,6 +126,6 @@ func (r *PublicIPReporter) reportToGateway(ipv4, ipv6, hostname string) error {
 		return fmt.Errorf("gateway returned status %d", resp.StatusCode)
 	}
 
-	log.Printf("[INFO] Successfully reported public IPs to gateway - IPv4: %s, IPv6: %s", ipv4, ipv6)
+	logger.Info("Successfully reported public IPs to gateway - IPv4: %s, IPv6: %s", ipv4, ipv6)
 	return nil
 }

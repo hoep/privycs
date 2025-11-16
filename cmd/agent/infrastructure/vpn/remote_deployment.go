@@ -3,10 +3,11 @@ package vpn
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // RemoteDeploymentService handles VPN deployment requests from central management
@@ -63,11 +64,11 @@ func (rds *RemoteDeploymentService) Start(ctx context.Context) error {
 	// Start server in goroutine
 	go func() {
 		if err := rds.server.ListenAndServe(); err != http.ErrServerClosed {
-			log.Printf("Failed to start deployment service: %v", err)
+			logger.Error("Failed to start deployment service: %v", err)
 		}
 	}()
 
-	log.Printf("Remote deployment service started on port %d", rds.port)
+	logger.Info("Remote deployment service started on port %d", rds.port)
 	return nil
 }
 

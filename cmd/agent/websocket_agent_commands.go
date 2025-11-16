@@ -1,8 +1,8 @@
 package main
 
 import (
+	"github.com/hoep/privycs/pkg/logger"
 	"fmt"
-	"log"
 	"time"
 )
 
@@ -151,21 +151,21 @@ func (w *WebSocketAgent) updateConfig(args map[string]interface{}) *CommandResul
 
 // detectPublicIP triggers public IP detection and reports to gateway
 func (w *WebSocketAgent) detectPublicIP(args map[string]interface{}) *CommandResult {
-	log.Printf("[INFO] Received command to detect public IP")
+	logger.Info("Received command to detect public IP")
 
 	// Use existing PublicIPReporter
 	reporter := NewPublicIPReporter(w.config.GatewayURL, w.config.AgentID)
 
 	// Trigger detection and report
 	if err := reporter.DetectAndReport(); err != nil {
-		log.Printf("[ERROR] Failed to detect and report public IP: %v", err)
+		logger.Error("Failed to detect and report public IP: %v", err)
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to detect public IP: %v", err),
 		}
 	}
 
-	log.Printf("[SUCCESS] Public IP detected and reported to gateway")
+	logger.Info("Public IP detected and reported to gateway")
 	return &CommandResult{
 		Success: true,
 		Result:  "Public IP detection completed successfully",

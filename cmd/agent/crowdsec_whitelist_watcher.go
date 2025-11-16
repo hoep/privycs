@@ -2,13 +2,13 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/hoep/privycs/pkg/logger"
 	"gopkg.in/yaml.v3"
 )
 
@@ -61,7 +61,7 @@ func (w *WhitelistFileWatcher) Start() error {
 	// Watch the parser file (fsnotify watches parent directory if file doesn't exist yet)
 	if err := w.watcher.Add(w.parserPath); err != nil {
 		// If file doesn't exist, watch directory instead
-		log.Printf("[WHITELIST_WATCHER] File not found, watching directory: %s", parserDir)
+		logger.Debug("File not found, watching directory: %s", parserDir)
 		if err := w.watcher.Add(parserDir); err != nil {
 			return fmt.Errorf("failed to watch parser directory: %w", err)
 		}
@@ -70,7 +70,7 @@ func (w *WhitelistFileWatcher) Start() error {
 	// Start file monitoring goroutine
 	go w.watchLoop()
 
-	log.Printf("[WHITELIST_WATCHER] Started watching: %s", w.parserPath)
+	logger.Debug("Started watching: %s", w.parserPath)
 	return nil
 }
 
@@ -80,52 +80,52 @@ func (w *WhitelistFileWatcher) Stop() {
 	if w.watcher != nil {
 		w.watcher.Close()
 	}
-	log.Printf("[WHITELIST_WATCHER] Stopped")
+	logger.Debug("Stopped")
 }
 
 // watchLoop monitors file system events
 func (w *WhitelistFileWatcher) watchLoop() {
-	log.Printf("[WHITELIST_WATCHER] watchLoop started, monitoring for events...")
+	logger.Debug("watchLoop started, monitoring for events...")
 	for {
 		select {
 		case event, ok := <-w.watcher.Events:
 			if !ok {
-				log.Printf("[WHITELIST_WATCHER] Events channel closed")
+				logger.Debug("Events channel closed")
 				return
 			}
 
-			log.Printf("[WHITELIST_WATCHER] Received event: %s | Op: %s", event.Name, event.Op.String())
+			logger.Debug("Received event: %s | Op: %s", event.Name, event.Op.String())
 
 			// Only process events for our target file
 			if !strings.HasSuffix(event.Name, "privycs-whitelist.yaml") {
-				log.Printf("[WHITELIST_WATCHER] Ignoring event for non-target file: %s", event.Name)
+				logger.Debug("Ignoring event for non-target file: %s", event.Name)
 				continue
 			}
 
 			// Debounce: Ignore changes that happen too quickly after last sync
 			// This prevents sync loops where Gateway → Agent sync triggers file change
 			if time.Since(w.lastModTime) < w.debounceWindow {
-				log.Printf("[WHITELIST_WATCHER] Ignoring change (debounce): %s", event.Name)
+				logger.Debug("Ignoring change (debounce): %s", event.Name)
 				continue
 			}
 
 			// Handle file modification or creation
 			if event.Op&fsnotify.Write == fsnotify.Write || event.Op&fsnotify.Create == fsnotify.Create {
-				log.Printf("[WHITELIST_WATCHER] File modified: %s", event.Name)
+				logger.Debug("File modified: %s", event.Name)
 				w.handleFileChange()
 			} else {
-				log.Printf("[WHITELIST_WATCHER] Event ignored (not Write/Create): %s", event.Op.String())
+				logger.Debug("Event ignored (not Write/Create): %s", event.Op.String())
 			}
 
 		case err, ok := <-w.watcher.Errors:
 			if !ok {
-				log.Printf("[WHITELIST_WATCHER] Errors channel closed")
+				logger.Debug("Errors channel closed")
 				return
 			}
-			log.Printf("[WHITELIST_WATCHER_ERROR] %v", err)
+			logger.Error("%v", err)
 
 		case <-w.stopChan:
-			log.Printf("[WHITELIST_WATCHER] Stop signal received, shutting down...")
+			logger.Debug("Stop signal received, shutting down...")
 			return
 		}
 	}
@@ -139,26 +139,26 @@ func (w *WhitelistFileWatcher) handleFileChange() {
 	// Get file modification time
 	fileInfo, err := os.Stat(w.parserPath)
 	if err != nil {
-		log.Printf("[WHITELIST_WATCHER_ERROR] Failed to stat file: %v", err)
+		logger.Error("Failed to stat file: %v", err)
 		return
 	}
 
 	// Parse whitelist entries from file
 	entries, err := w.parseWhitelistFile()
 	if err != nil {
-		log.Printf("[WHITELIST_WATCHER_ERROR] Failed to parse whitelist file: %v", err)
+		logger.Error("Failed to parse whitelist file: %v", err)
 		return
 	}
 
-	log.Printf("[WHITELIST_WATCHER] Parsed %d entries from file", len(entries))
+	logger.Debug("Parsed %d entries from file", len(entries))
 
 	// Send update to Gateway
 	if err := w.sendFileUpdateToGateway(entries, fileInfo.ModTime()); err != nil {
-		log.Printf("[WHITELIST_WATCHER_ERROR] Failed to send update to Gateway: %v", err)
+		logger.Error("Failed to send update to Gateway: %v", err)
 		return
 	}
 
-	log.Printf("[WHITELIST_WATCHER] Successfully sent %d entries to Gateway", len(entries))
+	logger.Debug("Successfully sent %d entries to Gateway", len(entries))
 }
 
 // parseWhitelistFile parses YAML whitelist parser file
@@ -241,7 +241,7 @@ type WhitelistFileEntry struct {
 func (w *WhitelistFileWatcher) sendFileUpdateToGateway(entries []WhitelistFileEntry, modTime time.Time) error {
 	// Check if WebSocket connection is available
 	if w.agent.conn == nil {
-		log.Printf("[WHITELIST_WATCHER] WebSocket not connected yet, queueing update for later retry")
+		logger.Debug("WebSocket not connected yet, queueing update for later retry")
 		// Silently skip - this can happen during startup before WebSocket connects
 		// The initial sync will be handled by Gateway when connection establishes
 		return nil
@@ -276,5 +276,5 @@ func (w *WhitelistFileWatcher) sendFileUpdateToGateway(entries []WhitelistFileEn
 // Called by whitelist sync handler when receiving updates from Gateway
 func (w *WhitelistFileWatcher) UpdateDebounceWindow() {
 	w.lastModTime = time.Now()
-	log.Printf("[WHITELIST_WATCHER] Updated debounce window to prevent sync loop")
+	logger.Debug("Updated debounce window to prevent sync loop")
 }

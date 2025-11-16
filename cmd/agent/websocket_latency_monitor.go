@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/url"
 	"os"
@@ -62,7 +62,7 @@ func NewLatencyMonitor(agent *WebSocketAgent, interval time.Duration) *LatencyMo
 func extractServerInfoFromURL(gatewayURL string) (gatewayID, hostname, endpoint string) {
 	parsedURL, err := url.Parse(gatewayURL)
 	if err != nil {
-		log.Printf("Failed to parse gateway URL: %v", err)
+		logger.Warning("Failed to parse gateway URL: %v", err)
 		return "unknown", "unknown", "unknown"
 	}
 
@@ -85,7 +85,7 @@ func extractServerInfoFromURL(gatewayURL string) (gatewayID, hostname, endpoint 
 
 // Start begins periodic latency measurements
 func (lm *LatencyMonitor) Start() {
-	log.Printf("[INFO] Starting latency monitor: server=%s, hostname=%s, interval=%v",
+	logger.Info("Starting latency monitor: server=%s, hostname=%s, interval=%v",
 		lm.gatewayID, lm.serverHostname, lm.interval)
 
 	lm.measurementTicker = time.NewTicker(lm.interval)
@@ -100,7 +100,7 @@ func (lm *LatencyMonitor) Start() {
 			case <-lm.measurementTicker.C:
 				lm.performMeasurement()
 			case <-lm.stopCh:
-				log.Printf("[INFO] Latency monitor stopped for server %s", lm.gatewayID)
+				logger.Info("Latency monitor stopped for server %s", lm.gatewayID)
 				return
 			}
 		}
@@ -124,7 +124,7 @@ func (lm *LatencyMonitor) performMeasurement() {
 
 	// If ICMP fails, fallback to TCP connect
 	if !measurement.MeasurementSuccess {
-		log.Printf("[DEBUG] ICMP ping failed, falling back to TCP connect")
+		logger.Debug("ICMP ping failed, falling back to TCP connect")
 		measurement = lm.measureTCPConnect()
 	}
 
@@ -135,10 +135,10 @@ func (lm *LatencyMonitor) performMeasurement() {
 
 	// Log measurement results
 	if measurement.MeasurementSuccess {
-		log.Printf("[DEBUG] Latency measurement: Server=%s, Latency=%.2fms, Loss=%.2f%%, Type=%s",
+		logger.Debug("Latency measurement: Server=%s, Latency=%.2fms, Loss=%.2f%%, Type=%s",
 			measurement.GatewayID, measurement.LatencyMS, measurement.PacketLossPercent, measurement.MeasurementType)
 	} else {
-		log.Printf("[WARNING] Latency measurement failed: Server=%s, Error=%s",
+		logger.Warning("Latency measurement failed: Server=%s, Error=%s",
 			measurement.GatewayID, measurement.ErrorMessage)
 	}
 }
@@ -269,7 +269,7 @@ func (lm *LatencyMonitor) sendMeasurementToGateway(measurement *LatencyMeasureme
 
 	// Send via agent's SendMessage method
 	if err := lm.agent.SendMessage(msg); err != nil {
-		log.Printf("[ERROR] Failed to send latency measurement to gateway: %v", err)
+		logger.Error("Failed to send latency measurement to gateway: %v", err)
 	}
 }
 

@@ -3,11 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"os/exec"
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
@@ -65,14 +65,14 @@ func (w *WebSocketAgent) applyFirewallConfig(desiredState json.RawMessage) (map[
 
 	// Apply iptables rules
 	if config.Iptables != nil {
-		log.Printf("[INFO] Applying iptables configuration: %d IPv4 rules, %d IPv6 rules",
+		logger.Info("Applying iptables configuration: %d IPv4 rules, %d IPv6 rules",
 			len(config.Iptables.IPv4Rules), len(config.Iptables.IPv6Rules))
 		iptablesChanges, err := w.applyIptablesConfig(config.Iptables)
 		if err != nil {
 			return changesApplied, fmt.Errorf("iptables: %w", err)
 		}
 		changesApplied["iptables"] = iptablesChanges
-		log.Printf("[SUCCESS] Applied iptables configuration")
+		logger.Info("Applied iptables configuration")
 
 		// Build applied_state with actual active rules
 		activeIPv4, ok := iptablesChanges["ipv4_rules_active"].([]IptablesRule)
@@ -97,7 +97,7 @@ func (w *WebSocketAgent) applyFirewallConfig(desiredState json.RawMessage) (map[
 		w.lastFirewallAppliedState = appliedStateJSON
 
 	} else {
-		log.Printf("[WARNING] No iptables configuration provided")
+		logger.Warning("No iptables configuration provided")
 	}
 
 	return changesApplied, nil
@@ -111,7 +111,7 @@ func (w *WebSocketAgent) applyIptablesConfig(config *IptablesConfig) (map[string
 	changes := make(map[string]interface{})
 
 	// Apply IPv4 rules (replaces all existing rules)
-	log.Printf("[INFO] Applying %d iptables IPv4 rules (replacing existing)", len(config.IPv4Rules))
+	logger.Info("Applying %d iptables IPv4 rules (replacing existing)", len(config.IPv4Rules))
 	ipv4Applied, err := w.replaceIptablesRules("iptables", config.IPv4Rules)
 	if err != nil {
 		return changes, fmt.Errorf("failed to apply IPv4 rules: %w", err)
@@ -119,7 +119,7 @@ func (w *WebSocketAgent) applyIptablesConfig(config *IptablesConfig) (map[string
 	changes["ipv4_rules_applied"] = ipv4Applied
 
 	// Apply IPv6 rules (replaces all existing rules)
-	log.Printf("[INFO] Applying %d iptables IPv6 rules (replacing existing)", len(config.IPv6Rules))
+	logger.Info("Applying %d iptables IPv6 rules (replacing existing)", len(config.IPv6Rules))
 	ipv6Applied, err := w.replaceIptablesRules("ip6tables", config.IPv6Rules)
 	if err != nil {
 		return changes, fmt.Errorf("failed to apply IPv6 rules: %w", err)
@@ -129,7 +129,7 @@ func (w *WebSocketAgent) applyIptablesConfig(config *IptablesConfig) (map[string
 	// Make rules persistent if requested
 	if config.Persist.Enabled {
 		if err := w.makeIptablesPersistent(config.Persist.Method); err != nil {
-			log.Printf("[WARNING] Failed to make iptables rules persistent: %v", err)
+			logger.Warning("Failed to make iptables rules persistent: %v", err)
 			changes["persistence"] = "failed"
 		} else {
 			changes["persistence"] = "success"
@@ -137,22 +137,22 @@ func (w *WebSocketAgent) applyIptablesConfig(config *IptablesConfig) (map[string
 	}
 
 	// Read back active rules from system
-	log.Printf("[INFO] Reading active iptables rules from system")
+	logger.Info("Reading active iptables rules from system")
 	activeIPv4Rules, err := w.getActiveIptablesRules("iptables")
 	if err != nil {
-		log.Printf("[WARNING] Failed to read active IPv4 rules: %v", err)
+		logger.Warning("Failed to read active IPv4 rules: %v", err)
 		activeIPv4Rules = []IptablesRule{} // Empty array instead of nil
 	}
 	changes["ipv4_rules_active"] = activeIPv4Rules
-	log.Printf("[INFO] Read %d active IPv4 rules", len(activeIPv4Rules))
+	logger.Info("Read %d active IPv4 rules", len(activeIPv4Rules))
 
 	activeIPv6Rules, err := w.getActiveIptablesRules("ip6tables")
 	if err != nil {
-		log.Printf("[WARNING] Failed to read active IPv6 rules: %v", err)
+		logger.Warning("Failed to read active IPv6 rules: %v", err)
 		activeIPv6Rules = []IptablesRule{} // Empty array instead of nil
 	}
 	changes["ipv6_rules_active"] = activeIPv6Rules
-	log.Printf("[INFO] Read %d active IPv6 rules", len(activeIPv6Rules))
+	logger.Info("Read %d active IPv6 rules", len(activeIPv6Rules))
 
 	return changes, nil
 }
@@ -185,10 +185,10 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 		cmd := exec.Command("sudo", args...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
-			log.Printf("[WARNING] Failed to flush %s %s chain: %v (output: %s)", command, chain, err, string(output))
+			logger.Warning("Failed to flush %s %s chain: %v (output: %s)", command, chain, err, string(output))
 			// Don't fail here - continue with applying new rules
 		} else {
-			log.Printf("[INFO] Flushed %s %s chain", command, chain)
+			logger.Info("Flushed %s %s chain", command, chain)
 		}
 	}
 
@@ -203,9 +203,9 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 		cmd := exec.Command("sudo", policyArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		output, err := cmd.CombinedOutput()
 		if err != nil {
-			log.Printf("[WARNING] Failed to set %s %s policy: %v (output: %s)", command, chain, err, string(output))
+			logger.Warning("Failed to set %s %s policy: %v (output: %s)", command, chain, err, string(output))
 		} else {
-			log.Printf("[INFO] Set %s %s policy to ACCEPT", command, chain)
+			logger.Info("Set %s %s policy to ACCEPT", command, chain)
 		}
 	}
 
@@ -215,7 +215,7 @@ func (w *WebSocketAgent) replaceIptablesRules(command string, rules []IptablesRu
 		return applied, fmt.Errorf("failed to apply new rules after flush: %w", err)
 	}
 
-	log.Printf("[SUCCESS] Replaced %s rules: flushed existing, applied %d new rules", command, len(applied))
+	logger.Info("Replaced %s rules: flushed existing, applied %d new rules", command, len(applied))
 	return applied, nil
 }
 
@@ -244,7 +244,7 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 				return applied, fmt.Errorf("failed to apply rule %d: %w (output: %s)", i, err, string(output))
 			}
 			applied = append(applied, rule.Rule)
-			log.Printf("[SUCCESS] Applied %s rule: %s", command, rule.Rule)
+			logger.Info("Applied %s rule: %s", command, rule.Rule)
 			continue
 		}
 
@@ -292,7 +292,7 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 
 		ruleStr := strings.Join(args[3:], " ") // Skip "iptables -A CHAIN"
 		applied = append(applied, ruleStr)
-		log.Printf("[SUCCESS] Applied %s rule to %s: %s", command, rule.Chain, ruleStr)
+		logger.Info("Applied %s rule to %s: %s", command, rule.Chain, ruleStr)
 	}
 
 	return applied, nil
@@ -305,17 +305,17 @@ func (w *WebSocketAgent) makeIptablesPersistent(method string) error {
 		// Save IPv4 rules
 		cmd := exec.Command("sh", "-c", "sudo iptables-save | sudo tee /etc/iptables/rules.v4 > /dev/null")
 		if output, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("[WARNING] Failed to save IPv4 iptables rules: %v (output: %s)", err, string(output))
+			logger.Warning("Failed to save IPv4 iptables rules: %v (output: %s)", err, string(output))
 		} else {
-			log.Printf("[SUCCESS] IPv4 iptables rules saved to /etc/iptables/rules.v4")
+			logger.Info("IPv4 iptables rules saved to /etc/iptables/rules.v4")
 		}
 
 		// Save IPv6 rules
 		cmd = exec.Command("sh", "-c", "sudo ip6tables-save | sudo tee /etc/iptables/rules.v6 > /dev/null")
 		if output, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("[WARNING] Failed to save IPv6 iptables rules: %v (output: %s)", err, string(output))
+			logger.Warning("Failed to save IPv6 iptables rules: %v (output: %s)", err, string(output))
 		} else {
-			log.Printf("[SUCCESS] IPv6 iptables rules saved to /etc/iptables/rules.v6")
+			logger.Info("IPv6 iptables rules saved to /etc/iptables/rules.v6")
 		}
 	}
 
@@ -323,9 +323,9 @@ func (w *WebSocketAgent) makeIptablesPersistent(method string) error {
 	if method == "netfilter-persistent" {
 		cmd := exec.Command("sudo", "netfilter-persistent", "save")
 		if output, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("[WARNING] netfilter-persistent save failed: %v (output: %s)", err, string(output))
+			logger.Warning("netfilter-persistent save failed: %v (output: %s)", err, string(output))
 		} else {
-			log.Printf("[SUCCESS] iptables rules saved via netfilter-persistent")
+			logger.Info("iptables rules saved via netfilter-persistent")
 		}
 	}
 
@@ -372,13 +372,13 @@ func (w *WebSocketAgent) getCurrentFirewallRules() ([]IptablesRule, []IptablesRu
 	// Read current iptables rules from system
 	ipv4Rules, err := w.getActiveIptablesRules("iptables")
 	if err != nil {
-		log.Printf("[ERROR] Failed to read active IPv4 rules: %v", err)
+		logger.Error("Failed to read active IPv4 rules: %v", err)
 		ipv4Rules = []IptablesRule{}
 	}
 
 	ipv6Rules, err := w.getActiveIptablesRules("ip6tables")
 	if err != nil {
-		log.Printf("[ERROR] Failed to read active IPv6 rules: %v", err)
+		logger.Error("Failed to read active IPv6 rules: %v", err)
 		ipv6Rules = []IptablesRule{}
 	}
 
@@ -389,29 +389,29 @@ func (w *WebSocketAgent) getCurrentFirewallRules() ([]IptablesRule, []IptablesRu
 func (w *WebSocketAgent) handleGetActiveFirewallRules(msg GatewayMessage) {
 	requestID, _ := msg.Data["request_id"].(string)
 
-	log.Printf("[INFO] Received request to get active firewall rules (request_id: %s)", requestID)
+	logger.Info("Received request to get active firewall rules (request_id: %s)", requestID)
 
 	// Read current iptables rules from system
 	ipv4Rules, err := w.getActiveIptablesRules("iptables")
 	if err != nil {
-		log.Printf("[ERROR] Failed to read active IPv4 rules: %v", err)
+		logger.Error("Failed to read active IPv4 rules: %v", err)
 		ipv4Rules = []IptablesRule{}
 	}
 
 	ipv6Rules, err := w.getActiveIptablesRules("ip6tables")
 	if err != nil {
-		log.Printf("[ERROR] Failed to read active IPv6 rules: %v", err)
+		logger.Error("Failed to read active IPv6 rules: %v", err)
 		ipv6Rules = []IptablesRule{}
 	}
 
-	log.Printf("[INFO] Read %d IPv4 rules and %d IPv6 rules from system (before filtering)", len(ipv4Rules), len(ipv6Rules))
+	logger.Info("Read %d IPv4 rules and %d IPv6 rules from system (before filtering)", len(ipv4Rules), len(ipv6Rules))
 
 	// CRITICAL: Filter out dynamically managed rules (WireGuard, CrowdSec, Docker, etc.)
 	// These should NOT be adopted into static config as they break server connectivity
 	ipv4Rules = filterDynamicFirewallRules(ipv4Rules)
 	ipv6Rules = filterDynamicFirewallRules(ipv6Rules)
 
-	log.Printf("[INFO] After filtering: %d IPv4 rules and %d IPv6 rules (safe for adoption)", len(ipv4Rules), len(ipv6Rules))
+	logger.Info("After filtering: %d IPv4 rules and %d IPv6 rules (safe for adoption)", len(ipv4Rules), len(ipv6Rules))
 
 	// Send response back to gateway
 	response := GatewayMessage{
@@ -426,11 +426,11 @@ func (w *WebSocketAgent) handleGetActiveFirewallRules(msg GatewayMessage) {
 	}
 
 	if err := w.sendMessage(response); err != nil {
-		log.Printf("[ERROR] Failed to send active firewall rules response: %v", err)
+		logger.Error("Failed to send active firewall rules response: %v", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] Sent active firewall rules response (request_id: %s)", requestID)
+	logger.Info("Sent active firewall rules response (request_id: %s)", requestID)
 }
 
 // handleRemoveFirewallRule handles requests to remove a specific iptables rule
@@ -439,7 +439,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	command, _ := msg.Data["command"].(string) // iptables or ip6tables
 	ruleData, _ := msg.Data["rule"].(map[string]interface{})
 
-	log.Printf("[INFO] Received request to remove firewall rule (request_id: %s, command: %s)", requestID, command)
+	logger.Info("Received request to remove firewall rule (request_id: %s, command: %s)", requestID, command)
 
 	// Build iptables delete command from rule structure
 	args := []string{command, "-D"} // Use -D for delete instead of -A for append
@@ -480,12 +480,12 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 		args = append(args, "-m", "comment", "--comment", comment)
 	}
 
-	log.Printf("[INFO] Executing: sudo %s", strings.Join(args, " "))
+	logger.Info("Executing: sudo %s", strings.Join(args, " "))
 
 	// Validate command
 	if err := security.ValidateCommand(command); err != nil {
 		errorMessage := fmt.Sprintf("command validation failed: %v", err)
-		log.Printf("[ERROR] %s", errorMessage)
+		logger.Error("%s", errorMessage)
 
 		// Send error response
 		response := GatewayMessage{
@@ -498,7 +498,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 			},
 		}
 		if err := w.sendMessage(response); err != nil {
-			log.Printf("[ERROR] Failed to send error response for rule parsing failure: %v", err)
+			logger.Error("Failed to send error response for rule parsing failure: %v", err)
 		}
 		return
 	}
@@ -506,7 +506,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	// Validate arguments
 	if err := security.ValidateArguments(args); err != nil {
 		errorMessage := fmt.Sprintf("argument validation failed: %v", err)
-		log.Printf("[ERROR] %s", errorMessage)
+		logger.Error("%s", errorMessage)
 
 		// Send error response
 		response := GatewayMessage{
@@ -519,7 +519,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 			},
 		}
 		if err := w.sendMessage(response); err != nil {
-			log.Printf("[ERROR] Failed to send error response for validation failure: %v", err)
+			logger.Error("Failed to send error response for validation failure: %v", err)
 		}
 		return
 	}
@@ -532,11 +532,11 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	var errorMessage string
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to remove firewall rule: %v (output: %s)", err, string(output))
+		logger.Error("Failed to remove firewall rule: %v (output: %s)", err, string(output))
 		errorMessage = fmt.Sprintf("Failed to remove rule: %v (output: %s)", err, string(output))
 		success = false
 	} else {
-		log.Printf("[SUCCESS] Firewall rule removed successfully")
+		logger.Info("Firewall rule removed successfully")
 		success = true
 
 		// Update baseline: Read current iptables rules and set as new baseline
@@ -552,7 +552,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 		// Update baseline in agent memory
 		newBaselineJSON, _ := json.Marshal(newBaseline)
 		w.lastFirewallAppliedState = newBaselineJSON
-		log.Printf("[INFO] Updated local firewall baseline after rule deletion (%d IPv4 rules, %d IPv6 rules)", len(ipv4Rules), len(ipv6Rules))
+		logger.Info("Updated local firewall baseline after rule deletion (%d IPv4 rules, %d IPv6 rules)", len(ipv4Rules), len(ipv6Rules))
 
 		// Report updated baseline to gateway (for database update)
 		w.reportActualState("firewall_config", newBaselineJSON, "success", 0, map[string]interface{}{
@@ -565,7 +565,7 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 		// Trigger immediate drift check to resolve any existing drift
 		go func() {
 			time.Sleep(500 * time.Millisecond) // Small delay to ensure gateway processed the baseline update
-			log.Printf("[INFO] Triggering immediate drift check after rule deletion")
+			logger.Info("Triggering immediate drift check after rule deletion")
 			w.checkFirewallDrift()
 		}()
 	}
@@ -582,11 +582,11 @@ func (w *WebSocketAgent) handleRemoveFirewallRule(msg GatewayMessage) {
 	}
 
 	if err := w.sendMessage(response); err != nil {
-		log.Printf("[ERROR] Failed to send remove firewall rule response: %v", err)
+		logger.Error("Failed to send remove firewall rule response: %v", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] Sent remove firewall rule response (request_id: %s, success: %v)", requestID, success)
+	logger.Info("Sent remove firewall rule response (request_id: %s, success: %v)", requestID, success)
 }
 
 // filterDynamicFirewallRules filters out dynamically managed rules that should NOT be adopted
@@ -641,7 +641,7 @@ func filterDynamicFirewallRules(rules []IptablesRule) []IptablesRule {
 		}
 
 		if shouldFilter {
-			log.Printf("[FILTER] Excluding %s: %s (chain: %s)", filterReason, rule.Rule, rule.Chain)
+			logger.Debug("Excluding %s: %s (chain: %s)", filterReason, rule.Rule, rule.Chain)
 			filteredCount++
 			continue
 		}
@@ -651,8 +651,8 @@ func filterDynamicFirewallRules(rules []IptablesRule) []IptablesRule {
 	}
 
 	if filteredCount > 0 {
-		log.Printf("[INFO] Filtered %d dynamic firewall rules (unsafe for adoption)", filteredCount)
-		log.Printf("[INFO] Remaining %d rules are safe for static configuration", len(filtered))
+		logger.Info("Filtered %d dynamic firewall rules (unsafe for adoption)", filteredCount)
+		logger.Info("Remaining %d rules are safe for static configuration", len(filtered))
 	}
 
 	return filtered

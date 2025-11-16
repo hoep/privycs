@@ -3,11 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -89,11 +89,11 @@ func (ch *CommandHandler) HandleCommandMessage(data map[string]interface{}) erro
 	ch.activeCommands[commandID] = activeCmd
 	ch.mu.Unlock()
 
-	log.Printf("[CommandHandler] Received command: id=%s type=%s", commandID, commandType)
+	logger.Debug("Received command: id=%s type=%s", commandID, commandType)
 
 	// Send acknowledgment immediately (within 500ms deadline)
 	if err := ch.SendAcknowledgment(commandID); err != nil {
-		log.Printf("[ERROR] Failed to send acknowledgment: %v", err)
+		logger.Error("Failed to send acknowledgment: %v", err)
 		return err
 	}
 
@@ -114,7 +114,7 @@ func (ch *CommandHandler) SendAcknowledgment(commandID uuid.UUID) error {
 		},
 	}
 
-	log.Printf("[CommandHandler] Sending acknowledgment: command_id=%s", commandID)
+	logger.Debug("Sending acknowledgment: command_id=%s", commandID)
 	return ch.agent.sendMessage(ackMsg)
 }
 
@@ -129,7 +129,7 @@ func (ch *CommandHandler) SendExecutionStart(commandID uuid.UUID) error {
 		},
 	}
 
-	log.Printf("[CommandHandler] Sending execution start: command_id=%s", commandID)
+	logger.Debug("Sending execution start: command_id=%s", commandID)
 	return ch.agent.sendMessage(startMsg)
 }
 
@@ -152,7 +152,7 @@ func (ch *CommandHandler) SendCompletion(
 		},
 	}
 
-	log.Printf("[CommandHandler] Sending completion: command_id=%s success=%v", commandID, success)
+	logger.Debug("Sending completion: command_id=%s success=%v", commandID, success)
 	return ch.agent.sendMessage(completionMsg)
 }
 
@@ -164,7 +164,7 @@ func (ch *CommandHandler) executeCommand(cmd *ActiveCommand) {
 
 	// Send execution start notification
 	if err := ch.SendExecutionStart(cmd.ID); err != nil {
-		log.Printf("[ERROR] Failed to send execution start: %v", err)
+		logger.Error("Failed to send execution start: %v", err)
 	}
 
 	// Execute command based on type
@@ -172,7 +172,7 @@ func (ch *CommandHandler) executeCommand(cmd *ActiveCommand) {
 
 	// Log execution result
 	if !success && errorMsg != "" {
-		log.Printf("[ERROR] Command execution failed: id=%s type=%s error=%s", cmd.ID, cmd.CommandType, errorMsg)
+		logger.Error("Command execution failed: id=%s type=%s error=%s", cmd.ID, cmd.CommandType, errorMsg)
 	}
 
 	// Mark as completed
@@ -181,7 +181,7 @@ func (ch *CommandHandler) executeCommand(cmd *ActiveCommand) {
 
 	// Send completion notification
 	if err := ch.SendCompletion(cmd.ID, success, errorMsg, resultData); err != nil {
-		log.Printf("[ERROR] Failed to send completion: %v", err)
+		logger.Error("Failed to send completion: %v", err)
 	}
 
 	// Remove from active commands
@@ -190,7 +190,7 @@ func (ch *CommandHandler) executeCommand(cmd *ActiveCommand) {
 	ch.mu.Unlock()
 
 	duration := completedAt.Sub(*cmd.StartedAt)
-	log.Printf("[CommandHandler] Command completed: id=%s success=%v duration=%v",
+	logger.Debug("Command completed: id=%s success=%v duration=%v",
 		cmd.ID, success, duration)
 }
 
@@ -230,7 +230,7 @@ func (ch *CommandHandler) dispatchCommand(cmd *ActiveCommand) (bool, string, map
 func (ch *CommandHandler) handleInterfaceCreate(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
 	// TODO: Implement interface creation logic
 	// For now, return success with placeholder data
-	log.Printf("[CommandHandler] Executing interface.create: %+v", cmd.Payload)
+	logger.Debug("Executing interface.create: %+v", cmd.Payload)
 
 	result := map[string]interface{}{
 		"interface_name": "wg0",
@@ -242,55 +242,55 @@ func (ch *CommandHandler) handleInterfaceCreate(cmd *ActiveCommand) (bool, strin
 
 // handleInterfaceUpdate updates an existing WireGuard interface
 func (ch *CommandHandler) handleInterfaceUpdate(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing interface.update: %+v", cmd.Payload)
+	logger.Debug("Executing interface.update: %+v", cmd.Payload)
 	return true, "", map[string]interface{}{"status": "updated"}
 }
 
 // handleInterfaceDelete deletes a WireGuard interface
 func (ch *CommandHandler) handleInterfaceDelete(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing interface.delete: %+v", cmd.Payload)
+	logger.Debug("Executing interface.delete: %+v", cmd.Payload)
 	return true, "", map[string]interface{}{"status": "deleted"}
 }
 
 // handleInterfaceStart starts a WireGuard interface
 func (ch *CommandHandler) handleInterfaceStart(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing interface.start: %+v", cmd.Payload)
+	logger.Debug("Executing interface.start: %+v", cmd.Payload)
 	return true, "", map[string]interface{}{"status": "started"}
 }
 
 // handleInterfaceStop stops a WireGuard interface
 func (ch *CommandHandler) handleInterfaceStop(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing interface.stop: %+v", cmd.Payload)
+	logger.Debug("Executing interface.stop: %+v", cmd.Payload)
 	return true, "", map[string]interface{}{"status": "stopped"}
 }
 
 // handlePeerAdd adds a new peer to interface
 func (ch *CommandHandler) handlePeerAdd(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing peer.add: %+v", cmd.Payload)
+	logger.Debug("Executing peer.add: %+v", cmd.Payload)
 	return true, "", map[string]interface{}{"status": "peer_added"}
 }
 
 // handlePeerUpdate updates an existing peer
 func (ch *CommandHandler) handlePeerUpdate(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing peer.update: %+v", cmd.Payload)
+	logger.Debug("Executing peer.update: %+v", cmd.Payload)
 	return true, "", map[string]interface{}{"status": "peer_updated"}
 }
 
 // handlePeerRemove removes a peer from interface
 func (ch *CommandHandler) handlePeerRemove(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing peer.remove: %+v", cmd.Payload)
+	logger.Debug("Executing peer.remove: %+v", cmd.Payload)
 	return true, "", map[string]interface{}{"status": "peer_removed"}
 }
 
 // handleConfigReload reloads agent configuration
 func (ch *CommandHandler) handleConfigReload(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing config.reload: %+v", cmd.Payload)
+	logger.Debug("Executing config.reload: %+v", cmd.Payload)
 	return true, "", map[string]interface{}{"status": "config_reloaded"}
 }
 
 // handleSystemStatus returns agent system status
 func (ch *CommandHandler) handleSystemStatus(cmd *ActiveCommand) (bool, string, map[string]interface{}) {
-	log.Printf("[CommandHandler] Executing system.status")
+	logger.Debug("Executing system.status")
 
 	result := map[string]interface{}{
 		"status":          "online",
