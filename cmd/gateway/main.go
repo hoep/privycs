@@ -52,15 +52,18 @@ func LoadConfig() (*GatewayConfig, error) {
 			// Parse gateway section
 			if gwConfig, ok := jsonConfig["gateway"].(map[string]interface{}); ok {
 				config := &GatewayConfig{
-					Host:               "0.0.0.0", // Bind to all interfaces
-					Port:               8090,      // Default to development port
-					TLSEnabled:         false,     // Default to TLS disabled for development
+					Host:               "", // Empty = listen on all available interfaces (IPv4 + IPv6)
+					Port:               8090,
+					TLSEnabled:         false,
 					HeartbeatInterval:  60 * time.Second,
 					MetricsWriteBuffer: 1,
-					LogLevel:           "info", // Default log level
-					EnableDebug:        true,   // Default debug enabled for development
+					LogLevel:           "info",
+					EnableDebug:        true,
 				}
 
+				if host, ok := gwConfig["host"].(string); ok {
+					config.Host = host
+				}
 				if port, ok := gwConfig["port"].(float64); ok {
 					config.Port = int(port)
 				}

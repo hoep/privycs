@@ -9,11 +9,12 @@ import (
 // NewWebSocketAgent creates a new WebSocket agent
 func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent := &WebSocketAgent{
-		config:      config,
-		reconnectCh: make(chan bool),
-		stopCh:      make(chan bool),
-		metricsCh:   make(chan interface{}, 100),
-		statusCh:    make(chan interface{}, 10),
+		config:         config,
+		authResponseCh: make(chan bool, 1), // Buffered channel for auth response
+		reconnectCh:    make(chan bool),
+		stopCh:         make(chan bool),
+		metricsCh:      make(chan interface{}, 100),
+		statusCh:       make(chan interface{}, 10),
 		runtimeConfig: &AgentRuntimeConfig{
 			// Defaults until Gateway sends actual config
 			MetricsCollectionInterval:  2 * time.Second,

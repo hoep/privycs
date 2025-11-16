@@ -51,9 +51,8 @@ func (a *Agent) InitializeStructuredLogging() error {
 
 	logger.Info("Structured logging initialized with Console, File, and WebSocket outputs")
 
-	// Send a test log entry to verify the pipeline
-	structuredLogger.Info("Structured logging pipeline initialized successfully")
-	structuredLogger.Debug("Agent %s started with structured logging", a.serverID)
+	// NOTE: Do not send test logs here - wait for WebSocket authentication to complete first
+	// Test logs will be sent after authentication is confirmed
 
 	return nil
 }

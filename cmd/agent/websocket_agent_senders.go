@@ -9,7 +9,11 @@ import (
 
 // SendMetrics sends metrics to gateway
 func (w *WebSocketAgent) SendMetrics(metrics interface{}) error {
-	if !w.authenticated {
+	w.mutex.RLock()
+	authenticated := w.authenticated
+	w.mutex.RUnlock()
+
+	if !authenticated {
 		return fmt.Errorf("not authenticated with gateway")
 	}
 
@@ -23,7 +27,11 @@ func (w *WebSocketAgent) SendMetrics(metrics interface{}) error {
 
 // SendStatus sends status update to gateway
 func (w *WebSocketAgent) SendStatus(status interface{}) error {
-	if !w.authenticated {
+	w.mutex.RLock()
+	authenticated := w.authenticated
+	w.mutex.RUnlock()
+
+	if !authenticated {
 		return fmt.Errorf("not authenticated with gateway")
 	}
 
@@ -37,7 +45,11 @@ func (w *WebSocketAgent) SendStatus(status interface{}) error {
 
 // SendMessage sends a custom message to the gateway (for WireGuard sync)
 func (w *WebSocketAgent) SendMessage(msg GatewayMessage) error {
-	if !w.authenticated {
+	w.mutex.RLock()
+	authenticated := w.authenticated
+	w.mutex.RUnlock()
+
+	if !authenticated {
 		return fmt.Errorf("not authenticated with gateway")
 	}
 
@@ -59,7 +71,11 @@ func (w *WebSocketAgent) metricsSender() {
 	for {
 		select {
 		case metrics := <-w.metricsCh:
-			if w.authenticated {
+			w.mutex.RLock()
+			authenticated := w.authenticated
+			w.mutex.RUnlock()
+
+			if authenticated {
 				// Convert metrics to map[string]interface{} safely
 				var metricsData map[string]interface{}
 				if data, ok := metrics.(map[string]interface{}); ok {
@@ -87,7 +103,11 @@ func (w *WebSocketAgent) metricsSender() {
 			} else {
 			}
 		case status := <-w.statusCh:
-			if w.authenticated {
+			w.mutex.RLock()
+			authenticated := w.authenticated
+			w.mutex.RUnlock()
+
+			if authenticated {
 				msg := GatewayMessage{
 					Type:      "status",
 					AgentID:   w.config.AgentID,
@@ -113,7 +133,11 @@ func (w *WebSocketAgent) heartbeatSender() {
 	for {
 		select {
 		case <-ticker.C:
-			if w.authenticated {
+			w.mutex.RLock()
+			authenticated := w.authenticated
+			w.mutex.RUnlock()
+
+			if authenticated {
 				msg := GatewayMessage{
 					Type:      "heartbeat",
 					AgentID:   w.config.AgentID,

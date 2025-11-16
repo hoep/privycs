@@ -13,18 +13,28 @@ import (
 
 // connect establishes WebSocket connection to gateway
 func (w *WebSocketAgent) connect() error {
+	// CRITICAL: Check if shutting down FIRST before attempting connection
+	select {
+	case <-w.stopCh:
+		logger.Info("connect() ABORTED - shutting down")
+		return fmt.Errorf("agent shutting down")
+	default:
+		// Not shutting down, proceed
+	}
+
 	// Prevent concurrent connection attempts
 	w.connectMutex.Lock()
 	defer w.connectMutex.Unlock()
 
-	logger.Debug("connect() STARTING - URL: %s", w.config.GatewayURL)
+	logger.Info("connect() STARTING - URL: %s", w.config.GatewayURL)
 
 	// Parse URL
 	u, err := url.Parse(w.config.GatewayURL)
 	if err != nil {
-		logger.Debug("connect() FAILED - invalid URL: %v", err)
+		logger.Info("connect() FAILED - invalid URL: %v", err)
 		return fmt.Errorf("invalid gateway URL: %w", err)
 	}
+	logger.Info("connect() - URL parsed successfully")
 
 	// Configure TLS
 	tlsConfig := &tls.Config{
@@ -43,21 +53,24 @@ func (w *WebSocketAgent) connect() error {
 		HandshakeTimeout: 45 * time.Second,
 	}
 
-	logger.Debug("connect() - Dialing WebSocket...")
+	logger.Info("connect() - Dialing WebSocket...")
 	// Connect to gateway
 	conn, _, err := dialer.Dial(u.String(), nil)
 	if err != nil {
-		logger.Debug("connect() FAILED - Dial error: %v", err)
+		logger.Info("connect() FAILED - Dial error: %v", err)
 		return fmt.Errorf("failed to connect to gateway: %w", err)
 	}
 
-	logger.Debug("connect() - WebSocket connected, setting conn...")
+	logger.Info("connect() - WebSocket connected, setting conn...")
 	w.mutex.Lock()
 	w.conn = conn
 	w.mutex.Unlock()
 
-	logger.Info("DEBUG: connect() - Sending authentication...")
+	logger.Info("DEBUG: connect() - Starting messageHandler goroutine first...")
+	// Start message handler BEFORE sending auth (so it can receive the response)
+	go w.messageHandler()
 
+	logger.Info("DEBUG: connect() - Sending authentication...")
 	// Send authentication
 	if err := w.authenticate(); err != nil {
 		logger.Debug("connect() FAILED - Auth error: %v", err)
@@ -67,9 +80,25 @@ func (w *WebSocketAgent) connect() error {
 		return err
 	}
 
-	logger.Info("DEBUG: connect() - Starting messageHandler goroutine...")
-	// Start message handler
-	go w.messageHandler()
+	// Wait for authentication response with timeout
+	logger.Info("DEBUG: connect() - Waiting for authentication response...")
+	select {
+	case authResult := <-w.authResponseCh:
+		if !authResult {
+			logger.Error("Authentication failed - closing connection")
+			if err := conn.Close(); err != nil {
+				// Failed to close conn
+			}
+			return fmt.Errorf("authentication failed")
+		}
+		logger.Info("DEBUG: connect() - Authentication successful!")
+	case <-time.After(10 * time.Second):
+		logger.Error("Authentication timeout - closing connection")
+		if err := conn.Close(); err != nil {
+			// Failed to close conn
+		}
+		return fmt.Errorf("authentication timeout")
+	}
 
 	logger.Info("DEBUG: connect() - Sending route discovery...")
 	// Send route discovery to Gateway (discover existing kernel routes)
@@ -100,8 +129,14 @@ func (w *WebSocketAgent) authenticate() error {
 func (w *WebSocketAgent) messageHandler() {
 	logger.Debug("messageHandler STARTED for connection")
 	defer func() {
-		logger.Info("DEBUG: messageHandler STOPPED - triggering reconnect")
-		w.reconnectCh <- true
+		// Only trigger reconnect if not shutting down
+		select {
+		case <-w.stopCh:
+			logger.Info("DEBUG: messageHandler STOPPED - shutting down, no reconnect")
+		default:
+			logger.Info("DEBUG: messageHandler STOPPED - triggering reconnect")
+			w.reconnectCh <- true
+		}
 	}()
 
 	for {
@@ -202,6 +237,15 @@ func (w *WebSocketAgent) connectionManager() {
 	for {
 		select {
 		case <-w.reconnectCh:
+			// CRITICAL: Check if shutting down FIRST before attempting reconnect
+			select {
+			case <-w.stopCh:
+				logger.Info("DEBUG: connectionManager - shutdown detected, aborting reconnect")
+				return
+			default:
+				// Not shutting down, proceed with reconnect
+			}
+
 			logger.Info("DEBUG: Connection lost, attempting to reconnect...")
 
 			w.mutex.Lock()
@@ -215,6 +259,15 @@ func (w *WebSocketAgent) connectionManager() {
 			// Wait before reconnecting
 			time.Sleep(w.config.ReconnectInterval)
 
+			// Check again before connect() - shutdown might have started during sleep
+			select {
+			case <-w.stopCh:
+				logger.Info("DEBUG: connectionManager - shutdown detected during reconnect sleep")
+				return
+			default:
+				// Not shutting down, proceed
+			}
+
 			// Attempt to reconnect
 			if err := w.connect(); err != nil {
 				logger.Debug("Reconnection failed: %v", err)
@@ -224,6 +277,15 @@ func (w *WebSocketAgent) connectionManager() {
 			}
 
 		case <-ticker.C:
+			// CRITICAL: Check if shutting down FIRST before periodic check
+			select {
+			case <-w.stopCh:
+				logger.Info("DEBUG: connectionManager - shutdown detected, aborting periodic check")
+				return
+			default:
+				// Not shutting down, proceed
+			}
+
 			// Only check if connection is completely dead (nil), don't check auth status
 			// Auth status gets set asynchronously after connect, so checking it here causes premature disconnects
 			w.mutex.RLock()
@@ -242,6 +304,7 @@ func (w *WebSocketAgent) connectionManager() {
 			}
 
 		case <-w.stopCh:
+			logger.Info("DEBUG: connectionManager - shutdown signal received, exiting")
 			return
 		}
 	}

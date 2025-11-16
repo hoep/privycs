@@ -117,6 +117,15 @@ func (lm *LatencyMonitor) Stop() {
 
 // performMeasurement executes a latency measurement and sends results to gateway
 func (lm *LatencyMonitor) performMeasurement() {
+	// Check if stopped before starting measurement
+	select {
+	case <-lm.stopCh:
+		logger.Debug("Latency monitor stopped, skipping measurement")
+		return
+	default:
+		// Not stopped, proceed with measurement
+	}
+
 	startTime := time.Now()
 
 	// Try ICMP ping first (most accurate)
@@ -129,6 +138,15 @@ func (lm *LatencyMonitor) performMeasurement() {
 	}
 
 	measurement.MeasurementDurationMS = int(time.Since(startTime).Milliseconds())
+
+	// Check if stopped before sending (measurement can take several seconds)
+	select {
+	case <-lm.stopCh:
+		logger.Debug("Latency monitor stopped during measurement, skipping send")
+		return
+	default:
+		// Not stopped, proceed with send
+	}
 
 	// Send measurement to gateway via WebSocket
 	lm.sendMeasurementToGateway(measurement)

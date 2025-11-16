@@ -822,7 +822,7 @@ const diskGaugeOption = computed(() => {
         splitNumber: 4,
         axisLine: {
           lineStyle: {
-            width: 8,
+            width: 14,
             color: [
               [0.60, '#10B981'], // emerald-500 (0-60% - good)
               [0.80, '#F59E0B'], // amber-500 (60-80% - warning)
@@ -841,18 +841,10 @@ const diskGaugeOption = computed(() => {
           }
         },
         axisTick: {
-          length: 6,
-          lineStyle: {
-            color: 'auto',
-            width: 1
-          }
+          show: false
         },
         splitLine: {
-          length: 12,
-          lineStyle: {
-            color: 'auto',
-            width: 2
-          }
+          show: false
         },
         axisLabel: {
           show: false
@@ -862,7 +854,7 @@ const diskGaugeOption = computed(() => {
         },
         detail: {
           fontSize: 36,
-          offsetCenter: [0, '50%'],
+          offsetCenter: [0, '20%'],
           valueAnimation: true,
           formatter: function (value) {
             return Math.round(value * 100) + '%'

@@ -10,12 +10,22 @@ import (
 // handleAuth handles authentication response
 func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
 	authenticated, _ := msg.Data["authenticated"].(bool)
+
+	w.mutex.Lock()
+	w.authenticated = authenticated
+	w.mutex.Unlock()
+
 	if authenticated {
-		// log.Println("Successfully authenticated with gateway")
-		w.authenticated = true
+		logger.Info("Successfully authenticated with gateway")
 	} else {
-		// log.Println("Authentication failed")
-		w.authenticated = false
+		logger.Warning("Authentication failed")
+	}
+
+	// Send authentication result to waiting goroutine (non-blocking)
+	select {
+	case w.authResponseCh <- authenticated:
+	default:
+		// Channel not ready or already closed, ignore
 	}
 }
 

@@ -210,7 +210,12 @@ func (a *Agent) Stop(ctx context.Context) error {
 	// Run all shutdown operations with timeout protection
 	done := make(chan struct{})
 	go func() {
-		defer close(done)
+		defer func() {
+			if r := recover(); r != nil {
+				logger.Error("PANIC in shutdown goroutine: %v", r)
+			}
+			close(done)
+		}()
 
 		// WebSocket-only architecture - no HTTP services to stop
 		logger.Info("Stopping WebSocket-only agent...")
@@ -245,23 +250,37 @@ func (a *Agent) Stop(ctx context.Context) error {
 			logger.Info("CrowdSec reporter stopped")
 		}
 
+		// Security metrics collector uses context from Start(), will be stopped by os.Exit()
+
+		// Stop latency monitor
+		if a.wsAgent != nil && a.wsAgent.latencyMonitor != nil {
+			a.wsAgent.latencyMonitor.Stop()
+			logger.Info("Latency monitor stopped")
+		}
+
 		// Stop VPN manager
 		if err := a.vpnManager.Stop(ctx); err != nil {
 			logger.Error("stopping VPN manager: %v", err)
 		}
 
-		// Stop log batcher
+		// Stop log batcher LAST (to allow other components to log their shutdown)
 		if a.logBatcher != nil {
+			// Use fmt instead of logger to avoid circular dependency
+			fmt.Fprintf(os.Stderr, "[%s] DEBUG: Stopping log batcher...\n", time.Now().Format("2006-01-02T15:04:05.000"))
 			a.logBatcher.Stop()
+			fmt.Fprintf(os.Stderr, "[%s] DEBUG: Log batcher stopped\n", time.Now().Format("2006-01-02T15:04:05.000"))
 		}
+		fmt.Fprintf(os.Stderr, "[%s] DEBUG: Shutdown goroutine completed\n", time.Now().Format("2006-01-02T15:04:05.000"))
 	}()
 
 	// Wait for shutdown or timeout
 	select {
 	case <-done:
-		logger.Info("Privycs Agent stopped gracefully")
+		// Don't use logger here - log batcher is already stopped
+		fmt.Fprintf(os.Stderr, "[%s] INFO: Privycs Agent stopped gracefully\n", time.Now().Format("2006-01-02T15:04:05.000"))
 	case <-ctx.Done():
-		logger.Warning("Agent shutdown timeout - forcing exit")
+		// Don't use logger here - log batcher might be stopped
+		fmt.Fprintf(os.Stderr, "[%s] WARNING: Agent shutdown timeout - forcing exit\n", time.Now().Format("2006-01-02T15:04:05.000"))
 		return fmt.Errorf("shutdown timeout exceeded")
 	}
 
@@ -301,13 +320,37 @@ func main() {
 	<-sigChan
 	logger.Info("Received shutdown signal")
 
+	// Cancel the main context FIRST to stop all context-based goroutines
+	// (SecurityMetricsCollector, etc.)
+	logger.Info("DEBUG: Cancelling main context to stop context-based goroutines...")
+	cancel()
+
+	// Give context-based goroutines a moment to detect cancellation
+	time.Sleep(100 * time.Millisecond)
+
 	// Graceful shutdown with timeout
+	logger.Info("DEBUG: Creating shutdown context...")
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer shutdownCancel()
 
+	// Failsafe: Force exit after maximum wait time to prevent infinite hangs
+	fmt.Fprintf(os.Stderr, "[%s] DEBUG: Failsafe timer started (3 seconds)\n", time.Now().Format("2006-01-02T15:04:05.000"))
+	go func() {
+		time.Sleep(3 * time.Second)
+		fmt.Fprintf(os.Stderr, "[%s] FAILSAFE: Forcing exit after 3 seconds\n", time.Now().Format("2006-01-02T15:04:05.000"))
+		os.Exit(0)
+	}()
+
+	logger.Info("DEBUG: Calling agent.Stop()...")
 	if err := agent.Stop(shutdownCtx); err != nil {
-		logger.Error("during shutdown: %v", err)
+		fmt.Fprintf(os.Stderr, "[%s] ERROR: during shutdown: %v\n", time.Now().Format("2006-01-02T15:04:05.000"), err)
+		os.Exit(1)
 	}
 
-	logger.Info("Agent shutdown complete")
+	// Don't use logger after agent.Stop() - log batcher is stopped
+	fmt.Fprintf(os.Stderr, "[%s] INFO: Agent shutdown complete\n", time.Now().Format("2006-01-02T15:04:05.000"))
+
+	// Force exit to prevent hanging goroutines from blocking shutdown
+	// (e.g., latency measurements that are mid-execution)
+	os.Exit(0)
 }

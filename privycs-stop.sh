@@ -119,8 +119,9 @@ stop_by_pidfile() {
 
 echo -e "${PURPLE}Stopping Core Services${NC}"
 
-# Stop Agent first (WebSocket client) - Allow 35 seconds for graceful shutdown
-stop_process "Agent" "./bin/agent" 35
+# Stop Agent first (WebSocket client) - Allow 10 seconds for graceful shutdown
+# WebSocket closes in ~2s, log batcher needs additional ~2s, total ~4-5s needed
+stop_process "Agent" "./bin/agent" 10
 stop_by_pidfile "Agent" "$PID_DIR/agent.pid"
 
 # Stop Gateway (WebSocket server)

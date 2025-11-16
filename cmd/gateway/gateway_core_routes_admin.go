@@ -284,4 +284,11 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(retentionHandler.HandleGetStorageOverview))))).Methods("GET", "OPTIONS")
+
+	// Agent Logs API endpoint (authenticated users can view logs)
+	router.HandleFunc("/api/v1/agents/logs",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetAgentLogs))))).Methods("GET", "OPTIONS")
 }

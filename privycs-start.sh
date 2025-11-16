@@ -86,10 +86,12 @@ start_service_reliable() {
     echo "Starting: $binary_path $args"
     echo "Log file: $log_file"
     
-    # Use nohup and redirect properly
-    nohup bash -c "cd '$SCRIPT_DIR' && exec '$binary_path' $args" > "$log_file" 2>&1 &
+    # Start directly without bash wrapper to allow proper signal handling
+    cd "$SCRIPT_DIR"
+    nohup "$binary_path" $args > "$log_file" 2>&1 &
     local pid=$!
     echo $pid > "$pid_file"
+    cd - > /dev/null
     
     # Give service time to initialize
     echo "Waiting ${expected_delay}s for $name to initialize..."
