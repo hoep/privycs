@@ -59,4 +59,31 @@ func RegisterOverlayProviderRoutes(
 				authMiddleware.RateLimitMiddleware(
 					authMiddleware.RequireAuthentication(
 						handler.HandleDeleteProvider))))).Methods("DELETE", "OPTIONS")
+
+	// Set routing policy for interface
+	// POST /api/v1/overlay/routing-policy
+	router.HandleFunc("/api/v1/overlay/routing-policy",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.RateLimitMiddleware(
+					authMiddleware.RequireAuthentication(
+						handler.HandleSetRoutingPolicy))))).Methods("POST", "OPTIONS")
+
+	// Get routing policy for interface
+	// GET /api/v1/overlay/routing-policy?interface_id=X
+	router.HandleFunc("/api/v1/overlay/routing-policy",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.RateLimitMiddleware(
+					authMiddleware.RequireAuthentication(
+						handler.HandleGetRoutingPolicy))))).Methods("GET", "OPTIONS")
+
+	// Select best endpoint based on policy
+	// POST /api/v1/overlay/select-endpoint
+	router.HandleFunc("/api/v1/overlay/select-endpoint",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.RateLimitMiddleware(
+					authMiddleware.RequireAuthentication(
+						handler.HandleSelectBestEndpoint))))).Methods("POST", "OPTIONS")
 }

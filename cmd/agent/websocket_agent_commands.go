@@ -1,9 +1,10 @@
 package main
 
 import (
-	"github.com/hoep/privycs/pkg/logger"
 	"fmt"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -19,6 +20,7 @@ import (
 // - Configuration: update_config
 // - Network Detection: detect_public_ip
 // - WireGuard Management: (see websocket_agent_wireguard.go)
+// - Overlay Multi-Hop VPN: (see websocket_agent_overlay.go, websocket_agent_overlay_routing.go)
 // - CrowdSec Integration: (see crowdsec_commands.go)
 // - Suricata IDS/IPS: (see suricata_commands.go)
 
@@ -97,6 +99,14 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.suricataCheckRulesetUpdate(args)
 	case "suricata_update_rules":
 		return w.suricataUpdateRules(args)
+	case "overlay_configure":
+		return w.overlayConfigureCommand(args)
+	case "overlay_switch_endpoint":
+		return w.overlaySwitchEndpointCommand(args)
+	case "multi_hop_setup":
+		return w.multiHopSetupCommand(args)
+	case "interface_import_conf":
+		return w.interfaceImportConfCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,
