@@ -1,0 +1,230 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"os"
+	"strconv"
+	"time"
+)
+
+// detectEnvironment determines if we're running in production or development
+func detectEnvironment(jsonConfig map[string]interface{}) string {
+	// Check if environment is explicitly set
+	if env, ok := jsonConfig["environment"].(string); ok && env != "auto-detect" {
+		return env
+	}
+
+	// Auto-detect based on file existence and hostname
+	if _, err := os.Stat("/etc/nginx/sites-available/privycs.com"); err == nil {
+		return "production"
+	}
+
+	// Check hostname
+	hostname, _ := os.Hostname()
+	if hostname == "privycs-dev" {
+		return "production"
+	}
+
+	return "development"
+}
+
+// LoadConfig loads gateway configuration with environment detection
+func LoadConfig() (*GatewayConfig, error) {
+	// Try to load from config file
+	config, err := loadConfigFromFile()
+	if err == nil {
+		return config, nil
+	}
+
+	// Fallback to environment variables
+	return loadEnvFallbackConfig(), nil
+}
+
+// loadConfigFromFile loads configuration from JSON file
+func loadConfigFromFile() (*GatewayConfig, error) {
+	configData, err := os.ReadFile("config/privycs.json")
+	if err != nil {
+		return nil, err
+	}
+
+	var jsonConfig map[string]interface{}
+	if err := json.Unmarshal(configData, &jsonConfig); err != nil {
+		return nil, err
+	}
+
+	// Detect environment (unused for now)
+	environment := detectEnvironment(jsonConfig)
+	_ = environment
+
+	gwConfig, ok := jsonConfig["gateway"].(map[string]interface{})
+	if !ok {
+		return nil, fmt.Errorf("gateway section not found")
+	}
+
+	return buildConfigFromJSON(gwConfig, jsonConfig), nil
+}
+
+// buildConfigFromJSON constructs config from JSON sections
+func buildConfigFromJSON(
+	gwConfig map[string]interface{},
+	jsonConfig map[string]interface{},
+) *GatewayConfig {
+	config := createDefaultConfig()
+	parseGatewayConfig(config, gwConfig)
+	parseDatabaseConfig(config, jsonConfig)
+	parseLatencyConfig(config, jsonConfig)
+	parseLoggingConfig(config, jsonConfig)
+	parseSecurityConfig(config, jsonConfig)
+	return config
+}
+
+// createDefaultConfig creates default configuration
+func createDefaultConfig() *GatewayConfig {
+	return &GatewayConfig{
+		Host:               "",
+		Port:               8090,
+		TLSEnabled:         false,
+		HeartbeatInterval:  60 * time.Second,
+		MetricsWriteBuffer: 1,
+		LogLevel:           "info",
+		EnableDebug:        true,
+	}
+}
+
+// parseGatewayConfig parses gateway section from JSON
+func parseGatewayConfig(
+	config *GatewayConfig,
+	gwConfig map[string]interface{},
+) {
+	if host, ok := gwConfig["host"].(string); ok {
+		config.Host = host
+	}
+	if port, ok := gwConfig["port"].(float64); ok {
+		config.Port = int(port)
+	}
+	if certFile, ok := gwConfig["cert_file"].(string); ok {
+		config.CertFile = certFile
+	}
+	if keyFile, ok := gwConfig["key_file"].(string); ok {
+		config.KeyFile = keyFile
+	}
+	if tlsEnabled, ok := gwConfig["tls_enabled"].(bool); ok {
+		config.TLSEnabled = tlsEnabled
+	}
+}
+
+// parseDatabaseConfig parses database section from JSON
+func parseDatabaseConfig(
+	config *GatewayConfig,
+	jsonConfig map[string]interface{},
+) {
+	dbConfig, ok := jsonConfig["database"].(map[string]interface{})
+	if !ok {
+		return
+	}
+
+	host, _ := dbConfig["host"].(string)
+	port, _ := dbConfig["port"].(float64)
+	name, _ := dbConfig["name"].(string)
+	user, _ := dbConfig["username"].(string)
+	pass, _ := dbConfig["password"].(string)
+	sslMode, _ := dbConfig["ssl_mode"].(string)
+
+	escapedPass := url.QueryEscape(pass)
+	config.DatabaseURL = fmt.Sprintf(
+		"postgres://%s:%s@%s:%d/%s?sslmode=%s",
+		user, escapedPass, host, int(port), name, sslMode,
+	)
+}
+
+// parseLatencyConfig parses latency monitor section
+func parseLatencyConfig(
+	config *GatewayConfig,
+	jsonConfig map[string]interface{},
+) {
+	latencyConfig, ok := jsonConfig["latency_monitor"].(map[string]interface{})
+	if !ok {
+		return
+	}
+
+	providers, ok := latencyConfig["providers"].(map[string]interface{})
+	if !ok {
+		return
+	}
+
+	config.LatencyProviders = make(map[string]string)
+	for key, value := range providers {
+		if host, ok := value.(string); ok {
+			config.LatencyProviders[key] = host
+		}
+	}
+}
+
+// parseLoggingConfig parses logging section from JSON
+func parseLoggingConfig(
+	config *GatewayConfig,
+	jsonConfig map[string]interface{},
+) {
+	loggingConfig, ok := jsonConfig["logging"].(map[string]interface{})
+	if !ok {
+		return
+	}
+
+	if level, ok := loggingConfig["level"].(string); ok {
+		config.LogLevel = level
+	}
+	if enableDebug, ok := loggingConfig["enable_debug"].(bool); ok {
+		config.EnableDebug = enableDebug
+	}
+}
+
+// parseSecurityConfig parses security section from JSON
+func parseSecurityConfig(
+	config *GatewayConfig,
+	jsonConfig map[string]interface{},
+) {
+	securityConfig, ok := jsonConfig["security"].(map[string]interface{})
+	if !ok {
+		return
+	}
+
+	if jwtSecret, ok := securityConfig["jwt_secret"].(string); ok {
+		config.JWTSecret = jwtSecret
+	}
+}
+
+// loadEnvFallbackConfig creates fallback config from env vars
+func loadEnvFallbackConfig() *GatewayConfig {
+	config := &GatewayConfig{
+		Host:               "0.0.0.0",
+		Port:               443,
+		CertFile:           "./ssl/privycs.crt",
+		KeyFile:            "./ssl/privycs.key",
+		CAFile:             "./ssl/ca/privycs-root-ca.crt",
+		DatabaseURL:        "postgres://privycs:privycs_dev_pass@localhost:5432/privycs?sslmode=disable",
+		TLSEnabled:         true,
+		EnableMTLS:         true,
+		HeartbeatInterval:  60 * time.Second,
+		MetricsWriteBuffer: 1,
+		LogLevel:           "info",
+		EnableDebug:        os.Getenv("DEBUG") == "true",
+	}
+
+	applyEnvOverrides(config)
+	return config
+}
+
+// applyEnvOverrides applies environment variable overrides
+func applyEnvOverrides(config *GatewayConfig) {
+	if port := os.Getenv("GATEWAY_PORT"); port != "" {
+		if p, err := strconv.Atoi(port); err == nil {
+			config.Port = p
+		}
+	}
+
+	if dbURL := os.Getenv("DATABASE_URL"); dbURL != "" {
+		config.DatabaseURL = dbURL
+	}
+}
