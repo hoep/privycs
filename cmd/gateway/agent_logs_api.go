@@ -30,139 +30,100 @@ type AgentLogsResponse struct {
 	AgentID    string          `json:"agent_id,omitempty"`
 }
 
-// HandleGetAgentLogs retrieves agent logs from the database
-// Query parameters:
-// - agent_id: filter by specific agent (optional)
-// - time_range: 1h, 24h, 7d, 30d (default: 1h)
-// - level: DEBUG, INFO, WARN, ERROR (optional)
-// - limit: max number of logs to return (default: 1000, max: 10000)
-func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
-	// Parse query parameters
-	agentID := r.URL.Query().Get("agent_id")
-	timeRange := r.URL.Query().Get("time_range")
-	level := r.URL.Query().Get("level")
-
-	// Default time range to 1 hour
-	if timeRange == "" {
-		timeRange = "1h"
-	}
-
-	// Convert time range to duration
-	var duration time.Duration
+// parseTimeRange converts time range string to duration
+func parseTimeRange(timeRange string) (time.Duration, error) {
 	switch timeRange {
 	case "1h":
-		duration = 1 * time.Hour
+		return 1 * time.Hour, nil
 	case "24h":
-		duration = 24 * time.Hour
+		return 24 * time.Hour, nil
 	case "7d":
-		duration = 7 * 24 * time.Hour
+		return 7 * 24 * time.Hour, nil
 	case "30d":
-		duration = 30 * 24 * time.Hour
+		return 30 * 24 * time.Hour, nil
 	default:
-		http.Error(w, "Invalid time_range parameter", http.StatusBadRequest)
-		return
+		return 0, fmt.Errorf("invalid time range: %s", timeRange)
 	}
+}
 
-	// Calculate time threshold
-	timeThreshold := time.Now().Add(-duration)
-
-	// Check database availability
-	if g.dbManager == nil || g.dbManager.GetDB() == nil {
-		log.Printf("[ERROR] Database not available for agent logs query")
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
-		return
-	}
-
-	// Build query
+// buildAgentLogsQuery constructs the SQL query with filters
+func buildAgentLogsQuery(timeThreshold time.Time, agentID, level string) (string, []interface{}) {
 	query := `
-		SELECT
-			id,
-			agent_id,
-			timestamp,
-			level,
-			component,
-			message,
-			context,
-			stack_trace,
-			source
+		SELECT id, agent_id, timestamp, level, component, message, context, stack_trace, source
 		FROM agent_logs
-		WHERE timestamp >= $1
-	`
+		WHERE timestamp >= $1`
+
 	args := []interface{}{timeThreshold}
 	argIndex := 2
 
-	// Add agent_id filter if specified
 	if agentID != "" {
 		query += fmt.Sprintf(` AND agent_id = $%d`, argIndex)
 		args = append(args, agentID)
 		argIndex++
 	}
 
-	// Add level filter if specified
 	if level != "" {
 		query += fmt.Sprintf(` AND level = $%d`, argIndex)
 		args = append(args, level)
-		argIndex++
 	}
 
-	// Order by timestamp descending (newest first) and limit
-	query += ` ORDER BY timestamp DESC LIMIT 1000`
+	query += ` ORDER BY timestamp DESC`
+	return query, args
+}
 
-	// Execute query
-	rows, err := g.dbManager.GetDB().Query(query, args...)
+// parseAgentLogRow scans a single log row into AgentLogEntry
+func parseAgentLogRow(rows *sql.Rows) (AgentLogEntry, error) {
+	var entry AgentLogEntry
+	var contextJSON []byte
+	var stackTrace sql.NullString
+
+	err := rows.Scan(&entry.ID, &entry.AgentID, &entry.Timestamp, &entry.Level,
+		&entry.Component, &entry.Message, &contextJSON, &stackTrace, &entry.Source)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query agent logs: %v", err)
-		http.Error(w, "Failed to retrieve logs", http.StatusInternalServerError)
-		return
+		return entry, err
+	}
+
+	if len(contextJSON) > 0 {
+		var context map[string]interface{}
+		if err := json.Unmarshal(contextJSON, &context); err == nil {
+			entry.Context = context
+		}
+	}
+
+	if stackTrace.Valid {
+		entry.StackTrace = &stackTrace.String
+	}
+
+	return entry, nil
+}
+
+// queryAndParseAgentLogs executes the query and parses all log rows
+func queryAndParseAgentLogs(db *sql.DB, query string, args []interface{}) ([]AgentLogEntry, error) {
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
 	}
 	defer rows.Close()
 
-	// Parse results
 	logs := []AgentLogEntry{}
 	for rows.Next() {
-		var entry AgentLogEntry
-		var contextJSON []byte
-		var stackTrace sql.NullString
-
-		err := rows.Scan(
-			&entry.ID,
-			&entry.AgentID,
-			&entry.Timestamp,
-			&entry.Level,
-			&entry.Component,
-			&entry.Message,
-			&contextJSON,
-			&stackTrace,
-			&entry.Source,
-		)
+		entry, err := parseAgentLogRow(rows)
 		if err != nil {
 			log.Printf("[ERROR] Failed to scan agent log entry: %v", err)
 			continue
 		}
-
-		// Parse context JSON if present
-		if len(contextJSON) > 0 {
-			var context map[string]interface{}
-			if err := json.Unmarshal(contextJSON, &context); err == nil {
-				entry.Context = context
-			}
-		}
-
-		// Set stack trace if present
-		if stackTrace.Valid {
-			entry.StackTrace = &stackTrace.String
-		}
-
 		logs = append(logs, entry)
 	}
 
 	if err := rows.Err(); err != nil {
-		log.Printf("[ERROR] Error iterating agent log rows: %v", err)
-		http.Error(w, "Failed to retrieve logs", http.StatusInternalServerError)
-		return
+		return nil, fmt.Errorf("row iteration failed: %w", err)
 	}
 
-	// Build response
+	return logs, nil
+}
+
+// sendLogsResponse builds and sends the HTTP response with logs
+func sendLogsResponse(w http.ResponseWriter, logs []AgentLogEntry, timeRange, agentID string) error {
 	response := AgentLogsResponse{
 		Logs:       logs,
 		TotalCount: len(logs),
@@ -170,14 +131,50 @@ func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
 		AgentID:    agentID,
 	}
 
-	// Send response
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("[ERROR] Failed to encode agent logs response: %v", err)
-		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+		return fmt.Errorf("failed to encode response: %w", err)
+	}
+
+	log.Printf("[DEBUG] Retrieved %d agent logs (time_range=%s, agent_id=%s)",
+		len(logs), timeRange, agentID)
+	return nil
+}
+
+// HandleGetAgentLogs retrieves agent logs from the database
+// Query parameters: agent_id, time_range (1h/24h/7d/30d), level (DEBUG/INFO/WARN/ERROR)
+func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
+	agentID := r.URL.Query().Get("agent_id")
+	timeRange := r.URL.Query().Get("time_range")
+	if timeRange == "" {
+		timeRange = "1h"
+	}
+	level := r.URL.Query().Get("level")
+
+	duration, err := parseTimeRange(timeRange)
+	if err != nil {
+		http.Error(w, "Invalid time_range parameter", http.StatusBadRequest)
 		return
 	}
 
-	log.Printf("[DEBUG] Retrieved %d agent logs (time_range=%s, agent_id=%s, level=%s)",
-		len(logs), timeRange, agentID, level)
+	if g.dbManager == nil || g.dbManager.GetDB() == nil {
+		log.Printf("[ERROR] Database not available for agent logs query")
+		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		return
+	}
+
+	timeThreshold := time.Now().Add(-duration)
+	query, args := buildAgentLogsQuery(timeThreshold, agentID, level)
+
+	logs, err := queryAndParseAgentLogs(g.dbManager.GetDB(), query, args)
+	if err != nil {
+		log.Printf("[ERROR] Failed to retrieve logs: %v", err)
+		http.Error(w, "Failed to retrieve logs", http.StatusInternalServerError)
+		return
+	}
+
+	if err := sendLogsResponse(w, logs, timeRange, agentID); err != nil {
+		log.Printf("[ERROR] Failed to send response: %v", err)
+		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+	}
 }

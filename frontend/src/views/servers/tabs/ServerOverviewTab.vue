@@ -232,8 +232,8 @@
             <GlobeAltIcon class="h-5 w-5 text-purple-600 dark:text-purple-400" />
           </div>
           <div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Active Interfaces</h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ interfaces.length }} VPN interface{{ interfaces.length !== 1 ? 's' : '' }} configured</p>
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Interfaces</h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ interfaces.length }} interface(s) total</p>
           </div>
         </div>
         <router-link

@@ -1,41 +1,35 @@
 <template>
   <div class="space-y-6">
-    <!-- Header with Agent Selector and Time Filter -->
+    <!-- Header with Time Filter -->
     <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
       <div class="flex items-center justify-between mb-6">
         <div class="flex items-center space-x-4">
           <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Agent Logs</h2>
 
-          <!-- Agent Selector -->
-          <div class="relative">
-            <select
-              v-model="selectedAgent"
-              @change="loadLogs"
-              class="appearance-none rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 pr-10 text-sm font-medium text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[200px]"
-            >
-              <option value="">All Agents</option>
-              <option v-for="agent in agents" :key="agent.id" :value="agent.id">
-                {{ agent.hostname || agent.id }}
-              </option>
-            </select>
-            <ChevronUpDownIcon class="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
-          </div>
-
-          <!-- Level Filter -->
-          <div class="relative">
-            <select
-              v-model="selectedLevel"
-              @change="filterLogs"
-              class="appearance-none rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 pr-10 text-sm font-medium text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Levels</option>
-              <option value="DEBUG">Debug</option>
-              <option value="INFO">Info</option>
-              <option value="WARN">Warning</option>
-              <option value="ERROR">Error</option>
-            </select>
-            <ChevronUpDownIcon class="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 pointer-events-none" />
-          </div>
+          <!-- Level Filter (Headless UI) -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-lg bg-white dark:bg-gray-900 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800">
+              {{ selectedLevel ? levelOptions.find(l => l.value === selectedLevel)?.label : 'All Levels' }}
+              <ChevronDownIcon class="-mr-1 h-5 w-5 text-gray-500" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left rounded-md bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none border border-gray-200 dark:border-gray-700">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="selectedLevel = ''; loadLogs()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      All Levels
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-for="option in levelOptions" :key="option.value" v-slot="{ active }">
+                    <button @click="selectedLevel = option.value; loadLogs()" :class="[active ? 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <span :class="[option.colorClass, 'w-2 h-2 rounded-full mr-3']"></span>
+                      {{ option.label }}
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
         </div>
 
         <!-- Time Filter and Actions -->
@@ -57,25 +51,12 @@
             </button>
           </div>
 
-          <!-- Auto-refresh Toggle -->
-          <button
-            @click="toggleAutoRefresh"
-            :class="[
-              'p-2 rounded-lg transition-colors',
-              autoRefresh
-                ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-                : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600'
-            ]"
-            :title="autoRefresh ? 'Disable auto-refresh' : 'Enable auto-refresh'"
-          >
-            <ArrowPathIcon :class="['w-5 h-5', autoRefresh && 'animate-spin']" />
-          </button>
-
           <!-- Refresh Button -->
           <button
             @click="loadLogs"
             :disabled="loading"
             class="p-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors disabled:opacity-50"
+            :title="'Refresh logs'"
           >
             <ArrowPathIcon :class="['w-5 h-5', loading && 'animate-spin']" />
           </button>
@@ -128,7 +109,7 @@
       <!-- Log Entries -->
       <div v-else class="bg-gray-900 p-4 h-[600px] overflow-y-auto font-mono text-sm">
         <div
-          v-for="(log, index) in filteredLogs"
+          v-for="(log, index) in paginatedLogs"
           :key="index"
           class="mb-2 hover:bg-gray-800 p-2 rounded transition-colors"
         >
@@ -176,24 +157,87 @@
         </div>
       </div>
 
-      <!-- Log Stats Footer -->
-      <div class="bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between text-sm">
-        <div class="text-gray-600 dark:text-gray-400">
-          Showing {{ filteredLogs.length }} of {{ logs.length }} logs
-          <span v-if="selectedAgent"> from {{ getAgentName(selectedAgent) }}</span>
-        </div>
-        <div class="flex items-center space-x-4 text-gray-600 dark:text-gray-400">
-          <div class="flex items-center space-x-2">
-            <div class="w-2 h-2 bg-red-500 rounded-full"></div>
-            <span>{{ getLogCountByLevel('ERROR') }} Errors</span>
+      <!-- Pagination Controls -->
+      <div class="bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 px-4 py-3">
+        <div class="flex items-center justify-between">
+          <!-- Stats -->
+          <div class="flex items-center space-x-6">
+            <div class="text-sm text-gray-600 dark:text-gray-400">
+              Showing {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, filteredLogs.length) }} of {{ filteredLogs.length }} logs
+            </div>
+            <div class="flex items-center space-x-4 text-xs text-gray-600 dark:text-gray-400">
+              <div class="flex items-center space-x-1.5">
+                <div class="w-2 h-2 bg-red-500 rounded-full"></div>
+                <span>{{ getLogCountByLevel('ERROR') }} Errors</span>
+              </div>
+              <div class="flex items-center space-x-1.5">
+                <div class="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                <span>{{ getLogCountByLevel('WARN') }} Warnings</span>
+              </div>
+              <div class="flex items-center space-x-1.5">
+                <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
+                <span>{{ getLogCountByLevel('INFO') }} Info</span>
+              </div>
+              <div class="flex items-center space-x-1.5">
+                <div class="w-2 h-2 bg-gray-500 rounded-full"></div>
+                <span>{{ getLogCountByLevel('DEBUG') }} Debug</span>
+              </div>
+            </div>
           </div>
+
+          <!-- Pagination Buttons -->
           <div class="flex items-center space-x-2">
-            <div class="w-2 h-2 bg-yellow-500 rounded-full"></div>
-            <span>{{ getLogCountByLevel('WARN') }} Warnings</span>
-          </div>
-          <div class="flex items-center space-x-2">
-            <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
-            <span>{{ getLogCountByLevel('INFO') }} Info</span>
+            <button
+              @click="prevPage"
+              :disabled="currentPage === 1"
+              class="px-3 py-1.5 text-sm font-medium rounded-md bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              Previous
+            </button>
+
+            <div class="flex items-center space-x-1">
+              <template v-if="totalPages <= 7">
+                <button
+                  v-for="page in totalPages"
+                  :key="page"
+                  @click="goToPage(page)"
+                  :class="[
+                    'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
+                    currentPage === page
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                  ]"
+                >
+                  {{ page }}
+                </button>
+              </template>
+              <template v-else>
+                <button
+                  v-for="page in paginationRange"
+                  :key="page"
+                  @click="page !== '...' ? goToPage(page) : null"
+                  :disabled="page === '...'"
+                  :class="[
+                    'px-3 py-1.5 text-sm font-medium rounded-md transition-colors',
+                    currentPage === page
+                      ? 'bg-blue-600 text-white'
+                      : page === '...'
+                      ? 'bg-white dark:bg-gray-800 text-gray-400 border border-gray-300 dark:border-gray-600 cursor-default'
+                      : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                  ]"
+                >
+                  {{ page }}
+                </button>
+              </template>
+            </div>
+
+            <button
+              @click="nextPage"
+              :disabled="currentPage === totalPages"
+              class="px-3 py-1.5 text-sm font-medium rounded-md bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              Next
+            </button>
           </div>
         </div>
       </div>
@@ -202,14 +246,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   DocumentTextIcon,
-  ChevronUpDownIcon,
+  ChevronDownIcon,
   MagnifyingGlassIcon,
   ArrowPathIcon,
   ArrowDownTrayIcon
 } from '@heroicons/vue/24/outline'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api.js'
 
 const props = defineProps<{
@@ -218,37 +263,34 @@ const props = defineProps<{
 }>()
 
 // State
-const agents = ref([])
-const selectedAgent = ref(props.serverId || '')
+const selectedAgent = ref(props.serverId)
 const logs = ref([])
 const filteredLogs = ref([])
 const loading = ref(false)
 const selectedLevel = ref('')
 const searchQuery = ref('')
 const selectedTimeRange = ref('1h')
-const autoRefresh = ref(false)
 const refreshInterval = ref(null)
+
+// Pagination
+const currentPage = ref(1)
+const pageSize = ref(50)
 
 // Time range options
 const timeRanges = [
   { label: '1H', value: '1h' },
-  { label: '24H', value: '24h' },
-  { label: '7D', value: '7d' },
-  { label: '30D', value: '30d' }
+  { label: '1D', value: '24h' },
+  { label: '1W', value: '7d' },
+  { label: '1M', value: '30d' }
 ]
 
-// Load agents list
-const loadAgents = async () => {
-  try {
-    const data = await apiRequest('/api/servers')
-    agents.value = data.map((server: any) => ({
-      id: server.id,
-      hostname: server.hostname || server.id
-    }))
-  } catch (error) {
-    console.error('Failed to load agents:', error)
-  }
-}
+// Level filter options
+const levelOptions = [
+  { value: 'DEBUG', label: 'Debug', colorClass: 'bg-gray-500' },
+  { value: 'INFO', label: 'Info', colorClass: 'bg-blue-500' },
+  { value: 'WARN', label: 'Warning', colorClass: 'bg-yellow-500' },
+  { value: 'ERROR', label: 'Error', colorClass: 'bg-red-500' }
+]
 
 // Load logs from API
 const loadLogs = async () => {
@@ -284,7 +326,7 @@ const loadLogs = async () => {
 const filterLogs = () => {
   let filtered = [...logs.value]
 
-  // Filter by level
+  // Filter by level (client-side, in addition to server-side filtering)
   if (selectedLevel.value) {
     filtered = filtered.filter(log => log.level === selectedLevel.value)
   }
@@ -293,35 +335,92 @@ const filterLogs = () => {
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase()
     filtered = filtered.filter(log =>
-      log.message.toLowerCase().includes(query) ||
-      log.component.toLowerCase().includes(query) ||
+      (log.message && log.message.toLowerCase().includes(query)) ||
+      (log.component && log.component.toLowerCase().includes(query)) ||
       (log.source && log.source.toLowerCase().includes(query))
     )
   }
 
   filteredLogs.value = filtered
+
+  // Reset to first page when filters change
+  currentPage.value = 1
+}
+
+// Paginated logs computed property
+const paginatedLogs = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return filteredLogs.value.slice(start, end)
+})
+
+// Total pages
+const totalPages = computed(() => {
+  return Math.ceil(filteredLogs.value.length / pageSize.value)
+})
+
+// Pagination range for display (with ellipsis)
+const paginationRange = computed(() => {
+  const range = []
+  const total = totalPages.value
+  const current = currentPage.value
+
+  if (total <= 7) {
+    for (let i = 1; i <= total; i++) {
+      range.push(i)
+    }
+  } else {
+    // Always show first page
+    range.push(1)
+
+    // Show ellipsis or pages around current
+    if (current > 3) {
+      range.push('...')
+    }
+
+    // Show pages around current page
+    const start = Math.max(2, current - 1)
+    const end = Math.min(total - 1, current + 1)
+
+    for (let i = start; i <= end; i++) {
+      range.push(i)
+    }
+
+    // Show ellipsis or last pages
+    if (current < total - 2) {
+      range.push('...')
+    }
+
+    // Always show last page
+    range.push(total)
+  }
+
+  return range
+})
+
+// Pagination helpers
+const goToPage = (page: number) => {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page
+  }
+}
+
+const nextPage = () => {
+  if (currentPage.value < totalPages.value) {
+    currentPage.value++
+  }
+}
+
+const prevPage = () => {
+  if (currentPage.value > 1) {
+    currentPage.value--
+  }
 }
 
 // Select time range
 const selectTimeRange = (range: string) => {
   selectedTimeRange.value = range
   loadLogs()
-}
-
-// Toggle auto-refresh
-const toggleAutoRefresh = () => {
-  autoRefresh.value = !autoRefresh.value
-
-  if (autoRefresh.value) {
-    refreshInterval.value = setInterval(() => {
-      loadLogs()
-    }, 10000) // Refresh every 10 seconds
-  } else {
-    if (refreshInterval.value) {
-      clearInterval(refreshInterval.value)
-      refreshInterval.value = null
-    }
-  }
 }
 
 // Export logs
@@ -365,12 +464,6 @@ const getLevelClass = (level: string) => {
   }
 }
 
-// Get agent name
-const getAgentName = (agentId: string) => {
-  const agent = agents.value.find(a => a.id === agentId)
-  return agent ? agent.hostname : agentId
-}
-
 // Get log count by level
 const getLogCountByLevel = (level: string) => {
   return logs.value.filter(log => log.level === level).length
@@ -378,13 +471,6 @@ const getLogCountByLevel = (level: string) => {
 
 // Lifecycle
 onMounted(() => {
-  loadAgents()
   loadLogs()
-})
-
-onUnmounted(() => {
-  if (refreshInterval.value) {
-    clearInterval(refreshInterval.value)
-  }
 })
 </script>

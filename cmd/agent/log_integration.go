@@ -36,7 +36,7 @@ func (a *Agent) InitializeStructuredLogging() error {
 	config := logger.LoggerConfig{
 		Component:    "agent",
 		AgentID:      a.serverID,
-		Level:        logger.INFO, // Default level
+		Level:        logger.DEBUG, // Default level - include DEBUG logs
 		Outputs:      outputs,
 		EnableLocal:  true,
 		EnableRemote: true,

@@ -114,7 +114,6 @@ import {
   ServerIcon,
   ChevronRightIcon,
   Cog6ToothIcon,
-  ChartBarIcon,
   DocumentTextIcon,
   Square3Stack3DIcon,
   MapIcon
@@ -143,12 +142,6 @@ const tabs = [
     name: 'Routing',
     icon: MapIcon,
     to: `/sites/${serverId.value}/routing`
-  },
-  {
-    id: 'monitoring',
-    name: 'Monitoring',
-    icon: ChartBarIcon,
-    to: `/sites/${serverId.value}/monitoring`
   },
   {
     id: 'logs',
