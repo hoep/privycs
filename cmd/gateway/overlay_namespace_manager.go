@@ -12,13 +12,17 @@ import (
 
 // OverlayNamespaceManager handles network namespace operations for overlay peers
 type OverlayNamespaceManager struct {
-	getDB func() *sql.DB
+	getDB           func() *sql.DB
+	configGenerator *WireGuardConfigGenerator
+	policyRouter    *PolicyRoutingManager
 }
 
 // NewOverlayNamespaceManager creates a new namespace manager
 func NewOverlayNamespaceManager(getDB func() *sql.DB) *OverlayNamespaceManager {
 	return &OverlayNamespaceManager{
-		getDB: getDB,
+		getDB:           getDB,
+		configGenerator: NewWireGuardConfigGenerator(getDB),
+		policyRouter:    NewPolicyRoutingManager(getDB),
 	}
 }
 
@@ -206,11 +210,65 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 		return fmt.Errorf("failed to setup veth pair: %w", err)
 	}
 
-	// TODO: Generate WireGuard config for this peer and start it in namespace
-	// This requires implementing the config generation logic
+	// Generate WireGuard config for this peer
+	configFilePath, err := m.configGenerator.GenerateConfigForPeer(ctx, peerID)
+	if err != nil {
+		return fmt.Errorf("failed to generate WireGuard config: %w", err)
+	}
 
-	logger.Info("Successfully activated peer %d in namespace %s", peerID, namespace)
+	// Start WireGuard in namespace
+	if err := m.StartWireGuardInNamespace(ctx, namespace, "overlay0", configFilePath); err != nil {
+		return fmt.Errorf("failed to start WireGuard: %w", err)
+	}
+
+	// Setup policy-based routing
+	// Get routing interfaces (server interfaces) that should route through this peer
+	sourceInterfaces, err := m.getRoutingInterfaces(ctx, peerID)
+	if err != nil {
+		logger.Error("Failed to get routing interfaces for peer %d: %v", peerID, err)
+		sourceInterfaces = []string{} // Continue without routing policy
+	}
+
+	if len(sourceInterfaces) > 0 {
+		if err := m.policyRouter.SetupPeerRouting(ctx, peerID, namespace, sourceInterfaces); err != nil {
+			logger.Error("Failed to setup policy routing for peer %d: %v", peerID, err)
+			// Non-fatal - peer is activated, just without routing policy
+		}
+	}
+
+	logger.Info("Successfully activated peer %d in namespace %s (config: %s)", peerID, namespace, configFilePath)
 	return nil
+}
+
+// getRoutingInterfaces gets the list of server interfaces that should route through this peer
+func (m *OverlayNamespaceManager) getRoutingInterfaces(ctx context.Context, peerID int) ([]string, error) {
+	db := m.getDB()
+
+	// Query peer_routing_rules table to find which server interfaces link to this peer
+	rows, err := db.QueryContext(ctx, `
+		SELECT DISTINCT wi.interface_name
+		FROM peer_routing_rules prr
+		JOIN wireguard_interfaces wi ON prr.server_interface_id = wi.id
+		WHERE prr.peer_id = $1
+		  AND prr.is_active = true
+		ORDER BY wi.interface_name
+	`, peerID)
+
+	if err != nil {
+		return nil, fmt.Errorf("query failed: %w", err)
+	}
+	defer rows.Close()
+
+	var interfaces []string
+	for rows.Next() {
+		var ifaceName string
+		if err := rows.Scan(&ifaceName); err != nil {
+			continue
+		}
+		interfaces = append(interfaces, ifaceName)
+	}
+
+	return interfaces, nil
 }
 
 // DeactivatePeerNamespace deactivates a peer by stopping WireGuard and removing namespace
@@ -223,6 +281,18 @@ func (m *OverlayNamespaceManager) DeactivatePeerNamespace(
 
 	// Stop WireGuard in namespace (if running)
 	_ = m.StopWireGuardInNamespace(ctx, namespace, "overlay0")
+
+	// Delete WireGuard config file
+	if err := m.configGenerator.DeleteConfigForPeer(peerID); err != nil {
+		logger.Error("Failed to delete config for peer %d: %v", peerID, err)
+		// Non-fatal - continue with deactivation
+	}
+
+	// Delete policy routing
+	if err := m.policyRouter.DeletePeerRouting(ctx, peerID); err != nil {
+		logger.Error("Failed to delete policy routing for peer %d: %v", peerID, err)
+		// Non-fatal - continue with deactivation
+	}
 
 	// Delete veth pair (automatically deleted when namespace is removed)
 

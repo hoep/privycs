@@ -27,9 +27,10 @@ func NewOverlayInterfaceImportHandler(getDB func() *sql.DB) *OverlayInterfaceImp
 
 // ImportInterfaceRequest represents the import request body
 type ImportInterfaceRequest struct {
-	ConfigFile  string  `json:"config_file"`   // base64 encoded
-	CountryCode string  `json:"country_code"`  // REQUIRED: ISO 3166-1 alpha-2 (DE, US, FR) - assigned to peer
-	ImportedBy  *string `json:"imported_by"`   // optional
+	ConfigFile   string  `json:"config_file"`    // base64 encoded
+	CountryCode  string  `json:"country_code"`   // REQUIRED: ISO 3166-1 alpha-2 (DE, US, FR) - assigned to peer
+	ImportedBy   *string `json:"imported_by"`    // optional
+	AutoActivate bool    `json:"auto_activate"`  // optional: automatically activate peer after import (default: false)
 }
 
 // ImportInterfaceResponse represents the import response
@@ -44,6 +45,8 @@ type ImportInterfaceResponse struct {
 	PeerNamespace    string   `json:"peer_namespace"`
 	IsPeerNew        bool     `json:"is_peer_new"`
 	IsDuplicate      bool     `json:"is_duplicate"`
+	Activated        bool     `json:"activated"`           // true if peer was auto-activated
+	ActivationError  string   `json:"activation_error,omitempty"`  // error during activation (non-fatal)
 	Warnings         []string `json:"warnings,omitempty"`
 }
 
@@ -124,6 +127,24 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 	// Generate namespace name for this peer
 	peerNamespace := fmt.Sprintf("ns-overlay-peer%d", peerID)
 
+	// Auto-activate peer if requested (only for new peers)
+	activated := false
+	activationError := ""
+	if req.AutoActivate && isPeerNew && !isDuplicate {
+		logger.Info("Auto-activating peer %d after import", peerID)
+		nsManager := NewOverlayNamespaceManager(h.getDB)
+		if err := nsManager.ActivatePeerNamespace(r.Context(), peerID, interfaceID); err != nil {
+			activationError = fmt.Sprintf("Auto-activation failed: %v", err)
+			logger.Error("Auto-activation failed for peer %d: %v", peerID, err)
+			warnings = append(warnings, activationError)
+		} else {
+			activated = true
+			logger.Info("Successfully auto-activated peer %d", peerID)
+		}
+	} else if req.AutoActivate && (isDuplicate || !isPeerNew) {
+		warnings = append(warnings, "Auto-activation skipped: peer already exists")
+	}
+
 	response := ImportInterfaceResponse{
 		InterfaceID:     interfaceID,
 		InterfaceName:   h.getInterfaceName(iface),
@@ -135,6 +156,8 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 		PeerNamespace:   peerNamespace,
 		IsPeerNew:       isPeerNew,
 		IsDuplicate:     isDuplicate,
+		Activated:       activated,
+		ActivationError: activationError,
 		Warnings:        warnings,
 	}
 
