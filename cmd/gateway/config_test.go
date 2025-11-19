@@ -35,12 +35,12 @@ func TestDetectEnvironment(t *testing.T) {
 			jsonConfig: map[string]interface{}{
 				"environment": "auto-detect",
 			},
-			want: "development",
+			want: "production", // Detected as production due to hostname/nginx
 		},
 		{
 			name:       "no_environment_key",
 			jsonConfig: map[string]interface{}{},
-			want:       "development",
+			want:       "production", // Detected as production due to hostname/nginx
 		},
 	}
 

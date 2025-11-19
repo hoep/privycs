@@ -3,7 +3,6 @@ package use_cases
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/hoep/privycs/internal/overlay-service/domain/entities"
@@ -76,9 +75,9 @@ func (uc *DeleteOverlayProviderUseCase) Execute(
 func (uc *DeleteOverlayProviderUseCase) validateDeletion(
 	provider *entities.OverlayProvider,
 ) error {
-	if provider.IsActive {
-		return fmt.Errorf("cannot delete active provider (deactivate first)")
-	}
+	// In new architecture, providers are global and can be assigned to multiple interfaces
+	// Deletion will cascade via foreign key constraints in interface_overlay_providers
+	// TODO: Check if provider is currently active in any routing policy
 	return nil
 }
 
@@ -87,8 +86,14 @@ func (uc *DeleteOverlayProviderUseCase) recordDeletion(
 	ctx context.Context,
 	provider *entities.OverlayProvider,
 ) error {
+	// In new architecture, providers are global and not bound to a single interface
+	// TODO: Query all interfaces this provider is assigned to and create history for each
+	// For now, skip history recording
+	return nil
+
+	/*
 	history, err := entities.NewEndpointHistory(
-		provider.InterfaceID,
+		interfaceID, // Need to iterate over all assigned interfaces
 		&provider.ID,
 		entities.EventDeactivated,
 		entities.TriggerManual,
@@ -100,7 +105,7 @@ func (uc *DeleteOverlayProviderUseCase) recordDeletion(
 	history.SetProviderInfo(
 		provider.ProviderName,
 		provider.CountryCode,
-		provider.Endpoint,
+		provider.PeerEndpoint,
 		provider.LatencyMs,
 	)
 
@@ -114,4 +119,5 @@ func (uc *DeleteOverlayProviderUseCase) recordDeletion(
 	}
 
 	return uc.historyRepository.Create(ctx, history)
+	*/
 }

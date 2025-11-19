@@ -407,6 +407,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-data-retention',
             component: () => import('@/views/settings/DataRetention.vue'),
             meta: { requiresAuth: true, title: 'Data Retention' }
+          },
+          {
+            path: 'overlay-providers',
+            name: 'settings-overlay-providers',
+            component: () => import('@/views/overlay/OverlayProviderList.vue'),
+            meta: { requiresAuth: true, title: 'Overlay Providers' }
           }
         ]
       }

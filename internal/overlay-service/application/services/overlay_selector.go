@@ -66,12 +66,8 @@ func (s *OverlaySelector) ManualSelection(
 		return nil, fmt.Errorf("provider not found: %w", err)
 	}
 
-	if !provider.Enabled {
-		return nil, fmt.Errorf("provider is disabled")
-	}
-
-	if !provider.IsOperational() {
-		return nil, fmt.Errorf("provider is not operational")
+	if !provider.IsHealthy() {
+		return nil, fmt.Errorf("provider is not healthy")
 	}
 
 	return provider, nil

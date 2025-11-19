@@ -16,10 +16,12 @@ func RegisterOverlayProviderRoutes(
 ) {
 	handler := NewOverlayProviderAPIHandler(getDB, gateway)
 	historyHandler := NewOverlayHistoryAPIHandler(getDB())
+	interfaceImportHandler := NewOverlayInterfaceImportHandler(getDB)
 
 	registerProviderManagementRoutes(router, handler, authMiddleware)
 	registerRoutingPolicyRoutes(router, handler, authMiddleware)
 	registerHistoryRoutes(router, historyHandler, authMiddleware)
+	registerInterfaceImportRoutes(router, interfaceImportHandler, authMiddleware)
 }
 
 // registerProviderManagementRoutes registers provider management endpoints
@@ -74,6 +76,18 @@ func registerHistoryRoutes(
 
 	router.HandleFunc("/api/v1/overlay/endpoint-history",
 		authChain(handler.HandleGetEndpointHistory)).Methods("GET", "OPTIONS")
+}
+
+// registerInterfaceImportRoutes registers overlay interface import endpoints
+func registerInterfaceImportRoutes(
+	router *mux.Router,
+	handler *OverlayInterfaceImportHandler,
+	authMiddleware *AuthMiddleware,
+) {
+	authChain := createAuthChain(authMiddleware)
+
+	router.HandleFunc("/api/v1/overlay/interfaces/import",
+		authChain(handler.HandleImportInterface)).Methods("POST", "OPTIONS")
 }
 
 // createAuthChain creates authentication middleware chain

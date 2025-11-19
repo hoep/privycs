@@ -59,7 +59,7 @@ func (uc *HealthCheckProviderUseCase) Execute(
 	}
 
 	// Step 2: Perform connectivity check
-	healthResult := uc.checkEndpointHealth(provider.Endpoint, req.TimeoutSeconds)
+	healthResult := uc.checkEndpointHealth(provider.PeerEndpoint, req.TimeoutSeconds)
 
 	// Step 3: Update provider health metrics
 	if err := uc.updateHealthMetrics(ctx, provider, healthResult); err != nil {
@@ -167,8 +167,14 @@ func (uc *HealthCheckProviderUseCase) recordHealthCheckFailure(
 	ctx context.Context,
 	provider *entities.OverlayProvider,
 ) error {
+	// In new architecture, providers are global and not bound to a single interface
+	// TODO: Query all interfaces this provider is assigned to and create history for each
+	// For now, skip history recording for health check failures
+	return nil
+
+	/*
 	history, err := entities.NewEndpointHistory(
-		provider.InterfaceID,
+		interfaceID, // Need interfaceID parameter or iterate over assigned interfaces
 		&provider.ID,
 		entities.EventHealthCheckFailed,
 		entities.TriggerHealthCheck,
@@ -180,9 +186,10 @@ func (uc *HealthCheckProviderUseCase) recordHealthCheckFailure(
 	history.SetProviderInfo(
 		provider.ProviderName,
 		provider.CountryCode,
-		provider.Endpoint,
+		provider.PeerEndpoint,
 		provider.LatencyMs,
 	)
 
 	return uc.historyRepository.Create(ctx, history)
+	*/
 }

@@ -26,8 +26,9 @@ func (v *Validator) ValidateWireGuardKey(key string) error {
 		return fmt.Errorf("invalid key length: expected 44, got %d", len(key))
 	}
 
-	// WireGuard keys are base64 encoded and end with = or ==
-	keyPattern := regexp.MustCompile(`^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]==$`)
+	// WireGuard keys are base64 encoded (44 chars) and can end with = or ==
+	// Pattern: 43 base64 chars + '=' OR 42 base64 chars + '=='
+	keyPattern := regexp.MustCompile(`^[A-Za-z0-9+/]{43}=$|^[A-Za-z0-9+/]{42}==$`)
 	if !keyPattern.MatchString(key) {
 		return fmt.Errorf("invalid base64 key format")
 	}
@@ -41,21 +42,41 @@ func (v *Validator) ValidateEndpoint(endpoint string) error {
 		return fmt.Errorf("endpoint is empty")
 	}
 
-	parts := strings.Split(endpoint, ":")
-	if len(parts) != 2 {
-		return fmt.Errorf("invalid endpoint format (expected host:port)")
+	// Handle IPv6 addresses with brackets: [::1]:51820
+	var host, portStr string
+	if strings.HasPrefix(endpoint, "[") {
+		closeBracket := strings.Index(endpoint, "]")
+		if closeBracket == -1 {
+			return fmt.Errorf("invalid IPv6 endpoint format (missing ])")
+		}
+		host = endpoint[1:closeBracket]
+		if closeBracket+1 < len(endpoint) {
+			if endpoint[closeBracket+1] != ':' {
+				return fmt.Errorf("invalid IPv6 endpoint format (expected ]:port)")
+			}
+			portStr = endpoint[closeBracket+2:]
+		}
+	} else {
+		// Regular IPv4 or hostname
+		lastColon := strings.LastIndex(endpoint, ":")
+		if lastColon == -1 {
+			// No port specified - this is valid for WireGuard (uses default port)
+			host = endpoint
+		} else {
+			host = endpoint[:lastColon]
+			portStr = endpoint[lastColon+1:]
+		}
 	}
 
-	host := parts[0]
-	portStr := parts[1]
-
-	// Validate port
-	port, err := strconv.Atoi(portStr)
-	if err != nil {
-		return fmt.Errorf("invalid port: %w", err)
-	}
-	if port < 1 || port > 65535 {
-		return fmt.Errorf("port out of range: %d (expected 1-65535)", port)
+	// Validate port if present
+	if portStr != "" {
+		port, err := strconv.Atoi(portStr)
+		if err != nil {
+			return fmt.Errorf("invalid port: %w", err)
+		}
+		if port < 1 || port > 65535 {
+			return fmt.Errorf("port out of range: %d (expected 1-65535)", port)
+		}
 	}
 
 	// Validate host (can be IP or hostname)

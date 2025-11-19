@@ -445,8 +445,123 @@
                   </div>
                 </div>
 
-                <!-- Step 4: Summary & Confirmation -->
-                <div v-if="currentStep === 3" class="space-y-6">
+                <!-- Step 4 (overlay-provider only): Provider Import -->
+                <div v-if="currentStep === 3 && wizardData.role === 'overlay-provider'" class="space-y-6">
+                  <div>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                      Overlay Providers
+                    </h3>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      Configure external VPN providers for multi-hop routing. Add at least one provider.
+                    </p>
+                  </div>
+
+                  <!-- Provider List Placeholder -->
+                  <div class="rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 p-6 text-center">
+                    <ShareIcon class="mx-auto h-12 w-12 text-gray-400" />
+                    <h3 class="mt-2 text-sm font-medium text-gray-900 dark:text-white">No providers configured</h3>
+                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      Overlay provider management will be available in the full implementation.
+                    </p>
+                    <div class="mt-4">
+                      <button
+                        type="button"
+                        class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
+                        @click="wizardData.overlayProviders = [{id: 'placeholder', name: 'Example Provider', country: 'US'}]"
+                      >
+                        Add Placeholder Provider
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Selected Providers -->
+                  <div v-if="wizardData.overlayProviders.length > 0" class="space-y-2">
+                    <h4 class="text-sm font-medium text-gray-900 dark:text-white">Selected Providers</h4>
+                    <div class="space-y-2">
+                      <div
+                        v-for="provider in wizardData.overlayProviders"
+                        :key="provider.id"
+                        class="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 p-3"
+                      >
+                        <div>
+                          <p class="text-sm font-medium text-gray-900 dark:text-white">{{ provider.name }}</p>
+                          <p class="text-xs text-gray-500 dark:text-gray-400">{{ provider.country }}</p>
+                        </div>
+                        <button
+                          type="button"
+                          @click="wizardData.overlayProviders = []"
+                          class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 text-sm"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Step 5 (overlay-provider only): Routing Policy -->
+                <div v-if="currentStep === 4 && wizardData.role === 'overlay-provider'" class="space-y-6">
+                  <div>
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
+                      Routing Policy
+                    </h3>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                      Configure how providers are selected for routing your traffic.
+                    </p>
+                  </div>
+
+                  <!-- Selection Strategy -->
+                  <div>
+                    <label class="block text-sm font-medium text-gray-900 dark:text-white mb-3">
+                      Selection Strategy
+                    </label>
+                    <div class="space-y-2">
+                      <div
+                        v-for="strategy in ['manual', 'lowest_latency', 'country_preference', 'round_robin', 'random']"
+                        :key="strategy"
+                        class="relative flex cursor-pointer rounded-lg border p-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                        :class="[
+                          wizardData.routingPolicy.selectionStrategy === strategy
+                            ? 'border-primary-600 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                            : 'border-gray-300 dark:border-gray-600'
+                        ]"
+                        @click="wizardData.routingPolicy.selectionStrategy = strategy"
+                      >
+                        <div class="flex flex-1 items-center justify-between">
+                          <span class="text-sm font-medium text-gray-900 dark:text-white capitalize">
+                            {{ strategy.replace('_', ' ') }}
+                          </span>
+                          <CheckIcon
+                            v-if="wizardData.routingPolicy.selectionStrategy === strategy"
+                            class="h-5 w-5 text-primary-600 dark:text-primary-400"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Rotation Interval -->
+                  <div>
+                    <label for="rotation-interval" class="block text-sm font-medium text-gray-900 dark:text-white">
+                      Rotation Interval (minutes, 0 = disabled)
+                    </label>
+                    <input
+                      id="rotation-interval"
+                      v-model.number="wizardData.routingPolicy.rotationIntervalMinutes"
+                      type="number"
+                      min="0"
+                      max="1440"
+                      placeholder="0"
+                      class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                    />
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Automatically rotate providers every N minutes (0 to disable)
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Review Step (always last) -->
+                <div v-if="currentStep === steps.length - 1" class="space-y-6">
                   <div>
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
                       Review Configuration
@@ -625,12 +740,26 @@ const props = defineProps({
 const emit = defineEmits(['close', 'complete'])
 
 const currentStep = ref(0)
-const steps = [
-  { id: 'use-case', name: 'Use Case' },
-  { id: 'config', name: 'Configuration' },
-  { id: 'network', name: 'Network' },
-  { id: 'review', name: 'Review' }
-]
+// Dynamic steps based on interface role
+// Dynamic steps - extra steps only for overlay-provider
+const steps = computed(() => {
+  const baseSteps = [
+    { id: 'use-case', name: 'Use Case' },
+    { id: 'config', name: 'Configuration' },
+    { id: 'network', name: 'Network' }
+  ]
+
+  // Add overlay-specific steps ONLY for overlay-provider role
+  if (wizardData.value.role === 'overlay-provider') {
+    baseSteps.push(
+      { id: 'providers', name: 'Providers' },
+      { id: 'policy', name: 'Policy' }
+    )
+  }
+
+  baseSteps.push({ id: 'review', name: 'Review' })
+  return baseSteps
+})
 
 // Initialize validation composable FIRST
 const existingInterfacesRef = computed(() => props.existingInterfaces)
@@ -661,6 +790,13 @@ const wizardData = ref({
   natConfig: {
     enableIPv4NAT: true,
     enableIPv6NAT: false
+  },
+  // Overlay-specific fields (only used for overlay-provider role)
+  overlayProviders: [],
+  routingPolicy: {
+    selectionStrategy: 'manual',
+    preferredCountries: [],
+    rotationIntervalMinutes: 0
   }
 })
 
@@ -748,6 +884,16 @@ const useCases = [
     badgeClass: 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 ring-orange-600/20',
     role: 'overlay',
     mode: 'client'
+  },
+  {
+    id: 'overlay-provider',
+    title: 'Overlay VPN Provider',
+    description: 'Multi-hop VPN with automatic provider selection and rotation',
+    icon: ShareIcon,
+    badge: 'Multi-Hop',
+    badgeClass: 'bg-cyan-50 dark:bg-cyan-900/20 text-cyan-700 dark:text-cyan-400 ring-cyan-600/20',
+    role: 'overlay-provider',
+    mode: 'client'
   }
 ]
 
@@ -768,6 +914,10 @@ const recommendedConfig = computed(() => {
     overlay: {
       name: 'Overlay',
       explanation: 'Participates in a mesh network, forwarding traffic between peers.'
+    },
+    'overlay-provider': {
+      name: 'Overlay Provider',
+      explanation: 'Uses external VPN providers for multi-hop routing with automatic provider selection.'
     }
   }
 
@@ -829,6 +979,15 @@ const recommendedConfig = computed(() => {
         'No central authority or server'
       ]
     }
+  } else if (role === 'overlay-provider') {
+    // Overlay Provider: NAT enabled for multi-hop routing
+    natEnabled = true
+    natExplanation = 'NAT is enabled to route traffic through external VPN providers. Multi-hop connection for enhanced privacy.'
+    keyPoints = [
+      'Routes traffic through multiple VPN hops',
+      'Automatic provider selection and rotation',
+      'Enhanced privacy and anonymity'
+    ]
   }
 
   return {
@@ -855,6 +1014,14 @@ const canProceed = computed(() => {
                         !wizardErrors.value.ipv4Address &&
                         !wizardErrors.value.ipv6Address
     return hasRequiredFields && hasNoErrors
+  }
+  // Step 3: Providers (only for overlay-provider)
+  if (currentStep.value === 3 && wizardData.value.role === 'overlay-provider') {
+    return wizardData.value.overlayProviders.length > 0
+  }
+  // Step 4: Policy (only for overlay-provider) - always can proceed
+  if (currentStep.value === 4 && wizardData.value.role === 'overlay-provider') {
+    return true
   }
   return true
 })
@@ -887,7 +1054,7 @@ const selectMode = (modeId) => {
 }
 
 const nextStep = () => {
-  if (canProceed.value && currentStep.value < steps.length - 1) {
+  if (canProceed.value && currentStep.value < steps.value.length - 1) {
     currentStep.value++
   }
 }
@@ -913,6 +1080,12 @@ const closeWizard = () => {
     natConfig: {
       enableIPv4NAT: true,
       enableIPv6NAT: false
+    },
+    overlayProviders: [],
+    routingPolicy: {
+      selectionStrategy: 'manual',
+      preferredCountries: [],
+      rotationIntervalMinutes: 0
     }
   }
   emit('close')
@@ -925,10 +1098,14 @@ const completeWizard = () => {
     addresses.push(wizardData.value.ipv6Address)
   }
 
+  // Map overlay-provider to overlay for backend compatibility
+  // Backend only supports: server, routing, overlay
+  const backendRole = wizardData.value.role === 'overlay-provider' ? 'overlay' : wizardData.value.role
+
   emit('complete', {
     agent_id: wizardData.value.agentId,
     interface_name: wizardData.value.interfaceName,
-    interface_role: wizardData.value.role,
+    interface_role: backendRole,
     interface_mode: wizardData.value.mode,
     listen_port: wizardData.value.listenPort,
     address: addresses,

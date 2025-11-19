@@ -70,7 +70,9 @@ func NewConfigImport(
 	configContent string,
 	importedBy *string,
 ) (*ConfigImport, error) {
-	if interfaceID <= 0 {
+	// For overlay provider imports, InterfaceID is optional (global provider pool)
+	// For other import types, InterfaceID is required
+	if importType != ImportOverlayProvider && interfaceID <= 0 {
 		return nil, fmt.Errorf("invalid interface_id")
 	}
 	if err := validateImportType(importType); err != nil {
@@ -97,7 +99,9 @@ func NewConfigImport(
 
 // Validate performs validation of the config import entity
 func (ci *ConfigImport) Validate() error {
-	if ci.InterfaceID <= 0 {
+	// For overlay provider imports, InterfaceID is optional (global provider pool)
+	// For other import types, InterfaceID is required
+	if ci.ImportType != ImportOverlayProvider && ci.InterfaceID <= 0 {
 		return fmt.Errorf("invalid interface_id")
 	}
 	if err := validateImportType(ci.ImportType); err != nil {

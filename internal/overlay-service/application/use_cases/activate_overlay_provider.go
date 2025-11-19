@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,6 +30,7 @@ func NewActivateOverlayProviderUseCase(
 
 // ActivateRequest contains the activation request parameters
 type ActivateRequest struct {
+	InterfaceID int
 	ProviderID  uuid.UUID
 	TriggerType entities.TriggerType
 	Metadata    map[string]interface{}
@@ -56,23 +58,18 @@ func (uc *ActivateOverlayProviderUseCase) Execute(
 		return nil, fmt.Errorf("validate provider failed: %w", err)
 	}
 
-	// Step 2: Deactivate previous provider (if any)
-	if err := uc.deactivatePrevious(ctx, provider.InterfaceID); err != nil {
-		return nil, fmt.Errorf("deactivate previous failed: %w", err)
+	// Step 2: Update routing policy to set current provider
+	if err := uc.updateRoutingPolicy(ctx, req.InterfaceID, req.ProviderID); err != nil {
+		return nil, fmt.Errorf("update routing policy failed: %w", err)
 	}
 
-	// Step 3: Activate new provider
-	if err := uc.activateProvider(ctx, req.ProviderID); err != nil {
-		return nil, fmt.Errorf("activate provider failed: %w", err)
-	}
-
-	// Step 4: Create history entry
-	if err := uc.recordActivation(ctx, provider, req); err != nil {
+	// Step 3: Create history entry
+	if err := uc.recordActivation(ctx, req.InterfaceID, provider, req); err != nil {
 		return nil, fmt.Errorf("record history failed: %w", err)
 	}
 
-	// Step 5: Return configuration for agent WebSocket command
-	return uc.buildActivateResponse(provider), nil
+	// Step 4: Return configuration for agent WebSocket command
+	return uc.buildActivateResponse(req.InterfaceID, provider), nil
 }
 
 // validateProvider retrieves and validates that provider can be activated
@@ -85,68 +82,37 @@ func (uc *ActivateOverlayProviderUseCase) validateProvider(
 		return nil, fmt.Errorf("provider not found: %w", err)
 	}
 
-	if !provider.Enabled {
-		return nil, fmt.Errorf("provider is disabled")
-	}
-
-	if !provider.IsOperational() {
-		return nil, fmt.Errorf("provider is not operational (status: %s)", provider.HealthStatus)
+	if !provider.IsHealthy() {
+		return nil, fmt.Errorf("provider is not healthy (status: %s)", provider.HealthStatus)
 	}
 
 	return provider, nil
 }
 
-// deactivatePrevious deactivates the currently active provider
-func (uc *ActivateOverlayProviderUseCase) deactivatePrevious(
+// updateRoutingPolicy updates the overlay_routing_policies to set current provider
+func (uc *ActivateOverlayProviderUseCase) updateRoutingPolicy(
 	ctx context.Context,
 	interfaceID int,
-) error {
-	previousProvider, err := uc.providerRepository.GetActive(ctx, interfaceID)
-	if err != nil {
-		// No active provider - this is OK for first activation
-		return nil
-	}
-
-	// Record deactivation event
-	deactivationHistory, err := entities.NewEndpointHistory(
-		interfaceID,
-		&previousProvider.ID,
-		entities.EventDeactivated,
-		entities.TriggerAutomatic,
-	)
-	if err != nil {
-		return err
-	}
-	deactivationHistory.SetProviderInfo(
-		previousProvider.ProviderName,
-		previousProvider.CountryCode,
-		previousProvider.Endpoint,
-		previousProvider.LatencyMs,
-	)
-
-	now := time.Now()
-	deactivationHistory.DeactivatedAt = &now
-
-	return uc.historyRepository.Create(ctx, deactivationHistory)
-}
-
-// activateProvider marks the provider as active in database
-func (uc *ActivateOverlayProviderUseCase) activateProvider(
-	ctx context.Context,
 	providerID uuid.UUID,
 ) error {
-	// SetActive handles both deactivating others and activating target
+	// In new architecture, activation is managed via overlay_routing_policies.current_provider_id
+	// This would require a routing policy repository method like:
+	// return uc.routingPolicyRepository.SetCurrentProvider(ctx, interfaceID, providerID)
+
+	// For now, we'll use the provider repository's SetActive method which should be updated
+	// to work with routing policies instead of provider.is_active field
 	return uc.providerRepository.SetActive(ctx, providerID)
 }
 
 // recordActivation creates history entry for activation event
 func (uc *ActivateOverlayProviderUseCase) recordActivation(
 	ctx context.Context,
+	interfaceID int,
 	provider *entities.OverlayProvider,
 	req *ActivateRequest,
 ) error {
 	history, err := entities.NewEndpointHistory(
-		provider.InterfaceID,
+		interfaceID,
 		&provider.ID,
 		entities.EventActivated,
 		req.TriggerType,
@@ -158,7 +124,7 @@ func (uc *ActivateOverlayProviderUseCase) recordActivation(
 	history.SetProviderInfo(
 		provider.ProviderName,
 		provider.CountryCode,
-		provider.Endpoint,
+		provider.PeerEndpoint,
 		provider.LatencyMs,
 	)
 
@@ -174,15 +140,22 @@ func (uc *ActivateOverlayProviderUseCase) recordActivation(
 
 // buildActivateResponse creates response with provider config for agent
 func (uc *ActivateOverlayProviderUseCase) buildActivateResponse(
+	interfaceID int,
 	provider *entities.OverlayProvider,
 ) *ActivateResponse {
+	// Join allowed IPs array to comma-separated string
+	allowedIPsStr := ""
+	if len(provider.PeerAllowedIPs) > 0 {
+		allowedIPsStr = strings.Join(provider.PeerAllowedIPs, ", ")
+	}
+
 	return &ActivateResponse{
-		InterfaceID:         provider.InterfaceID,
+		InterfaceID:         interfaceID,
 		ProviderName:        provider.ProviderName,
-		Endpoint:            provider.Endpoint,
-		PublicKey:           provider.PublicKey,
-		PresharedKey:        provider.PresharedKey,
-		AllowedIPs:          provider.AllowedIPs,
-		PersistentKeepalive: provider.PersistentKeepalive,
+		Endpoint:            provider.PeerEndpoint,
+		PublicKey:           provider.PeerPublicKey,
+		PresharedKey:        provider.PeerPresharedKey,
+		AllowedIPs:          allowedIPsStr,
+		PersistentKeepalive: provider.PeerPersistentKeepalive,
 	}
 }

@@ -25,7 +25,7 @@ func NewPostgresOverlayProviderRepository(db *sql.DB) repositories.OverlayProvid
 	}
 }
 
-// Create creates a new overlay provider
+// Create creates a new overlay provider (routing interface)
 func (r *PostgresOverlayProviderRepository) Create(
 	ctx context.Context,
 	provider *entities.OverlayProvider,
@@ -36,37 +36,41 @@ func (r *PostgresOverlayProviderRepository) Create(
 
 	query := `
 		INSERT INTO overlay_providers (
-			id, interface_id, provider_name, country_code, city,
-			endpoint, public_key, preshared_key, allowed_ips, persistent_keepalive,
-			config_source, is_active, enabled,
+			id, provider_name, country_code, city,
+			interface_name, client_private_key, client_address, client_dns,
+			peer_public_key, peer_endpoint, peer_preshared_key, peer_allowed_ips,
+			peer_persistent_keepalive, mtu,
+			config_source, imported_by,
 			latency_ms, last_health_check, health_status,
 			created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5,
-			$6, $7, $8, $9, $10,
-			$11, $12, $13,
-			$14, $15, $16,
-			$17, $18
+			$1, $2, $3, $4,
+			$5, $6, $7, $8,
+			$9, $10, $11, $12,
+			$13, $14,
+			$15, $16,
+			$17, $18, $19,
+			$20, $21
 		)`
 
 	_, err := r.db.ExecContext(
 		ctx, query,
-		provider.ID, provider.InterfaceID, provider.ProviderName,
+		provider.ID, provider.ProviderName,
 		provider.CountryCode, provider.City,
-		provider.Endpoint, provider.PublicKey, provider.PresharedKey,
-		provider.AllowedIPs, provider.PersistentKeepalive,
-		provider.ConfigSource, provider.IsActive, provider.Enabled,
+		provider.InterfaceName, provider.ClientPrivateKey,
+		provider.ClientAddress, pq.Array(provider.ClientDNS),
+		provider.PeerPublicKey, provider.PeerEndpoint,
+		provider.PeerPresharedKey, pq.Array(provider.PeerAllowedIPs),
+		provider.PeerPersistentKeepalive, provider.MTU,
+		provider.ConfigSource, provider.ImportedBy,
 		provider.LatencyMs, provider.LastHealthCheck, provider.HealthStatus.String(),
 		provider.CreatedAt, provider.UpdatedAt,
 	)
 
 	if err != nil {
 		if pqErr, ok := err.(*pq.Error); ok {
-			if pqErr.Code == "23505" {
-				return fmt.Errorf("provider with endpoint already exists")
-			}
-			if pqErr.Code == "23503" {
-				return fmt.Errorf("interface not found")
+			if pqErr.Code == "23505" { // unique_violation
+				return fmt.Errorf("provider with interface_name or peer_public_key already exists")
 			}
 		}
 		return fmt.Errorf("create provider failed: %w", err)
@@ -81,9 +85,11 @@ func (r *PostgresOverlayProviderRepository) GetByID(
 	id uuid.UUID,
 ) (*entities.OverlayProvider, error) {
 	query := `
-		SELECT id, interface_id, provider_name, country_code, city,
-			endpoint, public_key, preshared_key, allowed_ips, persistent_keepalive,
-			config_source, is_active, enabled,
+		SELECT id, provider_name, country_code, city,
+			interface_name, client_private_key, client_address, client_dns,
+			peer_public_key, peer_endpoint, peer_preshared_key, peer_allowed_ips,
+			peer_persistent_keepalive, mtu,
+			config_source, imported_by,
 			latency_ms, last_health_check, health_status,
 			created_at, updated_at
 		FROM overlay_providers
@@ -93,11 +99,14 @@ func (r *PostgresOverlayProviderRepository) GetByID(
 	var healthStatus string
 
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&provider.ID, &provider.InterfaceID, &provider.ProviderName,
+		&provider.ID, &provider.ProviderName,
 		&provider.CountryCode, &provider.City,
-		&provider.Endpoint, &provider.PublicKey, &provider.PresharedKey,
-		&provider.AllowedIPs, &provider.PersistentKeepalive,
-		&provider.ConfigSource, &provider.IsActive, &provider.Enabled,
+		&provider.InterfaceName, &provider.ClientPrivateKey,
+		&provider.ClientAddress, pq.Array(&provider.ClientDNS),
+		&provider.PeerPublicKey, &provider.PeerEndpoint,
+		&provider.PeerPresharedKey, pq.Array(&provider.PeerAllowedIPs),
+		&provider.PeerPersistentKeepalive, &provider.MTU,
+		&provider.ConfigSource, &provider.ImportedBy,
 		&provider.LatencyMs, &provider.LastHealthCheck, &healthStatus,
 		&provider.CreatedAt, &provider.UpdatedAt,
 	)
@@ -113,88 +122,103 @@ func (r *PostgresOverlayProviderRepository) GetByID(
 	return provider, nil
 }
 
-// GetByInterface retrieves all providers for an interface
+// GetByInterface retrieves all providers assigned to a server interface
 func (r *PostgresOverlayProviderRepository) GetByInterface(
 	ctx context.Context,
 	interfaceID int,
 ) ([]*entities.OverlayProvider, error) {
 	query := `
-		SELECT id, interface_id, provider_name, country_code, city,
-			endpoint, public_key, preshared_key, allowed_ips, persistent_keepalive,
-			config_source, is_active, enabled,
-			latency_ms, last_health_check, health_status,
-			created_at, updated_at
-		FROM overlay_providers
-		WHERE interface_id = $1
-		ORDER BY created_at DESC`
+		SELECT p.id, p.provider_name, p.country_code, p.city,
+			p.interface_name, p.client_private_key, p.client_address, p.client_dns,
+			p.peer_public_key, p.peer_endpoint, p.peer_preshared_key, p.peer_allowed_ips,
+			p.peer_persistent_keepalive, p.mtu,
+			p.config_source, p.imported_by,
+			p.latency_ms, p.last_health_check, p.health_status,
+			p.created_at, p.updated_at
+		FROM overlay_providers p
+		INNER JOIN server_routing_links srl ON p.id = srl.provider_id
+		WHERE srl.interface_id = $1
+		ORDER BY srl.priority ASC, p.created_at DESC`
 
 	return r.queryProviders(ctx, query, interfaceID)
 }
 
-// GetHealthy retrieves all healthy providers for an interface
+// GetHealthy retrieves all healthy and enabled providers for a server interface
 func (r *PostgresOverlayProviderRepository) GetHealthy(
 	ctx context.Context,
 	interfaceID int,
 ) ([]*entities.OverlayProvider, error) {
 	query := `
-		SELECT id, interface_id, provider_name, country_code, city,
-			endpoint, public_key, preshared_key, allowed_ips, persistent_keepalive,
-			config_source, is_active, enabled,
-			latency_ms, last_health_check, health_status,
-			created_at, updated_at
-		FROM overlay_providers
-		WHERE interface_id = $1
-		  AND enabled = true
-		  AND health_status IN ('healthy', 'degraded')
-		ORDER BY latency_ms ASC NULLS LAST`
+		SELECT p.id, p.provider_name, p.country_code, p.city,
+			p.interface_name, p.client_private_key, p.client_address, p.client_dns,
+			p.peer_public_key, p.peer_endpoint, p.peer_preshared_key, p.peer_allowed_ips,
+			p.peer_persistent_keepalive, p.mtu,
+			p.config_source, p.imported_by,
+			p.latency_ms, p.last_health_check, p.health_status,
+			p.created_at, p.updated_at
+		FROM overlay_providers p
+		INNER JOIN server_routing_links srl ON p.id = srl.provider_id
+		WHERE srl.interface_id = $1
+		  AND srl.enabled = true
+		  AND p.health_status IN ('healthy', 'degraded')
+		ORDER BY p.latency_ms ASC NULLS LAST`
 
 	return r.queryProviders(ctx, query, interfaceID)
 }
 
-// GetByCountry retrieves providers filtered by country code
+// GetByCountry retrieves providers filtered by country code for a server interface
 func (r *PostgresOverlayProviderRepository) GetByCountry(
 	ctx context.Context,
 	interfaceID int,
 	countryCode string,
 ) ([]*entities.OverlayProvider, error) {
 	query := `
-		SELECT id, interface_id, provider_name, country_code, city,
-			endpoint, public_key, preshared_key, allowed_ips, persistent_keepalive,
-			config_source, is_active, enabled,
-			latency_ms, last_health_check, health_status,
-			created_at, updated_at
-		FROM overlay_providers
-		WHERE interface_id = $1
-		  AND country_code = $2
-		ORDER BY latency_ms ASC NULLS LAST`
+		SELECT p.id, p.provider_name, p.country_code, p.city,
+			p.interface_name, p.client_private_key, p.client_address, p.client_dns,
+			p.peer_public_key, p.peer_endpoint, p.peer_preshared_key, p.peer_allowed_ips,
+			p.peer_persistent_keepalive, p.mtu,
+			p.config_source, p.imported_by,
+			p.latency_ms, p.last_health_check, p.health_status,
+			p.created_at, p.updated_at
+		FROM overlay_providers p
+		INNER JOIN server_routing_links srl ON p.id = srl.provider_id
+		WHERE srl.interface_id = $1
+		  AND p.country_code = $2
+		ORDER BY p.latency_ms ASC NULLS LAST`
 
 	return r.queryProviders(ctx, query, interfaceID, countryCode)
 }
 
-// GetActive retrieves the currently active provider for an interface
+// GetActive retrieves the currently active provider from routing policy
 func (r *PostgresOverlayProviderRepository) GetActive(
 	ctx context.Context,
 	interfaceID int,
 ) (*entities.OverlayProvider, error) {
 	query := `
-		SELECT id, interface_id, provider_name, country_code, city,
-			endpoint, public_key, preshared_key, allowed_ips, persistent_keepalive,
-			config_source, is_active, enabled,
-			latency_ms, last_health_check, health_status,
-			created_at, updated_at
-		FROM overlay_providers
-		WHERE interface_id = $1 AND is_active = true
+		SELECT p.id, p.provider_name, p.country_code, p.city,
+			p.interface_name, p.client_private_key, p.client_address, p.client_dns,
+			p.peer_public_key, p.peer_endpoint, p.peer_preshared_key, p.peer_allowed_ips,
+			p.peer_persistent_keepalive, p.mtu,
+			p.config_source, p.imported_by,
+			p.latency_ms, p.last_health_check, p.health_status,
+			p.created_at, p.updated_at
+		FROM overlay_providers p
+		INNER JOIN overlay_routing_policies rp ON p.id = rp.current_routing_interface_id
+		WHERE rp.interface_id = $1
 		LIMIT 1`
 
 	provider := &entities.OverlayProvider{}
 	var healthStatus string
 
 	err := r.db.QueryRowContext(ctx, query, interfaceID).Scan(
-		&provider.ID, &provider.InterfaceID, &provider.ProviderName,
+		&provider.ID, &provider.ProviderName,
 		&provider.CountryCode, &provider.City,
-		&provider.Endpoint, &provider.PublicKey, &provider.PresharedKey,
-		&provider.AllowedIPs, &provider.PersistentKeepalive,
-		&provider.ConfigSource, &provider.IsActive, &provider.Enabled,
+		&provider.InterfaceName, &provider.ClientPrivateKey,
+		&provider.ClientAddress, pq.Array(&provider.ClientDNS),
+		&provider.PeerPublicKey, &provider.PeerEndpoint,
+		&provider.PeerPresharedKey, pq.Array(&provider.PeerAllowedIPs),
+		&provider.PeerPersistentKeepalive, &provider.MTU,
+		&provider.ConfigSource, &provider.ImportedBy,
 		&provider.LatencyMs, &provider.LastHealthCheck, &healthStatus,
 		&provider.CreatedAt, &provider.UpdatedAt,
 	)
@@ -224,27 +248,34 @@ func (r *PostgresOverlayProviderRepository) Update(
 			provider_name = $2,
 			country_code = $3,
 			city = $4,
-			endpoint = $5,
-			public_key = $6,
-			preshared_key = $7,
-			allowed_ips = $8,
-			persistent_keepalive = $9,
-			config_source = $10,
-			is_active = $11,
-			enabled = $12,
-			latency_ms = $13,
-			last_health_check = $14,
-			health_status = $15,
-			updated_at = $16
+			interface_name = $5,
+			client_private_key = $6,
+			client_address = $7,
+			client_dns = $8,
+			peer_public_key = $9,
+			peer_endpoint = $10,
+			peer_preshared_key = $11,
+			peer_allowed_ips = $12,
+			peer_persistent_keepalive = $13,
+			mtu = $14,
+			config_source = $15,
+			imported_by = $16,
+			latency_ms = $17,
+			last_health_check = $18,
+			health_status = $19,
+			updated_at = $20
 		WHERE id = $1`
 
 	result, err := r.db.ExecContext(
 		ctx, query,
 		provider.ID,
 		provider.ProviderName, provider.CountryCode, provider.City,
-		provider.Endpoint, provider.PublicKey, provider.PresharedKey,
-		provider.AllowedIPs, provider.PersistentKeepalive,
-		provider.ConfigSource, provider.IsActive, provider.Enabled,
+		provider.InterfaceName, provider.ClientPrivateKey,
+		provider.ClientAddress, pq.Array(provider.ClientDNS),
+		provider.PeerPublicKey, provider.PeerEndpoint,
+		provider.PeerPresharedKey, pq.Array(provider.PeerAllowedIPs),
+		provider.PeerPersistentKeepalive, provider.MTU,
+		provider.ConfigSource, provider.ImportedBy,
 		provider.LatencyMs, provider.LastHealthCheck, provider.HealthStatus.String(),
 		time.Now(),
 	)
@@ -300,87 +331,45 @@ func (r *PostgresOverlayProviderRepository) UpdateHealthMetrics(
 	return nil
 }
 
-// SetActive marks one provider as active, deactivates all others
+// SetActive updates the routing policy to set current active provider
 func (r *PostgresOverlayProviderRepository) SetActive(
 	ctx context.Context,
 	providerID uuid.UUID,
 ) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	// Get the provider to find which interfaces it's linked to
+	linkedInterfaces, err := r.GetLinkedInterfaces(ctx, providerID)
 	if err != nil {
-		return fmt.Errorf("begin transaction failed: %w", err)
+		return fmt.Errorf("get linked interfaces failed: %w", err)
 	}
-	defer tx.Rollback()
 
-	var interfaceID int
-	err = tx.QueryRowContext(
-		ctx,
-		"SELECT interface_id FROM overlay_providers WHERE id = $1",
-		providerID,
-	).Scan(&interfaceID)
-
-	if err == sql.ErrNoRows {
-		return fmt.Errorf("provider not found")
+	if len(linkedInterfaces) == 0 {
+		return fmt.Errorf("provider not linked to any interface")
 	}
+
+	// Update routing policy for the first linked interface
+	// (In practice, UI should specify which interface)
+	interfaceID := linkedInterfaces[0]
+
+	query := `
+		INSERT INTO overlay_routing_policies (interface_id, current_routing_interface_id, updated_at)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (interface_id) DO UPDATE SET
+			current_routing_interface_id = EXCLUDED.current_routing_interface_id,
+			updated_at = EXCLUDED.updated_at`
+
+	_, err = r.db.ExecContext(ctx, query, interfaceID, providerID, time.Now())
 	if err != nil {
-		return fmt.Errorf("get interface_id failed: %w", err)
-	}
-
-	_, err = tx.ExecContext(
-		ctx,
-		"UPDATE overlay_providers SET is_active = false WHERE interface_id = $1",
-		interfaceID,
-	)
-	if err != nil {
-		return fmt.Errorf("deactivate providers failed: %w", err)
-	}
-
-	result, err := tx.ExecContext(
-		ctx,
-		"UPDATE overlay_providers SET is_active = true WHERE id = $1",
-		providerID,
-	)
-	if err != nil {
-		return fmt.Errorf("activate provider failed: %w", err)
-	}
-
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("get rows affected failed: %w", err)
-	}
-	if rowsAffected == 0 {
-		return fmt.Errorf("provider not found")
-	}
-
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit transaction failed: %w", err)
+		return fmt.Errorf("set active provider failed: %w", err)
 	}
 
 	return nil
 }
 
-// Delete deletes an overlay provider
+// Delete deletes an overlay provider (CASCADE deletes links)
 func (r *PostgresOverlayProviderRepository) Delete(
 	ctx context.Context,
 	id uuid.UUID,
 ) error {
-	var isActive bool
-	err := r.db.QueryRowContext(
-		ctx,
-		"SELECT is_active FROM overlay_providers WHERE id = $1",
-		id,
-	).Scan(&isActive)
-
-	if err == sql.ErrNoRows {
-		return fmt.Errorf("provider not found")
-	}
-	if err != nil {
-		return fmt.Errorf("check active status failed: %w", err)
-	}
-
-	if isActive {
-		return fmt.Errorf("cannot delete active provider")
-	}
-
 	result, err := r.db.ExecContext(
 		ctx,
 		"DELETE FROM overlay_providers WHERE id = $1",
@@ -401,7 +390,7 @@ func (r *PostgresOverlayProviderRepository) Delete(
 	return nil
 }
 
-// CountByInterface counts providers for an interface
+// CountByInterface counts providers linked to a server interface
 func (r *PostgresOverlayProviderRepository) CountByInterface(
 	ctx context.Context,
 	interfaceID int,
@@ -409,7 +398,7 @@ func (r *PostgresOverlayProviderRepository) CountByInterface(
 	var count int
 	err := r.db.QueryRowContext(
 		ctx,
-		"SELECT COUNT(*) FROM overlay_providers WHERE interface_id = $1",
+		`SELECT COUNT(*) FROM server_routing_links WHERE interface_id = $1`,
 		interfaceID,
 	).Scan(&count)
 
@@ -418,6 +407,164 @@ func (r *PostgresOverlayProviderRepository) CountByInterface(
 	}
 
 	return count, nil
+}
+
+// ListAll retrieves all routing interfaces from global pool
+func (r *PostgresOverlayProviderRepository) ListAll(
+	ctx context.Context,
+) ([]*entities.OverlayProvider, error) {
+	query := `
+		SELECT id, provider_name, country_code, city,
+			interface_name, client_private_key, client_address, client_dns,
+			peer_public_key, peer_endpoint, peer_preshared_key, peer_allowed_ips,
+			peer_persistent_keepalive, mtu,
+			config_source, imported_by,
+			latency_ms, last_health_check, health_status,
+			created_at, updated_at
+		FROM overlay_providers
+		ORDER BY provider_name ASC, country_code ASC`
+
+	return r.queryProviders(ctx, query)
+}
+
+// LinkToInterface creates a link in server_routing_links table
+func (r *PostgresOverlayProviderRepository) LinkToInterface(
+	ctx context.Context,
+	interfaceID int,
+	providerID uuid.UUID,
+	priority int,
+	addedBy *string,
+) error {
+	query := `
+		INSERT INTO server_routing_links (
+			interface_id, provider_id, priority, enabled, added_by, added_at
+		) VALUES ($1, $2, $3, true, $4, $5)`
+
+	_, err := r.db.ExecContext(
+		ctx, query,
+		interfaceID, providerID, priority, addedBy, time.Now(),
+	)
+
+	if err != nil {
+		if pqErr, ok := err.(*pq.Error); ok {
+			if pqErr.Code == "23505" { // unique_violation
+				return fmt.Errorf("link already exists")
+			}
+		}
+		return fmt.Errorf("link to interface failed: %w", err)
+	}
+
+	return nil
+}
+
+// UnlinkFromInterface removes link from server_routing_links
+func (r *PostgresOverlayProviderRepository) UnlinkFromInterface(
+	ctx context.Context,
+	interfaceID int,
+	providerID uuid.UUID,
+) error {
+	result, err := r.db.ExecContext(
+		ctx,
+		`DELETE FROM server_routing_links WHERE interface_id = $1 AND provider_id = $2`,
+		interfaceID, providerID,
+	)
+	if err != nil {
+		return fmt.Errorf("unlink from interface failed: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get rows affected failed: %w", err)
+	}
+	if rowsAffected == 0 {
+		return fmt.Errorf("link not found")
+	}
+
+	return nil
+}
+
+// UpdateLinkPriority updates the priority of an existing link
+func (r *PostgresOverlayProviderRepository) UpdateLinkPriority(
+	ctx context.Context,
+	interfaceID int,
+	providerID uuid.UUID,
+	priority int,
+) error {
+	result, err := r.db.ExecContext(
+		ctx,
+		`UPDATE server_routing_links SET priority = $3 WHERE interface_id = $1 AND provider_id = $2`,
+		interfaceID, providerID, priority,
+	)
+	if err != nil {
+		return fmt.Errorf("update link priority failed: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get rows affected failed: %w", err)
+	}
+	if rowsAffected == 0 {
+		return fmt.Errorf("link not found")
+	}
+
+	return nil
+}
+
+// UpdateRoutingStrategy updates routing strategy in overlay_routing_policies
+func (r *PostgresOverlayProviderRepository) UpdateRoutingStrategy(
+	ctx context.Context,
+	interfaceID int,
+	strategy string,
+	currentProviderID *uuid.UUID,
+) error {
+	query := `
+		INSERT INTO overlay_routing_policies (
+			interface_id, routing_strategy, current_routing_interface_id, updated_at
+		) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (interface_id) DO UPDATE SET
+			routing_strategy = EXCLUDED.routing_strategy,
+			current_routing_interface_id = EXCLUDED.current_routing_interface_id,
+			updated_at = EXCLUDED.updated_at`
+
+	_, err := r.db.ExecContext(
+		ctx, query,
+		interfaceID, strategy, currentProviderID, time.Now(),
+	)
+
+	if err != nil {
+		return fmt.Errorf("update routing strategy failed: %w", err)
+	}
+
+	return nil
+}
+
+// GetLinkedInterfaces retrieves all server interfaces linked to a provider
+func (r *PostgresOverlayProviderRepository) GetLinkedInterfaces(
+	ctx context.Context,
+	providerID uuid.UUID,
+) ([]int, error) {
+	query := `SELECT interface_id FROM server_routing_links WHERE provider_id = $1 ORDER BY interface_id`
+
+	rows, err := r.db.QueryContext(ctx, query, providerID)
+	if err != nil {
+		return nil, fmt.Errorf("get linked interfaces failed: %w", err)
+	}
+	defer rows.Close()
+
+	var interfaces []int
+	for rows.Next() {
+		var interfaceID int
+		if err := rows.Scan(&interfaceID); err != nil {
+			return nil, fmt.Errorf("scan interface_id failed: %w", err)
+		}
+		interfaces = append(interfaces, interfaceID)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("rows iteration failed: %w", err)
+	}
+
+	return interfaces, nil
 }
 
 // queryProviders is a helper method to query multiple providers
@@ -438,11 +585,14 @@ func (r *PostgresOverlayProviderRepository) queryProviders(
 		var healthStatus string
 
 		err := rows.Scan(
-			&provider.ID, &provider.InterfaceID, &provider.ProviderName,
+			&provider.ID, &provider.ProviderName,
 			&provider.CountryCode, &provider.City,
-			&provider.Endpoint, &provider.PublicKey, &provider.PresharedKey,
-			&provider.AllowedIPs, &provider.PersistentKeepalive,
-			&provider.ConfigSource, &provider.IsActive, &provider.Enabled,
+			&provider.InterfaceName, &provider.ClientPrivateKey,
+			&provider.ClientAddress, pq.Array(&provider.ClientDNS),
+			&provider.PeerPublicKey, &provider.PeerEndpoint,
+			&provider.PeerPresharedKey, pq.Array(&provider.PeerAllowedIPs),
+			&provider.PeerPersistentKeepalive, &provider.MTU,
+			&provider.ConfigSource, &provider.ImportedBy,
 			&provider.LatencyMs, &provider.LastHealthCheck, &healthStatus,
 			&provider.CreatedAt, &provider.UpdatedAt,
 		)

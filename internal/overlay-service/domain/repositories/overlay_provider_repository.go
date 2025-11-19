@@ -42,4 +42,22 @@ type OverlayProviderRepository interface {
 
 	// CountByInterface counts providers for an interface
 	CountByInterface(ctx context.Context, interfaceID int) (int, error)
+
+	// ListAll retrieves all routing interfaces (global pool)
+	ListAll(ctx context.Context) ([]*entities.OverlayProvider, error)
+
+	// LinkToInterface creates a link in server_routing_links table
+	LinkToInterface(ctx context.Context, interfaceID int, providerID uuid.UUID, priority int, addedBy *string) error
+
+	// UnlinkFromInterface removes link from server_routing_links
+	UnlinkFromInterface(ctx context.Context, interfaceID int, providerID uuid.UUID) error
+
+	// UpdateLinkPriority updates the priority of an existing link
+	UpdateLinkPriority(ctx context.Context, interfaceID int, providerID uuid.UUID, priority int) error
+
+	// UpdateRoutingStrategy updates routing strategy in overlay_routing_policies
+	UpdateRoutingStrategy(ctx context.Context, interfaceID int, strategy string, currentProviderID *uuid.UUID) error
+
+	// GetLinkedInterfaces retrieves all server interfaces linked to a provider
+	GetLinkedInterfaces(ctx context.Context, providerID uuid.UUID) ([]int, error)
 }

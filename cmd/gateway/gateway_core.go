@@ -92,6 +92,8 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	g.RegisterWireGuardPeerCreateRoutes(router, authMiddleware)
 	g.RegisterStaticMapsRoutes(router)
 	RegisterOverlayProviderRoutes(router, g.dbManager.GetDB, g, authMiddleware)
+	RegisterOverlayRoutingRoutes(router, g.dbManager.GetDB, g, authMiddleware)
+	RegisterOverlayNamespaceRoutes(router, g.dbManager.GetDB, authMiddleware)
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups

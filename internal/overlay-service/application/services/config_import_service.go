@@ -144,7 +144,9 @@ func (s *ConfigImportService) ImportConfig(
 
 // validateRequest validates the import request
 func (s *ConfigImportService) validateRequest(req *ImportConfigRequest) error {
-	if req.InterfaceID <= 0 {
+	// For overlay provider imports, InterfaceID is optional (global provider pool)
+	// For other import types, InterfaceID is required
+	if req.ImportType != entities.ImportOverlayProvider && req.InterfaceID <= 0 {
 		return fmt.Errorf("invalid interface_id")
 	}
 	if req.ConfigFile == "" {

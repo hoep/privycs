@@ -38,8 +38,6 @@ type ProviderInfo struct {
 	CountryCode  *string
 	City         *string
 	Endpoint     string
-	IsActive     bool
-	Enabled      bool
 	HealthStatus value_objects.HealthStatus
 	LatencyMs    *int
 }
@@ -114,9 +112,7 @@ func (uc *ListOverlayProvidersUseCase) convertToProviderInfos(
 			ProviderName: provider.ProviderName,
 			CountryCode:  provider.CountryCode,
 			City:         provider.City,
-			Endpoint:     provider.Endpoint,
-			IsActive:     provider.IsActive,
-			Enabled:      provider.Enabled,
+			Endpoint:     provider.PeerEndpoint,
 			HealthStatus: provider.HealthStatus,
 			LatencyMs:    provider.LatencyMs,
 		}

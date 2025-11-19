@@ -3,6 +3,7 @@ package use_cases
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -92,10 +93,10 @@ func (uc *SelectBestEndpointUseCase) Execute(
 		ProviderID:      provider.ID,
 		ProviderName:    provider.ProviderName,
 		CountryCode:     provider.CountryCode,
-		Endpoint:        provider.Endpoint,
-		PublicKey:       provider.PublicKey,
-		PresharedKey:    provider.PresharedKey,
-		AllowedIPs:      provider.AllowedIPs,
+		Endpoint:        provider.PeerEndpoint,
+		PublicKey:       provider.PeerPublicKey,
+		PresharedKey:    provider.PeerPresharedKey,
+		AllowedIPs:      strings.Join(provider.PeerAllowedIPs, ", "),
 		SelectionReason: uc.buildSelectionReason(policy),
 		StrategyUsed:    policy.SelectionStrategy,
 		LatencyMs:       provider.LatencyMs,
@@ -155,9 +156,10 @@ func (uc *SelectBestEndpointUseCase) activateProvider(
 	}
 
 	// Deactivate previous provider
-	previousProvider, _ := uc.providerRepository.GetActive(ctx, provider.InterfaceID)
+	interfaceID := policy.InterfaceID
+	previousProvider, _ := uc.providerRepository.GetActive(ctx, interfaceID)
 	if previousProvider != nil {
-		uc.recordDeactivation(ctx, previousProvider, triggerType)
+		uc.recordDeactivation(ctx, interfaceID, previousProvider, triggerType)
 	}
 
 	// Activate new provider
@@ -166,17 +168,18 @@ func (uc *SelectBestEndpointUseCase) activateProvider(
 	}
 
 	// Record activation
-	return uc.recordActivation(ctx, provider, policy, triggerType)
+	return uc.recordActivation(ctx, interfaceID, provider, policy, triggerType)
 }
 
 // recordDeactivation creates deactivation history entry
 func (uc *SelectBestEndpointUseCase) recordDeactivation(
 	ctx context.Context,
+	interfaceID int,
 	provider *entities.OverlayProvider,
 	triggerType entities.TriggerType,
 ) error {
 	history, err := entities.NewEndpointHistory(
-		provider.InterfaceID,
+		interfaceID,
 		&provider.ID,
 		entities.EventDeactivated,
 		triggerType,
@@ -188,7 +191,7 @@ func (uc *SelectBestEndpointUseCase) recordDeactivation(
 	history.SetProviderInfo(
 		provider.ProviderName,
 		provider.CountryCode,
-		provider.Endpoint,
+		provider.PeerEndpoint,
 		provider.LatencyMs,
 	)
 
@@ -201,12 +204,13 @@ func (uc *SelectBestEndpointUseCase) recordDeactivation(
 // recordActivation creates activation history entry
 func (uc *SelectBestEndpointUseCase) recordActivation(
 	ctx context.Context,
+	interfaceID int,
 	provider *entities.OverlayProvider,
 	policy *entities.RoutingPolicy,
 	triggerType entities.TriggerType,
 ) error {
 	history, err := entities.NewEndpointHistory(
-		provider.InterfaceID,
+		interfaceID,
 		&provider.ID,
 		entities.EventActivated,
 		triggerType,
@@ -218,7 +222,7 @@ func (uc *SelectBestEndpointUseCase) recordActivation(
 	history.SetProviderInfo(
 		provider.ProviderName,
 		provider.CountryCode,
-		provider.Endpoint,
+		provider.PeerEndpoint,
 		provider.LatencyMs,
 	)
 

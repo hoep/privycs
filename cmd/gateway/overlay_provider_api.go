@@ -16,7 +16,20 @@ import (
 	"github.com/hoep/privycs/internal/overlay-service/domain/value_objects"
 	"github.com/hoep/privycs/internal/overlay-service/infrastructure/persistence"
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/lib/pq"
 )
+
+// joinStringArray joins string array with comma separator
+func joinStringArray(arr []string) string {
+	result := ""
+	for i, s := range arr {
+		if i > 0 {
+			result += ", "
+		}
+		result += s
+	}
+	return result
+}
 
 // OverlayProviderAPIHandler handles overlay provider HTTP API endpoints
 type OverlayProviderAPIHandler struct {
@@ -90,9 +103,8 @@ func NewOverlayProviderAPIHandler(getDB func() *sql.DB, gateway *Gateway) *Overl
 	}
 }
 
-// ImportProviderRequest represents import request body
+// ImportProviderRequest represents import request body (global provider pool)
 type ImportProviderRequest struct {
-	InterfaceID  int     `json:"interface_id"`
 	ProviderName string  `json:"provider_name"`
 	CountryCode  *string `json:"country_code,omitempty"`
 	City         *string `json:"city,omitempty"`
@@ -107,6 +119,27 @@ type ImportProviderResponse struct {
 	Warnings     []string `json:"warnings,omitempty"`
 }
 
+// OverlayProvider represents overlay provider for API response
+type OverlayProvider struct {
+	ID                  uuid.UUID `json:"id"`
+	ProviderName        string    `json:"provider_name"`
+	CountryCode         string    `json:"country_code"`
+	City                string    `json:"city,omitempty"`
+	Endpoint            string    `json:"endpoint"`
+	PublicKey           string    `json:"public_key"`
+	PresharedKey        string    `json:"preshared_key,omitempty"`
+	AllowedIPs          string    `json:"allowed_ips"`
+	DNS                 string    `json:"dns,omitempty"`
+	MTU                 int       `json:"mtu"`
+	PersistentKeepalive int       `json:"persistent_keepalive"`
+	Status              string    `json:"status"`
+	HealthStatus        string    `json:"health_status"`
+	LatencyMs           int       `json:"latency_ms,omitempty"`
+	LastHealthCheck     time.Time `json:"last_health_check,omitempty"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
 // HandleImportProvider imports overlay provider from .conf file
 func (h *OverlayProviderAPIHandler) HandleImportProvider(w http.ResponseWriter, r *http.Request) {
 	var req ImportProviderRequest
@@ -119,9 +152,8 @@ func (h *OverlayProviderAPIHandler) HandleImportProvider(w http.ResponseWriter, 
 	// Get user ID from context for audit trail
 	userID := h.getUserIDFromContext(r)
 
-	// Execute import use case
+	// Execute import use case (global provider pool)
 	importReq := &use_cases.ImportRequest{
-		InterfaceID:  req.InterfaceID,
 		ProviderName: req.ProviderName,
 		CountryCode:  req.CountryCode,
 		City:         req.City,
@@ -146,43 +178,83 @@ func (h *OverlayProviderAPIHandler) HandleImportProvider(w http.ResponseWriter, 
 	h.respondJSON(w, response, http.StatusCreated)
 }
 
-// HandleListProviders lists overlay providers with filters
+// HandleListProviders lists overlay providers from global pool
 func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r *http.Request) {
-	// Parse query parameters
-	interfaceIDStr := r.URL.Query().Get("interface_id")
-	if interfaceIDStr == "" {
-		http.Error(w, "interface_id is required", http.StatusBadRequest)
-		return
-	}
-
-	interfaceID, err := strconv.Atoi(interfaceIDStr)
-	if err != nil {
-		http.Error(w, "invalid interface_id", http.StatusBadRequest)
-		return
-	}
-
+	// Query providers from global pool (no interface_id required)
 	countryCode := r.URL.Query().Get("country_code")
 	healthyOnly := r.URL.Query().Get("healthy_only") == "true"
 
-	// Execute list use case
-	listReq := &use_cases.ListRequest{
-		InterfaceID: interfaceID,
-		CountryCode: nil,
-		HealthyOnly: healthyOnly,
-	}
+	// List all providers from global pool
+	providers, err := h.getDB().Query(`
+		SELECT
+			id, provider_name, country_code, city, peer_endpoint, peer_public_key,
+			peer_preshared_key, peer_allowed_ips, dns, mtu, peer_persistent_keepalive,
+			health_status, latency_ms, last_health_check,
+			created_at, updated_at
+		FROM overlay_providers
+		WHERE ($1 = '' OR country_code = $2)
+		  AND ($3 = false OR health_status = 'healthy')
+		ORDER BY created_at DESC
+	`, countryCode, countryCode, healthyOnly)
 
-	if countryCode != "" {
-		listReq.CountryCode = &countryCode
-	}
-
-	result, err := h.listUseCase.Execute(r.Context(), listReq)
 	if err != nil {
 		logger.Error("List providers failed: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, "Failed to list providers", http.StatusInternalServerError)
 		return
 	}
+	defer providers.Close()
 
-	h.respondJSON(w, result, http.StatusOK)
+	var providerList []OverlayProvider
+	for providers.Next() {
+		var p OverlayProvider
+		var city sql.NullString
+		var presharedKey sql.NullString
+		var allowedIPs []string
+		var dns []string
+		var latencyMs sql.NullInt64
+		var lastHealthCheck sql.NullTime
+
+		err := providers.Scan(
+			&p.ID, &p.ProviderName, &p.CountryCode, &city, &p.Endpoint,
+			&p.PublicKey, &presharedKey, pq.Array(&allowedIPs), pq.Array(&dns), &p.MTU,
+			&p.PersistentKeepalive, &p.HealthStatus,
+			&latencyMs, &lastHealthCheck, &p.CreatedAt, &p.UpdatedAt,
+		)
+		if err != nil {
+			logger.Error("Scan provider failed: %v", err)
+			continue
+		}
+
+		if city.Valid {
+			p.City = city.String
+		}
+		if presharedKey.Valid {
+			p.PresharedKey = presharedKey.String
+		}
+		if len(allowedIPs) > 0 {
+			p.AllowedIPs = joinStringArray(allowedIPs)
+		}
+		if len(dns) > 0 {
+			p.DNS = joinStringArray(dns)
+		}
+		if latencyMs.Valid {
+			p.LatencyMs = int(latencyMs.Int64)
+		}
+		if lastHealthCheck.Valid {
+			p.LastHealthCheck = lastHealthCheck.Time
+		}
+
+		p.Status = string(p.HealthStatus) // Use health_status as status
+
+		providerList = append(providerList, p)
+	}
+
+	response := map[string]interface{}{
+		"providers": providerList,
+		"total":     len(providerList),
+	}
+
+	h.respondJSON(w, response, http.StatusOK)
 }
 
 // ActivateProviderRequest represents activate request body
