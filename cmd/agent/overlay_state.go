@@ -38,13 +38,13 @@ type OverlayState struct {
 }
 
 const (
-	defaultStatePath     = "/var/lib/privycs/overlay-state.json"
-	maxRetryCount        = 3
-	retryDelaySeconds    = 5
-	namespacePrefix      = "ns-"
-	vethHostPrefix       = "veth0-"
-	vethNamespacePrefix  = "veth1-"
-	wireguardConfigDir   = "/etc/wireguard"
+	defaultStatePath    = "/var/lib/privycs/overlay-state.json"
+	maxRetryCount       = 3
+	retryDelaySeconds   = 5
+	namespacePrefix     = "ns-"
+	vethHostPrefix      = "veth0-"
+	vethNamespacePrefix = "veth1-"
+	wireguardConfigDir  = "/etc/wireguard"
 )
 
 // NewOverlayState creates a new overlay state manager
@@ -253,11 +253,10 @@ func GetNamespaceStatus(peerName string) map[string]interface{} {
 	return status
 }
 
-// CleanupNamespace removes all resources for a namespace
+// CleanupNamespace removes all resources for a namespace (legacy, tries both naming schemes)
 func CleanupNamespace(peerName string) error {
 	namespace := namespacePrefix + peerName
 	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
-	vethHost := vethHostPrefix + peerName
 
 	logger.Info("Cleaning up namespace resources for %s", peerName)
 
@@ -271,8 +270,9 @@ func CleanupNamespace(peerName string) error {
 		logger.Warning("Failed to delete namespace %s: %v", namespace, err)
 	}
 
-	// Step 3: Delete host-side veth (might already be gone)
-	cmd = exec.Command("sudo", "ip", "link", "delete", vethHost)
+	// Step 3: Try to delete host-side veth with old naming scheme (might not exist)
+	vethHostOld := vethHostPrefix + peerName
+	cmd = exec.Command("sudo", "ip", "link", "delete", vethHostOld)
 	cmd.Run() // Ignore error - might not exist
 
 	// Step 4: Delete config file
@@ -281,6 +281,37 @@ func CleanupNamespace(peerName string) error {
 	}
 
 	logger.Info("Cleanup completed for namespace %s", peerName)
+	return nil
+}
+
+// CleanupNamespaceWithID removes all resources for a namespace using peer ID for veth naming
+func CleanupNamespaceWithID(peerName string, peerID int) error {
+	namespace := namespacePrefix + peerName
+	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
+
+	logger.Info("Cleaning up namespace resources for %s (ID: %d)", peerName, peerID)
+
+	// Step 1: Stop WireGuard in namespace (ignore errors)
+	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", configPath)
+	cmd.Run() // Ignore error - might not be running
+
+	// Step 2: Delete namespace (this also removes interfaces inside)
+	cmd = exec.Command("sudo", "ip", "netns", "delete", namespace)
+	if err := cmd.Run(); err != nil {
+		logger.Warning("Failed to delete namespace %s: %v", namespace, err)
+	}
+
+	// Step 3: Delete host-side veth using peer ID naming (v0-{peerID})
+	vethHost := fmt.Sprintf("v0-%d", peerID)
+	cmd = exec.Command("sudo", "ip", "link", "delete", vethHost)
+	cmd.Run() // Ignore error - might not exist
+
+	// Step 4: Delete config file
+	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+		logger.Warning("Failed to remove config file %s: %v", configPath, err)
+	}
+
+	logger.Info("Cleanup completed for namespace %s (ID: %d)", peerName, peerID)
 	return nil
 }
 
@@ -352,17 +383,17 @@ func (s *OverlayState) ToSyncMessage() map[string]interface{} {
 		}
 
 		namespaces = append(namespaces, map[string]interface{}{
-			"peer_name":     entry.PeerName,
-			"peer_id":       entry.PeerID,
-			"interface_id":  entry.InterfaceID,
-			"autostart":     entry.Autostart,
-			"config_hash":   entry.ConfigHash,
-			"status":        actualStatus,
-			"last_start":    entry.LastStart,
-			"last_error":    entry.LastError,
-			"retry_count":   entry.RetryCount,
-			"namespace_up":  isRunning,
-			"wireguard_up":  wgUp,
+			"peer_name":    entry.PeerName,
+			"peer_id":      entry.PeerID,
+			"interface_id": entry.InterfaceID,
+			"autostart":    entry.Autostart,
+			"config_hash":  entry.ConfigHash,
+			"status":       actualStatus,
+			"last_start":   entry.LastStart,
+			"last_error":   entry.LastError,
+			"retry_count":  entry.RetryCount,
+			"namespace_up": isRunning,
+			"wireguard_up": wgUp,
 		})
 	}
 

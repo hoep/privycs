@@ -17,6 +17,8 @@ func (w *WebSocketAgent) handleAuth(msg GatewayMessage) {
 
 	if authenticated {
 		logger.Info("Successfully authenticated with gateway")
+		// Request autostart overlay peers after successful authentication
+		go w.requestAutostartOverlayPeers()
 	} else {
 		logger.Warning("Authentication failed")
 	}

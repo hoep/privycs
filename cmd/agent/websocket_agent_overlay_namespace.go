@@ -324,7 +324,86 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 	}
 
 	logger.Info("Started WireGuard %s in namespace %s", interfaceName, namespace)
+
+	// Add endpoint route AFTER WireGuard starts (wg-quick sets default route via WG)
+	w.addEndpointRouteInNamespace(namespace, interfaceName)
+
 	return nil
+}
+
+// addEndpointRouteInNamespace adds a route for the VPN endpoint via veth gateway
+func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName string) {
+	// Get endpoint IP from wg show
+	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", interfaceName, "endpoints") // #nosec G204
+	output, err := cmd.Output()
+	if err != nil {
+		logger.Warning("Failed to get endpoint for %s: %v", interfaceName, err)
+		return
+	}
+
+	// Parse endpoint (format: "pubkey\tIP:port")
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	for _, line := range lines {
+		parts := strings.Split(line, "\t")
+		if len(parts) >= 2 {
+			endpoint := parts[1]
+			if colonIdx := strings.Index(endpoint, ":"); colonIdx != -1 {
+				endpointIP := endpoint[:colonIdx]
+
+				// Get veth gateway IP from namespace routing table
+				routeCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "show", "dev", "v1-*") // #nosec G204
+				routeOutput, _ := routeCmd.Output()
+
+				// Find the gateway IP (x.x.x.1 from the /30 subnet)
+				var gatewayIP string
+				routeLines := strings.Split(string(routeOutput), "\n")
+				for _, rline := range routeLines {
+					if strings.Contains(rline, "src 10.200.") {
+						// Extract src IP and derive gateway
+						srcIdx := strings.Index(rline, "src ")
+						if srcIdx != -1 {
+							srcIP := strings.Fields(rline[srcIdx+4:])[0]
+							// Convert x.x.x.2 to x.x.x.1
+							ipParts := strings.Split(srcIP, ".")
+							if len(ipParts) == 4 {
+								gatewayIP = fmt.Sprintf("%s.%s.%s.1", ipParts[0], ipParts[1], ipParts[2])
+							}
+						}
+					}
+				}
+
+				if gatewayIP == "" {
+					// Fallback: try to find gateway from any veth route
+					fallbackCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route") // #nosec G204
+					fallbackOutput, _ := fallbackCmd.Output()
+					for _, rline := range strings.Split(string(fallbackOutput), "\n") {
+						if strings.Contains(rline, "10.200.") && strings.Contains(rline, "src") {
+							srcIdx := strings.Index(rline, "src ")
+							if srcIdx != -1 {
+								srcIP := strings.Fields(rline[srcIdx+4:])[0]
+								ipParts := strings.Split(srcIP, ".")
+								if len(ipParts) == 4 {
+									gatewayIP = fmt.Sprintf("%s.%s.%s.1", ipParts[0], ipParts[1], ipParts[2])
+									break
+								}
+							}
+						}
+					}
+				}
+
+				if gatewayIP != "" {
+					// Add route for endpoint via veth gateway
+					addRouteCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", gatewayIP) // #nosec G204
+					if err := addRouteCmd.Run(); err != nil {
+						logger.Info("Endpoint route for %s might already exist", endpointIP)
+					} else {
+						logger.Info("Added endpoint route: %s via %s in %s", endpointIP, gatewayIP, namespace)
+					}
+				}
+				break
+			}
+		}
+	}
 }
 
 // overlayNamespaceStopWireguardCommand stops WireGuard inside namespace

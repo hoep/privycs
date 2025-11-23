@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -210,4 +212,109 @@ func IsSystemdEnabled(interfaceName string) bool {
 		return false
 	}
 	return strings.TrimSpace(string(output)) == "enabled"
+}
+
+// requestAutostartOverlayPeers requests the list of autostart overlay peers from gateway
+func (w *WebSocketAgent) requestAutostartOverlayPeers() {
+	// Brief delay to ensure connection is stable
+	time.Sleep(500 * time.Millisecond)
+
+	logger.Info("Requesting autostart overlay peers from gateway...")
+
+	msg := GatewayMessage{
+		Type:      "get_autostart_overlay_peers",
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		RequestID: fmt.Sprintf("autostart-%d", time.Now().UnixNano()),
+		Data:      map[string]interface{}{},
+	}
+
+	if err := w.sendMessage(msg); err != nil {
+		logger.Error("Failed to request autostart overlay peers: %v", err)
+	}
+}
+
+// handleAutostartOverlayPeersResponse handles the response with autostart peers
+func (w *WebSocketAgent) handleAutostartOverlayPeersResponse(msg GatewayMessage) {
+	success, _ := msg.Data["success"].(bool)
+	if !success {
+		errMsg, _ := msg.Data["error"].(string)
+		logger.Error("Failed to get autostart overlay peers: %s", errMsg)
+		return
+	}
+
+	peersRaw, ok := msg.Data["peers"].([]interface{})
+	if !ok {
+		logger.Warning("No peers in autostart response")
+		return
+	}
+
+	count := len(peersRaw)
+	if count == 0 {
+		logger.Info("No autostart overlay peers to activate")
+		return
+	}
+
+	logger.Info("Received %d autostart overlay peers, activating namespaces in parallel...", count)
+
+	// Activate all peers in parallel using goroutines
+	var wg sync.WaitGroup
+	successCount := 0
+	failCount := 0
+	var countMu sync.Mutex
+
+	for _, peerRaw := range peersRaw {
+		peer, ok := peerRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		peerName, _ := peer["peer_name"].(string)
+		peerIDFloat, _ := peer["peer_id"].(float64)
+		interfaceIDFloat, _ := peer["interface_id"].(float64)
+		peerID := int(peerIDFloat)
+		interfaceID := int(interfaceIDFloat)
+
+		if peerName == "" || peerID == 0 {
+			continue
+		}
+
+		wg.Add(1)
+		go func(peerName string, peerID, interfaceID int) {
+			defer wg.Done()
+
+			// Read config from /etc/wireguard/{peerName}.conf
+			configPath := fmt.Sprintf("/etc/wireguard/%s.conf", peerName)
+			configBytes, err := exec.Command("sudo", "cat", configPath).Output()
+			if err != nil {
+				logger.Error("Failed to read config for %s: %v", peerName, err)
+				countMu.Lock()
+				failCount++
+				countMu.Unlock()
+				return
+			}
+
+			args := map[string]interface{}{
+				"peer_name":      peerName,
+				"peer_id":        float64(peerID),
+				"interface_id":   float64(interfaceID),
+				"config_content": string(configBytes),
+				"autostart":      true,
+			}
+			result := w.overlayNamespaceActivateCommand(args)
+
+			countMu.Lock()
+			if result.Success {
+				successCount++
+				logger.Info("Activated namespace for %s", peerName)
+			} else {
+				failCount++
+				logger.Error("Failed to activate %s: %s", peerName, result.Error)
+			}
+			countMu.Unlock()
+		}(peerName, peerID, interfaceID)
+	}
+
+	wg.Wait()
+	logger.Info("Autostart completed: %d success, %d failed", successCount, failCount)
 }

@@ -52,6 +52,7 @@ type AddPeerRequest struct {
 	// VPN Provider specific fields (for overlay_providers interfaces)
 	ProviderCountryCode  string   `json:"provider_country_code,omitempty"`
 	ProviderCity         string   `json:"provider_city,omitempty"`
+	OverlayAutostart     *bool    `json:"overlay_autostart,omitempty"` // Auto-start namespace on boot
 }
 
 // AddPeerWebSocketPayload represents the WebSocket command payload for agent
@@ -261,8 +262,8 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 			interface_id, peer_name, peer_type, public_key, private_key_encrypted, wg_interface_ip,
 			allowed_ips, server_networks, peer_networks, endpoint,
 			persistent_keepalive, preshared_key_encrypted, user_id,
-			provider_country_code, provider_city, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
+			provider_country_code, provider_city, overlay_autostart, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), NOW())
 		RETURNING id
 	`
 
@@ -314,6 +315,12 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		providerCity = req.ProviderCity
 	}
 
+	// Handle overlay_autostart - default to true if not provided
+	overlayAutostart := true
+	if req.OverlayAutostart != nil {
+		overlayAutostart = *req.OverlayAutostart
+	}
+
 	var peerID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, query,
 		interfaceID,
@@ -331,6 +338,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		userIDValue,
 		providerCountryCode,
 		providerCity,
+		overlayAutostart,
 	).Scan(&peerID)
 
 	if err != nil {

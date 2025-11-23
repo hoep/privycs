@@ -98,6 +98,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		} else {
 			logger.Debug("Successfully processed security metrics from agent %s", agent.ID)
 		}
+	case "get_autostart_overlay_peers":
+		logger.Info("Agent %s requesting autostart overlay peers", agent.ID)
+		g.handleGetAutostartOverlayPeers(agent, msg)
 	case "whitelist_file_update":
 		// Agent detected manual whitelist file changes and sends update to Gateway
 		logger.Debug("Received whitelist_file_update from agent %s", agent.ID)

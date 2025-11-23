@@ -888,6 +888,45 @@
                   </div>
                 </div>
 
+                <!-- Autostart Toggle -->
+                <div class="mt-4">
+                  <SwitchGroup>
+                    <div class="flex items-center justify-between">
+                      <SwitchLabel class="text-sm font-medium text-text">
+                        Autostart on Boot
+                        <span class="block text-xs text-text-tertiary font-normal">Start namespace automatically when agent starts</span>
+                      </SwitchLabel>
+                      <Switch
+                        v-model="formData.overlay_autostart"
+                        :class="formData.overlay_autostart ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'"
+                        class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2"
+                      >
+                        <span
+                          :class="formData.overlay_autostart ? 'translate-x-5' : 'translate-x-0'"
+                          class="pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                        >
+                          <span
+                            :class="formData.overlay_autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in'"
+                            class="absolute inset-0 flex h-full w-full items-center justify-center transition-opacity"
+                          >
+                            <svg class="h-3 w-3 text-gray-400" fill="none" viewBox="0 0 12 12">
+                              <path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                          </span>
+                          <span
+                            :class="formData.overlay_autostart ? 'opacity-100 duration-200 ease-in' : 'opacity-0 duration-100 ease-out'"
+                            class="absolute inset-0 flex h-full w-full items-center justify-center transition-opacity"
+                          >
+                            <svg class="h-3 w-3 text-primary-600" fill="currentColor" viewBox="0 0 12 12">
+                              <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
+                            </svg>
+                          </span>
+                        </span>
+                      </Switch>
+                    </div>
+                  </SwitchGroup>
+                </div>
+
                 <p class="mt-3 text-xs text-blue-600">
                   VPN Provider peers route traffic through external VPN services. The public key and endpoint will be filled from the .conf file.
                 </p>
@@ -1365,7 +1404,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { apiRequest } from '@/config/api.js'
-import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
 import {
   UsersIcon,
   CheckCircleIcon,
@@ -1487,7 +1526,8 @@ const formData = ref({
   endpoint: '',
   persistent_keepalive: 0,
   preshared_key: '',
-  user_id: ''
+  user_id: '',
+  overlay_autostart: true
 })
 
 // Generated private key (shown only once)
@@ -1900,7 +1940,8 @@ const openAddModal = () => {
     // VPN Provider specific fields
     provider_country_code: '',
     provider_city: '',
-    provider_private_key: ''  // Private key from VPN provider .conf file
+    provider_private_key: '',  // Private key from VPN provider .conf file
+    overlay_autostart: true    // Auto-start namespace on boot (for overlay_providers)
   }
 
   modalOpen.value = true
@@ -2371,6 +2412,7 @@ const savePeer = async () => {
     if (isProviderInterface.value) {
       peerData.provider_country_code = formData.value.provider_country_code?.toUpperCase() || null
       peerData.provider_city = formData.value.provider_city || null
+      peerData.overlay_autostart = formData.value.overlay_autostart !== false  // Default true
       // Provider peers need their private key from the .conf file for namespace-based routing
       if (formData.value.provider_private_key) {
         peerData.private_key = formData.value.provider_private_key

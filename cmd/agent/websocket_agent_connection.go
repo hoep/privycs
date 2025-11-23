@@ -206,6 +206,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleRoutingSync(msg)
 		case "log_config_update":
 			w.handleLogConfigUpdate(msg)
+		case "autostart_overlay_peers_response":
+			w.handleAutostartOverlayPeersResponse(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

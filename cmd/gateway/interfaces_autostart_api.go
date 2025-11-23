@@ -220,3 +220,100 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 		"overlay_peers": peers,
 	})
 }
+
+// GetAutostartOverlayPeersForAgent returns overlay peers with autostart for an agent (for WebSocket command)
+func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string]interface{}, error) {
+	db := g.dbManager.GetDB()
+
+	// Get all overlay peers with autostart=true including their config data
+	rows, err := db.Query(`
+		SELECT
+			p.id, p.peer_name, p.interface_id, i.interface_name,
+			p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
+			p.network_namespace
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+		  AND p.overlay_autostart = true
+		  AND i.interface_role = 'overlay_providers'
+		ORDER BY p.peer_name
+	`, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query autostart peers: %w", err)
+	}
+	defer rows.Close()
+
+	peers := []map[string]interface{}{}
+	for rows.Next() {
+		var (
+			peerID, interfaceID                          int
+			peerName, interfaceName, publicKey           string
+			endpoint, allowedIPs, namespace              *string
+			persistentKeepalive                          *int
+		)
+
+		if err := rows.Scan(&peerID, &peerName, &interfaceID, &interfaceName,
+			&publicKey, &endpoint, &allowedIPs, &persistentKeepalive, &namespace); err != nil {
+			log.Printf("WARN: Failed to scan autostart peer: %v", err)
+			continue
+		}
+
+		peer := map[string]interface{}{
+			"peer_id":        peerID,
+			"peer_name":      peerName,
+			"interface_id":   interfaceID,
+			"interface_name": interfaceName,
+			"public_key":     publicKey,
+		}
+
+		if endpoint != nil {
+			peer["endpoint"] = *endpoint
+		}
+		if allowedIPs != nil {
+			peer["allowed_ips"] = *allowedIPs
+		}
+		if persistentKeepalive != nil {
+			peer["persistent_keepalive"] = *persistentKeepalive
+		}
+		if namespace != nil {
+			peer["network_namespace"] = *namespace
+		}
+
+		peers = append(peers, peer)
+	}
+
+	log.Printf("[INFO] Found %d autostart overlay peers for agent %s", len(peers), agentID)
+	return peers, nil
+}
+
+// handleGetAutostartOverlayPeers handles WebSocket request from agent for autostart peers
+func (g *Gateway) handleGetAutostartOverlayPeers(agent *AgentConnection, msg GatewayMessage) {
+	peers, err := g.GetAutostartOverlayPeersForAgent(agent.ID)
+	if err != nil {
+		log.Printf("ERROR: Failed to get autostart peers for %s: %v", agent.ID, err)
+		agent.SendMessage(GatewayMessage{
+			Type:      "autostart_overlay_peers_response",
+			AgentID:   agent.ID,
+			Timestamp: time.Now(),
+			RequestID: msg.RequestID,
+			Data: map[string]interface{}{
+				"success": false,
+				"error":   err.Error(),
+			},
+		})
+		return
+	}
+
+	log.Printf("[INFO] Sending %d autostart overlay peers to agent %s", len(peers), agent.ID)
+	agent.SendMessage(GatewayMessage{
+		Type:      "autostart_overlay_peers_response",
+		AgentID:   agent.ID,
+		Timestamp: time.Now(),
+		RequestID: msg.RequestID,
+		Data: map[string]interface{}{
+			"success": true,
+			"peers":   peers,
+			"count":   len(peers),
+		},
+	})
+}

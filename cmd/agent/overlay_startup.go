@@ -128,13 +128,17 @@ func (m *OverlayStartupManager) startNamespaceWithRetry(ctx context.Context, ent
 // startNamespace creates and starts a single namespace
 func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) error {
 	peerName := entry.PeerName
+	peerID := entry.PeerID
 	namespace := namespacePrefix + peerName
 	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
-	vethHost := vethHostPrefix + peerName
-	vethNs := vethNamespacePrefix + peerName
+
+	// Use peer ID for veth names to stay under 15 char Linux limit
+	// v0-{peerID} (host) <-> v1-{peerID} (namespace)
+	vethHost := fmt.Sprintf("v0-%d", peerID)
+	vethNs := fmt.Sprintf("v1-%d", peerID)
 
 	// Calculate subnet based on peer ID
-	subnetID := (entry.PeerID % 250) + 1
+	subnetID := (peerID % 250) + 1
 	vethHostIP := fmt.Sprintf("10.200.%d.1/30", subnetID)
 	vethNsIP := fmt.Sprintf("10.200.%d.2/30", subnetID)
 	vethHostIPNoMask := fmt.Sprintf("10.200.%d.1", subnetID)
