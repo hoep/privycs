@@ -178,6 +178,20 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleRestartInterface))))).Methods("POST", "OPTIONS")
 
+	// Interface Autostart endpoint
+	router.HandleFunc("/api/v1/interfaces/{id}/autostart",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleSetInterfaceAutostart))))).Methods("PUT", "OPTIONS")
+
+	// Get all autostart interfaces for an agent
+	router.HandleFunc("/api/v1/interfaces/autostart",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.HandleGetAutostartInterfaces))))).Methods("GET", "OPTIONS")
+
 	// Interface Role+Mode API endpoints (NEW: v0.7.1.2)
 	router.HandleFunc("/api/v1/interfaces/role-mode-combinations",
 		authMiddleware.CORSMiddleware(

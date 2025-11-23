@@ -31,6 +31,8 @@ type InterfaceResponse struct {
 	ExternalInterface          string               `json:"external_interface,omitempty"`            // NEW: External interface for NAT
 	OverlayProviderInterfaceID *int                 `json:"overlay_provider_interface_id,omitempty"` // For overlay_clients: link to provider interface
 	OverlayRoutingPolicy       string               `json:"overlay_routing_policy,omitempty"`        // For overlay_clients: lowest_latency, round_robin, geo_nearest, manual
+	Autostart                  bool                 `json:"autostart"`                               // Whether interface auto-starts on boot
+	SystemdEnabled             bool                 `json:"systemd_enabled"`                         // Whether systemd service is enabled
 }
 
 // PeerResponse represents a WireGuard peer

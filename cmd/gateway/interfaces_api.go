@@ -29,6 +29,8 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 			i.pre_down, i.post_down, i.config_file_path, i.status,
 			i.created_at, i.updated_at,
 			i.overlay_provider_interface_id, i.overlay_routing_policy,
+			COALESCE(i.autostart, false) as autostart,
+			COALESCE(i.systemd_enabled, false) as systemd_enabled,
 			COUNT(p.id) as peer_count,
 			COUNT(CASE WHEN tm.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
@@ -70,7 +72,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at, i.overlay_provider_interface_id, i.overlay_routing_policy"
+	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at, i.overlay_provider_interface_id, i.overlay_routing_policy, i.autostart, i.systemd_enabled"
 	query += " ORDER BY i.agent_id, i.interface_name"
 
 	rows, err := g.dbManager.GetDB().Query(query, args...)
@@ -103,6 +105,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 			&preUp, &postUp, &preDown, &postDown,
 			&configFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
 			&overlayProviderInterfaceID, &overlayRoutingPolicy,
+			&iface.Autostart, &iface.SystemdEnabled,
 			&iface.PeerCount, &iface.ConnectedPeers,
 		)
 		if err != nil {

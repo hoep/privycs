@@ -132,6 +132,11 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.overlayNamespaceSyncCommand(args)
 	case "overlay_namespace_list":
 		return w.overlayNamespaceListCommand(args)
+	// Interface Autostart Commands
+	case "set_interface_autostart":
+		return w.setInterfaceAutostartCommand(args)
+	case "set_overlay_autostart":
+		return w.setOverlayAutostartCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

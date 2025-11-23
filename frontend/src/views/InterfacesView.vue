@@ -396,6 +396,9 @@
                     </span>
                   </button>
                 </th>
+                <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                  Autostart
+                </th>
                 <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   Actions
                 </th>
@@ -464,6 +467,56 @@
                       ></span>
                       {{ iface.status }}
                     </span>
+                  </td>
+                  <!-- Autostart Toggle - Headless UI Switch -->
+                  <td class="whitespace-nowrap px-3 py-4 text-sm text-center">
+                    <SwitchGroup>
+                      <div class="flex items-center justify-center">
+                        <Switch
+                          :model-value="iface.autostart"
+                          @update:model-value="toggleAutostart(iface)"
+                          :disabled="autostartLoading[iface.id]"
+                          :class="[
+                            iface.autostart ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700',
+                            autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
+                            'relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                          ]"
+                        >
+                          <span class="sr-only">Autostart {{ iface.autostart ? 'enabled' : 'disabled' }}</span>
+                          <span
+                            :class="[
+                              iface.autostart ? 'translate-x-5' : 'translate-x-0',
+                              'pointer-events-none relative inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                            ]"
+                          >
+                            <!-- Icon when off -->
+                            <span
+                              :class="[
+                                iface.autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in',
+                                'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
+                              ]"
+                              aria-hidden="true"
+                            >
+                              <svg class="h-3 w-3 text-gray-400" fill="none" viewBox="0 0 12 12">
+                                <path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                              </svg>
+                            </span>
+                            <!-- Icon when on -->
+                            <span
+                              :class="[
+                                iface.autostart ? 'opacity-100 duration-200 ease-in' : 'opacity-0 duration-100 ease-out',
+                                'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
+                              ]"
+                              aria-hidden="true"
+                            >
+                              <svg class="h-3 w-3 text-indigo-600" fill="currentColor" viewBox="0 0 12 12">
+                                <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
+                              </svg>
+                            </span>
+                          </span>
+                        </Switch>
+                      </div>
+                    </SwitchGroup>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm">
                     <div class="flex items-center gap-0.5">
@@ -580,6 +633,56 @@
                     <UsersIcon class="h-3 w-3 mr-1" />
                     {{ iface.peer_count || 0 }} peers
                   </span>
+                </dd>
+
+                <!-- Autostart Toggle (Card View) - Headless UI Switch -->
+                <dd class="mt-3">
+                  <SwitchGroup>
+                    <div class="flex items-center justify-center gap-2">
+                      <SwitchLabel class="text-xs text-gray-500 dark:text-gray-400">Autostart</SwitchLabel>
+                      <Switch
+                        :model-value="iface.autostart"
+                        @update:model-value="toggleAutostart(iface)"
+                        :disabled="autostartLoading[iface.id]"
+                        :class="[
+                          iface.autostart ? 'bg-indigo-600' : 'bg-gray-200 dark:bg-gray-700',
+                          autostartLoading[iface.id] ? 'opacity-50 cursor-wait' : 'cursor-pointer',
+                          'relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
+                        ]"
+                      >
+                        <span class="sr-only">Autostart</span>
+                        <span
+                          :class="[
+                            iface.autostart ? 'translate-x-4' : 'translate-x-0',
+                            'pointer-events-none relative inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                          ]"
+                        >
+                          <span
+                            :class="[
+                              iface.autostart ? 'opacity-0 duration-100 ease-out' : 'opacity-100 duration-200 ease-in',
+                              'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
+                            ]"
+                            aria-hidden="true"
+                          >
+                            <svg class="h-2.5 w-2.5 text-gray-400" fill="none" viewBox="0 0 12 12">
+                              <path d="M4 8l2-2m0 0l2-2M6 6L4 4m2 2l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                          </span>
+                          <span
+                            :class="[
+                              iface.autostart ? 'opacity-100 duration-200 ease-in' : 'opacity-0 duration-100 ease-out',
+                              'absolute inset-0 flex h-full w-full items-center justify-center transition-opacity'
+                            ]"
+                            aria-hidden="true"
+                          >
+                            <svg class="h-2.5 w-2.5 text-indigo-600" fill="currentColor" viewBox="0 0 12 12">
+                              <path d="M3.707 5.293a1 1 0 00-1.414 1.414l1.414-1.414zM5 8l-.707.707a1 1 0 001.414 0L5 8zm4.707-3.293a1 1 0 00-1.414-1.414l1.414 1.414zm-7.414 2l2 2 1.414-1.414-2-2-1.414 1.414zm3.414 2l4-4-1.414-1.414-4 4 1.414 1.414z" />
+                            </svg>
+                          </span>
+                        </span>
+                      </Switch>
+                    </div>
+                  </SwitchGroup>
                 </dd>
 
                 <!-- Address and Port -->
@@ -819,7 +922,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api.js'
 import { useWebSocket } from '@/composables/useWebSocket.js'
 import { useToast } from '@/composables/useToast.js'
-import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
 import {
   GlobeAltIcon,
   CheckCircleIcon,
@@ -870,6 +973,8 @@ interface WireGuardInterface {
   connected_peers: number
   created_at: string
   updated_at: string
+  autostart: boolean
+  systemd_enabled: boolean
 }
 
 // Interface type configuration (can be modified later)
@@ -1373,6 +1478,39 @@ const interfaceToDelete = ref<WireGuardInterface | null>(null)
 const deleting = ref(false)
 const forceDeleteMode = ref(false)
 const deleteErrorMessage = ref('')
+
+// Autostart toggle state
+const autostartLoading = ref<Record<number, boolean>>({})
+
+// Toggle autostart for an interface
+const toggleAutostart = async (iface: WireGuardInterface) => {
+  const newAutostart = !iface.autostart
+  autostartLoading.value[iface.id] = true
+
+  try {
+    await apiRequest(`/api/v1/interfaces/${iface.id}/autostart`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ autostart: newAutostart })
+    })
+
+    // Update local state
+    iface.autostart = newAutostart
+
+    const roleText = iface.interface_role === 'overlay_providers' ? 'namespace peers' : 'interface'
+    showToast(
+      `Autostart ${newAutostart ? 'enabled' : 'disabled'} for ${iface.interface_name} ${roleText}`,
+      'success'
+    )
+  } catch (err: any) {
+    console.error('Failed to toggle autostart:', err)
+    showToast(`Failed to toggle autostart: ${err.message || 'Unknown error'}`, 'error')
+  } finally {
+    autostartLoading.value[iface.id] = false
+  }
+}
 
 const confirmDeleteInterface = (iface: WireGuardInterface) => {
   interfaceToDelete.value = iface
