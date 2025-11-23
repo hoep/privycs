@@ -15,7 +15,7 @@ func validateRoleModeCombination(req InterfaceCreateRequest) (int, string) {
 		// Validate Role
 		role := entities.InterfaceRole(req.InterfaceRole)
 		if err := entities.ValidateInterfaceRole(role); err != nil {
-			return http.StatusBadRequest, fmt.Sprintf("invalid interface_role: %s (must be: server, routing, overlay)", req.InterfaceRole)
+			return http.StatusBadRequest, fmt.Sprintf("invalid interface_role: %s (must be: server, routing, overlay, overlay_providers, overlay_clients)", req.InterfaceRole)
 		}
 
 		// Validate Mode

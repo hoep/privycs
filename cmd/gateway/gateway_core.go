@@ -91,9 +91,15 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	g.RegisterPeerKeyImportRoutes(router, authMiddleware)
 	g.RegisterWireGuardPeerCreateRoutes(router, authMiddleware)
 	g.RegisterStaticMapsRoutes(router)
-	RegisterOverlayProviderRoutes(router, g.dbManager.GetDB, g, authMiddleware)
-	RegisterOverlayRoutingRoutes(router, g.dbManager.GetDB, g, authMiddleware)
-	RegisterOverlayNamespaceRoutes(router, g.dbManager.GetDB, authMiddleware)
+	// Old overlay provider API (deprecated)
+	// RegisterOverlayProviderRoutes(router, g.dbManager.GetDB, g, authMiddleware)
+	// RegisterOverlayRoutingRoutes(router, g.dbManager.GetDB, g, authMiddleware)
+	// Overlay namespace routes for VPN exit node management
+	RegisterOverlayNamespaceRoutes(router, g.dbManager.GetDB, g, authMiddleware)
+
+	// New simplified overlay provider API
+	simplifiedOverlayAPI := NewSimplifiedOverlayProviderAPI(g)
+	simplifiedOverlayAPI.RegisterRoutes(router, authMiddleware)
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups

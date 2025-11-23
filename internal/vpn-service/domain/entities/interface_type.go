@@ -30,6 +30,20 @@ const (
 	// - Selective NAT based on position (entry/bridge/exit)
 	// - Typical use case: Privacy chains (double/triple VPN)
 	InterfaceRoleOverlay InterfaceRole = "overlay"
+
+	// InterfaceRoleOverlayProviders: External VPN provider connections
+	// - Peers are external VPN providers (Mullvad, NordVPN, etc.)
+	// - Outgoing connections only (client mode)
+	// - NO NAT (provider handles it)
+	// - Typical use case: Connect to commercial VPN services
+	InterfaceRoleOverlayProviders InterfaceRole = "overlay_providers"
+
+	// InterfaceRoleOverlayClients: Client-facing server for overlay routing
+	// - Clients connect here, traffic routed through overlay_providers
+	// - Server mode with NAT enabled
+	// - Links to overlay_providers interface via overlay_provider_interface_id
+	// - Typical use case: Your clients using external VPN providers
+	InterfaceRoleOverlayClients InterfaceRole = "overlay_clients"
 )
 
 // InterfaceMode represents the connectivity mode of a VPN interface (How)
@@ -193,10 +207,10 @@ func (n *NATConfig) AddDestinationNATRule(rule string) error {
 // ValidateInterfaceRole validates that the interface role is supported
 func ValidateInterfaceRole(role InterfaceRole) error {
 	switch role {
-	case InterfaceRoleServer, InterfaceRoleRouting, InterfaceRoleOverlay:
+	case InterfaceRoleServer, InterfaceRoleRouting, InterfaceRoleOverlay, InterfaceRoleOverlayProviders, InterfaceRoleOverlayClients:
 		return nil
 	default:
-		return fmt.Errorf("unsupported interface role: %s (valid roles: server, routing, overlay)", role)
+		return fmt.Errorf("unsupported interface role: %s (valid roles: server, routing, overlay, overlay_providers, overlay_clients)", role)
 	}
 }
 
@@ -268,19 +282,21 @@ func ValidateRoleModeCombination(role InterfaceRole, mode InterfaceMode, listenP
 
 	case InterfaceModeClient:
 		// Client mode: MUST NOT have ListenPort, MUST have endpoints
+		// Exception: overlay_providers and routing can be created without peers (added later)
 		if listenPort != 0 {
 			return fmt.Errorf("client mode should not have ListenPort set (initiates connections only)")
 		}
-		if !hasEndpoints {
+		if !hasEndpoints && role != InterfaceRoleOverlayProviders && role != InterfaceRoleRouting {
 			return fmt.Errorf("client mode requires at least one peer with endpoint")
 		}
 
 	case InterfaceModeHybrid:
 		// Hybrid mode: MUST have both ListenPort AND endpoints
+		// Exception: overlay_providers and routing can be created without peers (added later)
 		if listenPort == 0 {
 			return fmt.Errorf("hybrid mode requires ListenPort (accepts connections)")
 		}
-		if !hasEndpoints {
+		if !hasEndpoints && role != InterfaceRoleOverlayProviders && role != InterfaceRoleRouting {
 			return fmt.Errorf("hybrid mode requires at least one peer with endpoint (initiates connections)")
 		}
 	}

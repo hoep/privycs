@@ -28,6 +28,9 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Query all peers with interface details and connection status
+	// is_connected is calculated based on:
+	// 1. peer_traffic_metrics.last_handshake for regular peers
+	// 2. wireguard_peers.is_connected for overlay peers (namespace-based)
 	query := `
 		SELECT
 			p.id,
@@ -49,15 +52,18 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			i.interface_name,
 			i.agent_id,
 			i.status as interface_status,
-			COALESCE(tm.is_connected, false) as is_connected,
-			tm.last_handshake,
+			CASE
+				WHEN p.network_namespace IS NOT NULL THEN COALESCE(p.is_connected, false)
+				WHEN tm.last_handshake IS NOT NULL AND tm.last_handshake > NOW() - INTERVAL '3 minutes' THEN true
+				ELSE false
+			END as is_connected,
+			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
 			COALESCE(tm.rx_bytes, 0) as transfer_rx,
 			COALESCE(tm.tx_bytes, 0) as transfer_tx
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (
 			SELECT
-				is_connected,
 				last_handshake,
 				rx_bytes,
 				tx_bytes
@@ -93,7 +99,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			allowedIPsRaw                                                          string
 			endpoint, wgInterfaceIP, peerNetworks, serverNetworks                  sql.NullString
 			persistentKeepalive                                                    int
-			presharedKeyEncrypted                                                  string
+			presharedKeyEncrypted                                                  sql.NullString // Use NullString for nullable column
 			createdAt, updatedAt, lastHandshakeTime                                interface{}
 			isConnected, inConfigFile                                              bool
 			transferRx, transferTx                                                 int64
@@ -227,13 +233,14 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 
 	// Validate peer_type if provided
 	validTypes := map[string]bool{
-		"mobile":  true,
-		"laptop":  true,
-		"desktop": true,
-		"server":  true,
-		"router":  true,
-		"iot":     true,
-		"other":   true,
+		"mobile":   true,
+		"laptop":   true,
+		"desktop":  true,
+		"server":   true,
+		"router":   true,
+		"iot":      true,
+		"vpn_exit": true,
+		"other":    true,
 	}
 	if updateData.PeerType != "" && !validTypes[updateData.PeerType] {
 		updateData.PeerType = "other"
@@ -367,16 +374,20 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		userEmail = "unknown"
 	}
 
-	// Get peer details including in_config_file flag
+	// Get peer details including in_config_file flag and interface_role
 	var agentID, interfaceName, publicKey string
 	var interfaceID int
 	var inConfigFile bool
+	var interfaceRole sql.NullString
+	var networkNamespace, peerName sql.NullString
 	err = db.QueryRow(`
-		SELECT p.public_key, p.in_config_file, i.id, i.interface_name, i.agent_id
+		SELECT p.public_key, p.in_config_file, i.id, i.interface_name, i.agent_id,
+		       i.interface_role, p.network_namespace, p.peer_name
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.id = $1
-	`, peerID).Scan(&publicKey, &inConfigFile, &interfaceID, &interfaceName, &agentID)
+	`, peerID).Scan(&publicKey, &inConfigFile, &interfaceID, &interfaceName, &agentID,
+		&interfaceRole, &networkNamespace, &peerName)
 
 	if err == sql.ErrNoRows {
 		http.Error(w, "Peer not found", http.StatusNotFound)
@@ -385,6 +396,38 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("Error fetching peer details: %v", err)
 		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+
+	// Special handling for overlay_providers peers
+	// These peers don't have entries in the interface config file - they run in namespaces
+	if interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
+		log.Printf("[INFO] Deleting overlay provider peer %d (%s)", peerID, peerName.String)
+
+		// If namespace exists, deactivate it first
+		if networkNamespace.Valid && networkNamespace.String != "" {
+			log.Printf("[INFO] Deactivating namespace %s for peer %d", networkNamespace.String, peerID)
+			nsManager := NewOverlayNamespaceManager(g.dbManager.GetDB, g)
+			if err := nsManager.DeactivatePeerNamespace(r.Context(), peerID, interfaceID); err != nil {
+				log.Printf("[WARN] Failed to deactivate namespace for peer %d: %v (continuing with deletion)", peerID, err)
+			}
+		}
+
+		// Delete peer from database
+		_, err = db.Exec(`DELETE FROM wireguard_peers WHERE id = $1`, peerID)
+		if err != nil {
+			log.Printf("[ERROR] Failed to delete overlay provider peer %d: %v", peerID, err)
+			http.Error(w, "Failed to delete peer", http.StatusInternalServerError)
+			return
+		}
+
+		log.Printf("[INFO] Successfully deleted overlay provider peer %d", peerID)
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success": true,
+			"message": "Overlay provider peer deleted successfully",
+			"peer_id": peerID,
+		})
 		return
 	}
 

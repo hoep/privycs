@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 )
@@ -391,9 +392,46 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					// Continue with other peers rather than failing entirely
 				}
 
-				// UPDATE wireguard_peers table with live endpoint and last_handshake data
+				// ALSO write to peer_traffic_metrics for analytics aggregation
+				// This is the source table for peer_traffic_metrics_1min used by analytics
 				peerEndpoint := getDBStringValue(peerData, "peer_endpoint", "")
 				lastHandshakeTimestamp := calculateLastHandshakeTimestamp(metric.Timestamp, handshakeSecondsAgo)
+
+				// Determine if peer is connected (handshake within 3 minutes)
+				isConnected := handshakeSecondsAgo > 0 && handshakeSecondsAgo < 180
+
+				// Extract IP from endpoint (remove port if present)
+				var connectedIP interface{} = nil
+				if peerEndpoint != "" && peerEndpoint != "(none)" && peerEndpoint != "none" {
+					// peerEndpoint format is "IP:PORT", extract just the IP
+					if colonIdx := strings.LastIndex(peerEndpoint, ":"); colonIdx > 0 {
+						connectedIP = peerEndpoint[:colonIdx]
+					} else {
+						connectedIP = peerEndpoint
+					}
+				}
+
+				_, ptmErr := dmw.connectionPool.GetDB().Exec(`
+					INSERT INTO peer_traffic_metrics (
+						agent_id, interface_name, peer_public_key, timestamp,
+						rx_bytes, tx_bytes, connected_ip, last_handshake, is_connected
+					) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				`,
+					agentID,
+					interfaceName,
+					peerPublicKey,
+					metric.Timestamp,
+					peerRxBytes,
+					peerTxBytes,
+					connectedIP,
+					lastHandshakeTimestamp,
+					isConnected)
+
+				if ptmErr != nil {
+					log.Printf("ERROR: Failed to write peer_traffic_metrics for %s: %v", peerPublicKey[:8], ptmErr)
+				}
+
+				// UPDATE wireguard_peers table with live endpoint and last_handshake data
 
 				// Skip invalid endpoint values like "(none)" or empty strings
 				// IMPORTANT: Never overwrite existing endpoints with empty values
@@ -433,6 +471,9 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 						log.Printf("WARN: Failed to update wireguard_peers for %s: %v", peerPublicKey[:8], updateErr)
 					}
 				}
+
+				// Update overlay peer status if this is a namespace interface (wg0@ns-{peer_name})
+				dmw.updateOverlayPeerStatus(interfaceName, peerData, metric.Timestamp)
 			}
 		}
 	}
@@ -584,4 +625,87 @@ func calculateLastHandshakeTimestamp(currentTime time.Time, secondsAgo int) *tim
 	}
 	timestamp := currentTime.Add(-time.Duration(secondsAgo) * time.Second)
 	return &timestamp
+}
+
+// updateOverlayPeerStatus updates the connection status of an overlay peer based on namespace interface metrics
+// Interface names from namespaces are tagged as "interfaceName@ns-{peer_name}" by the agent
+func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, peerData map[string]interface{}, timestamp time.Time) {
+	// Check if this is a namespace-tagged interface (format: AT-VIE-001@ns-AT-VIE-001)
+	if !strings.Contains(interfaceName, "@ns-") {
+		return // Not a namespace interface
+	}
+
+	// Extract peer name from namespace tag
+	// Format: "AT-VIE-001@ns-AT-VIE-001" -> peer_name = "AT-VIE-001"
+	parts := strings.SplitN(interfaceName, "@ns-", 2)
+	if len(parts) != 2 || parts[1] == "" {
+		return
+	}
+	peerName := parts[1]
+
+	// Calculate connection status from handshake
+	var isConnected bool
+	var lastHandshake *time.Time
+	var healthStatus string = "unknown"
+	var latencyMs *float64
+
+	// Try to get last_handshake as time.Time first (from cache-based metrics)
+	if lh, ok := peerData["last_handshake"].(time.Time); ok && !lh.IsZero() {
+		lastHandshake = &lh
+		// Connected if handshake within 3 minutes (180 seconds)
+		secondsAgo := int(time.Since(lh).Seconds())
+		isConnected = secondsAgo < 180
+		if isConnected {
+			healthStatus = "healthy"
+		} else {
+			healthStatus = "degraded"
+		}
+	} else if handshakeAgo := getDBStringValue(peerData, "handshake_ago", ""); handshakeAgo != "" && handshakeAgo != "never" {
+		// Fallback: parse handshake_ago string
+		handshakeSecondsAgo := parseHandshakeSecondsAgo(handshakeAgo)
+		if handshakeSecondsAgo > 0 {
+			lastHandshake = calculateLastHandshakeTimestamp(timestamp, handshakeSecondsAgo)
+			isConnected = handshakeSecondsAgo < 180
+			if isConnected {
+				healthStatus = "healthy"
+			} else {
+				healthStatus = "degraded"
+			}
+		}
+	}
+
+	// Check is_active flag as additional indicator
+	if isActive, ok := peerData["is_active"].(bool); ok && isActive {
+		isConnected = true
+		healthStatus = "healthy"
+	}
+
+	// Get latency if available
+	if lat := getDBFloat64Value(peerData, "latency_ms", 0.0); lat > 0 {
+		latencyMs = &lat
+	}
+
+	// Update the overlay peer in wireguard_peers table by peer_name
+	// peer_name matches the namespace suffix (ns-{peer_name})
+	query := `
+		UPDATE wireguard_peers
+		SET is_connected = $1,
+		    last_handshake = COALESCE($2, last_handshake),
+		    health_status = $3,
+		    last_health_check = $4,
+		    latency_ms = COALESCE($5, latency_ms)
+		WHERE peer_name = $6
+		  AND network_namespace IS NOT NULL
+	`
+
+	result, err := dmw.connectionPool.GetDB().Exec(query, isConnected, lastHandshake, healthStatus, timestamp, latencyMs, peerName)
+	if err != nil {
+		log.Printf("WARN: Failed to update overlay peer status for %s: %v", peerName, err)
+		return
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected > 0 {
+		log.Printf("[OVERLAY] Updated peer %s: connected=%v, health=%s", peerName, isConnected, healthStatus)
+	}
 }

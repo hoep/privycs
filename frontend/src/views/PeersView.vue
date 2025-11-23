@@ -809,8 +809,92 @@
                 </div>
               </div>
 
-              <!-- User Assignment -->
-              <div>
+              <!-- VPN Provider Config Import (only for overlay_providers interfaces) -->
+              <div v-if="isProviderInterface && modalMode === 'add'" class="rounded-lg border border-blue-500/30 bg-blue-500/5 p-4">
+                <div class="flex items-center gap-2 mb-3">
+                  <CloudArrowUpIcon class="h-5 w-5 text-blue-500" />
+                  <span class="text-sm font-medium text-blue-600">VPN Provider Configuration</span>
+                </div>
+
+                <!-- Config File Upload with Drag & Drop -->
+                <div class="mb-4">
+                  <label class="block text-sm font-medium text-text mb-2">
+                    Import from .conf file <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <input
+                    ref="configFileInput"
+                    type="file"
+                    accept=".conf"
+                    class="hidden"
+                    @change="handleProviderConfigUpload"
+                  />
+                  <div class="flex items-center gap-3">
+                    <!-- Drag & Drop Zone -->
+                    <div
+                      @dragover.prevent="dragOver = true"
+                      @dragleave.prevent="dragOver = false"
+                      @drop.prevent="handleConfigDrop"
+                      @click="($refs.configFileInput as HTMLInputElement)?.click()"
+                      :class="[
+                        'flex-1 flex items-center justify-center px-4 py-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors',
+                        dragOver ? 'border-blue-500 bg-blue-500/10' : 'border-border hover:border-blue-400 hover:bg-blue-500/5'
+                      ]"
+                    >
+                      <div class="text-center">
+                        <CloudArrowUpIcon class="mx-auto h-8 w-8 text-text-tertiary" />
+                        <p class="mt-1 text-sm text-text-secondary">
+                          <span class="font-medium text-blue-600">Click to upload</span> or drag and drop
+                        </p>
+                        <p class="text-xs text-text-tertiary">.conf file from Mullvad, NordVPN, etc.</p>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- Show uploaded filename -->
+                  <div v-if="providerConfigFileName" class="mt-2 flex items-center gap-2 text-sm text-green-600">
+                    <CheckCircleIcon class="h-4 w-4" />
+                    <span>{{ providerConfigFileName }}</span>
+                  </div>
+                </div>
+
+                <!-- Provider Location -->
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label class="block text-sm font-medium text-text">
+                      Country Code <span class="text-xs text-text-tertiary">(e.g., DE, US)</span>
+                    </label>
+                    <div class="mt-1">
+                      <input
+                        v-model="formData.provider_country_code"
+                        type="text"
+                        maxlength="2"
+                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500 uppercase"
+                        placeholder="DE"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label class="block text-sm font-medium text-text">
+                      City <span class="text-xs text-text-tertiary">(Optional)</span>
+                    </label>
+                    <div class="mt-1">
+                      <input
+                        v-model="formData.provider_city"
+                        type="text"
+                        class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                        placeholder="Berlin"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <p class="mt-3 text-xs text-blue-600">
+                  VPN Provider peers route traffic through external VPN services. The public key and endpoint will be filled from the .conf file.
+                </p>
+              </div>
+
+              <!-- User Assignment (hide for provider interfaces) -->
+              <div v-if="!isProviderInterface">
                 <div>
                   <label class="block text-sm font-medium text-text">
                     Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
@@ -1303,7 +1387,9 @@ import {
   Squares2X2Icon,
   KeyIcon,
   ExclamationCircleIcon,
-  ClipboardDocumentIcon
+  ClipboardDocumentIcon,
+  CloudArrowUpIcon,
+  ArrowUpTrayIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -1425,6 +1511,11 @@ const tooltipVisible = ref(false)
 const tooltipGeoData = ref(null)
 const tooltipTargetElement = ref(null)
 
+// VPN Provider config upload state
+const providerConfigFileName = ref('')
+const configFileInput = ref<HTMLInputElement | null>(null)
+const dragOver = ref(false)
+
 // Multi-select state for bulk operations
 const selectedPeers = ref<Peer[]>([])
 
@@ -1452,6 +1543,19 @@ const availableInterfaces = computed(() => {
 // Computed: Available interfaces for modal select
 const availableInterfacesForSelect = computed(() => {
   return Array.isArray(interfaces.value) ? interfaces.value : []
+})
+
+// Computed: Selected interface object (for detecting overlay_providers role)
+const selectedInterfaceForPeer = computed(() => {
+  if (!formData.value.interface_id) return null
+  return availableInterfacesForSelect.value.find(
+    (i: any) => i.id === parseInt(formData.value.interface_id)
+  ) || null
+})
+
+// Computed: Check if selected interface is overlay_providers (VPN Provider Interface)
+const isProviderInterface = computed(() => {
+  return selectedInterfaceForPeer.value?.interface_role === 'overlay_providers'
 })
 
 // Computed: Filtered peers
@@ -1641,10 +1745,11 @@ const loadPeers = async () => {
     const interfacesResponse = await apiRequest('/api/v1/interfaces')
     const interfacesData = Array.isArray(interfacesResponse) ? interfacesResponse : []
 
-    // Store interfaces for select dropdown
+    // Store interfaces for select dropdown (include interface_role for provider detection)
     interfaces.value = interfacesData.map((iface: any) => ({
       id: iface.id,
       interface_name: iface.interface_name,
+      interface_role: iface.interface_role,
       status: iface.status
     }))
 
@@ -1791,7 +1896,11 @@ const openAddModal = () => {
     endpoint: '',
     persistent_keepalive: 0,
     preshared_key: '',
-    user_id: ''
+    user_id: '',
+    // VPN Provider specific fields
+    provider_country_code: '',
+    provider_city: '',
+    provider_private_key: ''  // Private key from VPN provider .conf file
   }
 
   modalOpen.value = true
@@ -1809,6 +1918,191 @@ const openAddModalWithTemplate = async () => {
   await loadAllTemplates()
 
   // User workflow: Select template → Interface auto-filled → Complete remaining fields
+}
+
+// Handle VPN Provider config file upload (.conf from Mullvad, NordVPN, etc.)
+const handleProviderConfigUpload = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+
+  providerConfigFileName.value = file.name
+
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const content = e.target?.result as string
+    if (!content) return
+
+    // Parse WireGuard config file
+    const config = parseWireGuardConfig(content)
+
+    // Fill form fields from parsed config
+    if (config.peerPublicKey) {
+      formData.value.public_key = config.peerPublicKey
+    }
+    if (config.endpoint) {
+      formData.value.endpoint = config.endpoint
+    }
+    if (config.presharedKey) {
+      formData.value.preshared_key = config.presharedKey
+    }
+    if (config.persistentKeepalive) {
+      formData.value.persistent_keepalive = config.persistentKeepalive
+    }
+
+    // Extract IPv4 and IPv6 addresses from the [Interface] Address field
+    if (config.address) {
+      const addresses = config.address.split(',').map(a => a.trim())
+      for (const addr of addresses) {
+        if (addr.includes(':')) {
+          // IPv6 address
+          formData.value.wg_interface_ipv6 = addr
+        } else if (addr.includes('.')) {
+          // IPv4 address
+          formData.value.wg_interface_ip = addr
+        }
+      }
+    }
+
+    // Store the provider's private key (CRITICAL for namespace-based routing)
+    if (config.privateKey) {
+      formData.value.provider_private_key = config.privateKey
+    }
+
+    // For VPN providers, default to full tunnel (0.0.0.0/0)
+    formData.value.tunnel_type = 'full'
+    formData.value.peer_networks = '0.0.0.0/0, ::/0'
+
+    // Try to extract country code from filename (e.g., "mullvad-de1.conf" -> "DE")
+    const countryMatch = file.name.match(/[-_]([a-z]{2})[\d-_]/i)
+    if (countryMatch) {
+      formData.value.provider_country_code = countryMatch[1].toUpperCase()
+    }
+
+    // Try to extract city from filename (e.g., "mullvad-de-ber.conf" -> "Berlin")
+    const cityAbbreviations: Record<string, string> = {
+      'ber': 'Berlin', 'fra': 'Frankfurt', 'muc': 'Munich', 'ham': 'Hamburg',
+      'ams': 'Amsterdam', 'lon': 'London', 'par': 'Paris', 'zur': 'Zurich',
+      'nyc': 'New York', 'lax': 'Los Angeles', 'chi': 'Chicago', 'mia': 'Miami',
+      'tok': 'Tokyo', 'sgp': 'Singapore', 'syd': 'Sydney'
+    }
+    const cityMatch = file.name.match(/[-_]([a-z]{3})[-_\d.]/i)
+    if (cityMatch) {
+      const cityAbbr = cityMatch[1].toLowerCase()
+      if (cityAbbreviations[cityAbbr]) {
+        formData.value.provider_city = cityAbbreviations[cityAbbr]
+      }
+    }
+
+    // Generate peer name from filename ONLY if not already set by user
+    // Convert to uppercase and replace spaces/underscores with hyphens for namespace compatibility
+    if (!formData.value.peer_name || formData.value.peer_name.trim() === '') {
+      const baseName = file.name
+        .replace(/\.conf$/i, '')
+        .replace(/[\s_]+/g, '-')  // Replace spaces and underscores with hyphens
+        .toUpperCase()
+      formData.value.peer_name = baseName
+    }
+
+    console.log('[PeersView] Parsed VPN provider config:', config)
+  }
+  reader.readAsText(file)
+
+  // Reset input so same file can be uploaded again
+  input.value = ''
+}
+
+// Handle drag and drop for config files
+const handleConfigDrop = (event: DragEvent) => {
+  dragOver.value = false
+  const files = event.dataTransfer?.files
+  if (!files || files.length === 0) return
+
+  const file = files[0]
+  if (!file.name.endsWith('.conf')) {
+    console.warn('[PeersView] Dropped file is not a .conf file:', file.name)
+    return
+  }
+
+  // Create a synthetic event to reuse the existing handler
+  const syntheticEvent = {
+    target: { files: [file] }
+  } as unknown as Event
+
+  handleProviderConfigUpload(syntheticEvent)
+}
+
+// Parse WireGuard .conf file content
+const parseWireGuardConfig = (content: string) => {
+  const result: {
+    privateKey?: string
+    address?: string
+    dns?: string
+    peerPublicKey?: string
+    endpoint?: string
+    allowedIPs?: string
+    presharedKey?: string
+    persistentKeepalive?: number
+  } = {}
+
+  let inPeerSection = false
+  const lines = content.split('\n')
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+
+    if (trimmed.toLowerCase() === '[peer]') {
+      inPeerSection = true
+      continue
+    }
+    if (trimmed.toLowerCase() === '[interface]') {
+      inPeerSection = false
+      continue
+    }
+
+    const match = trimmed.match(/^(\w+)\s*=\s*(.+)$/i)
+    if (!match) continue
+
+    const [, key, value] = match
+    const keyLower = key.toLowerCase()
+    const valueTrimmed = value.trim()
+
+    if (inPeerSection) {
+      // Peer section - this is the VPN provider's server
+      switch (keyLower) {
+        case 'publickey':
+          result.peerPublicKey = valueTrimmed
+          break
+        case 'endpoint':
+          result.endpoint = valueTrimmed
+          break
+        case 'allowedips':
+          result.allowedIPs = valueTrimmed
+          break
+        case 'presharedkey':
+          result.presharedKey = valueTrimmed
+          break
+        case 'persistentkeepalive':
+          result.persistentKeepalive = parseInt(valueTrimmed, 10)
+          break
+      }
+    } else {
+      // Interface section - our local config (usually not needed for provider peer)
+      switch (keyLower) {
+        case 'privatekey':
+          result.privateKey = valueTrimmed
+          break
+        case 'address':
+          result.address = valueTrimmed
+          break
+        case 'dns':
+          result.dns = valueTrimmed
+          break
+      }
+    }
+  }
+
+  return result
 }
 
 // Load next free IP when interface is selected
@@ -1981,6 +2275,7 @@ const closeModal = () => {
   modalOpen.value = false
   selectedPeer.value = null
   formError.value = ''
+  providerConfigFileName.value = ''
 }
 
 // Config download modal functions
@@ -2020,11 +2315,25 @@ const savePeer = async () => {
   formError.value = ''
 
   try {
-    // Validate wg_interface_ip
-    if (!formData.value.wg_interface_ip || formData.value.wg_interface_ip.trim() === '') {
-      formError.value = 'WireGuard Interface IP is required'
-      saving.value = false
-      return
+    // Validate wg_interface_ip (not required for VPN provider peers)
+    if (!isProviderInterface.value) {
+      if (!formData.value.wg_interface_ip || formData.value.wg_interface_ip.trim() === '') {
+        formError.value = 'WireGuard Interface IP is required'
+        saving.value = false
+        return
+      }
+    } else {
+      // For provider peers, endpoint and public_key are required
+      if (!formData.value.endpoint || formData.value.endpoint.trim() === '') {
+        formError.value = 'Endpoint is required for VPN provider peers'
+        saving.value = false
+        return
+      }
+      if (!formData.value.public_key || formData.value.public_key.trim() === '') {
+        formError.value = 'Public Key is required for VPN provider peers'
+        saving.value = false
+        return
+      }
     }
 
     // Validate tunnel type specific requirements
@@ -2058,12 +2367,26 @@ const savePeer = async () => {
       user_id: formData.value.user_id || null
     }
 
+    // Add VPN Provider specific fields if this is a provider interface
+    if (isProviderInterface.value) {
+      peerData.provider_country_code = formData.value.provider_country_code?.toUpperCase() || null
+      peerData.provider_city = formData.value.provider_city || null
+      // Provider peers need their private key from the .conf file for namespace-based routing
+      if (formData.value.provider_private_key) {
+        peerData.private_key = formData.value.provider_private_key
+      }
+    }
+
     // KEYS PROTECTION: Only include keys if they are new or explicitly changed
     if (modalMode.value === 'add') {
       // CREATE mode: Always include all keys
       peerData.public_key = formData.value.public_key.trim()
       peerData.preshared_key = formData.value.preshared_key.trim() || null
-      peerData.private_key = generatedPrivateKey.value || null
+      // For provider peers, private_key is already set from provider_private_key above
+      // For regular peers, use generated key
+      if (!isProviderInterface.value) {
+        peerData.private_key = generatedPrivateKey.value || null
+      }
     } else {
       // EDIT mode: Only include keys if they were changed
       // Check if public_key changed from original peer value

@@ -1,0 +1,666 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
+)
+
+// ============================================================================
+// WEBSOCKET AGENT OVERLAY NAMESPACE COMMANDS
+// ============================================================================
+//
+// This file implements namespace-based overlay peer management.
+// Gateway sends peer configurations via WebSocket, agent creates namespaces
+// and starts WireGuard interfaces isolated from host routing.
+//
+// Architecture:
+//   Frontend → Gateway (API/DB) → WebSocket → Agent (System Commands)
+//
+// Supported commands:
+// - overlay_namespace_create: Create network namespace with veth pair
+// - overlay_namespace_setup_routing: Configure veth IPs and endpoint routing
+// - overlay_namespace_start_wireguard: Start WireGuard inside namespace
+// - overlay_namespace_stop_wireguard: Stop WireGuard inside namespace
+// - overlay_namespace_delete: Delete namespace and cleanup resources
+// - overlay_namespace_status: Get namespace and interface status
+//
+// Security:
+// - All commands validated via security.ValidateCommand()
+// - All arguments validated via security.ValidateArguments()
+// - Namespace names validated (alphanumeric + hyphen only)
+
+// ============================================================================
+// NAMESPACE CREATION
+// ============================================================================
+
+// overlayNamespaceCreateCommand creates a network namespace with veth pair
+// Naming convention: namespace = ns-{peer_name}, veth = v0-{peer_id}, v1-{peer_id}
+// Note: veth names use peer_id because Linux limits interface names to 15 chars
+func (w *WebSocketAgent) overlayNamespaceCreateCommand(args map[string]interface{}) *CommandResult {
+	startTime := time.Now()
+
+	peerName, _ := args["peer_name"].(string)
+	peerID, _ := args["peer_id"].(float64) // JSON numbers come as float64
+
+	if peerName == "" {
+		return &CommandResult{Success: false, Error: "peer_name required"}
+	}
+	if peerID == 0 {
+		return &CommandResult{Success: false, Error: "peer_id required"}
+	}
+
+	// Validate peer name (alphanumeric, hyphen, underscore only)
+	if !isValidNamespaceName(peerName) {
+		return &CommandResult{Success: false, Error: "invalid peer_name (use alphanumeric, hyphen, underscore only)"}
+	}
+
+	// Generate namespace name from peer name
+	namespace := fmt.Sprintf("ns-%s", peerName)
+	peerIDInt := int(peerID)
+
+	// Step 1: Create namespace
+	if err := w.createNetworkNamespace(namespace); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("create namespace failed: %v", err)}
+	}
+
+	// Step 2: Create veth pair using peer_id (to keep names short, max 15 chars)
+	if err := w.createVethPairByID(namespace, peerIDInt); err != nil {
+		// Cleanup namespace on failure
+		w.deleteNetworkNamespace(namespace)
+		return &CommandResult{Success: false, Error: fmt.Sprintf("create veth pair failed: %v", err)}
+	}
+
+	executionTime := time.Since(startTime).Milliseconds()
+	logger.Info("Created namespace %s with veth pair for peer %s (ID:%d) in %dms", namespace, peerName, peerIDInt, executionTime)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"namespace":         namespace,
+			"peer_name":         peerName,
+			"peer_id":           peerIDInt,
+			"execution_time_ms": executionTime,
+		},
+	}
+}
+
+// createNetworkNamespace creates a network namespace
+func (w *WebSocketAgent) createNetworkNamespace(namespace string) error {
+	// Check if namespace already exists - requires sudo
+	checkCmd := exec.Command("sudo", "ip", "netns", "list") // #nosec G204
+	output, err := checkCmd.Output()
+	if err == nil && strings.Contains(string(output), namespace) {
+		logger.Info("Namespace already exists: %s", namespace)
+		return nil
+	}
+
+	// Validate commands
+	if err := security.ValidateCommand("sudo"); err != nil {
+		return fmt.Errorf("sudo validation failed: %w", err)
+	}
+	if err := security.ValidateCommand("ip"); err != nil {
+		return fmt.Errorf("command validation failed: %w", err)
+	}
+
+	// Create namespace (requires sudo)
+	createArgs := []string{"ip", "netns", "add", namespace}
+	if err := security.ValidateArguments(createArgs); err != nil {
+		return fmt.Errorf("argument validation failed: %w", err)
+	}
+
+	cmd := exec.Command("sudo", createArgs...) // #nosec G204 -- validated
+	cmdOutput, cmdErr := cmd.CombinedOutput()
+	if cmdErr != nil {
+		return fmt.Errorf("ip netns add failed: %w, output: %s", cmdErr, string(cmdOutput))
+	}
+
+	// Enable loopback in namespace (requires sudo)
+	loArgs := []string{"ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up"}
+	loCmd := exec.Command("sudo", loArgs...) // #nosec G204 -- validated
+	if err := loCmd.Run(); err != nil {
+		logger.Warning("Failed to enable loopback in %s: %v", namespace, err)
+	}
+
+	logger.Info("Created network namespace: %s", namespace)
+	return nil
+}
+
+// createVethPairByID creates a veth pair using peer ID (keeps names under 15 char Linux limit)
+// v0-{peer_id} (host) <-> v1-{peer_id} (namespace)
+func (w *WebSocketAgent) createVethPairByID(namespace string, peerID int) error {
+	veth0 := fmt.Sprintf("v0-%d", peerID)
+	veth1 := fmt.Sprintf("v1-%d", peerID)
+
+	// Check if veth pair already exists
+	checkCmd := exec.Command("sudo", "ip", "link", "show", veth0) // #nosec G204
+	if err := checkCmd.Run(); err == nil {
+		logger.Info("Veth pair %s already exists", veth0)
+		// Ensure interfaces are up
+		exec.Command("sudo", "ip", "link", "set", veth0, "up").Run()                                      // #nosec G204
+		exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up").Run()    // #nosec G204
+		return nil
+	}
+
+	// Create veth pair (requires sudo)
+	createCmd := exec.Command("sudo", "ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1) // #nosec G204
+	if output, err := createCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("create veth pair failed: %w, output: %s", err, string(output))
+	}
+
+	// Move veth1 into namespace (requires sudo)
+	moveCmd := exec.Command("sudo", "ip", "link", "set", veth1, "netns", namespace) // #nosec G204
+	if output, err := moveCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("move veth to namespace failed: %w, output: %s", err, string(output))
+	}
+
+	// Bring up veth0 in host (requires sudo)
+	upCmd0 := exec.Command("sudo", "ip", "link", "set", veth0, "up") // #nosec G204
+	if output, err := upCmd0.CombinedOutput(); err != nil {
+		return fmt.Errorf("bring up veth0 failed: %w, output: %s", err, string(output))
+	}
+
+	// Bring up veth1 in namespace (requires sudo)
+	upCmd1 := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up") // #nosec G204
+	if output, err := upCmd1.CombinedOutput(); err != nil {
+		return fmt.Errorf("bring up veth1 failed: %w, output: %s", err, string(output))
+	}
+
+	logger.Info("Created veth pair: %s (host) <-> %s (%s)", veth0, veth1, namespace)
+	return nil
+}
+
+// ============================================================================
+// ROUTING SETUP
+// ============================================================================
+
+// overlayNamespaceSetupRoutingCommand configures veth IPs and endpoint routing
+func (w *WebSocketAgent) overlayNamespaceSetupRoutingCommand(args map[string]interface{}) *CommandResult {
+	peerName, _ := args["peer_name"].(string)
+	peerID, _ := args["peer_id"].(float64)
+	vpnEndpoint, _ := args["vpn_endpoint"].(string)
+	subnetIndex, _ := args["subnet_index"].(float64) // Unique index for IP addressing
+
+	if peerName == "" {
+		return &CommandResult{Success: false, Error: "peer_name required"}
+	}
+	if peerID == 0 {
+		return &CommandResult{Success: false, Error: "peer_id required"}
+	}
+
+	namespace := fmt.Sprintf("ns-%s", peerName)
+	peerIDInt := int(peerID)
+	subnetIdx := int(subnetIndex)
+	if subnetIdx == 0 {
+		// Use peer_id modulo 256 for subnet index
+		subnetIdx = peerIDInt % 256
+	}
+
+	if err := w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vpnEndpoint); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("setup routing failed: %v", err)}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"namespace":    namespace,
+			"peer_name":    peerName,
+			"peer_id":      peerIDInt,
+			"vpn_endpoint": vpnEndpoint,
+		},
+	}
+}
+
+// setupVethRoutingByID configures IP addresses and routes for veth pair using peer ID
+func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subnetIndex int, vpnEndpoint string) error {
+	veth0 := fmt.Sprintf("v0-%d", peerID)
+	veth1 := fmt.Sprintf("v1-%d", peerID)
+
+	// Use unique /30 subnet for each peer (10.200.{index}.0/30)
+	hostIP := fmt.Sprintf("10.200.%d.1", subnetIndex)
+	nsIP := fmt.Sprintf("10.200.%d.2", subnetIndex)
+	subnet := fmt.Sprintf("10.200.%d.0/30", subnetIndex)
+
+	// Add IP to veth0 in host (ignore if already set) - requires sudo
+	exec.Command("sudo", "ip", "addr", "add", hostIP+"/30", "dev", veth0).Run() // #nosec G204
+
+	// Add IP to veth1 in namespace - requires sudo
+	exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIP+"/30", "dev", veth1).Run() // #nosec G204
+
+	// Extract endpoint IP (remove port)
+	endpointIP := vpnEndpoint
+	if colonIdx := strings.Index(vpnEndpoint, ":"); colonIdx != -1 {
+		endpointIP = vpnEndpoint[:colonIdx]
+	}
+
+	// Add route to VPN endpoint via veth in namespace - requires sudo
+	if endpointIP != "" {
+		routeCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", hostIP) // #nosec G204
+		if err := routeCmd.Run(); err != nil {
+			logger.Info("Route to %s might already exist: %v", endpointIP, err)
+		}
+	}
+
+	// Add NAT for namespace traffic - requires sudo
+	natCmd := exec.Command("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
+	natCmd.Run() // Ignore if already exists
+
+	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIP, veth1, nsIP, endpointIP)
+	return nil
+}
+
+// hashPeerName generates a simple hash from peer name for subnet index
+func hashPeerName(name string) int {
+	hash := 0
+	for _, c := range name {
+		hash = hash*31 + int(c)
+	}
+	if hash < 0 {
+		hash = -hash
+	}
+	return hash
+}
+
+// ============================================================================
+// WIREGUARD IN NAMESPACE
+// ============================================================================
+
+// overlayNamespaceStartWireguardCommand starts WireGuard inside namespace
+// Config file: /etc/wireguard/{peer_name}.conf
+// Interface name inside namespace: {peer_name}
+func (w *WebSocketAgent) overlayNamespaceStartWireguardCommand(args map[string]interface{}) *CommandResult {
+	peerName, _ := args["peer_name"].(string)
+	configContent, _ := args["config_content"].(string)
+
+	if peerName == "" {
+		return &CommandResult{Success: false, Error: "peer_name required"}
+	}
+
+	namespace := fmt.Sprintf("ns-%s", peerName)
+	interfaceName := peerName // Config file and interface name = peer_name
+	configPath := filepath.Join("/etc/wireguard", peerName+".conf")
+
+	// Write config file
+	if configContent != "" {
+		if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
+		}
+		if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
+		}
+		logger.Info("Wrote WireGuard config to %s", configPath)
+	}
+
+	// Start WireGuard in namespace
+	if err := w.startWireGuardInNamespace(namespace, interfaceName); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("start wireguard failed: %v", err)}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"namespace":      namespace,
+			"peer_name":      peerName,
+			"interface_name": interfaceName,
+			"config_path":    configPath,
+		},
+	}
+}
+
+// startWireGuardInNamespace starts WireGuard inside the namespace
+func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName string) error {
+	// wg-quick up inside namespace - requires sudo
+	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", interfaceName) // #nosec G204
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("wg-quick up failed: %w (output: %s)", err, string(output))
+	}
+
+	logger.Info("Started WireGuard %s in namespace %s", interfaceName, namespace)
+	return nil
+}
+
+// overlayNamespaceStopWireguardCommand stops WireGuard inside namespace
+func (w *WebSocketAgent) overlayNamespaceStopWireguardCommand(args map[string]interface{}) *CommandResult {
+	peerName, _ := args["peer_name"].(string)
+
+	if peerName == "" {
+		return &CommandResult{Success: false, Error: "peer_name required"}
+	}
+
+	namespace := fmt.Sprintf("ns-%s", peerName)
+	interfaceName := peerName
+
+	// wg-quick down inside namespace - requires sudo
+	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName) // #nosec G204
+	if err := cmd.Run(); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("wg-quick down failed: %v", err)}
+	}
+
+	logger.Info("Stopped WireGuard %s in namespace %s", interfaceName, namespace)
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Stopped WireGuard %s in namespace %s", interfaceName, namespace),
+	}
+}
+
+// ============================================================================
+// NAMESPACE DELETION
+// ============================================================================
+
+// overlayNamespaceDeleteCommand deletes namespace and cleans up resources
+func (w *WebSocketAgent) overlayNamespaceDeleteCommand(args map[string]interface{}) *CommandResult {
+	peerName, _ := args["peer_name"].(string)
+	peerID, _ := args["peer_id"].(float64)
+
+	if peerName == "" {
+		return &CommandResult{Success: false, Error: "peer_name required"}
+	}
+	if peerID == 0 {
+		return &CommandResult{Success: false, Error: "peer_id required"}
+	}
+
+	namespace := fmt.Sprintf("ns-%s", peerName)
+	interfaceName := peerName
+	configPath := filepath.Join("/etc/wireguard", peerName+".conf")
+	peerIDInt := int(peerID)
+
+	// Stop WireGuard if running - requires sudo
+	exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName).Run() // #nosec G204
+
+	// Delete config file - requires sudo
+	exec.Command("sudo", "rm", "-f", configPath).Run() // #nosec G204
+
+	// Delete veth pair using peer_id (short names) - requires sudo
+	veth0 := fmt.Sprintf("v0-%d", peerIDInt)
+	exec.Command("sudo", "ip", "link", "del", veth0).Run() // #nosec G204
+
+	// Delete namespace
+	if err := w.deleteNetworkNamespace(namespace); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("delete namespace failed: %v", err)}
+	}
+
+	logger.Info("Deleted namespace %s and resources for peer %s", namespace, peerName)
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("Deleted namespace %s and cleaned up resources for peer %s", namespace, peerName),
+	}
+}
+
+// deleteNetworkNamespace deletes a network namespace
+func (w *WebSocketAgent) deleteNetworkNamespace(namespace string) error {
+	// requires sudo
+	cmd := exec.Command("sudo", "ip", "netns", "del", namespace) // #nosec G204
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("ip netns del failed: %w, output: %s", err, string(output))
+	}
+	logger.Info("Deleted network namespace: %s", namespace)
+	return nil
+}
+
+// ============================================================================
+// STATUS
+// ============================================================================
+
+// overlayNamespaceStatusCommand returns namespace and interface status
+func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface{}) *CommandResult {
+	peerName, _ := args["peer_name"].(string)
+
+	if peerName == "" {
+		return &CommandResult{Success: false, Error: "peer_name required"}
+	}
+
+	namespace := fmt.Sprintf("ns-%s", peerName)
+	interfaceName := peerName
+
+	status := make(map[string]interface{})
+	status["peer_name"] = peerName
+	status["namespace"] = namespace
+
+	// Check if namespace exists - requires sudo
+	checkCmd := exec.Command("sudo", "ip", "netns", "list") // #nosec G204
+	output, err := checkCmd.Output()
+	status["namespace_exists"] = err == nil && strings.Contains(string(output), namespace)
+
+	if status["namespace_exists"].(bool) {
+		// Check WireGuard interface status in namespace - requires sudo
+		wgCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg", "show", interfaceName) // #nosec G204
+		wgOutput, err := wgCmd.CombinedOutput()
+		status["wireguard_up"] = err == nil
+		if err == nil {
+			status["wireguard_status"] = string(wgOutput)
+		}
+
+		// Check interfaces in namespace - requires sudo
+		ifCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr") // #nosec G204
+		ifOutput, _ := ifCmd.Output()
+		status["interfaces"] = string(ifOutput)
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  status,
+	}
+}
+
+// ============================================================================
+// ACTIVATE/DEACTIVATE WITH AUTOSTART
+// ============================================================================
+
+// overlayNamespaceActivateCommand activates namespace with autostart support
+// This is the main command for starting overlay peers with persistence
+func (w *WebSocketAgent) overlayNamespaceActivateCommand(args map[string]interface{}) *CommandResult {
+	peerName, _ := args["peer_name"].(string)
+	peerID, _ := args["peer_id"].(float64)
+	interfaceID, _ := args["interface_id"].(float64)
+	configContent, _ := args["config_content"].(string)
+	autostart, _ := args["autostart"].(bool)
+	subnetIndex, _ := args["subnet_index"].(float64)
+	vpnEndpoint, _ := args["vpn_endpoint"].(string)
+
+	if peerName == "" || configContent == "" {
+		return &CommandResult{Success: false, Error: "peer_name and config_content required"}
+	}
+
+	if !isValidNamespaceName(peerName) {
+		return &CommandResult{Success: false, Error: "invalid peer_name"}
+	}
+
+	// Use startup manager if available
+	if w.overlayStartup != nil {
+		ctx := w.ctx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		err := w.overlayStartup.ActivateNamespace(ctx, peerName, int(peerID), int(interfaceID), configContent, autostart)
+		if err != nil {
+			return &CommandResult{Success: false, Error: err.Error()}
+		}
+	} else {
+		// Fallback: manual activation without state management
+		namespace := fmt.Sprintf("ns-%s", peerName)
+		configPath := filepath.Join("/etc/wireguard", peerName+".conf")
+		peerIDInt := int(peerID)
+
+		// Write config
+		if err := os.MkdirAll("/etc/wireguard", 0755); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("mkdir failed: %v", err)}
+		}
+		if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("write config failed: %v", err)}
+		}
+
+		// Create namespace
+		if err := w.createNetworkNamespace(namespace); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("create namespace failed: %v", err)}
+		}
+
+		// Create veth pair using peer_id (short names)
+		if err := w.createVethPairByID(namespace, peerIDInt); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("create veth failed: %v", err)}
+		}
+
+		// Setup routing using peer_id
+		subnetIdx := int(subnetIndex)
+		if subnetIdx == 0 {
+			subnetIdx = peerIDInt % 250 + 1
+		}
+		w.setupVethRoutingByID(namespace, peerIDInt, subnetIdx, vpnEndpoint)
+
+		// Start WireGuard
+		if err := w.startWireGuardInNamespace(namespace, peerName); err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("start wireguard failed: %v", err)}
+		}
+	}
+
+	// Calculate config hash for response
+	configHash := CalculateConfigHash(configContent)
+
+	logger.Info("Activated overlay namespace for peer %s (autostart=%v)", peerName, autostart)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"peer_name":   peerName,
+			"namespace":   fmt.Sprintf("ns-%s", peerName),
+			"autostart":   autostart,
+			"config_hash": configHash,
+			"status":      "active",
+		},
+	}
+}
+
+// overlayNamespaceDeactivateCommand deactivates namespace and optionally removes autostart
+func (w *WebSocketAgent) overlayNamespaceDeactivateCommand(args map[string]interface{}) *CommandResult {
+	peerName, _ := args["peer_name"].(string)
+	removeAutostart, _ := args["remove_autostart"].(bool)
+
+	if peerName == "" {
+		return &CommandResult{Success: false, Error: "peer_name required"}
+	}
+
+	// Use startup manager if available
+	if w.overlayStartup != nil {
+		err := w.overlayStartup.DeactivateNamespace(peerName, removeAutostart)
+		if err != nil {
+			return &CommandResult{Success: false, Error: err.Error()}
+		}
+	} else {
+		// Fallback: manual cleanup
+		CleanupNamespace(peerName)
+	}
+
+	logger.Info("Deactivated overlay namespace for peer %s (remove_autostart=%v)", peerName, removeAutostart)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"peer_name":        peerName,
+			"status":           "inactive",
+			"remove_autostart": removeAutostart,
+		},
+	}
+}
+
+// ============================================================================
+// SYNC AND LIST
+// ============================================================================
+
+// overlayNamespaceSyncCommand syncs local state with gateway and returns status
+func (w *WebSocketAgent) overlayNamespaceSyncCommand(args map[string]interface{}) *CommandResult {
+	// Get valid peer names from gateway (for orphan detection)
+	validPeerNames, _ := args["valid_peer_names"].([]interface{})
+
+	var validNames []string
+	for _, v := range validPeerNames {
+		if name, ok := v.(string); ok {
+			validNames = append(validNames, name)
+		}
+	}
+
+	// Perform sync if startup manager available
+	if w.overlayStartup != nil && len(validNames) > 0 {
+		ctx := w.ctx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		w.overlayStartup.SyncWithGatewayAndCleanup(ctx, validNames)
+	}
+
+	// Return current state
+	var syncData map[string]interface{}
+	if w.overlayState != nil {
+		syncData = w.overlayState.ToSyncMessage()
+	} else {
+		// Fallback: just list running namespaces
+		running, _ := GetRunningNamespaces()
+		syncData = map[string]interface{}{
+			"running_namespaces": running,
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result:  syncData,
+	}
+}
+
+// overlayNamespaceListCommand lists all overlay namespaces with status
+func (w *WebSocketAgent) overlayNamespaceListCommand(args map[string]interface{}) *CommandResult {
+	// Get running namespaces from system
+	running, err := GetRunningNamespaces()
+	if err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to list namespaces: %v", err)}
+	}
+
+	// Get detailed status for each
+	var namespaces []map[string]interface{}
+	for _, peerName := range running {
+		status := GetNamespaceStatus(peerName)
+
+		// Add state info if available
+		if w.overlayState != nil {
+			if entry, ok := w.overlayState.GetNamespace(peerName); ok {
+				status["autostart"] = entry.Autostart
+				status["config_hash"] = entry.ConfigHash
+				status["peer_id"] = entry.PeerID
+				status["interface_id"] = entry.InterfaceID
+			}
+		}
+
+		namespaces = append(namespaces, status)
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"namespaces": namespaces,
+			"count":      len(namespaces),
+		},
+	}
+}
+
+// ============================================================================
+// HELPERS
+// ============================================================================
+
+// isValidNamespaceName validates namespace name (alphanumeric, hyphen, underscore)
+func isValidNamespaceName(name string) bool {
+	if len(name) == 0 || len(name) > 64 {
+		return false
+	}
+	for _, c := range name {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}

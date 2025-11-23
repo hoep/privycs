@@ -316,11 +316,15 @@
                       v-model="formData.network_cidr"
                       type="text"
                       required
-                      pattern="^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$"
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="e.g., 10.0.0.0/8"
+                      :class="[
+                        'w-full px-3 py-2 border rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white font-mono focus:ring-2 focus:ring-blue-500 focus:border-transparent',
+                        cidrError ? 'border-red-500 dark:border-red-500' : 'border-gray-300 dark:border-gray-600'
+                      ]"
+                      placeholder="e.g., 10.0.0.0/8 or 2001:db8::/32"
+                      @input="validateCidrInput"
                     />
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Use CIDR notation (e.g., 192.168.1.0/24)</p>
+                    <p v-if="cidrError" class="mt-1 text-xs text-red-500">{{ cidrError }}</p>
+                    <p v-else class="mt-1 text-xs text-gray-500 dark:text-gray-400">Use CIDR notation (IPv4: 192.168.1.0/24, IPv6: 2a01:4f8::/32)</p>
                   </div>
 
                   <!-- Network Type -->
@@ -482,6 +486,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { listNetworks, createNetwork, updateNetwork, deleteNetwork as deleteNetworkApi, type Network } from '@/services/routingApi'
+import { isValidCIDR } from '@/utils/cidrValidation'
 import {
   Dialog,
   DialogPanel,
@@ -523,6 +528,7 @@ const isSaving = ref(false)
 const isModalOpen = ref(false)
 const isEditMode = ref(false)
 const currentEditId = ref<string | null>(null)
+const cidrError = ref<string | null>(null)
 
 // Pagination
 const currentPage = ref(1)
@@ -614,6 +620,20 @@ function sortBy(column: keyof Network) {
   }
 }
 
+// CIDR Validation
+function validateCidrInput() {
+  const cidr = formData.value.network_cidr.trim()
+  if (!cidr) {
+    cidrError.value = null
+    return
+  }
+  if (!isValidCIDR(cidr)) {
+    cidrError.value = 'Invalid CIDR notation. Use IPv4 (e.g., 10.0.0.0/8) or IPv6 (e.g., 2a01:4f8::/32)'
+  } else {
+    cidrError.value = null
+  }
+}
+
 function getTypeColor(type: string): string {
   const colors: Record<string, string> = {
     lan: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
@@ -650,6 +670,7 @@ function decrementVlanId() {
 function openCreateModal() {
   isEditMode.value = false
   currentEditId.value = null
+  cidrError.value = null
   formData.value = {
     network_name: '',
     network_cidr: '',
@@ -665,6 +686,7 @@ function openCreateModal() {
 function openEditModal(network: Network) {
   isEditMode.value = true
   currentEditId.value = network.id
+  cidrError.value = null
   formData.value = {
     network_name: network.network_name,
     network_cidr: network.network_cidr,
@@ -682,6 +704,12 @@ function closeModal() {
 }
 
 async function handleSubmit() {
+  // Validate CIDR before submit
+  validateCidrInput()
+  if (cidrError.value) {
+    return
+  }
+
   isSaving.value = true
   try {
     if (isEditMode.value && currentEditId.value) {

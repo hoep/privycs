@@ -15,13 +15,15 @@ import (
 
 // OverlayInterfaceImportHandler handles overlay interface import with multi-peer support
 type OverlayInterfaceImportHandler struct {
-	getDB func() *sql.DB
+	getDB   func() *sql.DB
+	gateway *Gateway
 }
 
 // NewOverlayInterfaceImportHandler creates a new handler
-func NewOverlayInterfaceImportHandler(getDB func() *sql.DB) *OverlayInterfaceImportHandler {
+func NewOverlayInterfaceImportHandler(getDB func() *sql.DB, gateway *Gateway) *OverlayInterfaceImportHandler {
 	return &OverlayInterfaceImportHandler{
-		getDB: getDB,
+		getDB:   getDB,
+		gateway: gateway,
 	}
 }
 
@@ -132,7 +134,7 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 	activationError := ""
 	if req.AutoActivate && isPeerNew && !isDuplicate {
 		logger.Info("Auto-activating peer %d after import", peerID)
-		nsManager := NewOverlayNamespaceManager(h.getDB)
+		nsManager := NewOverlayNamespaceManager(h.getDB, h.gateway)
 		if err := nsManager.ActivatePeerNamespace(r.Context(), peerID, interfaceID); err != nil {
 			activationError = fmt.Sprintf("Auto-activation failed: %v", err)
 			logger.Error("Auto-activation failed for peer %d: %v", peerID, err)

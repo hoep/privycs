@@ -28,6 +28,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 			i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,
 			i.pre_down, i.post_down, i.config_file_path, i.status,
 			i.created_at, i.updated_at,
+			i.overlay_provider_interface_id, i.overlay_routing_policy,
 			COUNT(p.id) as peer_count,
 			COUNT(CASE WHEN tm.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
@@ -69,7 +70,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at"
+	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at, i.overlay_provider_interface_id, i.overlay_routing_policy"
 	query += " ORDER BY i.agent_id, i.interface_name"
 
 	rows, err := g.dbManager.GetDB().Query(query, args...)
@@ -85,20 +86,27 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	interfaces := []InterfaceResponse{}
+	rowCount := 0
 	for rows.Next() {
+		rowCount++
 		var iface InterfaceResponse
 		var addressStr, dnsStr sql.NullString
 		var interfaceRole, interfaceMode sql.NullString
+		// Use NullString for nullable columns (pre_up, post_up, pre_down, post_down, config_file_path)
+		var preUp, postUp, preDown, postDown, configFilePath sql.NullString
+		var overlayProviderInterfaceID sql.NullInt64
+		var overlayRoutingPolicy sql.NullString
 
 		err := rows.Scan(
 			&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &interfaceRole, &interfaceMode,
 			&iface.ListenPort, &iface.PublicKey, &addressStr, &dnsStr, &iface.MTU,
-			&iface.PreUp, &iface.PostUp, &iface.PreDown, &iface.PostDown,
-			&iface.ConfigFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
+			&preUp, &postUp, &preDown, &postDown,
+			&configFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
+			&overlayProviderInterfaceID, &overlayRoutingPolicy,
 			&iface.PeerCount, &iface.ConnectedPeers,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan interface: %v", err)
+			log.Printf("ERROR: Failed to scan interface row %d: %v", rowCount, err)
 			continue
 		}
 
@@ -118,6 +126,20 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		// Use role and mode from database (populated by Agent via WebSocket)
 		iface.InterfaceRole = interfaceRole.String
 		iface.InterfaceMode = interfaceMode.String
+
+		// Convert NullString to string (empty if NULL)
+		iface.PreUp = preUp.String
+		iface.PostUp = postUp.String
+		iface.PreDown = preDown.String
+		iface.PostDown = postDown.String
+		iface.ConfigFilePath = configFilePath.String
+
+		// Overlay provider configuration
+		if overlayProviderInterfaceID.Valid {
+			id := int(overlayProviderInterfaceID.Int64)
+			iface.OverlayProviderInterfaceID = &id
+		}
+		iface.OverlayRoutingPolicy = overlayRoutingPolicy.String
 
 		interfaces = append(interfaces, iface)
 	}
@@ -284,6 +306,10 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Log incoming request for debugging
+	log.Printf("INFO: CreateInterface request: agent=%s, name=%s, role=%s, mode=%s, addresses=%v, dns=%v",
+		req.AgentID, req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.Address, req.DNS)
+
 	// Validate required fields
 	if req.AgentID == "" || req.InterfaceName == "" {
 		http.Error(w, "agent_id and interface_name are required", http.StatusBadRequest)
@@ -305,6 +331,25 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	// Set defaults
 	if req.MTU == 0 {
 		req.MTU = 1420
+	}
+
+	// Generate keypair if not provided
+	if req.PrivateKey == "" {
+		privateKey, err := generateWireGuardPrivateKey()
+		if err != nil {
+			log.Printf("ERROR: Failed to generate private key: %v", err)
+			http.Error(w, "Failed to generate private key", http.StatusInternalServerError)
+			return
+		}
+		publicKey, err := deriveWireGuardPublicKey(privateKey)
+		if err != nil {
+			log.Printf("ERROR: Failed to derive public key: %v", err)
+			http.Error(w, "Failed to derive public key", http.StatusInternalServerError)
+			return
+		}
+		req.PrivateKey = privateKey
+		req.PublicKey = publicKey
+		log.Printf("INFO: Generated new keypair for interface %s", req.InterfaceName)
 	}
 
 	// Build WireGuard config content with Role+Mode awareness
@@ -368,7 +413,57 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 	g.LogInterfaceCreated(userID.(string), userEmail.(string), "", req.InterfaceName, req.InterfaceType, req.AgentID, nil)
 
-	// Note: The agent will send wireguard_interface_sync message which will populate the database
+	// Direct database insert with Role+Mode - don't rely solely on agent sync which lacks this info
+	interfaceType := req.InterfaceType
+	if interfaceType == "" {
+		interfaceType = req.InterfaceRole // Use role as type if not specified
+	}
+	// Join all addresses with comma (supports IPv4 + IPv6)
+	addressStr := strings.Join(req.Address, ",")
+	// Join all DNS servers with comma
+	dnsStr := strings.Join(req.DNS, ",")
+	wgInterface := &WireGuardInterface{
+		AgentID:       req.AgentID,
+		InterfaceName: req.InterfaceName,
+		InterfaceType: interfaceType,
+		InterfaceRole: req.InterfaceRole,
+		InterfaceMode: req.InterfaceMode,
+		ListenPort:    req.ListenPort,
+		Address:       addressStr,
+		PublicKey:     req.PublicKey,
+		DNSServers:    dnsStr,
+		Status:        "active",
+	}
+	if _, err := g.dbManager.UpsertWireGuardInterface(wgInterface); err != nil {
+		log.Printf("WARN: Failed to store interface in database: %v (agent creation succeeded, sync will retry)", err)
+	} else {
+		log.Printf("SUCCESS: Interface %s stored in database with role=%s, mode=%s", req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
+	}
+
+	// For overlay_clients role, we need to update the overlay fields
+	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID != nil {
+		// Update overlay fields in a goroutine with retries since sync might not have completed yet
+		go func(agentID, interfaceName string, providerID *int, routingPolicy string) {
+			for i := 0; i < 10; i++ {
+				time.Sleep(500 * time.Millisecond)
+				result, err := g.dbManager.GetDB().Exec(`
+					UPDATE wireguard_interfaces
+					SET overlay_provider_interface_id = $1, overlay_routing_policy = $2
+					WHERE agent_id = $3 AND interface_name = $4
+				`, providerID, routingPolicy, agentID, interfaceName)
+				if err != nil {
+					log.Printf("WARN: Failed to update overlay fields for %s (attempt %d): %v", interfaceName, i+1, err)
+					continue
+				}
+				rowsAffected, _ := result.RowsAffected()
+				if rowsAffected > 0 {
+					log.Printf("SUCCESS: Updated overlay fields for interface %s (provider_id=%d, policy=%s)", interfaceName, *providerID, routingPolicy)
+					break
+				}
+			}
+		}(req.AgentID, req.InterfaceName, req.OverlayProviderInterfaceID, req.OverlayRoutingPolicy)
+	}
+
 	// We return success to frontend immediately
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

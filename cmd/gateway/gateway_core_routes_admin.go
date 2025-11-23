@@ -219,7 +219,7 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.HandleDeletePeer))))).Methods("DELETE", "OPTIONS")
+					authMiddleware.RequireAuthentication(g.HandleDeletePeer))))).Methods("DELETE", "OPTIONS")
 
 	// Peer Creation API endpoint (authenticated - creates peer on interface)
 	g.RegisterPeerCreationRoutes(router, authMiddleware)

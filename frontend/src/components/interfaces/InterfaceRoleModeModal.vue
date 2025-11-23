@@ -73,6 +73,7 @@
                           <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-700 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                             <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
                               <button
+                                type="button"
                                 @click="formData.agentId = agent"
                                 :class="[
                                   active ? 'bg-primary-600 text-white' : 'text-gray-900 dark:text-white',
@@ -285,6 +286,58 @@
                       </div>
                     </div>
                   </fieldset>
+
+                  <!-- Overlay Provider Configuration (shown when overlay_clients role is selected) -->
+                  <div v-if="formData.role === 'overlay_clients'" class="mt-4 space-y-3 p-4 rounded-lg border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20">
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                      <AdjustmentsHorizontalIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
+                      Overlay Provider Configuration
+                    </h4>
+
+                    <!-- Provider Interface Selection -->
+                    <div>
+                      <label for="overlay-provider-interface" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Provider Interface
+                      </label>
+                      <select
+                        id="overlay-provider-interface"
+                        v-model="formData.overlayProviderInterfaceId"
+                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      >
+                        <option :value="null">Select provider interface...</option>
+                        <option v-for="iface in overlayProviderInterfaces" :key="iface.id" :value="iface.id">
+                          {{ iface.interface_name }} ({{ iface.agent_id }})
+                        </option>
+                      </select>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Link to an interface with overlay_providers role
+                      </p>
+                    </div>
+
+                    <!-- Routing Policy Selection -->
+                    <div>
+                      <label for="overlay-routing-policy" class="block text-sm font-medium text-gray-900 dark:text-white">
+                        Routing Policy
+                      </label>
+                      <select
+                        id="overlay-routing-policy"
+                        v-model="formData.overlayRoutingPolicy"
+                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 sm:text-sm"
+                      >
+                        <option v-for="policy in overlayRoutingPolicies" :key="policy.id" :value="policy.id">
+                          {{ policy.name }}
+                        </option>
+                      </select>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {{ overlayRoutingPolicies.find(p => p.id === formData.overlayRoutingPolicy)?.description }}
+                      </p>
+                    </div>
+
+                    <div v-if="overlayProviderInterfaces.length === 0" class="text-sm text-amber-600 dark:text-amber-400 flex items-center gap-2">
+                      <XCircleIcon class="h-4 w-4" />
+                      No overlay provider interfaces found. Create one first.
+                    </div>
+                  </div>
                   </div>
 
                   <!-- Column 3: Interface Mode Selection & NAT -->
@@ -497,7 +550,13 @@
                   </button>
                   <button
                     type="submit"
-                    class="inline-flex justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+                    :disabled="!isFormValid"
+                    :class="[
+                      'inline-flex justify-center rounded-md px-3 py-2 text-sm font-semibold text-white shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
+                      isFormValid
+                        ? 'bg-primary-600 hover:bg-primary-500 focus-visible:outline-primary-600'
+                        : 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed'
+                    ]"
                   >
                     Apply Configuration
                   </button>
@@ -512,7 +571,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import {
   Cog6ToothIcon,
@@ -593,35 +652,57 @@ const formData = ref({
   natConfig: {
     enableIPv4NAT: props.initialData.natConfig?.enableIPv4NAT ?? true,
     enableIPv6NAT: props.initialData.natConfig?.enableIPv6NAT ?? false
-  }
+  },
+  overlayProviderInterfaceId: props.initialData.overlayProviderInterfaceId || null,
+  overlayRoutingPolicy: props.initialData.overlayRoutingPolicy || 'lowest_latency'
 })
 
 // Watch for modal opening to update formData with current initialData
 // This ensures edit mode properly populates fields with existing interface values
 // Also clears validation errors to prevent showing stale errors from previous edits
-watch(() => props.open, (isOpen) => {
-  if (isOpen) {
-    // Clear all validation errors from previous edits
-    clearErrors()
+// Use nextTick to ensure props are fully updated before reading them
+watch(
+  () => props.open,
+  async (isOpen) => {
+    if (isOpen) {
+      // Wait for next tick to ensure props.initialData is fully updated
+      await nextTick()
 
-    // Reset formData with current initialData values
-    formData.value = {
-      agentId: props.initialData.agentId || '',
-      interfaceName: props.initialData.interfaceName || suggestedName.value || 'wg0',
-      role: props.initialData.role || 'server',
-      mode: props.initialData.mode || 'server',
-      listenPort: props.initialData.listenPort ?? suggestedPort.value ?? 51820,
-      address: props.initialData.address || '10.8.0.1/24',
-      ipv6Address: props.initialData.ipv6Address || '',
-      dns: props.initialData.dns || '',
-      mtu: props.initialData.mtu || 1420,
-      natConfig: {
-        enableIPv4NAT: props.initialData.natConfig?.enableIPv4NAT ?? true,
-        enableIPv6NAT: props.initialData.natConfig?.enableIPv6NAT ?? false
+      // Now read props.initialData directly - it should have the latest values
+      const data = props.initialData || {}
+
+      // Log for debugging
+      console.log('[InterfaceRoleModeModal] Modal opened, props.initialData:', data)
+
+      // Clear all validation errors from previous edits
+      clearErrors()
+
+      // Fetch overlay provider interfaces for linking
+      fetchOverlayProviderInterfaces()
+
+      // Reset formData with current initialData values
+      formData.value = {
+        agentId: data.agentId || '',
+        interfaceName: data.interfaceName || suggestedName.value || 'wg0',
+        role: data.role || 'server',
+        mode: data.mode || 'server',
+        listenPort: data.listenPort ?? suggestedPort.value ?? 51820,
+        address: data.address || '10.8.0.1/24',
+        ipv6Address: data.ipv6Address || '',
+        dns: data.dns || '',
+        mtu: data.mtu || 1420,
+        natConfig: {
+          enableIPv4NAT: data.natConfig?.enableIPv4NAT ?? true,
+          enableIPv6NAT: data.natConfig?.enableIPv6NAT ?? false
+        },
+        overlayProviderInterfaceId: data.overlayProviderInterfaceId || null,
+        overlayRoutingPolicy: data.overlayRoutingPolicy || 'lowest_latency'
       }
+
+      console.log('[InterfaceRoleModeModal] formData set to:', formData.value)
     }
   }
-})
+)
 
 const roles = [
   {
@@ -637,12 +718,38 @@ const roles = [
     natBehavior: 'never'
   },
   {
-    id: 'overlay',
-    name: 'Overlay Role',
-    description: 'Mesh network node. Uses selective NAT only in client mode when acting as exit node.',
-    natBehavior: 'selective'
+    id: 'overlay_providers',
+    name: 'Overlay Providers',
+    description: 'Interface for external VPN provider peers (Mullvad, NordVPN, etc.). Outgoing connections only.',
+    natBehavior: 'never'
+  },
+  {
+    id: 'overlay_clients',
+    name: 'Overlay Clients',
+    description: 'Server for clients that route through external VPN providers. Link to provider interface.',
+    natBehavior: 'always'
   }
 ]
+
+// Overlay provider interfaces (fetched from API)
+const overlayProviderInterfaces = ref([])
+const overlayRoutingPolicies = [
+  { id: 'lowest_latency', name: 'Lowest Latency', description: 'Route through provider with lowest latency' },
+  { id: 'round_robin', name: 'Round Robin', description: 'Rotate between healthy providers' },
+  { id: 'geo_nearest', name: 'Geo Nearest', description: 'Route based on client country' },
+  { id: 'manual', name: 'Manual', description: 'Use specific provider peer' }
+]
+
+// Fetch overlay provider interfaces
+const fetchOverlayProviderInterfaces = async () => {
+  try {
+    const { getProviderInterfaces } = await import('@/services/overlayApi.js')
+    const data = await getProviderInterfaces()
+    overlayProviderInterfaces.value = data.interfaces || []
+  } catch (err) {
+    console.error('Failed to fetch overlay provider interfaces:', err)
+  }
+}
 
 const modes = [
   {
@@ -669,6 +776,9 @@ const natEnabled = computed(() => {
   // Server role: Always NAT (all modes)
   if (role === 'server') return true
 
+  // Overlay clients role: Always NAT (routing through provider)
+  if (role === 'overlay_clients') return true
+
   // Routing role: Never NAT (all modes)
   if (role === 'routing') return false
 
@@ -684,6 +794,10 @@ const natConfigDescription = computed(() => {
 
   if (role === 'server') {
     return 'Server role always enables NAT for internet routing'
+  }
+
+  if (role === 'overlay_clients') {
+    return 'Overlay clients always enable NAT for routing through provider'
   }
 
   if (role === 'routing') {
@@ -758,7 +872,23 @@ const closeModal = () => {
   emit('close')
 }
 
+// Computed property for form validity (used to disable submit button)
+const isFormValid = computed(() => {
+  return formData.value.agentId &&
+         formData.value.interfaceName &&
+         formData.value.address &&
+         !errors.value.interfaceName &&
+         !errors.value.listenPort &&
+         !errors.value.address
+})
+
 const handleSubmit = () => {
+  // Check if agent is selected
+  if (!formData.value.agentId) {
+    console.log('No agent selected')
+    return
+  }
+
   // Validate all fields before submission
   const isValid = validateAll({
     interfaceName: formData.value.interfaceName,
@@ -793,7 +923,8 @@ const handleSubmit = () => {
     addresses.push(formData.value.ipv6Address)
   }
 
-  emit('submit', {
+  // Build submission data
+  const submitData = {
     agent_id: formData.value.agentId,
     interface_name: formData.value.interfaceName,
     interface_role: formData.value.role,
@@ -809,7 +940,15 @@ const handleSubmit = () => {
       enable_ipv4_nat: false,
       enable_ipv6_nat: false
     }
-  })
+  }
+
+  // Add overlay provider configuration if overlay_clients role
+  if (formData.value.role === 'overlay_clients') {
+    submitData.overlay_provider_interface_id = formData.value.overlayProviderInterfaceId
+    submitData.overlay_routing_policy = formData.value.overlayRoutingPolicy
+  }
+
+  emit('submit', submitData)
   closeModal()
 }
 </script>

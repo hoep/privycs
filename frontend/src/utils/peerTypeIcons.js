@@ -4,7 +4,8 @@ import {
   ServerIcon,
   GlobeAltIcon,
   SignalIcon,
-  QuestionMarkCircleIcon
+  QuestionMarkCircleIcon,
+  ShieldCheckIcon
 } from '@heroicons/vue/24/outline'
 import LaptopIcon from '@/components/icons/LaptopIcon.vue'
 
@@ -53,6 +54,13 @@ export const PEER_TYPES = {
     icon: SignalIcon,
     color: 'cyan',
     description: 'IoT or Sensor Device'
+  },
+  vpn_exit: {
+    value: 'vpn_exit',
+    label: 'VPN Exit Node',
+    icon: ShieldCheckIcon,
+    color: 'emerald',
+    description: 'VPN Exit Node / Provider'
   },
   other: {
     value: 'other',
@@ -123,6 +131,7 @@ export function getPeerTypeAvatarClasses(type, size = 'md') {
     green: 'bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-300',
     orange: 'bg-orange-100 text-orange-600 dark:bg-orange-900 dark:text-orange-300',
     cyan: 'bg-cyan-100 text-cyan-600 dark:bg-cyan-900 dark:text-cyan-300',
+    emerald: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900 dark:text-emerald-300',
     gray: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'
   }
 

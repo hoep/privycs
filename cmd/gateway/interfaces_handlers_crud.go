@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/exec"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -118,16 +120,18 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 }
 
 // HandleDeleteInterface deletes interface via agent command
+// Supports ?force=true to delete orphaned DB entries without agent communication
 func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	interfaceID := vars["id"]
+	forceDelete := r.URL.Query().Get("force") == "true"
 
 	// Get interface details
-	var agentID, interfaceName string
+	var agentID, interfaceName, interfaceRole string
 	err := g.dbManager.GetDB().QueryRow(
-		"SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1",
+		"SELECT agent_id, interface_name, COALESCE(interface_role, interface_type) FROM wireguard_interfaces WHERE id = $1",
 		interfaceID,
-	).Scan(&agentID, &interfaceName)
+	).Scan(&agentID, &interfaceName, &interfaceRole)
 
 	if err == sql.ErrNoRows {
 		http.Error(w, "Interface not found", http.StatusNotFound)
@@ -139,37 +143,132 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Send stop command to agent
-	agent := g.GetAgentByID(agentID)
-	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
-		return
+	// For overlay interfaces, handle cleanup locally (managed by gateway, not agent)
+	if interfaceRole == "overlay" {
+		log.Printf("INFO: Deleting overlay interface %s - stopping and cleaning up", interfaceName)
+
+		// Get all peers for this interface to clean up their namespaces
+		rows, err := g.dbManager.GetDB().Query(
+			"SELECT id, network_namespace FROM wireguard_peers WHERE interface_id = $1 AND peer_type = 'overlay'",
+			interfaceID,
+		)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var peerID int
+				var namespace sql.NullString
+				if err := rows.Scan(&peerID, &namespace); err == nil && namespace.Valid && namespace.String != "" {
+					// Stop WireGuard in namespace and clean up
+					peerInterfaceName := fmt.Sprintf("ovpeer%d", peerID)
+					log.Printf("INFO: Cleaning up overlay peer %d in namespace %s", peerID, namespace.String)
+
+					// Stop WireGuard interface in namespace
+					stopCmd := exec.Command("sudo", "ip", "netns", "exec", namespace.String, "wg-quick", "down", peerInterfaceName)
+					if err := stopCmd.Run(); err != nil {
+						log.Printf("WARN: Failed to stop WireGuard in namespace %s: %v", namespace.String, err)
+					}
+
+					// Delete namespace
+					nsDelCmd := exec.Command("sudo", "ip", "netns", "del", namespace.String)
+					if err := nsDelCmd.Run(); err != nil {
+						log.Printf("WARN: Failed to delete namespace %s: %v", namespace.String, err)
+					}
+
+					// Delete veth pair
+					vethName := fmt.Sprintf("veth0-p%d", peerID)
+					vethDelCmd := exec.Command("sudo", "ip", "link", "del", vethName)
+					_ = vethDelCmd.Run() // Ignore error - might already be gone
+
+					// Delete config file (use sudo rm for permission)
+					configPath := fmt.Sprintf("/etc/wireguard/%s.conf", peerInterfaceName)
+					rmCmd := exec.Command("sudo", "rm", "-f", configPath)
+					if err := rmCmd.Run(); err != nil {
+						log.Printf("WARN: Failed to remove config file %s: %v", configPath, err)
+					}
+				}
+			}
+		}
+
+		// Also try to stop and remove main overlay interface config if it exists
+		// Check both main directory and overlay subdirectory
+		configPaths := []string{
+			fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName),
+			fmt.Sprintf("/etc/wireguard/overlay/%s.conf", interfaceName),
+		}
+
+		for _, configPath := range configPaths {
+			if _, err := os.Stat(configPath); err == nil {
+				log.Printf("INFO: Found config file at %s, stopping and removing", configPath)
+				// Config exists, try to stop interface first
+				stopCmd := exec.Command("sudo", "wg-quick", "down", interfaceName)
+				if err := stopCmd.Run(); err != nil {
+					log.Printf("WARN: Failed to stop overlay interface %s: %v", interfaceName, err)
+				}
+				// Remove config file (use sudo rm for permission)
+				rmCmd := exec.Command("sudo", "rm", "-f", configPath)
+				if err := rmCmd.Run(); err != nil {
+					log.Printf("WARN: Failed to remove config file %s: %v", configPath, err)
+				} else {
+					log.Printf("INFO: Removed config file %s", configPath)
+				}
+			}
+		}
+
+		goto deleteFromDB
 	}
 
-	commandMsg := GatewayMessage{
-		Type:      "command",
-		AgentID:   agentID,
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"command": "stop_wireguard_interface",
-			"arguments": map[string]interface{}{
-				"interface": interfaceName,
+	// Try to send delete command to agent
+	{
+		agent := g.GetAgentByID(agentID)
+		if agent == nil {
+			if forceDelete {
+				log.Printf("WARN: Agent %s not connected, force deleting interface %s from DB only", agentID, interfaceName)
+				goto deleteFromDB
+			}
+			http.Error(w, "Agent not found or not connected. Use ?force=true to delete orphaned DB entry.", http.StatusNotFound)
+			return
+		}
+
+		commandMsg := GatewayMessage{
+			Type:      "command",
+			AgentID:   agentID,
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"command": "delete_wireguard_interface",
+				"arguments": map[string]interface{}{
+					"interface": interfaceName,
+				},
 			},
-		},
-		RequestID: fmt.Sprintf("delete-interface-%s-%d", interfaceName, time.Now().Unix()),
+			RequestID: fmt.Sprintf("delete-interface-%s-%d", interfaceName, time.Now().Unix()),
+		}
+
+		response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+		if err != nil {
+			if forceDelete {
+				log.Printf("WARN: Failed to communicate with agent, force deleting interface %s from DB: %v", interfaceName, err)
+				goto deleteFromDB
+			}
+			http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v. Use ?force=true to delete orphaned DB entry.", err), http.StatusInternalServerError)
+			return
+		}
+
+		success, _ := response.Data["success"].(bool)
+		if !success {
+			errorMsg, _ := response.Data["error"].(string)
+			if forceDelete {
+				log.Printf("WARN: Agent failed to delete interface, force deleting from DB: %s", errorMsg)
+				goto deleteFromDB
+			}
+			http.Error(w, fmt.Sprintf("Agent failed to delete interface: %s. Use ?force=true to delete orphaned DB entry.", errorMsg), http.StatusInternalServerError)
+			return
+		}
 	}
 
-	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+deleteFromDB:
+	// Delete associated peers first
+	_, err = g.dbManager.GetDB().Exec("DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
-		return
-	}
-
-	success, _ := response.Data["success"].(bool)
-	if !success {
-		errorMsg, _ := response.Data["error"].(string)
-		http.Error(w, fmt.Sprintf("Agent failed to stop interface: %s", errorMsg), http.StatusInternalServerError)
-		return
+		log.Printf("WARN: Failed to delete peers for interface %s: %v", interfaceID, err)
 	}
 
 	// Delete from database

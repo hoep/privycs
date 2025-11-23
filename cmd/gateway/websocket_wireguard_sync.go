@@ -57,6 +57,24 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 
 	db := g.dbManager.GetDB()
 
+	// Skip interfaces that belong to overlay namespace peers
+	// These interfaces run inside network namespaces and should not be synced as separate interfaces
+	// The config files exist in /etc/wireguard/ but the interface runs in ns-{peer_name}
+	// Check both: peers with active namespace AND peers on overlay_providers interfaces
+	var isOverlayPeer bool
+	err := db.QueryRow(`
+		SELECT EXISTS(
+			SELECT 1 FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE p.peer_name = $1
+			AND (p.network_namespace IS NOT NULL OR i.interface_role = 'overlay_providers')
+		)
+	`, payload.InterfaceName).Scan(&isOverlayPeer)
+	if err == nil && isOverlayPeer {
+		log.Printf("[DEBUG] Skipping interface sync for %s - belongs to overlay provider peer", payload.InterfaceName)
+		return nil
+	}
+
 	// Begin transaction
 	tx, err := db.Begin()
 	if err != nil {

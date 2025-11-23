@@ -21,7 +21,7 @@ type WireGuardConfigGenerator struct {
 func NewWireGuardConfigGenerator(getDB func() *sql.DB) *WireGuardConfigGenerator {
 	return &WireGuardConfigGenerator{
 		getDB:     getDB,
-		configDir: "/etc/wireguard/overlay",
+		configDir: "/etc/wireguard", // Store directly in /etc/wireguard for wg-quick compatibility
 	}
 }
 
@@ -31,7 +31,8 @@ type PeerConfig struct {
 	InterfaceID     int
 	InterfaceName   string
 	PrivateKey      string
-	Address         string
+	Address         string // Interface address (fallback)
+	PeerVPNAddress  string // Peer's VPN address from provider .conf (preferred)
 	DNS             string
 	MTU             int
 	PeerPublicKey   string
@@ -47,32 +48,37 @@ func (g *WireGuardConfigGenerator) GenerateConfigForPeer(ctx context.Context, pe
 	db := g.getDB()
 
 	// Get complete peer configuration from database
+	// Uses new interface_role = 'overlay_providers' instead of peer_type
+	// IMPORTANT: For VPN provider peers:
+	// - Use peer's private_key (from .conf upload) not interface's
+	// - Use peer's wg_interface_ip as VPN address (from provider .conf Address field)
+	// - AllowedIPs = 0.0.0.0/0 for full tunnel in namespace
 	var config PeerConfig
 	err := db.QueryRowContext(ctx, `
 		SELECT
 			p.id,
 			p.interface_id,
 			i.interface_name,
-			i.private_key_encrypted,
-			i.address,
+			COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted),
+			COALESCE(NULLIF(p.wg_interface_ip, ''), p.allowed_ips, i.address),
 			i.dns,
 			i.mtu,
 			p.public_key,
 			p.endpoint,
-			p.allowed_ips,
+			'0.0.0.0/0,::/0',
 			COALESCE(p.persistent_keepalive, 25),
-			COALESCE(p.country_code, ''),
+			COALESCE(p.provider_country_code, p.country_code, ''),
 			COALESCE(p.network_namespace, '')
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.id = $1
-		  AND p.peer_type = 'overlay'
+		  AND i.interface_role = 'overlay_providers'
 	`, peerID).Scan(
 		&config.PeerID,
 		&config.InterfaceID,
 		&config.InterfaceName,
 		&config.PrivateKey,
-		&config.Address,
+		&config.PeerVPNAddress,
 		&config.DNS,
 		&config.MTU,
 		&config.PeerPublicKey,
@@ -109,7 +115,8 @@ func (g *WireGuardConfigGenerator) generateConfigContent(config *PeerConfig) str
 	sb.WriteString(fmt.Sprintf("# Overlay Peer %d (%s)\n", config.PeerID, config.CountryCode))
 	sb.WriteString(fmt.Sprintf("# Namespace: %s\n", config.Namespace))
 	sb.WriteString(fmt.Sprintf("PrivateKey = %s\n", config.PrivateKey))
-	sb.WriteString(fmt.Sprintf("Address = %s\n", config.Address))
+	// Use PeerVPNAddress (from provider .conf) - this is the VPN IP assigned by the provider
+	sb.WriteString(fmt.Sprintf("Address = %s\n", config.PeerVPNAddress))
 
 	if config.DNS != "" {
 		sb.WriteString(fmt.Sprintf("DNS = %s\n", config.DNS))
@@ -118,6 +125,24 @@ func (g *WireGuardConfigGenerator) generateConfigContent(config *PeerConfig) str
 	if config.MTU > 0 {
 		sb.WriteString(fmt.Sprintf("MTU = %d\n", config.MTU))
 	}
+
+	// Disable wg-quick's automatic routing table management (avoids iptables-restore dependency)
+	sb.WriteString("Table = off\n")
+
+	// Interface name for PostUp/PreDown
+	interfaceName := fmt.Sprintf("ovpeer%d", config.PeerID)
+
+	// WARNING: This config is designed for use INSIDE namespace only!
+	// Running on host will break internet. Use: ip netns exec ns-overlay-peerXXX wg-quick up/down
+	sb.WriteString(fmt.Sprintf("# WARNING: Only use inside namespace %s!\n", config.Namespace))
+
+	// PostUp: Add default routes through WireGuard
+	sb.WriteString(fmt.Sprintf("PostUp = ip route replace default dev %s\n", interfaceName))
+	sb.WriteString(fmt.Sprintf("PostUp = ip -6 route replace default dev %s 2>/dev/null || true\n", interfaceName))
+
+	// PreDown: Remove routes
+	sb.WriteString(fmt.Sprintf("PreDown = ip route del default dev %s 2>/dev/null || true\n", interfaceName))
+	sb.WriteString(fmt.Sprintf("PreDown = ip -6 route del default dev %s 2>/dev/null || true\n", interfaceName))
 
 	sb.WriteString("\n")
 
@@ -146,8 +171,8 @@ func (g *WireGuardConfigGenerator) writeConfigFile(config *PeerConfig, content s
 		return "", fmt.Errorf("failed to create config directory: %w", err)
 	}
 
-	// Generate filename: overlay-peer{id}.conf
-	filename := fmt.Sprintf("overlay-peer%d.conf", config.PeerID)
+	// Generate filename: ovpeer{id}.conf (no hyphens for wg-quick compatibility)
+	filename := fmt.Sprintf("ovpeer%d.conf", config.PeerID)
 	configPath := filepath.Join(g.configDir, filename)
 
 	// Write file with restricted permissions
@@ -160,7 +185,7 @@ func (g *WireGuardConfigGenerator) writeConfigFile(config *PeerConfig, content s
 
 // DeleteConfigForPeer removes the config file for a peer
 func (g *WireGuardConfigGenerator) DeleteConfigForPeer(peerID int) error {
-	filename := fmt.Sprintf("overlay-peer%d.conf", peerID)
+	filename := fmt.Sprintf("ovpeer%d.conf", peerID)
 	configPath := filepath.Join(g.configDir, filename)
 
 	if err := os.Remove(configPath); err != nil {
@@ -233,16 +258,18 @@ func (g *WireGuardConfigGenerator) ValidateConfig(ctx context.Context, peerID in
 	return nil
 }
 
-// GenerateAllConfigs generates configs for all overlay peers
+// GenerateAllConfigs generates configs for all overlay provider peers
 func (g *WireGuardConfigGenerator) GenerateAllConfigs(ctx context.Context) ([]string, error) {
 	db := g.getDB()
 
+	// Uses new interface_role = 'overlay_providers' instead of peer_type
 	rows, err := db.QueryContext(ctx, `
-		SELECT id FROM wireguard_peers
-		WHERE peer_type = 'overlay'
-		  AND network_namespace IS NOT NULL
-		  AND network_namespace != ''
-		ORDER BY id
+		SELECT p.id FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.interface_role = 'overlay_providers'
+		  AND p.network_namespace IS NOT NULL
+		  AND p.network_namespace != ''
+		ORDER BY p.id
 	`)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query peers: %w", err)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -276,11 +277,22 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 	cmd := exec.Command("sudo", sudoArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		logger.Error("Failed to remove peer %s from running interface %s: %v - Output: %s", publicKey[:12], interfaceName, err, string(output))
+		outputStr := string(output)
+		// Check if interface simply doesn't exist (not running) - this is OK, config was already updated
+		if strings.Contains(outputStr, "No such device") || strings.Contains(outputStr, "does not exist") {
+			logger.Info("Interface %s is not running (No such device) - peer %s removed from config file only", interfaceName, publicKey[:12])
+			// Don't rollback - the config file was successfully updated
+			return &CommandResult{
+				Success: true,
+				Result:  fmt.Sprintf("Peer %s removed from config file (interface %s not running)", publicKey[:12]+"...", interfaceName),
+			}
+		}
+		// Other errors - rollback and return failure
+		logger.Error("Failed to remove peer %s from running interface %s: %v - Output: %s", publicKey[:12], interfaceName, err, outputStr)
 		rollbackConfig(configPath, originalContent)
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to remove peer from running interface: %v - %s", err, string(output)),
+			Error:   fmt.Sprintf("failed to remove peer from running interface: %v - %s", err, outputStr),
 		}
 	}
 
@@ -459,6 +471,61 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 	return &CommandResult{
 		Success: true,
 		Result:  fmt.Sprintf("WireGuard interface %s stopped", interfaceName),
+	}
+}
+
+// deleteWireguardInterface stops and removes a WireGuard interface including its config file
+func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+
+	if interfaceName == "" {
+		return &CommandResult{
+			Success: false,
+			Error:   "interface name required",
+		}
+	}
+
+	// Validate interface name
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid interface name: %v", err),
+		}
+	}
+
+	// First try to stop the interface (ignore errors if already stopped)
+	if err := security.ValidateCommand("wg-quick"); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("command validation failed: %v", err),
+		}
+	}
+	downArgs := []string{"down", interfaceName}
+	if err := security.ValidateArguments(downArgs); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("argument validation failed: %v", err),
+		}
+	}
+	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated
+	_ = cmd.Run() // Ignore error - interface might already be down
+
+	// Remove config file
+	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
+	if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to remove config file: %v", err),
+		}
+	}
+
+	// Also disable systemd service if it exists
+	disableCmd := exec.Command("systemctl", "disable", fmt.Sprintf("wg-quick@%s", interfaceName)) // #nosec G204
+	_ = disableCmd.Run() // Ignore error if service doesn't exist
+
+	return &CommandResult{
+		Success: true,
+		Result:  fmt.Sprintf("WireGuard interface %s deleted (stopped and config removed)", interfaceName),
 	}
 }
 

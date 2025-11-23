@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"sync"
 	"time"
@@ -32,6 +33,11 @@ type WebSocketAgent struct {
 	commandHandler             *CommandHandler            // Enterprise Command & Control handler (Task 6.1)
 	latencyMonitor             *LatencyMonitor            // Server latency monitor (Task 5.1)
 	startTime                  time.Time                  // Agent start time for uptime tracking
+	// Overlay namespace management
+	overlayState               *OverlayState              // Local overlay namespace state
+	overlayStartup             *OverlayStartupManager     // Overlay startup/lifecycle manager
+	ctx                        context.Context            // Agent context for cancellation
+	ctxCancel                  context.CancelFunc         // Context cancel function
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime

@@ -21,6 +21,7 @@ import (
 // - Network Detection: detect_public_ip
 // - WireGuard Management: (see websocket_agent_wireguard.go)
 // - Overlay Multi-Hop VPN: (see websocket_agent_overlay.go, websocket_agent_overlay_routing.go)
+// - Overlay Namespace: (see websocket_agent_overlay_namespace.go) - VPN provider peers in isolated namespaces
 // - CrowdSec Integration: (see crowdsec_commands.go)
 // - Suricata IDS/IPS: (see suricata_commands.go)
 
@@ -51,6 +52,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.restartWireguardInterface(args)
 	case "stop_wireguard_interface":
 		return w.stopWireguardInterface(args)
+	case "delete_wireguard_interface":
+		return w.deleteWireguardInterface(args)
 	case "generate_wireguard_keypair":
 		return w.generateWireguardKeypair(args)
 	case "crowdsec_block_ip":
@@ -107,6 +110,28 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.multiHopSetupCommand(args)
 	case "interface_import_conf":
 		return w.interfaceImportConfCommand(args)
+	// Overlay Namespace Commands (for VPN provider peers in isolated namespaces)
+	case "overlay_namespace_create":
+		return w.overlayNamespaceCreateCommand(args)
+	case "overlay_namespace_setup_routing":
+		return w.overlayNamespaceSetupRoutingCommand(args)
+	case "overlay_namespace_start_wireguard":
+		return w.overlayNamespaceStartWireguardCommand(args)
+	case "overlay_namespace_stop_wireguard":
+		return w.overlayNamespaceStopWireguardCommand(args)
+	case "overlay_namespace_delete":
+		return w.overlayNamespaceDeleteCommand(args)
+	case "overlay_namespace_status":
+		return w.overlayNamespaceStatusCommand(args)
+	// New overlay commands with autostart and sync support
+	case "overlay_namespace_activate":
+		return w.overlayNamespaceActivateCommand(args)
+	case "overlay_namespace_deactivate":
+		return w.overlayNamespaceDeactivateCommand(args)
+	case "overlay_namespace_sync":
+		return w.overlayNamespaceSyncCommand(args)
+	case "overlay_namespace_list":
+		return w.overlayNamespaceListCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

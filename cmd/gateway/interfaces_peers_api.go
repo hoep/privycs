@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +49,9 @@ type AddPeerRequest struct {
 	PresharedKey         string   `json:"preshared_key"`
 	UserID               *string  `json:"user_id"`
 	AllowedIPs           []string `json:"allowed_ips"` // For backward compatibility
+	// VPN Provider specific fields (for overlay_providers interfaces)
+	ProviderCountryCode  string   `json:"provider_country_code,omitempty"`
+	ProviderCity         string   `json:"provider_city,omitempty"`
 }
 
 // AddPeerWebSocketPayload represents the WebSocket command payload for agent
@@ -156,6 +160,31 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	log.Printf("[INFO] Created peer %d on interface %s (agent: %s) by user %s", peerID, interfaceName, agentID, claims.UserID)
 
+	// Check if interface is overlay_providers - if so, automatically activate namespace
+	var interfaceRole sql.NullString
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
+	if err == nil && interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
+		log.Printf("[INFO] Interface %s has overlay_providers role - activating namespace for peer %d automatically", interfaceName, peerID)
+
+		// Capture variables for goroutine
+		capturedPeerID := peerID
+		capturedInterfaceID := interfaceID
+		capturedGateway := g
+
+		// Activate namespace in background to not block the response
+		go func() {
+			activateCtx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+			defer cancel()
+
+			nsManager := NewOverlayNamespaceManager(capturedGateway.dbManager.GetDB, capturedGateway)
+			if err := nsManager.ActivatePeerNamespace(activateCtx, capturedPeerID, capturedInterfaceID); err != nil {
+				log.Printf("[ERROR] Failed to automatically activate namespace for peer %d: %v", capturedPeerID, err)
+			} else {
+				log.Printf("[INFO] Namespace activated automatically for overlay provider peer %d", capturedPeerID)
+			}
+		}()
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":   true,
@@ -231,8 +260,9 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		INSERT INTO wireguard_peers (
 			interface_id, peer_name, peer_type, public_key, private_key_encrypted, wg_interface_ip,
 			allowed_ips, server_networks, peer_networks, endpoint,
-			persistent_keepalive, preshared_key_encrypted, user_id, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())
+			persistent_keepalive, preshared_key_encrypted, user_id,
+			provider_country_code, provider_city, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW())
 		RETURNING id
 	`
 
@@ -275,6 +305,15 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		userIDValue = nil
 	}
 
+	// Handle provider fields - use NULL if empty
+	var providerCountryCode, providerCity interface{}
+	if req.ProviderCountryCode != "" {
+		providerCountryCode = req.ProviderCountryCode
+	}
+	if req.ProviderCity != "" {
+		providerCity = req.ProviderCity
+	}
+
 	var peerID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, query,
 		interfaceID,
@@ -290,6 +329,8 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		req.PersistentKeepalive,
 		presharedKeyEncrypted, // Encrypted before calling this function
 		userIDValue,
+		providerCountryCode,
+		providerCity,
 	).Scan(&peerID)
 
 	if err != nil {

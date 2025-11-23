@@ -165,6 +165,19 @@
                                 View Details
                               </button>
                             </MenuItem>
+                            <div class="border-t border-gray-100 dark:border-gray-700"></div>
+                            <MenuItem v-slot="{ active }">
+                              <button
+                                @click="deletePeer(peer)"
+                                :class="[
+                                  active ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400' : 'text-red-600 dark:text-red-400',
+                                  'group flex items-center px-4 py-2 text-sm w-full'
+                                ]"
+                              >
+                                <TrashIcon class="mr-3 h-5 w-5 text-red-500" />
+                                Delete Peer
+                              </button>
+                            </MenuItem>
                           </div>
                         </MenuItems>
                       </transition>
@@ -293,7 +306,8 @@ import {
   GlobeAltIcon,
   InformationCircleIcon,
   PlayIcon,
-  StopIcon
+  StopIcon,
+  TrashIcon
 } from '@heroicons/vue/24/outline'
 import * as overlayApi from '@/services/overlayApi'
 import { useToast } from '@/composables/useToast'
@@ -354,6 +368,27 @@ const deactivatePeer = async (peer) => {
 const viewPeerDetails = (peer) => {
   selectedPeer.value = peer
   detailsModalOpen.value = true
+}
+
+const deletePeer = async (peer) => {
+  if (!confirm(`Are you sure you want to delete peer #${peer.peer_id}?\n\nThis will also delete the peer from the database.`)) {
+    return
+  }
+
+  try {
+    showToast('Deleting peer...', 'info')
+    // First deactivate if active
+    if (peer.status === 'active') {
+      await overlayApi.deactivatePeerNamespace(peer.peer_id)
+    }
+    // Then delete the peer from database
+    await overlayApi.deletePeer(peer.peer_id)
+    showToast(`Peer #${peer.peer_id} deleted successfully`, 'success')
+    await refreshPeers()
+  } catch (error) {
+    console.error('Failed to delete peer:', error)
+    showToast('Failed to delete peer: ' + error.message, 'error')
+  }
 }
 
 onMounted(() => {

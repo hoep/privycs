@@ -71,10 +71,20 @@ func (c *WSMetricsCollector) updateWireGuardCache() {
 		return
 	}
 
-	// Single wg show all dump call for all interfaces and peers
+	// Single wg show all dump call for all interfaces and peers in root namespace
 	cmd := exec.Command("sudo", "wg", "show", "all", "dump")
 	output, err := cmd.Output()
 	if err != nil {
+		output = []byte{}
+	}
+
+	// Also collect from network namespaces (overlay peer interfaces)
+	nsOutput := c.collectNamespaceWireGuardDump()
+	if nsOutput != "" {
+		output = append(output, []byte("\n"+nsOutput)...)
+	}
+
+	if len(output) == 0 {
 		c.cachedWgData = &WireGuardData{Interfaces: []WireGuardInterfaceData{}, Timestamp: time.Now()}
 		c.lastWgUpdate = time.Now()
 		return
@@ -82,6 +92,73 @@ func (c *WSMetricsCollector) updateWireGuardCache() {
 
 	c.cachedWgData = c.parseWireGuardDump(string(output))
 	c.lastWgUpdate = time.Now()
+}
+
+// collectNamespaceWireGuardDump collects WireGuard dump data from all ns-* namespaces
+// Interface names are tagged with namespace: "AT-VIE-001@ns-AT-VIE-001" for gateway identification
+func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
+	// Get list of network namespaces
+	cmd := exec.Command("sudo", "ip", "netns", "list")
+	nsOutput, err := cmd.Output()
+	if err != nil || len(strings.TrimSpace(string(nsOutput))) == 0 {
+		return ""
+	}
+
+	var allOutput strings.Builder
+
+	// Parse namespaces - format: "ns-AT-VIE-001 (id: 1)"
+	lines := strings.Split(string(nsOutput), "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		// Extract namespace name (before space or end of line)
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		nsName := fields[0]
+
+		// Only process ns-* namespaces (overlay peer namespaces)
+		if !strings.HasPrefix(nsName, "ns-") {
+			continue
+		}
+
+		// Run wg show all dump inside namespace
+		nsCmd := exec.Command("sudo", "ip", "netns", "exec", nsName, "wg", "show", "all", "dump")
+		output, err := nsCmd.Output()
+		if err != nil || len(strings.TrimSpace(string(output))) == 0 {
+			continue
+		}
+
+		// Tag interface names with namespace for gateway identification
+		// Transform "interface_name ..." to "interface_name@ns-XXX ..."
+		outputLines := strings.Split(string(output), "\n")
+		for _, outputLine := range outputLines {
+			outputLine = strings.TrimSpace(outputLine)
+			if outputLine == "" {
+				continue
+			}
+
+			outputFields := strings.Fields(outputLine)
+			if len(outputFields) < 2 {
+				continue
+			}
+
+			// Tag the interface name with namespace
+			originalIfaceName := outputFields[0]
+			taggedIfaceName := originalIfaceName + "@" + nsName
+			outputFields[0] = taggedIfaceName
+
+			// Reconstruct line with tagged interface name
+			allOutput.WriteString(strings.Join(outputFields, "\t"))
+			allOutput.WriteString("\n")
+		}
+	}
+
+	return allOutput.String()
 }
 
 // parseWireGuardDump parses wg show all dump output into structured data

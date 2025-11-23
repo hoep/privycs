@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -12,6 +13,9 @@ type WireGuardInterface struct {
 	ID            int       `json:"id"`
 	AgentID       string    `json:"agent_id"`
 	InterfaceName string    `json:"interface_name"`
+	InterfaceType string    `json:"interface_type"`
+	InterfaceRole string    `json:"interface_role"`
+	InterfaceMode string    `json:"interface_mode"`
 	ListenPort    int       `json:"listen_port"`
 	Address       string    `json:"address"`
 	PrivateKey    string    `json:"private_key,omitempty"`
@@ -43,36 +47,42 @@ type WireGuardPeer struct {
 func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (*WireGuardInterface, error) {
 	query := `
 		INSERT INTO wireguard_interfaces (
-			agent_id, interface_name, listen_port, address,
-			private_key_encrypted, public_key, dns_servers, status,
+			agent_id, interface_name, interface_type, interface_role, interface_mode,
+			listen_port, address, private_key_encrypted, public_key, dns, status,
 			created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8,
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		)
 		ON CONFLICT (agent_id, interface_name)
 		DO UPDATE SET
+			interface_type = COALESCE(EXCLUDED.interface_type, wireguard_interfaces.interface_type),
+			interface_role = COALESCE(EXCLUDED.interface_role, wireguard_interfaces.interface_role),
+			interface_mode = COALESCE(EXCLUDED.interface_mode, wireguard_interfaces.interface_mode),
 			listen_port = EXCLUDED.listen_port,
 			address = EXCLUDED.address,
 			private_key_encrypted = EXCLUDED.private_key_encrypted,
 			public_key = EXCLUDED.public_key,
-			dns_servers = EXCLUDED.dns_servers,
+			dns = EXCLUDED.dns,
 			status = EXCLUDED.status,
 			updated_at = CURRENT_TIMESTAMP
-		RETURNING id, interface_name, status, created_at, updated_at`
+		RETURNING id, interface_name, COALESCE(interface_type, ''), COALESCE(interface_role, ''), COALESCE(interface_mode, ''), status, created_at, updated_at`
 
 	var result WireGuardInterface
 	err := dm.GetDB().QueryRow(
 		query,
 		iface.AgentID,
 		iface.InterfaceName,
+		iface.InterfaceType,
+		iface.InterfaceRole,
+		iface.InterfaceMode,
 		iface.ListenPort,
 		iface.Address,
 		iface.PrivateKey,
 		iface.PublicKey,
 		iface.DNSServers,
 		iface.Status,
-	).Scan(&result.ID, &result.InterfaceName, &result.Status, &result.CreatedAt, &result.UpdatedAt)
+	).Scan(&result.ID, &result.InterfaceName, &result.InterfaceType, &result.InterfaceRole, &result.InterfaceMode, &result.Status, &result.CreatedAt, &result.UpdatedAt)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to upsert WireGuard interface: %w", err)
@@ -84,7 +94,7 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 	result.PublicKey = iface.PublicKey
 	result.DNSServers = iface.DNSServers
 
-	log.Printf("Interface upserted: %s (ID: %d, Status: %s)", result.InterfaceName, result.ID, result.Status)
+	log.Printf("Interface upserted: %s (ID: %d, Role: %s, Mode: %s, Status: %s)", result.InterfaceName, result.ID, result.InterfaceRole, result.InterfaceMode, result.Status)
 	return &result, nil
 }
 
@@ -163,6 +173,12 @@ func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces
 	log.Printf("Starting WireGuard configuration sync for agent: %s", agentID)
 
 	for _, iface := range interfaces {
+		// Skip namespace-tagged interfaces (e.g., "AT-VIE-001@ns-AT-VIE-001")
+		// These are overlay peer interfaces that should not be synced as separate interfaces
+		if strings.Contains(iface.InterfaceName, "@ns-") {
+			continue
+		}
+
 		// Upsert interface
 		result, err := dm.UpsertWireGuardInterface(&iface.WireGuardInterface)
 		if err != nil {
@@ -374,6 +390,12 @@ func (dm *DatabaseManager) SyncWireGuardConfigurationWithPeers(agentID string, i
 	log.Printf("Starting WireGuard configuration sync for agent: %s", agentID)
 
 	for _, iface := range interfaces {
+		// Skip namespace-tagged interfaces (e.g., "AT-VIE-001@ns-AT-VIE-001")
+		// These are overlay peer interfaces that should not be synced as separate interfaces
+		if strings.Contains(iface.InterfaceName, "@ns-") {
+			continue
+		}
+
 		// Upsert interface
 		result, err := dm.UpsertWireGuardInterface(&iface.WireGuardInterface)
 		if err != nil {

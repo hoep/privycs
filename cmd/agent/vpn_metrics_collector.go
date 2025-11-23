@@ -46,11 +46,18 @@ func (v *VPNMetricsCollector) CollectComprehensiveMetrics() map[string]interface
 func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{} {
 	interfaces := []map[string]interface{}{}
 
-	// Run wg show to get all interfaces
+	// Run wg show to get all interfaces in root namespace
 	output, err := runCommand("wg", "show", "all")
 	if err != nil {
 		// log.Printf("ERROR: Failed to run wg show: %v", err)
 		return interfaces
+	}
+
+	// Also collect interfaces from network namespaces (overlay peers)
+	nsInterfaces := v.collectNamespaceInterfaceMetrics()
+	if len(nsInterfaces) > 0 {
+		// Append namespace output to main output
+		output = output + "\n" + nsInterfaces
 	}
 
 	// Parse the output
@@ -258,6 +265,67 @@ func (v *VPNMetricsCollector) calculatePacketLossPerInterface() map[string]float
 	}
 
 	return interfacePacketLoss
+}
+
+// collectNamespaceInterfaceMetrics collects WireGuard metrics from network namespaces
+// Used for overlay peer interfaces that run inside isolated namespaces (ns-*)
+// Interface names are prefixed with namespace name for identification: wg0@ns-AT-VIE-001
+func (v *VPNMetricsCollector) collectNamespaceInterfaceMetrics() string {
+	// Get list of network namespaces
+	nsOutput, err := runCommand("sudo", "ip", "netns", "list")
+	if err != nil || strings.TrimSpace(nsOutput) == "" {
+		return ""
+	}
+
+	var allOutput strings.Builder
+
+	// Parse namespaces - format: "ns-AT-VIE-001 (id: 1)"
+	lines := strings.Split(nsOutput, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		// Extract namespace name (before space or end of line)
+		nsName := strings.Fields(line)[0]
+
+		// Only process ns-* namespaces (overlay peer namespaces)
+		if !strings.HasPrefix(nsName, "ns-") {
+			continue
+		}
+
+		// Run wg show inside namespace
+		output, err := runCommand("sudo", "ip", "netns", "exec", nsName, "wg", "show", "all")
+		if err != nil || strings.TrimSpace(output) == "" {
+			continue
+		}
+
+		// Tag interface names with namespace for gateway identification
+		// Transform "interface: wg0" to "interface: wg0@ns-AT-VIE-001"
+		var taggedLines []string
+		for _, outputLine := range strings.Split(output, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(outputLine), "interface:") {
+				// Extract interface name and append namespace tag
+				parts := strings.SplitN(outputLine, ":", 2)
+				if len(parts) == 2 {
+					ifaceName := strings.TrimSpace(parts[1])
+					taggedLines = append(taggedLines, "interface: "+ifaceName+"@"+nsName)
+				} else {
+					taggedLines = append(taggedLines, outputLine)
+				}
+			} else {
+				taggedLines = append(taggedLines, outputLine)
+			}
+		}
+		taggedOutput := strings.Join(taggedLines, "\n")
+
+		// Append to combined output
+		allOutput.WriteString(taggedOutput)
+		allOutput.WriteString("\n")
+	}
+
+	return allOutput.String()
 }
 
 // checkConfigChanges checks for changes in WireGuard config files

@@ -4,23 +4,27 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
 
 // OverlayNamespaceManager handles network namespace operations for overlay peers
+// ARCHITECTURE: Gateway sends commands to Agent via WebSocket - Agent executes system commands
+// Frontend -> Gateway (API/DB) -> WebSocket -> Agent (System Commands)
 type OverlayNamespaceManager struct {
 	getDB           func() *sql.DB
+	gateway         *Gateway
 	configGenerator *WireGuardConfigGenerator
 	policyRouter    *PolicyRoutingManager
 }
 
 // NewOverlayNamespaceManager creates a new namespace manager
-func NewOverlayNamespaceManager(getDB func() *sql.DB) *OverlayNamespaceManager {
+func NewOverlayNamespaceManager(getDB func() *sql.DB, gateway *Gateway) *OverlayNamespaceManager {
 	return &OverlayNamespaceManager{
 		getDB:           getDB,
+		gateway:         gateway,
 		configGenerator: NewWireGuardConfigGenerator(getDB),
 		policyRouter:    NewPolicyRoutingManager(getDB),
 	}
@@ -35,139 +39,144 @@ type NamespaceStatus struct {
 	RoutingTable int    `json:"routing_table,omitempty"`
 }
 
-// CreateNamespace creates a new network namespace
-func (m *OverlayNamespaceManager) CreateNamespace(ctx context.Context, namespace string) error {
-	// Check if namespace already exists
-	checkCmd := exec.CommandContext(ctx, "ip", "netns", "list")
-	output, err := checkCmd.Output()
-	if err == nil && strings.Contains(string(output), namespace) {
-		logger.Info("Namespace already exists: %s", namespace)
-		return nil
+// sendAgentCommand sends a command to the appropriate agent and waits for response
+// ARCHITECTURE: Gateway -> WebSocket -> Agent (executes system commands)
+func (m *OverlayNamespaceManager) sendAgentCommand(ctx context.Context, agentID, command string, args map[string]interface{}) (map[string]interface{}, error) {
+	if m.gateway == nil {
+		return nil, fmt.Errorf("gateway not initialized")
 	}
 
-	// Create namespace
-	cmd := exec.CommandContext(ctx, "ip", "netns", "add", namespace)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to create namespace %s: %w", namespace, err)
-	}
-
-	logger.Info("Created network namespace: %s", namespace)
-
-	// Enable loopback in namespace
-	loCmd := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
-	if err := loCmd.Run(); err != nil {
-		logger.Error("Failed to enable loopback in namespace %s: %v", namespace, err)
-	}
-
-	return nil
-}
-
-// DeleteNamespace deletes a network namespace
-func (m *OverlayNamespaceManager) DeleteNamespace(ctx context.Context, namespace string) error {
-	cmd := exec.CommandContext(ctx, "ip", "netns", "del", namespace)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to delete namespace %s: %w", namespace, err)
-	}
-
-	logger.Info("Deleted network namespace: %s", namespace)
-	return nil
-}
-
-// SetupVethPair creates a veth pair connecting namespace to default namespace
-// veth0-{peer_id} (default ns) <-> veth1-{peer_id} (peer namespace)
-func (m *OverlayNamespaceManager) SetupVethPair(ctx context.Context, namespace string, peerID int) error {
-	veth0 := fmt.Sprintf("veth0-p%d", peerID)
-	veth1 := fmt.Sprintf("veth1-p%d", peerID)
-
-	// Create veth pair
-	cmd := exec.CommandContext(ctx, "ip", "link", "add", veth0, "type", "veth", "peer", "name", veth1)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to create veth pair: %w", err)
-	}
-
-	// Move veth1 into namespace
-	moveCmd := exec.CommandContext(ctx, "ip", "link", "set", veth1, "netns", namespace)
-	if err := moveCmd.Run(); err != nil {
-		return fmt.Errorf("failed to move %s to namespace: %w", veth1, err)
-	}
-
-	// Bring up veth0 in default namespace
-	upCmd0 := exec.CommandContext(ctx, "ip", "link", "set", veth0, "up")
-	if err := upCmd0.Run(); err != nil {
-		return fmt.Errorf("failed to bring up %s: %w", veth0, err)
-	}
-
-	// Bring up veth1 in namespace
-	upCmd1 := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "ip", "link", "set", veth1, "up")
-	if err := upCmd1.Run(); err != nil {
-		return fmt.Errorf("failed to bring up %s in namespace: %w", veth1, err)
-	}
-
-	logger.Info("Created veth pair: %s (default) <-> %s (%s)", veth0, veth1, namespace)
-	return nil
-}
-
-// StartWireGuardInNamespace starts a WireGuard interface in the specified namespace
-func (m *OverlayNamespaceManager) StartWireGuardInNamespace(
-	ctx context.Context,
-	namespace string,
-	interfaceName string,
-	configPath string,
-) error {
-	// Start WireGuard in namespace
-	cmd := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "wg-quick", "up", configPath)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to start WireGuard in namespace: %w", err)
-	}
-
-	logger.Info("Started WireGuard interface %s in namespace %s", interfaceName, namespace)
-	return nil
-}
-
-// StopWireGuardInNamespace stops a WireGuard interface in the specified namespace
-func (m *OverlayNamespaceManager) StopWireGuardInNamespace(
-	ctx context.Context,
-	namespace string,
-	interfaceName string,
-) error {
-	cmd := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "wg-quick", "down", interfaceName)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to stop WireGuard in namespace: %w", err)
-	}
-
-	logger.Info("Stopped WireGuard interface %s in namespace %s", interfaceName, namespace)
-	return nil
-}
-
-// GetNamespaceStatus checks the status of a namespace
-func (m *OverlayNamespaceManager) GetNamespaceStatus(ctx context.Context, namespace string) (*NamespaceStatus, error) {
-	status := &NamespaceStatus{
-		Namespace: namespace,
-	}
-
-	// Check if namespace exists
-	checkCmd := exec.CommandContext(ctx, "ip", "netns", "list")
-	output, err := checkCmd.Output()
+	// Use 60 second timeout for namespace operations
+	result, err := m.gateway.SendCommandAndWait(agentID, command, args, 60*time.Second)
 	if err != nil {
-		return status, fmt.Errorf("failed to list namespaces: %w", err)
+		return nil, fmt.Errorf("agent command %s failed: %w", command, err)
 	}
 
-	status.Exists = strings.Contains(string(output), namespace)
-	if !status.Exists {
-		return status, nil
+	return result, nil
+}
+
+// getAgentIDForInterface gets the agent ID for a given interface
+func (m *OverlayNamespaceManager) getAgentIDForInterface(ctx context.Context, interfaceID int) (string, error) {
+	db := m.getDB()
+
+	var agentID sql.NullString
+	err := db.QueryRowContext(ctx, `
+		SELECT agent_id FROM wireguard_interfaces WHERE id = $1
+	`, interfaceID).Scan(&agentID)
+
+	if err != nil {
+		return "", fmt.Errorf("failed to get agent_id for interface %d: %w", interfaceID, err)
 	}
 
-	// Check if overlay0 interface is up in namespace
-	ifCmd := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "ip", "link", "show", "overlay0")
-	ifOutput, err := ifCmd.Output()
-	if err == nil {
-		status.InterfaceUp = strings.Contains(string(ifOutput), "state UP")
+	if !agentID.Valid || agentID.String == "" {
+		return "", fmt.Errorf("no agent_id set for interface %d", interfaceID)
+	}
+
+	return agentID.String, nil
+}
+
+// CreateNamespaceViaAgent creates a namespace via agent WebSocket command
+// Naming: namespace = ns-{peer_name}, veth = v0-{peer_id}, v1-{peer_id}
+// Note: veth names use peer_id because Linux limits interface names to 15 chars
+func (m *OverlayNamespaceManager) CreateNamespaceViaAgent(ctx context.Context, agentID, peerName string, peerID int) error {
+	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_create", map[string]interface{}{
+		"peer_name": peerName,
+		"peer_id":   peerID,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create namespace for peer %s: %w", peerName, err)
+	}
+
+	logger.Info("Created namespace ns-%s via agent %s", peerName, agentID)
+	return nil
+}
+
+// SetupRoutingViaAgent configures veth routing via agent
+func (m *OverlayNamespaceManager) SetupRoutingViaAgent(ctx context.Context, agentID, peerName string, peerID int, subnetIndex int, vpnEndpoint string) error {
+	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_setup_routing", map[string]interface{}{
+		"peer_name":    peerName,
+		"peer_id":      peerID,
+		"subnet_index": subnetIndex,
+		"vpn_endpoint": vpnEndpoint,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to setup routing for peer %s: %w", peerName, err)
+	}
+
+	logger.Info("Setup routing for peer %s via agent %s", peerName, agentID)
+	return nil
+}
+
+// StartWireGuardViaAgent starts WireGuard in namespace via agent
+func (m *OverlayNamespaceManager) StartWireGuardViaAgent(ctx context.Context, agentID, peerName, configContent string) error {
+	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_start_wireguard", map[string]interface{}{
+		"peer_name":      peerName,
+		"config_content": configContent,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to start WireGuard for peer %s: %w", peerName, err)
+	}
+
+	logger.Info("Started WireGuard for peer %s via agent %s", peerName, agentID)
+	return nil
+}
+
+// StopWireGuardViaAgent stops WireGuard in namespace via agent
+func (m *OverlayNamespaceManager) StopWireGuardViaAgent(ctx context.Context, agentID, peerName string) error {
+	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_stop_wireguard", map[string]interface{}{
+		"peer_name": peerName,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to stop WireGuard for peer %s: %w", peerName, err)
+	}
+
+	logger.Info("Stopped WireGuard for peer %s via agent %s", peerName, agentID)
+	return nil
+}
+
+// DeleteNamespaceViaAgent deletes namespace and resources via agent
+func (m *OverlayNamespaceManager) DeleteNamespaceViaAgent(ctx context.Context, agentID, peerName string, peerID int) error {
+	_, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_delete", map[string]interface{}{
+		"peer_name": peerName,
+		"peer_id":   peerID,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to delete namespace for peer %s: %w", peerName, err)
+	}
+
+	logger.Info("Deleted namespace for peer %s (ID: %d) via agent %s", peerName, peerID, agentID)
+	return nil
+}
+
+// GetNamespaceStatusViaAgent gets namespace status via agent
+func (m *OverlayNamespaceManager) GetNamespaceStatusViaAgent(ctx context.Context, agentID, peerName string) (*NamespaceStatus, error) {
+	result, err := m.sendAgentCommand(ctx, agentID, "overlay_namespace_status", map[string]interface{}{
+		"peer_name": peerName,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get namespace status for peer %s: %w", peerName, err)
+	}
+
+	status := &NamespaceStatus{
+		Namespace: fmt.Sprintf("ns-%s", peerName),
+	}
+
+	// Parse result
+	if resultData, ok := result["result"].(map[string]interface{}); ok {
+		if exists, ok := resultData["namespace_exists"].(bool); ok {
+			status.Exists = exists
+		}
+		if wgUp, ok := resultData["wireguard_up"].(bool); ok {
+			status.InterfaceUp = wgUp
+		}
 	}
 
 	return status, nil
 }
 
 // ActivatePeerNamespace activates a peer by creating namespace and starting WireGuard
+// ARCHITECTURE: Gateway sends WebSocket commands to Agent - Agent executes system commands
+// Naming convention: namespace = ns-{peer_name}, config = {peer_name}.conf
 func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	ctx context.Context,
 	peerID int,
@@ -175,82 +184,185 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 ) error {
 	db := m.getDB()
 
-	// Get peer details
-	var namespace, endpoint, countryCode string
-	var configPath sql.NullString
+	// Get peer details including peer_name for naming
+	var peerName, endpoint sql.NullString
+	var countryCode sql.NullString
+	var privateKey sql.NullString
+	var wgInterfaceIP sql.NullString
+	var dns sql.NullString
+	var mtu sql.NullInt64
+	var peerPublicKey, peerEndpoint sql.NullString
+	var keepalive sql.NullInt64
 	err := db.QueryRowContext(ctx, `
 		SELECT
-			p.network_namespace,
+			p.peer_name,
 			p.endpoint,
-			p.country_code,
-			i.interface_name
+			COALESCE(p.provider_country_code, p.country_code),
+			COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted),
+			COALESCE(NULLIF(p.wg_interface_ip, ''), p.allowed_ips),
+			i.dns,
+			i.mtu,
+			p.public_key,
+			p.endpoint,
+			COALESCE(p.persistent_keepalive, 25)
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.id = $1 AND p.interface_id = $2
-	`, peerID, interfaceID).Scan(&namespace, &endpoint, &countryCode, &configPath)
+	`, peerID, interfaceID).Scan(
+		&peerName, &endpoint, &countryCode,
+		&privateKey, &wgInterfaceIP, &dns, &mtu,
+		&peerPublicKey, &peerEndpoint, &keepalive,
+	)
 
 	if err != nil {
 		return fmt.Errorf("failed to get peer details: %w", err)
 	}
 
-	if namespace == "" {
-		return fmt.Errorf("peer %d has no namespace assigned", peerID)
+	if !peerName.Valid || peerName.String == "" {
+		return fmt.Errorf("peer_name is required for namespace activation")
 	}
 
-	logger.Info("Activating peer %d in namespace %s (country: %s, endpoint: %s)",
-		peerID, namespace, countryCode, endpoint)
+	peerNameStr := peerName.String
+	endpointStr := ""
+	if endpoint.Valid {
+		endpointStr = endpoint.String
+	}
 
-	// Create namespace
-	if err := m.CreateNamespace(ctx, namespace); err != nil {
+	// Get agent ID for this interface
+	agentID, err := m.getAgentIDForInterface(ctx, interfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to get agent ID: %w", err)
+	}
+
+	logger.Info("Activating peer %s (ID: %d) via agent %s (endpoint: %s)",
+		peerNameStr, peerID, agentID, endpointStr)
+
+	// Step 1: Create namespace via agent (pass peerID for veth naming)
+	if err := m.CreateNamespaceViaAgent(ctx, agentID, peerNameStr, peerID); err != nil {
 		return fmt.Errorf("failed to create namespace: %w", err)
 	}
 
-	// Setup veth pair for routing
-	if err := m.SetupVethPair(ctx, namespace, peerID); err != nil {
-		return fmt.Errorf("failed to setup veth pair: %w", err)
-	}
-
-	// Generate WireGuard config for this peer
-	configFilePath, err := m.configGenerator.GenerateConfigForPeer(ctx, peerID)
-	if err != nil {
-		return fmt.Errorf("failed to generate WireGuard config: %w", err)
-	}
-
-	// Start WireGuard in namespace
-	if err := m.StartWireGuardInNamespace(ctx, namespace, "overlay0", configFilePath); err != nil {
-		return fmt.Errorf("failed to start WireGuard: %w", err)
-	}
-
-	// Setup policy-based routing
-	// Get routing interfaces (server interfaces) that should route through this peer
-	sourceInterfaces, err := m.getRoutingInterfaces(ctx, peerID)
-	if err != nil {
-		logger.Error("Failed to get routing interfaces for peer %d: %v", peerID, err)
-		sourceInterfaces = []string{} // Continue without routing policy
-	}
-
-	if len(sourceInterfaces) > 0 {
-		if err := m.policyRouter.SetupPeerRouting(ctx, peerID, namespace, sourceInterfaces); err != nil {
-			logger.Error("Failed to setup policy routing for peer %d: %v", peerID, err)
-			// Non-fatal - peer is activated, just without routing policy
+	// Step 2: Setup veth routing via agent
+	subnetIndex := peerID % 256 // Use peer ID for unique subnet
+	if endpointStr != "" {
+		if err := m.SetupRoutingViaAgent(ctx, agentID, peerNameStr, peerID, subnetIndex, endpointStr); err != nil {
+			logger.Error("Failed to setup veth routing: %v", err)
+			// Non-fatal - continue, but tunnel might not connect
 		}
 	}
 
-	logger.Info("Successfully activated peer %d in namespace %s (config: %s)", peerID, namespace, configFilePath)
+	// Step 3: Decrypt private key before generating config
+	var decryptedPrivateKey sql.NullString
+	if privateKey.Valid && privateKey.String != "" {
+		// Try to decrypt with Agent Key first (for keys encrypted by Agent Monitor)
+		decrypted, err := m.gateway.agentKeyManager.DecryptWithAgentKey(agentID, privateKey.String)
+		if err != nil {
+			// Fallback: try Gateway Master Key (for imported keys)
+			decrypted, err = m.gateway.agentKeyManager.decryptKey(privateKey.String)
+			if err != nil {
+				return fmt.Errorf("failed to decrypt private key: %w", err)
+			}
+		}
+		decryptedPrivateKey = sql.NullString{String: decrypted, Valid: true}
+	}
+
+	// Step 4: Generate WireGuard config content with decrypted key
+	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, dns, mtu, peerPublicKey, peerEndpoint, keepalive)
+
+	// Step 5: Start WireGuard via agent
+	if err := m.StartWireGuardViaAgent(ctx, agentID, peerNameStr, configContent); err != nil {
+		return fmt.Errorf("failed to start WireGuard: %w", err)
+	}
+
+	// Update namespace in database
+	nsName := fmt.Sprintf("ns-%s", peerNameStr)
+	_, _ = db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET network_namespace = $1, health_status = 'healthy', last_health_check = NOW() WHERE id = $2
+	`, nsName, peerID)
+
+	logger.Info("Successfully activated peer %s in namespace %s via agent %s", peerNameStr, nsName, agentID)
 	return nil
+}
+
+// generateWireGuardConfigContent creates the WireGuard configuration content
+func (m *OverlayNamespaceManager) generateWireGuardConfigContent(
+	peerName string,
+	privateKey, wgInterfaceIP, dns sql.NullString,
+	mtu sql.NullInt64,
+	peerPublicKey, peerEndpoint sql.NullString,
+	keepalive sql.NullInt64,
+) string {
+	var sb strings.Builder
+
+	// [Interface] section
+	sb.WriteString("[Interface]\n")
+	sb.WriteString(fmt.Sprintf("# VPN Provider Peer: %s\n", peerName))
+
+	if privateKey.Valid && privateKey.String != "" {
+		sb.WriteString(fmt.Sprintf("PrivateKey = %s\n", privateKey.String))
+	}
+
+	if wgInterfaceIP.Valid && wgInterfaceIP.String != "" {
+		// Extract IPv4 address only (remove IPv6 if present)
+		address := wgInterfaceIP.String
+		if commaIdx := strings.Index(address, ","); commaIdx != -1 {
+			address = address[:commaIdx]
+		}
+		sb.WriteString(fmt.Sprintf("Address = %s\n", address))
+	}
+
+	if dns.Valid && dns.String != "" {
+		sb.WriteString(fmt.Sprintf("DNS = %s\n", dns.String))
+	}
+
+	if mtu.Valid && mtu.Int64 > 0 {
+		sb.WriteString(fmt.Sprintf("MTU = %d\n", mtu.Int64))
+	}
+
+	// Disable wg-quick's automatic routing table management
+	sb.WriteString("Table = off\n")
+
+	// PostUp/PreDown for default routes inside namespace
+	sb.WriteString(fmt.Sprintf("PostUp = ip route replace default dev %s\n", peerName))
+	sb.WriteString(fmt.Sprintf("PostUp = ip -6 route replace default dev %s 2>/dev/null || true\n", peerName))
+	sb.WriteString(fmt.Sprintf("PreDown = ip route del default dev %s 2>/dev/null || true\n", peerName))
+	sb.WriteString(fmt.Sprintf("PreDown = ip -6 route del default dev %s 2>/dev/null || true\n", peerName))
+
+	sb.WriteString("\n")
+
+	// [Peer] section
+	sb.WriteString("[Peer]\n")
+
+	if peerPublicKey.Valid && peerPublicKey.String != "" {
+		sb.WriteString(fmt.Sprintf("PublicKey = %s\n", peerPublicKey.String))
+	}
+
+	if peerEndpoint.Valid && peerEndpoint.String != "" {
+		sb.WriteString(fmt.Sprintf("Endpoint = %s\n", peerEndpoint.String))
+	}
+
+	// Full tunnel - route all traffic through VPN
+	sb.WriteString("AllowedIPs = 0.0.0.0/0, ::/0\n")
+
+	if keepalive.Valid && keepalive.Int64 > 0 {
+		sb.WriteString(fmt.Sprintf("PersistentKeepalive = %d\n", keepalive.Int64))
+	}
+
+	return sb.String()
 }
 
 // getRoutingInterfaces gets the list of server interfaces that should route through this peer
 func (m *OverlayNamespaceManager) getRoutingInterfaces(ctx context.Context, peerID int) ([]string, error) {
 	db := m.getDB()
 
-	// Query peer_routing_rules table to find which server interfaces link to this peer
+	// Query peer_routing_rules table to find which server interfaces link to this provider peer
+	// Uses new routing_provider_peer_id column
 	rows, err := db.QueryContext(ctx, `
 		SELECT DISTINCT wi.interface_name
 		FROM peer_routing_rules prr
 		JOIN wireguard_interfaces wi ON prr.server_interface_id = wi.id
-		WHERE prr.peer_id = $1
-		  AND prr.is_active = true
+		WHERE prr.routing_provider_peer_id = $1
+		  AND prr.enabled = true
 		ORDER BY wi.interface_name
 	`, peerID)
 
@@ -272,102 +384,161 @@ func (m *OverlayNamespaceManager) getRoutingInterfaces(ctx context.Context, peer
 }
 
 // DeactivatePeerNamespace deactivates a peer by stopping WireGuard and removing namespace
+// ARCHITECTURE: Gateway sends WebSocket commands to Agent - Agent executes system commands
 func (m *OverlayNamespaceManager) DeactivatePeerNamespace(
 	ctx context.Context,
 	peerID int,
-	namespace string,
+	interfaceID int,
 ) error {
-	logger.Info("Deactivating peer %d in namespace %s", peerID, namespace)
+	db := m.getDB()
 
-	// Stop WireGuard in namespace (if running)
-	_ = m.StopWireGuardInNamespace(ctx, namespace, "overlay0")
+	// Get peer name for namespace naming
+	var peerName sql.NullString
+	err := db.QueryRowContext(ctx, `
+		SELECT peer_name FROM wireguard_peers WHERE id = $1
+	`, peerID).Scan(&peerName)
 
-	// Delete WireGuard config file
-	if err := m.configGenerator.DeleteConfigForPeer(peerID); err != nil {
-		logger.Error("Failed to delete config for peer %d: %v", peerID, err)
-		// Non-fatal - continue with deactivation
+	if err != nil {
+		return fmt.Errorf("failed to get peer name: %w", err)
 	}
 
-	// Delete policy routing
-	if err := m.policyRouter.DeletePeerRouting(ctx, peerID); err != nil {
-		logger.Error("Failed to delete policy routing for peer %d: %v", peerID, err)
-		// Non-fatal - continue with deactivation
+	if !peerName.Valid || peerName.String == "" {
+		return fmt.Errorf("peer_name is required for namespace deactivation")
 	}
 
-	// Delete veth pair (automatically deleted when namespace is removed)
+	peerNameStr := peerName.String
 
-	// Delete namespace
-	if err := m.DeleteNamespace(ctx, namespace); err != nil {
-		logger.Error("Failed to delete namespace %s: %v", namespace, err)
+	// Get agent ID for this interface
+	agentID, err := m.getAgentIDForInterface(ctx, interfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to get agent ID: %w", err)
+	}
+
+	logger.Info("Deactivating peer %s (ID: %d) via agent %s", peerNameStr, peerID, agentID)
+
+	// Delete namespace and all resources via agent
+	if err := m.DeleteNamespaceViaAgent(ctx, agentID, peerNameStr, peerID); err != nil {
+		logger.Error("Failed to delete namespace for peer %s: %v", peerNameStr, err)
 		// Don't return error - namespace might already be gone
 	}
 
-	logger.Info("Successfully deactivated peer %d", peerID)
+	// Clear namespace in database
+	_, _ = db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET network_namespace = NULL, health_status = 'inactive' WHERE id = $1
+	`, peerID)
+
+	logger.Info("Successfully deactivated peer %s", peerNameStr)
 	return nil
 }
 
-// ListActiveNamespaces lists all active overlay namespaces
-func (m *OverlayNamespaceManager) ListActiveNamespaces(ctx context.Context) ([]string, error) {
-	cmd := exec.CommandContext(ctx, "ip", "netns", "list")
-	output, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("failed to list namespaces: %w", err)
-	}
-
-	var namespaces []string
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "ns-overlay-peer") {
-			// Extract namespace name (format: "ns-overlay-peer123 (id: 0)")
-			parts := strings.Fields(line)
-			if len(parts) > 0 {
-				namespaces = append(namespaces, parts[0])
-			}
-		}
-	}
-
-	return namespaces, nil
-}
-
-// CleanupOrphanedNamespaces removes namespaces for peers that no longer exist
-func (m *OverlayNamespaceManager) CleanupOrphanedNamespaces(ctx context.Context) error {
+// ListActiveNamespacesFromDB lists all active namespaces from database
+// Note: Gateway doesn't execute system commands - it queries database state
+func (m *OverlayNamespaceManager) ListActiveNamespacesFromDB(ctx context.Context) ([]string, error) {
 	db := m.getDB()
 
-	// Get all active namespaces
-	activeNamespaces, err := m.ListActiveNamespaces(ctx)
-	if err != nil {
-		return err
-	}
-
-	// Get all peer namespaces from database
 	rows, err := db.QueryContext(ctx, `
-		SELECT network_namespace
-		FROM wireguard_peers
-		WHERE network_namespace IS NOT NULL
-		  AND network_namespace != ''
-		  AND peer_type = 'overlay'
+		SELECT p.network_namespace
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.network_namespace IS NOT NULL
+		  AND p.network_namespace != ''
+		  AND i.interface_role = 'overlay_providers'
+		ORDER BY p.network_namespace
 	`)
 	if err != nil {
-		return fmt.Errorf("failed to query peer namespaces: %w", err)
+		return nil, fmt.Errorf("failed to query namespaces: %w", err)
 	}
 	defer rows.Close()
 
-	validNamespaces := make(map[string]bool)
+	var namespaces []string
 	for rows.Next() {
 		var ns string
 		if err := rows.Scan(&ns); err != nil {
 			continue
 		}
-		validNamespaces[ns] = true
+		namespaces = append(namespaces, ns)
 	}
 
-	// Delete namespaces that don't have corresponding database entries
-	for _, ns := range activeNamespaces {
-		if !validNamespaces[ns] {
-			logger.Info("Cleaning up orphaned namespace: %s", ns)
-			_ = m.DeleteNamespace(ctx, ns)
+	return namespaces, nil
+}
+
+// CleanupOrphanedNamespaces clears namespace field for peers that should be deactivated
+// Note: Actual namespace cleanup is done via agent commands
+func (m *OverlayNamespaceManager) CleanupOrphanedNamespaces(ctx context.Context) error {
+	db := m.getDB()
+
+	// Clear namespace field for unhealthy peers
+	_, err := db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET network_namespace = NULL
+		WHERE network_namespace IS NOT NULL
+		  AND health_status != 'healthy'
+	`)
+	if err != nil {
+		return fmt.Errorf("failed to cleanup orphaned namespaces: %w", err)
+	}
+
+	logger.Info("Cleaned up orphaned namespace entries in database")
+	return nil
+}
+
+// SyncOverlayPeerStatus syncs overlay peer status from agent namespace data
+// Called periodically or via API to update is_connected/last_handshake for overlay peers
+func (m *OverlayNamespaceManager) SyncOverlayPeerStatus(ctx context.Context, agentID string) error {
+	db := m.getDB()
+
+	// Get overlay peers with active namespaces for this agent
+	rows, err := db.QueryContext(ctx, `
+		SELECT p.id, p.peer_name, p.network_namespace
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+		  AND i.interface_role = 'overlay_providers'
+		  AND p.network_namespace IS NOT NULL
+		  AND p.network_namespace != ''
+	`, agentID)
+	if err != nil {
+		return fmt.Errorf("failed to query overlay peers: %w", err)
+	}
+	defer rows.Close()
+
+	type overlayPeer struct {
+		ID        int
+		PeerName  string
+		Namespace string
+	}
+	var peers []overlayPeer
+	for rows.Next() {
+		var p overlayPeer
+		if err := rows.Scan(&p.ID, &p.PeerName, &p.Namespace); err != nil {
+			continue
 		}
+		peers = append(peers, p)
+	}
+
+	if len(peers) == 0 {
+		return nil
+	}
+
+	// Query namespace status via agent for each peer
+	for _, peer := range peers {
+		status, err := m.GetNamespaceStatusViaAgent(ctx, agentID, peer.PeerName)
+		if err != nil {
+			logger.Error("Failed to get namespace status for %s: %v", peer.PeerName, err)
+			continue
+		}
+
+		// Update peer status based on namespace status
+		isConnected := status.InterfaceUp
+		_, _ = db.ExecContext(ctx, `
+			UPDATE wireguard_peers
+			SET is_connected = $1,
+			    last_handshake = CASE WHEN $1 = true THEN NOW() ELSE last_handshake END,
+			    health_status = CASE WHEN $1 = true THEN 'healthy' ELSE 'unhealthy' END
+			WHERE id = $2
+		`, isConnected, peer.ID)
+
+		logger.Debug("Updated overlay peer %s (ID: %d): connected=%v", peer.PeerName, peer.ID, isConnected)
 	}
 
 	return nil

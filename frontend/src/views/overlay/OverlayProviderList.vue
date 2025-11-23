@@ -271,7 +271,7 @@
                   <td class="whitespace-nowrap py-4 pl-6 pr-3 text-sm">
                     <div class="flex items-center gap-2">
                       <GlobeAltIcon class="h-5 w-5 text-purple-600 dark:text-purple-400" />
-                      <span class="font-medium text-gray-900 dark:text-white">{{ provider.provider_name }}</span>
+                      <span class="font-medium text-gray-900 dark:text-white">{{ provider.peer_name || provider.endpoint || 'Provider ' + provider.id }}</span>
                     </div>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-gray-700 dark:text-gray-300">
@@ -422,9 +422,9 @@ const filters = ref({
 
 const stats = computed(() => ({
   total: providers.value.length,
-  active: providers.value.filter(p => p.status === 'active').length,
+  active: providers.value.filter(p => p.is_connected === true).length,
   healthy: providers.value.filter(p => p.health_status === 'healthy').length,
-  countries: new Set(providers.value.map(p => p.country_code)).size
+  countries: new Set(providers.value.filter(p => p.country_code).map(p => p.country_code)).size
 }))
 
 const availableCountries = computed(() => {
@@ -433,15 +433,19 @@ const availableCountries = computed(() => {
 
 const filteredProviders = computed(() => {
   return providers.value.filter(provider => {
-    const matchesSearch = !filters.value.search ||
-      provider.provider_name.toLowerCase().includes(filters.value.search.toLowerCase()) ||
-      provider.endpoint.toLowerCase().includes(filters.value.search.toLowerCase())
+    const searchTerm = filters.value.search?.toLowerCase() || ''
+    const matchesSearch = !searchTerm ||
+      (provider.peer_name || '').toLowerCase().includes(searchTerm) ||
+      (provider.endpoint || '').toLowerCase().includes(searchTerm) ||
+      (provider.country_code || '').toLowerCase().includes(searchTerm)
 
     const matchesCountry = filters.value.country === 'all' ||
       provider.country_code === filters.value.country
 
+    // Status filter: 'all', 'connected', 'disconnected'
     const matchesStatus = filters.value.status === 'all' ||
-      provider.status === filters.value.status
+      (filters.value.status === 'connected' && provider.is_connected === true) ||
+      (filters.value.status === 'disconnected' && provider.is_connected === false)
 
     return matchesSearch && matchesCountry && matchesStatus
   })
@@ -479,7 +483,8 @@ const healthCheckProvider = async (provider) => {
 }
 
 const confirmDelete = async (provider) => {
-  if (!confirm(`Are you sure you want to delete provider "${provider.provider_name}"?`)) {
+  const displayName = provider.peer_name || provider.endpoint || `Provider ${provider.id}`
+  if (!confirm(`Are you sure you want to delete provider "${displayName}"?`)) {
     return
   }
 

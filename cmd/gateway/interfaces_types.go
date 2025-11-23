@@ -4,31 +4,33 @@ import "time"
 
 // InterfaceResponse represents a WireGuard interface with peers
 type InterfaceResponse struct {
-	ID                int                  `json:"id"`
-	AgentID           string               `json:"agent_id"`
-	InterfaceName     string               `json:"interface_name"`
-	InterfaceType     string               `json:"interface_type"`           // Legacy: kept for backward compatibility
-	InterfaceRole     string               `json:"interface_role,omitempty"` // NEW: server, routing, overlay
-	InterfaceMode     string               `json:"interface_mode,omitempty"` // NEW: server, client, hybrid
-	ListenPort        *int                 `json:"listen_port"`
-	PublicKey         string               `json:"public_key"`
-	Address           []string             `json:"address"`
-	DNS               []string             `json:"dns"`
-	MTU               int                  `json:"mtu"`
-	PreUp             string               `json:"pre_up,omitempty"`
-	PostUp            string               `json:"post_up,omitempty"`
-	PreDown           string               `json:"pre_down,omitempty"`
-	PostDown          string               `json:"post_down,omitempty"`
-	ConfigFilePath    string               `json:"config_file_path"`
-	Status            string               `json:"status"`
-	PeerCount         int                  `json:"peer_count"`
-	ConnectedPeers    int                  `json:"connected_peers"`
-	Peers             []PeerResponse       `json:"peers,omitempty"`
-	CreatedAt         time.Time            `json:"created_at"`
-	UpdatedAt         time.Time            `json:"updated_at"`
-	Statistics        *InterfaceStatistics `json:"statistics,omitempty"`
-	NATConfig         *NATConfigResponse   `json:"nat_config,omitempty"`         // NEW: NAT configuration
-	ExternalInterface string               `json:"external_interface,omitempty"` // NEW: External interface for NAT
+	ID                         int                  `json:"id"`
+	AgentID                    string               `json:"agent_id"`
+	InterfaceName              string               `json:"interface_name"`
+	InterfaceType              string               `json:"interface_type"`           // Legacy: kept for backward compatibility
+	InterfaceRole              string               `json:"interface_role,omitempty"` // NEW: server, routing, overlay, overlay_providers, overlay_clients
+	InterfaceMode              string               `json:"interface_mode,omitempty"` // NEW: server, client, hybrid
+	ListenPort                 *int                 `json:"listen_port"`
+	PublicKey                  string               `json:"public_key"`
+	Address                    []string             `json:"address"`
+	DNS                        []string             `json:"dns"`
+	MTU                        int                  `json:"mtu"`
+	PreUp                      string               `json:"pre_up,omitempty"`
+	PostUp                     string               `json:"post_up,omitempty"`
+	PreDown                    string               `json:"pre_down,omitempty"`
+	PostDown                   string               `json:"post_down,omitempty"`
+	ConfigFilePath             string               `json:"config_file_path"`
+	Status                     string               `json:"status"`
+	PeerCount                  int                  `json:"peer_count"`
+	ConnectedPeers             int                  `json:"connected_peers"`
+	Peers                      []PeerResponse       `json:"peers,omitempty"`
+	CreatedAt                  time.Time            `json:"created_at"`
+	UpdatedAt                  time.Time            `json:"updated_at"`
+	Statistics                 *InterfaceStatistics `json:"statistics,omitempty"`
+	NATConfig                  *NATConfigResponse   `json:"nat_config,omitempty"`                    // NEW: NAT configuration
+	ExternalInterface          string               `json:"external_interface,omitempty"`            // NEW: External interface for NAT
+	OverlayProviderInterfaceID *int                 `json:"overlay_provider_interface_id,omitempty"` // For overlay_clients: link to provider interface
+	OverlayRoutingPolicy       string               `json:"overlay_routing_policy,omitempty"`        // For overlay_clients: lowest_latency, round_robin, geo_nearest, manual
 }
 
 // PeerResponse represents a WireGuard peer
@@ -57,21 +59,25 @@ type InterfaceStatistics struct {
 
 // InterfaceCreateRequest represents request to create new interface
 type InterfaceCreateRequest struct {
-	AgentID       string              `json:"agent_id"`
-	InterfaceName string              `json:"interface_name"`
-	InterfaceType string              `json:"interface_type"`           // Legacy: kept for backward compatibility
-	InterfaceRole string              `json:"interface_role,omitempty"` // NEW: server, routing, overlay
-	InterfaceMode string              `json:"interface_mode,omitempty"` // NEW: server, client, hybrid
-	ListenPort    int                 `json:"listen_port"`
-	Address       []string            `json:"address"`
-	DNS           []string            `json:"dns,omitempty"`
-	MTU           int                 `json:"mtu,omitempty"`
-	PreUp         string              `json:"pre_up,omitempty"`    // Legacy: will be auto-generated if Role+Mode provided
-	PostUp        string              `json:"post_up,omitempty"`   // Legacy: will be auto-generated if Role+Mode provided
-	PreDown       string              `json:"pre_down,omitempty"`  // Legacy: will be auto-generated if Role+Mode provided
-	PostDown      string              `json:"post_down,omitempty"` // Legacy: will be auto-generated if Role+Mode provided
-	Peers         []PeerCreateRequest `json:"peers,omitempty"`
-	NATConfig     *NATConfigRequest   `json:"nat_config,omitempty"` // NEW: NAT configuration
+	AgentID                    string              `json:"agent_id"`
+	InterfaceName              string              `json:"interface_name"`
+	InterfaceType              string              `json:"interface_type"`           // Legacy: kept for backward compatibility
+	InterfaceRole              string              `json:"interface_role,omitempty"` // NEW: server, routing, overlay, overlay_providers, overlay_clients
+	InterfaceMode              string              `json:"interface_mode,omitempty"` // NEW: server, client, hybrid
+	ListenPort                 int                 `json:"listen_port"`
+	PrivateKey                 string              `json:"private_key,omitempty"` // Optional: auto-generated if not provided
+	PublicKey                  string              `json:"public_key,omitempty"`  // Optional: derived from private key if not provided
+	Address                    []string            `json:"address"`
+	DNS                        []string            `json:"dns,omitempty"`
+	MTU                        int                 `json:"mtu,omitempty"`
+	PreUp                      string              `json:"pre_up,omitempty"`    // Legacy: will be auto-generated if Role+Mode provided
+	PostUp                     string              `json:"post_up,omitempty"`   // Legacy: will be auto-generated if Role+Mode provided
+	PreDown                    string              `json:"pre_down,omitempty"`  // Legacy: will be auto-generated if Role+Mode provided
+	PostDown                   string              `json:"post_down,omitempty"` // Legacy: will be auto-generated if Role+Mode provided
+	Peers                      []PeerCreateRequest `json:"peers,omitempty"`
+	NATConfig                  *NATConfigRequest   `json:"nat_config,omitempty"`                    // NEW: NAT configuration
+	OverlayProviderInterfaceID *int                `json:"overlay_provider_interface_id,omitempty"` // For overlay_clients: link to provider interface
+	OverlayRoutingPolicy       string              `json:"overlay_routing_policy,omitempty"`        // For overlay_clients: lowest_latency, round_robin, geo_nearest, manual
 }
 
 // NATConfigRequest represents NAT configuration in API requests

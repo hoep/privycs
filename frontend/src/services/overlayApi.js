@@ -1,34 +1,32 @@
 import { apiRequest } from '../config/api'
 
 /**
- * Import overlay interface configuration file with namespace-based multi-peer support
- * Creates a single "overlay0" interface with multiple peers, each running in isolated namespace
- * @param {Object} data - Interface configuration data
- * @param {string} data.config_file - Base64-encoded WireGuard config file content
- * @param {string} data.country_code - REQUIRED: ISO 3166-1 alpha-2 country code (DE, US, FR)
- * @returns {Promise} Import result with interface, peer, and namespace details
- * @example
- * importOverlayInterface({
- *   config_file: 'W0ludGVyZmFjZV0K...',
- *   country_code: 'DE'
- * })
+ * Simplified Overlay Provider API
+ * Uses wireguard_peers with interface_role = 'overlay_providers' instead of separate table
  */
-export const importOverlayInterface = async (data) => {
-  return await apiRequest('/api/v1/overlay/interfaces/import', {
-    method: 'POST',
-    data
+
+// ============================================================================
+// Provider Interfaces
+// ============================================================================
+
+/**
+ * Get all interfaces with role 'overlay_providers'
+ * @returns {Promise} List of provider interfaces
+ */
+export const getProviderInterfaces = async () => {
+  return await apiRequest('/api/v1/overlay/interfaces', {
+    method: 'GET'
   })
 }
 
-/**
- * DEPRECATED: Use importOverlayInterface instead
- * @deprecated
- */
-export const importProvider = importOverlayInterface
+// ============================================================================
+// Provider Peers
+// ============================================================================
 
 /**
- * Get all overlay providers from global pool with optional filtering
+ * Get all provider peers with optional filtering
  * @param {Object} params - Query parameters
+ * @param {number} params.interface_id - Filter by interface ID
  * @param {string} params.country_code - Filter by country code
  * @param {boolean} params.healthy_only - Filter to only healthy providers
  * @returns {Promise} Provider list with total count
@@ -41,125 +39,54 @@ export const getProviders = async (params = {}) => {
 }
 
 /**
- * Activate overlay provider (triggers WebSocket to agent)
- * @param {string} providerId - Provider UUID
- * @param {Object} metadata - Optional activation metadata
- * @returns {Promise} Activation result
+ * Get single provider peer by ID
+ * @param {number} peerId - Provider peer ID
+ * @returns {Promise} Provider peer details
  */
-export const activateProvider = async (providerId, metadata = {}) => {
-  return await apiRequest('/api/v1/overlay/providers/activate', {
-    method: 'POST',
-    data: {
-      provider_id: providerId,
-      metadata
-    }
+export const getProvider = async (peerId) => {
+  return await apiRequest(`/api/v1/overlay/providers/${peerId}`, {
+    method: 'GET'
   })
 }
 
 /**
- * Perform health check on provider
- * @param {string} providerId - Provider UUID
- * @returns {Promise} Health check result with latency metrics
+ * Update provider peer metadata (country code, city, latency)
+ * @param {number} peerId - Provider peer ID
+ * @param {Object} data - Update data
+ * @param {string} data.country_code - Country code
+ * @param {string} data.city - City name
+ * @param {number} data.latency_ms - Latency in milliseconds
+ * @returns {Promise} Update result
  */
-export const healthCheckProvider = async (providerId) => {
-  return await apiRequest(`/api/v1/overlay/providers/${providerId}/health-check`, {
-    method: 'POST'
-  })
-}
-
-/**
- * Delete overlay provider
- * @param {string} providerId - Provider UUID
- * @returns {Promise} Deletion confirmation
- */
-export const deleteProvider = async (providerId) => {
-  return await apiRequest(`/api/v1/overlay/providers/${providerId}`, {
-    method: 'DELETE'
-  })
-}
-
-/**
- * Set or update routing policy for interface
- * @param {Object} data - Routing policy configuration
- * @param {number} data.interface_id - Interface ID
- * @param {string} data.selection_strategy - Strategy: manual, lowest_latency, country_preference, round_robin, random
- * @param {Array<string>} data.preferred_countries - Country codes for country_preference strategy
- * @param {number} data.rotation_interval_minutes - Auto-rotation interval (0 = disabled)
- * @returns {Promise} Policy update result
- */
-export const setRoutingPolicy = async (data) => {
-  return await apiRequest('/api/v1/overlay/routing-policy', {
-    method: 'POST',
+export const updateProvider = async (peerId, data) => {
+  return await apiRequest(`/api/v1/overlay/providers/${peerId}`, {
+    method: 'PATCH',
     data
   })
 }
 
 /**
- * Get current routing policy for interface
- * @param {number} interfaceId - Interface ID
- * @returns {Promise} Current routing policy configuration
+ * Perform health check on provider peer
+ * @param {number} peerId - Provider peer ID
+ * @returns {Promise} Health check result with namespace status
  */
-export const getRoutingPolicy = async (interfaceId) => {
-  return await apiRequest('/api/v1/overlay/routing-policy', {
-    method: 'GET',
-    params: { interface_id: interfaceId }
+export const healthCheckProvider = async (peerId) => {
+  return await apiRequest(`/api/v1/overlay/providers/${peerId}/health`, {
+    method: 'POST'
   })
 }
 
-/**
- * Manually trigger endpoint selection based on policy
- * @param {number} interfaceId - Interface ID
- * @param {boolean} forceSelection - Force selection even if current is healthy
- * @returns {Promise} Selected endpoint details
- */
-export const selectBestEndpoint = async (interfaceId, forceSelection = false) => {
-  return await apiRequest('/api/v1/overlay/select-endpoint', {
-    method: 'POST',
-    data: {
-      interface_id: interfaceId,
-      force_selection: forceSelection
-    }
-  })
-}
+// ============================================================================
+// Provider Activation
+// ============================================================================
 
 /**
- * Get endpoint selection history with pagination
- * @param {Object} params - Query parameters
- * @param {number} params.interface_id - Filter by interface ID
- * @param {number} params.limit - Results per page (default: 50)
- * @param {number} params.offset - Pagination offset
- * @returns {Promise} Endpoint history entries with metadata
+ * Activate provider peer (creates namespace and starts WireGuard)
+ * @param {number} peerId - Provider peer ID
+ * @returns {Promise} Activation result
  */
-export const getEndpointHistory = async (params = {}) => {
-  return await apiRequest('/api/v1/overlay/endpoint-history', {
-    method: 'GET',
-    params
-  })
-}
-
-/**
- * Activate peer in its dedicated network namespace
- * @param {number} peerId - Peer ID to activate
- * @param {number} interfaceId - Interface ID
- * @returns {Promise} Activation result with namespace details
- */
-export const activatePeerNamespace = async (peerId, interfaceId) => {
-  return await apiRequest('/api/v1/overlay/peers/activate', {
-    method: 'POST',
-    data: {
-      peer_id: peerId,
-      interface_id: interfaceId
-    }
-  })
-}
-
-/**
- * Deactivate peer and remove its network namespace
- * @param {number} peerId - Peer ID to deactivate
- * @returns {Promise} Deactivation confirmation
- */
-export const deactivatePeerNamespace = async (peerId) => {
-  return await apiRequest('/api/v1/overlay/peers/deactivate', {
+export const activateProvider = async (peerId) => {
+  return await apiRequest('/api/v1/overlay/providers/activate', {
     method: 'POST',
     data: {
       peer_id: peerId
@@ -168,50 +95,217 @@ export const deactivatePeerNamespace = async (peerId) => {
 }
 
 /**
- * List all overlay peer namespaces with status
- * @returns {Promise} List of namespaces with peer details
+ * Deactivate provider peer (stops WireGuard and removes namespace)
+ * @param {number} peerId - Provider peer ID
+ * @returns {Promise} Deactivation result
  */
-export const listNamespaces = async () => {
-  return await apiRequest('/api/v1/overlay/namespaces', {
-    method: 'GET'
-  })
-}
-
-/**
- * Get status of a specific namespace
- * @param {string} namespace - Namespace name (e.g., ns-overlay-peer123)
- * @returns {Promise} Namespace status details
- */
-export const getNamespaceStatus = async (namespace) => {
-  return await apiRequest(`/api/v1/overlay/namespaces/${namespace}/status`, {
-    method: 'GET'
-  })
-}
-
-/**
- * Cleanup orphaned namespaces (namespaces without database entries)
- * @returns {Promise} Cleanup confirmation
- */
-export const cleanupOrphanedNamespaces = async () => {
-  return await apiRequest('/api/v1/overlay/namespaces/cleanup', {
+export const deactivateProvider = async (peerId) => {
+  return await apiRequest(`/api/v1/overlay/providers/${peerId}/deactivate`, {
     method: 'POST'
   })
 }
 
+// ============================================================================
+// Provider Selection
+// ============================================================================
+
+/**
+ * Select best provider based on policy
+ * @param {number} providerInterfaceId - Provider interface ID
+ * @param {string} policy - Selection policy: lowest_latency, round_robin, geo_nearest, manual
+ * @param {string} countryCode - Country code for geo_nearest policy
+ * @returns {Promise} Selected provider details
+ */
+export const selectBestProvider = async (providerInterfaceId, policy, countryCode = null) => {
+  return await apiRequest('/api/v1/overlay/select-provider', {
+    method: 'POST',
+    data: {
+      provider_interface_id: providerInterfaceId,
+      policy: policy,
+      country_code: countryCode
+    }
+  })
+}
+
+// ============================================================================
+// Routing Rules
+// ============================================================================
+
+/**
+ * Get routing rules for a server interface
+ * @param {number} interfaceId - Server interface ID
+ * @returns {Promise} Routing rules list
+ */
+export const getRoutingRules = async (interfaceId) => {
+  return await apiRequest('/api/v1/overlay/routing-rules', {
+    method: 'GET',
+    params: { interface_id: interfaceId }
+  })
+}
+
+/**
+ * Set or update routing rule for a client peer or country
+ * @param {Object} data - Routing rule data
+ * @param {number} data.server_interface_id - Server interface ID
+ * @param {number} data.peer_id - Client peer ID (mutually exclusive with peer_country_code)
+ * @param {string} data.peer_country_code - Country code (mutually exclusive with peer_id)
+ * @param {number} data.routing_provider_peer_id - Provider peer to route through
+ * @param {string} data.routing_policy - Policy: manual, lowest_latency, round_robin, geo_nearest
+ * @param {number} data.priority - Rule priority
+ * @returns {Promise} Rule creation result
+ */
+export const setRoutingRule = async (data) => {
+  return await apiRequest('/api/v1/overlay/routing-rules', {
+    method: 'POST',
+    data
+  })
+}
+
+/**
+ * Delete routing rule
+ * @param {number} ruleId - Routing rule ID
+ * @returns {Promise} Deletion result
+ */
+export const deleteRoutingRule = async (ruleId) => {
+  return await apiRequest(`/api/v1/overlay/routing-rules/${ruleId}`, {
+    method: 'DELETE'
+  })
+}
+
+// ============================================================================
+// Legacy API Compatibility
+// ============================================================================
+
+/**
+ * @deprecated Use activateProvider instead
+ */
+export const activatePeerNamespace = async (peerId, interfaceId) => {
+  return await activateProvider(peerId)
+}
+
+/**
+ * @deprecated Use deactivateProvider instead
+ */
+export const deactivatePeerNamespace = async (peerId) => {
+  return await deactivateProvider(peerId)
+}
+
+/**
+ * @deprecated Use getProviders instead
+ */
+export const importProvider = async () => {
+  console.warn('importProvider is deprecated. Use standard peer import instead.')
+  return { success: false, message: 'Use standard peer import' }
+}
+
+/**
+ * @deprecated Use getProviders instead
+ */
+export const importOverlayInterface = async () => {
+  console.warn('importOverlayInterface is deprecated. Use standard interface import instead.')
+  return { success: false, message: 'Use standard interface import' }
+}
+
+/**
+ * @deprecated Routing policy is now per-rule
+ */
+export const setRoutingPolicy = async (data) => {
+  console.warn('setRoutingPolicy is deprecated. Use setRoutingRule instead.')
+  return { success: false, message: 'Use setRoutingRule instead' }
+}
+
+/**
+ * @deprecated Routing policy is now per-rule
+ */
+export const getRoutingPolicy = async (interfaceId) => {
+  console.warn('getRoutingPolicy is deprecated. Use getRoutingRules instead.')
+  return await getRoutingRules(interfaceId)
+}
+
+/**
+ * @deprecated Use selectBestProvider instead
+ */
+export const selectBestEndpoint = async (interfaceId, forceSelection = false) => {
+  console.warn('selectBestEndpoint is deprecated. Use selectBestProvider instead.')
+  return await selectBestProvider(interfaceId, 'lowest_latency')
+}
+
+/**
+ * @deprecated Endpoint history not available in simplified API
+ */
+export const getEndpointHistory = async () => {
+  console.warn('getEndpointHistory is deprecated.')
+  return { history: [], total: 0 }
+}
+
+/**
+ * List all overlay peer namespaces
+ */
+export const listNamespaces = async () => {
+  const response = await apiRequest('/api/v1/overlay/namespaces')
+  return response
+}
+
+/**
+ * @deprecated Namespace management is automatic
+ */
+export const getNamespaceStatus = async () => {
+  console.warn('getNamespaceStatus is deprecated.')
+  return { status: 'unknown' }
+}
+
+/**
+ * @deprecated Namespace cleanup is automatic
+ */
+export const cleanupOrphanedNamespaces = async () => {
+  console.warn('cleanupOrphanedNamespaces is deprecated.')
+  return { success: true }
+}
+
+/**
+ * @deprecated Use standard peer delete instead
+ */
+export const deleteProvider = async (providerId) => {
+  console.warn('deleteProvider is deprecated. Delete the peer through standard peer API.')
+  return { success: false, message: 'Use standard peer delete' }
+}
+
+/**
+ * Delete an overlay peer
+ */
+export const deletePeer = async (peerId) => {
+  const response = await apiRequest(`/api/v1/peers/${peerId}`, {
+    method: 'DELETE'
+  })
+  return response
+}
+
 export default {
+  // New API
+  getProviderInterfaces,
+  getProviders,
+  getProvider,
+  updateProvider,
+  healthCheckProvider,
+  activateProvider,
+  deactivateProvider,
+  selectBestProvider,
+  getRoutingRules,
+  setRoutingRule,
+  deleteRoutingRule,
+
+  // Legacy compatibility
   importProvider,
   importOverlayInterface,
-  getProviders,
-  activateProvider,
-  healthCheckProvider,
-  deleteProvider,
+  activatePeerNamespace,
+  deactivatePeerNamespace,
   setRoutingPolicy,
   getRoutingPolicy,
   selectBestEndpoint,
   getEndpointHistory,
-  activatePeerNamespace,
-  deactivatePeerNamespace,
   listNamespaces,
   getNamespaceStatus,
-  cleanupOrphanedNamespaces
+  cleanupOrphanedNamespaces,
+  deleteProvider,
+  deletePeer
 }

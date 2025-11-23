@@ -519,6 +519,16 @@
                         <PencilIcon class="h-5 w-5" />
                       </button>
 
+                      <!-- Delete Button -->
+                      <button
+                        type="button"
+                        @click="confirmDeleteInterface(iface)"
+                        class="p-1 rounded-md text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+                        title="Delete Interface"
+                      >
+                        <TrashIcon class="h-5 w-5" />
+                      </button>
+
                     </div>
                   </td>
                 </tr>
@@ -641,10 +651,22 @@
                   <button
                     type="button"
                     @click="openEditModal(iface)"
-                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
                     title="Edit Interface"
                   >
                     <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <!-- Delete Interface -->
+                <div class="-ml-px flex w-0 flex-1">
+                  <button
+                    type="button"
+                    @click="confirmDeleteInterface(iface)"
+                    class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    title="Delete Interface"
+                  >
+                    <TrashIcon class="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -690,6 +712,99 @@
     @submit="handleExpertModeSubmit"
   />
 
+  <!-- Delete Confirmation Dialog -->
+  <TransitionRoot as="template" :show="deleteConfirmOpen">
+    <Dialog as="div" class="relative z-50" @close="cancelDelete">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
+              <div class="sm:flex sm:items-start">
+                <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30 sm:mx-0 sm:h-10 sm:w-10">
+                  <TrashIcon class="h-6 w-6 text-red-600 dark:text-red-400" aria-hidden="true" />
+                </div>
+                <div class="mt-3 text-center sm:ml-4 sm:mt-0 sm:text-left">
+                  <DialogTitle as="h3" class="text-base font-semibold leading-6 text-gray-900 dark:text-white">
+                    Delete Interface
+                  </DialogTitle>
+                  <div class="mt-2">
+                    <p v-if="!forceDeleteMode" class="text-sm text-gray-500 dark:text-gray-400">
+                      Are you sure you want to delete the interface <strong class="text-gray-900 dark:text-white">{{ interfaceToDelete?.interface_name }}</strong>?
+                      This will also remove it physically from the VPN server. This action cannot be undone.
+                    </p>
+                    <!-- Force delete mode -->
+                    <div v-else class="space-y-3">
+                      <div class="rounded-md bg-yellow-50 dark:bg-yellow-900/20 p-3">
+                        <p class="text-sm text-yellow-800 dark:text-yellow-200">
+                          {{ deleteErrorMessage }}
+                        </p>
+                      </div>
+                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                        Do you want to <strong class="text-red-600 dark:text-red-400">force delete</strong> the interface
+                        <strong class="text-gray-900 dark:text-white">{{ interfaceToDelete?.interface_name }}</strong>
+                        from the database only? The config file on the server may need to be removed manually.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
+                <!-- Normal delete button -->
+                <button
+                  v-if="!forceDeleteMode"
+                  type="button"
+                  :disabled="deleting"
+                  @click="deleteInterface(false)"
+                  class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {{ deleting ? 'Deleting...' : 'Delete' }}
+                </button>
+                <!-- Force delete button -->
+                <button
+                  v-else
+                  type="button"
+                  :disabled="deleting"
+                  @click="deleteInterface(true)"
+                  class="inline-flex w-full justify-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 sm:ml-3 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {{ deleting ? 'Deleting...' : 'Force Delete from Database' }}
+                </button>
+                <button
+                  type="button"
+                  :disabled="deleting"
+                  @click="cancelDelete"
+                  class="mt-3 inline-flex w-full justify-center rounded-md bg-white dark:bg-gray-700 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 sm:mt-0 sm:w-auto"
+                >
+                  Cancel
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+
   <!-- Whitelist Manager Modal -->
   <WhitelistManager
     :is-open="showWhitelistManager"
@@ -722,6 +837,7 @@ import {
   PlayIcon,
   StopIcon,
   PencilIcon,
+  TrashIcon,
   EyeIcon,
   TableCellsIcon,
   Squares2X2Icon,
@@ -787,13 +903,21 @@ const filters = ref({
 
 // Computed: Available agents for filter
 const availableAgents = computed(() => {
-  const agents = new Set(interfaces.value.map(i => i.agent_id))
+  // Only include agents from visible interfaces (exclude overlay peer interfaces)
+  const visibleInterfaces = interfaces.value.filter(i => i.interface_role !== 'overlay')
+  const agents = new Set(visibleInterfaces.map(i => i.agent_id))
   return Array.from(agents).sort()
 })
 
 // Computed: Filtered interfaces
 const filteredInterfaces = computed(() => {
   return interfaces.value.filter(iface => {
+    // Hide overlay peer interfaces - these are managed inside their container interface (overlay_providers)
+    // They exist only inside network namespaces and shouldn't be shown as separate interfaces
+    if (iface.interface_role === 'overlay') {
+      return false
+    }
+
     // Agent filter
     if (filters.value.agent !== 'all' && iface.agent_id !== filters.value.agent) {
       return false
@@ -854,11 +978,13 @@ const sortedInterfaces = computed(() => {
 
 // Computed: Statistics
 const stats = computed(() => {
+  // Filter out overlay peer interfaces from stats (they are managed inside overlay_providers container)
+  const visibleInterfaces = interfaces.value.filter(i => i.interface_role !== 'overlay')
   return {
-    total: interfaces.value.length,
-    active: interfaces.value.filter(i => i.status === 'active').length,
-    totalPeers: interfaces.value.reduce((sum, i) => sum + i.peer_count, 0),
-    connectedPeers: interfaces.value.reduce((sum, i) => sum + i.connected_peers, 0)
+    total: visibleInterfaces.length,
+    active: visibleInterfaces.filter(i => i.status === 'active').length,
+    totalPeers: visibleInterfaces.reduce((sum, i) => sum + i.peer_count, 0),
+    connectedPeers: visibleInterfaces.reduce((sum, i) => sum + i.connected_peers, 0)
   }
 })
 
@@ -1012,26 +1138,34 @@ const openAddModal = () => {
 const openEditModal = (iface: WireGuardInterface) => {
   editingInterface.value = iface
 
-  // Separate IPv4 and IPv6 addresses
-  const ipv4 = iface.address.find(addr => addr.includes('.')) || ''
-  const ipv6 = iface.address.find(addr => addr.includes(':')) || ''
+  // Separate IPv4 and IPv6 addresses (handle null/undefined address array)
+  const addressArray = iface.address || []
+  const ipv4 = addressArray.find(addr => addr.includes('.')) || ''
+  const ipv6 = addressArray.find(addr => addr.includes(':')) || ''
+
+  // Handle null/undefined dns array
+  const dnsArray = iface.dns || []
 
   // Prepare initial data for Expert Modal
+  // Set initialData FIRST, then open the modal to ensure data is available when watch triggers
   expertModalInitialData.value = {
-    agentId: iface.agent_id,
-    interfaceName: iface.interface_name,
+    agentId: iface.agent_id || '',
+    interfaceName: iface.interface_name || '',
     role: iface.interface_role || iface.interface_type || 'server',
     mode: iface.interface_mode || 'server',
-    listenPort: iface.listen_port,
+    listenPort: iface.listen_port ?? 51820,
     address: ipv4,
     ipv6Address: ipv6,
-    dns: iface.dns.join(', '),
-    mtu: iface.mtu,
+    dns: dnsArray.join(', '),
+    mtu: iface.mtu || 1420,
     natConfig: {
       enableIPv4NAT: true,
       enableIPv6NAT: false
     }
   }
+
+  // Log for debugging
+  console.log('[InterfacesView] Opening edit modal with data:', expertModalInitialData.value)
 
   expertModeOpen.value = true
 }
@@ -1230,6 +1364,59 @@ const restartInterface = async (iface: WireGuardInterface) => {
   } catch (err: any) {
     console.error('Failed to restart interface:', err)
     showToast(`Failed to restart ${iface.interface_name}: ${err.message || 'Unknown error'}`, 'error')
+  }
+}
+
+// Delete interface confirmation
+const deleteConfirmOpen = ref(false)
+const interfaceToDelete = ref<WireGuardInterface | null>(null)
+const deleting = ref(false)
+const forceDeleteMode = ref(false)
+const deleteErrorMessage = ref('')
+
+const confirmDeleteInterface = (iface: WireGuardInterface) => {
+  interfaceToDelete.value = iface
+  deleteConfirmOpen.value = true
+  forceDeleteMode.value = false
+  deleteErrorMessage.value = ''
+}
+
+const cancelDelete = () => {
+  deleteConfirmOpen.value = false
+  interfaceToDelete.value = null
+  forceDeleteMode.value = false
+  deleteErrorMessage.value = ''
+}
+
+const deleteInterface = async (force: boolean = false) => {
+  if (!interfaceToDelete.value) return
+
+  deleting.value = true
+  deleteErrorMessage.value = ''
+  try {
+    const url = force
+      ? `/api/v1/interfaces/${interfaceToDelete.value.id}?force=true`
+      : `/api/v1/interfaces/${interfaceToDelete.value.id}`
+    await apiRequest(url, {
+      method: 'DELETE'
+    })
+    await loadInterfaces()
+    showToast(`Interface ${interfaceToDelete.value.interface_name} deleted successfully`, 'success')
+    deleteConfirmOpen.value = false
+    interfaceToDelete.value = null
+    forceDeleteMode.value = false
+  } catch (err: any) {
+    console.error('Failed to delete interface:', err)
+    const errorMsg = err.message || 'Unknown error'
+    deleteErrorMessage.value = errorMsg
+    // If error suggests using force, enable force mode
+    if (errorMsg.includes('force=true') || errorMsg.includes('Agent not found') || errorMsg.includes('not connected')) {
+      forceDeleteMode.value = true
+    } else {
+      showToast(`Failed to delete interface: ${errorMsg}`, 'error')
+    }
+  } finally {
+    deleting.value = false
   }
 }
 

@@ -61,6 +61,7 @@ func (g *Gateway) generateConfigWithGenerator(req InterfaceCreateRequest) (strin
 	}
 
 	// Create VPNInterface entity from request
+	// Note: Keypair is already generated in HandleCreateInterface if not provided
 	vpnInterface := &entities.VPNInterface{
 		ID:        "", // Will be set by database
 		Name:      req.InterfaceName,
@@ -70,6 +71,7 @@ func (g *Gateway) generateConfigWithGenerator(req InterfaceCreateRequest) (strin
 		Status:    entities.InterfaceStatusDown,
 		NATConfig: natConfig,
 		Config: entities.InterfaceConfig{
+			PrivateKey: req.PrivateKey,
 			Address:    req.Address,
 			ListenPort: req.ListenPort,
 			DNS:        req.DNS,

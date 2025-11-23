@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -31,6 +32,19 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent.commandHandler = NewCommandHandler(agent)
 	agent.startTime = time.Now()
 	logger.Info("Command handler initialized for Enterprise C&C")
+
+	// Initialize overlay namespace management with context
+	agent.ctx, agent.ctxCancel = context.WithCancel(context.Background())
+	agent.overlayState = NewOverlayState(config.AgentID)
+	agent.overlayStartup = NewOverlayStartupManager(agent.overlayState, agent)
+	logger.Info("Overlay namespace manager initialized")
+
+	// Run overlay startup sequence (restore autostart namespaces)
+	go func() {
+		if err := agent.overlayStartup.RunStartupSequence(agent.ctx); err != nil {
+			logger.Error("Overlay startup sequence failed: %v", err)
+		}
+	}()
 
 	return agent
 }

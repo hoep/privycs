@@ -16,7 +16,7 @@ func RegisterOverlayProviderRoutes(
 ) {
 	handler := NewOverlayProviderAPIHandler(getDB, gateway)
 	historyHandler := NewOverlayHistoryAPIHandler(getDB())
-	interfaceImportHandler := NewOverlayInterfaceImportHandler(getDB)
+	interfaceImportHandler := NewOverlayInterfaceImportHandler(getDB, gateway)
 
 	registerProviderManagementRoutes(router, handler, authMiddleware)
 	registerRoutingPolicyRoutes(router, handler, authMiddleware)

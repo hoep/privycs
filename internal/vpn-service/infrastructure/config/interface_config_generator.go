@@ -130,6 +130,12 @@ func (g *InterfaceConfigGenerator) GeneratePostUp(iface *entities.VPNInterface) 
 		commands = g.generateRoutingRolePostUp(iface, externalIf)
 	case entities.InterfaceRoleOverlay:
 		commands = g.generateOverlayRolePostUp(iface, externalIf)
+	case entities.InterfaceRoleOverlayProviders:
+		// Overlay providers: outgoing connections to VPN providers, no NAT needed
+		commands = g.generateOverlayProvidersRolePostUp(iface, externalIf)
+	case entities.InterfaceRoleOverlayClients:
+		// Overlay clients: clients connect here, NAT enabled (like server)
+		commands = g.generateServerRolePostUp(iface, externalIf)
 	default:
 		return nil, fmt.Errorf("unsupported interface role: %s", iface.Role)
 	}
@@ -232,6 +238,12 @@ func (g *InterfaceConfigGenerator) GeneratePostDown(iface *entities.VPNInterface
 		commands = g.generateRoutingRolePostDown(iface, externalIf)
 	case entities.InterfaceRoleOverlay:
 		commands = g.generateOverlayRolePostDown(iface, externalIf)
+	case entities.InterfaceRoleOverlayProviders:
+		// Overlay providers: minimal cleanup (no NAT rules to remove)
+		commands = g.generateOverlayProvidersRolePostDown(iface, externalIf)
+	case entities.InterfaceRoleOverlayClients:
+		// Overlay clients: same cleanup as server (NAT rules)
+		commands = g.generateServerRolePostDown(iface, externalIf)
 	default:
 		return nil, fmt.Errorf("unsupported interface role: %s", iface.Role)
 	}
@@ -290,6 +302,34 @@ func (g *InterfaceConfigGenerator) generateOverlayRolePostDown(iface *entities.V
 		commands = append(commands, fmt.Sprintf("iptables -t nat -D POSTROUTING -s %s -o %s -j MASQUERADE",
 			g.getFirstSubnet(iface.Config.Address), externalIf))
 	}
+
+	return commands
+}
+
+// generateOverlayProvidersRolePostUp generates PostUp for OverlayProviders role
+// OverlayProviders are outgoing connections to external VPN providers - NO NAT needed
+// (the provider handles NAT on their side)
+func (g *InterfaceConfigGenerator) generateOverlayProvidersRolePostUp(iface *entities.VPNInterface, externalIf string) []string {
+	var commands []string
+
+	// Enable IP forwarding for traffic routing
+	commands = append(commands, "sysctl -w net.ipv4.ip_forward=1")
+	commands = append(commands, "sysctl -w net.ipv6.conf.all.forwarding=1")
+
+	// Accept forwarding for VPN traffic (no NAT - provider handles it)
+	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -i %s -j ACCEPT", iface.Name))
+	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -o %s -j ACCEPT", iface.Name))
+
+	return commands
+}
+
+// generateOverlayProvidersRolePostDown generates PostDown for OverlayProviders role
+func (g *InterfaceConfigGenerator) generateOverlayProvidersRolePostDown(iface *entities.VPNInterface, externalIf string) []string {
+	var commands []string
+
+	// Remove forwarding rules (no NAT rules to remove)
+	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -i %s -j ACCEPT", iface.Name))
+	commands = append(commands, fmt.Sprintf("iptables -D FORWARD -o %s -j ACCEPT", iface.Name))
 
 	return commands
 }
