@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // parallelPingWithTimeout - Execute pings in parallel with hard timeout
@@ -169,6 +171,38 @@ func (c *WSMetricsCollector) pingIP(ip string) float64 {
 				timeStr := strings.Split(parts[1], " ")[0]
 				timeStr = strings.TrimSuffix(timeStr, "ms")
 				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
+					return latency
+				}
+			}
+		}
+	}
+
+	return 0.0
+}
+
+// collectNamespaceLatency pings 1.1.1.1 from inside a network namespace to measure VPN tunnel latency
+// This is used for overlay/VPN exit points where the traffic goes through the VPN provider's tunnel
+func (c *WSMetricsCollector) collectNamespaceLatency(namespace string) float64 {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	// Ping 1.1.1.1 through the VPN tunnel inside the namespace
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "1.1.1.1")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0.0
+	}
+
+	// Parse ping output for latency
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				timeStr = strings.TrimSuffix(timeStr, "ms")
+				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
+					logger.Debug("[LatencyMeasurement] Namespace %s latency: %.2f ms", namespace, latency)
 					return latency
 				}
 			}

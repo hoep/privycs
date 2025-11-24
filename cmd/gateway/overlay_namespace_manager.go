@@ -189,6 +189,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	var countryCode sql.NullString
 	var privateKey sql.NullString
 	var wgInterfaceIP sql.NullString
+	var allowedIPs sql.NullString
 	var dns sql.NullString
 	var mtu sql.NullInt64
 	var peerPublicKey, peerEndpoint sql.NullString
@@ -199,7 +200,8 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 			p.endpoint,
 			COALESCE(p.provider_country_code, p.country_code),
 			COALESCE(NULLIF(p.private_key_encrypted, ''), i.private_key_encrypted),
-			COALESCE(NULLIF(p.wg_interface_ip, ''), p.allowed_ips),
+			p.wg_interface_ip,
+			p.allowed_ips,
 			i.dns,
 			i.mtu,
 			p.public_key,
@@ -210,7 +212,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 		WHERE p.id = $1 AND p.interface_id = $2
 	`, peerID, interfaceID).Scan(
 		&peerName, &endpoint, &countryCode,
-		&privateKey, &wgInterfaceIP, &dns, &mtu,
+		&privateKey, &wgInterfaceIP, &allowedIPs, &dns, &mtu,
 		&peerPublicKey, &peerEndpoint, &keepalive,
 	)
 
@@ -267,7 +269,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	}
 
 	// Step 4: Generate WireGuard config content with decrypted key
-	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, dns, mtu, peerPublicKey, peerEndpoint, keepalive)
+	configContent := m.generateWireGuardConfigContent(peerNameStr, decryptedPrivateKey, wgInterfaceIP, allowedIPs, dns, mtu, peerPublicKey, peerEndpoint, keepalive)
 
 	// Step 5: Start WireGuard via agent
 	if err := m.StartWireGuardViaAgent(ctx, agentID, peerNameStr, configContent); err != nil {
@@ -287,7 +289,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 // generateWireGuardConfigContent creates the WireGuard configuration content
 func (m *OverlayNamespaceManager) generateWireGuardConfigContent(
 	peerName string,
-	privateKey, wgInterfaceIP, dns sql.NullString,
+	privateKey, wgInterfaceIP, allowedIPs, dns sql.NullString,
 	mtu sql.NullInt64,
 	peerPublicKey, peerEndpoint sql.NullString,
 	keepalive sql.NullInt64,
@@ -303,11 +305,8 @@ func (m *OverlayNamespaceManager) generateWireGuardConfigContent(
 	}
 
 	if wgInterfaceIP.Valid && wgInterfaceIP.String != "" {
-		// Extract IPv4 address only (remove IPv6 if present)
-		address := wgInterfaceIP.String
-		if commaIdx := strings.Index(address, ","); commaIdx != -1 {
-			address = address[:commaIdx]
-		}
+		// Include both IPv4 and IPv6 addresses, formatted for WireGuard config
+		address := strings.ReplaceAll(wgInterfaceIP.String, ",", ", ")
 		sb.WriteString(fmt.Sprintf("Address = %s\n", address))
 	}
 
@@ -341,8 +340,15 @@ func (m *OverlayNamespaceManager) generateWireGuardConfigContent(
 		sb.WriteString(fmt.Sprintf("Endpoint = %s\n", peerEndpoint.String))
 	}
 
-	// Full tunnel - route all traffic through VPN
-	sb.WriteString("AllowedIPs = 0.0.0.0/0, ::/0\n")
+	// AllowedIPs from config (routing rules)
+	if allowedIPs.Valid && allowedIPs.String != "" {
+		// Format: replace commas with ", " for proper WireGuard config format
+		ips := strings.ReplaceAll(allowedIPs.String, ",", ", ")
+		sb.WriteString(fmt.Sprintf("AllowedIPs = %s\n", ips))
+	} else {
+		// Fallback: full tunnel
+		sb.WriteString("AllowedIPs = 0.0.0.0/0, ::/0\n")
+	}
 
 	if keepalive.Valid && keepalive.Int64 > 0 {
 		sb.WriteString(fmt.Sprintf("PersistentKeepalive = %d\n", keepalive.Int64))

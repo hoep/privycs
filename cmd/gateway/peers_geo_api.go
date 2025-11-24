@@ -31,6 +31,7 @@ type GeoGraphNode struct {
 	InterfaceRole string  `json:"interface_role,omitempty"` // For interface/peer nodes
 	PeerType      string  `json:"peer_type,omitempty"`      // "client", "router"
 	IsConnected   bool    `json:"is_connected,omitempty"`   // For peer nodes
+	LatencyMs     float64 `json:"latency_ms,omitempty"`     // For peer nodes - latency in milliseconds
 	SymbolSize    int     `json:"symbolSize"`
 	Category      int     `json:"category"` // Index in categories array
 }
@@ -137,7 +138,8 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 			COALESCE(
 				NULLIF(SPLIT_PART(p.endpoint, ':', 1), ''),
 				NULLIF(p.endpoint, '')
-			) as connected_ip
+			) as connected_ip,
+			COALESCE(p.latency_ms, 0) as latency_ms
 		FROM wireguard_interfaces i
 		LEFT JOIN wireguard_peers p ON p.interface_id = i.id
 		ORDER BY i.agent_id, i.id, p.id
@@ -201,6 +203,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 			endpoint      *string
 			lastHandshake *time.Time
 			connectedIP   *string
+			latencyMs     float64
 		)
 
 		err := rows.Scan(
@@ -216,6 +219,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 			&endpoint,
 			&lastHandshake,
 			&connectedIP,
+			&latencyMs,
 		)
 		if err != nil {
 			log.Printf("[ERROR] Failed to scan row: %v", err)
@@ -325,6 +329,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 				InterfaceRole: iRole,
 				PeerType:      pType,
 				IsConnected:   isConnected,
+				LatencyMs:     latencyMs,
 				SymbolSize:    20,
 				Category:      categoryIdx,
 			})

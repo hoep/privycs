@@ -634,7 +634,9 @@
         <PeersGeoGraph
           filter="clients"
           title="Client Peers"
-          subtitle="Geographic distribution of client VPN peers"
+          subtitle="Geographic distribution of client VPN peers - Click on a peer to edit"
+          @peer-click="handleGeoMapPeerClick"
+          @interface-click="handleGeoMapInterfaceClick"
         />
       </div>
 
@@ -822,6 +824,16 @@
                         </span>
                       </button>
                     </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('latency_ms')" class="group inline-flex">
+                        Latency
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'latency_ms' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
                     <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                       Actions
                     </th>
@@ -867,6 +879,21 @@
                           {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                         </span>
                       </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div v-if="peer.latency_ms && peer.latency_ms > 0" class="flex items-center gap-1.5">
+                        <span :class="getLatencyClass(peer.latency_ms)" class="text-sm font-mono">
+                          {{ peer.latency_ms.toFixed(1) }} ms
+                        </span>
+                        <div class="w-16 h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                          <div
+                            :class="getLatencyBarClass(peer.latency_ms)"
+                            class="h-full rounded-full transition-all"
+                            :style="{ width: Math.min(100, (peer.latency_ms / 300) * 100) + '%' }"
+                          ></div>
+                        </div>
+                      </div>
+                      <span v-else class="text-sm text-gray-400 dark:text-gray-500">-</span>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
                       <button
@@ -994,7 +1021,9 @@
           <PeersGeoGraph
             filter="exitpoints"
             title="VPN Exit Points"
-            subtitle="Geographic distribution of VPN exit point peers"
+            subtitle="Geographic distribution of VPN exit point peers - Click on a peer to edit"
+            @peer-click="handleGeoMapPeerClick"
+            @interface-click="handleGeoMapInterfaceClick"
           />
         </div>
 
@@ -1018,7 +1047,9 @@
         <PeersGeoGraph
           filter="all"
           title="All VPN Peers"
-          subtitle="Geographic distribution of all VPN peers"
+          subtitle="Geographic distribution of all VPN peers - Click on a peer to edit"
+          @peer-click="handleGeoMapPeerClick"
+          @interface-click="handleGeoMapInterfaceClick"
         />
       </div>
       <!-- End Geo Tab Content -->
@@ -1799,6 +1830,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
 import { Menu, MenuButton, MenuItem, MenuItems, Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Switch, SwitchGroup, SwitchLabel } from '@headlessui/vue'
 import {
@@ -1861,6 +1893,7 @@ interface Peer {
   user_id?: string
   transfer_rx?: number
   transfer_tx?: number
+  latency_ms?: number
   provider_country_code?: string
   provider_city?: string
 }
@@ -1871,6 +1904,8 @@ interface InterfaceData {
   interface_name: string
   status: string
 }
+
+const router = useRouter()
 
 const peers = ref<Peer[]>([])
 const interfaces = ref<InterfaceData[]>([])
@@ -2249,6 +2284,21 @@ const getStatusBadge = (isConnected: boolean) => {
     : 'bg-red-500/10 text-red-600 dark:text-red-400 ring-red-500/20'
 }
 
+// Latency helper functions
+const getLatencyClass = (latency: number) => {
+  if (latency < 50) return 'text-green-600 dark:text-green-400'
+  if (latency < 100) return 'text-yellow-600 dark:text-yellow-400'
+  if (latency < 200) return 'text-orange-600 dark:text-orange-400'
+  return 'text-red-600 dark:text-red-400'
+}
+
+const getLatencyBarClass = (latency: number) => {
+  if (latency < 50) return 'bg-green-500'
+  if (latency < 100) return 'bg-yellow-500'
+  if (latency < 200) return 'bg-orange-500'
+  return 'bg-red-500'
+}
+
 // Key generation functions
 const generateKeyPair = async () => {
   try {
@@ -2343,7 +2393,10 @@ const loadPeers = async () => {
       user_id: peer.user_id || null,
       is_connected: peer.is_connected || false,
       in_config_file: peer.in_config_file !== undefined ? peer.in_config_file : true,
-      last_handshake_time: peer.last_handshake_time || null
+      last_handshake_time: peer.last_handshake_time || null,
+      latency_ms: peer.latency_ms || 0,
+      transfer_rx: peer.transfer_rx || 0,
+      transfer_tx: peer.transfer_tx || 0
     }))
 
     // Load geolocation data for peer endpoints
@@ -2850,6 +2903,71 @@ const closeModal = () => {
   selectedPeer.value = null
   formError.value = ''
   providerConfigFileName.value = ''
+}
+
+// Handle click on peer in geo map - find full peer data and open edit modal
+const handleGeoMapPeerClick = (geoNode: any, allPeersAtLocation?: any[]) => {
+  console.log('[PeersView] Geo map peer clicked:', geoNode, 'All at location:', allPeersAtLocation)
+
+  // If multiple peers at location, use the first one (could be enhanced with a selection modal)
+  const nodeToUse = geoNode
+
+  // Extract numeric ID from geo-graph ID format (e.g., "peer-3930" -> 3930)
+  let numericId: number | null = null
+  if (nodeToUse.id) {
+    if (typeof nodeToUse.id === 'string' && nodeToUse.id.startsWith('peer-')) {
+      numericId = parseInt(nodeToUse.id.replace('peer-', ''), 10)
+    } else if (typeof nodeToUse.id === 'number') {
+      numericId = nodeToUse.id
+    }
+  }
+
+  console.log('[PeersView] Extracted numeric ID:', numericId, 'from:', nodeToUse.id)
+
+  // Find the full peer data from our peers array by matching ID or name
+  const fullPeer = peers.value.find(p =>
+    p.id === numericId ||
+    p.peer_name === nodeToUse.name ||
+    (nodeToUse.interface_id && p.interface_id === nodeToUse.interface_id && p.peer_name === nodeToUse.name)
+  )
+
+  if (fullPeer) {
+    console.log('[PeersView] Found full peer data:', fullPeer)
+    openEditModal(fullPeer)
+  } else {
+    console.warn('[PeersView] Could not find full peer data for:', nodeToUse, 'numericId:', numericId)
+  }
+}
+
+// Handle click on interface in geo map - navigate to interface detail
+const handleGeoMapInterfaceClick = (geoNode: any, allInterfacesAtLocation?: any[]) => {
+  console.log('[PeersView] Geo map interface clicked:', geoNode, 'All at location:', allInterfacesAtLocation)
+
+  // Extract numeric ID from geo-graph ID format (e.g., "interface-85" -> 85)
+  let numericId: number | null = null
+  if (geoNode.id) {
+    if (typeof geoNode.id === 'string' && geoNode.id.startsWith('interface-')) {
+      numericId = parseInt(geoNode.id.replace('interface-', ''), 10)
+    } else if (typeof geoNode.id === 'number') {
+      numericId = geoNode.id
+    }
+  }
+
+  console.log('[PeersView] Extracted interface ID:', numericId, 'from:', geoNode.id)
+
+  // Find the interface from our interfaces array
+  const iface = interfaces.value.find((i: any) =>
+    i.id === numericId ||
+    i.interface_name === geoNode.name
+  )
+
+  if (iface) {
+    console.log('[PeersView] Found interface, navigating to:', iface)
+    // Navigate to the interfaces view with highlight
+    router.push({ name: 'interfaces', query: { highlight: iface.id?.toString() } })
+  } else {
+    console.warn('[PeersView] Could not find interface data for:', geoNode, 'numericId:', numericId)
+  }
 }
 
 // Config download modal functions

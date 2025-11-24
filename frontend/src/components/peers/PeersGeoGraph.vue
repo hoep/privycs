@@ -69,6 +69,9 @@ const props = defineProps({
   }
 })
 
+// Emit events for click interactions
+const emit = defineEmits(['peer-click', 'interface-click'])
+
 const containerRef = ref(null)
 const chartRef = ref(null)
 const loading = ref(true)
@@ -616,6 +619,22 @@ const renderChart = (graphData) => {
           </div>`
         }
 
+        // Show latency for peers with latency data
+        if (node.type === 'peer' && node.latency_ms && node.latency_ms > 0) {
+          const latency = node.latency_ms
+          let latencyColor = '#10b981' // green
+          if (latency >= 200) latencyColor = '#ef4444' // red
+          else if (latency >= 100) latencyColor = '#f97316' // orange
+          else if (latency >= 50) latencyColor = '#eab308' // yellow
+
+          html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 6px; display: flex; align-items: center; gap: 6px;">
+            <svg style="width: 14px; height: 14px; color: ${latencyColor};" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>Latency: <span style="font-weight: 600; color: ${latencyColor};">${latency.toFixed(1)} ms</span></span>
+          </div>`
+        }
+
         if (node.type === 'interface') {
           const role = node.interface_role || node.interface_type || 'unknown'
           html += `<div style="font-size: 11px; color: ${secondaryText}; margin-top: 4px; display: flex; align-items: center; gap: 4px;">
@@ -847,6 +866,40 @@ const renderChart = (graphData) => {
   }
 
   chart.setOption(option)
+
+  // Add click event handler for peers and interfaces
+  chart.off('click') // Remove any existing handlers
+  chart.on('click', (params) => {
+    if (params.seriesName === 'Peers') {
+      // Clicked on a peer point
+      if (params.data.peers && params.data.peers.length > 0) {
+        // Grouped peers - emit first peer or all peers
+        if (params.data.peers.length === 1) {
+          emit('peer-click', params.data.peers[0])
+        } else {
+          // Multiple peers at same location - emit all for selection
+          emit('peer-click', params.data.peers[0], params.data.peers)
+        }
+      } else if (params.data.node) {
+        // Single peer (backward compatibility)
+        emit('peer-click', params.data.node)
+      }
+    } else if (params.seriesName === 'Interfaces') {
+      // Clicked on an interface point
+      if (params.data.interfaces && params.data.interfaces.length > 0) {
+        // Grouped interfaces
+        if (params.data.interfaces.length === 1) {
+          emit('interface-click', params.data.interfaces[0])
+        } else {
+          // Multiple interfaces at same location
+          emit('interface-click', params.data.interfaces[0], params.data.interfaces)
+        }
+      } else if (params.data.node) {
+        // Single interface (backward compatibility)
+        emit('interface-click', params.data.node)
+      }
+    }
+  })
 }
 
 onMounted(async () => {

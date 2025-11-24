@@ -106,8 +106,9 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 		return
 	}
 
-	// Find or create peer with country code
-	peerID, isPeerNew, isDuplicate, err := h.findOrCreatePeer(r.Context(), interfaceID, &peer, req.CountryCode)
+	// Find or create peer with country code and interface address (tunnel IP)
+	interfaceAddress := strings.Join(iface.Address, ",")
+	peerID, isPeerNew, isDuplicate, err := h.findOrCreatePeer(r.Context(), interfaceID, &peer, req.CountryCode, interfaceAddress)
 	if err != nil {
 		logger.Error("Peer operation failed: %v", err)
 		http.Error(w, fmt.Sprintf("Peer operation failed: %v", err), http.StatusInternalServerError)
@@ -229,6 +230,7 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 	interfaceID int,
 	peer *config.PeerConfig,
 	countryCode string,
+	interfaceAddress string, // Tunnel IP from [Interface] Address (e.g., 10.72.202.193/32)
 ) (int, bool, bool, error) {
 	db := h.getDB()
 
@@ -258,6 +260,9 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 	}
 
 	// Peer not found, create new
+	// For VPN provider peers:
+	// - wg_interface_ip = tunnel address from [Interface] Address (e.g., 10.72.202.193/32) -> becomes config Address
+	// - allowed_ips = routing rules from [Peer] AllowedIPs (e.g., 0.0.0.0/0,::/0) -> becomes config AllowedIPs
 	allowedIPs := strings.Join(peer.AllowedIPs, ",")
 	if allowedIPs == "" {
 		allowedIPs = "0.0.0.0/0,::/0"
@@ -270,13 +275,13 @@ func (h *OverlayInterfaceImportHandler) findOrCreatePeer(
 	err = db.QueryRowContext(ctx, `
 		INSERT INTO wireguard_peers (
 			interface_id, public_key, peer_name, endpoint,
-			allowed_ips, persistent_keepalive, is_active,
+			wg_interface_ip, allowed_ips, persistent_keepalive, is_active,
 			peer_type, in_config_file, country_code
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, true, 'overlay', true, $7
+			$1, $2, $3, $4, $5, $6, $7, true, 'overlay', true, $8
 		) RETURNING id
 	`, interfaceID, peer.PublicKey, peerName, peer.Endpoint,
-		allowedIPs, peer.PersistentKeepalive, countryCode).Scan(&peerID)
+		interfaceAddress, allowedIPs, peer.PersistentKeepalive, countryCode).Scan(&peerID)
 
 	if err != nil {
 		return 0, false, false, fmt.Errorf("create peer failed: %w", err)

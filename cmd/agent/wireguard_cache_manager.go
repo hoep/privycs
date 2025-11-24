@@ -284,10 +284,30 @@ func (c *WSMetricsCollector) createInterfaceMetricFromCache(iface WireGuardInter
 			// Launch parallel latency collection for active peers
 			if peer.AllowedIPs != "" && peer.AllowedIPs != "(none)" {
 				activeCount++
-				go func(idx int, allowedIPs, endpoint string) {
-					latency := c.collectPeerLatencyWithEndpoint(allowedIPs, endpoint)
-					latencyChan <- latencyResult{index: idx, latency: latency}
-				}(i, peer.AllowedIPs, peer.PeerEndpoint)
+				// Check if this is a namespace interface (format: IF@ns-NAME)
+				if strings.Contains(iface.Name, "@ns-") {
+					// For namespace interfaces (VPN exit points), ping from inside the namespace
+					parts := strings.SplitN(iface.Name, "@", 2)
+					if len(parts) == 2 {
+						nsName := parts[1] // e.g., "ns-AT-VIE-001"
+						go func(idx int, namespace string) {
+							latency := c.collectNamespaceLatency(namespace)
+							latencyChan <- latencyResult{index: idx, latency: latency}
+						}(i, nsName)
+					} else {
+						// Fallback to endpoint ping
+						go func(idx int, allowedIPs, endpoint string) {
+							latency := c.collectPeerLatencyWithEndpoint(allowedIPs, endpoint)
+							latencyChan <- latencyResult{index: idx, latency: latency}
+						}(i, peer.AllowedIPs, peer.PeerEndpoint)
+					}
+				} else {
+					// For regular peers, ping the endpoint
+					go func(idx int, allowedIPs, endpoint string) {
+						latency := c.collectPeerLatencyWithEndpoint(allowedIPs, endpoint)
+						latencyChan <- latencyResult{index: idx, latency: latency}
+					}(i, peer.AllowedIPs, peer.PeerEndpoint)
+				}
 			}
 		} else {
 			peer.Status = "inactive"

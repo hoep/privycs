@@ -267,36 +267,70 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		RETURNING id
 	`
 
-	// Build final allowed_ips list without duplicates
-	// Peers have NO wg_interface_ip - only allowed_ips!
-	finalAllowedIPs := []string{}
-	if req.WgInterfaceIP != "" {
-		finalAllowedIPs = append(finalAllowedIPs, req.WgInterfaceIP)
-	}
-	if req.WgInterfaceIPv6 != "" {
-		finalAllowedIPs = append(finalAllowedIPs, req.WgInterfaceIPv6)
-	}
+	// Check if this is an overlay_providers interface (VPN exit point)
+	var interfaceRole sql.NullString
+	_ = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
+	isVPNProvider := interfaceRole.Valid && interfaceRole.String == "overlay_providers"
 
-	// Add other allowed IPs (networks, etc.) but skip duplicates
-	for _, ip := range allowedIPs {
-		isDuplicate := false
-		if req.WgInterfaceIP != "" && ip == req.WgInterfaceIP {
-			isDuplicate = true
-		}
-		if req.WgInterfaceIPv6 != "" && ip == req.WgInterfaceIPv6 {
-			isDuplicate = true
-		}
-		if !isDuplicate {
-			finalAllowedIPs = append(finalAllowedIPs, ip)
-		}
-	}
-
-	allowedIPsStr := strings.Join(finalAllowedIPs, ",")
-
-	// Peers do NOT have wg_interface_ip - set to NULL
-	// All peer IPs are stored in allowed_ips
+	var allowedIPsStr string
 	var wgInterfaceIP interface{}
-	wgInterfaceIP = nil
+
+	if isVPNProvider {
+		// VPN Provider peers:
+		// - wg_interface_ip = tunnel address from Mullvad (e.g., 10.72.202.193/32) -> becomes [Interface] Address
+		// - allowed_ips = 0.0.0.0/0,::/0 -> becomes [Peer] AllowedIPs (route all traffic)
+		allowedIPsStr = "0.0.0.0/0,::/0"
+
+		// Build the tunnel address from WgInterfaceIP and WgInterfaceIPv6
+		tunnelAddrs := []string{}
+		if req.WgInterfaceIP != "" {
+			tunnelAddrs = append(tunnelAddrs, req.WgInterfaceIP)
+		}
+		if req.WgInterfaceIPv6 != "" {
+			tunnelAddrs = append(tunnelAddrs, req.WgInterfaceIPv6)
+		}
+		if len(tunnelAddrs) > 0 {
+			wgInterfaceIP = strings.Join(tunnelAddrs, ",")
+		} else {
+			// Fallback: copy tunnel IP from existing peer in same interface (all VPN provider peers share same tunnel IP)
+			var existingTunnelIP sql.NullString
+			_ = g.dbManager.GetDB().QueryRowContext(ctx,
+				`SELECT wg_interface_ip FROM wireguard_peers WHERE interface_id = $1 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != '' LIMIT 1`,
+				interfaceID).Scan(&existingTunnelIP)
+			if existingTunnelIP.Valid && existingTunnelIP.String != "" {
+				wgInterfaceIP = existingTunnelIP.String
+			} else {
+				wgInterfaceIP = nil
+			}
+		}
+	} else {
+		// Regular peers: allowed_ips = peer's VPN IP addresses
+		// wg_interface_ip = NULL (peers don't have their own interface address)
+		wgInterfaceIP = nil
+
+		finalAllowedIPs := []string{}
+		if req.WgInterfaceIP != "" {
+			finalAllowedIPs = append(finalAllowedIPs, req.WgInterfaceIP)
+		}
+		if req.WgInterfaceIPv6 != "" {
+			finalAllowedIPs = append(finalAllowedIPs, req.WgInterfaceIPv6)
+		}
+
+		// Add other allowed IPs (networks, etc.) but skip duplicates
+		for _, ip := range allowedIPs {
+			isDuplicate := false
+			if req.WgInterfaceIP != "" && ip == req.WgInterfaceIP {
+				isDuplicate = true
+			}
+			if req.WgInterfaceIPv6 != "" && ip == req.WgInterfaceIPv6 {
+				isDuplicate = true
+			}
+			if !isDuplicate {
+				finalAllowedIPs = append(finalAllowedIPs, ip)
+			}
+		}
+		allowedIPsStr = strings.Join(finalAllowedIPs, ",")
+	}
 
 	// Handle user_id - use NULL if not provided or empty string
 	var userIDValue interface{}

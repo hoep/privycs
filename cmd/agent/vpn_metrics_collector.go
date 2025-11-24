@@ -11,22 +11,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hoep/privycs/pkg/logger"
 	"github.com/hoep/privycs/pkg/security"
 )
 
 // VPNMetricsCollector collects comprehensive VPN metrics
 type VPNMetricsCollector struct {
-	confPath        string // /etc/wireguard/
-	lastConfModTime map[string]time.Time
-	cachedSubnetGWs map[string]string // subnet -> gateway IP
+	confPath           string // /etc/wireguard/
+	lastConfModTime    map[string]time.Time
+	cachedSubnetGWs    map[string]string  // subnet -> gateway IP
+	namespaceLatencies map[string]float64 // namespace -> latency_ms
 }
 
 // NewVPNMetricsCollector creates a new VPN metrics collector
 func NewVPNMetricsCollector() *VPNMetricsCollector {
 	return &VPNMetricsCollector{
-		confPath:        "/etc/wireguard/",
-		lastConfModTime: make(map[string]time.Time),
-		cachedSubnetGWs: make(map[string]string),
+		confPath:           "/etc/wireguard/",
+		lastConfModTime:    make(map[string]time.Time),
+		cachedSubnetGWs:    make(map[string]string),
+		namespaceLatencies: make(map[string]float64),
 	}
 }
 
@@ -59,6 +62,9 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 		// Append namespace output to main output
 		output = output + "\n" + nsInterfaces
 	}
+
+	// Collect latency measurements for all namespaces (runs in parallel)
+	v.collectNamespaceLatencies()
 
 	// Parse the output
 	currentInterface := ""
@@ -174,7 +180,21 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 		totalLatency := float64(0)
 		latencyCount := 0
 
-		for _, peer := range peers {
+		// Check if this is a namespace interface (format: AT-VIE-001@ns-AT-VIE-001)
+		ifaceName, _ := iface["name"].(string)
+		var nsLatency float64
+		if strings.Contains(ifaceName, "@ns-") {
+			// Extract namespace name from interface name
+			parts := strings.SplitN(ifaceName, "@", 2)
+			if len(parts) == 2 {
+				nsName := parts[1] // e.g., "ns-AT-VIE-001"
+				if lat, ok := v.namespaceLatencies[nsName]; ok {
+					nsLatency = lat
+				}
+			}
+		}
+
+		for j, peer := range peers {
 			if active, ok := peer["is_active"].(bool); ok && active {
 				activePeers++
 			}
@@ -183,6 +203,11 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 			}
 			if tx, ok := peer["tx_bytes"].(int64); ok {
 				totalTX += tx
+			}
+			// For namespace interfaces, inject the namespace latency into each peer
+			if nsLatency > 0 {
+				peers[j]["latency_ms"] = nsLatency
+				logger.Debug("[VPNMetricsCollector] Injected latency %.2f ms into peer on interface %s", nsLatency, ifaceName)
 			}
 			if lat, ok := peer["latency_ms"].(float64); ok {
 				totalLatency += lat
@@ -468,6 +493,91 @@ func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
 	}
 
 	return 0
+}
+
+// pingNamespace pings 1.1.1.1 from inside a network namespace to measure VPN tunnel latency
+func (v *VPNMetricsCollector) pingNamespace(namespace string) float64 {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	// Ping 1.1.1.1 through the VPN tunnel inside the namespace
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "1.1.1.1")
+	output, err := cmd.Output()
+	if err != nil {
+		return 0
+	}
+
+	// Parse ping output for latency
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "time=") {
+			parts := strings.Split(line, "time=")
+			if len(parts) > 1 {
+				timeStr := strings.Split(parts[1], " ")[0]
+				var latency float64
+				_, _ = fmt.Sscanf(timeStr, "%f", &latency)
+				return latency
+			}
+		}
+	}
+
+	return 0
+}
+
+// collectNamespaceLatencies collects latency measurements for all overlay peer namespaces
+// This runs pings in parallel to minimize collection time
+func (v *VPNMetricsCollector) collectNamespaceLatencies() {
+	// Get list of network namespaces
+	nsOutput, err := runCommand("sudo", "ip", "netns", "list")
+	if err != nil || strings.TrimSpace(nsOutput) == "" {
+		logger.Debug("[VPNMetricsCollector] No namespaces found or error: %v", err)
+		return
+	}
+	logger.Debug("[VPNMetricsCollector] Found namespaces output: %d bytes", len(nsOutput))
+
+	// Parse namespaces
+	lines := strings.Split(nsOutput, "\n")
+	var namespaces []string
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		nsName := strings.Fields(line)[0]
+		if strings.HasPrefix(nsName, "ns-") {
+			namespaces = append(namespaces, nsName)
+		}
+	}
+
+	// Collect latencies in parallel (max 10 concurrent)
+	type latencyResult struct {
+		namespace string
+		latency   float64
+	}
+	results := make(chan latencyResult, len(namespaces))
+
+	// Use semaphore to limit concurrency
+	sem := make(chan struct{}, 10)
+
+	for _, ns := range namespaces {
+		go func(namespace string) {
+			sem <- struct{}{}        // acquire
+			defer func() { <-sem }() // release
+
+			latency := v.pingNamespace(namespace)
+			results <- latencyResult{namespace: namespace, latency: latency}
+		}(ns)
+	}
+
+	// Collect results
+	for i := 0; i < len(namespaces); i++ {
+		result := <-results
+		if result.latency > 0 {
+			v.namespaceLatencies[result.namespace] = result.latency
+			logger.Debug("[VPNMetricsCollector] Namespace %s latency: %.2f ms", result.namespace, result.latency)
+		}
+	}
+	logger.Debug("[VPNMetricsCollector] Collected latencies for %d namespaces", len(v.namespaceLatencies))
 }
 
 // parseBytes converts byte string to int64

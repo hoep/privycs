@@ -32,18 +32,9 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 			COALESCE(i.autostart, false) as autostart,
 			COALESCE(i.systemd_enabled, false) as systemd_enabled,
 			COUNT(p.id) as peer_count,
-			COUNT(CASE WHEN tm.is_connected = true THEN 1 END) as connected_peers
+			COUNT(CASE WHEN p.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
 		LEFT JOIN wireguard_peers p ON i.id = p.interface_id
-		LEFT JOIN LATERAL (
-			SELECT is_connected
-			FROM peer_traffic_metrics ptm
-			WHERE ptm.agent_id = i.agent_id
-			  AND ptm.interface_name = i.interface_name
-			  AND ptm.peer_public_key = p.public_key
-			ORDER BY ptm.timestamp DESC
-			LIMIT 1
-		) tm ON true
 	`
 
 	conditions := []string{}
