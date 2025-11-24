@@ -500,6 +500,14 @@
                       <ArrowDownTrayIcon class="h-4 w-4" />
                     </button>
                     <button
+                      v-if="isOverlayClientInterface(peer.interface_id)"
+                      @click="openRoutingConfig(peer)"
+                      class="inline-flex items-center text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                      title="Configure VPN exit routing"
+                    >
+                      <GlobeAltIcon class="h-4 w-4" />
+                    </button>
+                    <button
                       @click="openEditModal(peer)"
                       class="inline-flex items-center text-purple-600 hover:text-purple-900 dark:text-purple-400 dark:hover:text-purple-300 transition-colors"
                       title="Edit peer"
@@ -1812,6 +1820,17 @@
     @close="closeConfigDownloadModal"
   />
 
+  <!-- Peer Routing Config Modal -->
+  <PeerRoutingConfig
+    v-if="selectedPeerForRouting"
+    :is-open="routingConfigModalOpen"
+    :peer="selectedPeerForRouting"
+    :provider-interface-id="overlayProviderInterfaceId"
+    :server-interface-id="selectedPeerForRouting?.interface_id"
+    @close="closeRoutingConfig"
+    @saved="handleRoutingConfigSaved"
+  />
+
   <!-- Geolocation Tooltip -->
   <GeolocationTooltip
     :geo-data="tooltipGeoData"
@@ -1870,6 +1889,7 @@ import PeerBulkActions from '@/components/peers/PeerBulkActions.vue'
 import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
+import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { listTemplatesByInterface, listPeerTemplates } from '@/services/peerTemplatesApi'
 
@@ -1956,6 +1976,11 @@ const selectedPeerForConfig = ref<Peer | null>(null)
 const deleteConfirmOpen = ref(false)
 const peerToDelete = ref<Peer | null>(null)
 const deleting = ref(false)
+
+// Routing config modal state
+const routingConfigModalOpen = ref(false)
+const selectedPeerForRouting = ref<Peer | null>(null)
+const overlayProviderInterfaceId = ref<number | null>(null)
 
 // Form data
 const formData = ref({
@@ -2981,6 +3006,31 @@ const openConfigDownloadModal = (peer: Peer) => {
 const closeConfigDownloadModal = () => {
   configDownloadModalOpen.value = false
   selectedPeerForConfig.value = null
+}
+
+// Routing config modal functions
+const openRoutingConfig = (peer: Peer) => {
+  selectedPeerForRouting.value = peer
+  // Find the overlay_providers interface ID
+  const providerInterface = interfaces.value.find(i => i.interface_role === 'overlay_providers')
+  overlayProviderInterfaceId.value = providerInterface?.id || null
+  routingConfigModalOpen.value = true
+}
+
+const closeRoutingConfig = () => {
+  routingConfigModalOpen.value = false
+  selectedPeerForRouting.value = null
+}
+
+const handleRoutingConfigSaved = (data: { peerId: number; policy: string }) => {
+  console.log('Routing config saved:', data)
+  // Optionally refresh peer data or show a notification
+}
+
+// Check if interface is overlay_clients type (for routing config button visibility)
+const isOverlayClientInterface = (interfaceId: number): boolean => {
+  const iface = interfaces.value.find(i => i.id === interfaceId)
+  return iface?.interface_role === 'overlay_clients'
 }
 
 const incrementKeepalive = () => {

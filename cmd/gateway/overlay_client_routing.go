@@ -1,0 +1,692 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"net"
+	"strings"
+	"sync"
+	"time"
+)
+
+// OverlayClientRoutingManager handles routing decisions for overlay clients
+type OverlayClientRoutingManager struct {
+	getDB            func() *sql.DB
+	gateway          *Gateway
+	geoIP            *GeoIPLookup
+	roundRobinMutex  sync.Mutex
+	roundRobinTimers map[int]*time.Timer // peerID -> rotation timer
+}
+
+// RoutingPolicy represents the available routing policies
+type RoutingPolicy string
+
+const (
+	RoutingPolicyManual       RoutingPolicy = "manual"
+	RoutingPolicyGeo          RoutingPolicy = "geo"
+	RoutingPolicyLowestLatency RoutingPolicy = "lowest_latency"
+	RoutingPolicyRoundRobin   RoutingPolicy = "round_robin"
+)
+
+// ExitSelection represents a selected VPN exit for a client
+type ExitSelection struct {
+	ExitPeerID       int     `json:"exit_peer_id"`
+	ExitPeerName     string  `json:"exit_peer_name"`
+	ExitCountryCode  string  `json:"exit_country_code"`
+	ExitCity         string  `json:"exit_city"`
+	ExitLatencyMs    float64 `json:"exit_latency_ms"`
+	TotalLatencyMs   float64 `json:"total_latency_ms"`
+	SelectionReason  string  `json:"selection_reason"`
+	Region           string  `json:"region,omitempty"`
+}
+
+// BypassNetwork represents a network that bypasses VPN routing
+type BypassNetwork struct {
+	ID          int    `json:"id"`
+	Network     string `json:"network"`
+	Description string `json:"description"`
+	Enabled     bool   `json:"enabled"`
+	Priority    int    `json:"priority"`
+}
+
+// NewOverlayClientRoutingManager creates a new routing manager
+func NewOverlayClientRoutingManager(gateway *Gateway) *OverlayClientRoutingManager {
+	return &OverlayClientRoutingManager{
+		getDB:            func() *sql.DB { return gateway.dbManager.GetDB() },
+		gateway:          gateway,
+		geoIP:            NewGeoIPLookup(),
+		roundRobinTimers: make(map[int]*time.Timer),
+	}
+}
+
+// SelectExitForPeer selects the best VPN exit based on the routing policy
+func (m *OverlayClientRoutingManager) SelectExitForPeer(
+	ctx context.Context,
+	clientPeerID int,
+	policy RoutingPolicy,
+	providerInterfaceID int,
+) (*ExitSelection, error) {
+	switch policy {
+	case RoutingPolicyManual:
+		return m.selectManualExit(ctx, clientPeerID)
+
+	case RoutingPolicyGeo:
+		return m.selectGeoExit(ctx, clientPeerID, providerInterfaceID)
+
+	case RoutingPolicyLowestLatency:
+		return m.selectLowestLatencyExit(ctx, clientPeerID, providerInterfaceID)
+
+	case RoutingPolicyRoundRobin:
+		return m.selectRoundRobinExit(ctx, clientPeerID, providerInterfaceID)
+
+	default:
+		return nil, fmt.Errorf("unknown routing policy: %s", policy)
+	}
+}
+
+// selectManualExit returns the manually assigned exit for a peer
+func (m *OverlayClientRoutingManager) selectManualExit(ctx context.Context, clientPeerID int) (*ExitSelection, error) {
+	db := m.getDB()
+
+	var exitPeerID int
+	var exitPeerName, exitCountryCode, exitCity sql.NullString
+	var exitLatencyMs sql.NullFloat64
+
+	err := db.QueryRowContext(ctx, `
+		SELECT
+			prr.routing_provider_peer_id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers p ON prr.routing_provider_peer_id = p.id
+		WHERE prr.peer_id = $1 AND prr.enabled = true
+		LIMIT 1
+	`, clientPeerID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("no manual exit assigned for peer %d", clientPeerID)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get manual exit: %w", err)
+	}
+
+	return &ExitSelection{
+		ExitPeerID:      exitPeerID,
+		ExitPeerName:    exitPeerName.String,
+		ExitCountryCode: exitCountryCode.String,
+		ExitCity:        exitCity.String,
+		ExitLatencyMs:   exitLatencyMs.Float64,
+		SelectionReason: "manual assignment",
+	}, nil
+}
+
+// selectGeoExit selects exit based on client's geographic location
+func (m *OverlayClientRoutingManager) selectGeoExit(
+	ctx context.Context,
+	clientPeerID int,
+	providerInterfaceID int,
+) (*ExitSelection, error) {
+	db := m.getDB()
+
+	// Get client's last seen IP and country
+	var lastSeenIP sql.NullString
+	var clientCountry sql.NullString
+	err := db.QueryRowContext(ctx, `
+		SELECT last_seen_ip, client_country_code
+		FROM wireguard_peers
+		WHERE id = $1
+	`, clientPeerID).Scan(&lastSeenIP, &clientCountry)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to get client info: %w", err)
+	}
+
+	// Determine client country
+	country := clientCountry.String
+	if country == "" && lastSeenIP.Valid && lastSeenIP.String != "" {
+		// Lookup country from IP
+		geoInfo := m.geoIP.Lookup(lastSeenIP.String)
+		if geoInfo != nil {
+			country = geoInfo.CountryCode
+			// Update client's geo info in DB
+			_, _ = db.ExecContext(ctx, `
+				UPDATE wireguard_peers
+				SET client_country_code = $1, client_city = $2,
+				    client_latitude = $3, client_longitude = $4
+				WHERE id = $5
+			`, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude, clientPeerID)
+		}
+	}
+
+	// Try to find exit in same country
+	if country != "" {
+		exit, err := m.findExitByCountry(ctx, providerInterfaceID, country)
+		if err == nil && exit != nil {
+			exit.SelectionReason = fmt.Sprintf("geo match: client in %s", country)
+			return exit, nil
+		}
+	}
+
+	// Fallback to lowest latency
+	exit, err := m.findLowestLatencyExitFromDB(ctx, providerInterfaceID)
+	if err != nil {
+		return nil, err
+	}
+	exit.SelectionReason = fmt.Sprintf("geo fallback: no exit in %s, using lowest latency", country)
+	return exit, nil
+}
+
+// selectLowestLatencyExit selects exit with lowest total latency (client RTT + exit latency)
+func (m *OverlayClientRoutingManager) selectLowestLatencyExit(
+	ctx context.Context,
+	clientPeerID int,
+	providerInterfaceID int,
+) (*ExitSelection, error) {
+	db := m.getDB()
+
+	// Get client RTT
+	var clientRTT sql.NullFloat64
+	_ = db.QueryRowContext(ctx, `
+		SELECT client_rtt_ms FROM wireguard_peers WHERE id = $1
+	`, clientPeerID).Scan(&clientRTT)
+
+	clientLatency := clientRTT.Float64 // 0 if not measured
+
+	// Find exit with lowest total latency
+	var exitPeerID int
+	var exitPeerName, exitCountryCode, exitCity sql.NullString
+	var exitLatencyMs sql.NullFloat64
+
+	err := db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND i.interface_role = 'overlay_providers'
+		  AND p.is_connected = true
+		  AND p.health_status IN ('healthy', 'unknown')
+		  AND p.latency_ms IS NOT NULL
+		ORDER BY p.latency_ms ASC
+		LIMIT 1
+	`, providerInterfaceID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("no healthy connected exits available")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to find lowest latency exit: %w", err)
+	}
+
+	totalLatency := clientLatency + exitLatencyMs.Float64
+
+	return &ExitSelection{
+		ExitPeerID:      exitPeerID,
+		ExitPeerName:    exitPeerName.String,
+		ExitCountryCode: exitCountryCode.String,
+		ExitCity:        exitCity.String,
+		ExitLatencyMs:   exitLatencyMs.Float64,
+		TotalLatencyMs:  totalLatency,
+		SelectionReason: fmt.Sprintf("lowest latency: %.1fms (client: %.1fms + exit: %.1fms)",
+			totalLatency, clientLatency, exitLatencyMs.Float64),
+	}, nil
+}
+
+// selectRoundRobinExit selects the next exit in the rotation for the region
+func (m *OverlayClientRoutingManager) selectRoundRobinExit(
+	ctx context.Context,
+	clientPeerID int,
+	providerInterfaceID int,
+) (*ExitSelection, error) {
+	db := m.getDB()
+
+	// Get round robin config for this peer
+	var region sql.NullString
+	var intervalSeconds sql.NullInt64
+	var currentIndex sql.NullInt64
+	var lastRotation sql.NullTime
+	var routingRuleID int
+
+	err := db.QueryRowContext(ctx, `
+		SELECT id, round_robin_region, round_robin_interval_seconds,
+		       round_robin_current_index, round_robin_last_rotation
+		FROM peer_routing_rules
+		WHERE peer_id = $1 AND enabled = true
+		LIMIT 1
+	`, clientPeerID).Scan(&routingRuleID, &region, &intervalSeconds, &currentIndex, &lastRotation)
+
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("no round robin config for peer %d", clientPeerID)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get round robin config: %w", err)
+	}
+
+	regionCode := region.String
+	if regionCode == "" {
+		regionCode = "europe" // Default
+	}
+
+	interval := time.Duration(intervalSeconds.Int64) * time.Second
+	if interval == 0 {
+		interval = 5 * time.Minute // Default 5 minutes
+	}
+
+	// Check if rotation is needed
+	needsRotation := !lastRotation.Valid || time.Since(lastRotation.Time) >= interval
+	index := int(currentIndex.Int64)
+
+	// Get exits in this region
+	exits, err := m.getExitsInRegion(ctx, providerInterfaceID, regionCode)
+	if err != nil || len(exits) == 0 {
+		return nil, fmt.Errorf("no exits in region %s: %w", regionCode, err)
+	}
+
+	if needsRotation {
+		index = (index + 1) % len(exits)
+		// Update rotation state
+		_, _ = db.ExecContext(ctx, `
+			UPDATE peer_routing_rules
+			SET round_robin_current_index = $1, round_robin_last_rotation = NOW()
+			WHERE id = $2
+		`, index, routingRuleID)
+	}
+
+	selectedExit := exits[index]
+	selectedExit.SelectionReason = fmt.Sprintf("round robin: %s region, index %d/%d", regionCode, index+1, len(exits))
+	selectedExit.Region = regionCode
+
+	return selectedExit, nil
+}
+
+// findExitByCountry finds a healthy exit in the specified country
+func (m *OverlayClientRoutingManager) findExitByCountry(
+	ctx context.Context,
+	providerInterfaceID int,
+	countryCode string,
+) (*ExitSelection, error) {
+	db := m.getDB()
+
+	var exitPeerID int
+	var exitPeerName, exitCity sql.NullString
+	var exitLatencyMs sql.NullFloat64
+
+	err := db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND COALESCE(p.provider_country_code, p.country_code) = $2
+		  AND p.is_connected = true
+		  AND p.health_status IN ('healthy', 'unknown')
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, providerInterfaceID, countryCode).Scan(&exitPeerID, &exitPeerName, &exitCity, &exitLatencyMs)
+
+	if err == sql.ErrNoRows {
+		return nil, nil // No exit in this country
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &ExitSelection{
+		ExitPeerID:      exitPeerID,
+		ExitPeerName:    exitPeerName.String,
+		ExitCountryCode: countryCode,
+		ExitCity:        exitCity.String,
+		ExitLatencyMs:   exitLatencyMs.Float64,
+	}, nil
+}
+
+// findLowestLatencyExitFromDB finds the exit with lowest latency
+func (m *OverlayClientRoutingManager) findLowestLatencyExitFromDB(
+	ctx context.Context,
+	providerInterfaceID int,
+) (*ExitSelection, error) {
+	db := m.getDB()
+
+	var exitPeerID int
+	var exitPeerName, exitCountryCode, exitCity sql.NullString
+	var exitLatencyMs sql.NullFloat64
+
+	err := db.QueryRowContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.id = $1
+		  AND p.is_connected = true
+		  AND p.health_status IN ('healthy', 'unknown')
+		ORDER BY p.latency_ms ASC NULLS LAST
+		LIMIT 1
+	`, providerInterfaceID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &ExitSelection{
+		ExitPeerID:      exitPeerID,
+		ExitPeerName:    exitPeerName.String,
+		ExitCountryCode: exitCountryCode.String,
+		ExitCity:        exitCity.String,
+		ExitLatencyMs:   exitLatencyMs.Float64,
+	}, nil
+}
+
+// getExitsInRegion returns all healthy exits in a region
+func (m *OverlayClientRoutingManager) getExitsInRegion(
+	ctx context.Context,
+	providerInterfaceID int,
+	regionCode string,
+) ([]*ExitSelection, error) {
+	db := m.getDB()
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		WHERE i.id = $1
+		  AND r.region_code = $2
+		  AND p.is_connected = true
+		  AND p.health_status IN ('healthy', 'unknown')
+		ORDER BY p.latency_ms ASC NULLS LAST
+	`, providerInterfaceID, regionCode)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var exits []*ExitSelection
+	for rows.Next() {
+		var exitPeerID int
+		var exitPeerName, exitCountryCode, exitCity sql.NullString
+		var exitLatencyMs sql.NullFloat64
+
+		if err := rows.Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs); err != nil {
+			continue
+		}
+
+		exits = append(exits, &ExitSelection{
+			ExitPeerID:      exitPeerID,
+			ExitPeerName:    exitPeerName.String,
+			ExitCountryCode: exitCountryCode.String,
+			ExitCity:        exitCity.String,
+			ExitLatencyMs:   exitLatencyMs.Float64,
+		})
+	}
+
+	return exits, nil
+}
+
+// GetBypassNetworks returns all bypass networks for an interface
+func (m *OverlayClientRoutingManager) GetBypassNetworks(
+	ctx context.Context,
+	interfaceID int,
+) ([]BypassNetwork, error) {
+	db := m.getDB()
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT id, network::text, description, enabled, priority
+		FROM overlay_bypass_networks
+		WHERE interface_id = $1
+		ORDER BY priority ASC, network ASC
+	`, interfaceID)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var networks []BypassNetwork
+	for rows.Next() {
+		var n BypassNetwork
+		var desc sql.NullString
+		if err := rows.Scan(&n.ID, &n.Network, &desc, &n.Enabled, &n.Priority); err != nil {
+			continue
+		}
+		n.Description = desc.String
+		networks = append(networks, n)
+	}
+
+	return networks, nil
+}
+
+// AddBypassNetwork adds a new bypass network
+func (m *OverlayClientRoutingManager) AddBypassNetwork(
+	ctx context.Context,
+	interfaceID int,
+	network string,
+	description string,
+	priority int,
+) (int, error) {
+	// Validate CIDR
+	_, _, err := net.ParseCIDR(network)
+	if err != nil {
+		return 0, fmt.Errorf("invalid CIDR: %w", err)
+	}
+
+	db := m.getDB()
+
+	var id int
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO overlay_bypass_networks (interface_id, network, description, priority)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id
+	`, interfaceID, network, description, priority).Scan(&id)
+
+	if err != nil {
+		if strings.Contains(err.Error(), "duplicate") {
+			return 0, fmt.Errorf("network %s already exists for this interface", network)
+		}
+		return 0, err
+	}
+
+	return id, nil
+}
+
+// DeleteBypassNetwork removes a bypass network
+func (m *OverlayClientRoutingManager) DeleteBypassNetwork(ctx context.Context, networkID int) error {
+	db := m.getDB()
+	_, err := db.ExecContext(ctx, `DELETE FROM overlay_bypass_networks WHERE id = $1`, networkID)
+	return err
+}
+
+// UpdateClientGeoInfo updates the client's geographic information based on their IP
+func (m *OverlayClientRoutingManager) UpdateClientGeoInfo(ctx context.Context, peerID int, clientIP string) error {
+	geoInfo := m.geoIP.Lookup(clientIP)
+	if geoInfo == nil {
+		return nil // No geo info available
+	}
+
+	db := m.getDB()
+	_, err := db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET last_seen_ip = $1,
+		    client_country_code = $2,
+		    client_city = $3,
+		    client_latitude = $4,
+		    client_longitude = $5
+		WHERE id = $6
+	`, clientIP, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude, peerID)
+
+	return err
+}
+
+// UpdateClientRTT updates the client's measured round-trip time
+func (m *OverlayClientRoutingManager) UpdateClientRTT(ctx context.Context, peerID int, rttMs float64) error {
+	db := m.getDB()
+	_, err := db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET client_rtt_ms = $1 WHERE id = $2
+	`, rttMs, peerID)
+	return err
+}
+
+// SetManualExit manually assigns an exit to a peer
+func (m *OverlayClientRoutingManager) SetManualExit(
+	ctx context.Context,
+	clientPeerID int,
+	exitPeerID int,
+	serverInterfaceID int,
+) error {
+	db := m.getDB()
+
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled)
+		VALUES ($1, $2, $3, 'manual', true)
+		ON CONFLICT ON CONSTRAINT idx_peer_routing_rules_unique_peer
+		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = 'manual', updated_at = NOW()
+	`, serverInterfaceID, clientPeerID, exitPeerID)
+
+	return err
+}
+
+// SetRoundRobinConfig configures round robin routing for a peer
+func (m *OverlayClientRoutingManager) SetRoundRobinConfig(
+	ctx context.Context,
+	clientPeerID int,
+	serverInterfaceID int,
+	region string,
+	intervalSeconds int,
+) error {
+	db := m.getDB()
+
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO peer_routing_rules (
+			server_interface_id, peer_id, routing_policy,
+			round_robin_region, round_robin_interval_seconds, enabled
+		)
+		VALUES ($1, $2, 'round_robin', $3, $4, true)
+		ON CONFLICT ON CONSTRAINT idx_peer_routing_rules_unique_peer
+		DO UPDATE SET
+			routing_policy = 'round_robin',
+			round_robin_region = $3,
+			round_robin_interval_seconds = $4,
+			round_robin_current_index = 0,
+			round_robin_last_rotation = NULL,
+			updated_at = NOW()
+	`, serverInterfaceID, clientPeerID, region, intervalSeconds)
+
+	return err
+}
+
+// GetAvailableExits returns all available VPN exits for selection
+func (m *OverlayClientRoutingManager) GetAvailableExits(
+	ctx context.Context,
+	providerInterfaceID int,
+) ([]*ExitSelection, error) {
+	db := m.getDB()
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms,
+			r.region_code
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		LEFT JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		WHERE i.id = $1
+		  AND p.is_connected = true
+		  AND p.health_status IN ('healthy', 'unknown')
+		ORDER BY r.region_code, p.latency_ms ASC NULLS LAST
+	`, providerInterfaceID)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var exits []*ExitSelection
+	for rows.Next() {
+		var exitPeerID int
+		var exitPeerName, exitCountryCode, exitCity, region sql.NullString
+		var exitLatencyMs sql.NullFloat64
+
+		if err := rows.Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs, &region); err != nil {
+			continue
+		}
+
+		exits = append(exits, &ExitSelection{
+			ExitPeerID:      exitPeerID,
+			ExitPeerName:    exitPeerName.String,
+			ExitCountryCode: exitCountryCode.String,
+			ExitCity:        exitCity.String,
+			ExitLatencyMs:   exitLatencyMs.Float64,
+			Region:          region.String,
+		})
+	}
+
+	return exits, nil
+}
+
+// GetAvailableRegions returns all available regions with exit counts
+func (m *OverlayClientRoutingManager) GetAvailableRegions(
+	ctx context.Context,
+	providerInterfaceID int,
+) ([]map[string]interface{}, error) {
+	db := m.getDB()
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			r.region_code,
+			r.region_name,
+			COUNT(p.id) as exit_count
+		FROM overlay_exit_regions r
+		LEFT JOIN wireguard_peers p ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+		LEFT JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE (i.id = $1 OR i.id IS NULL)
+		  AND (p.is_connected = true OR p.id IS NULL)
+		  AND (p.health_status IN ('healthy', 'unknown') OR p.id IS NULL)
+		GROUP BY r.region_code, r.region_name
+		ORDER BY r.region_name
+	`, providerInterfaceID)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var regions []map[string]interface{}
+	for rows.Next() {
+		var regionCode, regionName string
+		var exitCount int
+
+		if err := rows.Scan(&regionCode, &regionName, &exitCount); err != nil {
+			continue
+		}
+
+		regions = append(regions, map[string]interface{}{
+			"region_code": regionCode,
+			"region_name": regionName,
+			"exit_count":  exitCount,
+		})
+	}
+
+	return regions, nil
+}

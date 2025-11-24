@@ -22,6 +22,7 @@ import (
 // - WireGuard Management: (see websocket_agent_wireguard.go)
 // - Overlay Multi-Hop VPN: (see websocket_agent_overlay.go, websocket_agent_overlay_routing.go)
 // - Overlay Namespace: (see websocket_agent_overlay_namespace.go) - VPN provider peers in isolated namespaces
+// - Overlay Client Routing: (see websocket_agent_overlay_client_routing.go) - Policy-based routing through VPN exits
 // - CrowdSec Integration: (see crowdsec_commands.go)
 // - Suricata IDS/IPS: (see suricata_commands.go)
 
@@ -137,6 +138,15 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.setInterfaceAutostartCommand(args)
 	case "set_overlay_autostart":
 		return w.setOverlayAutostartCommand(args)
+	// Overlay Client Routing Commands (policy-based routing through VPN exits)
+	case "setup_overlay_client_routing":
+		return w.setupOverlayClientRoutingCommand(args)
+	case "update_bypass_networks":
+		return w.updateBypassNetworksCommand(args)
+	case "remove_overlay_client_routing":
+		return w.removeOverlayClientRoutingCommand(args)
+	case "get_overlay_client_routing_status":
+		return w.getOverlayClientRoutingStatusCommand(args)
 	default:
 		return &CommandResult{
 			Success: false,

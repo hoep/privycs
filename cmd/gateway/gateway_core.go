@@ -97,6 +97,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// Overlay namespace routes for VPN exit node management
 	RegisterOverlayNamespaceRoutes(router, g.dbManager.GetDB, g, authMiddleware)
 
+	// Overlay client routing API (policy-based routing through VPN exits)
+	g.RegisterOverlayClientRoutingRoutes(router)
+
 	// New simplified overlay provider API
 	simplifiedOverlayAPI := NewSimplifiedOverlayProviderAPI(g)
 	simplifiedOverlayAPI.RegisterRoutes(router, authMiddleware)
@@ -116,4 +119,5 @@ func logRegisteredEndpoints() {
 	log.Println("Analytics API endpoints registered (Network & VPN)")
 	log.Println("Command Tracking API endpoints registered (Enterprise C&C)")
 	log.Println("Overlay Provider API endpoints registered (Multi-Hop VPN)")
+	log.Println("Overlay Client Routing API endpoints registered (Policy-Based Routing)")
 }

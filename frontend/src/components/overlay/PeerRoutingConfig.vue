@@ -1,0 +1,417 @@
+<template>
+  <TransitionRoot as="template" :show="isOpen">
+    <Dialog as="div" class="relative z-50" @close="close">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-300"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-200"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-gray-900/80 transition-opacity" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-300"
+            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            enter-to="opacity-100 translate-y-0 sm:scale-100"
+            leave="ease-in duration-200"
+            leave-from="opacity-100 translate-y-0 sm:scale-100"
+            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          >
+            <DialogPanel class="relative transform overflow-hidden rounded-lg bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+              <!-- Header -->
+              <div class="flex items-center justify-between border-b border-gray-700 pb-4 mb-4">
+                <div class="flex items-center gap-3">
+                  <div class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/10">
+                    <GlobeAltIcon class="h-6 w-6 text-indigo-400" />
+                  </div>
+                  <div>
+                    <DialogTitle class="text-lg font-semibold text-white">
+                      VPN Exit Routing
+                    </DialogTitle>
+                    <p class="text-sm text-gray-400">{{ peer?.peer_name }}</p>
+                  </div>
+                </div>
+                <button @click="close" class="text-gray-400 hover:text-white">
+                  <XMarkIcon class="h-6 w-6" />
+                </button>
+              </div>
+
+              <!-- Loading -->
+              <div v-if="loading" class="flex items-center justify-center py-12">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+              </div>
+
+              <!-- Content -->
+              <div v-else class="space-y-6">
+                <!-- Routing Policy Selection -->
+                <div>
+                  <label class="text-sm font-medium text-gray-300 mb-2 block">Routing Policy</label>
+                  <RadioGroup v-model="selectedPolicy">
+                    <div class="grid grid-cols-2 gap-3">
+                      <RadioGroupOption
+                        v-for="policy in policies"
+                        :key="policy.value"
+                        :value="policy.value"
+                        v-slot="{ checked }"
+                      >
+                        <div
+                          :class="[
+                            checked ? 'border-indigo-500 bg-indigo-500/10' : 'border-gray-700 bg-gray-800/50',
+                            'relative flex cursor-pointer rounded-lg border p-4 focus:outline-none'
+                          ]"
+                        >
+                          <div class="flex w-full items-center justify-between">
+                            <div class="flex items-center">
+                              <component :is="policy.icon" class="h-5 w-5 mr-3" :class="checked ? 'text-indigo-400' : 'text-gray-500'" />
+                              <div>
+                                <p :class="checked ? 'text-white' : 'text-gray-300'" class="text-sm font-medium">
+                                  {{ policy.name }}
+                                </p>
+                                <p class="text-xs text-gray-500">{{ policy.description }}</p>
+                              </div>
+                            </div>
+                            <CheckCircleIcon v-if="checked" class="h-5 w-5 text-indigo-400" />
+                          </div>
+                        </div>
+                      </RadioGroupOption>
+                    </div>
+                  </RadioGroup>
+                </div>
+
+                <!-- Manual Exit Selection -->
+                <div v-if="selectedPolicy === 'manual'" class="space-y-3">
+                  <label class="text-sm font-medium text-gray-300 block">Select VPN Exit</label>
+                  <Listbox v-model="selectedExit">
+                    <div class="relative">
+                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <span v-if="selectedExit" class="flex items-center gap-2">
+                          <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
+                          <span class="text-white">{{ selectedExit.exit_peer_name }}</span>
+                          <span class="text-gray-400 text-sm">{{ selectedExit.exit_latency_ms?.toFixed(1) }}ms</span>
+                        </span>
+                        <span v-else class="text-gray-400">Select an exit...</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                          <ChevronUpDownIcon class="h-5 w-5 text-gray-400" />
+                        </span>
+                      </ListboxButton>
+                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-gray-700 py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                        <ListboxOption
+                          v-for="exit in availableExits"
+                          :key="exit.exit_peer_id"
+                          :value="exit"
+                          v-slot="{ active, selected }"
+                        >
+                          <li :class="[
+                            active ? 'bg-indigo-600 text-white' : 'text-gray-200',
+                            'relative cursor-pointer select-none py-2 pl-10 pr-4'
+                          ]">
+                            <div class="flex items-center justify-between">
+                              <div class="flex items-center gap-2">
+                                <span class="text-lg">{{ getCountryFlag(exit.exit_country_code) }}</span>
+                                <span :class="selected ? 'font-semibold' : 'font-normal'">
+                                  {{ exit.exit_peer_name }}
+                                </span>
+                                <span class="text-xs opacity-70">{{ exit.exit_city }}</span>
+                              </div>
+                              <span class="text-sm opacity-80">{{ exit.exit_latency_ms?.toFixed(1) }}ms</span>
+                            </div>
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-400">
+                              <CheckIcon class="h-5 w-5" />
+                            </span>
+                          </li>
+                        </ListboxOption>
+                      </ListboxOptions>
+                    </div>
+                  </Listbox>
+                </div>
+
+                <!-- Round Robin Configuration -->
+                <div v-if="selectedPolicy === 'round_robin'" class="space-y-4">
+                  <div>
+                    <label class="text-sm font-medium text-gray-300 block mb-2">Region</label>
+                    <Listbox v-model="roundRobinRegion">
+                      <div class="relative">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left">
+                          <span class="text-white">{{ getRegionName(roundRobinRegion) }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" />
+                          </span>
+                        </ListboxButton>
+                        <ListboxOptions class="absolute z-10 mt-1 w-full overflow-auto rounded-lg bg-gray-700 py-1 shadow-lg">
+                          <ListboxOption
+                            v-for="region in availableRegions"
+                            :key="region.region_code"
+                            :value="region.region_code"
+                            v-slot="{ active, selected }"
+                          >
+                            <li :class="[
+                              active ? 'bg-indigo-600 text-white' : 'text-gray-200',
+                              'relative cursor-pointer select-none py-2 pl-10 pr-4'
+                            ]">
+                              <div class="flex justify-between">
+                                <span>{{ region.region_name }}</span>
+                                <span class="text-sm opacity-70">{{ region.exit_count }} exits</span>
+                              </div>
+                              <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-400">
+                                <CheckIcon class="h-5 w-5" />
+                              </span>
+                            </li>
+                          </ListboxOption>
+                        </ListboxOptions>
+                      </div>
+                    </Listbox>
+                  </div>
+
+                  <div>
+                    <label class="text-sm font-medium text-gray-300 block mb-2">Rotation Interval</label>
+                    <div class="flex items-center gap-3">
+                      <input
+                        v-model.number="roundRobinInterval"
+                        type="number"
+                        min="60"
+                        max="86400"
+                        class="w-24 rounded-lg bg-gray-700 border-gray-600 text-white px-3 py-2 focus:ring-indigo-500 focus:border-indigo-500"
+                      />
+                      <span class="text-gray-400">seconds</span>
+                      <span class="text-gray-500 text-sm">({{ formatDuration(roundRobinInterval) }})</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Current Assignment Info -->
+                <div v-if="currentRouting?.configured" class="rounded-lg bg-gray-700/50 p-4">
+                  <h4 class="text-sm font-medium text-gray-300 mb-2">Current Configuration</h4>
+                  <div class="grid grid-cols-2 gap-2 text-sm">
+                    <div class="text-gray-400">Policy:</div>
+                    <div class="text-white">{{ getRoutingPolicyName(currentRouting.routing_policy) }}</div>
+                    <div v-if="currentRouting.exit_peer_name" class="text-gray-400">Exit:</div>
+                    <div v-if="currentRouting.exit_peer_name" class="text-white">{{ currentRouting.exit_peer_name }}</div>
+                    <div v-if="currentRouting.region" class="text-gray-400">Region:</div>
+                    <div v-if="currentRouting.region" class="text-white">{{ getRegionName(currentRouting.region) }}</div>
+                  </div>
+                </div>
+
+                <!-- Error Message -->
+                <div v-if="error" class="rounded-lg bg-red-500/10 border border-red-500/20 p-4">
+                  <p class="text-sm text-red-400">{{ error }}</p>
+                </div>
+              </div>
+
+              <!-- Footer -->
+              <div class="mt-6 flex justify-end gap-3">
+                <button
+                  @click="close"
+                  class="rounded-lg bg-gray-700 px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  @click="saveRouting"
+                  :disabled="saving"
+                  class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  <span v-if="saving" class="flex items-center gap-2">
+                    <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    Saving...
+                  </span>
+                  <span v-else>Save Configuration</span>
+                </button>
+              </div>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+</template>
+
+<script setup>
+import { ref, watch, computed } from 'vue'
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  TransitionChild,
+  TransitionRoot,
+  RadioGroup,
+  RadioGroupOption,
+  Listbox,
+  ListboxButton,
+  ListboxOptions,
+  ListboxOption
+} from '@headlessui/vue'
+import {
+  GlobeAltIcon,
+  XMarkIcon,
+  CheckIcon,
+  CheckCircleIcon,
+  ChevronUpDownIcon,
+  MapPinIcon,
+  BoltIcon,
+  ArrowPathIcon,
+  HandRaisedIcon
+} from '@heroicons/vue/24/outline'
+import {
+  listAvailableExits,
+  listAvailableRegions,
+  getPeerRouting,
+  setPeerExit,
+  setRoundRobin,
+  selectExit,
+  getRoutingPolicyName,
+  getRegionName as getRegionNameFn
+} from '@/services/overlayClientRoutingApi'
+
+const props = defineProps({
+  isOpen: Boolean,
+  peer: Object,
+  providerInterfaceId: Number,
+  serverInterfaceId: Number
+})
+
+const emit = defineEmits(['close', 'saved'])
+
+const loading = ref(true)
+const saving = ref(false)
+const error = ref('')
+
+const selectedPolicy = ref('lowest_latency')
+const selectedExit = ref(null)
+const roundRobinRegion = ref('europe')
+const roundRobinInterval = ref(300)
+
+const availableExits = ref([])
+const availableRegions = ref([])
+const currentRouting = ref(null)
+
+const policies = [
+  {
+    value: 'manual',
+    name: 'Manual',
+    description: 'Select specific exit',
+    icon: HandRaisedIcon
+  },
+  {
+    value: 'geo',
+    name: 'Geographic',
+    description: 'Closest to client',
+    icon: MapPinIcon
+  },
+  {
+    value: 'lowest_latency',
+    name: 'Lowest Latency',
+    description: 'Best performance',
+    icon: BoltIcon
+  },
+  {
+    value: 'round_robin',
+    name: 'Round Robin',
+    description: 'Rotate exits',
+    icon: ArrowPathIcon
+  }
+]
+
+const getRegionName = (code) => getRegionNameFn(code)
+
+const getCountryFlag = (countryCode) => {
+  if (!countryCode || countryCode.length !== 2) return ''
+  const codePoints = countryCode
+    .toUpperCase()
+    .split('')
+    .map(char => 127397 + char.charCodeAt(0))
+  return String.fromCodePoint(...codePoints)
+}
+
+const formatDuration = (seconds) => {
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
+  return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`
+}
+
+const loadData = async () => {
+  if (!props.peer?.id) return
+
+  loading.value = true
+  error.value = ''
+
+  try {
+    const [exitsRes, regionsRes, routingRes] = await Promise.all([
+      listAvailableExits(props.providerInterfaceId),
+      listAvailableRegions(props.providerInterfaceId),
+      getPeerRouting(props.peer.id)
+    ])
+
+    availableExits.value = exitsRes.exits || []
+    availableRegions.value = regionsRes.regions || []
+
+    if (routingRes.configured) {
+      currentRouting.value = routingRes
+      selectedPolicy.value = routingRes.routing_policy || 'lowest_latency'
+
+      if (routingRes.exit_peer_id) {
+        selectedExit.value = availableExits.value.find(e => e.exit_peer_id === routingRes.exit_peer_id)
+      }
+
+      if (routingRes.region) {
+        roundRobinRegion.value = routingRes.region
+      }
+      if (routingRes.interval_seconds) {
+        roundRobinInterval.value = routingRes.interval_seconds
+      }
+    }
+  } catch (err) {
+    error.value = err.message || 'Failed to load routing data'
+  } finally {
+    loading.value = false
+  }
+}
+
+const saveRouting = async () => {
+  if (!props.peer?.id) return
+
+  saving.value = true
+  error.value = ''
+
+  try {
+    if (selectedPolicy.value === 'manual') {
+      if (!selectedExit.value) {
+        error.value = 'Please select a VPN exit'
+        return
+      }
+      await setPeerExit(props.peer.id, selectedExit.value.exit_peer_id, props.serverInterfaceId)
+    } else if (selectedPolicy.value === 'round_robin') {
+      await setRoundRobin(props.peer.id, props.serverInterfaceId, roundRobinRegion.value, roundRobinInterval.value)
+    } else {
+      // For geo and lowest_latency, trigger exit selection
+      await selectExit(props.peer.id, selectedPolicy.value, props.providerInterfaceId)
+    }
+
+    emit('saved', {
+      peerId: props.peer.id,
+      policy: selectedPolicy.value
+    })
+    close()
+  } catch (err) {
+    error.value = err.message || 'Failed to save routing configuration'
+  } finally {
+    saving.value = false
+  }
+}
+
+const close = () => {
+  emit('close')
+}
+
+watch(() => props.isOpen, (isOpen) => {
+  if (isOpen) {
+    loadData()
+  }
+})
+</script>

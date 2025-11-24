@@ -1,0 +1,641 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// RegisterOverlayClientRoutingRoutes registers all overlay client routing API routes
+func (g *Gateway) RegisterOverlayClientRoutingRoutes(router *mux.Router) {
+	authMiddleware := NewAuthMiddleware(g)
+
+	// Exit selection and routing
+	router.HandleFunc("/api/v1/overlay/routing/select-exit",
+		authMiddleware.RequireAuthentication(g.HandleSelectExit)).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/routing/exits",
+		authMiddleware.RequireAuthentication(g.HandleListAvailableExits)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/routing/regions",
+		authMiddleware.RequireAuthentication(g.HandleListAvailableRegions)).Methods("GET", "OPTIONS")
+
+	// Manual exit assignment
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/exit",
+		authMiddleware.RequireAuthentication(g.HandleSetPeerExit)).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/exit",
+		authMiddleware.RequireAuthentication(g.HandleGetPeerExit)).Methods("GET")
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/routing",
+		authMiddleware.RequireAuthentication(g.HandleGetPeerRouting)).Methods("GET", "OPTIONS")
+
+	// Round robin configuration
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/round-robin",
+		authMiddleware.RequireAuthentication(g.HandleSetRoundRobin)).Methods("PUT", "OPTIONS")
+
+	// Bypass networks (split tunneling)
+	router.HandleFunc("/api/v1/overlay/routing/interface/{interfaceId}/bypass-networks",
+		authMiddleware.RequireAuthentication(g.HandleListBypassNetworks)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/routing/interface/{interfaceId}/bypass-networks",
+		authMiddleware.RequireAuthentication(g.HandleAddBypassNetwork)).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/routing/bypass-networks/{networkId}",
+		authMiddleware.RequireAuthentication(g.HandleDeleteBypassNetwork)).Methods("DELETE", "OPTIONS")
+
+	// Client geo info
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/geo",
+		authMiddleware.RequireAuthentication(g.HandleGetPeerGeoInfo)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/geo",
+		authMiddleware.RequireAuthentication(g.HandleUpdatePeerGeoInfo)).Methods("PUT", "OPTIONS")
+}
+
+// SelectExitRequest represents a request to select an exit
+type SelectExitRequest struct {
+	ClientPeerID        int    `json:"client_peer_id"`
+	Policy              string `json:"policy"` // manual, geo, lowest_latency, round_robin
+	ProviderInterfaceID int    `json:"provider_interface_id"`
+}
+
+// HandleSelectExit selects the best VPN exit for a client peer
+func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
+	var req SelectExitRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.ClientPeerID == 0 {
+		http.Error(w, "client_peer_id is required", http.StatusBadRequest)
+		return
+	}
+
+	if req.ProviderInterfaceID == 0 {
+		http.Error(w, "provider_interface_id is required", http.StatusBadRequest)
+		return
+	}
+
+	policy := RoutingPolicy(req.Policy)
+	if policy == "" {
+		policy = RoutingPolicyLowestLatency
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	exit, err := routingManager.SelectExitForPeer(r.Context(), req.ClientPeerID, policy, req.ProviderInterfaceID)
+
+	if err != nil {
+		logger.Error("Failed to select exit: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"exit":    exit,
+	})
+}
+
+// HandleListAvailableExits returns all available VPN exits
+func (g *Gateway) HandleListAvailableExits(w http.ResponseWriter, r *http.Request) {
+	providerInterfaceID, _ := strconv.Atoi(r.URL.Query().Get("provider_interface_id"))
+
+	if providerInterfaceID == 0 {
+		// Try to find the default overlay_providers interface
+		var defaultID int
+		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
+			SELECT id FROM wireguard_interfaces
+			WHERE interface_role = 'overlay_providers'
+			ORDER BY id ASC
+			LIMIT 1
+		`).Scan(&defaultID)
+
+		if err != nil {
+			http.Error(w, "provider_interface_id is required", http.StatusBadRequest)
+			return
+		}
+		providerInterfaceID = defaultID
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	exits, err := routingManager.GetAvailableExits(r.Context(), providerInterfaceID)
+
+	if err != nil {
+		logger.Error("Failed to list exits: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"exits":   exits,
+		"count":   len(exits),
+	})
+}
+
+// HandleListAvailableRegions returns all available regions with exit counts
+func (g *Gateway) HandleListAvailableRegions(w http.ResponseWriter, r *http.Request) {
+	providerInterfaceID, _ := strconv.Atoi(r.URL.Query().Get("provider_interface_id"))
+
+	if providerInterfaceID == 0 {
+		var defaultID int
+		_ = g.dbManager.GetDB().QueryRowContext(r.Context(), `
+			SELECT id FROM wireguard_interfaces
+			WHERE interface_role = 'overlay_providers'
+			ORDER BY id ASC
+			LIMIT 1
+		`).Scan(&defaultID)
+		providerInterfaceID = defaultID
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	regions, err := routingManager.GetAvailableRegions(r.Context(), providerInterfaceID)
+
+	if err != nil {
+		logger.Error("Failed to list regions: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"regions": regions,
+	})
+}
+
+// SetPeerExitRequest represents a request to set manual exit
+type SetPeerExitRequest struct {
+	ExitPeerID        int `json:"exit_peer_id"`
+	ServerInterfaceID int `json:"server_interface_id"`
+}
+
+// HandleSetPeerExit manually assigns an exit to a peer
+func (g *Gateway) HandleSetPeerExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	var req SetPeerExitRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.ExitPeerID == 0 {
+		http.Error(w, "exit_peer_id is required", http.StatusBadRequest)
+		return
+	}
+
+	if req.ServerInterfaceID == 0 {
+		http.Error(w, "server_interface_id is required", http.StatusBadRequest)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	err = routingManager.SetManualExit(r.Context(), peerID, req.ExitPeerID, req.ServerInterfaceID)
+
+	if err != nil {
+		logger.Error("Failed to set manual exit: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Trigger routing update via agent
+	g.triggerRoutingUpdate(r.Context(), peerID, req.ExitPeerID, req.ServerInterfaceID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":      true,
+		"message":      "Manual exit assigned",
+		"peer_id":      peerID,
+		"exit_peer_id": req.ExitPeerID,
+	})
+}
+
+// HandleGetPeerExit returns the current exit assignment for a peer
+func (g *Gateway) HandleGetPeerExit(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	exit, err := routingManager.selectManualExit(r.Context(), peerID)
+
+	if err != nil {
+		g.respondJSON(w, map[string]interface{}{
+			"success":  true,
+			"assigned": false,
+			"peer_id":  peerID,
+		})
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":  true,
+		"assigned": true,
+		"peer_id":  peerID,
+		"exit":     exit,
+	})
+}
+
+// HandleGetPeerRouting returns the complete routing configuration for a peer
+func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+
+	var routingPolicy, region string
+	var intervalSeconds, currentIndex int
+	var exitPeerID int
+	var exitPeerName string
+
+	err = db.QueryRowContext(r.Context(), `
+		SELECT
+			prr.routing_policy,
+			prr.round_robin_region,
+			COALESCE(prr.round_robin_interval_seconds, 300),
+			COALESCE(prr.round_robin_current_index, 0),
+			COALESCE(prr.routing_provider_peer_id, 0),
+			COALESCE(ep.peer_name, '')
+		FROM peer_routing_rules prr
+		LEFT JOIN wireguard_peers ep ON prr.routing_provider_peer_id = ep.id
+		WHERE prr.peer_id = $1 AND prr.enabled = true
+		LIMIT 1
+	`, peerID).Scan(&routingPolicy, &region, &intervalSeconds, &currentIndex, &exitPeerID, &exitPeerName)
+
+	if err != nil {
+		g.respondJSON(w, map[string]interface{}{
+			"success":    true,
+			"configured": false,
+			"peer_id":    peerID,
+		})
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":          true,
+		"configured":       true,
+		"peer_id":          peerID,
+		"routing_policy":   routingPolicy,
+		"exit_peer_id":     exitPeerID,
+		"exit_peer_name":   exitPeerName,
+		"region":           region,
+		"interval_seconds": intervalSeconds,
+		"current_index":    currentIndex,
+	})
+}
+
+// SetRoundRobinRequest represents a request to configure round robin
+type SetRoundRobinRequest struct {
+	ServerInterfaceID int    `json:"server_interface_id"`
+	Region            string `json:"region"` // europe, americas, asia, oceania, africa, all
+	IntervalSeconds   int    `json:"interval_seconds"`
+}
+
+// HandleSetRoundRobin configures round robin routing for a peer
+func (g *Gateway) HandleSetRoundRobin(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	var req SetRoundRobinRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.ServerInterfaceID == 0 {
+		http.Error(w, "server_interface_id is required", http.StatusBadRequest)
+		return
+	}
+
+	if req.Region == "" {
+		req.Region = "europe"
+	}
+
+	if req.IntervalSeconds == 0 {
+		req.IntervalSeconds = 300 // 5 minutes default
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	err = routingManager.SetRoundRobinConfig(r.Context(), peerID, req.ServerInterfaceID, req.Region, req.IntervalSeconds)
+
+	if err != nil {
+		logger.Error("Failed to set round robin config: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":          true,
+		"message":          "Round robin configured",
+		"peer_id":          peerID,
+		"region":           req.Region,
+		"interval_seconds": req.IntervalSeconds,
+	})
+}
+
+// HandleListBypassNetworks returns bypass networks for an interface
+func (g *Gateway) HandleListBypassNetworks(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceID, err := strconv.Atoi(vars["interfaceId"])
+	if err != nil {
+		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	networks, err := routingManager.GetBypassNetworks(r.Context(), interfaceID)
+
+	if err != nil {
+		logger.Error("Failed to list bypass networks: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":  true,
+		"networks": networks,
+		"count":    len(networks),
+	})
+}
+
+// AddBypassNetworkRequest represents a request to add a bypass network
+type AddBypassNetworkRequest struct {
+	Network     string `json:"network"` // CIDR notation: 10.0.0.0/8
+	Description string `json:"description"`
+	Priority    int    `json:"priority"`
+}
+
+// HandleAddBypassNetwork adds a new bypass network
+func (g *Gateway) HandleAddBypassNetwork(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceID, err := strconv.Atoi(vars["interfaceId"])
+	if err != nil {
+		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		return
+	}
+
+	var req AddBypassNetworkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Network == "" {
+		http.Error(w, "network is required (CIDR notation)", http.StatusBadRequest)
+		return
+	}
+
+	if req.Priority == 0 {
+		req.Priority = 100
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	networkID, err := routingManager.AddBypassNetwork(r.Context(), interfaceID, req.Network, req.Description, req.Priority)
+
+	if err != nil {
+		logger.Error("Failed to add bypass network: %v", err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Trigger bypass network update via agent
+	g.triggerBypassNetworkUpdate(r.Context(), interfaceID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":    true,
+		"message":    "Bypass network added",
+		"network_id": networkID,
+		"network":    req.Network,
+	})
+}
+
+// HandleDeleteBypassNetwork removes a bypass network
+func (g *Gateway) HandleDeleteBypassNetwork(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	networkID, err := strconv.Atoi(vars["networkId"])
+	if err != nil {
+		http.Error(w, "Invalid network ID", http.StatusBadRequest)
+		return
+	}
+
+	// Get interface ID before deleting (for agent notification)
+	var interfaceID int
+	_ = g.dbManager.GetDB().QueryRowContext(r.Context(),
+		`SELECT interface_id FROM overlay_bypass_networks WHERE id = $1`, networkID).Scan(&interfaceID)
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	err = routingManager.DeleteBypassNetwork(r.Context(), networkID)
+
+	if err != nil {
+		logger.Error("Failed to delete bypass network: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Trigger bypass network update via agent
+	if interfaceID > 0 {
+		g.triggerBypassNetworkUpdate(r.Context(), interfaceID)
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Bypass network deleted",
+	})
+}
+
+// HandleGetPeerGeoInfo returns geographic info for a peer's client
+func (g *Gateway) HandleGetPeerGeoInfo(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+
+	var lastSeenIP, countryCode, city string
+	var latitude, longitude, rttMs float64
+
+	err = db.QueryRowContext(r.Context(), `
+		SELECT
+			COALESCE(last_seen_ip::text, ''),
+			COALESCE(client_country_code, ''),
+			COALESCE(client_city, ''),
+			COALESCE(client_latitude, 0),
+			COALESCE(client_longitude, 0),
+			COALESCE(client_rtt_ms, 0)
+		FROM wireguard_peers
+		WHERE id = $1
+	`, peerID).Scan(&lastSeenIP, &countryCode, &city, &latitude, &longitude, &rttMs)
+
+	if err != nil {
+		http.Error(w, "Peer not found", http.StatusNotFound)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":      true,
+		"peer_id":      peerID,
+		"last_seen_ip": lastSeenIP,
+		"country_code": countryCode,
+		"city":         city,
+		"latitude":     latitude,
+		"longitude":    longitude,
+		"rtt_ms":       rttMs,
+	})
+}
+
+// UpdatePeerGeoRequest represents a request to update peer geo info
+type UpdatePeerGeoRequest struct {
+	ClientIP string `json:"client_ip"`
+}
+
+// HandleUpdatePeerGeoInfo updates geographic info for a peer
+func (g *Gateway) HandleUpdatePeerGeoInfo(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	var req UpdatePeerGeoRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.ClientIP == "" {
+		http.Error(w, "client_ip is required", http.StatusBadRequest)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	err = routingManager.UpdateClientGeoInfo(r.Context(), peerID, req.ClientIP)
+
+	if err != nil {
+		logger.Error("Failed to update geo info: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Geo info updated",
+		"peer_id": peerID,
+	})
+}
+
+// triggerRoutingUpdate sends a WebSocket command to the agent to update routing
+func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPeerID, serverInterfaceID int) {
+	// Get agent ID for this interface
+	var agentID string
+	err := g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT agent_id FROM wireguard_interfaces WHERE id = $1
+	`, serverInterfaceID).Scan(&agentID)
+
+	if err != nil {
+		logger.Error("Failed to get agent ID for routing update: %v", err)
+		return
+	}
+
+	// Get interface and peer details for the routing command
+	var interfaceName string
+	var exitNamespace string
+
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT
+			i.interface_name,
+			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name))
+		FROM wireguard_interfaces i
+		JOIN wireguard_peers cp ON cp.interface_id = i.id
+		JOIN wireguard_peers ep ON ep.id = $1
+		WHERE cp.id = $2
+	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace)
+
+	if err != nil {
+		logger.Error("Failed to get routing details: %v", err)
+		return
+	}
+
+	// Send WebSocket command to agent
+	cmd := map[string]interface{}{
+		"command": "setup_overlay_client_routing",
+		"args": map[string]interface{}{
+			"client_peer_id":      clientPeerID,
+			"exit_peer_id":        exitPeerID,
+			"client_interface":    interfaceName,
+			"exit_namespace":      exitNamespace,
+			"server_interface_id": serverInterfaceID,
+		},
+	}
+
+	g.sendOverlayRoutingCommand(agentID, cmd)
+}
+
+// triggerBypassNetworkUpdate sends a WebSocket command to update bypass networks
+func (g *Gateway) triggerBypassNetworkUpdate(ctx context.Context, interfaceID int) {
+	// Get agent ID and bypass networks
+	var agentID, interfaceName string
+	err := g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1
+	`, interfaceID).Scan(&agentID, &interfaceName)
+
+	if err != nil {
+		logger.Error("Failed to get agent ID for bypass update: %v", err)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	networks, err := routingManager.GetBypassNetworks(ctx, interfaceID)
+	if err != nil {
+		logger.Error("Failed to get bypass networks: %v", err)
+		return
+	}
+
+	// Convert to simple string list
+	var networkCIDRs []string
+	for _, n := range networks {
+		if n.Enabled {
+			networkCIDRs = append(networkCIDRs, n.Network)
+		}
+	}
+
+	// Send WebSocket command to agent
+	cmd := map[string]interface{}{
+		"command": "update_bypass_networks",
+		"args": map[string]interface{}{
+			"interface_id":   interfaceID,
+			"interface_name": interfaceName,
+			"networks":       networkCIDRs,
+		},
+	}
+
+	g.sendOverlayRoutingCommand(agentID, cmd)
+}
+
+// sendOverlayRoutingCommand sends a routing command to an agent via WebSocket
+func (g *Gateway) sendOverlayRoutingCommand(agentID string, cmd map[string]interface{}) {
+	cmdName, _ := cmd["command"].(string)
+	logger.Info("Sending overlay routing command to agent %s: %s", agentID, cmdName)
+
+	if err := g.SendCommandToAgent(agentID, cmd); err != nil {
+		logger.Error("Failed to send overlay routing command to agent %s: %v", agentID, err)
+	} else {
+		logger.Debug("Overlay routing command sent successfully: %s", cmdName)
+	}
+}
