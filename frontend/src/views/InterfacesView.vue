@@ -422,7 +422,7 @@
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
                     <div class="flex items-center gap-2">
                       <component :is="getRoleIcon(iface)" class="h-4 w-4" :class="getRoleIconColor(iface)" />
-                      <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getRoleBadgeClass(iface)">
+                      <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset whitespace-pre-line text-center leading-tight" :class="getRoleBadgeClass(iface)">
                         {{ getRoleDisplay(iface) }}
                       </span>
                     </div>
@@ -1660,6 +1660,8 @@ const getRoleIcon = (iface: WireGuardInterface) => {
       return MapIcon  // Map icon - perfect for network routing
     case 'overlay':
       return ShareIcon  // Network sharing/mesh icon
+    case 'overlay_providers':
+      return GlobeAltIcon  // Globe icon for VPN exit points
     default:
       return GlobeAltIcon
   }
@@ -1674,6 +1676,8 @@ const getRoleIconColor = (iface: WireGuardInterface) => {
       return 'text-purple-600 dark:text-purple-400'
     case 'overlay':
       return 'text-green-600 dark:text-green-400'
+    case 'overlay_providers':
+      return 'text-amber-600 dark:text-amber-400'
     default:
       return 'text-gray-600 dark:text-gray-400'
   }
@@ -1688,6 +1692,8 @@ const getRoleBadgeClass = (iface: WireGuardInterface) => {
       return 'bg-purple-50 text-purple-700 ring-purple-600/20 dark:bg-purple-900/20 dark:text-purple-400 dark:ring-purple-400/30'
     case 'overlay':
       return 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-900/20 dark:text-green-400 dark:ring-green-400/30'
+    case 'overlay_providers':
+      return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-900/20 dark:text-amber-400 dark:ring-amber-400/30'
     default:
       return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
   }
@@ -1695,6 +1701,9 @@ const getRoleBadgeClass = (iface: WireGuardInterface) => {
 
 const getRoleDisplay = (iface: WireGuardInterface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
+  if (role.toLowerCase() === 'overlay_providers') {
+    return 'Overlay\nProviders'
+  }
   return role.charAt(0).toUpperCase() + role.slice(1)
 }
 

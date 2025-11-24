@@ -83,8 +83,14 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 			FROM wireguard_metrics_timeseries
 			WHERE time >= NOW() - INTERVAL '5 minutes'
 		),
+		configured_interfaces AS (
+			-- Count actual configured WireGuard interfaces (not namespace overlays)
+			SELECT COUNT(*) as total_interfaces
+			FROM wireguard_interfaces
+		),
 		latest_interface_metrics AS (
 			-- Get the latest metrics for each agent-interface combination
+			-- Include ALL interfaces (including namespace overlays) for peer counts
 			SELECT DISTINCT ON (agent_id, interface_name)
 				agent_id,
 				interface_name,
@@ -108,10 +114,10 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		)
 		SELECT
 			COALESCE(COUNT(DISTINCT aa.agent_id), 0) as total_agents,
-			COALESCE(SUM(ws.wg_interfaces), 0) as vpn_endpoints,
+			(SELECT total_interfaces FROM configured_interfaces) as vpn_endpoints,
 			COALESCE(SUM(ws.wg_connected_clients), 0) as connected_clients,
 			COALESCE(SUM(ws.wg_total_peers), 0) as total_peers,
-			COALESCE(SUM(ws.wg_interfaces), 0) as wireguard_endpoints,
+			(SELECT total_interfaces FROM configured_interfaces) as wireguard_endpoints,
 			0 as openvpn_endpoints  -- OpenVPN metrics not implemented yet
 		FROM active_agents aa
 		LEFT JOIN wireguard_stats ws ON aa.agent_id = ws.agent_id

@@ -1,7 +1,31 @@
 <template>
-  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6" ref="containerRef">
+  <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700" ref="containerRef">
+    <!-- Card Header with Title and Legend -->
+    <div v-if="title" class="p-6 border-b border-gray-200 dark:border-gray-700">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div>
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ title }}</h3>
+          <p v-if="subtitle" class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ subtitle }}</p>
+        </div>
+        <!-- Legend -->
+        <div v-if="legendItems.length > 0" class="flex flex-wrap gap-3">
+          <div
+            v-for="item in legendItems"
+            :key="item.name"
+            class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-gray-50 dark:bg-gray-700/50"
+          >
+            <span
+              class="w-3 h-3 rounded-full flex-shrink-0"
+              :style="{ backgroundColor: item.color }"
+            ></span>
+            <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{{ item.name }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Loading State -->
-    <div v-if="loading" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
+    <div v-if="loading" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
         <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
         <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">Loading geo-location data...</p>
@@ -9,7 +33,7 @@
     </div>
 
     <!-- Error State -->
-    <div v-else-if="error" class="flex items-center justify-center" style="height: 70vh; min-height: 500px;">
+    <div v-else-if="error" class="flex items-center justify-center p-6" style="height: 70vh; min-height: 500px;">
       <div class="text-center">
         <svg class="mx-auto h-12 w-12 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -19,7 +43,7 @@
     </div>
 
     <!-- Chart -->
-    <div v-show="!loading && !error" ref="chartRef" class="w-full" style="height: 70vh; min-height: 500px;"></div>
+    <div v-show="!loading && !error" ref="chartRef" class="w-full p-4" style="height: 70vh; min-height: 500px;"></div>
   </div>
 </template>
 
@@ -28,10 +52,28 @@ import { ref, onMounted, onUnmounted, watch } from 'vue'
 import * as echarts from 'echarts'
 import { apiRequest } from '@/config/api'
 
+// Props for filtering peers
+const props = defineProps({
+  filter: {
+    type: String,
+    default: 'all', // 'all', 'clients', 'exitpoints'
+    validator: (value) => ['all', 'clients', 'exitpoints'].includes(value)
+  },
+  title: {
+    type: String,
+    default: 'VPN Peers Global Network'
+  },
+  subtitle: {
+    type: String,
+    default: 'Geographic distribution of agents, interfaces, and peers'
+  }
+})
+
 const containerRef = ref(null)
 const chartRef = ref(null)
 const loading = ref(true)
 const error = ref(null)
+const legendItems = ref([]) // Store interface legend data
 
 let chart = null
 let resizeObserver = null
@@ -46,10 +88,11 @@ const updateDarkMode = () => {
 
 // Interface type colors
 const interfaceColors = {
-  server: '#3b82f6',    // blue-500
-  routing: '#8b5cf6',   // purple-500
-  overlay: '#10b981',   // green-500
-  unknown: '#6b7280'    // gray-500
+  server: '#3b82f6',           // blue-500
+  routing: '#8b5cf6',          // purple-500
+  overlay: '#10b981',          // green-500
+  overlay_providers: '#f59e0b', // amber-500
+  unknown: '#6b7280'           // gray-500
 }
 
 const fetchGeoData = async () => {
@@ -150,10 +193,52 @@ const renderChart = (graphData) => {
     chart = echarts.init(chartRef.value)
   }
 
+  // Filter nodes based on props.filter
+  let filteredNodes = graphData.nodes
+  let filteredLinks = graphData.links
+
+  if (props.filter !== 'all') {
+    // Get interface IDs that match the filter
+    const matchingInterfaceIds = new Set()
+    graphData.nodes.forEach(node => {
+      if (node.type === 'interface') {
+        const role = node.interface_role || ''
+        if (props.filter === 'exitpoints' && role === 'overlay_providers') {
+          matchingInterfaceIds.add(node.id)
+        } else if (props.filter === 'clients' && role !== 'overlay_providers') {
+          matchingInterfaceIds.add(node.id)
+        }
+      }
+    })
+
+    // Get peer IDs connected to matching interfaces
+    const matchingPeerIds = new Set()
+    graphData.links.forEach(link => {
+      if (matchingInterfaceIds.has(link.source) || matchingInterfaceIds.has(link.target)) {
+        // Add both source and target - one is interface, one is peer
+        matchingPeerIds.add(link.source)
+        matchingPeerIds.add(link.target)
+      }
+    })
+
+    // Filter nodes to only include matching interfaces and their peers
+    filteredNodes = graphData.nodes.filter(node => {
+      if (node.type === 'interface') return matchingInterfaceIds.has(node.id)
+      if (node.type === 'peer') return matchingPeerIds.has(node.id)
+      return false // Exclude agents
+    })
+
+    // Filter links to only include connections between filtered nodes
+    filteredLinks = graphData.links.filter(link =>
+      matchingPeerIds.has(link.source) && matchingPeerIds.has(link.target)
+    )
+  }
+
   // Prepare scatter data grouped by type
   const interfaceData = []
   const peerData = []
-  const connectionLines = []
+  const connectedLines = []    // Animated lines for connected peers
+  const disconnectedLines = [] // Non-animated lines for disconnected peers
 
   // Track bounding box for intelligent zoom
   let minLon = Infinity, maxLon = -Infinity
@@ -161,7 +246,7 @@ const renderChart = (graphData) => {
 
   // Create node lookup by ID
   const nodeById = new Map()
-  graphData.nodes.forEach(node => {
+  filteredNodes.forEach(node => {
     if (node.value && node.value.length >= 2) {
       nodeById.set(node.id, node)
     }
@@ -171,7 +256,7 @@ const renderChart = (graphData) => {
   const peersByLocation = new Map()
   const interfacesByLocation = new Map()
 
-  graphData.nodes.forEach(node => {
+  filteredNodes.forEach(node => {
     // Skip nodes without geolocation
     if (!node.value || node.value.length < 2) return
 
@@ -210,6 +295,9 @@ const renderChart = (graphData) => {
   })
 
   // Create interface data points with grouped interfaces
+  // Also collect unique interfaces for legend
+  const uniqueInterfaces = new Map() // Map by interface name to avoid duplicates
+
   interfacesByLocation.forEach((location) => {
     const interfaces = location.interfaces
     const interfaceCount = interfaces.length
@@ -224,7 +312,23 @@ const renderChart = (graphData) => {
       node: primaryInterface // For backward compatibility
     }
     interfaceData.push(point)
+
+    // Collect all interfaces for legend
+    interfaces.forEach(iface => {
+      if (!uniqueInterfaces.has(iface.name)) {
+        const role = iface.interface_role || iface.interface_type || 'unknown'
+        const color = interfaceColors[role] || interfaceColors.unknown
+        uniqueInterfaces.set(iface.name, {
+          name: iface.name,
+          color: color,
+          role: role
+        })
+      }
+    })
   })
+
+  // Update legend items with unique interfaces
+  legendItems.value = Array.from(uniqueInterfaces.values()).sort((a, b) => a.name.localeCompare(b.name))
 
   // Create peer data points with grouped peers
   peersByLocation.forEach((location) => {
@@ -250,7 +354,8 @@ const renderChart = (graphData) => {
   })
 
   // Build connection lines from interfaces to peers
-  graphData.links.forEach(link => {
+  // Split into connected (animated) and disconnected (non-animated)
+  filteredLinks.forEach(link => {
     const sourceNode = nodeById.get(link.source)
     const targetNode = nodeById.get(link.target)
 
@@ -261,50 +366,75 @@ const renderChart = (graphData) => {
         const role = sourceNode.interface_role || sourceNode.interface_type || 'unknown'
         const baseColor = interfaceColors[role] || interfaceColors.unknown
 
-        connectionLines.push({
+        const lineData = {
           coords: [
             [sourceNode.value[0], sourceNode.value[1]],
             [targetNode.value[0], targetNode.value[1]]
           ],
           lineStyle: {
-            color: targetNode.is_connected ? baseColor + '80' : 'rgba(156, 163, 175, 0.3)',
-            width: targetNode.is_connected ? 5 : 2.5,
-            curveness: 0.2
+            color: targetNode.is_connected ? baseColor : 'rgba(156, 163, 175, 0.4)',
+            width: targetNode.is_connected ? 2.5 : 1.5,
+            curveness: 0.2,
+            opacity: targetNode.is_connected ? 0.8 : 0.5
           }
-        })
+        }
+
+        if (targetNode.is_connected) {
+          connectedLines.push(lineData)
+        } else {
+          disconnectedLines.push(lineData)
+        }
       }
     }
   })
 
   // Calculate intelligent zoom and center
-  const centerLon = (minLon + maxLon) / 2
-  const centerLat = (minLat + maxLat) / 2
-  const lonRange = maxLon - minLon
-  const latRange = maxLat - minLat
+  // Handle edge case where no valid coordinates found
+  if (minLon === Infinity || maxLon === -Infinity) {
+    minLon = -180
+    maxLon = 180
+    minLat = -60
+    maxLat = 80
+  }
 
-  // Calculate zoom level (higher zoom for smaller area)
-  // Add 20% padding around data points
-  const padding = 1.2
-  const effectiveRange = Math.max(lonRange, latRange) * padding
-  const baseZoom = effectiveRange > 0 ? 180 / effectiveRange : 5
-  const zoom = Math.min(Math.max(baseZoom, 2), 20) // Clamp between 2 and 20
+  // Add padding to bounding box (30% on each side)
+  const lonPadding = (maxLon - minLon) * 0.3 || 30
+  const latPadding = (maxLat - minLat) * 0.3 || 20
+
+  const paddedMinLon = Math.max(-180, minLon - lonPadding)
+  const paddedMaxLon = Math.min(180, maxLon + lonPadding)
+  const paddedMinLat = Math.max(-85, minLat - latPadding)
+  const paddedMaxLat = Math.min(85, maxLat + latPadding)
+
+  const centerLon = (paddedMinLon + paddedMaxLon) / 2
+  const centerLat = (paddedMinLat + paddedMaxLat) / 2
+  const lonRange = paddedMaxLon - paddedMinLon
+  const latRange = paddedMaxLat - paddedMinLat
+
+  // Calculate zoom level based on the range
+  // ECharts geo zoom: 1 = world view, higher = more zoomed in
+  // We need to calculate zoom so that the bounding box fits in the view
+  let zoom = 1
+  if (lonRange > 0 && latRange > 0) {
+    // Use the larger range to determine zoom
+    const maxRange = Math.max(lonRange, latRange * 2) // latitude needs adjustment due to projection
+    // Map range to zoom - zoom in more (approximately 3 scroll steps more)
+    const calculatedZoom = 360 / maxRange
+    // Increase zoom by factor 1.5 (approximately 3 scroll steps more zoomed in)
+    zoom = Math.max(1, Math.min(12, calculatedZoom * 1.5))
+  }
+
+  console.log('[PeersGeoGraph] Zoom calculation:', {
+    originalBounds: { minLon, maxLon, minLat, maxLat },
+    paddedBounds: { paddedMinLon, paddedMaxLon, paddedMinLat, paddedMaxLat },
+    center: [centerLon, centerLat],
+    lonRange,
+    latRange,
+    zoom
+  })
 
   const option = {
-    title: {
-      text: 'VPN Peers Global Network',
-      subtext: 'Geographic distribution of agents, interfaces, and peers',
-      left: 'center',
-      top: 20,
-      textStyle: {
-        color: isDarkMode.value ? '#F9FAFB' : '#111827',
-        fontSize: 20,
-        fontWeight: 'bold'
-      },
-      subtextStyle: {
-        color: isDarkMode.value ? '#9CA3AF' : '#6B7280',
-        fontSize: 12
-      }
-    },
+    // Title is now shown in the card header, not inside the chart
     tooltip: {
       trigger: 'item',
       confine: true,
@@ -680,19 +810,38 @@ const renderChart = (graphData) => {
           }
         }
       },
-      // Connection lines from peers to interfaces (curved, no animation)
+      // Connection lines for DISCONNECTED peers (gray, no animation)
       {
-        name: 'Connections',
+        name: 'Disconnected',
         type: 'lines',
         coordinateSystem: 'geo',
         zlevel: 1,
         effect: {
-          show: false // No animation
+          show: false
         },
         lineStyle: {
-          opacity: 0.6
+          opacity: 0.4
         },
-        data: connectionLines
+        data: disconnectedLines
+      },
+      // Connection lines for CONNECTED peers (colored, subtle animation)
+      {
+        name: 'Connected',
+        type: 'lines',
+        coordinateSystem: 'geo',
+        zlevel: 2,
+        effect: {
+          show: true,
+          period: 6,           // Slow animation (6 seconds per cycle)
+          trailLength: 0.15,   // Short trail for subtle effect
+          symbol: 'circle',
+          symbolSize: 3,
+          color: 'rgba(255, 255, 255, 0.6)'
+        },
+        lineStyle: {
+          opacity: 0.7
+        },
+        data: connectedLines
       }
     ]
   }

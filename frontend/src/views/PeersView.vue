@@ -80,15 +80,39 @@
       <div class="border-b border-gray-200 dark:border-gray-700 mb-6">
         <nav class="-mb-px flex space-x-8" aria-label="Tabs">
           <button
-            @click="activeTab = 'peers'"
+            @click="activeTab = 'clients'"
             :class="[
-              activeTab === 'peers'
+              activeTab === 'clients'
                 ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                 : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
               'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
             ]"
           >
-            Peers
+            Clients
+            <span class="ml-2 rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300">{{ clientPeersCount }}</span>
+          </button>
+          <button
+            @click="activeTab = 'exitpoints'"
+            :class="[
+              activeTab === 'exitpoints'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            VPN Exit Points
+            <span class="ml-2 rounded-full bg-blue-100 dark:bg-blue-900/30 px-2 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">{{ exitPointPeersCount }}</span>
+          </button>
+          <button
+            @click="activeTab = 'geo'"
+            :class="[
+              activeTab === 'geo'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:border-gray-300 hover:text-gray-700 dark:hover:text-gray-300',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Geo
           </button>
           <button
             @click="activeTab = 'templates'"
@@ -104,8 +128,8 @@
         </nav>
       </div>
 
-      <!-- Peers Tab Content -->
-      <div v-show="activeTab === 'peers'">
+      <!-- Clients Tab Content -->
+      <div v-show="activeTab === 'clients'">
       <!-- Enhanced Stats Overview Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- Total Peers -->
@@ -222,7 +246,7 @@
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
-              title="Geographic View"
+              title="Geo View"
             >
               <GlobeAltIcon class="h-5 w-5" />
             </button>
@@ -605,9 +629,13 @@
         </ul>
       </div>
 
-      <!-- Geo View -->
+      <!-- Geo View for Clients -->
       <div v-else-if="viewMode === 'geo'" class="mt-8 pb-12">
-        <PeersGeoGraph />
+        <PeersGeoGraph
+          filter="clients"
+          title="Client Peers"
+          subtitle="Geographic distribution of client VPN peers"
+        />
       </div>
 
       <!-- Empty State -->
@@ -625,7 +653,375 @@
         </div>
       </div>
     </div>
-      <!-- End Peers Tab Content -->
+      <!-- End Clients Tab Content -->
+
+      <!-- VPN Exit Points Tab Content -->
+      <div v-show="activeTab === 'exitpoints'">
+        <!-- Exit Points Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <!-- Total Exit Points -->
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Exit Points</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ exitPointStats.total }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                    <GlobeAltIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">VPN exit point peers</p>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+          </div>
+
+          <!-- Connected Exit Points -->
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Connected</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ exitPointStats.connected }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
+                    <CheckCircleIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Active exit points</p>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-green-500 to-green-600"></div>
+          </div>
+
+          <!-- Countries -->
+          <div class="relative overflow-hidden bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Countries</p>
+                  <p class="mt-3 text-4xl font-bold text-gray-900 dark:text-white tabular-nums leading-tight">{{ exitPointStats.countries }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+                    <MapIcon class="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">Geographic coverage</p>
+            </div>
+            <div class="h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+          </div>
+        </div>
+
+        <!-- Exit Points View Toggle and Search -->
+        <div class="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div class="flex items-center space-x-2 flex-wrap gap-2">
+            <!-- View Toggle -->
+            <nav class="flex space-x-1" aria-label="View toggle">
+              <button
+                @click="exitPointsViewMode = 'table'"
+                :class="[
+                  exitPointsViewMode === 'table'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
+                ]"
+              >
+                <TableCellsIcon class="h-5 w-5" />
+              </button>
+              <button
+                @click="exitPointsViewMode = 'cards'"
+                :class="[
+                  exitPointsViewMode === 'cards'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
+                ]"
+              >
+                <Squares2X2Icon class="h-5 w-5" />
+              </button>
+              <button
+                @click="exitPointsViewMode = 'geo'"
+                :class="[
+                  exitPointsViewMode === 'geo'
+                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400'
+                    : 'text-text-secondary hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-medium'
+                ]"
+                title="Geo View"
+              >
+                <GlobeAltIcon class="h-5 w-5" />
+              </button>
+            </nav>
+          </div>
+          <!-- Search -->
+          <div class="relative">
+            <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <input
+              v-model="exitPointSearch"
+              type="text"
+              placeholder="Search exit points..."
+              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-gray-900 dark:text-white ring-1 ring-inset ring-gray-300 dark:ring-gray-600 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-white dark:bg-gray-800"
+            />
+          </div>
+        </div>
+
+        <!-- Exit Points Table View -->
+        <div v-if="exitPointsViewMode === 'table' && sortedExitPoints.length > 0" class="mt-8 pb-12">
+          <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700">
+            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-semibold text-gray-900 dark:text-white">VPN Exit Points</h3>
+                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ sortedExitPoints.length }} exit point(s) total</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead class="bg-gray-50 dark:bg-gray-900/50">
+                  <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('peer_name')" class="group inline-flex">
+                        Peer Name
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'peer_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'peer_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('interface_name')" class="group inline-flex">
+                        Interface
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'interface_name' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      Allowed IPs
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      Endpoint
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      <button @click="sortExitPointsBy('is_connected')" class="group inline-flex">
+                        Status
+                        <span class="ml-2 flex-none rounded text-gray-400 group-hover:text-gray-500">
+                          <ChevronDownIcon v-if="exitPointSortColumn === 'is_connected' && exitPointSortOrder === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="exitPointSortColumn === 'is_connected' && exitPointSortOrder === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
+                    </th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                  <tr v-for="peer in sortedExitPoints" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="flex items-center space-x-3">
+                        <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
+                        <div class="text-sm font-medium text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                      </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="text-sm text-gray-900 dark:text-white">{{ peer.interface_name }}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                      <div v-if="peer.allowed_ips && peer.allowed_ips.length > 0" class="flex flex-col gap-0.5">
+                        <div v-for="(ip, index) in peer.allowed_ips" :key="index" class="text-sm text-gray-900 dark:text-white font-mono">{{ ip }}</div>
+                      </div>
+                      <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div
+                        v-if="peer.endpoint"
+                        class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                        @mouseenter="showTooltip($event, peer.endpoint)"
+                        @mouseleave="hideTooltip"
+                      >
+                        <FlagIcon
+                          v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                          :country-code="getGeoData(peer.endpoint)?.country_code"
+                          :show-tooltip="false"
+                          size="lg"
+                        />
+                        <code class="text-sm font-mono text-gray-900 dark:text-white">{{ peer.endpoint }}</code>
+                      </div>
+                      <div v-else class="text-sm text-gray-500 dark:text-gray-400">N/A</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="flex items-center gap-2">
+                        <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                          {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                        </span>
+                      </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                      <button
+                        @click="openEditModal(peer)"
+                        class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
+                        title="Edit Peer"
+                      >
+                        <PencilIcon class="h-4 w-4" />
+                      </button>
+                      <button
+                        @click="deletePeer(peer)"
+                        class="inline-flex items-center text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 transition-colors"
+                        title="Delete Peer"
+                      >
+                        <TrashIcon class="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exit Points Card View -->
+        <div v-else-if="exitPointsViewMode === 'cards' && sortedExitPoints.length > 0" class="mt-8 pb-12">
+          <ul role="list" class="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <li
+              v-for="peer in sortedExitPoints"
+              :key="peer.id"
+              class="col-span-1 flex flex-col divide-y divide-border/20 rounded-lg bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-center shadow-xl border border-white/20 dark:border-gray-700/20 hover:shadow-2xl hover:scale-105 transition-all duration-300"
+            >
+              <div class="flex flex-1 flex-col p-6">
+                <!-- Icon -->
+                <div class="mx-auto flex-shrink-0">
+                  <PeerAvatar :peer-type="peer.peer_type || 'other'" size="xl" />
+                </div>
+
+                <!-- Peer Name -->
+                <h3 class="mt-6 text-sm font-semibold text-gray-900 dark:text-white">{{ peer.peer_name || 'Unnamed Peer' }}</h3>
+
+                <dl class="mt-1 flex grow flex-col justify-between">
+                  <!-- Interface -->
+                  <dt class="sr-only">Interface</dt>
+                  <dd class="text-xs text-gray-600 dark:text-gray-400 flex items-center justify-center space-x-1">
+                    <GlobeAltIcon class="h-3 w-3" />
+                    <span>{{ peer.interface_name }}</span>
+                  </dd>
+
+                  <!-- Public Key -->
+                  <dt class="sr-only">Public Key</dt>
+                  <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 font-mono">
+                    {{ truncateKey(peer.public_key) }}
+                  </dd>
+
+                  <!-- Status -->
+                  <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
+                    <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                      {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
+                    </span>
+                  </dd>
+
+                  <!-- Allowed IPs -->
+                  <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400 space-y-1">
+                    <div class="flex items-center justify-center space-x-1 font-mono">
+                      <span>{{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}</span>
+                    </div>
+                  </dd>
+
+                  <!-- Endpoint -->
+                  <dd class="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                    <div
+                      v-if="peer.endpoint"
+                      class="flex items-center justify-center space-x-2 cursor-pointer rounded-md px-2 py-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+                      @mouseenter="showTooltip($event, peer.endpoint)"
+                      @mouseleave="hideTooltip"
+                    >
+                      <FlagIcon
+                        v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                        :country-code="getGeoData(peer.endpoint)?.country_code"
+                        :show-tooltip="false"
+                        size="md"
+                      />
+                      <code class="font-mono">{{ peer.endpoint }}</code>
+                    </div>
+                    <div v-else class="text-gray-500 dark:text-gray-400">No endpoint</div>
+                  </dd>
+                </dl>
+              </div>
+
+              <!-- Card Actions -->
+              <div>
+                <div class="-mt-px flex divide-x divide-border/20">
+                  <!-- Edit Peer -->
+                  <div class="flex w-0 flex-1">
+                    <button
+                      type="button"
+                      @click="openEditModal(peer)"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                      title="Edit Peer"
+                    >
+                      <PencilIcon class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <!-- Delete Peer -->
+                  <div class="-ml-px flex w-0 flex-1">
+                    <button
+                      type="button"
+                      @click="deletePeer(peer)"
+                      class="relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                      title="Delete Peer"
+                    >
+                      <TrashIcon class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Geo View for Exit Points -->
+        <div v-else-if="exitPointsViewMode === 'geo'" class="mt-8 pb-12">
+          <PeersGeoGraph
+            filter="exitpoints"
+            title="VPN Exit Points"
+            subtitle="Geographic distribution of VPN exit point peers"
+          />
+        </div>
+
+        <!-- Empty State -->
+        <div v-else-if="sortedExitPoints.length === 0" class="mt-8 pb-12">
+          <div class="shadow ring-1 ring-border ring-opacity-5 rounded-lg overflow-hidden">
+            <div class="px-4 py-12 text-center bg-surface">
+              <GlobeAltIcon class="mx-auto h-12 w-12 text-text-secondary" />
+              <h3 class="mt-2 text-sm font-semibold text-text">No exit points found</h3>
+              <p class="mt-1 text-sm text-text-secondary">
+                {{ exitPointSearch ? 'Try adjusting your search' : 'No VPN exit points configured' }}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- End VPN Exit Points Tab Content -->
+
+      <!-- Geo Tab Content (All Peers) -->
+      <div v-show="activeTab === 'geo'">
+        <PeersGeoGraph
+          filter="all"
+          title="All VPN Peers"
+          subtitle="Geographic distribution of all VPN peers"
+        />
+      </div>
+      <!-- End Geo Tab Content -->
 
       <!-- Templates Tab Content -->
       <div v-show="activeTab === 'templates'">
@@ -1425,10 +1821,12 @@ import {
   TableCellsIcon,
   Squares2X2Icon,
   KeyIcon,
+  MapIcon,
   ExclamationCircleIcon,
   ClipboardDocumentIcon,
   CloudArrowUpIcon,
-  ArrowUpTrayIcon
+  ArrowUpTrayIcon,
+  DocumentDuplicateIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -1461,6 +1859,10 @@ interface Peer {
   in_config_file: boolean
   last_handshake_time: string | null
   user_id?: string
+  transfer_rx?: number
+  transfer_tx?: number
+  provider_country_code?: string
+  provider_city?: string
 }
 
 // Interface data interface
@@ -1475,15 +1877,23 @@ const interfaces = ref<InterfaceData[]>([])
 const loading = ref(false)
 const error = ref('')
 
-// View mode (table, cards, or geo)
+// View mode (table or cards)
 const viewMode = ref<'table' | 'cards' | 'geo'>('table')
 
 // Active tab
-const activeTab = ref<'peers' | 'templates'>('peers')
+const activeTab = ref<'clients' | 'exitpoints' | 'geo' | 'templates'>('clients')
 
-// Sorting
-const sortColumn = ref<string | null>(null)
-const sortOrder = ref<'asc' | 'desc' | null>(null)
+// Exit Points tab state
+const exitPointsViewMode = ref<'table' | 'cards' | 'geo'>('table')
+const exitPointSearch = ref('')
+
+// Exit Points Sorting (default: peer_name ascending)
+const exitPointSortColumn = ref<string | null>('peer_name')
+const exitPointSortOrder = ref<'asc' | 'desc' | null>('asc')
+
+// Sorting (Clients tab)
+const sortColumn = ref<string | null>('peer_name')
+const sortOrder = ref<'asc' | 'desc' | null>('asc')
 
 // Filters
 const filters = ref({
@@ -1559,21 +1969,6 @@ const dragOver = ref(false)
 // Multi-select state for bulk operations
 const selectedPeers = ref<Peer[]>([])
 
-// Computed: Stats
-const stats = computed(() => {
-  const total = peers.value.length
-  const connected = peers.value.filter(p => p.is_connected).length
-  const disconnected = total - connected
-  const interfaces = new Set(peers.value.map(p => p.interface_name))
-
-  return {
-    total,
-    connected,
-    disconnected,
-    activeInterfaces: interfaces.size
-  }
-})
-
 // Computed: Available interfaces for filter
 const availableInterfaces = computed(() => {
   const interfaceNames = new Set(peers.value.map(p => p.interface_name))
@@ -1598,9 +1993,121 @@ const isProviderInterface = computed(() => {
   return selectedInterfaceForPeer.value?.interface_role === 'overlay_providers'
 })
 
-// Computed: Filtered peers
-const filteredPeers = computed(() => {
+// Computed: Map interface names to their roles
+const interfaceRoleMap = computed(() => {
+  const map: Record<string, string> = {}
+  interfaces.value.forEach((iface: any) => {
+    map[iface.interface_name] = iface.interface_role || ''
+  })
+  return map
+})
+
+// Computed: Client peers (excluding overlay_providers interfaces)
+const clientPeers = computed(() => {
   return peers.value.filter(peer => {
+    const role = interfaceRoleMap.value[peer.interface_name]
+    return role !== 'overlay_providers'
+  })
+})
+
+// Computed: Stats (for Clients tab - excludes overlay_providers peers)
+const stats = computed(() => {
+  const total = clientPeers.value.length
+  const connected = clientPeers.value.filter(p => p.is_connected).length
+  const disconnected = total - connected
+  const interfaces = new Set(clientPeers.value.map(p => p.interface_name))
+
+  return {
+    total,
+    connected,
+    disconnected,
+    activeInterfaces: interfaces.size
+  }
+})
+
+// Computed: Exit point peers (only overlay_providers interfaces)
+const exitPointPeers = computed(() => {
+  return peers.value.filter(peer => {
+    const role = interfaceRoleMap.value[peer.interface_name]
+    return role === 'overlay_providers'
+  })
+})
+
+// Computed: Client peers count for tab badge
+const clientPeersCount = computed(() => clientPeers.value.length)
+
+// Computed: Exit point peers count for tab badge
+const exitPointPeersCount = computed(() => exitPointPeers.value.length)
+
+// Computed: Exit point stats
+const exitPointStats = computed(() => {
+  const total = exitPointPeers.value.length
+  const connected = exitPointPeers.value.filter(p => p.is_connected).length
+  // Count unique countries from endpoint geolocation data
+  const countryCodes = exitPointPeers.value
+    .map(p => {
+      if (p.endpoint) {
+        const geo = getGeoData(p.endpoint)
+        return geo?.country_code
+      }
+      return null
+    })
+    .filter(Boolean)
+  const countries = new Set(countryCodes).size
+  return { total, connected, countries }
+})
+
+// Computed: Filtered exit points (with search)
+const filteredExitPoints = computed(() => {
+  if (!exitPointSearch.value) return exitPointPeers.value
+  const search = exitPointSearch.value.toLowerCase()
+  return exitPointPeers.value.filter(peer =>
+    peer.peer_name?.toLowerCase().includes(search) ||
+    peer.provider_country_code?.toLowerCase().includes(search) ||
+    peer.provider_city?.toLowerCase().includes(search) ||
+    peer.endpoint?.toLowerCase().includes(search)
+  )
+})
+
+// Computed: Sorted and filtered exit points
+const sortedExitPoints = computed(() => {
+  let sorted = [...filteredExitPoints.value]
+
+  if (exitPointSortColumn.value && exitPointSortOrder.value) {
+    sorted.sort((a: any, b: any) => {
+      const aVal = a[exitPointSortColumn.value!]
+      const bVal = b[exitPointSortColumn.value!]
+
+      if (aVal === null || aVal === undefined) return 1
+      if (bVal === null || bVal === undefined) return -1
+
+      if (typeof aVal === 'string' && typeof bVal === 'string') {
+        return exitPointSortOrder.value === 'asc'
+          ? aVal.localeCompare(bVal)
+          : bVal.localeCompare(aVal)
+      }
+
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return exitPointSortOrder.value === 'asc' ? aVal - bVal : bVal - aVal
+      }
+
+      // Boolean sorting for is_connected
+      if (typeof aVal === 'boolean' && typeof bVal === 'boolean') {
+        return exitPointSortOrder.value === 'asc'
+          ? (aVal === bVal ? 0 : aVal ? -1 : 1)
+          : (aVal === bVal ? 0 : aVal ? 1 : -1)
+      }
+
+      return 0
+    })
+  }
+
+  return sorted
+})
+
+// Computed: Filtered peers (for Clients tab - excludes overlay_providers)
+const filteredPeers = computed(() => {
+  return clientPeers.value.filter(peer => {
     // Interface filter
     if (filters.value.interface !== 'all' && peer.interface_name !== filters.value.interface) {
       return false
@@ -1677,7 +2184,7 @@ const paginatedPeers = computed(() => {
   return sortedPeers.value.slice(start, end)
 })
 
-// Sort function
+// Sort function (Clients tab)
 const sortBy = (column: string) => {
   if (sortColumn.value === column) {
     // Same column clicked: cycle through states
@@ -1695,7 +2202,33 @@ const sortBy = (column: string) => {
   }
 }
 
+// Sort function (VPN Exit Points tab)
+const sortExitPointsBy = (column: string) => {
+  if (exitPointSortColumn.value === column) {
+    // Same column clicked: cycle through states
+    if (exitPointSortOrder.value === 'asc') {
+      exitPointSortOrder.value = 'desc'
+    } else if (exitPointSortOrder.value === 'desc') {
+      // Third click: clear sorting
+      exitPointSortColumn.value = null
+      exitPointSortOrder.value = null
+    }
+  } else {
+    // Different column clicked: start with ascending
+    exitPointSortColumn.value = column
+    exitPointSortOrder.value = 'asc'
+  }
+}
+
 // Helper functions
+const formatBytes = (bytes: number): string => {
+  if (bytes === 0) return '0 B'
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
 const truncateKey = (key: string) => {
   if (!key) return 'N/A'
   return `${key.substring(0, 12)}...${key.substring(key.length - 12)}`
