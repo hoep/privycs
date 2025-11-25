@@ -163,6 +163,53 @@ export const deleteBypassNetwork = async (networkId) => {
 }
 
 // ============================================================================
+// PEER-LEVEL BYPASS NETWORKS (server_networks field)
+// For overlay_client peers: networks that bypass VPN exit routing
+// ============================================================================
+
+/**
+ * List bypass networks for a specific peer (from server_networks field)
+ * @param {number} peerId - Peer ID
+ * @returns {Promise} List of peer bypass networks
+ */
+export const listPeerBypassNetworks = async (peerId) => {
+  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
+    method: 'GET'
+  })
+}
+
+/**
+ * Add a bypass network for a specific peer (appends to server_networks)
+ * Networks configured here will NOT be routed through the VPN exit
+ * @param {number} peerId - Peer ID
+ * @param {string} network - CIDR notation (e.g., 192.168.1.0/24)
+ * @returns {Promise} Result
+ */
+export const addPeerBypassNetwork = async (peerId, network) => {
+  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
+    method: 'POST',
+    data: {
+      network: network
+    }
+  })
+}
+
+/**
+ * Delete a bypass network from a peer (removes from server_networks)
+ * @param {number} peerId - Peer ID
+ * @param {string} network - CIDR to remove (e.g., 192.168.1.0/24)
+ * @returns {Promise} Deletion result
+ */
+export const deletePeerBypassNetwork = async (peerId, network) => {
+  return await apiRequest(`/api/v1/overlay/routing/peer/${peerId}/bypass-networks`, {
+    method: 'DELETE',
+    data: {
+      network: network
+    }
+  })
+}
+
+// ============================================================================
 // CLIENT GEO INFO
 // ============================================================================
 
@@ -239,6 +286,9 @@ export default {
   listBypassNetworks,
   addBypassNetwork,
   deleteBypassNetwork,
+  listPeerBypassNetworks,
+  addPeerBypassNetwork,
+  deletePeerBypassNetwork,
   getPeerGeoInfo,
   updatePeerGeoInfo,
   getRoutingPolicyName,

@@ -1,0 +1,218 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// handlePeerConnected processes peer_connected events from agent for auto-routing
+func (g *Gateway) handlePeerConnected(agent *AgentConnection, msg GatewayMessage) {
+	interfaceName, ok := msg.Data["interface_name"].(string)
+	if !ok || interfaceName == "" {
+		logger.Error("Invalid peer_connected message - missing interface_name")
+		return
+	}
+
+	peerPublicKey, ok := msg.Data["peer_public_key"].(string)
+	if !ok || peerPublicKey == "" {
+		logger.Error("Invalid peer_connected message - missing peer_public_key")
+		return
+	}
+
+	endpointIP, ok := msg.Data["endpoint_ip"].(string)
+	if !ok || endpointIP == "" {
+		logger.Error("Invalid peer_connected message - missing endpoint_ip")
+		return
+	}
+
+	logger.Info("Peer connected event: interface=%s, endpoint=%s", interfaceName, endpointIP)
+
+	// Process auto-routing in background
+	go g.processAutoRouting(agent.ID, interfaceName, peerPublicKey, endpointIP)
+}
+
+// processAutoRouting handles automatic routing setup for newly connected peers
+func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endpointIP string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+
+	// 1. Get peer details from database
+	var peerID, interfaceID int
+	var peerName string
+	err := db.QueryRowContext(ctx, `
+		SELECT p.id, p.interface_id, p.peer_name
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.interface_name = $1 AND i.agent_id = $2 AND p.public_key = $3
+	`, interfaceName, agentID, peerPublicKey).Scan(&peerID, &interfaceID, &peerName)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			logger.Warning("Peer not found in database: interface=%s, public_key=%s", interfaceName, peerPublicKey[:16])
+		} else {
+			logger.Error("Failed to query peer: %v", err)
+		}
+		return
+	}
+
+	logger.Debug("Found peer: id=%d, name=%s, interface_id=%d", peerID, peerName, interfaceID)
+
+	// 2. Update peer endpoint IP in database
+	_, err = db.ExecContext(ctx, `
+		UPDATE wireguard_peers
+		SET last_seen_ip = $1, updated_at = NOW()
+		WHERE id = $2
+	`, endpointIP, peerID)
+
+	if err != nil {
+		logger.Error("Failed to update peer endpoint IP: %v", err)
+		// Continue - not critical
+	}
+
+	// 3. Check if peer has routing policy configured
+	var routingPolicy string
+	var providerInterfaceID int
+	err = db.QueryRowContext(ctx, `
+		SELECT prr.routing_policy, prr.provider_interface_id
+		FROM peer_routing_rules prr
+		WHERE prr.peer_id = $1 AND prr.enabled = true
+		LIMIT 1
+	`, peerID).Scan(&routingPolicy, &providerInterfaceID)
+
+	if err != nil {
+		if err == sql.ErrNoRows {
+			logger.Debug("No routing policy configured for peer %d (%s), skipping auto-routing", peerID, peerName)
+		} else {
+			logger.Error("Failed to query routing policy: %v", err)
+		}
+		return
+	}
+
+	logger.Info("Auto-routing for peer %d (%s): policy=%s", peerID, peerName, routingPolicy)
+
+	// 4. Select exit based on policy
+	var selectedExitPeerID int
+
+	switch RoutingPolicy(routingPolicy) {
+	case RoutingPolicyManual:
+		// Manual policy: exit already configured in database
+		err = db.QueryRowContext(ctx, `
+			SELECT routing_provider_peer_id
+			FROM peer_routing_rules
+			WHERE peer_id = $1 AND enabled = true
+			LIMIT 1
+		`, peerID).Scan(&selectedExitPeerID)
+
+		if err != nil || selectedExitPeerID == 0 {
+			logger.Warning("Manual policy configured but no exit assigned for peer %d", peerID)
+			return
+		}
+
+	case RoutingPolicyGeo:
+		// Geo-based policy: select closest exit based on endpoint IP
+		logger.Info("Performing geo-based exit selection for peer %d (client IP: %s)", peerID, endpointIP)
+
+		// Update client geo info first
+		routingManager := NewOverlayClientRoutingManager(g)
+		err = routingManager.UpdateClientGeoInfo(ctx, peerID, endpointIP)
+		if err != nil {
+			logger.Error("Failed to update client geo info: %v", err)
+			return
+		}
+
+		// Select geo-optimized exit
+		exit, err := routingManager.selectGeoExit(ctx, peerID, providerInterfaceID)
+		if err != nil {
+			logger.Error("Failed to select geo-optimized exit: %v", err)
+			return
+		}
+
+		selectedExitPeerID = exit.ExitPeerID
+		logger.Info("Selected geo-optimized exit for peer %d: %s (%s)", peerID, exit.ExitPeerName, exit.ExitCountryCode)
+
+	case RoutingPolicyLowestLatency:
+		// Lowest latency policy: select exit with lowest RTT
+		routingManager := NewOverlayClientRoutingManager(g)
+		exit, err := routingManager.selectLowestLatencyExit(ctx, peerID, providerInterfaceID)
+		if err != nil {
+			logger.Error("Failed to select lowest latency exit: %v", err)
+			return
+		}
+
+		selectedExitPeerID = exit.ExitPeerID
+		logger.Info("Selected lowest latency exit for peer %d: %s (RTT: %.2fms)", peerID, exit.ExitPeerName, exit.ExitLatencyMs)
+
+	case RoutingPolicyRoundRobin:
+		// Round robin: handled by worker, get current exit from database
+		err = db.QueryRowContext(ctx, `
+			SELECT routing_provider_peer_id
+			FROM peer_routing_rules
+			WHERE peer_id = $1 AND enabled = true
+			LIMIT 1
+		`, peerID).Scan(&selectedExitPeerID)
+
+		if err != nil || selectedExitPeerID == 0 {
+			// First connection: trigger initial round robin selection
+			routingManager := NewOverlayClientRoutingManager(g)
+			exit, err := routingManager.selectRoundRobinExit(ctx, peerID, providerInterfaceID)
+			if err != nil {
+				logger.Error("Failed to select round robin exit: %v", err)
+				return
+			}
+			selectedExitPeerID = exit.ExitPeerID
+			logger.Info("Selected initial round robin exit for peer %d: %s", peerID, exit.ExitPeerName)
+		}
+
+	default:
+		logger.Warning("Unknown routing policy '%s' for peer %d, skipping auto-routing", routingPolicy, peerID)
+		return
+	}
+
+	if selectedExitPeerID == 0 {
+		logger.Error("No exit selected for peer %d, auto-routing aborted", peerID)
+		return
+	}
+
+	// 5. Update routing rule in database
+	_, err = db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_provider_peer_id = $1, updated_at = NOW()
+		WHERE peer_id = $2 AND enabled = true
+	`, selectedExitPeerID, peerID)
+
+	if err != nil {
+		logger.Error("Failed to update routing rule: %v", err)
+		return
+	}
+
+	// 6. Trigger routing setup on agent
+	logger.Info("Triggering routing setup for peer %d → exit %d", peerID, selectedExitPeerID)
+	g.triggerRoutingUpdate(ctx, peerID, selectedExitPeerID, interfaceID)
+
+	// 7. Log auto-routing event
+	g.logAutoRoutingEvent(ctx, peerID, selectedExitPeerID, routingPolicy, endpointIP)
+}
+
+// logAutoRoutingEvent logs automatic routing setup to database
+func (g *Gateway) logAutoRoutingEvent(ctx context.Context, peerID, exitPeerID int, policy, clientIP string) {
+	_, err := g.dbManager.GetDB().ExecContext(ctx, `
+		INSERT INTO routing_events (
+			peer_id,
+			exit_peer_id,
+			routing_policy,
+			trigger_type,
+			client_ip,
+			success,
+			created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, NOW())
+	`, peerID, exitPeerID, policy, "peer_connected", clientIP, true)
+
+	if err != nil {
+		logger.Error("Failed to log auto-routing event: %v", err)
+	}
+}

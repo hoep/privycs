@@ -55,6 +55,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleRouteDiscovery(agent, msg)
 	case "interface_state_change":
 		g.handleInterfaceStateChange(agent, msg)
+	case "peer_connected":
+		// Agent detected new peer connection - trigger auto-routing
+		g.handlePeerConnected(agent, msg)
 	case "config_applied":
 		g.handleConfigApplied(agent, msg)
 	case "drift_detected":

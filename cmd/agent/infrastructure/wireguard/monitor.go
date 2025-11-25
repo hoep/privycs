@@ -23,6 +23,7 @@ func NewWireGuardMonitor(agentID string, checkInterval time.Duration) (*WireGuar
 		configTimestamps:   make(map[string]int64),
 		encryption:         nil, // Will be initialized when encryption key is available
 		lastSeenInterfaces: make(map[string]bool),
+		lastSeenPeers:      make(map[string]*PeerConnectionState),
 	}
 
 	// log.Printf("WireGuard monitor initialized for agent %s with %v check interval", agentID, checkInterval)

@@ -34,13 +34,21 @@ func (g *Gateway) RegisterOverlayClientRoutingRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/round-robin",
 		authMiddleware.RequireAuthentication(g.HandleSetRoundRobin)).Methods("PUT", "OPTIONS")
 
-	// Bypass networks (split tunneling)
+	// Bypass networks (split tunneling) - Interface level
 	router.HandleFunc("/api/v1/overlay/routing/interface/{interfaceId}/bypass-networks",
 		authMiddleware.RequireAuthentication(g.HandleListBypassNetworks)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/interface/{interfaceId}/bypass-networks",
 		authMiddleware.RequireAuthentication(g.HandleAddBypassNetwork)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/bypass-networks/{networkId}",
 		authMiddleware.RequireAuthentication(g.HandleDeleteBypassNetwork)).Methods("DELETE", "OPTIONS")
+
+	// Bypass networks (split tunneling) - Peer level (uses server_networks field)
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks",
+		authMiddleware.RequireAuthentication(g.HandleListPeerBypassNetworks)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks",
+		authMiddleware.RequireAuthentication(g.HandleAddPeerBypassNetwork)).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks",
+		authMiddleware.RequireAuthentication(g.HandleDeletePeerBypassNetwork)).Methods("DELETE", "OPTIONS")
 
 	// Client geo info
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/geo",
@@ -638,4 +646,165 @@ func (g *Gateway) sendOverlayRoutingCommand(agentID string, cmd map[string]inter
 	} else {
 		logger.Debug("Overlay routing command sent successfully: %s", cmdName)
 	}
+}
+
+// HandleListPeerBypassNetworks returns bypass networks (server_networks) for a specific peer
+func (g *Gateway) HandleListPeerBypassNetworks(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	networks, err := routingManager.GetPeerBypassNetworks(r.Context(), peerID)
+
+	if err != nil {
+		logger.Error("Failed to list peer bypass networks: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	g.respondJSON(w, map[string]interface{}{
+		"success":  true,
+		"peer_id":  peerID,
+		"networks": networks,
+		"count":    len(networks),
+	})
+}
+
+// AddPeerBypassNetworkRequest represents a request to add a peer bypass network
+type AddPeerBypassNetworkRequest struct {
+	Network string `json:"network"` // CIDR notation: 192.168.1.0/24
+}
+
+// HandleAddPeerBypassNetwork adds a network to server_networks (bypass routing)
+func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	var req AddPeerBypassNetworkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Network == "" {
+		http.Error(w, "network is required (CIDR notation)", http.StatusBadRequest)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	err = routingManager.AddPeerBypassNetwork(r.Context(), peerID, req.Network)
+
+	if err != nil {
+		logger.Error("Failed to add peer bypass network: %v", err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Trigger bypass network update via agent
+	g.triggerPeerBypassNetworkUpdate(r.Context(), peerID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Bypass network added to server_networks",
+		"peer_id": peerID,
+		"network": req.Network,
+	})
+}
+
+// DeletePeerBypassNetworkRequest represents a request to delete a bypass network
+type DeletePeerBypassNetworkRequest struct {
+	Network string `json:"network"` // CIDR to remove
+}
+
+// HandleDeletePeerBypassNetwork removes a network from server_networks
+func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	peerID, err := strconv.Atoi(vars["peerId"])
+	if err != nil {
+		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		return
+	}
+
+	var req DeletePeerBypassNetworkRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Network == "" {
+		http.Error(w, "network is required", http.StatusBadRequest)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	err = routingManager.DeletePeerBypassNetwork(r.Context(), peerID, req.Network)
+
+	if err != nil {
+		logger.Error("Failed to delete peer bypass network: %v", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Trigger bypass network update via agent
+	g.triggerPeerBypassNetworkUpdate(r.Context(), peerID)
+
+	g.respondJSON(w, map[string]interface{}{
+		"success": true,
+		"message": "Bypass network removed from server_networks",
+	})
+}
+
+// triggerPeerBypassNetworkUpdate sends a WebSocket command to update peer bypass networks
+func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, peerID int) {
+	db := g.dbManager.GetDB()
+
+	// Get peer details including interface and agent
+	var agentID, interfaceName, peerAllowedIPs string
+	err := db.QueryRowContext(ctx, `
+		SELECT i.agent_id, i.interface_name, p.allowed_ips
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.id = $1
+	`, peerID).Scan(&agentID, &interfaceName, &peerAllowedIPs)
+
+	if err != nil {
+		logger.Error("Failed to get peer details for bypass update: %v", err)
+		return
+	}
+
+	routingManager := NewOverlayClientRoutingManager(g)
+	networks, err := routingManager.GetPeerBypassNetworks(ctx, peerID)
+	if err != nil {
+		logger.Error("Failed to get peer bypass networks: %v", err)
+		return
+	}
+
+	// Convert to simple string list
+	var networkCIDRs []string
+	for _, n := range networks {
+		if n.Enabled {
+			networkCIDRs = append(networkCIDRs, n.Network)
+		}
+	}
+
+	// Send WebSocket command to agent
+	cmd := map[string]interface{}{
+		"command": "update_peer_bypass_networks",
+		"args": map[string]interface{}{
+			"peer_id":         peerID,
+			"interface_name":  interfaceName,
+			"peer_allowed_ip": peerAllowedIPs,
+			"networks":        networkCIDRs,
+		},
+	}
+
+	g.sendOverlayRoutingCommand(agentID, cmd)
 }

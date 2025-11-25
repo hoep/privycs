@@ -73,6 +73,11 @@ func (m *WireGuardMonitor) collectMetrics() error {
 		// Skip database peer metrics update in WebSocket-only mode
 		// Metrics are sent via WebSocket to gateway instead
 
+		// Detect peer connections for auto-routing trigger
+		if err := m.detectPeerConnections(iface, stats); err != nil {
+			logger.Warning("detecting peer connections for %s: %v", iface, err)
+		}
+
 		// Measure latency to connected peers
 		if err := m.measurePeerLatency(iface); err != nil {
 			// logger.Error("measuring latency for %s: %v", iface, err)
@@ -244,6 +249,99 @@ func (m *WireGuardMonitor) collectPeerTrafficMetrics() error {
 	}
 
 	return nil
+}
+
+// detectPeerConnections detects new peer connections and triggers auto-routing
+func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *InterfaceStats) error {
+	// Threshold: consider peer newly connected if handshake within last 3 minutes
+	const newConnectionThreshold = 3 * time.Minute
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for peerPublicKey, peerStats := range stats.Peers {
+		// Skip peers without recent handshake
+		if peerStats.LastHandshake == nil {
+			continue
+		}
+
+		// Check if this is a recent connection
+		timeSinceHandshake := time.Since(*peerStats.LastHandshake)
+		isConnected := timeSinceHandshake < newConnectionThreshold
+
+		// Create peer key for tracking
+		peerKey := interfaceName + ":" + peerPublicKey
+
+		// Get previous state
+		prevState, existed := m.lastSeenPeers[peerKey]
+
+		// Detect NEW connection (wasn't connected before, is connected now)
+		if isConnected && (!existed || !prevState.Connected) {
+			logger.Info("Detected new peer connection: interface=%s, endpoint=%s",
+				interfaceName, peerStats.Endpoint)
+
+			// Update state
+			m.lastSeenPeers[peerKey] = &PeerConnectionState{
+				PublicKey:     peerPublicKey,
+				InterfaceName: interfaceName,
+				Endpoint:      peerStats.Endpoint,
+				EndpointIP:    peerStats.ConnectedIP,
+				LastHandshake: *peerStats.LastHandshake,
+				Connected:     true,
+				FirstSeenAt:   time.Now(),
+			}
+
+			// Send peer_connected event to gateway (unlock before sending)
+			m.mu.Unlock()
+			m.sendPeerConnectedEvent(interfaceName, peerPublicKey, peerStats)
+			m.mu.Lock()
+		} else if !isConnected && existed && prevState.Connected {
+			// Peer disconnected
+			logger.Debug("Peer disconnected: interface=%s, public_key=%s",
+				interfaceName, peerPublicKey[:16])
+
+			// Update state to disconnected
+			prevState.Connected = false
+		} else if isConnected && existed {
+			// Update existing connected state
+			prevState.LastHandshake = *peerStats.LastHandshake
+			prevState.Endpoint = peerStats.Endpoint
+			prevState.EndpointIP = peerStats.ConnectedIP
+		}
+	}
+
+	return nil
+}
+
+// sendPeerConnectedEvent sends peer connection event to gateway for auto-routing
+func (m *WireGuardMonitor) sendPeerConnectedEvent(interfaceName, peerPublicKey string, peerStats *PeerStats) {
+	wsAgent := m.getWebSocketAgent()
+	if wsAgent == nil {
+		logger.Warning("Cannot send peer_connected event - WebSocket agent not available")
+		return
+	}
+
+	message := GatewayMessage{
+		Type:      "peer_connected",
+		AgentID:   m.agentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"interface_name":  interfaceName,
+			"peer_public_key": peerPublicKey,
+			"endpoint":        peerStats.Endpoint,
+			"endpoint_ip":     peerStats.ConnectedIP,
+			"last_handshake":  peerStats.LastHandshake,
+			"allowed_ips":     peerStats.AllowedIPs,
+			"timestamp":       time.Now().Unix(),
+		},
+	}
+
+	if err := wsAgent.SendMessage(message); err != nil {
+		logger.Error("Failed to send peer_connected event: %v", err)
+	} else {
+		logger.Info("Sent peer_connected event for peer on %s (endpoint: %s)",
+			interfaceName, peerStats.ConnectedIP)
+	}
 }
 
 // updatePeerMetrics updates peer metrics in the database

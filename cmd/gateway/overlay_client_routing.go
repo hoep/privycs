@@ -690,3 +690,190 @@ func (m *OverlayClientRoutingManager) GetAvailableRegions(
 
 	return regions, nil
 }
+
+// PeerBypassNetworkEntry represents a bypass network from server_networks field
+type PeerBypassNetworkEntry struct {
+	Network string `json:"network"`
+	Enabled bool   `json:"enabled"`
+}
+
+// GetPeerBypassNetworks returns bypass networks from server_networks field
+// For overlay_client peers, server_networks defines networks that bypass VPN exit routing
+func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
+	ctx context.Context,
+	peerID int,
+) ([]PeerBypassNetworkEntry, error) {
+	db := m.getDB()
+
+	var serverNetworks sql.NullString
+	err := db.QueryRowContext(ctx, `
+		SELECT server_networks FROM wireguard_peers WHERE id = $1
+	`, peerID).Scan(&serverNetworks)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var networks []PeerBypassNetworkEntry
+	if serverNetworks.Valid && serverNetworks.String != "" {
+		// Parse comma-separated networks
+		for _, network := range strings.Split(serverNetworks.String, ",") {
+			network = strings.TrimSpace(network)
+			if network != "" {
+				networks = append(networks, PeerBypassNetworkEntry{
+					Network: network,
+					Enabled: true,
+				})
+			}
+		}
+	}
+
+	return networks, nil
+}
+
+// AddPeerBypassNetwork adds a network to server_networks field
+func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
+	ctx context.Context,
+	peerID int,
+	network string,
+) error {
+	// Validate CIDR
+	_, _, err := net.ParseCIDR(network)
+	if err != nil {
+		return fmt.Errorf("invalid CIDR: %w", err)
+	}
+
+	db := m.getDB()
+
+	// Get current server_networks
+	var serverNetworks sql.NullString
+	err = db.QueryRowContext(ctx, `
+		SELECT server_networks FROM wireguard_peers WHERE id = $1
+	`, peerID).Scan(&serverNetworks)
+
+	if err != nil {
+		return err
+	}
+
+	// Parse existing networks and check for duplicates
+	var existingNetworks []string
+	if serverNetworks.Valid && serverNetworks.String != "" {
+		for _, n := range strings.Split(serverNetworks.String, ",") {
+			n = strings.TrimSpace(n)
+			if n != "" {
+				if n == network {
+					return fmt.Errorf("network %s already exists", network)
+				}
+				existingNetworks = append(existingNetworks, n)
+			}
+		}
+	}
+
+	// Add new network
+	existingNetworks = append(existingNetworks, network)
+	newServerNetworks := strings.Join(existingNetworks, ",")
+
+	// Update database
+	_, err = db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET server_networks = $1, updated_at = NOW() WHERE id = $2
+	`, newServerNetworks, peerID)
+
+	return err
+}
+
+// DeletePeerBypassNetwork removes a network from server_networks field
+func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
+	ctx context.Context,
+	peerID int,
+	network string,
+) error {
+	db := m.getDB()
+
+	// Get current server_networks
+	var serverNetworks sql.NullString
+	err := db.QueryRowContext(ctx, `
+		SELECT server_networks FROM wireguard_peers WHERE id = $1
+	`, peerID).Scan(&serverNetworks)
+
+	if err != nil {
+		return err
+	}
+
+	if !serverNetworks.Valid || serverNetworks.String == "" {
+		return fmt.Errorf("network %s not found", network)
+	}
+
+	// Parse and filter out the network to delete
+	var remainingNetworks []string
+	found := false
+	for _, n := range strings.Split(serverNetworks.String, ",") {
+		n = strings.TrimSpace(n)
+		if n != "" {
+			if n == network {
+				found = true
+			} else {
+				remainingNetworks = append(remainingNetworks, n)
+			}
+		}
+	}
+
+	if !found {
+		return fmt.Errorf("network %s not found", network)
+	}
+
+	// Update database
+	var newServerNetworks *string
+	if len(remainingNetworks) > 0 {
+		joined := strings.Join(remainingNetworks, ",")
+		newServerNetworks = &joined
+	}
+
+	_, err = db.ExecContext(ctx, `
+		UPDATE wireguard_peers SET server_networks = $1, updated_at = NOW() WHERE id = $2
+	`, newServerNetworks, peerID)
+
+	return err
+}
+
+// GetAllBypassNetworksForPeer returns combined interface and peer bypass networks
+func (m *OverlayClientRoutingManager) GetAllBypassNetworksForPeer(
+	ctx context.Context,
+	peerID int,
+) ([]string, error) {
+	db := m.getDB()
+
+	// Get interface ID and server_networks for this peer
+	var interfaceID int
+	var serverNetworks sql.NullString
+	err := db.QueryRowContext(ctx, `
+		SELECT interface_id, server_networks FROM wireguard_peers WHERE id = $1
+	`, peerID).Scan(&interfaceID, &serverNetworks)
+
+	if err != nil {
+		return nil, err
+	}
+
+	var networks []string
+
+	// Get interface-level bypass networks
+	interfaceNetworks, err := m.GetBypassNetworks(ctx, interfaceID)
+	if err == nil {
+		for _, n := range interfaceNetworks {
+			if n.Enabled {
+				networks = append(networks, n.Network)
+			}
+		}
+	}
+
+	// Get peer-level bypass networks from server_networks
+	if serverNetworks.Valid && serverNetworks.String != "" {
+		for _, n := range strings.Split(serverNetworks.String, ",") {
+			n = strings.TrimSpace(n)
+			if n != "" {
+				networks = append(networks, n)
+			}
+		}
+	}
+
+	return networks, nil
+}
