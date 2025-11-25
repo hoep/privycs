@@ -101,9 +101,22 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to add routing rule: %v", err)}
 	}
 
-	// Step 5: Ensure NAT MASQUERADE is set up for return traffic
-	if err := w.ensureNATMasquerade(exitPeerIDInt); err != nil {
+	// Step 5: Ensure NAT MASQUERADE is set up in exit namespace for return traffic
+	if err := w.ensureNATMasquerade(exitPeerIDInt, exitNamespace); err != nil {
 		logger.Warning("Failed to setup NAT MASQUERADE: %v", err)
+		// Non-fatal - might already be set up
+	}
+
+	// Step 6: Add return route in namespace for client subnet
+	clientSubnet := w.getClientSubnet(clientWGIP)
+	if err := w.ensureNamespaceReturnRoute(exitNamespace, clientSubnet, vethGatewayIP); err != nil {
+		logger.Warning("Failed to setup namespace return route: %v", err)
+		// Non-fatal - might already be set up
+	}
+
+	// Step 7: Ensure host has route for client subnet via WireGuard interface
+	if err := w.ensureHostRouteForClient(clientInterface, clientSubnet); err != nil {
+		logger.Warning("Failed to setup host route for client: %v", err)
 		// Non-fatal - might already be set up
 	}
 
@@ -162,11 +175,12 @@ func (w *WebSocketAgent) getClientWireGuardIP(interfaceName string, peerID int) 
 	return "", fmt.Errorf("could not determine client WG IP for peer %d on %s", peerID, interfaceName)
 }
 
-// getVethGatewayIP returns the host-side veth IP for an exit namespace
+// getVethGatewayIP returns the namespace-side veth IP to use as gateway for routing
+// The host side is .1, the namespace side is .2 - we need .2 as the gateway
 func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
 	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
 
-	// Get IP address assigned to veth0
+	// Get IP address assigned to veth0 (host side)
 	cmd := exec.Command("sudo", "ip", "addr", "show", veth0) // #nosec G204
 	output, err := cmd.Output()
 	if err != nil {
@@ -183,16 +197,113 @@ func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
 				ip := parts[1]
 				// Remove /30 suffix
 				if idx := strings.Index(ip, "/"); idx != -1 {
-					return ip[:idx], nil
+					ip = ip[:idx]
 				}
-				return ip, nil
+				// Convert host-side .1 to namespace-side .2 for gateway
+				// Host side: 10.200.X.1, Namespace side: 10.200.X.2
+				return w.hostToNamespaceIP(ip), nil
 			}
 		}
 	}
 
-	// Fallback: Calculate expected IP based on peer ID
+	// Fallback: Calculate expected namespace-side IP based on peer ID
 	subnetIdx := exitPeerID % 250 + 1
-	return fmt.Sprintf("10.200.%d.1", subnetIdx), nil
+	return fmt.Sprintf("10.200.%d.2", subnetIdx), nil
+}
+
+// hostToNamespaceIP converts host-side veth IP (.1) to namespace-side (.2)
+func (w *WebSocketAgent) hostToNamespaceIP(hostIP string) string {
+	parts := strings.Split(hostIP, ".")
+	if len(parts) != 4 {
+		return hostIP // Can't convert, return as-is
+	}
+	// For /30 subnets: .0 = network, .1 = host, .2 = namespace, .3 = broadcast
+	lastOctet := 0
+	fmt.Sscanf(parts[3], "%d", &lastOctet)
+	if lastOctet == 1 {
+		parts[3] = "2" // Convert .1 to .2
+	}
+	return strings.Join(parts, ".")
+}
+
+// getClientSubnet extracts the /24 subnet from a client IP
+// e.g., 10.100.113.2 -> 10.100.113.0/24
+func (w *WebSocketAgent) getClientSubnet(clientIP string) string {
+	// Remove any CIDR suffix first
+	if idx := strings.Index(clientIP, "/"); idx != -1 {
+		clientIP = clientIP[:idx]
+	}
+	parts := strings.Split(clientIP, ".")
+	if len(parts) != 4 {
+		return clientIP + "/24" // Fallback
+	}
+	return fmt.Sprintf("%s.%s.%s.0/24", parts[0], parts[1], parts[2])
+}
+
+// ensureNamespaceReturnRoute adds a route in the namespace for return traffic to the client subnet
+func (w *WebSocketAgent) ensureNamespaceReturnRoute(namespace, clientSubnet, vethGatewayIP string) error {
+	// Calculate host-side veth IP from namespace-side gateway IP
+	// vethGatewayIP is .2 (namespace side), we need .1 (host side) as the gateway for return traffic
+	hostSideIP := w.namespaceToHostIP(vethGatewayIP)
+
+	// Check if route already exists
+	checkCmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
+		"ip", "route", "show", clientSubnet) // #nosec G204
+	output, _ := checkCmd.Output()
+	if strings.Contains(string(output), clientSubnet) {
+		logger.Debug("Return route for %s already exists in namespace %s", clientSubnet, namespace)
+		return nil
+	}
+
+	// Add route: clientSubnet via hostSideIP dev v1-*
+	addCmd := exec.Command("sudo", "ip", "netns", "exec", namespace,
+		"ip", "route", "add", clientSubnet, "via", hostSideIP) // #nosec G204
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to add return route: %w (%s)", err, string(output))
+	}
+
+	logger.Info("Added return route in namespace %s: %s via %s", namespace, clientSubnet, hostSideIP)
+	return nil
+}
+
+// namespaceToHostIP converts namespace-side veth IP (.2) to host-side (.1)
+func (w *WebSocketAgent) namespaceToHostIP(nsIP string) string {
+	parts := strings.Split(nsIP, ".")
+	if len(parts) != 4 {
+		return nsIP
+	}
+	lastOctet := 0
+	fmt.Sscanf(parts[3], "%d", &lastOctet)
+	if lastOctet == 2 {
+		parts[3] = "1" // Convert .2 to .1
+	}
+	return strings.Join(parts, ".")
+}
+
+// ensureHostRouteForClient ensures the host has a route for the client subnet via the WireGuard interface
+// This is needed so return traffic from the namespace can reach the client
+func (w *WebSocketAgent) ensureHostRouteForClient(wgInterface, clientSubnet string) error {
+	// Check if route already exists
+	checkCmd := exec.Command("ip", "route", "show", clientSubnet, "dev", wgInterface) // #nosec G204
+	output, _ := checkCmd.Output()
+	if strings.TrimSpace(string(output)) != "" {
+		logger.Debug("Host route for %s via %s already exists", clientSubnet, wgInterface)
+		return nil
+	}
+
+	// Add route
+	addCmd := exec.Command("sudo", "ip", "route", "add", clientSubnet, "dev", wgInterface) // #nosec G204
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		// Try replace if add fails
+		replaceCmd := exec.Command("sudo", "ip", "route", "replace", clientSubnet, "dev", wgInterface) // #nosec G204
+		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
+			return fmt.Errorf("failed to add host route: %w (%s), replace also failed: %v (%s)",
+				err, string(output), err2, string(output2))
+		}
+	}
+
+	logger.Info("Added host route: %s dev %s", clientSubnet, wgInterface)
+	return nil
 }
 
 // setupClientRoutingTable creates/updates a routing table for client traffic
@@ -203,26 +314,52 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 	w.ensureRoutingTableDefined(tableNum, tableName)
 
 	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
+	table := strconv.Itoa(tableNum)
+
+	// Calculate veth subnet from gateway IP (e.g., 10.200.85.1 -> 10.200.85.0/30)
+	vethSubnet := w.calculateVethSubnet(gatewayIP)
 
 	// Flush existing routes in the table
-	flushCmd := exec.Command("sudo", "ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
+	flushCmd := exec.Command("sudo", "ip", "route", "flush", "table", table) // #nosec G204
 	flushCmd.Run() // Ignore errors - table might be empty
 
-	// Add default route via veth gateway
+	// Step 1: Add route to veth subnet (required for gateway to be reachable)
+	subnetCmd := exec.Command("sudo", "ip", "route", "add", vethSubnet,
+		"dev", veth0, "table", table) // #nosec G204
+	if output, err := subnetCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to add veth subnet route: %v (%s)", err, string(output))
+	}
+
+	// Step 2: Add default route via veth gateway
 	routeCmd := exec.Command("sudo", "ip", "route", "add", "default",
-		"via", gatewayIP, "dev", veth0, "table", strconv.Itoa(tableNum)) // #nosec G204
+		"via", gatewayIP, "dev", veth0, "table", table) // #nosec G204
 	if output, err := routeCmd.CombinedOutput(); err != nil {
 		// Try replace if add fails (route might exist)
 		replaceCmd := exec.Command("sudo", "ip", "route", "replace", "default",
-			"via", gatewayIP, "dev", veth0, "table", strconv.Itoa(tableNum)) // #nosec G204
+			"via", gatewayIP, "dev", veth0, "table", table) // #nosec G204
 		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
 			return fmt.Errorf("add route failed: %v (%s), replace also failed: %v (%s)",
 				err, string(output), err2, string(output2))
 		}
 	}
 
-	logger.Debug("Setup routing table %d with default via %s dev %s", tableNum, gatewayIP, veth0)
+	logger.Debug("Setup routing table %d with default via %s dev %s (subnet %s)", tableNum, gatewayIP, veth0, vethSubnet)
 	return nil
+}
+
+// calculateVethSubnet calculates the /30 subnet from a gateway IP
+// e.g., 10.200.85.1 -> 10.200.85.0/30
+func (w *WebSocketAgent) calculateVethSubnet(gatewayIP string) string {
+	parts := strings.Split(gatewayIP, ".")
+	if len(parts) != 4 {
+		return gatewayIP + "/30" // Fallback
+	}
+	lastOctet := 0
+	fmt.Sscanf(parts[3], "%d", &lastOctet)
+	// For a /30 subnet, the network address has last octet as multiple of 4
+	// Gateway .1 means network is .0, gateway .2 means network is .0, etc.
+	networkOctet := (lastOctet / 4) * 4
+	return fmt.Sprintf("%s.%s.%s.%d/30", parts[0], parts[1], parts[2], networkOctet)
 }
 
 // ensureRoutingTableDefined adds entry to /etc/iproute2/rt_tables if not present
@@ -243,48 +380,99 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 	}
 }
 
-// addClientRoutingRule adds ip rule for client source address
+// addClientRoutingRule adds ip rules and iptables marks for client traffic routing
+// For forwarded traffic, we need fwmark-based routing since "from X" only works for local traffic
 func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) error {
-	priority := strconv.Itoa(overlayClientRulePriority)
 	table := strconv.Itoa(tableNum)
+	mark := fmt.Sprintf("0x%x", tableNum) // Use table number as mark
 
-	// Remove existing rule for this client (if any)
-	delCmd := exec.Command("sudo", "ip", "rule", "del", "from", clientIP+"/32", "priority", priority) // #nosec G204
-	delCmd.Run() // Ignore errors
-
-	// Add new rule
-	addCmd := exec.Command("sudo", "ip", "rule", "add", "from", clientIP+"/32",
-		"table", table, "priority", priority) // #nosec G204
-	if output, err := addCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("ip rule add failed: %w (%s)", err, string(output))
+	// Step 1: Add mangle PREROUTING rule to mark packets from this client
+	// First check if rule exists
+	checkMarkCmd := exec.Command("sudo", "iptables", "-t", "mangle", "-C", "PREROUTING",
+		"-s", clientIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
+	if checkMarkCmd.Run() != nil {
+		// Rule doesn't exist, add it
+		addMarkCmd := exec.Command("sudo", "iptables", "-t", "mangle", "-A", "PREROUTING",
+			"-s", clientIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
+		if output, err := addMarkCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to add mangle mark rule: %v (%s)", err, string(output))
+		} else {
+			logger.Debug("Added mangle mark rule for %s -> mark %s", clientIP, mark)
+		}
 	}
 
-	logger.Debug("Added ip rule: from %s/32 lookup table %s priority %s", clientIP, table, priority)
+	// Step 2: Add ip rule for fwmark (for forwarded traffic)
+	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1) // Higher priority than source-based rule
+	delFwmarkCmd := exec.Command("sudo", "ip", "rule", "del", "fwmark", mark, "priority", fwmarkPriority) // #nosec G204
+	delFwmarkCmd.Run() // Ignore errors
+
+	addFwmarkCmd := exec.Command("sudo", "ip", "rule", "add", "fwmark", mark,
+		"table", table, "priority", fwmarkPriority) // #nosec G204
+	if output, err := addFwmarkCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to add fwmark rule: %v (%s)", err, string(output))
+	} else {
+		logger.Debug("Added ip rule: fwmark %s lookup table %s priority %s", mark, table, fwmarkPriority)
+	}
+
+	// Step 3: Add source-based ip rule (for locally originated traffic, less common)
+	srcPriority := strconv.Itoa(overlayClientRulePriority)
+	delSrcCmd := exec.Command("sudo", "ip", "rule", "del", "from", clientIP+"/32", "priority", srcPriority) // #nosec G204
+	delSrcCmd.Run() // Ignore errors
+
+	addSrcCmd := exec.Command("sudo", "ip", "rule", "add", "from", clientIP+"/32",
+		"table", table, "priority", srcPriority) // #nosec G204
+	if output, err := addSrcCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ip rule add (source) failed: %w (%s)", err, string(output))
+	}
+
+	// Step 4: Disable rp_filter to allow asymmetric routing
+	w.disableRpFilter()
+
+	logger.Debug("Added routing rules for %s: mark=%s, table=%s", clientIP, mark, table)
 	return nil
 }
 
-// ensureNATMasquerade ensures MASQUERADE is set up on the veth interface
-func (w *WebSocketAgent) ensureNATMasquerade(exitPeerID int) error {
-	// The NAT is already set up in the exit namespace by overlay_namespace_setup_routing
-	// This function ensures it's still in place
-	subnetIdx := exitPeerID % 250 + 1
-	subnet := fmt.Sprintf("10.200.%d.0/30", subnetIdx)
+// disableRpFilter disables reverse path filtering which can block policy-routed traffic
+func (w *WebSocketAgent) disableRpFilter() {
+	// Disable for all interfaces
+	sysctls := []string{
+		"net.ipv4.conf.all.rp_filter=0",
+		"net.ipv4.conf.default.rp_filter=0",
+	}
+	for _, sysctl := range sysctls {
+		cmd := exec.Command("sudo", "sysctl", "-w", sysctl) // #nosec G204
+		cmd.Run() // Ignore errors
+	}
+}
 
-	// Check if rule exists
-	checkCmd := exec.Command("sudo", "iptables", "-t", "nat", "-C", "POSTROUTING",
-		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+// ensureNATMasquerade ensures MASQUERADE is set up in the exit namespace
+// Traffic from overlay clients needs to be masqueraded when exiting through the VPN tunnel
+func (w *WebSocketAgent) ensureNATMasquerade(exitPeerID int, exitNamespace string) error {
+	// Get the tunnel interface name (same as peer name, derived from namespace)
+	// Namespace format: ns-<peer_name>, tunnel interface: <peer_name>
+	tunnelInterface := strings.TrimPrefix(exitNamespace, "ns-")
+	if tunnelInterface == exitNamespace {
+		return fmt.Errorf("invalid namespace format: %s", exitNamespace)
+	}
+
+	// Check if MASQUERADE rule exists in namespace
+	checkCmd := exec.Command("sudo", "ip", "netns", "exec", exitNamespace,
+		"iptables", "-t", "nat", "-C", "POSTROUTING",
+		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if checkCmd.Run() == nil {
+		logger.Debug("MASQUERADE rule already exists in namespace %s", exitNamespace)
 		return nil // Already exists
 	}
 
-	// Add MASQUERADE rule
-	addCmd := exec.Command("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING",
-		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	// Add MASQUERADE rule in the namespace for traffic exiting through VPN tunnel
+	addCmd := exec.Command("sudo", "ip", "netns", "exec", exitNamespace,
+		"iptables", "-t", "nat", "-A", "POSTROUTING",
+		"-o", tunnelInterface, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("iptables MASQUERADE failed: %w (%s)", err, string(output))
+		return fmt.Errorf("iptables MASQUERADE in namespace %s failed: %w (%s)", exitNamespace, err, string(output))
 	}
 
-	logger.Debug("Added NAT MASQUERADE for subnet %s", subnet)
+	logger.Info("Added NAT MASQUERADE in namespace %s on interface %s", exitNamespace, tunnelInterface)
 	return nil
 }
 
@@ -292,7 +480,101 @@ func (w *WebSocketAgent) ensureNATMasquerade(exitPeerID int) error {
 // BYPASS NETWORKS (SPLIT TUNNELING)
 // ============================================================================
 
-// updateBypassNetworksCommand configures bypass networks for split tunneling
+// updatePeerBypassNetworksCommand configures bypass networks for a specific peer
+// Handles the update_peer_bypass_networks command from Gateway
+// Args: peer_id, interface_name, peer_allowed_ip, networks[]
+func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interface{}) *CommandResult {
+	startTime := time.Now()
+
+	peerID, _ := args["peer_id"].(float64)
+	interfaceName, _ := args["interface_name"].(string)
+	peerAllowedIP, _ := args["peer_allowed_ip"].(string)
+
+	// Parse networks array
+	networksRaw, _ := args["networks"].([]interface{})
+	var networks []string
+	for _, n := range networksRaw {
+		if network, ok := n.(string); ok {
+			networks = append(networks, network)
+		}
+	}
+
+	if peerID == 0 {
+		return &CommandResult{Success: false, Error: "peer_id required"}
+	}
+
+	peerIDInt := int(peerID)
+
+	logger.Info("Updating peer bypass networks: peer=%d, interface=%s, allowed_ip=%s, networks=%d",
+		peerIDInt, interfaceName, peerAllowedIP, len(networks))
+
+	// Extract client IP from allowed_ips (first IPv4 address without CIDR)
+	clientIP := extractClientIP(peerAllowedIP)
+	if clientIP == "" {
+		// Try to get from WireGuard interface
+		var err error
+		clientIP, err = w.getClientWireGuardIP(interfaceName, peerIDInt)
+		if err != nil {
+			return &CommandResult{Success: false, Error: fmt.Sprintf("could not determine client IP: %v", err)}
+		}
+	}
+
+	// Remove existing bypass rules for this client
+	if err := w.removeBypassRulesForClient(clientIP); err != nil {
+		logger.Warning("Failed to remove existing bypass rules: %v", err)
+	}
+
+	// Add bypass rules for each network
+	tableNum := overlayClientTableBase + peerIDInt
+	addedNetworks := []string{}
+	for _, network := range networks {
+		if err := w.addBypassNetworkRule(clientIP, network, tableNum); err != nil {
+			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
+		} else {
+			addedNetworks = append(addedNetworks, network)
+		}
+	}
+
+	executionTime := time.Since(startTime).Milliseconds()
+	logger.Info("Updated peer bypass networks: peer=%d, client_ip=%s, networks=%d/%d in %dms",
+		peerIDInt, clientIP, len(addedNetworks), len(networks), executionTime)
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"peer_id":           peerIDInt,
+			"client_ip":         clientIP,
+			"bypass_networks":   addedNetworks,
+			"network_count":     len(addedNetworks),
+			"execution_time_ms": executionTime,
+		},
+	}
+}
+
+// extractClientIP extracts the first IPv4 address from allowed_ips string
+func extractClientIP(allowedIPs string) string {
+	if allowedIPs == "" {
+		return ""
+	}
+	for _, ip := range strings.Split(allowedIPs, ",") {
+		ip = strings.TrimSpace(ip)
+		// Skip IPv6 addresses
+		if strings.Contains(ip, ":") {
+			continue
+		}
+		// Remove CIDR notation
+		if idx := strings.Index(ip, "/"); idx != -1 {
+			ip = ip[:idx]
+		}
+		// Validate it's a reasonable IP
+		if strings.Count(ip, ".") == 3 {
+			return ip
+		}
+	}
+	return ""
+}
+
+// updateBypassNetworksCommand configures bypass networks for split tunneling (legacy)
 // Traffic to these networks goes directly without routing through VPN exit
 // Supports two modes:
 // 1. Interface-level: All peers on interface get bypass rules (interface_name provided)

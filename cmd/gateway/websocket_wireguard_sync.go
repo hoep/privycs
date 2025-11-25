@@ -97,7 +97,12 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
 			interface_type = EXCLUDED.interface_type,
-			interface_role = EXCLUDED.interface_role,
+			-- Preserve overlay roles (overlay_clients, overlay_providers, overlay) - don't overwrite with sync data
+			interface_role = CASE
+				WHEN wireguard_interfaces.interface_role IN ('overlay_clients', 'overlay_providers', 'overlay')
+				THEN wireguard_interfaces.interface_role
+				ELSE COALESCE(EXCLUDED.interface_role, wireguard_interfaces.interface_role)
+			END,
 			interface_mode = EXCLUDED.interface_mode,
 			listen_port = EXCLUDED.listen_port,
 			private_key_encrypted = EXCLUDED.private_key_encrypted,

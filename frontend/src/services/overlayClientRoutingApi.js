@@ -16,13 +16,14 @@ import { apiRequest } from '../config/api'
  * @param {number} providerInterfaceId - Provider interface ID (overlay_providers)
  * @returns {Promise} Selected exit with details
  */
-export const selectExit = async (clientPeerId, policy, providerInterfaceId) => {
+export const selectExit = async (clientPeerId, policy, providerInterfaceId, serverInterfaceId = null) => {
   return await apiRequest('/api/v1/overlay/routing/select-exit', {
     method: 'POST',
     data: {
       client_peer_id: clientPeerId,
       policy: policy,
-      provider_interface_id: providerInterfaceId
+      provider_interface_id: providerInterfaceId,
+      server_interface_id: serverInterfaceId
     }
   })
 }

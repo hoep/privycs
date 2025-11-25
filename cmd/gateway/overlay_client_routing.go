@@ -557,7 +557,7 @@ func (m *OverlayClientRoutingManager) SetManualExit(
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled)
 		VALUES ($1, $2, $3, 'manual', true)
-		ON CONFLICT ON CONSTRAINT idx_peer_routing_rules_unique_peer
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
 		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = 'manual', updated_at = NOW()
 	`, serverInterfaceID, clientPeerID, exitPeerID)
 
@@ -580,7 +580,7 @@ func (m *OverlayClientRoutingManager) SetRoundRobinConfig(
 			round_robin_region, round_robin_interval_seconds, enabled
 		)
 		VALUES ($1, $2, 'round_robin', $3, $4, true)
-		ON CONFLICT ON CONSTRAINT idx_peer_routing_rules_unique_peer
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
 		DO UPDATE SET
 			routing_policy = 'round_robin',
 			round_robin_region = $3,

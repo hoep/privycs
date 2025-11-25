@@ -305,8 +305,18 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		}
 	} else {
 		// Regular peers: allowed_ips = peer's VPN IP addresses
-		// wg_interface_ip = NULL (peers don't have their own interface address)
-		wgInterfaceIP = nil
+		// For overlay_client peers: wg_interface_ip = client's VPN IP (needed for routing)
+		// For other peers: wg_interface_ip = NULL
+
+		// Check if this is an overlay_client interface
+		isOverlayClient := interfaceRole.Valid && interfaceRole.String == "overlay_clients"
+
+		if isOverlayClient && req.WgInterfaceIP != "" {
+			// Overlay client peers need wg_interface_ip for routing setup
+			wgInterfaceIP = req.WgInterfaceIP
+		} else {
+			wgInterfaceIP = nil
+		}
 
 		finalAllowedIPs := []string{}
 		if req.WgInterfaceIP != "" {

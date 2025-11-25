@@ -62,6 +62,7 @@ type SelectExitRequest struct {
 	ClientPeerID        int    `json:"client_peer_id"`
 	Policy              string `json:"policy"` // manual, geo, lowest_latency, round_robin
 	ProviderInterfaceID int    `json:"provider_interface_id"`
+	ServerInterfaceID   int    `json:"server_interface_id"` // Optional: overlay_clients interface ID
 }
 
 // HandleSelectExit selects the best VPN exit for a client peer
@@ -96,9 +97,40 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Store the routing policy and selected exit in database
+	serverInterfaceID := req.ServerInterfaceID
+	if serverInterfaceID == 0 {
+		// Get server_interface_id from the peer
+		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
+			SELECT interface_id FROM wireguard_peers WHERE id = $1
+		`, req.ClientPeerID).Scan(&serverInterfaceID)
+		if err != nil {
+			logger.Error("Failed to get peer interface: %v", err)
+			http.Error(w, "Failed to get peer interface", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Upsert the routing rule with policy and selected exit
+	_, err = g.dbManager.GetDB().ExecContext(r.Context(), `
+		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled)
+		VALUES ($1, $2, $3, $4, true)
+		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, updated_at = NOW()
+	`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+
+	if err != nil {
+		logger.Error("Failed to store routing rule: %v", err)
+		http.Error(w, "Failed to store routing rule", http.StatusInternalServerError)
+		return
+	}
+
+	logger.Info("Stored routing policy '%s' for peer %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
+
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
 		"exit":    exit,
+		"policy":  string(policy),
 	})
 }
 

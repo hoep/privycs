@@ -76,10 +76,11 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 
 	// 3. Check if peer has routing policy configured
 	var routingPolicy string
-	var providerInterfaceID int
+	var providerInterfaceID sql.NullInt64
 	err = db.QueryRowContext(ctx, `
-		SELECT prr.routing_policy, prr.provider_interface_id
+		SELECT prr.routing_policy, i.overlay_provider_interface_id
 		FROM peer_routing_rules prr
+		JOIN wireguard_interfaces i ON prr.server_interface_id = i.id
 		WHERE prr.peer_id = $1 AND prr.enabled = true
 		LIMIT 1
 	`, peerID).Scan(&routingPolicy, &providerInterfaceID)
@@ -91,6 +92,12 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 			logger.Error("Failed to query routing policy: %v", err)
 		}
 		return
+	}
+
+	// Get provider interface ID (required for geo/latency/round-robin policies)
+	var providerIfaceID int
+	if providerInterfaceID.Valid {
+		providerIfaceID = int(providerInterfaceID.Int64)
 	}
 
 	logger.Info("Auto-routing for peer %d (%s): policy=%s", peerID, peerName, routingPolicy)
@@ -126,7 +133,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 		}
 
 		// Select geo-optimized exit
-		exit, err := routingManager.selectGeoExit(ctx, peerID, providerInterfaceID)
+		exit, err := routingManager.selectGeoExit(ctx, peerID, providerIfaceID)
 		if err != nil {
 			logger.Error("Failed to select geo-optimized exit: %v", err)
 			return
@@ -138,7 +145,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 	case RoutingPolicyLowestLatency:
 		// Lowest latency policy: select exit with lowest RTT
 		routingManager := NewOverlayClientRoutingManager(g)
-		exit, err := routingManager.selectLowestLatencyExit(ctx, peerID, providerInterfaceID)
+		exit, err := routingManager.selectLowestLatencyExit(ctx, peerID, providerIfaceID)
 		if err != nil {
 			logger.Error("Failed to select lowest latency exit: %v", err)
 			return
@@ -159,7 +166,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 		if err != nil || selectedExitPeerID == 0 {
 			// First connection: trigger initial round robin selection
 			routingManager := NewOverlayClientRoutingManager(g)
-			exit, err := routingManager.selectRoundRobinExit(ctx, peerID, providerInterfaceID)
+			exit, err := routingManager.selectRoundRobinExit(ctx, peerID, providerIfaceID)
 			if err != nil {
 				logger.Error("Failed to select round robin exit: %v", err)
 				return

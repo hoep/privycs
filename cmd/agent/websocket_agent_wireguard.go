@@ -76,7 +76,7 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 
-	// Stop interface if running
+	// Stop interface if running - ensure full cleanup
 	// Validate command and arguments
 	if err := security.ValidateCommand("wg-quick"); err != nil {
 		return &CommandResult{
@@ -93,6 +93,11 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 	}
 	cmd := exec.Command("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	cmd.Run()                                    // Ignore errors if interface not running
+
+	// Additional cleanup: remove interface link if still exists
+	// This handles cases where wg-quick down didn't fully clean up
+	cleanupCmd := exec.Command("ip", "link", "delete", interfaceName)
+	cleanupCmd.Run() // Ignore errors - interface might not exist
 
 	// Write new config
 	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
@@ -118,10 +123,11 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 	cmd = exec.Command("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	if err := cmd.Run(); err != nil {
+	output, err := cmd.CombinedOutput()
+	if err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to start interface: %v", err),
+			Error:   fmt.Sprintf("failed to start interface: %v - %s", err, string(output)),
 		}
 	}
 

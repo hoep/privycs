@@ -141,8 +141,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 	// Overlay Client Routing Commands (policy-based routing through VPN exits)
 	case "setup_overlay_client_routing":
 		return w.setupOverlayClientRoutingCommand(args)
-	case "update_bypass_networks":
-		return w.updateBypassNetworksCommand(args)
+	case "update_bypass_networks", "update_peer_bypass_networks":
+		return w.updatePeerBypassNetworksCommand(args)
 	case "remove_overlay_client_routing":
 		return w.removeOverlayClientRoutingCommand(args)
 	case "get_overlay_client_routing_status":

@@ -26,21 +26,16 @@
           >
             <DialogPanel class="relative transform overflow-hidden rounded-lg bg-gray-800 px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
               <!-- Header -->
-              <div class="flex items-center justify-between border-b border-gray-700 pb-4 mb-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/10">
-                    <GlobeAltIcon class="h-6 w-6 text-indigo-400" />
-                  </div>
-                  <div>
-                    <DialogTitle class="text-lg font-semibold text-white">
-                      VPN Exit Routing
-                    </DialogTitle>
-                    <p class="text-sm text-gray-400">{{ peer?.peer_name }}</p>
-                  </div>
+              <div class="flex items-center gap-3 border-b border-gray-700 pb-4 mb-4">
+                <div class="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-500/10">
+                  <GlobeAltIcon class="h-6 w-6 text-indigo-400" />
                 </div>
-                <button @click="close" class="text-gray-400 hover:text-white">
-                  <XMarkIcon class="h-6 w-6" />
-                </button>
+                <div>
+                  <DialogTitle class="text-lg font-semibold text-white">
+                    VPN Exit Routing
+                  </DialogTitle>
+                  <p class="text-sm text-gray-400">{{ peer?.peer_name }}</p>
+                </div>
               </div>
 
               <!-- Loading -->
@@ -198,6 +193,90 @@
                   </div>
                 </div>
 
+                <!-- Bypass Networks (Split Tunneling) -->
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between">
+                    <label class="text-sm font-medium text-gray-300">Bypass Networks</label>
+                    <span class="text-xs text-gray-500">Networks NOT routed through VPN</span>
+                  </div>
+
+                  <!-- Selected bypass networks -->
+                  <div v-if="bypassNetworks.length > 0" class="flex flex-wrap gap-2">
+                    <span
+                      v-for="network in bypassNetworks"
+                      :key="network"
+                      class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-amber-500/20 text-amber-300 rounded-md"
+                    >
+                      <span class="font-mono">{{ network }}</span>
+                      <button
+                        @click="removeBypassNetwork(network)"
+                        class="ml-1 hover:text-red-400"
+                      >
+                        <XMarkIcon class="h-3 w-3" />
+                      </button>
+                    </span>
+                  </div>
+                  <div v-else class="text-sm text-gray-500 italic">
+                    No bypass networks configured
+                  </div>
+
+                  <!-- Available networks to add -->
+                  <div class="border-t border-gray-700 pt-3">
+                    <button
+                      @click="showNetworkPicker = !showNetworkPicker"
+                      class="text-sm text-indigo-400 hover:text-indigo-300 flex items-center gap-1"
+                    >
+                      <PlusIcon class="h-4 w-4" />
+                      <span>{{ showNetworkPicker ? 'Hide' : 'Add' }} Networks</span>
+                    </button>
+                  </div>
+
+                  <!-- Network Picker -->
+                  <div v-if="showNetworkPicker" class="bg-gray-700/50 rounded-lg p-3 space-y-2 max-h-48 overflow-y-auto">
+                    <div v-if="loadingNetworks" class="text-center py-2">
+                      <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-indigo-500 mx-auto"></div>
+                    </div>
+                    <div v-else-if="availableNetworksToAdd.length === 0" class="text-sm text-gray-500 text-center py-2">
+                      All networks already added
+                    </div>
+                    <div v-else class="space-y-1">
+                      <button
+                        v-for="network in availableNetworksToAdd"
+                        :key="network.id"
+                        @click="addBypassNetworkFromPicker(network)"
+                        class="w-full flex items-center justify-between p-2 rounded hover:bg-gray-600 text-left"
+                      >
+                        <div>
+                          <p class="text-sm text-white">{{ network.network_name }}</p>
+                          <p class="text-xs text-gray-400 font-mono">{{ network.network_cidr }}</p>
+                        </div>
+                        <PlusCircleIcon class="h-5 w-5 text-green-400" />
+                      </button>
+                    </div>
+
+                    <!-- Manual input -->
+                    <div class="border-t border-gray-600 pt-2 mt-2">
+                      <p class="text-xs text-gray-500 mb-2">Or enter custom CIDR:</p>
+                      <div class="flex gap-2">
+                        <input
+                          v-model="newBypassNetwork"
+                          type="text"
+                          placeholder="192.168.1.0/24"
+                          class="flex-1 rounded bg-gray-800 border-gray-600 text-white px-2 py-1 text-sm font-mono focus:ring-indigo-500 focus:border-indigo-500"
+                          @keyup.enter="addBypassNetwork"
+                        />
+                        <button
+                          @click="addBypassNetwork"
+                          :disabled="!newBypassNetwork"
+                          class="rounded bg-indigo-600 px-2 py-1 text-xs text-white hover:bg-indigo-500 disabled:opacity-50"
+                        >
+                          Add
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Error Message -->
                 <div v-if="error" class="rounded-lg bg-red-500/10 border border-red-500/20 p-4">
                   <p class="text-sm text-red-400">{{ error }}</p>
@@ -256,7 +335,9 @@ import {
   MapPinIcon,
   BoltIcon,
   ArrowPathIcon,
-  HandRaisedIcon
+  HandRaisedIcon,
+  PlusIcon,
+  PlusCircleIcon
 } from '@heroicons/vue/24/outline'
 import {
   listAvailableExits,
@@ -266,8 +347,12 @@ import {
   setRoundRobin,
   selectExit,
   getRoutingPolicyName,
-  getRegionName as getRegionNameFn
+  getRegionName as getRegionNameFn,
+  listPeerBypassNetworks,
+  addPeerBypassNetwork,
+  deletePeerBypassNetwork
 } from '@/services/overlayClientRoutingApi'
+import { apiRequest } from '@/config/api'
 
 const props = defineProps({
   isOpen: Boolean,
@@ -290,6 +375,18 @@ const roundRobinInterval = ref(300)
 const availableExits = ref([])
 const availableRegions = ref([])
 const currentRouting = ref(null)
+
+// Bypass networks
+const bypassNetworks = ref([])
+const newBypassNetwork = ref('')
+const showNetworkPicker = ref(false)
+const loadingNetworks = ref(false)
+const allNetworks = ref([])
+
+// Computed: networks not yet added as bypass
+const availableNetworksToAdd = computed(() => {
+  return allNetworks.value.filter(n => !bypassNetworks.value.includes(n.network_cidr))
+})
 
 const policies = [
   {
@@ -336,22 +433,58 @@ const formatDuration = (seconds) => {
 }
 
 const loadData = async () => {
-  if (!props.peer?.id) return
+  if (!props.peer?.id) {
+    console.error('PeerRoutingConfig: No peer ID provided')
+    error.value = 'No peer selected'
+    loading.value = false
+    return
+  }
 
   loading.value = true
   error.value = ''
 
   try {
-    const [exitsRes, regionsRes, routingRes] = await Promise.all([
-      listAvailableExits(props.providerInterfaceId),
-      listAvailableRegions(props.providerInterfaceId),
-      getPeerRouting(props.peer.id)
+    // Load all data in parallel with individual error handling
+    console.log('PeerRoutingConfig: Starting API calls...')
+
+    const [exitsRes, regionsRes, routingRes, bypassRes, networksRes] = await Promise.all([
+      listAvailableExits(props.providerInterfaceId).catch(e => {
+        console.error('Failed to load exits:', e)
+        return { exits: [] }
+      }),
+      listAvailableRegions(props.providerInterfaceId).catch(e => {
+        console.error('Failed to load regions:', e)
+        return { regions: [] }
+      }),
+      getPeerRouting(props.peer.id).catch(e => {
+        console.error('Failed to load peer routing:', e)
+        return { configured: false }
+      }),
+      listPeerBypassNetworks(props.peer.id).catch(e => {
+        console.error('Failed to load bypass networks:', e)
+        return { networks: [] }
+      }),
+      apiRequest('/api/v1/networks', { method: 'GET' }).catch(e => {
+        console.error('Failed to load networks:', e)
+        return { networks: [] }
+      })
     ])
 
-    availableExits.value = exitsRes.exits || []
-    availableRegions.value = regionsRes.regions || []
+    console.log('PeerRoutingConfig: API responses:', { exitsRes, regionsRes, routingRes, bypassRes, networksRes })
 
-    if (routingRes.configured) {
+    availableExits.value = exitsRes?.exits || []
+    availableRegions.value = regionsRes?.regions || []
+    bypassNetworks.value = bypassRes?.networks || []
+    allNetworks.value = networksRes?.networks || []
+
+    console.log('PeerRoutingConfig: Data loaded:', {
+      exits: availableExits.value.length,
+      regions: availableRegions.value.length,
+      bypass: bypassNetworks.value.length,
+      networks: allNetworks.value.length
+    })
+
+    if (routingRes?.configured) {
       currentRouting.value = routingRes
       selectedPolicy.value = routingRes.routing_policy || 'lowest_latency'
 
@@ -367,9 +500,45 @@ const loadData = async () => {
       }
     }
   } catch (err) {
+    console.error('PeerRoutingConfig loadData error:', err)
     error.value = err.message || 'Failed to load routing data'
   } finally {
     loading.value = false
+  }
+}
+
+// Bypass network management
+const addBypassNetwork = async () => {
+  if (!newBypassNetwork.value || !props.peer?.id) return
+
+  try {
+    await addPeerBypassNetwork(props.peer.id, newBypassNetwork.value)
+    bypassNetworks.value.push(newBypassNetwork.value)
+    newBypassNetwork.value = ''
+  } catch (err) {
+    error.value = err.message || 'Failed to add bypass network'
+  }
+}
+
+const removeBypassNetwork = async (network) => {
+  if (!props.peer?.id) return
+
+  try {
+    await deletePeerBypassNetwork(props.peer.id, network)
+    bypassNetworks.value = bypassNetworks.value.filter(n => n !== network)
+  } catch (err) {
+    error.value = err.message || 'Failed to remove bypass network'
+  }
+}
+
+const addBypassNetworkFromPicker = async (network) => {
+  if (!props.peer?.id) return
+
+  try {
+    await addPeerBypassNetwork(props.peer.id, network.network_cidr)
+    bypassNetworks.value.push(network.network_cidr)
+  } catch (err) {
+    error.value = err.message || 'Failed to add bypass network'
   }
 }
 
@@ -389,8 +558,8 @@ const saveRouting = async () => {
     } else if (selectedPolicy.value === 'round_robin') {
       await setRoundRobin(props.peer.id, props.serverInterfaceId, roundRobinRegion.value, roundRobinInterval.value)
     } else {
-      // For geo and lowest_latency, trigger exit selection
-      await selectExit(props.peer.id, selectedPolicy.value, props.providerInterfaceId)
+      // For geo and lowest_latency, trigger exit selection and store policy
+      await selectExit(props.peer.id, selectedPolicy.value, props.providerInterfaceId, props.serverInterfaceId)
     }
 
     emit('saved', {
@@ -411,7 +580,9 @@ const close = () => {
 
 watch(() => props.isOpen, (isOpen) => {
   if (isOpen) {
+    console.log('PeerRoutingConfig: isOpen changed to true, loading data...')
+    console.log('Props:', { peer: props.peer, providerInterfaceId: props.providerInterfaceId, serverInterfaceId: props.serverInterfaceId })
     loadData()
   }
-})
+}, { immediate: true })
 </script>

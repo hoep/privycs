@@ -152,6 +152,18 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 		}
 
 		// Determine Role based on legacy InterfaceType
+		// IMPORTANT: Skip interfaces that already have overlay roles set
+		var existingRole sql.NullString
+		_ = g.dbManager.GetDB().QueryRow(`
+			SELECT interface_role FROM wireguard_interfaces WHERE id = $1
+		`, interfaceID).Scan(&existingRole)
+
+		// Don't overwrite overlay_clients or overlay_providers roles
+		if existingRole.Valid && (existingRole.String == "overlay_clients" || existingRole.String == "overlay_providers" || existingRole.String == "overlay") {
+			log.Printf("SKIP: Interface %d already has overlay role=%s, not overwriting", interfaceID, existingRole.String)
+			continue
+		}
+
 		var role string
 		switch interfaceType {
 		case "server":
