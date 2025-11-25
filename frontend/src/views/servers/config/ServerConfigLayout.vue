@@ -40,7 +40,8 @@ import {
   ShieldExclamationIcon,
   ExclamationTriangleIcon,
   ClockIcon,
-  ChartBarIcon
+  ChartBarIcon,
+  ShareIcon
 } from '@heroicons/vue/24/outline'
 
 const route = useRoute()
@@ -88,6 +89,12 @@ const sections = computed(() => [
     name: 'History',
     icon: ClockIcon,
     to: `/sites/${serverId.value}/config/history`
+  },
+  {
+    id: 'overlay',
+    name: 'Overlay',
+    icon: ShareIcon,
+    to: `/sites/${serverId.value}/config/overlay`
   }
 ])
 </script>

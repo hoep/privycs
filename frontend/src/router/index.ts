@@ -159,6 +159,12 @@ const routes: RouteRecordRaw[] = [
             name: 'server-config-history',
             component: () => import('@/views/servers/config/HistoryConfig.vue'),
             meta: { requiresAuth: true, title: 'Configuration History' }
+          },
+          {
+            path: 'overlay',
+            name: 'server-config-overlay',
+            component: () => import('@/views/servers/config/OverlayConfig.vue'),
+            meta: { requiresAuth: true, title: 'Overlay Configuration' }
           }
         ]
       },
@@ -408,24 +414,6 @@ const routes: RouteRecordRaw[] = [
             component: () => import('@/views/settings/DataRetention.vue'),
             meta: { requiresAuth: true, title: 'Data Retention' }
           },
-          {
-            path: 'overlay-providers',
-            name: 'settings-overlay-providers',
-            component: () => import('@/views/overlay/OverlayProviderList.vue'),
-            meta: { requiresAuth: true, title: 'Overlay Providers' }
-          },
-          {
-            path: 'overlay-peers',
-            name: 'settings-overlay-peers',
-            component: () => import('@/views/overlay/OverlayPeerManagement.vue'),
-            meta: { requiresAuth: true, title: 'Overlay Peer Management' }
-          },
-          {
-            path: 'overlay-network',
-            name: 'settings-overlay-network',
-            component: () => import('@/views/settings/OverlayNetworkSettings.vue'),
-            meta: { requiresAuth: true, title: 'Overlay Network Configuration' }
-          }
         ]
       }
     ]

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -276,16 +277,95 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 }
 
 // handleOverlayConfigUpdate handles overlay network configuration update from gateway
+// When the veth subnet changes, all namespaces must be rebuilt with the new config
 func (w *WebSocketAgent) handleOverlayConfigUpdate(msg GatewayMessage) {
 	logger.Info("Received overlay configuration update from Gateway")
 
 	// Extract overlay configuration
-	overlayVethBaseSubnet, _ := msg.Data["overlay_veth_base_subnet"].(string)
-	overlayVethPrefixLength, _ := msg.Data["overlay_veth_prefix_length"].(float64) // JSON numbers are float64
+	newBaseSubnet, _ := msg.Data["overlay_veth_base_subnet"].(string)
+	newPrefixLength, _ := msg.Data["overlay_veth_prefix_length"].(float64) // JSON numbers are float64
 
-	if overlayVethBaseSubnet != "" {
-		w.UpdateOverlayConfig(overlayVethBaseSubnet, int(overlayVethPrefixLength))
-		logger.Info("Overlay configuration updated - VethBaseSubnet: %s, PrefixLength: %d",
-			overlayVethBaseSubnet, int(overlayVethPrefixLength))
+	if newBaseSubnet == "" {
+		logger.Warning("Empty overlay config received, ignoring")
+		return
 	}
+
+	// Get current config to check if it changed
+	oldBaseSubnet, oldPrefixLength := GetOverlayNetworkConfig()
+
+	// Check if config actually changed
+	if oldBaseSubnet == newBaseSubnet && oldPrefixLength == int(newPrefixLength) {
+		logger.Info("Overlay configuration unchanged, no rebuild needed")
+		return
+	}
+
+	logger.Info("Overlay configuration changed: %s/%d -> %s/%d - triggering rebuild",
+		oldBaseSubnet, oldPrefixLength, newBaseSubnet, int(newPrefixLength))
+
+	// Rebuild all namespaces with new config
+	go w.rebuildAllOverlayNamespaces(newBaseSubnet, int(newPrefixLength))
+}
+
+// rebuildAllOverlayNamespaces tears down all namespaces and rebuilds with new veth config
+func (w *WebSocketAgent) rebuildAllOverlayNamespaces(newBaseSubnet string, newPrefixLength int) {
+	logger.Info("Starting overlay namespace rebuild with new config: %s/%d", newBaseSubnet, newPrefixLength)
+
+	// Get overlay state
+	if w.overlayState == nil {
+		logger.Warning("No overlay state available, skipping rebuild")
+		SetOverlayNetworkConfig(newBaseSubnet, newPrefixLength)
+		return
+	}
+
+	// Get all namespaces that need to be rebuilt
+	allNamespaces := w.overlayState.GetAllNamespaces()
+	if len(allNamespaces) == 0 {
+		logger.Info("No namespaces to rebuild, just updating config")
+		SetOverlayNetworkConfig(newBaseSubnet, newPrefixLength)
+		return
+	}
+
+	logger.Info("Rebuilding %d overlay namespaces", len(allNamespaces))
+
+	// Step 1: Tear down all namespaces with OLD config (to cleanup old veth IPs and iptables)
+	for _, entry := range allNamespaces {
+		logger.Info("Tearing down namespace %s (peer ID: %d) with old config", entry.PeerName, entry.PeerID)
+		if err := CleanupNamespaceWithIPTables(entry.PeerName, entry.PeerID); err != nil {
+			logger.Warning("Failed to cleanup namespace %s: %v", entry.PeerName, err)
+		}
+	}
+
+	// Step 2: Update the global config to new values
+	SetOverlayNetworkConfig(newBaseSubnet, newPrefixLength)
+	logger.Info("Updated overlay config to: %s/%d", newBaseSubnet, newPrefixLength)
+
+	// Step 3: Rebuild all namespaces with NEW config
+	startupMgr := NewOverlayStartupManager(w.overlayState, w)
+	ctx := context.Background()
+
+	for _, entry := range allNamespaces {
+		if !entry.Autostart {
+			logger.Debug("Skipping non-autostart namespace %s", entry.PeerName)
+			continue
+		}
+
+		logger.Info("Rebuilding namespace %s (peer ID: %d) with new config", entry.PeerName, entry.PeerID)
+		entry.Status = "rebuilding"
+
+		if err := startupMgr.startNamespaceWithRetry(ctx, entry); err != nil {
+			logger.Error("Failed to rebuild namespace %s: %v", entry.PeerName, err)
+			entry.Status = "error"
+			entry.LastError = err.Error()
+		} else {
+			entry.Status = "active"
+			entry.LastError = ""
+		}
+	}
+
+	// Step 4: Save updated state
+	if err := w.overlayState.Save(); err != nil {
+		logger.Warning("Failed to save overlay state after rebuild: %v", err)
+	}
+
+	logger.Info("Overlay namespace rebuild completed")
 }

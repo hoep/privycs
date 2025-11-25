@@ -37,8 +37,7 @@ import {
   ShieldCheckIcon,
   EnvelopeIcon,
   WrenchScrewdriverIcon,
-  CircleStackIcon,
-  ShareIcon
+  CircleStackIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -71,12 +70,6 @@ const sections = [
     name: 'Data Retention',
     icon: CircleStackIcon,
     to: '/settings/data-retention'
-  },
-  {
-    id: 'overlay-providers',
-    name: 'Overlay Providers',
-    icon: ShareIcon,
-    to: '/settings/overlay-providers'
   },
   {
     id: 'tools',

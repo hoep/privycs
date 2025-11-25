@@ -1,0 +1,256 @@
+<template>
+  <div class="space-y-6">
+    <!-- Overlay Network Settings -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-6">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Overlay Network Configuration</h2>
+        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          Configure the internal veth subnet used for VPN exit namespace communication
+        </p>
+      </div>
+
+      <!-- Info Banner -->
+      <div class="mb-6 p-4 rounded-lg bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800">
+        <div class="flex">
+          <InformationCircleIcon class="h-5 w-5 text-blue-500 flex-shrink-0 mt-0.5" />
+          <div class="ml-3">
+            <h3 class="text-sm font-medium text-blue-800 dark:text-blue-200">About Overlay Networks</h3>
+            <p class="mt-1 text-sm text-blue-700 dark:text-blue-300">
+              The veth subnet is used for internal communication between the host and VPN exit namespaces.
+              Each VPN provider peer gets a /{{ config.overlay_veth_prefix_length || 30 }} subnet within this range.
+              Changes will apply to new namespace connections.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-6">
+        <!-- Veth Base Subnet -->
+        <div>
+          <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">Veth Base Subnet</label>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <div class="relative">
+                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                  <GlobeAltIcon class="h-5 w-5 text-gray-400" />
+                </div>
+                <input
+                  type="text"
+                  v-model="config.overlay_veth_base_subnet"
+                  placeholder="10.200.0.0/16"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-10 pr-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                />
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Base CIDR range for veth pair subnets (e.g., 10.200.0.0/16)</p>
+            </div>
+            <div>
+              <div class="relative">
+                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                  <HashtagIcon class="h-5 w-5 text-gray-400" />
+                </div>
+                <input
+                  type="number"
+                  v-model.number="config.overlay_veth_prefix_length"
+                  min="24"
+                  max="32"
+                  placeholder="30"
+                  class="w-full rounded-lg border border-gray-300 dark:border-gray-600 pl-10 pr-4 py-2.5 text-gray-900 dark:text-white bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                />
+              </div>
+              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Subnet size for each veth pair (30 = /30 = 4 IPs per namespace)</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Calculated Values -->
+        <div class="p-4 rounded-lg bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700">
+          <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-3">Calculated Values</h4>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex items-center space-x-2">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Available Subnets:</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ calculatedSubnets }}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Example Veth IPs:</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white font-mono">{{ exampleVethIPs }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Message -->
+        <div v-if="message" class="p-4 rounded-lg" :class="[
+          messageType === 'success'
+            ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200 border border-green-200 dark:border-green-800'
+            : 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800'
+        ]">
+          <div class="flex items-center">
+            <CheckCircleIcon v-if="messageType === 'success'" class="h-5 w-5 mr-2" />
+            <ExclamationCircleIcon v-else class="h-5 w-5 mr-2" />
+            {{ message }}
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center space-x-3 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <button
+            @click="resetConfig"
+            :disabled="isLoading"
+            class="inline-flex items-center px-4 py-2.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <ArrowPathIcon class="h-4 w-4 mr-2" />
+            Reset to Defaults
+          </button>
+          <button
+            @click="loadConfig"
+            :disabled="isLoading"
+            class="inline-flex items-center px-4 py-2.5 bg-gray-600 hover:bg-gray-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <ArrowPathIcon :class="['h-4 w-4 mr-2', { 'animate-spin': isLoading }]" />
+            {{ isLoading ? 'Loading...' : 'Refresh' }}
+          </button>
+          <button
+            @click="saveConfig"
+            :disabled="isSaving || !hasChanges"
+            class="inline-flex items-center px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <ArrowPathIcon v-if="isSaving" class="animate-spin h-4 w-4 mr-2" />
+            <CheckIcon v-else class="h-4 w-4 mr-2" />
+            {{ isSaving ? 'Saving...' : 'Save Configuration' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import {
+  ArrowPathIcon,
+  CheckIcon,
+  GlobeAltIcon,
+  HashtagIcon,
+  InformationCircleIcon,
+  CheckCircleIcon,
+  ExclamationCircleIcon
+} from '@heroicons/vue/24/outline'
+import { apiRequest } from '@/config/api'
+
+const props = defineProps({
+  serverId: {
+    type: String,
+    required: true
+  }
+})
+
+const route = useRoute()
+const agentId = computed(() => props.serverId || route.params.serverId)
+
+const isLoading = ref(false)
+const isSaving = ref(false)
+const config = reactive({
+  overlay_veth_base_subnet: '10.200.0.0/16',
+  overlay_veth_prefix_length: 30
+})
+const originalConfig = ref({})
+const message = ref('')
+const messageType = ref('')
+
+const hasChanges = computed(() => {
+  return JSON.stringify(config) !== JSON.stringify(originalConfig.value)
+})
+
+const calculatedSubnets = computed(() => {
+  try {
+    const baseParts = config.overlay_veth_base_subnet.split('/')
+    if (baseParts.length !== 2) return 'Invalid subnet'
+    const basePrefixLength = parseInt(baseParts[1])
+    const vethPrefixLength = config.overlay_veth_prefix_length || 30
+    if (vethPrefixLength <= basePrefixLength) return 'Invalid configuration'
+    const numSubnets = Math.pow(2, vethPrefixLength - basePrefixLength)
+    return numSubnets.toLocaleString() + ' subnets'
+  } catch {
+    return 'Invalid subnet'
+  }
+})
+
+const exampleVethIPs = computed(() => {
+  try {
+    const baseParts = config.overlay_veth_base_subnet.split('/')[0].split('.')
+    if (baseParts.length !== 4) return 'Invalid'
+    return `${baseParts[0]}.${baseParts[1]}.1.1 / ${baseParts[0]}.${baseParts[1]}.1.2`
+  } catch {
+    return 'Invalid'
+  }
+})
+
+async function loadConfig() {
+  if (!agentId.value) return
+
+  isLoading.value = true
+  clearMessage()
+
+  try {
+    const response = await apiRequest(`/api/v1/agent/${agentId.value}/overlay-config`, {
+      method: 'GET'
+    })
+    if (response.overlay_config) {
+      Object.assign(config, response.overlay_config)
+      originalConfig.value = { ...response.overlay_config }
+    }
+  } catch (err) {
+    console.error('Failed to load overlay config:', err)
+    showMessage('Failed to load configuration', 'error')
+  } finally {
+    isLoading.value = false
+  }
+}
+
+async function saveConfig() {
+  if (!agentId.value) return
+
+  isSaving.value = true
+  clearMessage()
+
+  try {
+    await apiRequest(`/api/v1/agent/${agentId.value}/overlay-config`, {
+      method: 'PUT',
+      data: {
+        overlay_veth_base_subnet: config.overlay_veth_base_subnet,
+        overlay_veth_prefix_length: config.overlay_veth_prefix_length
+      }
+    })
+    originalConfig.value = { ...config }
+    showMessage('Configuration saved successfully. Changes will apply to new namespace connections.', 'success')
+  } catch (err) {
+    console.error('Failed to save overlay config:', err)
+    showMessage(err.message || 'Failed to save configuration', 'error')
+  } finally {
+    isSaving.value = false
+  }
+}
+
+function resetConfig() {
+  config.overlay_veth_base_subnet = '10.200.0.0/16'
+  config.overlay_veth_prefix_length = 30
+}
+
+function showMessage(text, type) {
+  message.value = text
+  messageType.value = type
+  setTimeout(() => {
+    clearMessage()
+  }, 5000)
+}
+
+function clearMessage() {
+  message.value = ''
+  messageType.value = ''
+}
+
+onMounted(async () => {
+  await loadConfig()
+})
+</script>

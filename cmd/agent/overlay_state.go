@@ -315,6 +315,59 @@ func CleanupNamespaceWithID(peerName string, peerID int) error {
 	return nil
 }
 
+// CleanupNamespaceWithIPTables removes all resources for a namespace including iptables rules
+// This is used when the veth subnet changes and we need to cleanup old NAT rules
+func CleanupNamespaceWithIPTables(peerName string, peerID int) error {
+	namespace := namespacePrefix + peerName
+	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
+
+	logger.Info("Full cleanup of namespace %s (ID: %d) including iptables", peerName, peerID)
+
+	// Step 1: Stop WireGuard in namespace (ignore errors)
+	cmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "wg-quick", "down", configPath)
+	cmd.Run() // Ignore error - might not be running
+
+	// Step 2: Get the current veth IP to remove iptables rule
+	// Calculate subnet based on peer ID using current config
+	_, vethNsIP, _, _ := CalculateVethSubnet(peerID)
+
+	// Step 3: Remove NAT rule for this namespace's veth IP
+	if vethNsIP != "" {
+		cmd = exec.Command("sudo", "iptables", "-t", "nat", "-D", "POSTROUTING", "-s", vethNsIP, "-j", "MASQUERADE")
+		if err := cmd.Run(); err != nil {
+			logger.Debug("iptables NAT rule removal (might not exist): %v", err)
+		} else {
+			logger.Info("Removed iptables NAT rule for %s", vethNsIP)
+		}
+	}
+
+	// Step 4: Delete namespace (this also removes interfaces inside)
+	cmd = exec.Command("sudo", "ip", "netns", "delete", namespace)
+	if err := cmd.Run(); err != nil {
+		logger.Warning("Failed to delete namespace %s: %v", namespace, err)
+	}
+
+	// Step 5: Delete host-side veth using peer ID naming (v0-{peerID})
+	vethHost := fmt.Sprintf("v0-%d", peerID)
+	cmd = exec.Command("sudo", "ip", "link", "delete", vethHost)
+	cmd.Run() // Ignore error - might not exist
+
+	// Step 6: Remove any routes to old veth subnet
+	_, _, vethHostIPNoMask, subnetCIDR := CalculateVethSubnet(peerID)
+	if subnetCIDR != "" {
+		cmd = exec.Command("sudo", "ip", "route", "del", subnetCIDR)
+		cmd.Run() // Ignore error
+	}
+	if vethHostIPNoMask != "" {
+		cmd = exec.Command("sudo", "ip", "route", "del", vethHostIPNoMask+"/32")
+		cmd.Run() // Ignore error
+	}
+
+	// Note: Config file is NOT deleted - we need it for rebuild
+	logger.Info("Full cleanup completed for namespace %s (ID: %d)", peerName, peerID)
+	return nil
+}
+
 // SyncResult contains results of syncing state with running namespaces
 type SyncResult struct {
 	Running        []string // Namespaces currently running
