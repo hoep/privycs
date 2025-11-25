@@ -220,6 +220,10 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 	crowdsecIntervalStr, _ := msg.Data["crowdsec_report_interval"].(string)
 	firewallIntervalStr, _ := msg.Data["firewall_drift_check_interval"].(string)
 
+	// Extract overlay configuration
+	overlayVethBaseSubnet, _ := msg.Data["overlay_veth_base_subnet"].(string)
+	overlayVethPrefixLength, _ := msg.Data["overlay_veth_prefix_length"].(float64) // JSON numbers are float64
+
 	// Parse intervals with defaults
 	metricsInterval := 2 * time.Second
 	if metricsIntervalStr != "" {
@@ -260,6 +264,28 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 	// Update runtime config
 	w.UpdateRuntimeConfig(metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
 
+	// Update overlay configuration
+	if overlayVethBaseSubnet != "" {
+		w.UpdateOverlayConfig(overlayVethBaseSubnet, int(overlayVethPrefixLength))
+		logger.Info("Overlay configuration applied - VethBaseSubnet: %s, PrefixLength: %d",
+			overlayVethBaseSubnet, int(overlayVethPrefixLength))
+	}
+
 	logger.Info("System configuration applied - Metrics: %v, WireGuard: %v, CrowdSec: %v, Firewall: %v",
 		metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+}
+
+// handleOverlayConfigUpdate handles overlay network configuration update from gateway
+func (w *WebSocketAgent) handleOverlayConfigUpdate(msg GatewayMessage) {
+	logger.Info("Received overlay configuration update from Gateway")
+
+	// Extract overlay configuration
+	overlayVethBaseSubnet, _ := msg.Data["overlay_veth_base_subnet"].(string)
+	overlayVethPrefixLength, _ := msg.Data["overlay_veth_prefix_length"].(float64) // JSON numbers are float64
+
+	if overlayVethBaseSubnet != "" {
+		w.UpdateOverlayConfig(overlayVethBaseSubnet, int(overlayVethPrefixLength))
+		logger.Info("Overlay configuration updated - VethBaseSubnet: %s, PrefixLength: %d",
+			overlayVethBaseSubnet, int(overlayVethPrefixLength))
+	}
 }

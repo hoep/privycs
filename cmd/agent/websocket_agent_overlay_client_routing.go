@@ -206,9 +206,10 @@ func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
 		}
 	}
 
-	// Fallback: Calculate expected namespace-side IP based on peer ID
-	subnetIdx := exitPeerID % 250 + 1
-	return fmt.Sprintf("10.200.%d.2", subnetIdx), nil
+	// Fallback: Calculate expected namespace-side IP based on peer ID using configurable subnet
+	_, nsIPWithMask, _, _ := CalculateVethSubnet(exitPeerID)
+	nsIP := strings.Split(nsIPWithMask, "/")[0]
+	return nsIP, nil
 }
 
 // hostToNamespaceIP converts host-side veth IP (.1) to namespace-side (.2)
@@ -316,7 +317,7 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
 	table := strconv.Itoa(tableNum)
 
-	// Calculate veth subnet from gateway IP (e.g., 10.200.85.1 -> 10.200.85.0/30)
+	// Calculate veth subnet from gateway IP (e.g., X.X.85.1 -> X.X.85.0/30)
 	vethSubnet := w.calculateVethSubnet(gatewayIP)
 
 	// Flush existing routes in the table
@@ -348,7 +349,7 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 }
 
 // calculateVethSubnet calculates the /30 subnet from a gateway IP
-// e.g., 10.200.85.1 -> 10.200.85.0/30
+// e.g., X.X.85.1 -> X.X.85.0/30
 func (w *WebSocketAgent) calculateVethSubnet(gatewayIP string) string {
 	parts := strings.Split(gatewayIP, ".")
 	if len(parts) != 4 {

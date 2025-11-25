@@ -105,15 +105,19 @@ func (g *Gateway) sendLogLevelConfig(agent *AgentConnection) {
 
 // sendSystemConfig sends system configuration to agent (intervals, etc.)
 func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
-	// Load agent-specific intervals from database
+	// Load agent-specific intervals and overlay config from database
 	var metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval string
+	var overlayVethBaseSubnet string
+	var overlayVethPrefixLength int
 
 	query := `
 		SELECT
 			COALESCE(metrics_collection_interval, '2s'),
 			COALESCE(wireguard_monitor_interval, '2s'),
 			COALESCE(crowdsec_report_interval, '5m'),
-			COALESCE(firewall_drift_check_interval, '30s')
+			COALESCE(firewall_drift_check_interval, '30s'),
+			COALESCE(overlay_veth_base_subnet::text, '10.200.0.0/16'),
+			COALESCE(overlay_veth_prefix_length, 30)
 		FROM agent_configurations
 		WHERE agent_id = $1
 	`
@@ -123,15 +127,19 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		&wireguardInterval,
 		&crowdsecInterval,
 		&firewallInterval,
+		&overlayVethBaseSubnet,
+		&overlayVethPrefixLength,
 	)
 
 	if err != nil {
-		// If agent not found in DB, use defaults from privycs.json
-		logger.Warning("Failed to load intervals from DB for agent %s: %v, using defaults", agent.ID, err)
+		// If agent not found in DB, use defaults
+		logger.Warning("Failed to load config from DB for agent %s: %v, using defaults", agent.ID, err)
 		metricsInterval = "2s"
 		wireguardInterval = "2s"
 		crowdsecInterval = "5m"
 		firewallInterval = "30s"
+		overlayVethBaseSubnet = "10.200.0.0/16"
+		overlayVethPrefixLength = 30
 	}
 
 	systemConfigMsg := GatewayMessage{
@@ -142,11 +150,13 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 			"wireguard_monitor_interval":    wireguardInterval,
 			"crowdsec_report_interval":      crowdsecInterval,
 			"firewall_drift_check_interval": firewallInterval,
+			"overlay_veth_base_subnet":      overlayVethBaseSubnet,
+			"overlay_veth_prefix_length":    overlayVethPrefixLength,
 		},
 	}
 
-	logger.Info("Sending system config to agent %s: Metrics=%s, WireGuard=%s, CrowdSec=%s, Firewall=%s",
-		agent.ID, metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval)
+	logger.Info("Sending system config to agent %s: Metrics=%s, WireGuard=%s, CrowdSec=%s, Firewall=%s, OverlaySubnet=%s/%d",
+		agent.ID, metricsInterval, wireguardInterval, crowdsecInterval, firewallInterval, overlayVethBaseSubnet, overlayVethPrefixLength)
 
 	if err := agent.Conn.WriteJSON(systemConfigMsg); err != nil {
 		logger.Error("Failed to send system config to agent %s: %v", agent.ID, err)

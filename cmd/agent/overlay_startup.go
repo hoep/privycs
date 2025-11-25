@@ -137,11 +137,8 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	vethHost := fmt.Sprintf("v0-%d", peerID)
 	vethNs := fmt.Sprintf("v1-%d", peerID)
 
-	// Calculate subnet based on peer ID
-	subnetID := (peerID % 250) + 1
-	vethHostIP := fmt.Sprintf("10.200.%d.1/30", subnetID)
-	vethNsIP := fmt.Sprintf("10.200.%d.2/30", subnetID)
-	vethHostIPNoMask := fmt.Sprintf("10.200.%d.1", subnetID)
+	// Calculate subnet based on peer ID using configurable base subnet
+	vethHostIP, vethNsIP, vethHostIPNoMask, _ := CalculateVethSubnet(peerID)
 
 	// Step 1: Check config file exists
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {

@@ -47,6 +47,9 @@ type AgentRuntimeConfig struct {
 	WireguardMonitorInterval   time.Duration
 	CrowdSecReportInterval     time.Duration
 	FirewallDriftCheckInterval time.Duration
+	// Overlay namespace configuration
+	OverlayVethBaseSubnet   string // Base subnet for veth pairs (e.g., "10.200.0.0/16")
+	OverlayVethPrefixLength int    // Prefix length for individual veth subnets (e.g., 30 for /30)
 }
 
 // GatewayClientConfig configuration for gateway connection
@@ -112,4 +115,51 @@ func (w *WebSocketAgent) IsConnected() bool {
 	w.mutex.RLock()
 	defer w.mutex.RUnlock()
 	return w.conn != nil && w.authenticated
+}
+
+// UpdateOverlayConfig updates the overlay namespace configuration
+func (w *WebSocketAgent) UpdateOverlayConfig(baseSubnet string, prefixLength int) {
+	w.runtimeConfigMutex.Lock()
+	defer w.runtimeConfigMutex.Unlock()
+
+	if w.runtimeConfig == nil {
+		w.runtimeConfig = &AgentRuntimeConfig{}
+	}
+
+	// Set defaults if not provided
+	if baseSubnet == "" {
+		baseSubnet = "10.200.0.0/16"
+	}
+	if prefixLength == 0 {
+		prefixLength = 30
+	}
+
+	w.runtimeConfig.OverlayVethBaseSubnet = baseSubnet
+	w.runtimeConfig.OverlayVethPrefixLength = prefixLength
+
+	// Update global overlay network config for use by all overlay functions
+	SetOverlayNetworkConfig(baseSubnet, prefixLength)
+}
+
+// GetOverlayConfig returns the current overlay configuration
+func (w *WebSocketAgent) GetOverlayConfig() (string, int) {
+	w.runtimeConfigMutex.RLock()
+	defer w.runtimeConfigMutex.RUnlock()
+
+	if w.runtimeConfig == nil {
+		return "10.200.0.0/16", 30 // Defaults
+	}
+
+	baseSubnet := w.runtimeConfig.OverlayVethBaseSubnet
+	prefixLength := w.runtimeConfig.OverlayVethPrefixLength
+
+	// Return defaults if not set
+	if baseSubnet == "" {
+		baseSubnet = "10.200.0.0/16"
+	}
+	if prefixLength == 0 {
+		prefixLength = 30
+	}
+
+	return baseSubnet, prefixLength
 }

@@ -223,16 +223,17 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	veth0 := fmt.Sprintf("v0-%d", peerID)
 	veth1 := fmt.Sprintf("v1-%d", peerID)
 
-	// Use unique /30 subnet for each peer (10.200.{index}.0/30)
-	hostIP := fmt.Sprintf("10.200.%d.1", subnetIndex)
-	nsIP := fmt.Sprintf("10.200.%d.2", subnetIndex)
-	subnet := fmt.Sprintf("10.200.%d.0/30", subnetIndex)
+	// Use configurable subnet for veth pairs
+	// CalculateVethSubnet returns: hostIPWithMask, nsIPWithMask, hostIPNoMask, subnetCIDR
+	hostIPWithMask, nsIPWithMask, hostIPNoMask, subnet := CalculateVethSubnet(peerID)
+	// Extract IPs without mask for route commands
+	nsIPNoMask := strings.Split(nsIPWithMask, "/")[0]
 
 	// Add IP to veth0 in host (ignore if already set) - requires sudo
-	exec.Command("sudo", "ip", "addr", "add", hostIP+"/30", "dev", veth0).Run() // #nosec G204
+	exec.Command("sudo", "ip", "addr", "add", hostIPWithMask, "dev", veth0).Run() // #nosec G204
 
 	// Add IP to veth1 in namespace - requires sudo
-	exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIP+"/30", "dev", veth1).Run() // #nosec G204
+	exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "addr", "add", nsIPWithMask, "dev", veth1).Run() // #nosec G204
 
 	// Extract endpoint IP (remove port)
 	endpointIP := vpnEndpoint
@@ -242,7 +243,7 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 
 	// Add route to VPN endpoint via veth in namespace - requires sudo
 	if endpointIP != "" {
-		routeCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", hostIP) // #nosec G204
+		routeCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route", "add", endpointIP, "via", hostIPNoMask) // #nosec G204
 		if err := routeCmd.Run(); err != nil {
 			logger.Info("Route to %s might already exist: %v", endpointIP, err)
 		}
@@ -252,7 +253,7 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 	natCmd := exec.Command("sudo", "iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
 	natCmd.Run() // Ignore if already exists
 
-	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIP, veth1, nsIP, endpointIP)
+	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil
 }
 
@@ -356,9 +357,10 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 
 				// Find the gateway IP (x.x.x.1 from the /30 subnet)
 				var gatewayIP string
+				vethPrefix := GetVethBasePrefix() // Get configurable prefix (e.g., "10.200.")
 				routeLines := strings.Split(string(routeOutput), "\n")
 				for _, rline := range routeLines {
-					if strings.Contains(rline, "src 10.200.") {
+					if strings.Contains(rline, "src "+vethPrefix) {
 						// Extract src IP and derive gateway
 						srcIdx := strings.Index(rline, "src ")
 						if srcIdx != -1 {
@@ -377,7 +379,7 @@ func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName st
 					fallbackCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ip", "route") // #nosec G204
 					fallbackOutput, _ := fallbackCmd.Output()
 					for _, rline := range strings.Split(string(fallbackOutput), "\n") {
-						if strings.Contains(rline, "10.200.") && strings.Contains(rline, "src") {
+						if strings.Contains(rline, vethPrefix) && strings.Contains(rline, "src") {
 							srcIdx := strings.Index(rline, "src ")
 							if srcIdx != -1 {
 								srcIP := strings.Fields(rline[srcIdx+4:])[0]

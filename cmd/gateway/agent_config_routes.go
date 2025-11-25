@@ -140,4 +140,18 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(g.handleUpdateAgentIntervals))))).Methods("PUT", "OPTIONS")
+
+	// Get agent overlay network configuration
+	router.HandleFunc("/api/v1/agent/{agent_id}/overlay-config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleGetAgentOverlayConfig))))).Methods("GET", "OPTIONS")
+
+	// Update agent overlay network configuration
+	router.HandleFunc("/api/v1/agent/{agent_id}/overlay-config",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(g.handleUpdateAgentOverlayConfig))))).Methods("PUT", "OPTIONS")
 }

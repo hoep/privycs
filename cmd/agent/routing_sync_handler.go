@@ -494,12 +494,15 @@ func (w *WebSocketAgent) discoverAndReportRoutes() error {
 
 // sendRoutesToGateway sends current routes to Gateway via WebSocket
 func (w *WebSocketAgent) sendRoutesToGateway(routes []RouteEntry) error {
+	// Filter out overlay veth infrastructure routes before sending to Gateway
+	filteredRoutes := w.filterOverlayVethRoutes(routes)
+
 	msg := GatewayMessage{
 		Type:    "route_discovery",
 		AgentID: w.config.AgentID,
 		Data: map[string]interface{}{
-			"routes": routes,
-			"count":  len(routes),
+			"routes": filteredRoutes,
+			"count":  len(filteredRoutes),
 		},
 	}
 
@@ -507,8 +510,32 @@ func (w *WebSocketAgent) sendRoutesToGateway(routes []RouteEntry) error {
 		return fmt.Errorf("failed to send routes to Gateway: %w", err)
 	}
 
-	logger.Debug("Sent %d routes to Gateway", len(routes))
+	logger.Debug("Sent %d routes to Gateway (filtered %d veth routes)", len(filteredRoutes), len(routes)-len(filteredRoutes))
 	return nil
+}
+
+// filterOverlayVethRoutes removes internal veth infrastructure routes from the list
+// These are internal to the VPN exit namespace system and should not be displayed
+func (w *WebSocketAgent) filterOverlayVethRoutes(routes []RouteEntry) []RouteEntry {
+	filtered := make([]RouteEntry, 0, len(routes))
+
+	for _, route := range routes {
+		// Skip overlay veth subnets (configurable base subnet)
+		if IsOverlayVethSubnet(route.DestinationCIDR) {
+			continue
+		}
+
+		// Skip veth interfaces (v0-*, v1-*, veth*)
+		if strings.HasPrefix(route.Interface, "v0-") ||
+			strings.HasPrefix(route.Interface, "v1-") ||
+			strings.HasPrefix(route.Interface, "veth") {
+			continue
+		}
+
+		filtered = append(filtered, route)
+	}
+
+	return filtered
 }
 
 // startRouteDiscoveryLoop starts periodic route discovery and reporting

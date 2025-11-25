@@ -419,6 +419,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-overlay-peers',
             component: () => import('@/views/overlay/OverlayPeerManagement.vue'),
             meta: { requiresAuth: true, title: 'Overlay Peer Management' }
+          },
+          {
+            path: 'overlay-network',
+            name: 'settings-overlay-network',
+            component: () => import('@/views/settings/OverlayNetworkSettings.vue'),
+            meta: { requiresAuth: true, title: 'Overlay Network Configuration' }
           }
         ]
       }

@@ -172,6 +172,8 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleConfig(msg)
 		case "system_config":
 			w.handleSystemConfig(msg)
+		case "overlay_config_update":
+			w.handleOverlayConfigUpdate(msg)
 		case "encryption_key":
 			w.handleEncryptionKey(msg)
 		case "config_update":

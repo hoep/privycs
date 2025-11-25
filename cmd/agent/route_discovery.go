@@ -89,6 +89,13 @@ func (w *WebSocketAgent) extractNetworksFromRoutes(routes []RouteEntry) []Discov
 			continue
 		}
 
+		// Skip veth interfaces (overlay namespace infrastructure)
+		// These have names like v0-17483, v1-17483, veth0-p17483, etc.
+		if strings.HasPrefix(route.Interface, "v0-") || strings.HasPrefix(route.Interface, "v1-") ||
+			strings.HasPrefix(route.Interface, "veth") {
+			continue
+		}
+
 		// Check if we already have this network
 		if _, exists := networksMap[route.DestinationCIDR]; exists {
 			continue
@@ -144,6 +151,12 @@ func (w *WebSocketAgent) isRelevantNetwork(cidr string) bool {
 
 	// Skip multicast (224.0.0.0/4, ff00::/8)
 	if strings.HasPrefix(cidr, "224.") || strings.HasPrefix(cidr, "ff") {
+		return false
+	}
+
+	// Skip overlay namespace infrastructure (configurable base subnet)
+	// These are internal subnets for VPN exit namespaces and veth pairs
+	if IsOverlayVethSubnet(cidr) {
 		return false
 	}
 

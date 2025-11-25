@@ -52,53 +52,21 @@ func (g *Gateway) handleRouteDiscovery(agent *AgentConnection, msg GatewayMessag
 	}
 
 	// Legacy path: process networks
+	// NOTE: Auto-discovery of networks is DISABLED
+	// Networks under /connectivity should only be manually defined
+	// We just log the discovery but don't store in networks table
 	routeCount, _ := msg.Data["route_count"].(float64)
 	networkCount, _ := msg.Data["network_count"].(float64)
 
-	logger.Info("Agent %s discovered: %d routes, %d networks",
+	logger.Info("Agent %s discovered: %d routes, %d networks (auto-discovery disabled, networks not stored)",
 		agent.ID, int(routeCount), int(networkCount))
 
-	// Process each discovered network
+	// Skip network storage - only manual networks allowed
 	successCount := 0
-	skippedCount := 0
+	skippedCount := int(networkCount)
 	errorCount := 0
 
-	for _, networkData := range networksData {
-		networkMap, ok := networkData.(map[string]interface{})
-		if !ok {
-			logger.Warning("Invalid network data format in route discovery")
-			errorCount++
-			continue
-		}
-
-		// Extract network fields
-		networkCIDR, _ := networkMap["network_cidr"].(string)
-		networkName, _ := networkMap["network_name"].(string)
-		networkType, _ := networkMap["network_type"].(string)
-		isActive, _ := networkMap["is_active"].(bool)
-
-		if networkCIDR == "" || networkName == "" {
-			logger.Warning("Network missing required fields (CIDR or Name)")
-			errorCount++
-			continue
-		}
-
-		// Store network in database (insert if new, skip if exists)
-		inserted, err := g.storeDiscoveredNetwork(agent.ID, networkCIDR, networkName, networkType, isActive)
-		if err != nil {
-			logger.Error("Failed to store discovered network %s: %v", networkCIDR, err)
-			errorCount++
-			continue
-		}
-
-		if inserted {
-			successCount++
-			logger.Info("Stored new network from agent %s: %s (%s)", agent.ID, networkName, networkCIDR)
-		} else {
-			skippedCount++
-			logger.Debug("Network already exists: %s (%s)", networkName, networkCIDR)
-		}
-	}
+	_ = networksData // Acknowledge but don't process
 
 	logger.Info("Route discovery processed for agent %s: %d new networks, %d existing, %d errors",
 		agent.ID, successCount, skippedCount, errorCount)
@@ -211,11 +179,13 @@ func (g *Gateway) sendRouteDiscoveryError(agent *AgentConnection, errorMsg strin
 }
 
 // handleRawRouteDiscovery processes raw route data from agent and stores in database
+// This performs a full sync: routes not in the current discovery are removed
 func (g *Gateway) handleRawRouteDiscovery(agent *AgentConnection, routesData []interface{}) {
 	logger.Info("Processing %d raw routes from agent %s", len(routesData), agent.ID)
 
 	successCount := 0
 	errorCount := 0
+	discoveredCIDRs := make(map[string]bool)
 
 	// Parse each route and store in database
 	for _, routeData := range routesData {
@@ -239,6 +209,9 @@ func (g *Gateway) handleRawRouteDiscovery(agent *AgentConnection, routesData []i
 			continue
 		}
 
+		// Track discovered CIDRs for cleanup
+		discoveredCIDRs[destinationCIDR] = true
+
 		// Store route in database
 		err := g.storeAgentRoute(agent.ID, destinationCIDR, gateway, interfaceName, int(metric), int(routingTableID))
 		if err != nil {
@@ -251,14 +224,69 @@ func (g *Gateway) handleRawRouteDiscovery(agent *AgentConnection, routesData []i
 		logger.Debug("Stored route: %s via %s (agent: %s)", destinationCIDR, gateway, agent.ID)
 	}
 
-	logger.Info("Route discovery completed for agent %s: %d routes stored, %d errors",
-		agent.ID, successCount, errorCount)
+	// Remove stale routes that no longer exist in kernel
+	removedCount := g.removeStaleAgentRoutes(agent.ID, discoveredCIDRs)
+
+	logger.Info("Route discovery completed for agent %s: %d routes stored, %d removed, %d errors",
+		agent.ID, successCount, removedCount, errorCount)
 
 	// Send acknowledgment
 	g.sendRawRouteDiscoveryAck(agent, successCount, errorCount)
 
 	// Log event
 	g.storeRouteDiscoveryEvent(agent.ID, len(routesData), 0, successCount, errorCount)
+}
+
+// removeStaleAgentRoutes removes routes from DB that are no longer in kernel
+func (g *Gateway) removeStaleAgentRoutes(agentID string, currentCIDRs map[string]bool) int {
+	if g.connectionPool == nil || g.connectionPool.GetDB() == nil {
+		return 0
+	}
+
+	db := g.connectionPool.GetDB()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	// Get all routes for this agent from DB
+	query := `SELECT destination_cidr FROM routing_agent_routes WHERE agent_id = $1`
+	rows, err := db.QueryContext(ctx, query, agentID)
+	if err != nil {
+		logger.Error("Failed to query agent routes for cleanup: %v", err)
+		return 0
+	}
+	defer rows.Close()
+
+	// Find routes to delete (in DB but not in current discovery)
+	var staleCIDRs []string
+	for rows.Next() {
+		var cidr string
+		if err := rows.Scan(&cidr); err != nil {
+			continue
+		}
+		if !currentCIDRs[cidr] {
+			staleCIDRs = append(staleCIDRs, cidr)
+		}
+	}
+
+	if len(staleCIDRs) == 0 {
+		return 0
+	}
+
+	// Delete stale routes
+	deleteQuery := `DELETE FROM routing_agent_routes WHERE agent_id = $1 AND destination_cidr = $2`
+	removedCount := 0
+	for _, cidr := range staleCIDRs {
+		_, err := db.ExecContext(ctx, deleteQuery, agentID, cidr)
+		if err != nil {
+			logger.Warning("Failed to delete stale route %s: %v", cidr, err)
+			continue
+		}
+		removedCount++
+		logger.Debug("Removed stale route: %s (agent: %s)", cidr, agentID)
+	}
+
+	logger.Info("Cleaned up %d stale routes for agent %s", removedCount, agentID)
+	return removedCount
 }
 
 // storeAgentRoute stores a discovered route in the routing_agent_routes table
