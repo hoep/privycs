@@ -299,8 +299,8 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 
 	err = db.QueryRowContext(r.Context(), `
 		SELECT
-			prr.routing_policy,
-			prr.round_robin_region,
+			COALESCE(prr.routing_policy, 'lowest_latency'),
+			COALESCE(prr.round_robin_region, ''),
 			COALESCE(prr.round_robin_interval_seconds, 300),
 			COALESCE(prr.round_robin_current_index, 0),
 			COALESCE(prr.routing_provider_peer_id, 0),

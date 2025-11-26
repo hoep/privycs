@@ -85,7 +85,7 @@
                   <label class="text-sm font-medium text-gray-300 block">Select VPN Exit</label>
                   <Listbox v-model="selectedExit">
                     <div class="relative">
-                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         <span v-if="selectedExit" class="flex items-center gap-2">
                           <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
                           <span class="text-white">{{ selectedExit.exit_peer_name }}</span>
@@ -93,7 +93,7 @@
                         </span>
                         <span v-else class="text-gray-400">Select an exit...</span>
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                          <ChevronUpDownIcon class="h-5 w-5 text-gray-400" />
+                          <ChevronUpDownIconMini class="h-5 w-5 text-gray-400" aria-hidden="true" />
                         </span>
                       </ListboxButton>
                       <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-gray-700 py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
@@ -133,10 +133,10 @@
                     <label class="text-sm font-medium text-gray-300 block mb-2">Region</label>
                     <Listbox v-model="roundRobinRegion">
                       <div class="relative">
-                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left">
+                        <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-gray-700 py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset ring-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                           <span class="text-white">{{ getRegionName(roundRobinRegion) }}</span>
                           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                            <ChevronUpDownIcon class="h-5 w-5 text-gray-400" />
+                            <ChevronUpDownIconMini class="h-5 w-5 text-gray-400" aria-hidden="true" />
                           </span>
                         </ListboxButton>
                         <ListboxOptions class="absolute z-10 mt-1 w-full overflow-auto rounded-lg bg-gray-700 py-1 shadow-lg">
@@ -167,13 +167,23 @@
                   <div>
                     <label class="text-sm font-medium text-gray-300 block mb-2">Rotation Interval</label>
                     <div class="flex items-center gap-3">
-                      <input
-                        v-model.number="roundRobinInterval"
-                        type="number"
-                        min="60"
-                        max="86400"
-                        class="w-24 rounded-lg bg-gray-700 border-gray-600 text-white px-3 py-2 focus:ring-indigo-500 focus:border-indigo-500"
-                      />
+                      <div class="relative">
+                        <input
+                          v-model.number="roundRobinInterval"
+                          type="number"
+                          min="60"
+                          max="86400"
+                          class="w-28 rounded-lg bg-gray-700 ring-1 ring-inset ring-gray-600 text-white pl-3 pr-8 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                        <div class="absolute inset-y-0 right-0 flex flex-col justify-center pr-2">
+                          <button type="button" @click="roundRobinInterval = Math.min(86400, roundRobinInterval + 60)" class="text-gray-400 hover:text-white">
+                            <ChevronUpIconMini class="h-3 w-3" />
+                          </button>
+                          <button type="button" @click="roundRobinInterval = Math.max(60, roundRobinInterval - 60)" class="text-gray-400 hover:text-white">
+                            <ChevronDownIconMini class="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
                       <span class="text-gray-400">seconds</span>
                       <span class="text-gray-500 text-sm">({{ formatDuration(roundRobinInterval) }})</span>
                     </div>
@@ -204,12 +214,13 @@
                   <div v-if="bypassNetworks.length > 0" class="flex flex-wrap gap-2">
                     <span
                       v-for="network in bypassNetworks"
-                      :key="network"
+                      :key="getNetworkCidr(network)"
                       class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-amber-500/20 text-amber-300 rounded-md"
                     >
-                      <span class="font-mono">{{ network }}</span>
+                      <span v-if="getNetworkName(network)" class="font-medium">{{ getNetworkName(network) }}</span>
+                      <span class="font-mono" :class="getNetworkName(network) ? 'text-amber-400/70' : ''">{{ getNetworkCidr(network) }}</span>
                       <button
-                        @click="removeBypassNetwork(network)"
+                        @click="removeBypassNetwork(getNetworkCidr(network))"
                         class="ml-1 hover:text-red-400"
                       >
                         <XMarkIcon class="h-3 w-3" />
@@ -332,6 +343,7 @@ import {
   CheckIcon,
   CheckCircleIcon,
   ChevronUpDownIcon,
+  ChevronDownIcon,
   MapPinIcon,
   BoltIcon,
   ArrowPathIcon,
@@ -339,6 +351,7 @@ import {
   PlusIcon,
   PlusCircleIcon
 } from '@heroicons/vue/24/outline'
+import { ChevronUpDownIcon as ChevronUpDownIconMini, ChevronUpIcon as ChevronUpIconMini, ChevronDownIcon as ChevronDownIconMini } from '@heroicons/vue/20/solid'
 import {
   listAvailableExits,
   listAvailableRegions,
@@ -383,9 +396,21 @@ const showNetworkPicker = ref(false)
 const loadingNetworks = ref(false)
 const allNetworks = ref([])
 
+// Helper functions to handle both string and object network formats
+const getNetworkCidr = (network) => {
+  if (typeof network === 'string') return network
+  return network?.network || ''
+}
+
+const getNetworkName = (network) => {
+  if (typeof network === 'string') return ''
+  return network?.network_name || ''
+}
+
 // Computed: networks not yet added as bypass
 const availableNetworksToAdd = computed(() => {
-  return allNetworks.value.filter(n => !bypassNetworks.value.includes(n.network_cidr))
+  const existingCidrs = bypassNetworks.value.map(n => getNetworkCidr(n))
+  return allNetworks.value.filter(n => !existingCidrs.includes(n.network_cidr))
 })
 
 const policies = [
@@ -486,7 +511,9 @@ const loadData = async () => {
 
     if (routingRes?.configured) {
       currentRouting.value = routingRes
+      console.log('PeerRoutingConfig: Setting policy from API:', routingRes.routing_policy)
       selectedPolicy.value = routingRes.routing_policy || 'lowest_latency'
+      console.log('PeerRoutingConfig: selectedPolicy after set:', selectedPolicy.value)
 
       if (routingRes.exit_peer_id) {
         selectedExit.value = availableExits.value.find(e => e.exit_peer_id === routingRes.exit_peer_id)
@@ -498,6 +525,8 @@ const loadData = async () => {
       if (routingRes.interval_seconds) {
         roundRobinInterval.value = routingRes.interval_seconds
       }
+    } else {
+      console.log('PeerRoutingConfig: No routing configured, using default lowest_latency')
     }
   } catch (err) {
     console.error('PeerRoutingConfig loadData error:', err)

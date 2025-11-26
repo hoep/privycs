@@ -693,8 +693,9 @@ func (m *OverlayClientRoutingManager) GetAvailableRegions(
 
 // PeerBypassNetworkEntry represents a bypass network from server_networks field
 type PeerBypassNetworkEntry struct {
-	Network string `json:"network"`
-	Enabled bool   `json:"enabled"`
+	Network     string `json:"network"`
+	NetworkName string `json:"network_name,omitempty"` // Name from networks table if available
+	Enabled     bool   `json:"enabled"`
 }
 
 // GetPeerBypassNetworks returns bypass networks from server_networks field
@@ -714,16 +715,34 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 		return nil, err
 	}
 
+	// Build a map of CIDR -> network name from networks table
+	networkNames := make(map[string]string)
+	rows, err := db.QueryContext(ctx, `SELECT network_cidr, network_name FROM networks`)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var cidr, name string
+			if err := rows.Scan(&cidr, &name); err == nil {
+				networkNames[cidr] = name
+			}
+		}
+	}
+
 	var networks []PeerBypassNetworkEntry
 	if serverNetworks.Valid && serverNetworks.String != "" {
 		// Parse comma-separated networks
 		for _, network := range strings.Split(serverNetworks.String, ",") {
 			network = strings.TrimSpace(network)
 			if network != "" {
-				networks = append(networks, PeerBypassNetworkEntry{
+				entry := PeerBypassNetworkEntry{
 					Network: network,
 					Enabled: true,
-				})
+				}
+				// Look up network name
+				if name, ok := networkNames[network]; ok {
+					entry.NetworkName = name
+				}
+				networks = append(networks, entry)
 			}
 		}
 	}

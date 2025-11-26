@@ -82,6 +82,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			i.listen_port,
 			i.dns,
 			i.agent_id,
+			i.interface_role,
 			ac.public_fqdn,
 			ac.public_ipv4,
 			ac.public_ipv6,
@@ -105,6 +106,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	var interfaceAddress *string
 	var dns *string
 	var agentID string
+	var interfaceRole *string
 	var publicFQDN *string
 	var publicIPv4 *string
 	var publicIPv6 *string
@@ -133,6 +135,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		&config.ServerPort,
 		&dns,
 		&agentID,
+		&interfaceRole,
 		&publicFQDN,
 		&publicIPv4,
 		&publicIPv6,
@@ -179,8 +182,13 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 
 	// CLIENT CONFIG AllowedIPs LOGIC:
 	// - For router peers: Use server_networks as AllowedIPs (networks behind server)
-	// - For client peers with server_networks set: Use server_networks (split tunnel)
-	// - For client peers without server_networks: Use 0.0.0.0/0, ::/0 (full tunnel - all traffic)
+	// - For overlay_clients peers: ALWAYS full tunnel (0.0.0.0/0, ::/0) regardless of server_networks
+	//   (server_networks for overlay_clients are VPN exit networks, used for iptables routing only)
+	// - For other client peers with server_networks set: Use server_networks (split tunnel)
+	// - For other client peers without server_networks: Use 0.0.0.0/0, ::/0 (full tunnel)
+
+	// Check if this is an overlay_clients interface
+	isOverlayClient := interfaceRole != nil && *interfaceRole == "overlay_clients"
 
 	if config.PeerType == "router" {
 		// Router peer: AllowedIPs = server_networks (networks client can reach via this router)
@@ -196,8 +204,13 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 				config.ServerNetworks = interfaceNet
 			}
 		}
+	} else if isOverlayClient {
+		// Overlay client peers: ALWAYS full tunnel
+		// server_networks (VPN exit networks) are only for server-side iptables routing
+		// and must NOT affect client AllowedIPs
+		config.AllowedIPs = "0.0.0.0/0, ::/0"
 	} else {
-		// Client peer: Check if server_networks is set (split tunnel vs full tunnel)
+		// Regular client peer: Check if server_networks is set (split tunnel vs full tunnel)
 		if serverNetworks != nil && *serverNetworks != "" {
 			// Split tunnel: AllowedIPs = server_networks (only specific networks through VPN)
 			config.AllowedIPs = *serverNetworks

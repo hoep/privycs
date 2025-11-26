@@ -203,6 +203,92 @@
                     </p>
                   </div>
 
+                  <!-- Overlay Client Settings (only shown for overlay_clients interfaces) -->
+                  <div v-if="isOverlayClientInterface" class="space-y-6 border-t border-gray-200 dark:border-gray-700 pt-6">
+                    <div class="flex items-center gap-2">
+                      <ShieldCheckIcon class="h-5 w-5 text-green-500" />
+                      <h4 class="text-sm font-semibold text-gray-900 dark:text-white">VPN Exit Routing Settings</h4>
+                    </div>
+
+                    <!-- Routing Policy -->
+                    <div>
+                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-2">
+                        Default Routing Policy
+                      </label>
+                      <div class="grid grid-cols-2 gap-3">
+                        <label
+                          v-for="policy in routingPolicies"
+                          :key="policy.value"
+                          class="flex items-center p-3 border rounded-md cursor-pointer"
+                          :class="[
+                            formData.routing_policy === policy.value
+                              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                              : 'border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700'
+                          ]"
+                        >
+                          <input
+                            v-model="formData.routing_policy"
+                            type="radio"
+                            :value="policy.value"
+                            class="h-4 w-4 text-primary-600 focus:ring-primary-500"
+                          />
+                          <span class="ml-3">
+                            <span class="block text-sm font-medium text-gray-900 dark:text-white">{{ policy.name }}</span>
+                            <span class="block text-xs text-gray-500 dark:text-gray-400">{{ policy.description }}</span>
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <!-- Round Robin Settings (only shown when round_robin is selected) -->
+                    <div v-if="formData.routing_policy === 'round_robin'" class="grid grid-cols-2 gap-4">
+                      <div>
+                        <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Region</label>
+                        <select
+                          v-model="formData.round_robin_region"
+                          class="block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        >
+                          <option value="all">All Regions</option>
+                          <option value="europe">Europe</option>
+                          <option value="americas">Americas</option>
+                          <option value="asia">Asia</option>
+                          <option value="oceania">Oceania</option>
+                          <option value="africa">Africa</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">Rotation Interval</label>
+                        <select
+                          v-model.number="formData.round_robin_interval"
+                          class="block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        >
+                          <option :value="300">5 minutes</option>
+                          <option :value="600">10 minutes</option>
+                          <option :value="1800">30 minutes</option>
+                          <option :value="3600">1 hour</option>
+                          <option :value="21600">6 hours</option>
+                          <option :value="86400">24 hours</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <!-- Bypass Networks -->
+                    <div>
+                      <label class="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+                        VPN Exit Bypass Networks
+                      </label>
+                      <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                        Networks that should NOT be routed through VPN exits (e.g., local networks)
+                      </p>
+                      <NetworkSelector
+                        v-model:server-networks="formData.bypass_networks"
+                        server-label=""
+                        server-help-text=""
+                        :show-peer-networks="false"
+                      />
+                    </div>
+                  </div>
+
                   <!-- Description -->
                   <div>
                     <label for="description" class="block text-sm font-medium text-gray-900 dark:text-white">
@@ -270,7 +356,8 @@ import {
 import {
   DocumentDuplicateIcon,
   ChevronDownIcon,
-  GlobeAltIcon
+  GlobeAltIcon,
+  ShieldCheckIcon
 } from '@heroicons/vue/24/outline'
 import NetworkSelector from './NetworkSelector.vue'
 import { getInterfaces } from '../../services/interfacesApi'
@@ -304,7 +391,27 @@ const formData = ref({
   server_networks: '',
   peer_networks: '',
   persistent_keepalive: 0,
-  description: ''
+  description: '',
+  // Overlay client specific fields
+  bypass_networks: '',
+  routing_policy: 'geo',
+  round_robin_region: 'europe',
+  round_robin_interval: 300
+})
+
+// Routing policies for overlay clients
+const routingPolicies = [
+  { value: 'geo', name: 'Geographic', description: 'Closest to client location' },
+  { value: 'lowest_latency', name: 'Lowest Latency', description: 'Best performance' },
+  { value: 'round_robin', name: 'Round Robin', description: 'Rotate between exits' },
+  { value: 'manual', name: 'Manual', description: 'Select specific exit' }
+]
+
+// Check if selected interface is overlay_clients
+const isOverlayClientInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.interface_role === 'overlay_clients'
 })
 
 // Computed
@@ -375,7 +482,12 @@ const loadTemplateData = () => {
       server_networks: Array.isArray(props.template.server_networks) ? props.template.server_networks.join(',') : (props.template.server_networks || ''),
       peer_networks: Array.isArray(props.template.peer_networks) ? props.template.peer_networks.join(',') : (props.template.peer_networks || ''),
       persistent_keepalive: props.template.persistent_keepalive || 0,
-      description: props.template.description || ''
+      description: props.template.description || '',
+      // Overlay client specific fields
+      bypass_networks: Array.isArray(props.template.bypass_networks) ? props.template.bypass_networks.join(',') : (props.template.bypass_networks || ''),
+      routing_policy: props.template.routing_policy || 'geo',
+      round_robin_region: props.template.round_robin_region || 'europe',
+      round_robin_interval: props.template.round_robin_interval || 300
     }
   }
 }
@@ -388,7 +500,12 @@ const resetForm = () => {
     server_networks: '',
     peer_networks: '',
     persistent_keepalive: 0,
-    description: ''
+    description: '',
+    // Overlay client specific fields
+    bypass_networks: '',
+    routing_policy: 'geo',
+    round_robin_region: 'europe',
+    round_robin_interval: 300
   }
 }
 
@@ -401,7 +518,16 @@ const handleSubmit = async () => {
     const payload = {
       ...formData.value,
       server_networks: formData.value.server_networks ? formData.value.server_networks.split(',').map(s => s.trim()).filter(s => s) : [],
-      peer_networks: formData.value.peer_networks ? formData.value.peer_networks.split(',').map(s => s.trim()).filter(s => s) : []
+      peer_networks: formData.value.peer_networks ? formData.value.peer_networks.split(',').map(s => s.trim()).filter(s => s) : [],
+      bypass_networks: formData.value.bypass_networks ? formData.value.bypass_networks.split(',').map(s => s.trim()).filter(s => s) : []
+    }
+
+    // Only include overlay client fields if this is an overlay_clients interface
+    if (!isOverlayClientInterface.value) {
+      delete payload.bypass_networks
+      delete payload.routing_policy
+      delete payload.round_robin_region
+      delete payload.round_robin_interval
     }
 
     if (isEditMode.value) {

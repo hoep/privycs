@@ -1416,8 +1416,8 @@
                 </div>
               </div>
 
-              <!-- Tunnel Type Selector -->
-              <div>
+              <!-- Tunnel Type Selector (hidden for overlay_clients - they are always full tunnel with VPN exit routing) -->
+              <div v-if="!isOverlayClientInterfaceSelected">
                 <label class="block text-sm font-medium text-text mb-2">
                   Tunnel Type <span class="text-red-500">*</span>
                 </label>
@@ -1465,6 +1465,22 @@
                 <p class="mt-2 text-xs text-text-tertiary">
                   {{ formData.tunnel_type === 'full' ? 'All peer traffic will be routed through the VPN.' : 'Only traffic to networks behind the server will use the VPN.' }}
                 </p>
+              </div>
+
+              <!-- Overlay Client Info (shown instead of tunnel type selector for overlay_clients) -->
+              <div v-if="isOverlayClientInterfaceSelected" class="rounded-md bg-indigo-50 dark:bg-indigo-900/20 p-4 border border-indigo-200 dark:border-indigo-800">
+                <div class="flex items-start gap-3">
+                  <div class="flex-shrink-0">
+                    <GlobeAltIcon class="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-medium text-indigo-800 dark:text-indigo-200">VPN Exit Routing Client</h3>
+                    <p class="mt-1 text-sm text-indigo-700 dark:text-indigo-300">
+                      This peer uses VPN exit routing. All traffic is routed through a selected VPN exit node.
+                      Configure routing policy and bypass networks via the routing config button.
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <!-- Key Generation Section -->
@@ -1621,8 +1637,8 @@
                 <p class="mt-1 text-xs text-text-tertiary">Peer's IPv6 address in the VPN tunnel</p>
               </div>
 
-              <!-- Network Selector - Only shown for Split Tunnel -->
-              <div v-if="formData.tunnel_type === 'split'">
+              <!-- Network Selector - Only shown for Split Tunnel (and NOT for overlay_clients) -->
+              <div v-if="formData.tunnel_type === 'split' && !isOverlayClientInterfaceSelected">
                 <NetworkSelector
                   v-model:serverNetworks="formData.server_networks"
                   v-model:peerNetworks="formData.peer_networks"
@@ -1633,8 +1649,8 @@
                 />
               </div>
 
-              <!-- Full Tunnel Info -->
-              <div v-else class="rounded-md bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
+              <!-- Full Tunnel Info (not shown for overlay_clients - they have their own info block) -->
+              <div v-else-if="!isOverlayClientInterfaceSelected" class="rounded-md bg-blue-50 dark:bg-blue-900/20 p-4 border border-blue-200 dark:border-blue-800">
                 <div class="flex items-start gap-3">
                   <div class="flex-shrink-0">
                     <svg class="h-5 w-5 text-blue-600 dark:text-blue-400" fill="currentColor" viewBox="0 0 20 20">
@@ -2051,6 +2067,11 @@ const selectedInterfaceForPeer = computed(() => {
 // Computed: Check if selected interface is overlay_providers (VPN Provider Interface)
 const isProviderInterface = computed(() => {
   return selectedInterfaceForPeer.value?.interface_role === 'overlay_providers'
+})
+
+// Computed: Check if selected interface is overlay_clients (VPN Client Interface with exit routing)
+const isOverlayClientInterfaceSelected = computed(() => {
+  return selectedInterfaceForPeer.value?.interface_role === 'overlay_clients'
 })
 
 // Computed: Map interface names to their roles
@@ -2864,9 +2885,13 @@ const openEditModal = (peer: Peer) => {
   generatedPrivateKey.value = ''
 
   // Determine client type from server_networks
-  // If server_networks is defined and not empty, it's a split client (routes to networks behind server)
-  // Otherwise, it's a full client (all traffic through VPN)
-  const isSplitClient = peer.server_networks && peer.server_networks.trim().length > 0
+  // IMPORTANT: For overlay_clients interfaces, server_networks is used for VPN exit bypass networks,
+  // NOT for split tunnel configuration. These peers are always full tunnel with VPN exit routing.
+  const isOverlayClient = isOverlayClientInterface(peer.interface_id)
+
+  // For overlay clients: always full tunnel (server_networks is bypass networks, not split tunnel)
+  // For other interfaces: split tunnel if server_networks is defined
+  const isSplitClient = !isOverlayClient && peer.server_networks && peer.server_networks.trim().length > 0
 
   // Extract IPv4 and IPv6 from allowed_ips ONLY
   // Peers do NOT have wg_interface_ip - only allowed_ips

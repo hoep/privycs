@@ -949,6 +949,7 @@ import {
   MapIcon,
   CircleStackIcon,
   CubeTransparentIcon,
+  ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
 import InterfaceSetupWizard from '@/components/interfaces/InterfaceSetupWizard.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
@@ -1662,6 +1663,8 @@ const getRoleIcon = (iface: WireGuardInterface) => {
       return ShareIcon  // Network sharing/mesh icon
     case 'overlay_providers':
       return GlobeAltIcon  // Globe icon for VPN exit points
+    case 'overlay_clients':
+      return ShieldCheckIcon  // Shield icon for protected client connections
     default:
       return GlobeAltIcon
   }
@@ -1678,6 +1681,8 @@ const getRoleIconColor = (iface: WireGuardInterface) => {
       return 'text-green-600 dark:text-green-400'
     case 'overlay_providers':
       return 'text-amber-600 dark:text-amber-400'
+    case 'overlay_clients':
+      return 'text-green-600 dark:text-green-400'  // Green for protected connections
     default:
       return 'text-gray-600 dark:text-gray-400'
   }
@@ -1694,6 +1699,8 @@ const getRoleBadgeClass = (iface: WireGuardInterface) => {
       return 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-900/20 dark:text-green-400 dark:ring-green-400/30'
     case 'overlay_providers':
       return 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-900/20 dark:text-amber-400 dark:ring-amber-400/30'
+    case 'overlay_clients':
+      return 'bg-green-50 text-green-700 ring-green-600/20 dark:bg-green-900/20 dark:text-green-400 dark:ring-green-400/30'
     default:
       return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400 dark:ring-gray-400/30'
   }
@@ -1703,6 +1710,9 @@ const getRoleDisplay = (iface: WireGuardInterface) => {
   const role = iface.interface_role || iface.interface_type || 'server'
   if (role.toLowerCase() === 'overlay_providers') {
     return 'Overlay\nProviders'
+  }
+  if (role.toLowerCase() === 'overlay_clients') {
+    return 'Overlay\nClients'
   }
   return role.charAt(0).toUpperCase() + role.slice(1)
 }

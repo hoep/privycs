@@ -23,6 +23,7 @@ type PeerTemplate struct {
 	TemplateName        string     `json:"template_name"`
 	InterfaceID         int        `json:"interface_id"`
 	InterfaceName       string     `json:"interface_name,omitempty"` // Populated from join
+	InterfaceRole       string     `json:"interface_role,omitempty"` // Populated from join
 	TunnelType          TunnelType `json:"tunnel_type"`
 	ServerNetworks      []string   `json:"server_networks"`      // Networks behind server
 	PeerNetworks        []string   `json:"peer_networks"`        // Networks behind peer
@@ -32,6 +33,12 @@ type PeerTemplate struct {
 	CreatedBy           string     `json:"created_by"`
 	CreatedAt           time.Time  `json:"created_at"`
 	UpdatedAt           time.Time  `json:"updated_at"`
+
+	// Overlay Client specific fields (only used when interface_role = 'overlay_clients')
+	BypassNetworks     []string `json:"bypass_networks,omitempty"`      // Networks that bypass VPN exit routing
+	RoutingPolicy      string   `json:"routing_policy,omitempty"`       // manual, geo, lowest_latency, round_robin
+	RoundRobinRegion   string   `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
+	RoundRobinInterval int      `json:"round_robin_interval,omitempty"` // Rotation interval in seconds (60-86400)
 }
 
 // NewPeerTemplate creates a new peer template with validation
@@ -250,5 +257,93 @@ func (pt *PeerTemplate) Clone() *PeerTemplate {
 	copy(clone.ServerNetworks, pt.ServerNetworks)
 	clone.PeerNetworks = make([]string, len(pt.PeerNetworks))
 	copy(clone.PeerNetworks, pt.PeerNetworks)
+	clone.BypassNetworks = make([]string, len(pt.BypassNetworks))
+	copy(clone.BypassNetworks, pt.BypassNetworks)
 	return &clone
+}
+
+// ValidateRoutingPolicy validates the routing policy
+func ValidateRoutingPolicy(policy string) error {
+	if policy == "" {
+		return nil // Optional field
+	}
+	validPolicies := map[string]bool{
+		"manual":         true,
+		"geo":            true,
+		"lowest_latency": true,
+		"round_robin":    true,
+	}
+	if !validPolicies[policy] {
+		return fmt.Errorf("invalid routing policy: %s (must be 'manual', 'geo', 'lowest_latency', or 'round_robin')", policy)
+	}
+	return nil
+}
+
+// ValidateRoundRobinRegion validates the round robin region
+func ValidateRoundRobinRegion(region string) error {
+	if region == "" {
+		return nil // Optional field
+	}
+	validRegions := map[string]bool{
+		"europe":   true,
+		"americas": true,
+		"asia":     true,
+		"oceania":  true,
+		"africa":   true,
+		"all":      true,
+	}
+	if !validRegions[region] {
+		return fmt.Errorf("invalid round robin region: %s", region)
+	}
+	return nil
+}
+
+// ValidateRoundRobinInterval validates the round robin interval
+func ValidateRoundRobinInterval(interval int) error {
+	if interval == 0 {
+		return nil // Optional field (0 = not set)
+	}
+	if interval < 60 || interval > 86400 {
+		return fmt.Errorf("round robin interval must be between 60 and 86400 seconds, got %d", interval)
+	}
+	return nil
+}
+
+// SetBypassNetworks sets the bypass networks with validation
+func (pt *PeerTemplate) SetBypassNetworks(networks []string) error {
+	if err := ValidateNetworks(networks); err != nil {
+		return err
+	}
+	pt.BypassNetworks = networks
+	pt.UpdatedAt = time.Now().UTC()
+	return nil
+}
+
+// SetRoutingPolicy sets the routing policy with validation
+func (pt *PeerTemplate) SetRoutingPolicy(policy string) error {
+	if err := ValidateRoutingPolicy(policy); err != nil {
+		return err
+	}
+	pt.RoutingPolicy = policy
+	pt.UpdatedAt = time.Now().UTC()
+	return nil
+}
+
+// SetRoundRobinConfig sets the round robin configuration
+func (pt *PeerTemplate) SetRoundRobinConfig(region string, interval int) error {
+	if err := ValidateRoundRobinRegion(region); err != nil {
+		return err
+	}
+	if err := ValidateRoundRobinInterval(interval); err != nil {
+		return err
+	}
+	pt.RoundRobinRegion = region
+	pt.RoundRobinInterval = interval
+	pt.UpdatedAt = time.Now().UTC()
+	return nil
+}
+
+// IsOverlayClientTemplate returns true if this template is for an overlay_clients interface
+func (pt *PeerTemplate) IsOverlayClientTemplate() bool {
+	return pt.InterfaceRole == "overlay_clients"
 }

@@ -95,6 +95,7 @@ const interfaceColors = {
   routing: '#8b5cf6',          // purple-500
   overlay: '#10b981',          // green-500
   overlay_providers: '#f59e0b', // amber-500
+  overlay_clients: '#10b981',   // green-500 (same as overlay - protected client connections)
   unknown: '#6b7280'           // gray-500
 }
 
