@@ -401,13 +401,22 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				isConnected := handshakeSecondsAgo > 0 && handshakeSecondsAgo < 180
 
 				// Extract IP from endpoint (remove port if present)
+				// Handles both IPv4 (IP:PORT) and IPv6 ([IP]:PORT) formats
 				var connectedIP interface{} = nil
 				if peerEndpoint != "" && peerEndpoint != "(none)" && peerEndpoint != "none" {
-					// peerEndpoint format is "IP:PORT", extract just the IP
-					if colonIdx := strings.LastIndex(peerEndpoint, ":"); colonIdx > 0 {
-						connectedIP = peerEndpoint[:colonIdx]
+					// Check for IPv6 format: [IP]:PORT
+					if strings.HasPrefix(peerEndpoint, "[") {
+						// IPv6 format: extract IP between brackets
+						if closeBracket := strings.Index(peerEndpoint, "]"); closeBracket > 1 {
+							connectedIP = peerEndpoint[1:closeBracket] // Remove [ and ]
+						}
 					} else {
-						connectedIP = peerEndpoint
+						// IPv4 format: IP:PORT - extract just the IP
+						if colonIdx := strings.LastIndex(peerEndpoint, ":"); colonIdx > 0 {
+							connectedIP = peerEndpoint[:colonIdx]
+						} else {
+							connectedIP = peerEndpoint
+						}
 					}
 				}
 
@@ -431,7 +440,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					log.Printf("ERROR: Failed to write peer_traffic_metrics for %s: %v", peerPublicKey[:8], ptmErr)
 				}
 
-				// UPDATE wireguard_peers table with live endpoint and last_handshake data
+				// UPDATE wireguard_peers table with live endpoint, last_handshake, and is_connected data
 
 				// Skip invalid endpoint values like "(none)" or empty strings
 				// IMPORTANT: Never overwrite existing endpoints with empty values
@@ -440,36 +449,31 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 					peerEndpoint = "" // Mark as invalid, will not be written to DB
 				}
 
-				// Only update if we have valid data (non-empty endpoint OR handshake timestamp)
-				if peerEndpoint != "" || lastHandshakeTimestamp != nil {
-					updateQuery := `
-						UPDATE wireguard_peers
-						SET `
-					updateArgs := []interface{}{}
-					argCounter := 1
+				// Always update is_connected and updated_at; conditionally update endpoint and last_handshake
+				updateQuery := `
+					UPDATE wireguard_peers
+					SET is_connected = $1, updated_at = NOW()`
+				updateArgs := []interface{}{isConnected}
+				argCounter := 2
 
-					if peerEndpoint != "" {
-						updateQuery += fmt.Sprintf("endpoint = $%d", argCounter)
-						updateArgs = append(updateArgs, peerEndpoint)
-						argCounter++
-					}
+				if peerEndpoint != "" {
+					updateQuery += fmt.Sprintf(", endpoint = $%d", argCounter)
+					updateArgs = append(updateArgs, peerEndpoint)
+					argCounter++
+				}
 
-					if lastHandshakeTimestamp != nil {
-						if argCounter > 1 {
-							updateQuery += ", "
-						}
-						updateQuery += fmt.Sprintf("last_handshake = $%d", argCounter)
-						updateArgs = append(updateArgs, lastHandshakeTimestamp)
-						argCounter++
-					}
+				if lastHandshakeTimestamp != nil {
+					updateQuery += fmt.Sprintf(", last_handshake = $%d", argCounter)
+					updateArgs = append(updateArgs, lastHandshakeTimestamp)
+					argCounter++
+				}
 
-					updateQuery += fmt.Sprintf(" WHERE public_key = $%d", argCounter)
-					updateArgs = append(updateArgs, peerPublicKey)
+				updateQuery += fmt.Sprintf(" WHERE public_key = $%d", argCounter)
+				updateArgs = append(updateArgs, peerPublicKey)
 
-					_, updateErr := dmw.connectionPool.GetDB().Exec(updateQuery, updateArgs...)
-					if updateErr != nil {
-						log.Printf("WARN: Failed to update wireguard_peers for %s: %v", peerPublicKey[:8], updateErr)
-					}
+				_, updateErr := dmw.connectionPool.GetDB().Exec(updateQuery, updateArgs...)
+				if updateErr != nil {
+					log.Printf("WARN: Failed to update wireguard_peers for %s: %v", peerPublicKey[:8], updateErr)
 				}
 
 				// Update overlay peer status if this is a namespace interface (wg0@ns-{peer_name})
@@ -614,6 +618,29 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 		return fmt.Errorf("failed to store peer traffic metrics: %w", err)
 	}
 
+	// Also update wireguard_peers.is_connected and last_handshake for real-time status display
+	updatePeerQuery := `
+		UPDATE wireguard_peers
+		SET is_connected = $1,
+			last_handshake = COALESCE($2, last_handshake),
+			rx_bytes = $3,
+			tx_bytes = $4,
+			updated_at = NOW()
+		WHERE public_key = $5
+		AND interface_id IN (
+			SELECT id FROM wireguard_interfaces WHERE interface_name = $6
+		)
+	`
+	_, _ = dmw.connectionPool.GetDB().Exec(
+		updatePeerQuery,
+		isConnected,
+		lastHandshake,
+		rxBytes,
+		txBytes,
+		peerPublicKey,
+		interfaceName,
+	)
+
 	return nil
 }
 
@@ -680,9 +707,20 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 		healthStatus = "healthy"
 	}
 
-	// Get latency if available
+	// Get latency if available - this is the REAL connectivity check
+	// latency > 0 means successful ping to 1.1.1.1 through the VPN tunnel
+	// latency = 0 means the ping failed - exit has no internet connectivity
 	if lat := getDBFloat64Value(peerData, "latency_ms", 0.0); lat > 0 {
 		latencyMs = &lat
+		// Successful ping confirms the exit has internet connectivity
+		if isConnected {
+			healthStatus = "healthy"
+		}
+	} else if isConnected {
+		// WireGuard handshake works but ping to 1.1.1.1 failed
+		// This means the exit server has no internet connectivity
+		healthStatus = "unhealthy"
+		log.Printf("[OVERLAY] Exit %s has WireGuard handshake but NO internet connectivity (ping failed)", peerName)
 	}
 
 	// Update the overlay peer in wireguard_peers table by peer_name

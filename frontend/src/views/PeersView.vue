@@ -796,6 +796,16 @@
               <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
                 <thead class="bg-gray-50 dark:bg-gray-900/50">
                   <tr>
+                    <!-- Checkbox Column -->
+                    <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
+                      <input
+                        type="checkbox"
+                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                        :checked="selectedExitPoints.length === sortedExitPoints.length && sortedExitPoints.length > 0"
+                        :indeterminate="selectedExitPoints.length > 0 && selectedExitPoints.length < sortedExitPoints.length"
+                        @change="selectedExitPoints.length === sortedExitPoints.length ? clearExitPointSelection() : selectAllExitPoints()"
+                      />
+                    </th>
                     <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                       <button @click="sortExitPointsBy('peer_name')" class="group inline-flex">
                         Peer Name
@@ -849,6 +859,15 @@
                 </thead>
                 <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                   <tr v-for="peer in sortedExitPoints" :key="peer.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
+                    <!-- Checkbox Cell -->
+                    <td class="relative px-7 sm:w-12 sm:px-6">
+                      <input
+                        type="checkbox"
+                        class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-600 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800"
+                        :checked="isExitPointSelected(peer)"
+                        @change="toggleExitPointSelection(peer)"
+                      />
+                    </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center space-x-3">
                         <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
@@ -1099,15 +1118,38 @@
                   <label class="block text-sm font-medium text-text">
                     Peer Name <span class="text-xs text-text-tertiary">(Optional)</span>
                   </label>
-                  <div class="mt-1">
+                  <div class="mt-1 relative">
                     <input
                       v-model="formData.peer_name"
                       type="text"
-                      class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                      :maxlength="20"
+                      :class="[
+                        'block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm',
+                        !peerNameValidation.valid
+                          ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                          : 'border-border focus:border-primary-500 focus:ring-primary-500',
+                        'bg-background focus:ring-1'
+                      ]"
                       placeholder="John's Laptop"
                     />
+                    <!-- Byte counter -->
+                    <span
+                      v-if="formData.peer_name"
+                      :class="[
+                        'absolute right-2 top-1/2 -translate-y-1/2 text-xs',
+                        peerNameByteCount > 15 ? 'text-red-500' : peerNameByteCount > 12 ? 'text-yellow-500' : 'text-text-tertiary'
+                      ]"
+                    >
+                      {{ peerNameByteCount }}/15
+                    </span>
                   </div>
-                  <p class="mt-1 text-xs text-text-tertiary">Friendly name (database only)</p>
+                  <!-- Validation error message -->
+                  <p v-if="!peerNameValidation.valid" class="mt-1 text-xs text-red-500">
+                    {{ peerNameValidation.error }}
+                  </p>
+                  <p v-else class="mt-1 text-xs text-text-tertiary">
+                    Max 15 bytes (special chars like umlauts count as 2 bytes)
+                  </p>
                 </div>
 
                 <div>
@@ -1854,12 +1896,20 @@
     :is-visible="tooltipVisible"
   />
 
-  <!-- Bulk Actions Component -->
+  <!-- Bulk Actions Component for Client Peers -->
   <PeerBulkActions
     :selected-peers="selectedPeers"
     :interface-id="currentInterfaceId"
     @clear-selection="clearSelection"
     @bulk-operation-complete="handleBulkOperationComplete"
+  />
+
+  <!-- Bulk Actions Component for Exit Points -->
+  <PeerBulkActions
+    :selected-peers="selectedExitPoints"
+    :interface-id="exitPointInterfaceId"
+    @clear-selection="clearExitPointSelection"
+    @bulk-operation-complete="handleExitPointBulkOperationComplete"
   />
 </template>
 
@@ -2016,6 +2066,49 @@ const formData = ref({
   overlay_autostart: true
 })
 
+// Peer name validation constants
+// Linux interface names are limited to IFNAMSIZ-1 = 15 bytes (not characters!)
+// The peer name becomes the WireGuard interface name inside namespace
+const PEER_NAME_MAX_BYTES = 15
+const PEER_NAME_FORBIDDEN_CHARS = /[\/\s\0]/  // slash, whitespace, null byte
+const PEER_NAME_FORBIDDEN_START = /^[0-9]/     // should not start with digit
+
+// Computed: Peer name validation
+const peerNameValidation = computed(() => {
+  const name = formData.value.peer_name
+  if (!name || name.trim() === '') {
+    return { valid: true, error: '' }  // Optional field
+  }
+
+  // Check for forbidden characters
+  if (PEER_NAME_FORBIDDEN_CHARS.test(name)) {
+    return { valid: false, error: 'Name cannot contain / (slash), spaces or special characters' }
+  }
+
+  // Check for starting with digit (can cause issues with some tools)
+  if (PEER_NAME_FORBIDDEN_START.test(name)) {
+    return { valid: false, error: 'Name should not start with a number' }
+  }
+
+  // Check byte length (UTF-8 characters like ü take 2 bytes)
+  const byteLength = new TextEncoder().encode(name).length
+  if (byteLength > PEER_NAME_MAX_BYTES) {
+    return {
+      valid: false,
+      error: `Name too long: ${byteLength}/${PEER_NAME_MAX_BYTES} bytes (max 15 bytes for Linux interface names)`
+    }
+  }
+
+  return { valid: true, error: '', byteLength }
+})
+
+// Computed: Peer name byte count for live display
+const peerNameByteCount = computed(() => {
+  const name = formData.value.peer_name
+  if (!name) return 0
+  return new TextEncoder().encode(name).length
+})
+
 // Generated private key (shown only once)
 const generatedPrivateKey = ref('')
 
@@ -2044,6 +2137,9 @@ const dragOver = ref(false)
 
 // Multi-select state for bulk operations
 const selectedPeers = ref<Peer[]>([])
+
+// Multi-select state for Exit Points bulk operations
+const selectedExitPoints = ref<Peer[]>([])
 
 // Computed: Available interfaces for filter
 const availableInterfaces = computed(() => {
@@ -3082,6 +3178,13 @@ const savePeer = async () => {
   formError.value = ''
 
   try {
+    // Validate peer name (if provided) - important for Linux namespace/interface limits
+    if (!peerNameValidation.value.valid) {
+      formError.value = peerNameValidation.value.error
+      saving.value = false
+      return
+    }
+
     // Validate wg_interface_ip (not required for VPN provider peers)
     if (!isProviderInterface.value) {
       if (!formData.value.wg_interface_ip || formData.value.wg_interface_ip.trim() === '') {
@@ -3267,6 +3370,39 @@ const handleBulkOperationComplete = (result: any) => {
   // Clear selection
   clearSelection()
 }
+
+// Exit Points Multi-select functions
+const toggleExitPointSelection = (peer: Peer) => {
+  const index = selectedExitPoints.value.findIndex(p => p.id === peer.id)
+  if (index > -1) {
+    selectedExitPoints.value.splice(index, 1)
+  } else {
+    selectedExitPoints.value.push(peer)
+  }
+}
+
+const selectAllExitPoints = () => {
+  selectedExitPoints.value = [...sortedExitPoints.value]
+}
+
+const clearExitPointSelection = () => {
+  selectedExitPoints.value = []
+}
+
+const isExitPointSelected = (peer: Peer) => {
+  return selectedExitPoints.value.some(p => p.id === peer.id)
+}
+
+const handleExitPointBulkOperationComplete = (result: any) => {
+  console.log('Exit Point bulk operation completed:', result)
+  loadPeers()
+  clearExitPointSelection()
+}
+
+// Computed: Get interface ID for Exit Points bulk operations (from first peer)
+const exitPointInterfaceId = computed(() => {
+  return sortedExitPoints.value[0]?.interface_id || 0
+})
 
 // Computed: Get interface ID for bulk operations (from first peer)
 const currentInterfaceId = computed(() => {

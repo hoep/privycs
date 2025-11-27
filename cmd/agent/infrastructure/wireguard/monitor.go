@@ -111,7 +111,6 @@ func (m *WireGuardMonitor) startMonitoring() {
 	for {
 		select {
 		case <-ticker.C:
-			logger.Debug("agent: WireGuard monitor tick - running checks")
 			if err := m.checkAndSync(); err != nil {
 				logger.Error("agent: Error checking WireGuard configs: %v", err)
 			}
@@ -158,13 +157,11 @@ func (m *WireGuardMonitor) checkAndSync() error {
 		return fmt.Errorf("failed to list config files: %w", err)
 	}
 
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	// Check for changes
+	// Check for changes (protected by mutex)
 	hasChanges := false
 	currentConfigs := make(map[string]int64)
 
+	m.mu.Lock()
 	for _, file := range configFiles {
 		info, err := os.Stat(file)
 		if err != nil {
@@ -191,6 +188,11 @@ func (m *WireGuardMonitor) checkAndSync() error {
 
 	if hasChanges {
 		m.configTimestamps = currentConfigs
+	}
+	m.mu.Unlock() // Release lock BEFORE calling syncConfigurations
+
+	// Sync outside of lock to avoid deadlock with getWebSocketAgent
+	if hasChanges {
 		return m.syncConfigurations()
 	}
 
@@ -289,11 +291,11 @@ func (m *WireGuardMonitor) syncConfigurations() error {
 	// We track which interfaces are UP to detect when they go DOWN
 	// Inactive interfaces are not in the map, so if they become active, we detect the UP event
 	activeInterfaces, _ := m.getActiveInterfaces()
-	m.mu.Lock()
+	// NOTE: Don't lock here - caller (checkAndSync) may already hold the lock
+	// The caller is responsible for synchronization
 	for _, interfaceName := range activeInterfaces {
 		m.lastSeenInterfaces[interfaceName] = true
 	}
-	m.mu.Unlock()
 
 	// Skip cleanup in WebSocket-only mode (no database operations)
 	// Cleanup is handled by gateway when receiving interface sync data

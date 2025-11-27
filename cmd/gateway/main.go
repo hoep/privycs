@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -90,11 +91,12 @@ func performGracefulShutdown(gateway *Gateway) {
 
 // workerCollection holds all background workers
 type workerCollection struct {
-	snapshot    *StorageSnapshotWorker
-	aggregation *AggregationWorker
-	cleanup     *CleanupWorker
-	rotation    *workers.ProviderRotationWorker
-	health      *workers.OverlayHealthWorker
+	snapshot      *StorageSnapshotWorker
+	aggregation   *AggregationWorker
+	cleanup       *CleanupWorker
+	rotation      *workers.ProviderRotationWorker
+	health        *workers.OverlayHealthWorker
+	exitRerouter  *workers.OverlayExitHealthRerouter
 }
 
 // startGatewayAndWorkers starts gateway and all background workers
@@ -122,12 +124,22 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	healthWorker := workers.NewOverlayHealthWorker(gateway.dbManager.GetDB())
 	go healthWorker.Start()
 
+	// Exit health rerouter - automatically reroutes clients from unhealthy exits
+	exitRerouter := workers.NewOverlayExitHealthRerouter(
+		gateway.dbManager.GetDB(),
+		func(clientPeerID, newExitPeerID, serverInterfaceID int) {
+			gateway.triggerRoutingUpdate(context.Background(), clientPeerID, newExitPeerID, serverInterfaceID)
+		},
+	)
+	go exitRerouter.Start()
+
 	return &workerCollection{
-		snapshot:    snapshotWorker,
-		aggregation: aggregationWorker,
-		cleanup:     cleanupWorker,
-		rotation:    rotationWorker,
-		health:      healthWorker,
+		snapshot:      snapshotWorker,
+		aggregation:   aggregationWorker,
+		cleanup:       cleanupWorker,
+		rotation:      rotationWorker,
+		health:        healthWorker,
+		exitRerouter:  exitRerouter,
 	}
 }
 
@@ -138,4 +150,5 @@ func stopAllWorkers(wc *workerCollection) {
 	wc.cleanup.Stop()
 	wc.rotation.Stop()
 	wc.health.Stop()
+	wc.exitRerouter.Stop()
 }

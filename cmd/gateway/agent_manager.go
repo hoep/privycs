@@ -61,18 +61,18 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 
 		// Broadcast server count update to frontend clients
 		g.broadcastServerCount()
-
-		// Distribute encryption key to newly registered agent with delay
-		// to ensure connection is fully established
-		go func() {
-			time.Sleep(200 * time.Millisecond)
-			g.distributeEncryptionKeyToAgent(agent)
-
-			// Also send config baselines for drift detection
-			time.Sleep(100 * time.Millisecond)
-			g.sendConfigBaselinesToAgent(agent)
-		}()
 	}
+
+	// ALWAYS distribute encryption key on every connection/reconnection
+	// The WireGuard monitor depends on receiving this key to start monitoring
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		g.distributeEncryptionKeyToAgent(agent)
+
+		// Also send config baselines for drift detection
+		time.Sleep(100 * time.Millisecond)
+		g.sendConfigBaselinesToAgent(agent)
+	}()
 }
 
 // distributeEncryptionKeyToAgent sends the agent-specific encryption key via WebSocket

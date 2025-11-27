@@ -131,34 +131,41 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 ) (*ExitSelection, error) {
 	db := m.getDB()
 
-	// Get client's last seen IP and country
+	// Get client's last seen IP and stored country
 	var lastSeenIP sql.NullString
-	var clientCountry sql.NullString
+	var storedCountry sql.NullString
 	err := db.QueryRowContext(ctx, `
 		SELECT last_seen_ip, client_country_code
 		FROM wireguard_peers
 		WHERE id = $1
-	`, clientPeerID).Scan(&lastSeenIP, &clientCountry)
+	`, clientPeerID).Scan(&lastSeenIP, &storedCountry)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to get client info: %w", err)
 	}
 
-	// Determine client country
-	country := clientCountry.String
-	if country == "" && lastSeenIP.Valid && lastSeenIP.String != "" {
-		// Lookup country from IP
+	// ALWAYS perform fresh GeoIP lookup based on current IP
+	// This ensures correct routing when client reconnects from different country
+	var country string
+	if lastSeenIP.Valid && lastSeenIP.String != "" {
 		geoInfo := m.geoIP.Lookup(lastSeenIP.String)
 		if geoInfo != nil {
 			country = geoInfo.CountryCode
-			// Update client's geo info in DB
-			_, _ = db.ExecContext(ctx, `
-				UPDATE wireguard_peers
-				SET client_country_code = $1, client_city = $2,
-				    client_latitude = $3, client_longitude = $4
-				WHERE id = $5
-			`, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude, clientPeerID)
+			// Update geo info if country changed or was empty
+			if country != storedCountry.String {
+				_, _ = db.ExecContext(ctx, `
+					UPDATE wireguard_peers
+					SET client_country_code = $1, client_city = $2,
+					    client_latitude = $3, client_longitude = $4
+					WHERE id = $5
+				`, geoInfo.CountryCode, geoInfo.City, geoInfo.Latitude, geoInfo.Longitude, clientPeerID)
+			}
 		}
+	}
+
+	// Fallback to stored country only if GeoIP lookup failed
+	if country == "" {
+		country = storedCountry.String
 	}
 
 	// Try to find exit in same country
@@ -329,7 +336,8 @@ func (m *OverlayClientRoutingManager) findExitByCountry(
 		WHERE i.id = $1
 		  AND COALESCE(p.provider_country_code, p.country_code) = $2
 		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms > 0
 		ORDER BY p.latency_ms ASC NULLS LAST
 		LIMIT 1
 	`, providerInterfaceID, countryCode).Scan(&exitPeerID, &exitPeerName, &exitCity, &exitLatencyMs)
@@ -372,7 +380,8 @@ func (m *OverlayClientRoutingManager) findLowestLatencyExitFromDB(
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.id = $1
 		  AND p.is_connected = true
-		  AND p.health_status IN ('healthy', 'unknown')
+		  AND p.health_status = 'healthy'
+		  AND p.latency_ms > 0
 		ORDER BY p.latency_ms ASC NULLS LAST
 		LIMIT 1
 	`, providerInterfaceID).Scan(&exitPeerID, &exitPeerName, &exitCountryCode, &exitCity, &exitLatencyMs)

@@ -176,6 +176,9 @@ func (m *WireGuardMonitor) syncAllInterfaces() error {
 		// Check if interface is active
 		if m.isInterfaceActive(interfaceName) {
 			iface.Status = "active"
+
+			// Merge runtime stats (handshake, traffic, connected status) from wg show
+			m.mergeRuntimeStats(iface)
 		} else {
 			iface.Status = "inactive"
 		}
@@ -196,4 +199,37 @@ func (m *WireGuardMonitor) syncAllInterfaces() error {
 	}
 
 	return nil
+}
+
+// mergeRuntimeStats merges runtime statistics from 'wg show' into parsed interface data
+func (m *WireGuardMonitor) mergeRuntimeStats(iface *Interface) {
+	stats, err := m.getInterfaceStats(iface.Name)
+	if err != nil {
+		return
+	}
+
+	// Create a map of peers by public key for quick lookup
+	peerMap := make(map[string]*Peer)
+	for i := range iface.Peers {
+		peerMap[iface.Peers[i].PublicKey] = &iface.Peers[i]
+	}
+
+	// Merge runtime stats into peers
+	for pubKey, peerStats := range stats.Peers {
+		if peer, exists := peerMap[pubKey]; exists {
+			// Update runtime values
+			peer.LastHandshake = peerStats.LastHandshake
+			peer.RxBytes = peerStats.RxBytes
+			peer.TxBytes = peerStats.TxBytes
+			peer.Endpoint = peerStats.Endpoint
+			peer.ConnectedIP = peerStats.ConnectedIP
+
+			// Calculate IsConnected based on handshake time (< 3 minutes = connected)
+			if peerStats.LastHandshake != nil {
+				peer.IsConnected = time.Since(*peerStats.LastHandshake) < 3*time.Minute
+			} else {
+				peer.IsConnected = false
+			}
+		}
+	}
 }
